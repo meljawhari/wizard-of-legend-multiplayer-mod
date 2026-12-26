@@ -17,8 +17,15 @@ namespace WolMultiplayer
     /// </summary>
     internal static class InputCapture
     {
-        // Accumulated within a frame, flushed in Plugin.LateUpdate.
+        // This frame's input, rebuilt from scratch by every capture.
         private static readonly InputState frameState = new InputState();
+
+        // InputState is reliable-ordered, and LiteNetLib allows 64 unacknowledged packets:
+        // at 200 ms RTT that is ~300/s. Sending one per rendered frame (500-1000+/s) queued
+        // forever, so inputs reached the host later and later. Move/aim/held are sampled
+        // state and only need a steady rate; button edges are sent the frame they happen.
+        private const float SendIntervalSec = 1f / 60f;
+        private static float _nextSendAt;
 
         // ── SCRIPTED INPUT (AutoTest only) ────────────────────────────────────
         // When a test scenario sets this provider, capture reads FROM IT instead
@@ -200,6 +207,12 @@ namespace WolMultiplayer
         // rapid-attack drops.
         private static void CaptureLocalPlayerInput()
         {
+            frameState.PressedButtons.Clear();
+            frameState.ReleasedButtons.Clear();
+            frameState.HeldButtons.Clear();
+            frameState.MoveVector = Vector2.zero;
+            frameState.AimVector = Vector2.zero;
+
             if (!Rewired.ReInput.isReady) return;
 
             foreach (var action in GameplayActions)
@@ -285,6 +298,8 @@ namespace WolMultiplayer
                 frameState.HeldButtons.Remove("Confirm");
             }
 
+            if (!SendIsDue()) return;
+
             // FIX (caught live by coop-move-smoke's RED run): frameState.Slot
             // was never stamped, so since protocol v2 EVERY relayed input
             // claimed slot 0 — the host wrote RemoteInputs[0], which its own
@@ -295,11 +310,22 @@ namespace WolMultiplayer
             CoverageProbe.Hit("F1.relay.slot-stamped");
 #endif
             NetManager.SendInput(frameState);
-            frameState.PressedButtons.Clear();
-            frameState.ReleasedButtons.Clear();
-            frameState.HeldButtons.Clear();
-            frameState.MoveVector = Vector2.zero;
-            frameState.AimVector = Vector2.zero;
+        }
+
+        // An edge goes out immediately, in its own message, so presses and releases are never
+        // merged or delayed; everything else waits for the 60 Hz slot.
+        private static bool SendIsDue()
+        {
+            float now = Time.unscaledTime;
+            if (now >= _nextSendAt)
+            {
+                // Advance from the schedule, not from now, or 100 fps would send at 50 Hz.
+                _nextSendAt = Mathf.Max(_nextSendAt, now - SendIntervalSec) + SendIntervalSec;
+                return true;
+            }
+            if (frameState.PressedButtons.Count == 0 && frameState.ReleasedButtons.Count == 0) return false;
+            _nextSendAt = now + SendIntervalSec;
+            return true;
         }
     }
 }

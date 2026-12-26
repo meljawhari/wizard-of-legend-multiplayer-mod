@@ -128,6 +128,13 @@ namespace WolMultiplayer.AutoTest
                 case "reconnect-suite":
                     _scenarioImpl = new ReconnectSuiteProof(this);
                     break;
+                case "input-latency":
+                    _scenarioImpl = new InputLatencyProof(this);
+                    break;
+                case "mirror-probe":
+                case "mirror-probe-early-join":
+                    _scenarioImpl = new MirrorProbe(this, scenario == "mirror-probe-early-join");
+                    break;
                 case "late-join-replay":
                     _scenarioImpl = new LateJoinReplayProof(this);
                     break;

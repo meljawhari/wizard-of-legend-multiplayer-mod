@@ -31,6 +31,8 @@ namespace WolMultiplayer
         internal static ConfigEntry<string> AutoTestScenario = null!;
         internal static ConfigEntry<string> AutoTestRole = null!;
         internal static ConfigEntry<int> AutoTestExpectedClients = null!;
+        internal static ConfigEntry<int> AutoTestConnectPort = null!;
+        internal static ConfigEntry<int> AutoTestListenPort = null!;
         private WolMultiplayer.AutoTest.AutoTestRunner? _autoTest;
 #endif
         // HUD panel position: absolute pixels from the top-right screen corner
@@ -158,6 +160,11 @@ namespace WolMultiplayer
                 "DEBUG BUILDS ONLY. This instance's role in the test scenario: host or client.");
             AutoTestExpectedClients = Config.Bind("AutoTest", "ExpectedClients", 2,
                 "DEBUG BUILDS ONLY. For connect-N scenarios: how many CLIENTS the host expects.");
+            AutoTestConnectPort = Config.Bind("AutoTest", "ConnectPort", 0,
+                "DEBUG BUILDS ONLY. Port the client dials instead of 7890 (0 = off). " +
+                "run-autotest.ps1 -LatencyMs points it at a local delay relay.");
+            AutoTestListenPort = Config.Bind("AutoTest", "ListenPort", 0,
+                "DEBUG BUILDS ONLY. Port the host listens on instead of 7890 (0 = off).");
 #endif
             harmony = new Harmony(PluginInfo.GUID);
             harmony.PatchAll();
@@ -180,6 +187,7 @@ namespace WolMultiplayer
             if (!string.IsNullOrEmpty(AutoTestScenario.Value) && AutoTestScenario.Value.Trim().Length > 0)
             {
                 string role = AutoTestRole.Value != null ? AutoTestRole.Value.Trim().ToLowerInvariant() : "host";
+                WolMultiplayer.AutoTest.TestWindow.LeaveMouseAlone(harmony);
                 _autoTest = new WolMultiplayer.AutoTest.AutoTestRunner(AutoTestScenario.Value.Trim(), role);
             }
 #endif
@@ -427,10 +435,17 @@ namespace WolMultiplayer
         private void LateUpdate()
         {
 #if DEBUG
-            if (_autoTest != null) _autoTest.Tick();
+            if (_autoTest != null)
+            {
+                AutoTest.TestWindow.StayInBackground();
+                _autoTest.Tick();
+            }
 #endif
             InputCapture.FlushAndSend();
             NetManager.FlushRemoteInput();
+            InputRelayStats.Tick();
+            PvpModePatch.ClientHoldCoopFlag();
+            PvpModePatch.LogChanges();
             // Host: retry direct spawns for connected slots >= 2 (F2). Lives on
             // this pump — the panel-Update hook dies once slot 1's panel
             // deactivates itself (P2JoinPatch.TickDirectSpawns doc).

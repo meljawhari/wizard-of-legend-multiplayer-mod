@@ -8,6 +8,23 @@ using WolMultiplayer.AutoTest;
 
 namespace WolMultiplayer
 {
+    // Vanilla shows the "press Confirm to join" panels on a guest too, until the host's
+    // stream has spawned that slot's wizard. A guest confirming there spawned wizard 0
+    // itself, on a device with playerID -1, which the injector treats as local hardware:
+    // the host's wizard then copied the guest's aim and attacks on the guest's screen.
+    [HarmonyPatch(typeof(PlayerCharacterSelectUI), "ClaimInputDevice")]
+    internal static class ClientPanelClaimPatch
+    {
+        [HarmonyPrefix]
+        static bool Prefix(ref bool __result)
+        {
+            if (!NetManager.IsConnected || NetManager.IsHost) return true;
+            Plugin.Log.LogInfo("[Sync] Ignored Confirm on the guest's join panel (the host spawns every wizard)");
+            __result = false;
+            return false;
+        }
+    }
+
     /// <summary>
     /// When a network client connects, automatically triggers P2 to join
     /// by finding Rewired player 1 and setting up a ChaosInputDevice for them,
@@ -23,7 +40,7 @@ namespace WolMultiplayer
             // destroys players and clears p2Joined between rounds, so everyone
             // must auto-rejoin every time.
             // (Client puppets spawn from the PlayerState stream, not from this
-            // UI — the client's panels are never activated.)
+            // UI; ClientPanelClaimPatch keeps the client's panels inert.)
             if (!NetManager.IsConnected || !NetManager.IsHost) return true;
 
             bool didSpawn = false;

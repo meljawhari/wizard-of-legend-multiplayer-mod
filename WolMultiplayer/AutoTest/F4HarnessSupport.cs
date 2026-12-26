@@ -334,6 +334,7 @@ namespace WolMultiplayer.AutoTest
         private const float RelayRetrySec = 8f;    // lost-relay backstop
         private const float SpawnRetrySec = 1f;
 
+        private readonly int _menuIndex;
         private readonly bool _hostRole;
         private readonly string _checkName;
         private readonly IScenarioHost _host;
@@ -344,8 +345,11 @@ namespace WolMultiplayer.AutoTest
         private float _nextSpawnRetry;
         private Status _status = Status.Idle;
 
-        public F4HostBootstrapper(IScenarioHost host, string checkName)
+        // menuIndex >= 0 confirms that real title-menu entry (1 = Two Players, 2 = Versus),
+        // which starts the level BEFORE it sets coopOn. The default sets the flag first.
+        public F4HostBootstrapper(IScenarioHost host, string checkName, int menuIndex = -1)
         {
+            _menuIndex = menuIndex;
             _host = host;
             _hostRole = host.IsHostRole;
             _checkName = checkName;
@@ -362,8 +366,17 @@ namespace WolMultiplayer.AutoTest
             {
                 var ts = UnityEngine.Object.FindObjectOfType<TitleScreen>();
                 if (ts == null) return _status;
-                GameController.coopOn = true;           // exactly what "Two Players" does...
-                ts.StartGame(loadPvP: false);           // ...minus the local-controller gate
+                if (_menuIndex >= 0)
+                {
+                    ts.currentState = TitleScreen.TitleScreenState.Menu;
+                    ts.currentMenuIndex = _menuIndex;
+                    ts.ConfirmMenuOption();
+                }
+                else
+                {
+                    GameController.coopOn = true;       // exactly what "Two Players" does...
+                    ts.StartGame(loadPvP: false);       // ...minus the local-controller gate
+                }
                 _gameStarted = true;
                 _setupT0 = now;
                 _host.Pass(_checkName, "TitleScreen.StartGame + coopOn (real title-menu action)");

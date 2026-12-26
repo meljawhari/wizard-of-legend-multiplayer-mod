@@ -67,7 +67,9 @@ namespace WolMultiplayer.Network
         // never serves the bundle → a rejoining peer hangs in the menu
         // silently; an older client loses SpawnData to its stale first-life
         // latch) — mismatched peers now reject cleanly instead.
-        public const ushort ProtocolVersion = 7;
+        // v8: PvpMode carries the host's coopOn flag (also closes the missed bump for
+        // EntitySpawn 0x1B, which shipped in v7).
+        public const ushort ProtocolVersion = 8;
         public const int MaxSlots = 4;
 
         private static bool _peerValidated;
@@ -387,15 +389,22 @@ namespace WolMultiplayer.Network
         // is latest-wins directly on RemoteInput.
         private sealed class EdgeFrame
         {
-            public readonly int Slot;
             public readonly HashSet<string> Pressed;
             public readonly HashSet<string> Released;
-            public EdgeFrame(int slot, HashSet<string> pressed, HashSet<string> released)
-            { Slot = slot; Pressed = pressed; Released = released; }
+            public EdgeFrame(HashSet<string> pressed, HashSet<string> released)
+            { Pressed = pressed; Released = released; }
         }
-        private static readonly Queue<EdgeFrame> incomingEdges = new Queue<EdgeFrame>();
-        // Bounds added latency under sustained client-faster-than-host: drop oldest
-        // edge beyond this (~130ms at 60fps) rather than lag unboundedly.
+        // One queue per slot, so one player's burst never delays another's edges.
+        private static readonly List<EdgeFrame>[] incomingEdges = BuildEdgeQueues();
+        private static List<EdgeFrame>[] BuildEdgeQueues()
+        {
+            var queues = new List<EdgeFrame>[MaxSlots];
+            for (int i = 0; i < queues.Length; i++) queues[i] = new List<EdgeFrame>();
+            return queues;
+        }
+        // Bounds added latency (~130ms at 60fps) when edges arrive faster than the host's
+        // frames, e.g. a burst after packet loss. Beyond this, new edges merge into the
+        // newest entry instead of being dropped: a lost release would leave a skill stuck.
         private const int MaxQueuedEdgeFrames = 8;
 
         private static ITransport? _transport;
@@ -439,7 +448,12 @@ namespace WolMultiplayer.Network
             OwnSlot = 0; // the host human is slot 0
             StopStaleTransport();
             _transport = CreateTransport();
-            try { _transport.StartHost(Port, Math.Max(1, Plugin.MaxPlayersValue - 1)); }
+            int port = Port;
+#if DEBUG
+            if (Plugin.AutoTestListenPort != null && Plugin.AutoTestListenPort.Value > 0)
+                port = Plugin.AutoTestListenPort.Value;
+#endif
+            try { _transport.StartHost(port, Math.Max(1, Plugin.MaxPlayersValue - 1)); }
             catch (Exception e)
             {
                 // A transport start failure (bind error, dependency throw) must not
@@ -456,7 +470,13 @@ namespace WolMultiplayer.Network
             State = ConnectionState.Connecting;
             StopStaleTransport();
             _transport = CreateTransport();
-            try { _transport.StartClient(hostIP, Port); }
+            int port = Port;
+#if DEBUG
+            // Test harness only: dial a local delay relay instead of the host.
+            if (Plugin.AutoTestConnectPort != null && Plugin.AutoTestConnectPort.Value > 0)
+                port = Plugin.AutoTestConnectPort.Value;
+#endif
+            try { _transport.StartClient(hostIP, port); }
             catch (Exception e)
             {
                 Plugin.Log.LogError($"[Net] StartClient failed: {e.Message}");
@@ -594,8 +614,13 @@ namespace WolMultiplayer.Network
             _transport = null;
         }
 
-        public static void SendInput(InputState state) =>
+        public static void SendInput(InputState state)
+        {
             SendMsg(MsgType.InputState, state.SerializeWithSlot());
+            InputRelayStats.OnSent(state.PressedButtons.Count > 0 || state.ReleasedButtons.Count > 0);
+        }
+
+        internal static int ReliableQueueDepth => _transport?.ReliableQueueDepth ?? 0;
 
         // Send a typed message to EVERY connected peer (callable from any thread).
         // The transport handles framing/reliability; delivery mode is chosen centrally.
@@ -640,20 +665,18 @@ namespace WolMultiplayer.Network
             Monitor.Enter(inputLock);
             try
             {
-                // Clear last frame's edges on ALL slots, then replay exactly one
-                // queued edge-frame this host frame (preserves each client press/
-                // release as its own GetButtonDown/Up edge).
+                // Clear last frame's edges, then replay exactly one queued edge-frame
+                // per slot this frame (preserves each press/release as its own
+                // GetButtonDown/Up edge).
                 for (int i = 0; i < MaxSlots; i++)
                 {
                     RemoteInputs[i].PressedButtons.Clear();
                     RemoteInputs[i].ReleasedButtons.Clear();
-                }
-                if (incomingEdges.Count > 0)
-                {
-                    var frame = incomingEdges.Dequeue();
-                    var ri = RemoteInputs[frame.Slot];
-                    foreach (var b in frame.Pressed)  ri.PressedButtons.Add(b);
-                    foreach (var b in frame.Released) ri.ReleasedButtons.Add(b);
+                    if (incomingEdges[i].Count == 0) continue;
+                    var frame = incomingEdges[i][0];
+                    incomingEdges[i].RemoveAt(0);
+                    foreach (var b in frame.Pressed)  RemoteInputs[i].PressedButtons.Add(b);
+                    foreach (var b in frame.Released) RemoteInputs[i].ReleasedButtons.Add(b);
                 }
             }
             finally
@@ -703,7 +726,7 @@ namespace WolMultiplayer.Network
             try { enemyDiedQueue.Clear(); }
             finally { Monitor.Exit(enemyDiedQueue); }
             Monitor.Enter(inputLock);
-            try { incomingEdges.Clear(); }
+            try { foreach (var queue in incomingEdges) queue.Clear(); }
             finally { Monitor.Exit(inputLock); }
             lock (_peerLock) { _peerSlot.Clear(); _orderlyLeaves.Clear(); }
             lock (_peerLock) { _lastRecvByConn.Clear(); }
@@ -882,6 +905,7 @@ namespace WolMultiplayer.Network
                 case MsgType.InputState:
                 {
                     var state = InputState.Deserialize(data); // [slot][payload]
+                    InputRelayStats.OnReceived();
                     int slot = state.Slot;
                     if (slot < 0 || slot >= MaxSlots)
                     {
@@ -913,9 +937,15 @@ namespace WolMultiplayer.Network
                         // them. One entry drained per host frame in FlushRemoteInput.
                         if (state.PressedButtons.Count > 0 || state.ReleasedButtons.Count > 0)
                         {
-                            if (incomingEdges.Count >= MaxQueuedEdgeFrames)
-                                incomingEdges.Dequeue(); // drop oldest, bound latency
-                            incomingEdges.Enqueue(new EdgeFrame(slot, state.PressedButtons, state.ReleasedButtons));
+                            var queue = incomingEdges[slot];
+                            if (queue.Count >= MaxQueuedEdgeFrames)
+                            {
+                                var newest = queue[queue.Count - 1];
+                                newest.Pressed.UnionWith(state.PressedButtons);
+                                newest.Released.UnionWith(state.ReleasedButtons);
+                                InputRelayStats.OnEdgeFrameMerged();
+                            }
+                            else queue.Add(new EdgeFrame(state.PressedButtons, state.ReleasedButtons));
                         }
                     }
                     finally { Monitor.Exit(inputLock); }

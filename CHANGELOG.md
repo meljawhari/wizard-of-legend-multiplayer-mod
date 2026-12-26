@@ -3,6 +3,18 @@
 All notable changes to Wizard of Legend Online Multiplayer are listed here.
 Every player in a session needs the same version of the mod.
 
+## [Unreleased]
+
+Everyone in a session needs this version; it refuses to connect to 1.1.0.
+
+### Fixed
+- Guests' button presses no longer reach the host later and later (seconds to minutes) on
+  connections with higher ping.
+- Guests now see the same colored co-op rings under the wizards as the host, and use the
+  game's co-op rules instead of its single-player ones.
+- Pressing Confirm on the "join" panel while waiting for the host no longer makes the host's
+  wizard copy the guest's aim and attacks on the guest's screen.
+
 ## [1.1.0] - 2026-10-11
 
 First public release.

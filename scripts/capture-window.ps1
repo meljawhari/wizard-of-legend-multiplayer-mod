@@ -7,7 +7,8 @@
 
 param(
     [Parameter(Mandatory = $true)][int]$ProcessId,
-    [Parameter(Mandatory = $true)][string]$OutPath
+    [Parameter(Mandatory = $true)][string]$OutPath,
+    [switch]$NoFocus             # never bring the window to the front
 )
 
 $ErrorActionPreference = "Stop"
@@ -56,6 +57,7 @@ $ok = [Win32Cap]::PrintWindow($hwnd, $hdc, 2)   # 2 = PW_RENDERFULLCONTENT
 $g.Dispose()
 
 if (-not $ok -or -not (Test-FrameNonEmpty $bmp)) {
+    if ($NoFocus) { $bmp.Dispose(); throw "Window could not be captured in the background." }
     # Fallback: bring to front and copy from screen (steals focus briefly).
     [Win32Cap]::SetForegroundWindow($hwnd) | Out-Null
     Start-Sleep -Milliseconds 350

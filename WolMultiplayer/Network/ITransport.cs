@@ -34,6 +34,8 @@ namespace WolMultiplayer.Network
         void Send(int connId, MsgType type, byte[] data, DeliveryMode delivery);
         void Broadcast(MsgType type, byte[] data, DeliveryMode delivery); // host: every peer; client: == Send
         void Disconnect(int connId); // host kicks one peer (version mismatch / lobby full)
+        // Reliable packets still waiting to enter the send window (worst peer). 0 if unknown.
+        int ReliableQueueDepth { get; }
         void Poll();   // UDP pumps events here; TCP is a no-op (blocking read threads)
         void Stop();
     }

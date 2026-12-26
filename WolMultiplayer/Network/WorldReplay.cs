@@ -206,6 +206,7 @@ namespace WolMultiplayer.Network
 
         private static void SendSceneRelay(int connId, string scene)
         {
+            PvpModePatch.SendPvpModeTo(connId); // before the scene, as in a normal transition
             NetManager.SendTo(connId, MsgType.RoomTransition,
                 Encoding.UTF8.GetBytes(scene), DeliveryMode.ReliableOrdered);
         }

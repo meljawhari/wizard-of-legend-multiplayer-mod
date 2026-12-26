@@ -209,6 +209,10 @@ namespace WolMultiplayer
             int idx = __instance.currentMenuIndex;
             if (idx == 5) { SoundManager.PlayConfirmAudio(); OpenNetPanel(__instance); return false; }
             if (idx == 6) { SoundManager.PlayConfirmAudio(); GameController.Quit(); return false; }
+            // Vanilla starts the level first and sets coopOn after, but the mode relay goes
+            // out as the level starts. TitleScreen.Start clears the flag again.
+            if ((idx == 1 || idx == 2) && NetManager.IsConnected && NetManager.IsHost)
+                GameController.coopOn = true;
             return true;
         }
 

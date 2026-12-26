@@ -107,7 +107,7 @@ incomplete, or aimed at the wrong thing. NO owner approval is available mid-run.
 | 0x06 | SpawnData | h→c | enemy spawns + survival/factory configs + props |
 | 0x07 | TerrainData | h→c | RLE final terrain grid (pits) |
 | 0x08 | PlayerState | h→c @60Hz | pos, facing(byte, unused on apply), HP, dead flag |
-| 0x09 | PvpMode | h→c | GameController.pvp + selectedRoomName |
+| 0x09 | PvpMode | h→c | GameController.pvp + selectedRoomName + coopOn (v8); also sent to late joiners before their scene relay |
 | 0x0A | PvpSkillDrop | h→c | relayed LootManager.DropSkill args (pvp) |
 | 0x0B | PvpReset | h→c | host's post-match ResetStage(full) |
 | 0x0C | SkillPickup | h→c | relayed Player.PickUpSkill (id, flags) |
@@ -432,6 +432,10 @@ PROCESS WIN: independent reviewer SMASHed two falsified-evidence claims (F2 EVID
 OPEN FINDINGS FOR NEXT SESSION: F2-P0 reruns after port-collision fix; F7 store-geometry P1; F3 duo-companion P1; harness completion-rule P2 (RESULT-detection when instances crash pre-report). RESUME: `/autoprompt resume nonce=affa8298` (gates carry frontier) or continue solo top-down from this list. Provider note: Ox Alpha endpoint had multi-hour outage windows overnight (blocked F4 5×) — schedule around flakiness.
 
 ## KNOWN BUGS
+- [ ] **A relay that reaches a guest while its game is still booting is lost (2026-12-27).**
+  `LoadLevel` throws the NRE described below (the game's own `error-*.log` files show it) and the
+  guest stays at the title until the next transition. Tests join that early and rely on the
+  `F4HostBootstrapper` resend; a guest joining from the menu was not seen to hit it.
 - [ ] **CLIENT RELAY-LOAD NRE RACE (found by coop-move-smoke 2026-08-25, evidence
   `autotest-runs/2026-08-25_06-27-31/` + `2026-08-25_06-47-00/`).** If the host's
   PlayerState stream spawns puppets on the client BEFORE the relayed
@@ -1846,3 +1850,39 @@ All lanes complete. Owner playtest gate -> tag release.
 ## == SESSION COMPLETE (2026-08-26 18:50): ALL LANES GREEN ==
 166 commits since Aug 25. Final regression sweep all PASS.
 v1.1.0 ready. Owner playtest gate -> tag release.
+
+## == INPUT BACKLOG, COOP FLAG, HOST-WIZARD MIRRORING (2026-12-27, protocol v8) ==
+**1. Input backlog.** `InputCapture.FlushAndSend` sent a ReliableOrdered `InputState` every frame.
+LiteNetLib allows 64 unacknowledged reliable packets, so throughput is about 64 per round trip.
+Measured before the fix (~500 fps, 435 ms RTT; `2026-12-27_01-30-51`): ~500/s sent, ~150/s
+delivered, 18,329 packets queued, input age rising to 40 s. Fix: state goes out at 60 Hz; a frame
+with a press or release goes out at once. The host's per-slot edge queue merges on overflow
+instead of dropping. PlayerState is also sent every frame, but unreliable, so it cannot queue;
+left as is. Diagnostics: `[InputRelay]` (DEBUG every 5 s; warnings in all builds).
+
+**2. coopOn.** Vanilla sets it from the title menu, AFTER `StartGame` has called `LoadLevel`, and
+the mod never set it on guests (`[Mode]` log lines: host True, guest False). Now the host sets it
+before `StartGame`, PvpMode carries it, and the guest clears it when no longer connected.
+Rejected: a separate message (PvpMode already precedes every scene relay).
+
+**3. Mirroring.** The vanilla join panel is active on a guest until the host's puppet spawns.
+Confirming there spawned wizard 0 locally on a device with playerID -1, which `SourceOf` treats
+as local hardware (`2026-12-27_01-37-01`: aim differed from the host stream in every frame).
+`ClientPanelClaimPatch` refuses the claim on a connected guest.
+
+**Results (protocol v8 build).** `input-latency` at 200 ms: median 118 ms, 199/199 presses and
+releases (`2026-12-27_02-19-07`, `_02-20-26`); at 0 ms: median 17 ms (`_02-02-20`, `_02-03-36`).
+`mirror-probe` and `mirror-probe-early-join` green twice or more. `udp-validate` and
+`handshake-mismatch` green once. `coop-move-smoke` (UDP and TCP), `versus-2p`, `versus-duel` and
+`reconnect-suite` FAIL on this machine, identically on the code before these changes
+(`_02-13-42` to `_02-17-44` before, `_02-21-45` to `_02-25-47` after). Unproven guess: they need a
+save past the tutorial. Not verified: the coopOn message to late joiners, since no scenario got
+that far on this save.
+
+**Test runs and the desktop.** Games start through `scripts/start-in-background.ps1` and
+`AutoTest/TestWindow.cs` keeps them behind other windows, never confines the cursor, and disables
+real input (stray keys had joined wizards mid-test and spoiled runs).
+
+Scenarios: `input-latency` (use `-LatencyMs 200`), `mirror-probe`, `mirror-probe-early-join`.
+They confirm the real title-menu entry; `F4HostBootstrapper`'s default sets coopOn first and
+hides the ordering problem.

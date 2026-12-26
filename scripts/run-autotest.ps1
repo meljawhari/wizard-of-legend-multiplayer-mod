@@ -17,7 +17,10 @@
 # NOTE: keep this file PURE ASCII. PowerShell 5.1 parses BOM-less .ps1 files
 # as ANSI, so any non-ASCII character corrupts parsing.
 #
-# Usage:  .\scripts\run-autotest.ps1 [-Scenario udp-validate] [-TimeoutSec 240] [-SkipBuild] [-UseTcp]
+# Usage:  .\scripts\run-autotest.ps1 [-Scenario udp-validate] [-TimeoutSec 240] [-SkipBuild] [-UseTcp] [-LatencyMs 200]
+#
+# Refuses to start while a game is already running, and at the end stops only the
+# games started from the instance folders below.
 
 param(
     [string]$Scenario = "udp-validate",
@@ -25,9 +28,13 @@ param(
     [switch]$SkipBuild,
     [switch]$UseTcp,             # pin Network/UseUDP=false on every instance (tcp-regression)
     [string]$P1Dir = "D:\SteamLibrary\steamapps\common\Wizard of Legend",
-    [string]$P2Exe = "D:\WoL-P2\WizardOfLegend.exe",
+    [string]$P2Dir = "C:\WoL-P2",    # second copy (setup-p2-folder-steam.ps1 or setup-p2-folder.ps1)
+    [string]$PnRoot = "C:\WoL-P",    # instances 3..4 live in <PnRoot>3, <PnRoot>4
+    [string]$HandleExe = "D:\Tools\handle\handle64.exe",  # closes the game's single-instance mutex
+    [int]$LatencyMs = 0,         # added ROUND TRIP, via a local UDP delay relay (UDP transport only)
+    [int]$Port = 7990,           # not the game's 7890, so a network tool filtering 7890 cannot skew results
     [int]$SteamAppId = 445980,   # Wizard of Legend
-    [int]$Instances = 2          # 2..4; instance N uses D:\WoL-PN (provision via setup-pn-folder.ps1)
+    [int]$Instances = 2          # 2..4
 )
 
 Set-StrictMode -Version Latest
@@ -50,8 +57,14 @@ $repoRoot  = Split-Path -Parent $PSScriptRoot   # this script lives in <repo>/sc
 
 # Instance table: [0]=host (Steam), [1..]=clients (Goldberg folders).
 $instanceDirs = @($P1Dir)
-for ($i = 2; $i -le $Instances; $i++) { $instanceDirs += "D:\WoL-P$i" }
-foreach ($dir in $instanceDirs[1..($instanceDirs.Count - 1)]) {
+for ($i = 2; $i -le $Instances; $i++) {
+    if ($i -eq 2) { $instanceDirs += $P2Dir } else { $instanceDirs += "$PnRoot$i" }
+}
+if ($LatencyMs -gt 0 -and $UseTcp) { throw "-LatencyMs only works with the UDP transport." }
+$hostPort  = $Port
+$relayPort = 7891
+$script:relay = $null
+foreach ($dir in @($instanceDirs | Select-Object -Skip 1)) {
     if (-not (Test-Path "$dir\WizardOfLegend.exe")) {
         throw "Instance folder not provisioned: $dir (run .\scripts\setup-pn-folder.ps1)"
     }
@@ -113,6 +126,14 @@ function Get-PidForDir([string]$dir) {
     return 0
 }
 
+# Stops only games running from this run's instance folders.
+function Stop-Instances {
+    foreach ($dir in $instanceDirs) {
+        $id = Get-PidForDir $dir
+        if ($id -ne 0) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 function Capture-InstanceWindow([int]$idx, [string]$outName) {
     $pidForDir = Get-PidForDir $instanceDirs[$idx]
     if ($pidForDir -eq 0) {
@@ -121,7 +142,7 @@ function Capture-InstanceWindow([int]$idx, [string]$outName) {
     }
     try {
         & (Join-Path $PSScriptRoot "capture-window.ps1") -ProcessId $pidForDir `
-            -OutPath (Join-Path $runDir $outName) | Write-Host
+            -OutPath (Join-Path $runDir $outName) -NoFocus | Write-Host
         return $true
     } catch {
         Write-Host "[harness] capture failed for $($roleTags[$idx]): $($_.Exception.Message)"
@@ -129,7 +150,12 @@ function Capture-InstanceWindow([int]$idx, [string]$outName) {
     }
 }
 
+$script:launched = $false
 try {
+    if (Get-Process -Name WizardOfLegend -ErrorAction SilentlyContinue) {
+        throw "Wizard of Legend is already running. Close it first, then run the harness again."
+    }
+
     # 0. Build (Debug: deploys to both plugin folders + carries AutoTest).
     if (-not $SkipBuild) {
         Write-Step "Building Debug..."
@@ -141,13 +167,17 @@ try {
     # 1. Configure all instances for the scenario (host = instance 0).
     Set-CfgKey $p1Cfg "AutoTest" "Scenario" $Scenario
     Set-CfgKey $p1Cfg "AutoTest" "Role" "host"
+    Set-CfgKey $p1Cfg "AutoTest" "ListenPort" $hostPort
     Set-CfgKey $p1Cfg "AutoTest" "ExpectedClients" ($Instances - 1)
     $cfgs = @($p1Cfg); $logs = @($p1Log)
     for ($i = 2; $i -le $Instances; $i++) {
-        $dir = "D:\WoL-P$i"
+        $dir = $instanceDirs[$i - 1]
         $cfg = "$dir\BepInEx\config\dev.wol.multiplayer.cfg"
         Set-CfgKey $cfg "AutoTest" "Scenario" $Scenario
         Set-CfgKey $cfg "AutoTest" "Role" "client"
+        $dialPort = $hostPort
+        if ($LatencyMs -gt 0) { $dialPort = $relayPort }
+        Set-CfgKey $cfg "AutoTest" "ConnectPort" $dialPort
         $cfgs += $cfg; $logs += "$dir\BepInEx\LogOutput.log"
     }
     Write-Step ("Configs set: scenario='{0}', roles: host + {1} client(s)." -f $Scenario, ($Instances - 1))
@@ -160,17 +190,25 @@ try {
         Write-Step "Network/UseUDP=false pinned on all instance configs (-UseTcp)."
     }
 
-    # 2. Clean slate: kill leftovers, rotate logs.
-    Get-Process -Name WizardOfLegend -ErrorAction SilentlyContinue | Stop-Process -Force
-    Start-Sleep -Seconds 2
+    # 2. Clean slate: rotate logs, start the delay relay.
     foreach ($log in $logs) {
         if (Test-Path $log) { Move-Item $log "$log.last" -Force }
     }
 
-    # 3. Launch P1 through Steam (needs Steam running).
+    if ($LatencyMs -gt 0) {
+        $relayArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'udp-delay.ps1')`" " +
+            "-ListenPort $relayPort -TargetPort $hostPort -OneWayMs $([int]($LatencyMs / 2))"
+        $script:relay = Start-Process powershell.exe -ArgumentList $relayArgs -WindowStyle Hidden -PassThru
+        Write-Step "Delay relay: 127.0.0.1:$relayPort -> $hostPort, +$LatencyMs ms round trip (pid $($script:relay.Id))."
+    }
+
+    # 3. Launch P1 directly (needs Steam running). SteamAppId stops the game from relaunching
+    #    itself through Steam, whose launch popup takes keyboard focus.
     if (-not (Get-Process -Name steam -ErrorAction SilentlyContinue)) { throw "Steam is not running." }
-    Write-Step "Launching P1 via Steam (appid $SteamAppId)..."
-    Start-Process "steam://rungameid/$SteamAppId"
+    Write-Step "Launching P1..."
+    $script:launched = $true
+    $env:SteamAppId = "$SteamAppId"
+    & (Join-Path $PSScriptRoot "start-in-background.ps1") -Exe "$($instanceDirs[0])\WizardOfLegend.exe" | Out-Null
     $deadline = (Get-Date).AddSeconds(90)
     $p1 = $null
     do {
@@ -181,11 +219,10 @@ try {
     Write-Step "P1 running."
 
     # 4. Close the P1 mutex once, then launch every client folder directly.
-    & (Join-Path $PSScriptRoot "launch-second-instance.ps1") -P2Exe "$($instanceDirs[1])\WizardOfLegend.exe" | Write-Host
+    & (Join-Path $PSScriptRoot "launch-second-instance.ps1") -P2Exe "$($instanceDirs[1])\WizardOfLegend.exe" -HandleExe $HandleExe -Background | Write-Host
     for ($i = 3; $i -le $Instances; $i++) {
-        $exe = "D:\WoL-P$i\WizardOfLegend.exe"
         Write-Step "Launching P$i..."
-        Start-Process $exe -WorkingDirectory "D:\WoL-P$i" | Out-Null
+        & (Join-Path $PSScriptRoot "start-in-background.ps1") -Exe "$($instanceDirs[$i - 1])\WizardOfLegend.exe" | Out-Null
     }
 
     # 5. Watch ALL logs for results + scenario-marked capture moments.
@@ -265,7 +302,7 @@ try {
     #    log inside the run dir (rawlogs/) - the game rotates these on next
     #    launch, so without this copy the per-run [Net]-letter evidence is lost
     #    and post-run audits cannot grep IOoE/RCC/liveness classes.
-    Get-Process -Name WizardOfLegend -ErrorAction SilentlyContinue | Stop-Process -Force
+    Stop-Instances
     $rawDir = Join-Path $runDir "rawlogs"
     New-Item -ItemType Directory -Path $rawDir -Force | Out-Null
     for ($i = 0; $i -lt $logs.Count; $i++) {
@@ -365,24 +402,25 @@ try {
     }
 }
 catch {
-    Get-Process -Name WizardOfLegend -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    if ($script:launched) { Stop-Instances }
     Write-Host ("VERDICT: ERROR - " + $_.Exception.Message)
     exit 3
 }
 finally {
+    if ($script:relay -and -not $script:relay.HasExited) {
+        Stop-Process -Id $script:relay.Id -Force -ErrorAction SilentlyContinue
+    }
+    # Leave every install ready for normal play: no scenario armed, default transport.
+    foreach ($dir in $instanceDirs) {
+        $cfg = Join-Path $dir "BepInEx\config\dev.wol.multiplayer.cfg"
+        try {
+            Set-CfgKey $cfg "AutoTest" "Scenario" ""
+            Set-CfgKey $cfg "AutoTest" "ConnectPort" "0"
+            Set-CfgKey $cfg "AutoTest" "ListenPort" "0"
+            if ($script:pinnedTcp) { Set-CfgKey $cfg "Network" "UseUDP" "true" }
+        }
+        catch { Write-Host "[harness] config restore failed for ${cfg}: $($_.Exception.Message)" }
+    }
     try { $runLock.ReleaseMutex() } catch { }
     $runLock.Dispose()
-}
-finally {
-    # A4: never leak the -UseTcp transport pin into subsequent runs (a persisted
-    # UseUDP=false silently re-routed a later no-flag run over the broken TCP
-    # arm and contaminated a verifier baseline cycle). Restore the UDP default.
-    if ($script:pinnedTcp) {
-        foreach ($dir in $instanceDirs) {
-            $cfg = Join-Path $dir "BepInEx\config\dev.wol.multiplayer.cfg"
-            try { Set-CfgKey $cfg "Network" "UseUDP" "true" }
-            catch { Write-Host "[harness] config restore failed for ${cfg}: $($_.Exception.Message)" }
-        }
-        Write-Step "Network/UseUDP=true restored on all instance configs (transport pin removed)."
-    }
 }

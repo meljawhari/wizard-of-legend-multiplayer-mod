@@ -67,18 +67,19 @@ the stream (own wizard predicted locally, snapped only on gross divergence).
 - **Release** (`-c Release`) = what players get: no AutoTest code, never deploys.
 - **Automated harness** (the agent CAN run the game - only with the owner's go-ahead):
   `.\scripts\run-autotest.ps1 -Scenario <name> [-Instances 2..4] [-UseTcp] [-SkipBuild] [-TimeoutSec N]`.
-  Launches the host via Steam (Steam must be running) and clients from `D:\WoL-PN`-style
-  Goldberg instance folders, tails logs for `[AUTOTEST] PASS|FAIL` / `[AUTOTEST-RESULT]`,
+  Launches the host directly (Steam must be running) and clients from `C:\WoL-P2`-style
+  instance folders (`-P2Dir`, `-PnRoot`, `-HandleExe`), tails logs for `[AUTOTEST] PASS|FAIL` / `[AUTOTEST-RESULT]`,
   captures PNGs, aggregates coverage tags, prints a verdict (exit 0 PASS, 1 FAIL, 2 INCOMPLETE,
   3 ERROR, 4 STUCK).
-  - **HAZARD:** force-kills every WizardOfLegend process at start and end.
+  - Refuses to start while a game is running; at the end it closes only the copies it launched.
   - **One harness at a time** (shared processes, logs, plugin folders, UDP port); honor
     `autotest-runs/.repo.lock` launch-to-verdict.
   - Scenarios (AutoTestRunner.cs): `udp-validate`, `connect-3`, `coop-move-smoke`,
     `coop-hub-3/-4`, `coop-loot-pickup`, `coop-store-3p`, `coop-floors-3p`, `coop-clear-3p`
     (experimental), `versus-2p/-3p/-4p`, `versus-rounds-3p`, `versus-duel`, `versus-duel-3p/-4p`,
     `corrupt-fuzz`, `handshake-mismatch`, `peer-drop-recovery`, `tcp-regression` (`-UseTcp`),
-    `reconnect-suite`, `late-join-replay` (`-Instances 3`).
+    `reconnect-suite`, `late-join-replay` (`-Instances 3`), `input-latency` (`-LatencyMs 200`
+    adds a local delay relay), `mirror-probe`, `mirror-probe-early-join`.
   - Overnight agentic loop rules: PROGRESS "OVERNIGHT AGENTIC LOOP PROTOCOL".
 - **Researching the game:** keep an ILSpy decompile of the game in a local `decompiled/` folder
   (git-ignored). **Never commit decompiled game code.**
@@ -113,7 +114,7 @@ CI builds are not possible: compiling needs the game's own DLLs, which can't be 
   queues, per-peer liveness watchdog (5s), RTT, `DeliveryFor(MsgType)` reliability policy.
 - **Wire:** `[1-byte MsgType][payload]` (TCP adds a 4-byte length frame, capped at 16 MB).
   Every deserializer has size caps. MsgType table + per-message semantics: PROGRESS "Message
-  protocol". `NetManager.ProtocolVersion` is currently **7**.
+  protocol". `NetManager.ProtocolVersion` is currently **8**.
 - **Input:** each instance captures its local player by an explicit any-device poll, sends
   `InputState` [slot][...]; host injects per slot by `device.playerID`. Edges replayed one per
   frame; continuous state latest-wins. MoveVector also rides PlayerState so every client animates
@@ -134,10 +135,7 @@ CI builds are not possible: compiling needs the game's own DLLs, which can't be 
 
 - **v1.1.0 released** (harness-verified; no human playtest preceded it - watch Issues).
 - Known inconsistencies to fix:
-  - `MsgType.EntitySpawn 0x1B` was added WITHOUT a ProtocolVersion bump (still 7) - violates
-    the bump-on-any-wire-change rule; the `Leave` doc comment is misplaced onto `EntitySpawn`.
-    Bump on the next wire change at the latest (v1.1.0 is the first public build, so no
-    mixed-version players exist yet).
+  - The `Leave` doc comment is misplaced onto `EntitySpawn`.
   - Release build has ~21 nullable/obsolete warnings.
 - Open product work: co-op full-floor clear (multi-stage portal navigation) not certified; pause
   slowdown under repeated hits (needs profiling); enemy animation-sync polish; summoner minions

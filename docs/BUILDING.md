@@ -108,8 +108,12 @@ screenshots, and prints a verdict (exit code 0 PASS, 1 FAIL, 2 INCOMPLETE, 3 ERR
 .\scripts\run-autotest.ps1 -Scenario tcp-regression -UseTcp
 ```
 
-- **It force-closes every running Wizard of Legend process** at start and end. Steam must be
-  running (instance 1 launches through Steam).
+- It refuses to start while a game is running, and closes the copies it launched. Steam must be
+  running.
+- Defaults: second copy in `C:\WoL-P2` (`-P2Dir`), copies 3-4 in `C:\WoL-P3`/`C:\WoL-P4` (`-PnRoot`),
+  Sysinternals handle in `D:\Tools\handle` (`-HandleExe`), port 7990 (`-Port`).
+- `-LatencyMs 200` adds that much round-trip delay through `scripts/udp-delay.ps1`.
+- The copies use your real save folder; back it up first.
 - Run one harness at a time - instances share log files and the network port.
 - Scenarios drive real input through the same pipeline a human uses; combat bots cast their real
   loadouts. The scenario list is in `WolMultiplayer/AutoTest/AutoTestRunner.cs`.

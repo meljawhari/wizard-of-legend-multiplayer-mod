@@ -224,6 +224,20 @@ namespace WolMultiplayer.Network
             catch (Exception e) { Plugin.Log.LogWarning($"[Net/UDP] Send error ({type}): {e.Message}"); }
         }
 
+        public int ReliableQueueDepth
+        {
+            get
+            {
+                int worst = 0;
+                lock (_peerIds)
+                {
+                    foreach (var peer in _peersById.Values)
+                        worst = Math.Max(worst, peer.GetPacketsCountInReliableQueue(0, true));
+                }
+                return worst;
+            }
+        }
+
         public void Disconnect(int connId)
         {
             NetPeer? peer;

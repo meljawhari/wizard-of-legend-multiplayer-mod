@@ -224,6 +224,8 @@ namespace WolMultiplayer.Network
             return null;
         }
 
+        public int ReliableQueueDepth => 0; // the OS socket buffer hides its backlog
+
         public void Stop()
         {
             _running = false;
