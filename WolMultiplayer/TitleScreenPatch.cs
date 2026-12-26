@@ -222,7 +222,8 @@ namespace WolMultiplayer
 
             if (_editingIp) { HandleIpEditing(); RefreshNetPanel(); return false; }
 
-            if (NetManager.State == ConnectionState.Connected)
+            if (NetManager.State == ConnectionState.Connected
+                || (NetManager.IsHost && NetManager.IsConnected)) // host: close once a guest has joined
             {
                 CloseNetPanel(__instance, disconnect: false);
                 GameUI.BroadcastNoticeMessage("Connected! Select Two Players to start.");
