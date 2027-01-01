@@ -1,8 +1,23 @@
-# Wizard of Legend Online Multiplayer
+<p align="center">
+  <img src="docs/icon.png" width="160" height="160" alt="Four wizards joined with each other: the icon of the Wizard of Legend online multiplayer mod">
+</p>
 
-Play **Wizard of Legend online with up to 4 players**: co-op runs through the dungeon, or
-free-for-all versus matches. The base game only supports two players on one screen. With this
-mod, each friend plays on their own computer, over the internet or your local network.
+<h1 align="center">Wizard of Legend Online Multiplayer</h1>
+
+<p align="center">
+  <b>Play Wizard of Legend online with friends: co-op and versus for up to 4 players.</b><br>
+  A free, open source multiplayer mod for the PC version, with Steam invites.
+</p>
+
+<p align="center">
+  <a href="#installation">How to install</a> &nbsp;|&nbsp;
+  <a href="../../releases">Download</a> &nbsp;|&nbsp;
+  <a href="#how-to-play">How to play</a> &nbsp;|&nbsp;
+  <a href="CHANGELOG.md">What's new</a>
+</p>
+
+Wizard of Legend itself only has local co-op for two players on one screen. With this mod, each friend plays on their own
+computer, over the internet or your local network: co-op runs through the dungeon, or free-for-all versus matches.
 
 ## What it does
 
@@ -10,7 +25,7 @@ mod, each friend plays on their own computer, over the internet or your local ne
 - **Versus for 2-4 players:** free-for-all rounds, last wizard standing wins.
 - **Your own wizard and your own save:** your outfit, arcana and relic come from your save, and a
   friend's loadout is never written into it.
-- **Join by address or by Steam invite** (invites are new and not yet tried with real Steam).
+- **Join by Steam invite or by address** (invites are new; joining a friend by one has worked).
 - **A lobby** that shows who is in, their ping and who is ready.
 - **Join late or come back:** friends can join a running game, and a friend whose connection
   drops reconnects to the same wizard.
@@ -22,6 +37,22 @@ mod, each friend plays on their own computer, over the internet or your local ne
 - **In-game settings:** including an optional password and tougher enemies for 3-4 players.
 
 What's new in each version: see the [changelog](CHANGELOG.md).
+
+## Questions and answers
+
+**Can you play Wizard of Legend online?** Not with the game alone: it only has local play for two at one screen. With this mod
+you can, with up to four players, each on their own computer.
+
+**How do I play Wizard of Legend online with friends?** Everybody needs the game and the same version of this mod. One of you
+picks **Online Multiplayer** on the title screen, then **Host Game**, and invites the others through Steam or gives them an address.
+
+**Can 3 or 4 players play together?** Yes, in co-op and in versus.
+
+**Does it cost anything?** No. The mod is free and open source. Everybody needs their own copy of Wizard of Legend.
+
+**Does my save change?** You keep your own save, outfit and arcana, and the mod copies your save before you play online.
+
+**Is this for Wizard of Legend 2?** No, it is for the first Wizard of Legend, on PC.
 
 ## Before you start
 
@@ -102,7 +133,7 @@ Download **BepInEx 5.4.x** (5.4.23 is tested) from the
 2. In the lobby, pick **Ready** when you want to start. The host can start without it.
 3. If the host is already playing, you are brought into the game.
 
-**Steam invites** are new: they have only been tested with a stand-in, not with real Steam yet.
+**Steam invites** are new. Joining a friend by one has worked with real Steam. If one does not work for you, join by address.
 - **Invite Friends** is shown to the host when Steam is running. It opens Steam's invite window,
   which needs the Steam Overlay. Joining by address keeps working beside it.
 - A friend accepts the invite in Steam. If they are in a run, they join once they are back on the
