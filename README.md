@@ -258,7 +258,7 @@ The others see your Steam name unless you set **Your Name**.
   enemy or friend may be a step away from where the host has it.
 - Enemy attacks, animations and summoned minions can look or behave a little differently on a
   guest's screen. Most attacks with a random spread land at the same places; some can still differ.
-- Steam invites have not been tried with real Steam yet.
+- Steam invites are new. Joining by one has been tried with real Steam. Not tried there yet: accepting one while the game is closed.
 - If the host leaves, the session ends.
 - The host checks what a guest with a changed game can claim: upgrades, relics and purchases have to come from the
   host's game. It cannot check which arcana, outfit, starting relic and platinum somebody really has in their own save,
