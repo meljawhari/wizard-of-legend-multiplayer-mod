@@ -1,0 +1,233 @@
+# Arcana that take the aim again after their beginning, or ask for a place that a wall may take away, and enemies that aim later in an attack or go by where
+# a wizard stands, each with its answer. Every screen takes the aim at a moment of its own, and a wizard stands a little elsewhere on it. tools/Catalog (OwnChoices.cs) fails until a method has one.
+# method, or type for all its methods <TAB> answer <TAB> where or why
+#   handled   the mod sees to it; the third field begins with its file
+#   harmless  the screens differ by no more than the way of the news, or nothing is aimed
+#   unused    no player comes across it
+# "its body goes and looks where the host's does" is an answer only for what hurts with its own body: name in it whatever else the state makes, and where that comes down
+# (tools/PatchCheck/OwnBody.cs fails until it is named).
+# Never write an answer that nobody checked: leave the method out, and the tool names it.
+Player::CheckForParry	harmless	the way in which the wizard turns as it parries: the blow comes from the host, and nothing flies that way
+Player+ChargeState::ChargeOn	harmless	the picture of the wizard while the meter charges; nothing is aimed
+Player+SkillState::ExitToSkillOrRunOrIdle	harmless	only whether the stick is out: run or stand
+Player+NegMeleeState::ExitToSkillOrRunOrIdle	harmless	only whether the stick is out: run or stand
+Player+RunState::Update	handled	WizardCopies.cs: the way of a run, compared with the host's input by input
+Player+SkillState::HandleHoldButton	handled	Network/NetManager.cs: the last word is the aim of the release, AimOf
+Player+NegDashState::HandleHoldButton	handled	Network/NetManager.cs: as every held arcana, AimOf
+Player+ThrowIceLance::HandleHoldButton	handled	Network/NetManager.cs: as every held arcana, AimOf
+Player+UseCoiledVine::HandleHoldButton	handled	Network/NetManager.cs: as every held arcana, AimOf
+Player+UseFlameBuster::ConcludeSkill	handled	Network/NetManager.cs: it asks as the button comes up, AimOf
+Player+UseFrostPunch::Update	handled	Network/NetManager.cs: it asks at the second press, AimOf
+Player+ProjectileChainAttackState::HandleHoldButton	handled	VolleyShots.cs: each shot goes the way that its player's screen told
+Player+SummonTornadoState::SummonControlnado	handled	StepWays.cs: each tornado goes the way that its player's screen told
+Player+ShootFireball::ConcludeSkill	handled	StepWays.cs: the second ball too
+Player+UseEarthCascade::SetUltInput	handled	StepWays.cs: the way of each row is told
+Player+UseHammerThrow::FixedUpdate	handled	StepWays.cs: the throw is told
+Player+UseChaosWeapons::OnSkillExec	handled	StepWays.cs: the way of the cast that lets the weapon go; WeaponsGo.cs: from where and exactly which way it flies is the host's word
+Player+UseChaosWeapons::WhileBuffActive	handled	WeaponsGo.cs: where to each weapon flies as its time is up is the host's word; until then the ring stands by the host's speed (StepWays.cs)
+Player+UseChaosWeapons::ExecuteSkill	harmless	the way of a step that this cast never takes: its weapons stand by the way of the press
+Player+FreezingLungeState::ExecuteSkill	harmless	how fast the wizard is, not which way: how hard the blow pushes, and blows are the host's
+Player+UseEarthDrill::ExecuteSkill	harmless	how fast the wizard is, not which way: how hard the blow pushes, and blows are the host's
+Player+UseEarthDrill::OnTargetHit	harmless	slows the wizard down at one that cannot be carried along; whom it meets is the host's word (ArcanaMeets.cs)
+Player+UsePiercingShock::FixedUpdate	harmless	how fast the wizard is, not which way: how hard the blow pushes, and blows are the host's
+Player+UsePiercingShock::OnTargetHit	harmless	slows the wizard down at one that cannot be carried along; whom it meets is the host's word (ArcanaMeets.cs)
+Player+WaterDash::FixedUpdate	handled	GrabSync.cs: the speed is for those that the wave takes along, and only the host moves them
+Player+MeleeAttackState::MovementCheck	handled	SwingWays.cs: the way of each blow is told, and one that began another way is turned
+Player+ProjectileHoldAttackState::get_HoldPosition	harmless	where the shot in the hand is held: on the side to which the wizard looks; its way is that of the release
+Player+UseThrowBoulder::SummonBoulder	harmless	which way the blow of the rock over the head pushes, and blows are the host's
+Player+UseChaosWeapons::OnSkillEnter	handled	SwingWays.cs: it asks as the cast begins
+Player+UseEarthEnhance::OnSkillUse	handled	SwingWays.cs: it asks as the swing begins
+Player+UseEarthJump::SetJumpVars	handled	PressFacing.cs: asks as the cast begins whether there is a way at all; a press without an aim says so
+Player+ShootLaserBeamState::Update	harmless	turns with the aim in every frame, so a screen is behind by the way of the news and no more
+Player+SummonTumbleFistState::UpdateTargetVector	harmless	steered in every step, like a run; the host's fist is the one that hits
+Player+UseBaseBeam::UpdateTargetVector	harmless	turns with the aim in every step, so a screen is behind by the way of the news and no more: the game turns a beam by 86 degrees a second at most, so a copy that is 0.05 s late lies 4 degrees behind while it turns, and level as soon as it rests
+Player+UseFireBlastState::ConcludeSkill	harmless	turns with the aim in every frame, so a screen is behind by the way of the news and no more
+Player+UseSonicBoom::HandleTracking	handled	BoomSteering.cs: turned by the time and by the aim of the same moment of the cast; each throw and the end go the way that the player's screen told
+Player+UseFrostSurf::Update	harmless	steered in every frame, and its place is corrected like that of a run; measured: 0.28 units apart in the middle, 0.6 at most (14 runs of 30 December), where a run has 0.06 and 0.4
+Player+UseWhirlwind::Update	harmless	steered in every frame, and its place is corrected like that of a run; measured on the screen of its player: 0.21 units apart in the middle, 1.0 at most in 100
+Player+UseWhirlpool::Update	harmless	steered in every frame, and its place is corrected like that of a run; measured: 0.05 units at most in 100
+Player+UseWhirlpool::FixedUpdate	harmless	the answer is thrown away
+Player+SummonMeteorStrikeState::CreateMeteorStorm	handled	WallPlaces.cs: the host says at which places no wall stands
+Player+UseFlameTrap::ExecuteSkill	handled	WallPlaces.cs: the host says at which places no wall stands
+Player+UseThrowBoulder::OnEnter	handled	WallPlaces.cs: the host says whether a wall is behind the wizard
+AirChannel::Start	handled	WallReach.cs: the way is as long as the host says
+AirWave::Start	handled	WallReach.cs: the way is as long as the host says
+IceChargeSword::CreateIceBurst	handled	WallReach.cs: the way is as long as the host says
+IonSpike::GetEndPointVector	handled	WallReach.cs: the way is as long as the host says
+MortalCoil::SetLineVars	handled	WallReach.cs: the way is as long as the host says
+PlantBarrage::Initialize	handled	WallReach.cs: the way is as long as the host says
+ThunderWave::ActivateWave	handled	WallReach.cs: the way is as long as the host says
+UnstableGround::CreateEffects	harmless	only the trail of dust along the cracks, over at once
+Player+AirChannelDash::SpawnArrow	handled	WallReach.cs: the way is as long as the host says
+Player+BaseWardState::ExecuteSkill	handled	WallReach.cs: the way is as long as the host says
+Player+FlameCrossBasic::CreateFireCross	handled	WallReach.cs: the way is as long as the host says
+Player+SummonBlizzardState::ExecuteSkill	handled	WallReach.cs: the way is as long as the host says
+Player+SummonFireWall::ExecuteSkill	handled	WallReach.cs: the way is as long as the host says
+Player+SummonMeteorStrikeState::ExecuteSkill	handled	WallReach.cs: the way is as long as the host says
+Player+UseBoulderDrop::ExecuteSkill	handled	WallReach.cs: the way is as long as the host says
+Player+UseChaosLunge::CreateCloneArmy	handled	WallReach.cs: the way is as long as the host says
+Player+UseChessPiece::OnEnter	handled	WallReach.cs: the way is as long as the host says
+Player+UseEarthEnhance::CreateEarthShot	handled	WallReach.cs: the way is as long as the host says
+Player+UseEarthWheel::CreateEarthWheel	handled	WallReach.cs: the way is as long as the host says
+Player+UseIonSpike::CreateIonSpike	handled	WallReach.cs: the way is as long as the host says
+Player+UsePhantomArchers::CreateArcher	handled	WallReach.cs: the way is as long as the host says
+Player+UsePhantomKnights::ExecuteSkill	handled	WallReach.cs: the way is as long as the host says
+Player+UsePhantomLancers::ExecuteSkill	handled	WallReach.cs: the way is as long as the host says
+Player+UsePhantomSummoners::CreateSummoner	handled	WallReach.cs: the way is as long as the host says
+Player+UsePiercingShock::CreateLightningStream	handled	WallReach.cs: the way is as long as the host says
+Player+UseShatterStone::StartSkillPrep	handled	WallReach.cs: the way is as long as the host says
+Player+UseShockLace::ExecuteSkill	handled	WallReach.cs: the way is as long as the host says
+Player+UseThunderDrop::CreateThunderField	handled	WallReach.cs: the way is as long as the host says
+Player+UseThunderDrop::OnEnter	handled	PressFacing.cs: on the spot without an aim; WallReach.cs: the way is as long as the host says
+Player+UseVoidShift::CreateVoidShift	handled	WallReach.cs: the way is as long as the host says
+Player+UseWaterBlast::CreateWaterBlast	handled	WallReach.cs: the way is as long as the host says
+Player+BaseJumpState::OnEnter	handled	WallReach.cs: the way is as long as the host says; where a wizard lands its place is the host's too
+Player+ChaosDashState::OnEnter	handled	WallReach.cs: the way is as long as the host says; where a wizard lands its place is the host's too
+Player+PhantomMageDash::OnEnter	handled	WallReach.cs: the way is as long as the host says; where a wizard lands its place is the host's too
+Player+SlicingFieldDash::OnEnter	handled	WallReach.cs: the way is as long as the host says; where a wizard lands its place is the host's too
+Player+TeleStrikeState::OnEnter	handled	WallReach.cs: the way is as long as the host says; where a wizard lands its place is the host's too
+Player+UseChaosDrop::OnEnter	handled	PressFacing.cs: on the spot without an aim; WallReach.cs: the way is as long as the host says; where a wizard lands its place is the host's too
+Player+UseEarthRebound::InitJump	handled	WallReach.cs: the way is as long as the host says; where a wizard lands its place is the host's too
+Player+UseFlamePunch::InitJump	handled	WallReach.cs: the way is as long as the host says; where a wizard lands its place is the host's too
+Player+UseWaterSlam::OnEnter	handled	WallReach.cs: the way is as long as the host says; where a wizard lands its place is the host's too
+Player+UseWindSlam::SetOnEnterVars	handled	WallReach.cs: the way is as long as the host says; where a wizard lands its place is the host's too
+Player+UseWindSlam::Update	harmless	steered in every frame, and the place of the wizard is corrected like that of a run
+Beam::UpdateRangeVars	harmless	asked again in every step, so a screen is behind by the way of the news and no more
+ShockLace::FixedUpdate	harmless	asked again in every step
+ShockDragon::Update	harmless	asked again in every frame; where it comes down is the host's (ShotPlaceSync)
+BasicMinion+FollowParentState::Update	harmless	a minion follows the host's (WizardHelpers)
+BasicMinion::HandleTeleportToPlayer	harmless	a minion follows the host's (WizardHelpers)
+LightningMinion+LightningMinionAttackState::FixedUpdate	harmless	asked in every step, and the minion follows the host's (WizardHelpers)
+PhantomRogue::Create	harmless	it starts at its wizard and goes the way that this one aims, both compared (wiz); not in WizardHelpers
+PhantomSummoner::CreateOrb	harmless	a helper of a wizard, which follows the host's (WizardHelpers)
+FinalBossExitRoom::CreateSurvivalRoom	harmless	the room and what spawns in it are the host's (SurvivalRoomSyncPatch)
+MiniBossSummonState::SummonEnemies	harmless	where enemies spawn is the host's
+MiniBossLaserSummonState::SummonEnemies	harmless	where enemies spawn is the host's
+#
+# Enemies and bosses. An ordinary enemy's UpdateTargetVector is in OtherTargets.cs, a boss's in BossAimPlaces.cs, the place that a boss picks in EnemySyncPatch.cs
+Enemy+SkillState	handled	OtherTargets.cs: every aim of an ordinary enemy is the host's
+Boss+BossSkillState	handled	BossAimPlaces.cs: every aim of a boss is the host's, SameWay
+AirBoss+AirBossAirRailState	handled	BossAimPlaces.cs: he waits for the host's aim, and his line begins where the host's does
+AirBoss+AirBossGaleBlastState	handled	BossAimPlaces.cs: he stops with the host's boss and strikes his way; until then only where he runs
+AirBoss+AirBossPressureWaveState	handled	EarthWaves.cs: the host says whom a wave hunts; where it begins is the boss's pick
+AirBoss+AirBossTornadoDashState::UpdateMovementVars	handled	BossAimPlaces.cs: SameWay
+AirBoss+AirBossTwisterSlideState	handled	BossAimPlaces.cs: each shot goes to the host's place, AskHost
+AirBoss+AirBossWindArrowBallState	handled	BossAimPlaces.cs: the pick for the throw has a number of its own, Throws
+Archer+ArcherAttackSkillState	handled	ArcherAim.cs: the bow points where the host's does as it shoots
+SuperArcher+SuperArcherAttackState	handled	ArcherAim.cs: the bow points where the host's does as it shoots
+SuperArcher+SuperArcherSpreadShotState	handled	ArcherAim.cs: the bow points where the host's does as it shoots
+SuperArcher+SuperArcherStrafeState::OnEnter	handled	SuperArcherStrafe.cs: it strafes the way the host's does
+Blob+BlobAttackState::OnEnter	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does; whom its leap hits is the host's
+BlobRoller+BlobRollState::Update	handled	EnemySyncPatch.cs: EnemyTarget.Name names what it goes for, also a helper or a wall; Network/EnemyStateSync.cs: its body goes and looks where the host's does; whom it rolls over is in AttackTouchSync.cs
+BlobSpitter+BlobSpitState::OnEnter	handled	GroundAims.cs: AtTarget
+Coffin+CoffinAttackState	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does, and it strikes with that body; the circle (Spawn) hangs on it; when it strikes is in AttackBeats.cs
+Contestant	unused	nothing of the game creates a Contestant (not-synced.tsv)
+Contestant+AttackState	unused	nothing of the game creates a Contestant (not-synced.tsv)
+Contestant+ContestantChaseState	unused	nothing of the game creates a Contestant (not-synced.tsv)
+Contestant+FireballState	unused	nothing of the game creates a Contestant (not-synced.tsv)
+Contestant+SwordThrowState	unused	nothing of the game creates a Contestant (not-synced.tsv)
+Cyclops+CyclopsAttackState::OnEnter	handled	OtherTargets.cs: its beam begins the host's way, SameBeam
+Dove+DoveFlyState	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does
+EarthArcher+EarthArcherPoisonBombState::ExecuteSkill	handled	GroundAims.cs: AtTarget
+EarthBoss+EarthBossEarthClapState::ExecuteSkill	handled	ClapPlace.cs: the clap strikes at the hands of the host's boss; his aim is in BossAimPlaces.cs
+EarthBoss+EarthBossEarthPillarState::ExecuteSkill	handled	BossAimPlaces.cs: SameWay
+EarthBoss+EarthBossEarthPillarState::OnEnter	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+EarthBoss+EarthBossLeapAttackState::StartLeap	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix; where he lands is in LeapStrike.cs
+EarthBoss+EarthBossPoisonBombState::ExecuteSkill	handled	BossAimPlaces.cs: AskHost
+EarthBoss+EarthBossRockThrowState::CreateRock	handled	BossAimPlaces.cs: SameWay
+EarthKnight+EarthKnightPoisonBolasState	handled	EnemyShots.cs: each bola flies the way the host's does
+EarthLancer+EarthLancerSpearSpikeState::ExitTransition	handled	GroundAims.cs: the host says where each spike comes up
+EarthLancer+EarthLancerTremorLanceState::Update	handled	GroundAims.cs: AtPlace
+EarthMage+EarthMageThrowBoulderState::OnEnter	handled	GroundAims.cs: AtTarget
+EarthRogue+EarthRogueBurrowAttackState::Update	handled	GroundAims.cs: where he goes under and where his blast comes up
+EarthRogue+EarthRogueEarthCaltropState::UpdateTargetVars	handled	GroundAims.cs: AtTarget
+Enemy+AttackState::OnEnter	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does
+Enemy+AttackStateRotational::OnEnter	handled	SlashAims.cs: it strikes the way the host's does
+Enemy+BlizzardState::OnEnter	handled	GroundAims.cs: AtTarget
+Enemy+ChaseState	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does
+Enemy+DashState	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does
+Enemy+DiagonalDashState	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does
+Enemy+FleeState	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does
+Enemy+RandomTeleportState	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does; its portal (Spawn) is only a look, at the body and where that goes
+Enemy+RepositionState	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does
+Enemy+SurroundState	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does
+Enemy+RushState	handled	Network/EnemyStateSync.cs: where it rushes and when it is over is the host's
+Enemy+IdleState::HandleTargetAcquisition	handled	Network/EnemyStateSync.cs: which state comes next is the host's
+Enemy::AlertNearbyEnemies	handled	Network/EnemyStateSync.cs: who wakes up is the host's state
+Enemy::GetSurroundPoint	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does
+Enemy::HasTargetInfoLOS	handled	Network/EnemyStateSync.cs: only the host asks whether an attack is possible
+EnemyTurret+TurretAttackState::Update	handled	ShotPlaceSync.cs: it shoots where the host's shoots
+EnemyTurret+TurretIdleState::Update	harmless	only its eye turns; where it shoots is in ShotPlaceSync.cs
+FinalBoss+FinalBossChaosBallState	handled	BossAimPlaces.cs: SameWay
+FinalBoss+FinalBossChaosBeamState::ExecuteSkill	handled	BossAimPlaces.cs: AskHost and SameWay
+FinalBoss+FinalBossChaosGrabState::ExecuteSkill	handled	BossAimPlaces.cs: SameWay
+FinalBoss+FinalBossChaosWaveState::ExecuteSkill	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+FinalBoss+FinalBossDashState::get_UseDash	handled	Network/EnemyStateSync.cs: which state comes next is the host's
+FinalBoss+FinalBossLightningBossState::OnEnter	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+FinalBoss+FinalBossSuperBeamState	handled	AimAhead.cs: ahead of the wizard as on the host
+FinalBoss+FinalBossSuperClusterState::OnEnter	handled	AimAhead.cs: ahead of the wizard as on the host
+FinalBoss+FinalBossSuperCoilState::UpdateTargetVector	handled	AimAhead.cs: ahead of the wizard as on the host
+FinalBoss+FinalBossSuperEraserState::UpdateTargetVector	handled	AimAhead.cs: ahead of the wizard as on the host
+FinalBoss+FinalBossSuperSpearState::UpdateTargetVector	handled	AimAhead.cs: ahead of the wizard as on the host
+FinalBoss::GetTrackingVector	handled	AimAhead.cs: ahead of the wizard as on the host
+LightningBoss::GetTrackingPosition	handled	AimAhead.cs: ahead of the wizard as on the host
+LightningBoss+LightningBossSkyJavelinState::UpdateTargetPosition	handled	AimAhead.cs: ahead of the wizard as on the host
+FireBoss+FireBossDragonLineState::OnEnter	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+FireBoss+FireBossFireComboState::FixedUpdate	handled	BossAimPlaces.cs: he stops with the host's boss and strikes his way
+FireBoss+FireBossFireDashState	handled	BossAimPlaces.cs: SameWay
+FireBoss+FireBossFlareFadeState::CreateFlare	harmless	whom the flare turns towards as it flies: 95 of 100 hit within 0.6 units of the host's in the rounds until 651; the way it begins is in BossAimPlaces.cs
+FireBoss+FireBossFlareFadeState::ExecuteSkill	handled	BossAimPlaces.cs: SameWay
+FireBoss+FireBossFlareFadeState::OnEnter	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+FireBoss+FireBossHeelDropState::MeteorRain	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+FireBoss+FireBossHeelDropState::StartJump	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix; where he lands is in LeapStrike.cs
+FireBoss+FireBossVacuumExplosionState::ExecuteSkill	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+FlameArcher+FlameArcherFireBoomerangState::ExecuteSkill	handled	ReboundSync.cs: a boomerang turns where the host's does
+FlameArcher+FlameArcherThrowFlameState::OnEnter	handled	GroundAims.cs: AtTarget
+FlameLancer+FlameLancerThrownFireballState::OnEnter	handled	GroundAims.cs: AtTarget
+FlameMage+FlameMageFirePillarState::CreateFirePillar	handled	GroundAims.cs: AtTarget
+FlameRogue+FlameRogueFireShurikenState::ExecuteSkill	harmless	whom the shuriken turns towards as it flies: 95 of 100 hit within 0.1 units of the host's in the rounds until 651; the way it begins is in OtherTargets.cs
+FrostArcher+FrostArcherArrowShowerState::Update	handled	GroundAims.cs: AtPlace
+FrostLancer+FrostLancerIceBeamState::FixedUpdate	harmless	the beam turns a little towards the wizard in every step, so a screen is behind by the way of the news and no more
+FrostLancer+FrostLancerIceLanceState::OnEnter	handled	OtherTargets.cs: SameLance
+FrostLancer+FrostLancerIceWaveState::OnEnter	handled	GroundAims.cs: AtTarget, as every leap of a lancer
+Lancer+LancerLeapAttackState::OnEnter	handled	GroundAims.cs: AtTarget
+ThunderLancer+ThunderLancerThunderJavelinState::OnEnter	handled	GroundAims.cs: AtTarget, as every leap of a lancer
+WindLancer+WindLancerWindSlamState::OnEnter	handled	GroundAims.cs: AtTarget, as every leap of a lancer
+ThunderLancer+ThunderLancerGroundShockState::OnEnter	handled	GroundAims.cs: AtTarget
+IceBoss+IceBossAquaBeamState::ExecuteSkill	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+IceBoss+IceBossBlizzardState::OnEnter	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+IceBoss+IceBossIceDashState	handled	IceDashEnd.cs: the host says where the last straight stretch ends; before it the ice follows the wizard step by step, where the host's does (WaveWays.cs)
+IceBoss+IceBossIceLanceState::RetargetLances	handled	BossAimPlaces.cs: AskHost
+IceBoss+IceBossIceSwordState::OnEnter	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+IceBoss+IceBossWaterBarrageState::ExecuteSkill	handled	ShotPlaceSync.cs: the orbs go off where the host's do
+IceBoss+IceBossWaterBombState::ThrowWaterBombs	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+LightningBoss+LightningBossShrinkBoxState::OnEnter	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+LightningBoss+LightningBossTeleStrikeState::GetOverShootPosition	handled	Network/EnemyStateSync.cs: OrbPlace
+LightningBoss+LightningBossThunderDrumState::ExecuteSkill	handled	EnemySyncPatch.cs: the place that a boss picks is where the host's boss picked it, BossTargetPostfix
+Mage+BaseSpreadShotState::TargetFound	handled	OtherTargets.cs: every aim of an ordinary enemy is the host's; the second look a frame later keeps the first aim (AimOfVolley)
+MimicEnemy+MimicAttackState::OnEnter	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does; whom its leap hits is in AttackTouchSync.cs
+OrbChargeFamiliar+OrbChargeAttackState::OnEnter	handled	SlashAims.cs: the way of its rush is the host's
+OrbShootFamiliar+OrbShootAttackState::OnEnter	handled	SlashAims.cs: the way of its shot is the host's
+OrbFamiliar+OrbRoamState::OnEnter	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does
+OrbMetalFamiliar+SpinAttackState::OnEnter	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does
+PoisonPlant+PoisonPlantAttackState::OnEnter	handled	SlashAims.cs: it strikes the way the host's does
+PoisonPlant+PoisonPlantIdleState::UpdateAndFaceTarget	handled	SlashAims.cs: it strikes the way the host's does; here it only looks
+Rogue+RogueAttackState::OnEnter	handled	SlashAims.cs: it strikes the way the host's does
+Rogue+RogueHurtState::OnEnter	handled	Network/EnemyStateSync.cs: which state comes next, and where to, is the host's
+SuperRogue+SuperRogueHurtState::OnEnter	handled	Network/EnemyStateSync.cs: which state comes next, and where to, is the host's
+SuperRogue+SuperRogueTeleportState::OnEnter	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does; its clones (SummonClone) come as enemies of the host's, SceneEnemySyncPatch.cs
+SuperRogue+SuperRogueShurikenState::ThrowShuriken	handled	EnemyShots.cs: each flies the way the host's does
+Spider+ChaseState	unused	nothing of the game creates a Spider (not-synced.tsv)
+SuperCoffin+SuperCoffinAttackState::ExecuteSkill	handled	GroundAims.cs: where its block comes down
+SuperCoffin+SuperCoffinBlockBounceState::ExecuteSkill	handled	CoffinBlocks.cs: the host tells which way its row goes, and each block comes down where the host's does
+SuperCoffin+SuperCoffinJumpAttackState::ExecuteSkill	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does; ThrowToTargetVector moves the body, and EarthExplosion, the lid and the ring (CreateCoffinBlock) come down where that stands: 14 of 14 landings within 0.01 units in the runs of 28 and 29 Dec; the way of the ring is in AttackDice.cs
+SuperKnight+SuperKnightLungeState::OnLungeComplete	handled	Network/EnemyStateSync.cs: whether it lunges again is the host's
+SuperLancer+SuperLancerHundredLanceState::OnEnter	handled	SlashAims.cs: it strikes the way the host's does
+SuperSummoner+SuperSummonerBlastState::FireMinions	handled	SummonerOrbs.cs: the orbs go off with the host's; the way is in OtherTargets.cs
+ThunderMage+ThunderMageThunderBlastState::ExecuteSkill	handled	GroundAims.cs: AtPlace
+ThunderRogue+ThunderRogueLightningMoveState::get_TargetPosition	handled	GroundAims.cs: AtEndOfFlight, the trail of its stab ends where the host's arrived
+ThunderRogue+ThunderRogueThunderDropState::get_TargetPosition	handled	GroundAims.cs: AtEndOfFlight, its lightning strikes where the host's arrived
+ThunderRogue+ThunderRogueShockBombState::ExecuteSkill	handled	GroundAims.cs: AtTarget
+WindArcher+WindArcherWindVolleyState::OnEnter	handled	GroundAims.cs: AtBody: the ring of arrows is where the host's is
+WindKnight+WindKnightWindSlashState::OnEnter	handled	Network/EnemyStateSync.cs: its body goes and looks where the host's does; the way of its slashes is in OtherTargets.cs and WindSlashProjectile begins at its body
+WindRogue+WindRogueWindShurikenState::CreateWindShuriken	handled	WindShurikens.cs: it turns and ends where the host's does

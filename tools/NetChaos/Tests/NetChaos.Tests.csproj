@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests for NetChaos: dotnet run, with this folder as the project. No packages.
+       LiteNetLib is the mod's own bundled copy, to test with the mod's real network protocol. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <UseAppHost>false</UseAppHost>
+    <StartupObject>NetChaos.Tests.TestRunner</StartupObject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\*.cs" LinkBase="tool" />
+    <Compile Include="..\..\..\WolMultiplayer.Tests\Silence.cs" Link="runner\Silence.cs" />
+    <None Include="..\profiles\*.json" LinkBase="profiles" CopyToOutputDirectory="PreserveNewest" />
+    <Reference Include="LiteNetLib" HintPath="..\..\..\WolMultiplayer\lib\LiteNetLib.dll" />
+  </ItemGroup>
+
+</Project>

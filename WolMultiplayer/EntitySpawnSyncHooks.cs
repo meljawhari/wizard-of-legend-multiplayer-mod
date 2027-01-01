@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using UnityEngine;
 
 namespace WolMultiplayer
 {
@@ -7,15 +8,33 @@ namespace WolMultiplayer
         [HarmonyPatch(typeof(Summoner.SummonerMinionState), "SummonEnemy")]
         internal static class SummonerMinionRelay
         {
+            [HarmonyPrefix]
+            static bool Prefix() => GuestSummonBlock.Prefix(); // guests get it from the host
+
             [HarmonyPostfix]
-            static void Postfix(object __instance) => EntitySpawnSync.HostRelayMinion(__instance);
+            static void Postfix(Summoner.SummonerMinionState __instance, Vector2 givenPosition,
+                                BasicMinion ___currentMinion)
+            {
+                if (___currentMinion != null)
+                    EntitySpawnSync.HostRelay(__instance.parent, ___currentMinion, __instance.minionPrefab,
+                        givenPosition, __instance.healthValue);
+            }
         }
 
         [HarmonyPatch(typeof(Summoner.SummonerSeekerState), "SummonEnemy")]
         internal static class SummonerSeekerRelay
         {
+            [HarmonyPrefix]
+            static bool Prefix() => GuestSummonBlock.Prefix(); // guests get it from the host
+
             [HarmonyPostfix]
-            static void Postfix(object __instance) => EntitySpawnSync.HostRelaySeeker(__instance);
+            static void Postfix(Summoner.SummonerSeekerState __instance, Vector2 givenPosition,
+                                Seeker ___currentSeeker)
+            {
+                if (___currentSeeker != null)
+                    EntitySpawnSync.HostRelay(__instance.parent, ___currentSeeker, __instance.seekerPrefab,
+                        givenPosition, __instance.healthValue);
+            }
         }
     }
 }

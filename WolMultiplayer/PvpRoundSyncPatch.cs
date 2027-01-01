@@ -1,5 +1,5 @@
-﻿using System.Collections.Generic;
-using System.IO;
+﻿using System.IO;
+using System.Reflection;
 using HarmonyLib;
 using Rewired;
 using UnityEngine;
@@ -8,9 +8,8 @@ using WolMultiplayer.Network;
 
 namespace WolMultiplayer
 {
-    // PvP round flow is keyed off player death FSM states, which PlayerStateSync
-    // mirrors — so the client's PvpController follows the host naturally. The three
-    // remaining local-random / local-input decisions are relayed here:
+    // The host decides who wins a round and when the next one begins (VersusRound.cs). Three more
+    // local-random / local-input decisions are relayed here:
     //   1. Skill drops (timing, skill, location, empowered) — host relays DropSkill.
     //   2. The client's HandleSkillSpawn is suppressed (its rolls would diverge).
     //   3. The post-match rematch prompt polls local input — host relays its
@@ -23,16 +22,25 @@ namespace WolMultiplayer
         [HarmonyPrefix]
         static bool Prefix()
         {
+            Running = true;
             return !(NetManager.IsConnected && !NetManager.IsHost);
         }
+
+        /// <summary>The arena gives an arcana right now, and opens a portal for it.</summary>
+        internal static bool Running { get; private set; }
+
+        [HarmonyFinalizer]
+        static void Finalizer() => Running = false;
     }
 
     // PvP skill drops: the final resting position is RANDOMIZED inside
     // ItemSpawner.SpawnItem (GetRandomSpawnLocation → item.targetVector) with
     // independent UnityEngine.Random on each instance, so relaying only the base
-    // spawn location left the arcana at DIFFERENT spots on each screen (found
-    // 2026-08-03). Fix: relay the host's ACTUAL final position (targetVector) and
-    // spawn the client's item there with NO re-randomization.
+    // spawn location would leave the arcana at DIFFERENT spots on each screen. So the
+    // host's ACTUAL final position (targetVector) is relayed and the client's item
+    // hops there with NO re-randomization, from the place where the host's appeared. Its portal
+    // opens there too: it stood below the resting place, up to 2.9 units from the host's, in every
+    // match (landing-press-versus 2026-12-28_16-24-16, 48.5 s), and also under an arcana that a wizard put down, which has none.
     //
     // NOT attribute-patched — applied deferred (see PROGRESS.md static-init rule).
     internal static class PvpSkillDropRelayPatch
@@ -43,7 +51,7 @@ namespace WolMultiplayer
 
         // Host postfix on ItemSpawner.SpawnItem: relay every PvP SkillDrop's resolved
         // skill (otherValue carries the Signature/Empowered/New suffixes) + final pos.
-        internal static void SpawnItemPostfix(ItemSpawner.PoolType poolType,
+        internal static void SpawnItemPostfix(ItemSpawner.PoolType poolType, Vector2 __1,
             string otherValue, bool useLifeTime, PickupItem __result)
         {
             if (Applying || __result == null) return;
@@ -54,16 +62,12 @@ namespace WolMultiplayer
                 ? (Vector2)__result.transform.position
                 : __result.targetVector;
 
-            using (var ms = new MemoryStream())
-            using (var w = new BinaryWriter(ms))
-            {
-                w.Write(finalPos.x);
-                w.Write(finalPos.y);
-                w.Write(otherValue ?? string.Empty);
-                w.Write(useLifeTime);
-                w.Flush();
-                NetManager.SendMsg(MsgType.PvpSkillDrop, ms.ToArray());
-            }
+            NetManager.SendMsg(MsgType.PvpSkillDrop,
+                new ArenaDrop
+                {
+                    X = finalPos.x, Y = finalPos.y, Skill = otherValue ?? string.Empty, TimesOut = useLifeTime,
+                    FromX = __1.x, FromY = __1.y, Hops = !__result.finishedMoving, Portal = PvpSkillSpawnSuppressPatch.Running,
+                }.Write());
             Plugin.Log.LogInfo($"[Pvp] SkillDrop relayed: {otherValue} @ {finalPos}");
         }
 
@@ -83,30 +87,28 @@ namespace WolMultiplayer
 
         public static void ClientApply(byte[] data)
         {
-            using (var ms = new MemoryStream(data))
-            using (var r = new BinaryReader(ms))
+            var drop = ArenaDrop.Read(data);
+            var pos = new Vector2(drop.X, drop.Y);
+            Applying = true;
+            try
             {
-                float x = r.ReadSingle();
-                float y = r.ReadSingle();
-                string otherValue = r.ReadString();
-                bool useLifeTime = r.ReadBoolean();
-
-                var pos = new Vector2(x, y);
-                Applying = true;
-                try
+                // No re-randomization (randomizeSpawnLocation:false, randomizeMovement:false).
+                var from = new Vector2(drop.FromX, drop.FromY);
+                var item = GameController.itemSpawner.SpawnItem(
+                    ItemSpawner.PoolType.SkillDrop, drop.Hops ? from : pos,
+                    randomizeSpawnLocation: false, 1.5f, drop.Skill,
+                    useMinDist: false, drop.TimesOut,
+                    randomizeMovement: false);
+                if (drop.Hops && item != null) // as FloorLootSync.Create
                 {
-                    // Exact position, no re-randomization (randomizeSpawnLocation:false,
-                    // randomizeMovement:false) so it lands precisely where the host's did.
-                    GameController.itemSpawner.SpawnItem(
-                        ItemSpawner.PoolType.SkillDrop, pos,
-                        randomizeSpawnLocation: false, 1.5f, otherValue,
-                        useMinDist: false, useLifeTime,
-                        randomizeMovement: false);
-                    Player.SpawnAllyPortal(new Vector2(x, y - 0.5f), 0.5f);
+                    item.targetVector = pos;
+                    item.SetInitDistance();
                 }
-                finally { Applying = false; }
-                Plugin.Log.LogInfo($"[Pvp] SkillDrop applied: {otherValue} @ {pos}");
+                SoundManager.PlayAudio("DropSpell", 1f, false, -1f, -1f); // as LootManager.DropSkill
+                if (drop.Portal) Player.SpawnAllyPortal(from + 0.5f * Vector2.down, 0.5f); // as HandleSkillSpawn
             }
+            finally { Applying = false; }
+            Plugin.Log.LogInfo($"[Pvp] SkillDrop applied: {drop.Skill} @ {pos}");
         }
     }
 
@@ -115,30 +117,31 @@ namespace WolMultiplayer
     // The vanilla end-of-match prompt is decided by the WINNER, who can be on
     // EITHER instance. The HOST is the sole executor of ResetStage(full)[+LoadLevel]
     // (authoritative for scene transitions); the client must NEVER run them from its
-    // own MatchOver (that gave the black-screen when P2 won and chose Exit).
+    // own MatchOver (black screen when a guest wins and chooses Exit).
     //
     // Symmetric choice sync (no fragile winner/decider reflection — a WinnerId
-    // disagreement between instances could deadlock the host, found 2026-08-03):
+    // disagreement between instances could deadlock the host):
     // during the prompt, each instance RELAYS its local human's Confirm/Cancel to the
     // peer AND resolves its own prompt from a relayed choice. Whoever presses (the
     // winner, in practice) drives both. The HOST executes; the client's ResetStage/
     // LoadLevel are suppressed and it mirrors via PvpReset + RoomTransition relays.
     internal static class PvpMatchEnd
     {
-        internal static bool RelayDrivenReset;  // set when Plugin applies a relayed PvpReset
-        internal static bool ClientRelayLoad;   // set when Plugin applies a relayed scene load
+        internal static bool RelayDrivenReset;  // set while a relayed PvpReset is applied
+        internal static bool ClientRelayLoad;   // set while a relayed scene load starts
         private static bool _relayedThisPrompt;
         internal static bool Injecting;         // this GetAnyDeviceButton call is an injected choice
 
         // Cached from PvpController.Awake. We cache the buttonPrompts GameObject directly
         // so PromptActive() is O(1) — NO FindObjectOfType, NO per-call reflection. The
         // prompt patches run PromptActive() on every InputController.GetAnyDeviceButton
-        // call (incl. the title-screen menu every frame); the old FindObjectOfType-on-null
-        // there made the title cursor choppy when connected (user report 2026-08-03).
+        // call (incl. the title-screen menu every frame), where a scan makes the cursor choppy.
         private static GameObject? _buttonPrompts;
+        internal static PvpController? Controller; // Unity-null once its scene is gone
 
         internal static void SetCtrl(PvpController c)
         {
+            Controller = c;
             _buttonPrompts = Traverse.Create(c).Field("buttonPrompts").GetValue() as GameObject;
         }
 
@@ -172,29 +175,34 @@ namespace WolMultiplayer
 
             if (NetManager.IsHost)
             {
+                NetManager.SendMsg(MsgType.PvpReset, new VersusNews
+                {
+                    Kind = fullReset ? VersusNewsKind.Rematch : VersusNewsKind.NextRound,
+                    LastState = PlayerStateSync.LastSent
+                }.Write());
                 if (fullReset)
                 {
-                    NetManager.SendMsg(MsgType.PvpReset, new byte[0]);
                     Plugin.Log.LogInfo("[Pvp] ResetStage(full) relayed");
+                    PvpWinTokenWidenPatch.RemoveRows();
+                    VersusRound.RematchBegins();
                 }
                 return true; // host executes
             }
 
-            // Client: between-round ResetStage(false) runs normally (keyed off mirrored
-            // deaths). Match-end ResetStage(full) is host-driven — suppress the client's
-            // own call; only a relay-applied reset passes. (The LoadLevel that follows in
-            // MatchOver's exit branch is blocked deterministically by ClientLoadGatePatch.)
-            if (fullReset && !PvpMatchEnd.RelayDrivenReset)
+            // Client: both are host-driven. The one between two rounds waits for the host's
+            // (VersusRound), at match end only a relay-applied reset passes. (The LoadLevel that follows
+            // in MatchOver's exit branch is blocked deterministically by ClientLoadGatePatch.)
+            if (!PvpMatchEnd.RelayDrivenReset && (fullReset || !VersusRound.MayReset()))
                 return false;
+            if (fullReset) PvpWinTokenWidenPatch.RemoveRows();
             return true;
         }
     }
 
     // Client scene loads are host-authoritative: suppress any client-initiated
     // GameController.LoadLevel EXCEPT relay-driven ones and TitleScreen (exit/disconnect).
-    // Deterministic replacement for the old per-frame guard — this is what stops the
-    // client's MatchOver LoadLevel("PvP") from black-screening the client, and it
-    // generalizes the existing NextLevelLoader suppression to the root.
+    // This is what stops the client's MatchOver LoadLevel("PvP") from black-screening
+    // the client; it covers every caller, not only NextLevelLoader.
     [HarmonyPatch(typeof(GameController), "LoadLevel")]
     internal static class ClientLoadGatePatch
     {
@@ -206,7 +214,7 @@ namespace WolMultiplayer
             // queuedLevelName) and returns; GameController.Update then re-calls
             // LoadLevel(queuedLevelName) to actually load. That deferred re-call MUST
             // be allowed or an approved load never finishes → client hangs on the
-            // loading screen (found 2026-08-03). Gate only INITIAL calls.
+            // loading screen. Gate only INITIAL calls.
             if (GameController.queuedLevelName != string.Empty
                 && givenLevelName == GameController.queuedLevelName) return true;
             if (PvpMatchEnd.ClientRelayLoad) return true;      // relay-driven initial load
@@ -224,7 +232,39 @@ namespace WolMultiplayer
         static void Postfix(PvpController __instance) => PvpMatchEnd.SetCtrl(__instance);
     }
 
-    // ── F3: versus for N>=3 players ──────────────────────────────────────────
+    [HarmonyPatch(typeof(StageTitleUI), "Announce")]
+    internal static class PvpWinnerTextPatch
+    {
+        private static readonly AccessTools.FieldRef<StageTitleUI, UnityEngine.UI.Text> Line = AccessTools.FieldRefAccess<StageTitleUI, UnityEngine.UI.Text>("stageTitleText");
+
+        // A name of 32 wide letters is several times as wide as the screen in these large ones: smaller letters, then fewer.
+        private static string Shorter(StageTitleUI title, string name, string won, ref int fontSize)
+        {
+            var line = Line(title);
+            if (line == null || LineWidth.CanvasOf(line) == null) return name;
+            string shown = NameFit.Fit(name, fontSize, fontSize / 2, LineWidth.OfScreen(line),
+                (text, size) => LineWidth.Of(line, text + won, TextManager.GetAdjustedFontSize(size)), out int fitted);
+            fontSize = fitted;
+            return shown;
+        }
+
+        [HarmonyPrefix]
+        static bool Prefix(StageTitleUI __instance, ref string announceText, ref int fontSize)
+        {
+            if (!NetManager.IsConnected || PvpMatchEnd.Controller == null) return true;
+            if (VersusRound.WrongDraw(announceText))
+            {
+                __instance.AnnounceVictory(TextManager.GetUIText("pvp-victory")); // comes back here with that text
+                return false;
+            }
+            int size = fontSize;
+            announceText = VersusRound.ResultText(announceText, (name, won) => Shorter(__instance, name, won, ref size));
+            fontSize = size;
+            return true;
+        }
+    }
+
+    // ── versus for N>=3 players ──────────────────────────────────────────
     // Vanilla hardcodes numberOfPlayers=2, which sizes every round array and gates
     // warmup via BothPlayersAlive (activePlayers.Length == numberOfPlayers) — never
     // true at 3-4 players (the warmup deadlock). Setting the real count BEFORE
@@ -238,49 +278,28 @@ namespace WolMultiplayer
             if (!NetManager.IsConnected) return;
             int n = GameController.activePlayers?.Length ?? 0;
             if (n < 2) n = NetManager.PeerSlotCount + 1; // boot-race fallback
-            int target = Mathf.Clamp(n, 2, Plugin.MaxPlayersValue);
+            int target = Mathf.Clamp(n, 2, NetManager.MaxSlots);
             AccessTools.Field(typeof(PvpController), "numberOfPlayers")
                        .SetValue(__instance, target);
             Plugin.Log.LogInfo($"[Pvp] numberOfPlayers -> {target} (active={n})");
         }
     }
 
-    // Slots 2+ have no vanilla spawn transform: place them beside P2Spawn after
-    // each stage layout so they never stack at origin. (Warmup readiness is
-    // generalized in PvpNPlayerReadyPatch — see its header for why cloning
-    // "pads" was the wrong mechanism.)
+    // Before the first bell the game leaves slots 2+ where they were created.
     [HarmonyPatch(typeof(PvpController), "SetStageLayout")]
     internal static class PvpExtraSpawnPlacementPatch
     {
         [HarmonyPostfix]
         static void Postfix(PvpController __instance)
         {
-            if (!NetManager.IsConnected) return;
-            var scripts = GameController.playerScripts;
-            if (scripts == null) return;
-            try
-            {
-                var p2 = (Vector3)AccessTools.Field(typeof(PvpController), "p2StartPos")
-                                            .GetValue(__instance);
-                for (int s = 2; s < scripts.Length; s++)
-                {
-                    if (scripts[s] == null) continue;
-                    float ring = 1.6f * (s - 1);
-                    Vector3 pos = p2 + new Vector3(ring, 0f, (s % 2 == 0) ? 0.8f : -0.8f);
-                    var rb = scripts[s].GetComponent<Rigidbody2D>();
-                    if (rb != null) { rb.position = pos; rb.velocity = Vector2.zero; }
-                    scripts[s].transform.position = new Vector3(pos.x, pos.y,
-                        scripts[s].transform.position.z);
-                }
-            }
-            catch (System.Exception e)
-            {
-                Plugin.Log.LogWarning($"[Pvp] extra-slot placement failed: {e.Message}");
-            }
+            if (!NetManager.IsConnected || GameController.activePlayers == null) return;
+            foreach (Player wizard in GameController.activePlayers)
+                if (wizard != null && wizard.playerID >= 2)
+                    PlayerStateSync.Place(wizard, VersusPlaces.Of(__instance, wizard.playerID));
         }
     }
 
-    // ── F3 multi-round: FFA round semantics at N>2 ───────────────────────────
+    // ── multi-round: FFA round semantics at N>2 ───────────────────────────
     // Vanilla round lifecycle assumes DUO everywhere:
     //   * Update()'s live-match gate `!BothPlayersAlive` ends the round on the
     //     FIRST death (at N=3 two wizards are still standing). The INTENT is
@@ -296,6 +315,12 @@ namespace WolMultiplayer
     [HarmonyPatch(typeof(PvpController), "BothPlayersAlive", MethodType.Getter)]
     internal static class PvpFfaAliveGatePatch
     {
+        // Cached: PvpController.Update asks this every frame.
+        private static readonly FieldInfo PlayersReadyField =
+            AccessTools.Field(typeof(PvpController), "playersReady");
+        private static readonly FieldInfo MatchOverField =
+            AccessTools.Field(typeof(PvpController), "matchOver");
+
         [HarmonyPostfix]
         static void Postfix(PvpController __instance, ref bool __result)
         {
@@ -306,12 +331,16 @@ namespace WolMultiplayer
             // running); at <=1 alive leave vanilla false -> MatchOver fires.
             // Duo is provably untouched: after the single death alive==1 ->
             // stays false, exactly vanilla.
-            if (__result || !NetManager.IsConnected) return;
-            bool ready = (bool)AccessTools.Field(typeof(PvpController), "playersReady")
-                                       .GetValue(__instance);
-            bool over = (bool)AccessTools.Field(typeof(PvpController), "matchOver")
-                                        .GetValue(__instance);
+            if (!NetManager.IsConnected) return;
+            bool ready = (bool)PlayersReadyField.GetValue(__instance);
+            bool over = (bool)MatchOverField.GetValue(__instance);
             if (!ready || over) return;
+            if (!NetManager.IsHost)
+            {
+                __result = !VersusRound.EndDue; // who lies dead here does not count
+                return;
+            }
+            if (__result) return;
 
             var players = GameController.activePlayers;
             int alive = 0;
@@ -323,56 +352,69 @@ namespace WolMultiplayer
         }
     }
 
-    // Win-token widening: clone P2's counter container once per extra slot
-    // (stacked below the duo rows) and route slots 2+ tokens into them.
+    // Win-token widening: slots 2+ get their own row, cloned from P2's and stacked below the
+    // duo rows. The row must exist before the slot's first token: vanilla clamps the slot to
+    // 0..1 and would hang the token on P2's row.
     [HarmonyPatch(typeof(PvpController), "AddWinToken")]
     internal static class PvpWinTokenWidenPatch
     {
         internal static readonly Transform[] ExtraContainers =
             new Transform[NetManager.MaxSlots];
 
-        [HarmonyPostfix]
-        static void BuildContainers(PvpController __instance)
+        private static Transform RowFor(PvpController ctrl, int slot)
         {
-            if (!NetManager.IsConnected) return;
-            try
+            if (ExtraContainers[slot] != null) return ExtraContainers[slot];
+            var p2Row = ((Transform[])AccessTools.Field(typeof(PvpController),
+                "winCountTransform").GetValue(ctrl))[1];
+            var row = Object.Instantiate(p2Row.gameObject, p2Row.parent).GetComponent<RectTransform>();
+            row.name = "P" + (slot + 1) + "WinCount";
+            for (int i = row.childCount - 1; i >= 0; i--)
+                Object.DestroyImmediate(row.GetChild(i).gameObject); // the wins P2 already has
+            row.anchoredPosition = p2Row.GetComponent<RectTransform>().anchoredPosition
+                                   + new Vector2(0f, -60f * (slot - 1));
+            Plugin.Log.LogInfo($"[Pvp] cloned win-count row for slot {slot}");
+            return ExtraContainers[slot] = row;
+        }
+
+        // The win that the counter of this slot now stands at, for who was not there when it was won.
+        internal static void Hang(PvpController ctrl, int slot)
+        {
+            Player[] wizards = GameController.playerScripts;
+            Color cape = slot < wizards.Length && wizards[slot] != null ? wizards[slot].capeColor : Color.gray;
+            AccessTools.Method(typeof(PvpController), "AddWinToken").Invoke(ctrl, new object[] { slot, cape });
+        }
+
+        internal static void TakeOff(PvpController ctrl, int slot)
+        {
+            Transform row = slot > 1 ? ExtraContainers[slot] : ((Transform[])AccessTools.Field(typeof(PvpController), "winCountTransform").GetValue(ctrl))[slot];
+            for (int i = row != null ? row.childCount - 1 : -1; i >= 0; i--)
+                if (row!.GetChild(i).Find("CapeColor") != null) Object.DestroyImmediate(row.GetChild(i).gameObject);
+        }
+
+        // A rematch starts at zero wins; vanilla only empties the duo rows.
+        internal static void RemoveRows()
+        {
+            for (int s = 0; s < ExtraContainers.Length; s++)
             {
-                var arr = (Transform[])AccessTools.Field(typeof(PvpController),
-                    "winCountTransform").GetValue(__instance);
-                if (arr == null || arr.Length < 2 || arr[1] == null) return;
-                for (int s = 2; s < NetManager.MaxSlots; s++)
-                {
-                    if (ExtraContainers[s] != null) continue;
-                    var go = Object.Instantiate(arr[1].gameObject, arr[1].parent);
-                    go.name = "P" + (s + 1) + "WinCount";
-                    var rt = go.GetComponent<RectTransform>();
-                    var p2rt = arr[1].GetComponent<RectTransform>();
-                    rt.anchoredPosition = p2rt.anchoredPosition
-                                          + new Vector2(0f, -60f * (s - 1));
-                    ExtraContainers[s] = rt;
-                    Plugin.Log.LogInfo($"[Pvp] cloned win-count row for slot {s}");
-                }
-            }
-            catch (System.Exception e)
-            {
-                Plugin.Log.LogWarning($"[Pvp] win-count widening failed: {e.Message}");
+                if (ExtraContainers[s] != null) Object.Destroy(ExtraContainers[s].gameObject);
+                ExtraContainers[s] = null!;
             }
         }
 
         [HarmonyPrefix]
         static bool Prefix(PvpController __instance, int playerID, Color capeColor)
         {
-            if (playerID <= 1 || !NetManager.IsConnected ||
-                ExtraContainers[playerID] == null) return true;
+            if (playerID <= 1 || !NetManager.IsConnected) return true;
             try
             {
+                var row = RowFor(__instance, playerID);
                 var prefab = (GameObject)AccessTools.Field(typeof(PvpController),
                     "winCountTokenPrefab").GetValue(__instance);
                 var counts = (int[])AccessTools.Field(typeof(PvpController),
                     "playerWinCounts").GetValue(__instance);
                 var go = Object.Instantiate(prefab);
                 var rt = go.GetComponent<RectTransform>();
-                rt.SetParent(ExtraContainers[playerID], false);
+                rt.SetParent(row, false);
                 float num = 0.14f * (counts[playerID] - 1);
                 rt.anchorMin = new Vector2(num, 0f);
                 rt.anchorMax = new Vector2(num + 0.14f, 1f);
@@ -394,51 +436,13 @@ namespace WolMultiplayer
         }
     }
 
-    // Round-reset widening (F3): vanilla ResetPlayers assigns EVERY non-host
-    // myOrigin = p2StartPos — slots 1+ stack at one point. Postfix re-rings
-    // extra-slot origins and teleports the bodies onto them (Rigidbody2D
-    // channel).
-    [HarmonyPatch(typeof(PvpController), "ResetPlayers")]
-    internal static class PvpNPlayerResetPatch
-    {
-        [HarmonyPostfix]
-        static void Postfix(PvpController __instance)
-        {
-            if (!NetManager.IsConnected) return;
-            var players = GameController.activePlayers;
-            if (players == null) return;
-            try
-            {
-                var p2 = (Vector3)AccessTools.Field(typeof(PvpController), "p2StartPos")
-                                            .GetValue(__instance);
-                foreach (var p in players)
-                {
-                    if (p == null || p.playerID < 2) continue;
-                    int s = p.playerID;
-                    Vector3 off = p2 + new Vector3(1.6f * (s - 1), 0f,
-                        (s % 2 == 0) ? 0.8f : -0.8f);
-                    p.myOrigin = off;
-                    p.lastCheckpoint = off;
-                    var rb = p.GetComponent<Rigidbody2D>();
-                    if (rb != null) { rb.position = off; rb.velocity = Vector2.zero; }
-                    p.transform.position = new Vector3(off.x, off.y, p.transform.position.z);
-                }
-            }
-            catch (System.Exception e)
-            {
-                Plugin.Log.LogWarning($"[Pvp] N-player reset widening failed: {e.Message}");
-            }
-        }
-    }
-
-    // ── F3 readiness generalization ──────────────────────────────────────────
+    // ── readiness generalization ──────────────────────────────────────────
     // Vanilla warmup readiness is PHYSICS-TRIGGER positional: each player's
     // own "AllyFloorContact" child collider must overlap one of the TWO
     // trigger zones shipped with each arena (OnTriggerStay2D keyed by
     // col.transform.parent.GetComponent<Player>()). At N>2 there are no
-    // zones for extra slots and none ship as world objects to clone — the
-    // run _23-54-51 geometry dump proved a wizard parked exactly on a cloned
-    // lookalike never latches. Generalize the INTENT instead of the
+    // zones for extra slots and none ship as world objects to clone, and a
+    // wizard parked exactly on a cloned lookalike never latches. Generalize the INTENT instead of the
     // mechanism: everyone is "in position" when every wizard is alive and
     // stationary (warmup has no movement input; during live rounds wizards
     // move, so vanilla behavior is untouched there).
@@ -466,17 +470,26 @@ namespace WolMultiplayer
         }
     }
 
-    // ── F6: roster-array guard for PvpController.Update ──────────────────────
-    // Vanilla sizes playerReadyCheck/playerFallCheck to numberOfPlayers and
+    // ── roster-array guard for PvpController.Update ──────────────────────
+    // Vanilla sizes playerReadyCheck/playerFallCheck/playerWinCounts to numberOfPlayers and
     // Update indexes them by EVERY active player's playerID. Stray joins
-    // ("Press A/Space" windows - owner observation) create transient players
+    // ("Press A/Space" windows) create transient players
     // whose IDs exceed the arrays -> IndexOutOfRangeException every tick ->
-    // PvpController.Update dies -> bell never rings -> round frozen (observed
-    // runs _03-48-47/_03-54-57). Grow the arrays defensively whenever a
+    // PvpController.Update dies -> bell never rings -> round frozen. Grow the arrays defensively whenever a
     // higher ID appears; vanilla logic otherwise untouched.
     [HarmonyPatch(typeof(PvpController), "Update")]
     internal static class PvpRosterArrayGuardPatch
     {
+        // Cached: this runs on every PvpController.Update.
+        private static readonly FieldInfo NumberOfPlayersField =
+            AccessTools.Field(typeof(PvpController), "numberOfPlayers");
+        private static readonly FieldInfo ReadyCheckField =
+            AccessTools.Field(typeof(PvpController), "playerReadyCheck");
+        private static readonly FieldInfo FallCheckField =
+            AccessTools.Field(typeof(PvpController), "playerFallCheck");
+        private static readonly FieldInfo WinCountsField =
+            AccessTools.Field(typeof(PvpController), "playerWinCounts");
+
         [HarmonyPrefix]
         static void Prefix(PvpController __instance)
         {
@@ -486,12 +499,17 @@ namespace WolMultiplayer
             // Keep numberOfPlayers coupled to the LIVE roster. Start-time
             // sampling races puppet streaming on clients (frozen at 2 while 3
             // stand -> warmup check unsatisfiable -> bell never rings).
-            int expected = Mathf.Clamp(players.Length, 2, Plugin.MaxPlayersValue);
-            var npField = AccessTools.Field(typeof(PvpController), "numberOfPlayers");
-            int current = (int)npField.GetValue(__instance);
+            // Between rounds the wizards come back one by one. The host counts the
+            // guests whose wizard is still to come, or the next round starts without
+            // them: not reset, not at their start position, not protected until the bell.
+            int roster = players.Length;
+            if (NetManager.IsConnected && NetManager.IsHost)
+                roster = Mathf.Max(roster, NetManager.PeerSlotCount + 1);
+            int expected = Mathf.Clamp(roster, 2, NetManager.MaxSlots);
+            int current = (int)NumberOfPlayersField.GetValue(__instance);
             if (current != expected)
             {
-                npField.SetValue(__instance, expected);
+                NumberOfPlayersField.SetValue(__instance, expected);
                 Plugin.Log.LogInfo($"[Pvp] numberOfPlayers {current} -> {expected} (live roster)");
             }
 
@@ -499,17 +517,20 @@ namespace WolMultiplayer
             foreach (var p in players)
                 if (p != null && p.playerID + 1 > needed) needed = p.playerID + 1;
             if (needed == 0) return;
-            foreach (var fieldName in new[] { "playerReadyCheck", "playerFallCheck" })
-            {
-                var arr = AccessTools.Field(typeof(PvpController), fieldName)
-                                     ?.GetValue(__instance) as bool[];
-                if (arr == null || arr.Length >= needed) continue;
-                var grown = new bool[needed];
-                arr.CopyTo(grown, 0);
-                AccessTools.Field(typeof(PvpController), fieldName)
-                           .SetValue(__instance, grown);
-                Plugin.Log.LogInfo($"[Pvp] grew {fieldName} -> {needed} (stray join guard)");
-            }
+            Grow<bool>(ReadyCheckField, __instance, needed);
+            Grow<bool>(FallCheckField, __instance, needed);
+            // MatchOver also reads win counts for every i < numberOfPlayers.
+            Grow<int>(WinCountsField, __instance, Mathf.Max(needed, expected));
+        }
+
+        private static void Grow<T>(FieldInfo field, PvpController instance, int needed)
+        {
+            var arr = field.GetValue(instance) as T[];
+            if (arr == null || arr.Length >= needed) return;
+            var grown = new T[needed];
+            arr.CopyTo(grown, 0);
+            field.SetValue(instance, grown);
+            Plugin.Log.LogInfo($"[Pvp] grew {field.Name} -> {needed} (stray join guard)");
         }
     }
 
@@ -610,5 +631,3 @@ namespace WolMultiplayer
         }
     }
 }
-
-

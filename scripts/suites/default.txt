@@ -1,0 +1,317 @@
+# Default suite: the quick everyday set, plus the timing check. Mostly one line per topic, with 3 or 4
+# players where there is a choice. Other player counts and variants are in full.txt and polish.txt.
+# <scenario> [instances] [tcp] [profiles=a,b] [chaos=file] [exclusive] [timeout=seconds] [fps=n] [window=shape] [nocompare=reason] [then-without-mod]
+# nocompare=too-short: the scenario never leaves the title screen, so there is no shared play to compare.
+# window=21:9 or 4:3: how the window starts, 16:9 without it. Kept on the long lines on purpose, so that every round has all three.
+# fps=0: input-latency is about the input backlog of 300+ fps, which a frame cap hides.
+
+handshake-mismatch    nocompare=too-short
+settings-smoke        nocompare=too-short
+screen-keyboard       nocompare=too-short timeout=420
+tcp-regression        tcp
+corrupt-fuzz          nocompare=too-short
+peer-drop-recovery
+# One game stands still for 8 s, as when its window is dragged; its line is up (AutoTest/FreezeProof.cs).
+freeze-guest        3 timeout=420
+freeze-host         3 timeout=420
+freeze-guest-versus   timeout=420
+freeze-host-versus    timeout=420
+reconnect-suite
+join-state            timeout=900
+join-held             timeout=420
+join-quick-host       timeout=900
+boss-sync             timeout=600
+boss-sync             fps=144,60 timeout=600
+# The slowest computers that still play well, on one side only.
+boss-sync             fps=144,30 timeout=600
+boss-sync             fps=30,144 timeout=600
+boss-speech           timeout=600
+boss-speech-behind    timeout=600 nocompare=guest-held-back-by-test
+boss-speech-last      timeout=600 nocompare=guest-held-back-by-test
+boss-speech-joiner    timeout=600 nocompare=guest-cut-off-by-test
+boss-last-blow        timeout=420
+boss-duel-3p        3 timeout=600
+boss-duel-leave-3p  3 timeout=600
+pause-sync-3p       3 timeout=420
+pause-alone           timeout=600
+pause-alone-floor     timeout=600
+save-isolation        profiles=advanced,fresh timeout=600 then-without-mod
+save-isolation        profiles=fresh,advanced timeout=600 then-without-mod
+tutorial-path         profiles=fresh,cleared timeout=600
+connect-3           3 nocompare=too-short
+late-join-replay    3 timeout=420
+
+coop-move-smoke
+coop-move-smoke       tcp
+mirror-probe
+coop-hub-4          4 timeout=480
+coop-loot-pickup      timeout=420
+coop-store-3p       3 timeout=600
+shop-sounds           timeout=600
+coop-floors-3p      3 timeout=600 window=16:9
+relic-chance          timeout=420
+last-guard            timeout=420
+clone-coin            timeout=480
+cooldown-edge         timeout=600
+cooldown-edge-versus  timeout=600
+refused-cold          nocompare=a-cast-on-one-screen-only timeout=480
+refused-cold-versus   nocompare=a-cast-on-one-screen-only timeout=480
+refused-cold-3p         3 nocompare=a-cast-on-one-screen-only timeout=480
+refused-cold-versus-3p  3 nocompare=a-cast-on-one-screen-only timeout=480
+tap-edge              timeout=420
+tap-edge-versus       timeout=420
+tap-edge-3p         3 timeout=420
+tap-edge-versus-3p  3 timeout=420
+stood-clocks          timeout=420
+stood-clocks-versus   timeout=420
+moment-edge           timeout=420
+moment-edge-versus    timeout=420
+late-release          timeout=420
+late-release-versus   timeout=420
+late-release-stall    timeout=420
+late-release-stall-versus    timeout=420
+late-release-arcana   timeout=420
+late-release-arcana-versus   timeout=420
+late-release-arcana-stall           timeout=420
+late-release-arcana-stall-versus    timeout=420
+stun-edge           3 timeout=420
+hit-count           3 timeout=1200
+achievements        3 timeout=420
+stun-edge-versus    3 timeout=420
+signature-glow        timeout=420
+signature-glow-versus timeout=420
+landing-press         timeout=510
+landing-press-versus  timeout=510
+volley-edge           timeout=420
+volley-edge-versus    timeout=420
+held-casts            timeout=540
+held-casts-versus     timeout=540
+run-slide             timeout=420
+run-slide-versus      timeout=420
+run-out             3 timeout=420
+run-out-versus      3 timeout=420
+cast-cut              timeout=420
+cast-cut-versus       timeout=420
+landing-cut           timeout=600
+landing-cut-versus    timeout=600
+cut-place             timeout=600
+cut-place-versus      timeout=600
+own-kicks             timeout=900
+cast-back             timeout=420
+swing-turn            timeout=520
+swing-turn-versus     timeout=520
+step-ways             timeout=600
+step-ways-versus      timeout=600
+step-ways-3p        3 timeout=600
+step-ways-versus-3p 3 timeout=600
+wall-places           timeout=600
+wall-places-versus    timeout=600
+throws-land           timeout=600
+throws-land-versus    timeout=600
+cut-charge            timeout=420
+stopped-ball          timeout=420
+stopped-ball-versus   timeout=420
+whirl-behind          nocompare=casts-held-back-on-one-screen timeout=420
+whirl-behind-versus   nocompare=casts-held-back-on-one-screen timeout=420
+evade-dice            timeout=420
+evade-dice-versus     timeout=420
+rail-bursts           timeout=600
+rail-bursts-versus    timeout=600
+whip-lashes           timeout=420
+whip-lashes-versus    timeout=420
+slam-lands            timeout=540
+slam-lands-versus     timeout=540
+spike-turned          timeout=300
+spike-turned-versus   timeout=300
+no-aim                timeout=420
+no-aim-versus         timeout=420
+swap-press            timeout=420
+swap-press-versus     timeout=420
+cast-hands            timeout=420
+cast-hands-versus     timeout=420
+swing-cut             timeout=420
+swing-cut-versus      timeout=420
+swing-cut-next        timeout=420
+swing-cut-next-versus timeout=420
+shard-hangs           timeout=420
+shard-hangs-versus    timeout=420
+dash-cut              timeout=420
+dash-cut-versus       timeout=420
+cast-after-stun       timeout=420
+cast-after-stun-versus timeout=420
+blow-before-press     timeout=420
+blow-before-press-versus timeout=420
+swing-back            timeout=420
+swing-back-versus     timeout=420
+cast-back-versus      timeout=420
+sister-balls          timeout=420
+sister-balls-versus   timeout=420
+fresh-drill           timeout=420
+sword-stops           timeout=420
+sword-stops-versus    timeout=420
+own-dash              timeout=420
+own-dash-versus       timeout=420
+run-stall             timeout=420
+run-stall-versus      timeout=420
+vacuum-lanes          timeout=420
+vacuum-lanes-versus   timeout=420
+ice-wave-wall         timeout=420
+ice-wave-wall-versus  timeout=420
+cast-back-sword       timeout=420
+cast-back-dragon      timeout=420
+cast-back-anchor      timeout=420
+cast-back-flak        timeout=420
+cast-back-flak-early  timeout=420
+cast-back-ball        timeout=420
+cast-back-ball-bent-versus timeout=420
+cast-back-lance       timeout=420
+cast-back-seekers     timeout=420
+cast-back-seekers-versus timeout=420
+cast-back-minions     timeout=420
+cast-back-minions-versus timeout=420
+cast-back-storm       timeout=420
+cast-back-storm-versus timeout=420
+cast-back-lancers     timeout=420
+cast-back-lancers-versus timeout=420
+cast-back-arc         timeout=420
+cast-back-cooling        timeout=420
+cast-back-cooling-versus timeout=420
+cast-back-cooling-lost   timeout=420
+cast-back-cooling-lost-versus timeout=420
+cast-back-water          timeout=420
+cast-back-water-versus   timeout=420
+cast-back-hammer         timeout=420
+cast-back-hammer-versus  timeout=420
+cast-back-swords         timeout=420
+cast-back-swords-versus  timeout=420
+cast-back-spinner        timeout=420
+cast-back-spinner-versus timeout=420
+cast-back-whirl          timeout=420
+cast-back-whirl-versus   timeout=420
+cast-back-nova           timeout=420
+cast-back-nova-versus    timeout=420
+cast-back-combo          timeout=420
+cast-back-combo-versus   timeout=420
+cast-back-arrows      timeout=420
+cast-back-arrows-versus timeout=420
+cast-back-rock        timeout=420
+cast-back-rock-versus timeout=420
+weapons-back          timeout=420
+weapons-back-versus   timeout=420
+weapons-back-last     timeout=420
+weapons-back-unbegun        timeout=420
+weapons-back-unbegun-versus timeout=420
+speed-per-rest              timeout=420
+speed-per-rest-versus       timeout=420
+cast-rest                   timeout=420
+cast-rest-versus            timeout=420
+refused-counts              3 timeout=420
+refused-counts-versus       3 timeout=420
+steps-cut             nocompare=casts-held-back-on-one-screen timeout=900
+steps-cut-versus      nocompare=casts-held-back-on-one-screen timeout=900
+steps-cut-2           nocompare=casts-held-back-on-one-screen timeout=900
+steps-cut-2-versus    nocompare=casts-held-back-on-one-screen timeout=900
+slow-guest            fps=120,15 nocompare=a-cast-on-one-screen-only timeout=420
+slow-host             fps=15,120 nocompare=a-cast-on-one-screen-only timeout=420
+charge-rests          latency=100 timeout=420
+charge-rests-versus   latency=100 timeout=420
+wall-rises            fps=144 timeout=420
+wall-rises-versus     fps=144 timeout=420
+parry                 timeout=420
+parry-versus          timeout=420
+parry-relic           timeout=420
+parry-relic-versus    timeout=420
+late-dash             timeout=420
+late-dash-versus      timeout=420
+last-cast             timeout=600
+last-cast-versus      timeout=600
+hurt-relics           timeout=420
+hurt-relics-versus    timeout=420
+diagonal-looks        timeout=420
+diagonal-looks-versus timeout=420
+old-level             timeout=420
+scene-skip            timeout=420
+wind-shield           timeout=420
+last-shots-1          timeout=1200
+last-shots-2          timeout=1200
+last-shots-3          timeout=1200
+attack-meets-1        timeout=900
+attack-meets-2        timeout=900
+attack-meets-3        timeout=900
+attack-meets-4        timeout=900
+leap-strike           timeout=900
+dead-bodies           timeout=420
+dead-bodies-versus    timeout=300
+moved-aside           timeout=420
+moved-aside-versus    timeout=420
+contact-traps         timeout=420
+contact-traps-versus  timeout=420
+trap-rounds           timeout=300
+smooth                timeout=600
+smooth-versus         timeout=420
+ground-aims           timeout=810
+ground-aims-versus    timeout=810
+coffin-blocks         timeout=420 nocompare=something-in-the-way-on-one-screen-only
+enemy-gone            timeout=420 nocompare=an-enemy-is-lost-on-purpose
+target-gone           timeout=420
+target-gone-versus    timeout=420
+host-counts           timeout=520
+lightning-rest        timeout=420 nocompare=the-test-makes-the-shots-differ
+lightning-rest-versus timeout=420 nocompare=the-test-makes-the-shots-differ
+host-counts-versus    timeout=520
+versus-tokens         timeout=600
+round-bell            timeout=420
+round-bell            latency=200 timeout=420
+back-in-the-run       timeout=420
+fallen-press          chaos=wan-200 timeout=990
+fallen-press-versus   chaos=wan-200 timeout=990
+cut-cast              chaos=wan-200 timeout=990
+cut-cast-versus       chaos=wan-200 timeout=990
+fall-cast             chaos=wan-200 timeout=990
+fall-cast-versus      chaos=wan-200 timeout=990
+pull-cast             chaos=wan-200 timeout=990
+pull-cast-versus      chaos=wan-200 timeout=990
+missile-cloud         chaos=wan-200 timeout=600
+missile-cloud-versus  chaos=wan-200 timeout=600
+crossing              timeout=900
+crossing              chaos=wan-200 timeout=900
+shots-apart           timeout=1250 nocompare=the-test-makes-the-shots-differ
+shots-apart-versus    timeout=1160 nocompare=the-test-makes-the-shots-differ
+blow-owner          4 timeout=600
+blow-owner-versus   4 timeout=480
+signature-zone      4 timeout=420
+
+departure           3 timeout=900
+plat-store          3 profiles=advanced,advanced,advanced timeout=600
+enemy-parity          timeout=720
+chest-sync            timeout=900
+# The third screen hears of a guest's blows from the host only. About 160 s with 3 games, 40 for the blows, 210 for the longest wait of one
+# step: 410, twice that for a slow computer.
+chest-sync          3 timeout=900
+last-moments          timeout=520
+store-stock         3 timeout=900
+versus-4p           4 timeout=480
+versus-rounds-3p    3 timeout=480
+versus-duel-4p      4 timeout=600
+
+# From polish.txt: joining, leaving and coming back, arriving together, the own display.
+lobby-ready-start-3p 3 timeout=420
+reconnect-auto        timeout=600
+guest-leaves-3p     3 timeout=600
+host-quits          3 timeout=600
+arrive-wait         3 timeout=600
+own-hud               timeout=420
+card-shuffler         timeout=600
+
+# A whole evening with three players: tutorial, hub, floors, versus, leaving.
+journey             3 profiles=fresh,cleared,fresh timeout=780 window=21:9
+# The same kind of evening by the buttons: simulated devices from the press to the result (AutoTest/ByHandProof.cs).
+by-hand               timeout=1080 window=4:3
+
+# Do destroyed wizards stay in memory, and who keeps them (AutoTest/MemoryChainProof.cs)
+memory-rounds         timeout=720
+memory-floors         timeout=900
+boomerang-home        timeout=420 nocompare=the-test-makes-the-shots-differ
+boomerang-home-versus timeout=420 nocompare=the-test-makes-the-shots-differ
+
+input-latency         exclusive fps=0

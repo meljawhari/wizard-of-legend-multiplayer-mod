@@ -37,6 +37,13 @@ namespace WolMultiplayer.AutoTest
             internal string Role = "";
             private GUIStyle? _style;
             private bool _drewAnyLabel;
+            private string _line = "";
+            private string? _lineOf;
+            private readonly StringBuilder _sb = new StringBuilder();
+            private readonly string[] _labels = new string[Network.NetManager.MaxSlots];
+            private readonly int[] _labelX = new int[Network.NetManager.MaxSlots], _labelY = new int[Network.NetManager.MaxSlots];
+
+            private void Awake() => useGUILayout = false; // every place here is said outright
 
             private static readonly Color[] SlotColors =
             {
@@ -54,7 +61,13 @@ namespace WolMultiplayer.AutoTest
                     _style.normal.textColor = Color.white;
                 }
 
-                string line = "[AUTOTEST] " + Scenario + " role=" + Role + "  " + StatusText;
+                // Twice in every frame, so each text is made anew only when it is another.
+                if (!ReferenceEquals(_lineOf, StatusText))
+                {
+                    _lineOf = StatusText;
+                    _line = "[AUTOTEST] " + Scenario + " role=" + Role + "  " + StatusText;
+                }
+                string line = _line;
                 GUI.color = new Color(0f, 0f, 0f, 0.85f);
                 GUI.Label(new Rect(11, 11, 900, 24), line, _style);
                 GUI.color = Color.white;
@@ -63,18 +76,13 @@ namespace WolMultiplayer.AutoTest
                 var players = GameController.playerScripts;
                 if (players == null) return;
                 var cam = Camera.main;
-                var sb = new StringBuilder();
                 bool drewThisFrame = false;
                 for (int i = 0; i < players.Length; i++)
                 {
                     var p = players[i];
                     if (p == null) continue;
                     Vector3 wp = p.transform.position;
-                    sb.Length = 0;
-                    sb.Append('s').Append(i).Append(" (")
-                      .Append(wp.x.ToString("F1")).Append(", ")
-                      .Append(wp.y.ToString("F1")).Append(')');
-                    string label = sb.ToString();
+                    string label = LabelOf(i, wp);
                     Vector3 sp = cam != null ? cam.WorldToScreenPoint(wp) : Vector3.zero;
                     var rect = sp.z > 0f
                         ? new Rect(sp.x - 40f, Screen.height - sp.y - 34f, 220, 22)
@@ -87,6 +95,19 @@ namespace WolMultiplayer.AutoTest
                     _drewAnyLabel = true;
                     CoverageProbe.Hit("F1.markers.rendered");
                 }
+            }
+
+            private string LabelOf(int slot, Vector3 at)
+            {
+                int x = Mathf.RoundToInt(at.x * 10f), y = Mathf.RoundToInt(at.y * 10f);
+                if (slot < _labels.Length && _labels[slot] != null && _labelX[slot] == x && _labelY[slot] == y) return _labels[slot];
+                _sb.Length = 0;
+                string label = _sb.Append('s').Append(slot).Append(" (").Append((x / 10f).ToString("F1")).Append(", ").Append((y / 10f).ToString("F1")).Append(')').ToString();
+                if (slot >= _labels.Length) return label;
+                _labels[slot] = label;
+                _labelX[slot] = x;
+                _labelY[slot] = y;
+                return label;
             }
 
             private void DrawLabel(Rect r, string text, int slot)

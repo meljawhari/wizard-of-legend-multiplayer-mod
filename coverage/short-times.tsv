@@ -1,0 +1,43 @@
+# Constants of at most 0.5 s called ...Sec, in classes that have a wait in patience.tsv, that are not waits in it themselves. Read by tools/PatchCheck (WaitClocks.cs), which fails for one that is not here.
+# So nobody forgets a wait for its name, as CopiedCast.MissedSec was.
+# name<TAB>why it is no wait ("no wait: "), or why a standstill of 0.25 s does no harm
+ArcanaMeets.HumRestSec	no wait: how long a claymore that is about to go off does not begin to hum
+ArrivalPortal.TogetherSec	no wait: by when the portal closes after the next one came
+AttackTouchSync.ComeSec	no wait: how long after a state its attack can still touch, by the time of the game
+AttackTouchSync.SearchSec	no wait: how often it looks
+BarrelSlide.EverySec	no wait: how often the host tells
+BossForms.HeldAfterSec	by the host's own time, which its news tells
+CopiedCast.LongFrameSec	no wait: how long a frame of the host may be to hold no cast
+CopiedCast.MissedSec	it begins as the news comes, after the standstill, and the copy must have read past the press by then (metHere)
+CopiedCast.RefusedSec	it begins as the news comes, after the standstill, and a silence before it takes the judgment away (SteadySec)
+CopiedCast.SteadySec	no wait: how long a silence may be; a standstill is one, and then nothing is judged
+DragonEnd.NearSec	no wait: how close to its own end a dragon counts as ending
+DragonEnd.LastSec	no wait: how long before its own end a dragon strikes nobody any more
+DragonEnd.CryToldSec	no wait: how long before the end a cry of the host's is told with it
+EvenRun.PictureSec	no wait: how long a picture is at 60 a second
+OwnPresses.OwnCastSec	no wait: how long ago a cast may be for the host's to be the same one
+OwnPresses.OwnDashSec	no wait: how long after a dash a press of it still means that dash
+Flight.SameCastSec	the place counts as usual after it, as for any copy
+Flight.StepSec	no wait: one step of the physics
+GrabFollow.EaseSec	no wait: how long a glide takes
+GrabFollow.LateFromSec	no wait: from when a step is late
+GrabFollow.NewsSec	no wait: a length for reckoning a reach
+HeldHits.CastSec	the same as CastFirst.LongestSec, which also counts pictures
+HeldHits.MostOfAFrameSec	no wait: this is what a long frame counts there
+LateAttack.ShownWithinSec	no wait: how long ago the host's attack may have ended for the copy to show it at all
+LateAttack.UpdatedSec	no wait: the shortest time that is told of a state with an Update
+PictureSides.AheadSec	its own turn no longer counts then, and the host's side does, which has come with the news
+PictureSides.MostBehindSec	no wait: the most that a copy is reckoned to be behind
+PictureSides.NewsSec	no wait: how far apart two news are
+PictureSides.SamePutSec	no wait: whether the same picture was put up in each frame
+PortalNews.LookSec	it begins as it first looks, after the standstill
+ReboundSync.JustPutSec	no wait: whether something was put there a moment ago; both sides of it stood still
+RefusedThings.WithTheWordSec	no wait: whether a thing came after the word; that the word is older after a standstill makes it no other cast, for the press is compared
+RunRestore.RelicCheckSec	no wait: how often it looks
+SharedRun.MoveSec	no wait: how long it stands between two runs
+ShotPlaceSync.DeafSec	no wait: only for a step of the tests that keeps the word away
+Shove.HitSec	by the time of the game, in which the glide stood still too
+RailBursts.SwingSec	by the time of the game; and over, it bursts all the same, where the host's did
+SisterShots.SameMomentSec	no wait: whether two hits are of one moment
+SwingPatience.BehindSec	a part of the wait in SwingPatience.WaitSec, which goes by the time of the game
+WallsAtTheEnd.NearTheEndSec	no wait: how much time a shot has left

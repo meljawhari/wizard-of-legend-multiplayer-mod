@@ -1,0 +1,116 @@
+# What a step of a test changes on one screen only without a word in the recording, and why none is needed (tools/PatchCheck/SetApart.cs).
+# method	what	kind	File.cs: why
+AloneScript.Fight	both:Health.set_CurrentHealthValue	alone	AloneScript.cs: a game without a guest
+ApplyWatch.Before	Wallet.balance	same	CoopStoreRelayProof.cs: the host's purse got its gold for the test directly, so the guest's needs its own
+ArcanaMeetsProof.WatchLastBlow	both:Health.set_CurrentHealthValue	look	ArcanaMeetsProof.cs: only where a death is held back (DeathLate), the last health before it, as the stream may bring it
+AttackMeetsProof.AimsLate	patch	host	AttackMeetsProof.cs: the host's boss picks its aim later, as after a slow frame, and tells the guests where it aims
+AttackMeetsProof.BeginsElsewhere	Transform.set_position	look	AttackMeetsProof.cs: the boss is elsewhere while its attack begins, and back when that method ends
+AttackMeetsProof.DashesApart	patch	said	AttackMeetsProof.cs: the order that arms FireBoss-line-slides-first says on the guest that the fire boss dashes late and slides early
+AttackMeetsProof.HideShield	Object.Destroy	same	AttackMeetsProof.cs: the likeness of the host's shield goes as the host's does
+AttackMeetsProof.InfoOpposite	TargetInfo.hurtBoxPosition TargetInfo.position	hidden	AttackMeetsProof.cs: the place noted with a target, by which a copy must not aim
+AttackMeetsProof.LagsBehind	Transform.set_position	look	AttackMeetsProof.cs: the boss is lower while its line is worked out, and back when that method ends
+AttackMeetsProof.NotedOpposite	TargetInfo.hurtBoxPosition TargetInfo.position	hidden	AttackMeetsProof.cs: the place noted with a target, by which a copy must not aim
+AttackMeetsProof.ObeyWalls	mod:KnockWallSync.JumpedAtTheEnd mod:KnockWallSync.Places	count	AttackMeetsProof.cs: the notes of the mod where its walls flew, and how far one jumped as it burst
+AttackMeetsProof.OwnAim	patch	hidden	AttackMeetsProof.cs: the way that a copy would aim by itself, which the host's word has to turn
+AttackMeetsProof.Show	Transform.set_position	look	AttackMeetsProof.cs: the last boss is elsewhere while he picks his aim, _really holds where he was
+AttackMeetsProof.ShowFrom	Transform.set_position	look	AttackMeetsProof.cs: the wizards are elsewhere while an enemy picks its aim, _really holds where they were
+AttackMeetsProof.ShowShield	Collider2D.set_offset	same	AttackMeetsProof.cs: the host has a real shield at that place, this one only looks like it
+AttackMeetsProof.ShownSwapped	Transform.set_position	look	AttackMeetsProof.cs: two wizards change places while an enemy picks its aim, _really holds where they were
+AttackMeetsProof.SwingsOpposite	patch	hidden	AttackMeetsProof.cs: the way that a copy would swing by itself, which the host's word has to turn
+BossSpeechProof.Release	MethodBase.Invoke	said	BossSpeechProof.cs: HoldOrder and HoldBack say that the orders are held, and here they come in
+BossSyncProof.CompareWithHost	mod:ShotPlaceSync.StopsOrb	said	BossSyncProof.cs: the step that stops the orb says so, and here that ends
+BossSyncProof.KeepWizardsHealthy	both:Health.set_CurrentHealthValue	host	BossSyncProof.cs: called from the phases of the fight that only the host is in
+BossSyncProof.TickAlone	both:Health.set_CurrentHealthValue	host	BossSyncProof.cs: the phase Alone is the host's, while the guest is away
+BothAtOnceProof.IsReady	both:Health.set_CurrentHealthValue	each	BothAtOnceProof.cs: a crate that whichever blow comes first breaks, and each screen sees its own first
+CardShufflerProof.ShufflersRoom	patch	host	CardShufflerProof.cs: which room the host builds, and the guests build what it did
+CastBackProof.MeetsNoPress	patch	host	CastCutProof.cs: the host meets the press only after the blow, as one that is still on its way
+CoopFloorsProof.UserMenu	GameUI.TogglePause	own	CoopFloorsProof.cs: this guest opens and closes the pause menu, as its player would, and the mod tells the others
+CoopStoreRelayProof.SelectRelic	Traverse.SetValue	own	CoopStoreRelayProof.cs: whoever drops the relic marks it in the own inventory menu, which only that player sees
+GroundAimsProof.TouchesTwice	MethodBase.Invoke	hidden	GroundAimsProof.cs: a second touch of the guest's arc at the same wizard, which must not show
+HandshakeMismatchProof.EveryLanguage	TextManager.SetLanguage	own	HandshakeMismatchProof.cs: the letters of the guest's own window at the title screen, outside of any session
+HandshakeMismatchProof.TickFit	mod:NetManager.ModVersion	own	HandshakeMismatchProof.cs: the guest is of the host's version again before it joins
+HandshakeMismatchProof.TickOtherModBack	mod:NetManager.ModVersion	own	HandshakeMismatchProof.cs: the guest is of another version as it comes back, and the host refuses it
+HurtRelicsProof.ObeysStop	CritEventHandler.Invoke Inventory.RemoveItem	same	HurtRelicsProof.cs: the relic goes on both screens, each for itself; and the critical hit that the guest announces may do nothing there, which is what the step asks
+LandingPressProof.HideFriend	GameController.activePlayers	look	LandingPressProof.cs: for the length of the one method in which the game looks for a friend to come back to, and back in ShowFriend as that ends
+LandingPressProof.ShowFriend	GameController.activePlayers	look	LandingPressProof.cs: puts back what HideFriend took, as the same method ends
+LastShotsProof.BoltAsked	both:Health.set_CurrentHealthValue	look	LastShotsDying.cs: as if the news of the blow were here, until the anchor has asked
+LastShotsProof.BoltSent	both:Health.set_CurrentHealthValue	look	LastShotsDying.cs: what BoltAsked had taken, given back
+LastShotsProof.TakePlaces	both:Health.set_CurrentHealthValue	host	LastShotsProof.cs: a part of the rows, which the host plays
+LastShotsProof.TryHeard	both:Health.set_CurrentHealthValue	host	LastShotsProof.cs: one of the rows, which the host plays
+MomentHooks.BringBack	both:Health.set_CurrentHealthValue	host	MomentHooks.cs: called from what the host plays; in ThrowsLandProof.Lands after a fall that only the host notes
+RelicSweepProof.LeaveInMeter	both:Player.set_OverdriveProgress	each	RelicSweepProof.cs: empty or nearly so, a ready signature runs out on each screen by itself
+RoomNpcsProof.BeforeAnswer	patch	host	RoomNpcsProof.cs: the host's answer to a trade is lost or held back, as on a bad line, and the guest has to come right without it
+ShotsApartProof.HoldsArchersWord	patch	hidden	ShotsApartProof.cs: the word at whom the phantom archers aim comes late to the guest, whose copies have to wait and aim at the same one
+ShotsApartProof.HoldsSide	patch	hidden	ShotsApartKnights.cs: the word of a phantom knight's side comes late to the guest, and its copy has to strike from that side all the same
+ShotsApartProof.WeaponTouches	patch	hidden	ShotsApartProof.cs: the guest's copy of the weapon meets nothing by itself, and has to burst where the host's did
+SignatureGlowProof.Fill	both:Player.set_OverdriveProgress	each	SignatureGlowProof.cs: the host fills; the guest only empties its own (run-out), as a ready signature runs out on each screen
+SpectateProof.Fell	both:Health.set_CurrentHealthValue	host	SpectateProof.cs: always behind Act, which says no on a guest
+SpeedPerRestProof.MeetsNoPress	patch	host	SpeedPerRestProof.cs: the host meets the press only after the blow, as one that is still on its way, and Act says that a press is held
+JoinStateProof.AfterRoom	patch	host	JoinStateProof.cs: which room the host builds, and the guests build what it did
+StepsAndWallsProof.DragonAtWall	patch	same	StepsAndWallsProof.cs: the guest does not notice the wall that its dragon touches (order past-wall); all that it shows after that has to be what the host shows
+StepsAndWallsProof.HostsDragonAtWall	patch	host	StepsAndWallsProof.cs: the host does not notice the wall that its dragon touches (order no-wall) and flies on; the guest's copy has to do the same
+SwapPressProof.Change	both:Player.set_OverdriveProgress	look	SwapPressProof.cs: ChangedByRelics puts the meter back in the same frame
+SwapPressProof.ChangedByRelics	both:Player.set_OverdriveProgress	look	SwapPressProof.cs: put back at the end of this method
+TargetGoneProof.BeganAt	Enemy.UpdateTargetInfo	look	TargetGoneProof.cs: asks the guest's copy once whom it finds as its attack begins, as the game itself does; with the repair that is whom it goes for already
+TargetGoneProof.HoldsGoal	patch	host	TargetGoneProof.cs: the host's enemy keeps to the minion or thing of the step, and tells the guests whom it goes for
+VersusMatchProof.LiesFirst	FSM.ChangeState	same	VersusMatchProof.cs: the winner of the second round falls on the host too (WinnerFollows) and the news of it is on its way; the guest only has it before its own game looks who still stands
+WeaponsUnbegunProof.MeetsNoPress	patch	host	WeaponsBackProof.cs: the host meets the press only after the blow, as one that is still on its way, and Act says that a press is held
+RefusedCountsProof.MeetsNoPress	patch	host	RefusedCountsProof.cs: the host meets the press only after the blow, as one that is still on its way, and HoldAndHit says that a press is held
+RefusedColdProof.MeetsNoPress	patch	host	RefusedColdProof.cs: the host meets the press only after the blow, as one that is still on its way, and DashWithPortal says that a press is held
+CastBackProof.ThrowsFist	patch	host	CastCutProof.cs: as Throws, once the fist is there
+CastBackProof.ShootsOff	patch	host	CastCutProof.cs: the arrows of the host's wizard hang until the blow comes, and Act says that its cast is slow
+CastBackProof.Throws	patch	host	CastCutProof.cs: the host's wizard throws later, and Act says that its cast is slow
+CastBackProof.TakesNoRelic	patch	host	CastCutProof.cs: the relic's roll on the host takes no other relic; the host's roll counts for all, and the guests hear what was lost
+CastBackProof.TakesTheCooling	patch	host	CastCutProof.cs: the relic's roll on the host takes the arcana that is being cast; the guests hear what was lost
+CaughtProof.SetCardSpeed	Animator.set_speed	said	CaughtProof.cs: ObeyLateCard says that the cards do not turn
+ChestProof.OthersBlowSpares	VarStat`1.set_CurrentValue mod:SyncRecorder.On	alone	ChestProof.cs: the recording is off for the length of that blow, and the prop is put back
+CrateShotProof.AtEarly	Transform.set_position	said	CrateShotProof.cs: StepApart says as it is armed that the barrel lies a little aside on this screen
+CrateShotProof.BeginsOff	MethodBase.Invoke Projectile.flagForReset	said	CrateShotProof.cs: MakeAside says that the copy makes a shot of its own
+EndingRun.ChangeArcana	Player.AssignSkillSlot	own	EndingRun.cs: a guest changes its arcana in the hub, and every screen has to show it
+EnemyKindsProof.SeeOnlyThePrey	patch	host	EnemyKindsProof.cs: whom the host's enemies see, and it tells the guests whom they hunt
+F4HelloCorruptor.SendHelloPrefix	patch	alone	F4HarnessSupport.cs: a guest that is refused, so there is no session to compare
+GrabProof.HitThatGuestWouldEvade	VarStat`1.AddMod VarStat`1.RemoveMod	look	GrabProof.cs: a chance to evade for the length of one blow
+GrabProof.Begin	Player.AssignSkillSlot	own	GrabProof.cs: the guest puts a Whirlwind on its own wizard, and its loadout tells the host of it as of the vacuum beside it
+GuardsProof.AskForRefusedTrade	Wallet.Withdraw	own	GuardsProof.cs: gold paid to a banker as the game does, which the host has to give back
+GuardsProof.PickUp	Wallet.Deposit	own	GuardsProof.cs: gold as if picked up, which the host has to hear of
+HeldCastsProof.CastsAfterTheWord	patch	look	HeldCastsProof.cs: the guest's copy begins its cast some pictures later, as after a long one; when it goes off is what is judged
+HeldCastsProof.RaiseTheArm	SkillState.holdStarted	said	HeldCastsProof.cs: Watch says ArmSlowed while the arm is held down
+JourneyProof.ChangeLoadout	Player.AssignSkillSlot Player.EquipOutfit	own	JourneyProof.cs: the guests change what they wear, and every screen has to show it
+LastShotsProof.DeathNews	TimeScaleController.StandardFreezeIntoEaseOutTimeScale	same	LastShotsProof.cs: with an *-as-time-stands the host slows down with the same call as its enemy dies (Try); for GhoulLarge-freeze its order says StepApart before
+LastShotsProof.EndFindsNobody	Enemy.closestTargetInfo	same	LastShotsEnds.cs: the guest's archer finds nobody left, as after the death of the last wizard; the order "ends" says StepApart before
+LastShotsProof.Turns	patch	host	LastShotsProof.cs: the host's archer goes on to another attack, and the guests follow
+MirrorProbe.TryEarlyJoin	FieldInfo.SetValue MethodBase.Invoke	own	MirrorProbe.cs: a guest presses Confirm in its own window
+MomentsProof.HoldKnights	Rigidbody2D.set_constraints	same	MomentsProof.cs: the host's knights stand fast since Put
+OthersBlowsProof.Knock	AttackInfo.canHitStun AttackInfo.damage AttackInfo.entity AttackInfo.knockbackVector AttackInfo.skillCategory AttackInfo.skillID Health.TakeDamage	own	OthersBlowsProof.cs: the guest's own blow on a barrel, which the host has to hear of
+OwnHudProof.Begin	CooldownUI.RefreshEntries Player.AssignSkillSlot	own	OwnHudProof.cs: each player has another arcana, and every screen has to show it
+PauseProof.TickHostMenu	mod:PauseHud.DrawnFrames	count	PauseProof.cs: how often the mod drew its line
+RefusedSweepProof.MetByHost	patch	host	RefusedSweepProof.cs: how fast the host goes through the presses that wait, as on a slow line
+RelicChanceProof.CheckPicks	Inventory.AddItem Inventory.RemoveItem	look	RelicChanceProof.cs: relics that come and go in one frame, and the guest has what it had
+RelicChanceProof.StandAHairOff	Transform.set_position	look	RelicChanceProof.cs: StandAgain puts the wizard back when that method ends
+RelicChanceProof.StandAgain	Transform.set_position	look	RelicChanceProof.cs: puts the wizard back after StandAHairOff
+RoomNpcsProof.ThatRoom	patch	host	RoomNpcsProof.cs: which room the host builds, and the guests build what it did
+RoomSweepProof.AfterRoom	patch	host	RoomSweepProof.cs: which room the host builds, and the guests build what it did
+RunPeopleProof.BeforeRun	GameStats.EnemyDefeated	own	RunPeopleProof.cs: what each player has done in the save of its own
+RunRestoreProof.TickLeave	FieldInfo.SetValue GameController.LoadLevel	own	RunRestoreProof.cs: the guest leaves for the title screen and comes back as somebody else
+SaveIsolationProof.StartEdit	GameDataManager.Save Player.AssignSkillSlot Player.EquipOutfit	own	SaveIsolationProof.cs: the guest changes what it wears and saves, and every screen has to show it
+SceneSkipProof.Obey	GameDataManager.Save Outfit.UnlockOutfit Player.AssignSkillSlot Player.EquipOutfit	own	SceneSkipProof.cs: the guest changes what it wears in the hub, as at its wardrobe
+SessionEndProof.CheckLineOnScreen	MethodBase.Invoke	look	SessionEndProof.cs: only asks the mod for the label that it reads
+SessionEndProof.GuestWatch	FieldInfo.SetValue	alone	SessionEndProof.cs: the guest is not connected while it waits to dial again
+SessionEndProof.LeaveTraces	FieldInfo.SetValue MethodBase.Invoke	own	SessionEndProof.cs: leftovers in the lists of the mod, just before the guest leaves
+SessionEndProof.ResumeOverSummary	GameUI.TogglePause MethodBase.Invoke	own	SessionEndProof.cs: the guest opens its own pause menu
+SessionEndProof.ShowMenuOnSummary	GameUI.TogglePause	own	SessionEndProof.cs: the guest opens and closes its own pause menu
+SessionEndProof.TickAct	GameController.LoadLevel Wallet.Deposit	own	SessionEndProof.cs: platinum of the guest's own save, and its way to the title screen
+StunEdgeProof.LeaveOutFate	patch	said	StunEdgeProof.cs: KeepBlow says that a blow is told late, and its fate waits with it
+StunEdgeProof.LeaveOutOwnFate	patch	said	StunEdgePair.cs: ObeyPair says as the step begins that the host's word on a press is heard late
+StunEdgeProof.LetNewsIn	MethodBase.Invoke	said	StunEdgeProof.cs: KeepBlow says that a blow is told late, and here it comes
+AttackMeetsProof.KeepInFirstFrame	FieldRef	said	AttackMeetsProof.cs: DeathsLate says that the news is late; the host's orb is kept in the same frame, so both begin the same
+ShotsMeetProof.Rides	MethodBase.Invoke	same	ShotsMeetProof.cs: on a guest it lets the mod read the host's word, which it would do in the next picture
+StoppedBallProof.ComesLate	patch	said	StoppedBallProof.cs: the host's word is read later here; what shows of it is a ball that goes off and is ended, which Obey says
+MovedAsideProof.FlyOn	ChaosQuickStopwatch.set_IsRunning	said	MovedAsideProof.cs: FliesToo said that this screen's wizard flies until the host has put its own elsewhere; this only keeps that flight going
+BoomerangHomeProof.MayRead	patch	said	BoomerangHomeProof.cs: the guest reads the host's word only once its copy has turned; StepApart says so in the recording as it is made to turn
+CaughtProof.SwordWaits	ChaosStopwatch.Check	look	CaughtProof.cs: it only asks whether the flight of a sword is over, and counts
+AttackMeetsProof.DeathSlows	TimeScaleController.StandardFreezeIntoEaseOutTimeScale	same	AttackMeetsProof.cs: with an *-as-time-stands the host slows down with the same call as its enemy dies (TryPart)
+AttackMeetsProof.SlidesTheOtherWay	Entity.facingDirection Entity.isFacingRight	hidden	AttackMeetsProof.cs: the side that the copy worked out for itself, by which it must not slide: the repair puts the host's in its place before the picture is drawn
+NoAimProof.NotYet	patch	hidden	NoAimProof.cs: whether the copy's arcana is ready by its own cooldown, which the host's word that it was cast has to overrule
+GroundAimsProof.WatchTheZone	Object.Destroy	same	GroundAimsProof.cs: only the zone that this screen made for the step itself a line before; the host makes and removes its own, and nothing of either is seen or recorded
+AttackMeetsProof.OrbsRingIsAside	Transform.set_position	hidden	AttackMeetsProof.cs: from where the guest's own ring lets an orb go, which the host's word has to put right

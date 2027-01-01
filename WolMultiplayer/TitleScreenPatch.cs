@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -40,12 +40,36 @@ namespace WolMultiplayer
         static int         _enabledFontSize;
         static int         _disabledFontSize;
 
+        /// <summary>The title screen exists.</summary>
+        internal static bool IsOpen => _ts != null;
+
+        /// <summary>
+        /// Lines other features add to the panel, below "Join Game", while there is no session. Add
+        /// them from Init. An invisible one leaves its place empty.
+        /// </summary>
+        internal static readonly List<MenuEntry> Extras = new List<MenuEntry>();
+
+        /// <summary>At the title screen, and nothing else is loading.</summary>
+        internal static bool IsQuiet => IsOpen && NothingLoads();
+        // Apart, because compiling it initializes the game's types.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static bool NothingLoads() => !LoadingScreen.loading && PumpStages.CanLoadLevel();
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool IsLevelLoading() => LoadingScreen.loading;
+
+        internal static bool InOptions => IsOpen && _ts.currentState == TitleScreen.TitleScreenState.Options;
+
         // IP edit mode
         static bool   _editingIp;
+        /// <summary>The player has chosen to join and is typing the address.</summary>
+        internal static bool IsTyping => _editingIp;
+        static bool   _byController; // the last Confirm
         static string _ipBuffer = "";
         const  int    MaxIpLen = 40;
+        const  byte   HostIpSetting = 4;
 
-        static string HostIP => Plugin.HostIP?.Value ?? "127.0.0.1";
+        static string HostIP => Settings.GetString(HostIpSetting);
         static bool   Idle   => NetManager.State == ConnectionState.Idle;
 
         // ── Awake postfix: inject menu item + build sub-panel ────────────────
@@ -55,6 +79,7 @@ namespace WolMultiplayer
         static void AwakePostfix(TitleScreen __instance)
         {
             _ts             = __instance;
+            NetManager.GameVersion = (AccessTools.Field(typeof(TitleScreen), "extraVersion")?.GetValue(__instance) as Text)?.text ?? "";
             _netPanelActive = false;
             _editingIp      = false;
             _enabledFontSize  = __instance.enabledFontSize;
@@ -95,26 +120,36 @@ namespace WolMultiplayer
         {
             _items = new List<NetMenuItem>
             {
+                // Once a session starts, LobbyScreen takes over from this panel.
                 new NetMenuItem(
-                    () => Idle ? "Host Game"
-                        : NetManager.State == ConnectionState.Hosting
-                            ? $"Hosting on port {NetManager.Port}…" : "",
+                    () => "Host Game",
                     () => { if (Idle) NetManager.StartHost(); },
                     () => Idle),
 
                 new NetMenuItem(
-                    () => NetManager.State == ConnectionState.Connecting ? $"Connecting to {HostIP}…"
-                        : !Idle ? ""
-                        : _editingIp ? $"Join: {_ipBuffer}_"   // prompt for IP after clicking
+                    () => _editingIp ? $"Join: {JoinTarget.Shown(_ipBuffer)}_"   // prompt for IP after clicking
                         : "Join Game",
                     () => { if (Idle) BeginIpEdit(); },          // click Join → enter IP → connect
                     () => Idle),
+
+                new NetMenuItem(
+                    () => SettingsMenu.Title,
+                    OpenSettings,
+                    () => true),
 
                 new NetMenuItem(
                     () => Idle ? "Back" : "Cancel",
                     () => { if (Idle) CloseNetPanel(_ts); else NetManager.Disconnect(); },
                     () => true),
             };
+            for (int i = 0; i < Extras.Count; i++)
+            {
+                MenuEntry extra = Extras[i];
+                _items.Insert(2 + i, new NetMenuItem(
+                    () => extra.Visible() ? extra.Label() : "",
+                    () => { SoundManager.PlayConfirmAudio(); extra.OnConfirm(); },
+                    () => Idle && extra.Visible() && extra.Enabled()));
+            }
         }
 
         static void FixExitEventTrigger(GameObject exitGO, TitleScreen ts)
@@ -137,24 +172,30 @@ namespace WolMultiplayer
         static GameObject BuildNetPanel(Transform root, Transform titleMenu)
         {
             GameObject panel = new GameObject("NetPanel", typeof(RectTransform));
+#if DEBUG
+            AutoTest.LayoutWatch.Built(panel, "netpanel");
+#endif
             panel.transform.SetParent(root, worldPositionStays: false);
+            // Exactly over the title menu, also after a change of the resolution.
+            var menuRT = (RectTransform)titleMenu;
             RectTransform panelRT = panel.GetComponent<RectTransform>();
-            panelRT.anchorMin = Vector2.zero;
-            panelRT.anchorMax = Vector2.one;
-            panelRT.sizeDelta = Vector2.zero;
-            panelRT.anchoredPosition = Vector2.zero;
+            panelRT.anchorMin = menuRT.anchorMin;
+            panelRT.anchorMax = menuRT.anchorMax;
+            panelRT.pivot = menuRT.pivot;
+            panelRT.sizeDelta = menuRT.sizeDelta;
+            panelRT.anchoredPosition = menuRT.anchoredPosition;
+            panelRT.localScale = menuRT.localScale;
 
             Transform styleRef = titleMenu.Find("SinglePlayer"); // style + first position
             Transform stepRef  = titleMenu.Find("TwoPlayers");   // second position → row step
-            Vector3 basePos = styleRef.position;
-            Vector3 step    = stepRef.position - styleRef.position;
+            Vector3 step    = stepRef.localPosition - styleRef.localPosition;
 
             _itemTexts = new Text[_items.Count];
             for (int i = 0; i < _items.Count; i++)
             {
-                GameObject go = UnityEngine.Object.Instantiate(styleRef.gameObject, panel.transform, worldPositionStays: true);
+                GameObject go = UnityEngine.Object.Instantiate(styleRef.gameObject, panel.transform, worldPositionStays: false);
                 go.name = "NetItem" + i;
-                go.transform.position = basePos + step * i;
+                go.transform.localPosition = styleRef.localPosition + step * i;
 
                 EventTrigger existing = go.GetComponent<EventTrigger>();
                 if (existing != null) UnityEngine.Object.DestroyImmediate(existing);
@@ -172,21 +213,21 @@ namespace WolMultiplayer
         {
             EventTrigger trigger = go.AddComponent<EventTrigger>();
 
-            var hoverEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-            hoverEntry.callback.AddListener((_) =>
+            HoverLine.Add(go, () =>
             {
                 if (_editingIp || !_items[itemIndex].Selectable() || _netIndex == itemIndex) return;
                 _netIndex = itemIndex;
                 SoundManager.PlayAudio("MenuMove");
                 RefreshNetPanel();
             });
-            trigger.triggers.Add(hoverEntry);
 
             var clickEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
-            clickEntry.callback.AddListener((_) =>
+            clickEntry.callback.AddListener(data =>
             {
+                if (((PointerEventData)data).button != PointerEventData.InputButton.Left) return;
                 if (_editingIp || !_items[itemIndex].Selectable()) return;
                 _netIndex = itemIndex;
+                _byController = false;
                 Confirm();
             });
             trigger.triggers.Add(clickEntry);
@@ -216,6 +257,38 @@ namespace WolMultiplayer
             return true;
         }
 
+        // ── For LobbyScreen ──────────────────────────────────────────────────
+
+        [HarmonyPatch("HandleMenuStates")]
+        [HarmonyPrefix]
+        static bool HandleMenuStatesPrefix() => !LobbyScreen.IsOpen && !(SettingsMenu.IsOpen && !_netPanelActive);
+
+        /// <summary>Makes room for a window: menu and panel fade out and stop taking clicks.</summary>
+        internal static void HideMenu()
+        {
+            if (_ts.currentState == TitleScreen.TitleScreenState.Standby)
+            {
+                // What the game does on "press any button".
+                ((Animator)AccessTools.Field(typeof(TitleScreen), "anim").GetValue(_ts)).Play("Menu", -1, 0f);
+                _ts.currentState = TitleScreen.TitleScreenState.Menu;
+                AccessTools.Method(typeof(TitleScreen), "FadeLogoAndExtra").Invoke(_ts, new object[] { false });
+            }
+            _netPanelActive = false;
+            _editingIp = false;
+            _netPanel.SetActive(false);
+            FadeOutMenu(_ts);
+        }
+
+        /// <summary>Back to the title menu, with "Online Multiplayer" selected.</summary>
+        internal static void ShowMenu() => CloseNetPanel(_ts, disconnect: false);
+
+        /// <summary>Starts a game for everybody, by the title menu's own "Two Players" or "Versus".</summary>
+        internal static void Start(bool versus)
+        {
+            _ts.currentMenuIndex = versus ? 2 : 1;
+            _ts.ConfirmMenuOption();
+        }
+
         // ── HandleNavigation prefix: drive the panel while open ──────────────
 
         [HarmonyPatch("HandleNavigation")]
@@ -223,23 +296,21 @@ namespace WolMultiplayer
         static bool HandleNavigationPrefix(TitleScreen __instance)
         {
             if (!_netPanelActive) return true;
+            if (SettingsMenu.IsOpen) return false; // it reads the input itself
 
             if (_editingIp) { HandleIpEditing(); RefreshNetPanel(); return false; }
-
-            if (NetManager.State == ConnectionState.Connected
-                || (NetManager.IsHost && NetManager.IsConnected)) // host: close once a guest has joined
-            {
-                CloseNetPanel(__instance, disconnect: false);
-                GameUI.BroadcastNoticeMessage("Connected! Select Two Players to start.");
-                return false;
-            }
 
             RefreshNetPanel();
 
             if (InputController.GetAnyDeviceDirection(InputDirection.Down)) MoveSelection(+1);
             else if (InputController.GetAnyDeviceDirection(InputDirection.Up)) MoveSelection(-1);
 
-            if (InputController.GetAnyDeviceButtonDown("Confirm") != null) Confirm();
+            var confirming = InputController.GetAnyDeviceButtonDown("Confirm");
+            if (confirming != null)
+            {
+                _byController = SettingsMenu.IsController(confirming);
+                Confirm();
+            }
             else if (InputController.GetAnyDeviceButtonDown("Cancel") != null)
             {
                 if (Idle) CloseNetPanel(__instance);
@@ -256,37 +327,59 @@ namespace WolMultiplayer
             _editingIp = true;
             _ipBuffer  = HostIP;
             SoundManager.PlayConfirmAudio();
+            if (_byController)
+                OnScreenKeyboard.Open(GameController.gameUI.transform, "Join Game", address: true, secret: false, MaxIpLen, IsIpChar, _ipBuffer);
+            else GameUI.BroadcastNoticeMessage("Type the address on a keyboard (Steam Deck: Steam+X).");
         }
 
         static void HandleIpEditing()
         {
-            foreach (char c in Input.inputString)
+            switch (SettingsMenu.ReadTyping(ref _ipBuffer, MaxIpLen, IsIpChar))
             {
-                if (c == '\b') { if (_ipBuffer.Length > 0) _ipBuffer = _ipBuffer.Substring(0, _ipBuffer.Length - 1); }
-                else if (c == '\n' || c == '\r') { CommitIp(); return; }
-                else if (IsIpChar(c) && _ipBuffer.Length < MaxIpLen) _ipBuffer += c;
+                case SettingsMenu.TypingResult.Done:
+                    CommitIp();
+                    break;
+                case SettingsMenu.TypingResult.Cancelled:
+                    _editingIp = false; // discard
+                    SoundManager.PlayAudio("MenuMove");
+                    break;
             }
-
-            if (InputController.GetAnyDeviceButtonDown("Confirm") != null) CommitIp();
-            else if (InputController.GetAnyDeviceButtonDown("Cancel") != null)
-            {
-                _editingIp = false; // discard
-                SoundManager.PlayAudio("MenuMove");
-            }
+            if (!_editingIp) OnScreenKeyboard.Close();
         }
 
-        // IPv4 address characters only.
-        static bool IsIpChar(char c) => (c >= '0' && c <= '9') || c == '.';
+        // What an address and a port behind it are made of.
+        static bool IsIpChar(char c) => (c >= '0' && c <= '9') || c == '.' || c == ':';
 
         static void CommitIp()
         {
+            if (_ipBuffer.Trim().Length == 0) { _editingIp = false; return; } // empty -> treat as cancel, stay in menu
+            string? v = JoinTarget.ReadAddress(_ipBuffer, NetManager.Port, out string why);
+            if (v == null)
+            {
+                // Keep editing, so a typo can be fixed without starting over.
+                SoundManager.PlayAudio("MenuError");
+                GameUI.BroadcastNoticeMessage(why);
+                return;
+            }
             _editingIp = false;
-            string v = _ipBuffer.Trim();
-            if (v.Length == 0) return; // empty → treat as cancel, stay in menu
-            if (Plugin.HostIP != null) Plugin.HostIP.Value = v; // persisted to config
+            Settings.Set(HostIpSetting, v);     // remembered for next time
             SoundManager.PlayConfirmAudio();
             NetManager.StartClient(v);          // connect to the entered host
             _netIndex = _items.Count - 1;       // focus Cancel while connecting
+        }
+
+        // ── Multiplayer settings ─────────────────────────────────────────────
+
+        // Shown on the game's UI canvas, where its own Options window lives.
+        static void OpenSettings()
+        {
+            SoundManager.PlayConfirmAudio();
+            _netPanel.SetActive(false);
+            SettingsMenu.Open(GameController.gameUI.transform, () =>
+            {
+                // Null once the title screen itself is gone (the host started while it was open).
+                if (_netPanel != null && _netPanelActive) _netPanel.SetActive(true);
+            });
         }
 
         // ── Navigation / confirm over the item list ──────────────────────────
@@ -307,9 +400,9 @@ namespace WolMultiplayer
             var item = _items[_netIndex];
             if (!item.Selectable()) return;
             item.OnConfirm();
-            // Snap focus to the always-available last item (Back/Cancel) after a
-            // state-changing action (host/join) so the selection stays valid.
-            if (!Idle) _netIndex = _items.Count - 1;
+            // Snap focus to the always-available last item (Back/Cancel) when the
+            // action (host/join) made its own item unavailable.
+            if (!item.Selectable()) _netIndex = _items.Count - 1;
             RefreshNetPanel();
         }
 
@@ -321,14 +414,19 @@ namespace WolMultiplayer
             _editingIp = false;
             _netIndex = 0;
 
+            FadeOutMenu(ts);
+
+            _netPanel.SetActive(true);
+            RefreshNetPanel();
+        }
+
+        static void FadeOutMenu(TitleScreen ts)
+        {
             var logoImage = (Image)AccessTools.Field(typeof(TitleScreen), "logoImage").GetValue(ts);
             var menuTexts = (Text[])AccessTools.Field(typeof(TitleScreen), "menuTextOpts").GetValue(ts);
             logoImage.CrossFadeAlpha(0f, 0.3f, ignoreTimeScale: false);
             foreach (Text t in menuTexts) t.CrossFadeAlpha(0f, 0.3f, ignoreTimeScale: false);
             SetMenuRaycastable(menuTexts, false);
-
-            _netPanel.SetActive(true);
-            RefreshNetPanel();
         }
 
         static void CloseNetPanel(TitleScreen ts, bool disconnect = true)

@@ -31,6 +31,7 @@ namespace WolMultiplayer.AutoTest
         private readonly List<MoveSegment> _moves = new List<MoveSegment>();
         private readonly List<float> _tapTimes = new List<float>();
         private readonly List<string> _tapButtons = new List<string>();
+        private readonly List<int> _tapStage = new List<int>(); // 0 waiting, 1 pressed, 2 released
 
         // Held movement between [start,end). Later segments win while overlapping.
         public ScenarioTimeline Move(float start, float end, Vector2 dir)
@@ -46,13 +47,15 @@ namespace WolMultiplayer.AutoTest
         {
             _tapTimes.Add(time);
             _tapButtons.Add(button);
+            _tapStage.Add(0);
             return this;
         }
 
-        // Build the state for elapsed time t with tick interval dt (both >= 0).
+        // Build the state for elapsed time t. Call once per frame: each tap is pressed on the
+        // first poll at or after its time and released on the next one, whatever the frame rate.
         // Before the first move/tap this yields a neutral state (all zeros) so
         // an always-on provider is inert until the scripted window opens.
-        public InputState Poll(float t, float dt)
+        public InputState Poll(float t)
         {
             var state = new InputState();
             bool moved = false;
@@ -70,16 +73,17 @@ namespace WolMultiplayer.AutoTest
 
             for (int i = 0; i < _tapTimes.Count; i++)
             {
-                float tt = _tapTimes[i];
                 string btn = _tapButtons[i];
-                if (t >= tt && t < tt + dt)
+                if (_tapStage[i] == 0 && t >= _tapTimes[i])
                 {
+                    _tapStage[i] = 1;
                     state.PressedButtons.Add(btn);
                     state.HeldButtons.Add(btn);
                     CoverageProbe.Hit("F1.timeline.tap-edge");
                 }
-                else if (t >= tt + dt && t < tt + 2f * dt)
+                else if (_tapStage[i] == 1)
                 {
+                    _tapStage[i] = 2;
                     state.ReleasedButtons.Add(btn);
                 }
             }

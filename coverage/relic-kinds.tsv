@@ -1,0 +1,122 @@
+# Which relic asks for which kind of arcana, or changes a number that only that kind has, and where the two are played together.
+#   relic <TAB> kind <TAB> scenario <TAB> arcana of that kind, or - <TAB> what shows it
+# relics:        relics-1 to -16. Both wizards have the hand RelicSweepPlan.StartHand there, unless NeedsArcana or NeedsHand gives them another
+# relics-floors: relics-floors-1 and -2
+# relic-kinds-1 to -3: each row of AutoTest/RelicKindsPlan.cs, which names the same arcana, first without the relic and then with it
+# open:          not played yet, and why the sweep does not show it. RelicKindsTests knows how many there are: the number may only go down
+# tools/PatchCheck reads the pairs from the game (RelicKinds.cs): a new one needs its line, and the arcana has to be of that kind.
+AirArcanaCountItem	dash	relics	Dash	in the hand of the sweep, and cast
+AirArcanaCountItem	element	relics	ShootFireArc	in the hand of the sweep, and cast
+AltElementLowersCD	cooldown	relic-kinds-3	ShootFireball	a basic of another element while it cools down
+AltElementLowersCD	element	relics	ShootFireArc	in the hand of the sweep, and cast
+ArcanaBalancer	empowered	relics	ShootFireball	in the hand of the sweep, and cast
+ArcanaBalancer	signature	relics	ShootFireball	in the hand of the sweep, and cast
+AttackSpeedItem	basic	relic-kinds-1	WindSlashBasic	the basic is tapped for 4 s: more strokes than without it
+AttackSpeedItem	full auto	relic-kinds-1	WindSlashBasic	the basic is tapped for 4 s: more strokes than without it
+AutoBasicCombo	basic	relic-kinds-1	FireBounceBasic	the button stays down for 4 s: the strokes go on
+AutoBasicCombo	held	relic-kinds-1	FireBounceBasic	the button stays down for 4 s: the strokes go on
+BaseJumpSkillDamageUp	jump	relic-kinds-1	UseEarthJump	the damage of the jump
+BasicChargeTimeUp	basic	relics	UseEarthAxeBasic	given for this relic (NeedsArcana), and cast
+BasicChargeTimeUp	charge time	relics	UseEarthAxeBasic	given for this relic (NeedsArcana), and cast
+BasicDamageUpOtherDamageDown	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+DamageUpSkillsCostGold	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+DamageUpSkillsCostGold	dash	relics	Dash	in the hand of the sweep, and cast
+DamageUpSkillsCostGold	empowered	relics	ShootFireball	in the hand of the sweep, and cast
+DamageUpWithDash	dash	relics	Dash	in the hand of the sweep, and cast
+DamageUpWithDiffElement	element	relics	ShootFireArc	in the hand of the sweep, and cast
+DamageUpWithSameElement	element	relics	ShootFireArc	in the hand of the sweep, and cast
+DashCancelLowersCD	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+DashCancelLowersCD	cooldown	relic-kinds-3	ShootFireball	the cast is broken off by a dash of its element
+DashCancelLowersCD	dash	relics	Dash	in the hand of the sweep, and cast
+DashCancelLowersCD	element	relics	ShootFireArc	in the hand of the sweep, and cast
+DashInvulnerability	dash	relics	Dash	in the hand of the sweep, and cast
+DoubleAttackChance	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+EarthArcanaCountItem	element	relics	ShootFireArc	in the hand of the sweep, and cast
+ElementalResistanceWithArcana	element	relics	ShootFireArc	in the hand of the sweep, and cast
+EmpowerAllArcanaAtMaxHealth	empowered	relics	ShootFireball	in the hand of the sweep, and cast
+EmpowerArcanaOnStageLoad	empowered	relics-floors	ShootFireball	it upgrades one of them as the floor is loaded
+EmpowerBasicItem	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+EmpowerBasicItem	empowered	relics	ShootFireball	in the hand of the sweep, and cast
+EmpoweredDamageUp	empowered	relics	ShootFireball	in the hand of the sweep, and cast
+EnhanceDash	dash	relic-kinds-1	FireDash	the dash is upgraded, and its cooldown
+EnhanceDash	empowered	relic-kinds-1	FireDash	the dash is upgraded, and its cooldown
+ExtraBasicCombo	basic	relic-kinds-1	WindSlashBasic	whole combos: one stroke more
+ExtraBasicCombo	combo	relic-kinds-1	WindSlashBasic	whole combos: one stroke more
+ExtraSkillCharge	charges	relic-kinds-1	Dash	four dashes in a row: how many had a charge
+ExtraSkillCharge	cooldown	relic-kinds-1	Dash	four dashes in a row: how many had a charge
+FireArcanaCountItem	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+FireArcanaCountItem	dash	relics	Dash	in the hand of the sweep, and cast
+FireArcanaCountItem	element	relics	ShootFireArc	in the hand of the sweep, and cast
+FreeDashChargesOnKillChance	charges	relic-kinds-1	Dash	kills until it gives charges, then four dashes in a row
+FreeDashChargesOnKillChance	cooldown	relic-kinds-1	Dash	kills until it gives charges, then four dashes in a row
+FreeDashChargesOnKillChance	dash	relic-kinds-1	Dash	kills until it gives charges, then four dashes in a row
+HealthUpWithEmpowered	empowered	relics	ShootFireball	in the hand of the sweep, and cast
+HealthUpWithMoveArcana	movement	relics	Dash	in the hand of the sweep, and cast
+IgnoreDashSlide	movement	relics	Dash	in the hand of the sweep, and cast
+IncreaseBuffDuration	buff	relic-kinds-1	Berserk	for how long the buff lasts
+IncreaseWaveSize	signature	relic-kinds-1	ShootFireball	the critical chance after a signature, and for how long
+IncreaseWaveSize	ultimate	relic-kinds-1	ShootFireball	the critical chance after a signature, and for how long
+KeepSigOnDash	dash	relics	Dash	in the hand of the sweep, and cast
+KillsLowerCDs	cooldown	relic-kinds-3	ShootFireball	a kill while it cools down
+LaserSightItem	projectile	relics	ShootFireball	in the hand of the sweep, and cast
+LightningArcanaCountItem	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+LightningArcanaCountItem	dash	relics	Dash	in the hand of the sweep, and cast
+LightningArcanaCountItem	element	relics	ShootFireArc	in the hand of the sweep, and cast
+MagicianHat	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+MagicianHat	cooldown	relic-kinds-3	ShootFireball	by chance upgraded and half the cooldown gone, cast by cast
+MagicianHat	dash	relics	Dash	in the hand of the sweep, and cast
+MagicianHat	empowered	relics	ShootFireball	in the hand of the sweep, and cast
+MagicianSet	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+MagicianSet	cooldown	relic-kinds-3	ShootFireball	by chance upgraded and half the cooldown gone, cast by cast
+MagicianSet	dash	relics	Dash	in the hand of the sweep, and cast
+MagicianSet	empowered	relics	ShootFireball	in the hand of the sweep, and cast
+MagicianSet	ultimate	relics	ShootFireball	in the hand of the sweep, and cast
+MeleeBasicNegatesProjectiles	basic	relic-kinds-1	WindSlashBasic	an archer's arrows are put out by the strokes
+MeleeBasicNegatesProjectiles	melee	relic-kinds-1	WindSlashBasic	an archer's arrows are put out by the strokes
+MeleeCritChanceUp	melee	relics	WindSlashBasic	in the hand of the sweep, and cast
+MoveSpeedUpPerCD	cooldown	relics	ShootFireArc	in the hand of the sweep, and cast
+MovementSkillDamageUp	movement	relics	Dash	in the hand of the sweep, and cast
+ODIncreaseOnUse	ultimate	relics	ShootFireball	in the hand of the sweep, and cast
+OnBasicAirTwisterItem	combo	relic-kinds-1	WindSlashBasic	whole combos until the shot of the relic comes
+OnBasicEarthDrillItem	combo	relic-kinds-1	WindSlashBasic	whole combos until the shot of the relic comes
+OnBasicFireArcItem	combo	relic-kinds-1	WindSlashBasic	whole combos until the shot of the relic comes
+OnBasicLightningStrikeItem	combo	relic-kinds-1	WindSlashBasic	whole combos until the shot of the relic comes
+OnBasicWaterShotItem	combo	relic-kinds-1	WindSlashBasic	whole combos until the shot of the relic comes
+OutOfCombatCrit	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+OutOfCombatCrit	dash	relics	Dash	in the hand of the sweep, and cast
+OutOfCombatCrit	ultimate	relics	ShootFireball	in the hand of the sweep, and cast
+PlayerWin	element	relics	-	it gets seven arcana of the element (NeedsHand)
+ProjDamageUpMeleeDamageDown	melee	relics	WindSlashBasic	in the hand of the sweep, and cast
+ProjDamageUpMeleeDamageDown	projectile	relics	ShootFireball	in the hand of the sweep, and cast
+ProjectileDamageUp	projectile	relics	ShootFireball	in the hand of the sweep, and cast
+RandomSkillAfterUse	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+RandomSkillAfterUse	dash	relics	Dash	in the hand of the sweep, and cast
+RandomSkillAfterUse	empowered	relics	ShootFireball	in the hand of the sweep, and cast
+RandomSkillAfterUse	signature	relics	ShootFireball	in the hand of the sweep, and cast
+ReduceBasicChargeTime	charge time	relics	UseEarthAxeBasic	given for this relic (NeedsArcana), and cast
+ResetCDChance	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+ResetCDChance	cooldown	relic-kinds-3	ShootFireball	by chance no cooldown, cast by cast
+ResetCDChance	dash	relics	Dash	in the hand of the sweep, and cast
+ResurrectArcanaLoss	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+ResurrectArcanaLoss	dash	relics	Dash	in the hand of the sweep, and cast
+ResurrectArcanaLoss	signature	relics	ShootFireball	in the hand of the sweep, and cast
+SevenFlushAir	element	relics	-	it gets seven arcana of the element (NeedsHand)
+SevenFlushEarth	element	relics	-	it gets seven arcana of the element (NeedsHand)
+SevenFlushFire	element	relics	-	it gets seven arcana of the element (NeedsHand)
+SevenFlushLightning	element	relics	-	it gets seven arcana of the element (NeedsHand)
+SevenFlushWater	element	relics	-	it gets seven arcana of the element (NeedsHand)
+SpeedBoostOnSurvivalClear	movement	relics	Dash	in the hand of the sweep, and cast
+SummonCDItem	summon	relic-kinds-2	UseWindMinion	seconds until the minion can be called again
+SummonCountItem	summon	relic-kinds-2	UseWindMinion	how many minions one cast calls
+SummonDamageDurationUpCooldownUp	summon	relic-kinds-2	UseWindMinion	the damage of the minion, its time and the cooldown
+SummonDamageItem	summon	relic-kinds-2	UseWindMinion	the damage of the minion
+SummonDurationItem	summon	relic-kinds-2	UseWindMinion	for how long the minion is there
+SummonHealthItem	minion	relic-kinds-2	UseWindMinion	five casts: how many minions are there at once
+SummonVampiricItem	summon	relic-kinds-2	UseWindMinion	the minion kills, and its wizard is healed
+WanderersDoll	signature	relics	ShootFireball	in the hand of the sweep, and cast
+WanderersFigurine	signature	relics	ShootFireball	in the hand of the sweep, and cast
+WanderersSet	signature	relics	ShootFireball	in the hand of the sweep, and cast
+WaterArcanaCountItem	basic	relics	WindSlashBasic	in the hand of the sweep, and cast
+WaterArcanaCountItem	cooldown	relic-kinds-3	ShootFireball	another arcana by chance halves the cooldown, cast by cast
+WaterArcanaCountItem	dash	relics	Dash	in the hand of the sweep, and cast
+WaterArcanaCountItem	element	relics	ShootFireArc	in the hand of the sweep, and cast

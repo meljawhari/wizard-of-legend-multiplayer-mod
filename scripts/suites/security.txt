@@ -1,0 +1,10 @@
+# Negative and N-player scenarios: who gets in, and what a guest can do to the host.
+# <scenario> [instances] [tcp] [profiles=a,b] [chaos=file] [exclusive] [timeout=seconds]
+
+handshake-mismatch      nocompare=too-short
+corrupt-fuzz      nocompare=too-short
+hostile-guest           timeout=420 nocompare=host-changed-by-test
+lobby-edge              nocompare=too-short timeout=600
+boot-relay              timeout=420
+view-3p               3 timeout=420
+view-3p               3 tcp timeout=420

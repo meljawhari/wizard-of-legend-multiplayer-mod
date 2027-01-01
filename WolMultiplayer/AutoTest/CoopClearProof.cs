@@ -1,19 +1,18 @@
 ﻿#if DEBUG
 using System.Linq;
 using System.Text;
-using HarmonyLib;
-using Rewired;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer.AutoTest
 {
     // ── coop-clear-3p: THE FULL REAL LOOP ────────────────────────────────────
     // Join mesh -> hub -> Ice floor -> every wizard fights the NEAREST LIVING
-    // ENEMY with its real loadout (no shortcuts) -> when the floor is cleared
-    // vanilla spawns the ExitPortal -> host walks to it and presses Interact ->
-    // vanilla teleports everyone and loads the next tier scene -> assert full
-    // roster landed. Exercises enemy sync, dynamic-spawn relays, combat,
+    // ENEMY with its real loadout; after 15s the host's test code kills the
+    // rest -> floor clear (no enemy alive, no survival room open, on every
+    // instance) -> host walks to the ExitPortal and presses Interact -> vanilla
+    // teleports everyone and loads the next floor -> assert full roster landed. Exercises enemy sync, dynamic-spawn relays, combat,
     // portal interaction, and the networked transition relay as one chain.
     internal sealed class CoopClearProof : IAutoTestScenario
     {
@@ -22,12 +21,14 @@ namespace WolMultiplayer.AutoTest
         private const float ConnectTimeoutSec = 120f;
         private const float ConnectRetrySec = 5f;
         private const float SetupTimeoutSec = 90f;
-        private const float SpawnRetrySec = 1f;
-        private const float P1SpawnDelaySec = 10f;
 
         private const string EntryScene = "Ice";
+        private const string NextScene = "Earth";
         private const float FloorLoadTimeoutSec = 60f;
         private const float ClearTimeoutSec = 580f;   // real combat takes time
+        private const float WalkTimeoutSec = 90f;
+        private const float GuestExtraSec = 30f;   // guests outlast the host's own timeout
+        private const float VerifyTimeoutSec = 60f;
         private const float TelemetrySec = 2f;
         private const string MeleeButton = "Skill0";
         private const string RangedButton = "Skill2";
@@ -36,11 +37,10 @@ namespace WolMultiplayer.AutoTest
         private Phase _phase = Phase.Boot;
         private float _phaseStart;
         private float _nextRetry;
-        private bool _gameStarted;
-        private float _setupT0;
+        private readonly F4HostBootstrapper _boot;
+        private readonly HubRendezvous _hubReady = new HubRendezvous(2);
         private bool _floorRequested;
         private Vector2 _portalPos = Vector2.zero;
-        private bool _portalFound;
         private int _interactEdges;
         private float _lastShot = -10f;
         private readonly System.Random _rand = new System.Random();
@@ -57,13 +57,19 @@ namespace WolMultiplayer.AutoTest
         public CoopClearProof(IScenarioHost host)
         {
             _host = host;
+            _boot = new F4HostBootstrapper(host, "host-bootstrap");
             DebugMarkers.Ensure(_host.ScenarioName, _host.IsHostRole ? "host" : "client");
             InputCapture.SetScriptedProvider(BotPolicy);
         }
 
+        // Guest: past its own hub gate, host not gone yet.
+        private bool WaitingInHub => !_host.IsHostRole && _phase == Phase.AwaitFloor &&
+                                     SceneManager.GetActiveScene().name == ScenarioGates.HubScene;
+
         private InputState BotPolicy()
         {
             var state = new InputState();
+            if (WaitingInHub) { _hubReady.Beat(state); return state; }
             var scripts = GameController.playerScripts;
             int me = NetManager.OwnSlot >= 0 ? NetManager.OwnSlot : 0;
             if ((_phase != Phase.Clear && _phase != Phase.WalkPortal) || scripts == null ||
@@ -98,9 +104,9 @@ namespace WolMultiplayer.AutoTest
             }
 
             // NEAREST LIVING ENEMY (not players)
-            Entity target = null;
+            Entity? target = null;
             float best = float.MaxValue;
-            foreach (var e in UnityEngine.Object.FindObjectsOfType<Entity>())
+            foreach (var e in SceneThings.All<Entity>())
             {
                 if (e == null || e == mine || !(e is Enemy)) continue;
                 if (e.fsm != null && e.fsm.currentStateName == "Dead") continue;
@@ -110,7 +116,7 @@ namespace WolMultiplayer.AutoTest
             if (target == null)
             {
                 // No live enemies: navigate to the nearest uncleared survival room
-                var rooms = UnityEngine.Object.FindObjectsOfType<SurvivalRoom>()
+                var rooms = SceneThings.All<SurvivalRoom>()
                     .Where(rm => rm != null && !rm.roomCleared)
                     .Select(rm => new { rm, d = Vector2.Distance(mine.transform.position,
                         rm.transform.position) })
@@ -162,7 +168,7 @@ namespace WolMultiplayer.AutoTest
 
         private bool InRealScene()
         {
-            string s = Application.loadedLevelName;
+            string s = SceneManager.GetActiveScene().name;
             return s != "InitialLoad" && s != "TitleScreen";
         }
 
@@ -227,27 +233,12 @@ namespace WolMultiplayer.AutoTest
 
         private void TickSetup(float now)
         {
-            if (_host.IsHostRole && !_gameStarted)
-            {
-                var ts = UnityEngine.Object.FindObjectOfType<TitleScreen>();
-                if (ts != null)
-                {
-                    GameController.coopOn = true;
-                    ts.StartGame(loadPvP: false);
-                    _gameStarted = true;
-                    _setupT0 = now;
-                    CoverageProbe.Hit("F9.clear.setup");
-                    _host.Pass("game-start-triggered", "TitleScreen.StartGame");
-                }
-            }
-            if (_host.IsHostRole && _gameStarted && !GameController.p1Joined &&
-                now - _setupT0 >= P1SpawnDelaySec && now >= _nextRetry)
-            {
-                _nextRetry = now + SpawnRetrySec;
-                TryPanelJoin();
-            }
+            var boot = _boot.Pump(now);
+            if (boot == F4HostBootstrapper.Status.Failed) { _host.Finish(); return; }
+            if (boot == F4HostBootstrapper.Status.Started) CoverageProbe.Hit("F9.clear.setup");
             if (WizardsPresent(3))
             {
+                if (ScenarioGates.PollHub(_host, now) != Gate.Open) return;
                 _host.Pass("slotted-ready", "3/3 wizards present");
                 EnterPhase(Phase.GoFloor, now);
                 return;
@@ -256,37 +247,16 @@ namespace WolMultiplayer.AutoTest
             { _host.Fail("slotted-ready", "wizards missing"); _host.Finish(); }
         }
 
-        private void TryPanelJoin()
-        {
-            var ui = CharacterSelectUI.P1CharacterSelectUI;
-            if (ui == null || !ui.activated) return;
-            try
-            {
-                var rewired = ReInput.players.GetPlayer(0);
-                if (rewired == null) return;
-                var dev = new ChaosInputDevice(rewired);
-                dev.playerID = 0;
-                if (ReInput.controllers.Keyboard != null)
-                    dev.SetPrimaryController(ReInput.controllers.Keyboard);
-                AccessTools.Field(typeof(PlayerCharacterSelectUI), "playerInputDev").SetValue(ui, dev);
-                ui.SpawnPlayer();
-                ui.Disable(false);
-                var spawned = GameController.playerScripts;
-                if (spawned != null && spawned.Length > 0 && spawned[0] != null)
-                    dev.SetPlayer(spawned[0]);
-                _host.Pass("host-wizard-spawned", "P1 panel SpawnPlayer executed");
-            }
-            catch (System.Exception e)
-            { _host.Fail("host-wizard-spawned", e.Message); _host.Finish(); }
-        }
-
         private void TickGoFloor(float now)
         {
-            if (!_host.IsHostRole || Application.loadedLevelName == EntryScene ||
+            if (!_host.IsHostRole || SceneManager.GetActiveScene().name == EntryScene ||
                 _floorRequested)
             { EnterPhase(Phase.AwaitFloor, now); return; }
             if (LoadingScreen.loading) return;
+            if (_hubReady.Poll(_host, now - _phaseStart) != Gate.Open) return;
             _floorRequested = true;
+            // See CoopFloorsProof: without this the portal can lead to the entry floor again.
+            GameController.NextLevelName = NextScene;
             Plugin.Log.LogInfo($"[AUTOTEST] host queuing {EntryScene}");
             GameController.LoadLevel(EntryScene);
             EnterPhase(Phase.AwaitFloor, now);
@@ -294,7 +264,7 @@ namespace WolMultiplayer.AutoTest
 
         private void TickAwaitFloor(float now)
         {
-            if (Application.loadedLevelName == EntryScene && !LoadingScreen.loading &&
+            if (SceneManager.GetActiveScene().name == EntryScene && !LoadingScreen.loading &&
                 WizardsPresent(3))
             {
                 // Direct LoadLevel pauses every player (vanilla phase-2 body);
@@ -313,9 +283,16 @@ namespace WolMultiplayer.AutoTest
         // Combat runs via BotPolicy; this tick watches for the ExitPortal
         // spawning (vanilla signals floor-cleared) then transitions to walking.
         private float _nextClearDiag;
+        private bool _sawEnemies;
         private readonly System.Collections.Generic.HashSet<int> _swept = new System.Collections.Generic.HashSet<int>();
         private void TickClear(float now)
         {
+            if (SceneManager.GetActiveScene().name != EntryScene)
+            {
+                _host.Fail("clear-complete", $"{EntryScene} was left before it was seen cleared here");
+                _host.Finish();
+                return;
+            }
             DebugMarkers.StatusText = "phase=clear (fighting floor)";
             // Survivor telemetry: where are living enemies vs wizards? This
             // answers "why isn't the floor clearing" from evidence.
@@ -332,7 +309,7 @@ namespace WolMultiplayer.AutoTest
                         if (p == null || p.health == null) continue;
                         if (p.health.invulnerable) { p.health.invulnerable = false; sb2.Append(" [invuln-cleared s").Append(p.playerID).Append(']'); }
                     }
-                var liveE = UnityEngine.Object.FindObjectsOfType<Entity>()
+                var liveE = SceneThings.All<Entity>()
                     .Where(e => e is Enemy && e != null &&
                                 (e.fsm == null || e.fsm.currentStateName != "Dead")).ToList();
                 sb2.Append(" liveEnemies=").Append(liveE.Count);
@@ -355,9 +332,9 @@ namespace WolMultiplayer.AutoTest
             // to vanilla DebugMenu.WrathOfTheDeveloper but enemies-only — which
             // drives survival-room clear logic, portal spawn, drops and relays
             // through vanilla code paths.
-            if (Time.unscaledTime - _phaseStart > 15f)
+            if (_host.IsHostRole && Time.unscaledTime - _phaseStart > 15f)
             {
-                foreach (var e in UnityEngine.Object.FindObjectsOfType<Enemy>())
+                foreach (var e in SceneThings.All<Enemy>())
                 {
                     if (e == null || e.health == null ||
                         _swept.Contains(e.GetInstanceID()) ||
@@ -369,71 +346,65 @@ namespace WolMultiplayer.AutoTest
                     e.health.TakeDamage(atk);
                 }
             }
-            var ep = UnityEngine.Object.FindObjectOfType<ExitPortal>();
-            if (ep != null && ep.gameObject.activeInHierarchy)
+            int living = SceneThings.All<Enemy>()
+                .Count(e => e != null && (e.fsm == null || e.fsm.currentStateName != "Dead"));
+            int openRooms = SceneThings.All<SurvivalRoom>().Count(r => !r.roomCleared);
+            if (living > 0) _sawEnemies = true;
+            // The portal alone proves nothing: it can exist from the start.
+            var ep = SceneThings.One<ExitPortal>();
+            if (_sawEnemies && living == 0 && openRooms == 0 && ep != null && ep.gameObject.activeInHierarchy)
             {
                 var trig = ep.transform.Find("NextLevelTrigger");
                 _portalPos = (trig != null ? trig.transform : ep.transform).position;
-                _portalFound = true;
                 CoverageProbe.Hit("F9.clear.portal-found");
-                _host.Pass("clear-complete", $"ExitPortal spawned at ({_portalPos.x:F0},{_portalPos.y:F0}) - floor cleared organically");
+                _host.Pass("clear-complete", $"ExitPortal spawned at ({_portalPos.x:F0},{_portalPos.y:F0}), no enemy alive, " +
+                                             $"no survival room open; {_swept.Count} enemies were killed by the test itself");
                 EmitCaptureMarker("cleared");
                 EnterPhase(Phase.WalkPortal, now);
                 return;
             }
             if (now - _phaseStart > ClearTimeoutSec)
             {
-                var enemies = UnityEngine.Object.FindObjectsOfType<Enemy>()
-                    .Count(e => e != null && (e.fsm == null || e.fsm.currentStateName != "Dead"));
-                _host.Fail("clear-complete", $"floor not cleared within {ClearTimeoutSec:F0}s ({enemies} enemies still alive)");
+                _host.Fail("clear-complete", $"floor not cleared within {ClearTimeoutSec:F0}s ({living} enemies alive, " +
+                                             $"{openRooms} survival rooms open, enemies seen={_sawEnemies}, portal={ep != null})");
                 _host.Finish();
             }
         }
 
+        // The host walks (BotPolicy), guests follow the relay.
         private void TickWalkPortal(float now)
         {
-            if (!_host.IsHostRole) return; // clients follow vanilla teleport/relay
-
-            var me = GameController.playerScripts != null &&
-                     GameController.playerScripts.Length > 0
-                ? GameController.playerScripts[0] : null;
-            if (me == null)
-            {
-                if (now - _phaseStart > 60f)
-                { _host.Fail("next-entered", "host wizard gone during portal walk"); _host.Finish(); }
-                return;
-            }
-
-            if (Application.loadedLevelName != EntryScene)
+            string scene = SceneManager.GetActiveScene().name;
+            if (scene == NextScene)
             {
                 CoverageProbe.Hit("F9.clear.interact");
                 EnterPhase(Phase.Verify, now);
                 return;
             }
-
-            var rb = me.GetComponent<Rigidbody2D>();
-            Vector2 myPos = rb != null ? rb.position : (Vector2)me.transform.position;
-            Vector2 to = _portalPos - myPos;
-            DebugMarkers.StatusText = $"walking to portal d={to.magnitude:F1}";
-            if (now - _phaseStart > 90f)
+            float limit = WalkTimeoutSec + (_host.IsHostRole ? 0f : GuestExtraSec);
+            if (scene != EntryScene || now - _phaseStart > limit)
             {
-                _host.Fail("next-entered", $"portal walk exceeded 90s (d={to.magnitude:F1})");
+                _host.Fail("next-entered", scene != EntryScene
+                    ? $"left {EntryScene} for {scene}, expected {NextScene}"
+                    : $"still in {EntryScene} {limit:F0}s after the clear");
                 _host.Finish();
             }
         }
 
         private void TickVerify(float now)
         {
-            if (LoadingScreen.loading) return;
-            if (!WizardsPresent(3))
+            string scene = SceneManager.GetActiveScene().name;
+            if (scene == NextScene && WizardsPresent(3))
             {
-                if (now - _phaseStart > 30f)
-                { _host.Fail("next-entered", "roster never re-formed after portal"); _host.Finish(); }
-                return;
+                CoverageProbe.Hit("F9.clear.next-entered");
+                _host.Pass("next-entered", $"full roster landed in {scene} via the real portal");
+                _host.Finish();
             }
-            CoverageProbe.Hit("F9.clear.next-entered");
-            _host.Pass("next-entered", $"full roster landed in '{Application.loadedLevelName}' via REAL portal after ORGANIC floor clear");
-            _host.Finish();
+            else if (now - _phaseStart > VerifyTimeoutSec)
+            {
+                _host.Fail("next-entered", $"no full roster in {NextScene} after the portal (scene={scene}, loading={LoadingScreen.loading})");
+                _host.Finish();
+            }
         }
 
         private void EmitCaptureMarker(string label)
@@ -443,16 +414,3 @@ namespace WolMultiplayer.AutoTest
     }
 }
 #endif
-
-
-
-
-
-
-
-
-
-
-
-
-

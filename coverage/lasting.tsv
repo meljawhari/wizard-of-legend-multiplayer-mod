@@ -1,0 +1,8 @@
+# What a touch changes in a wizard's cast and no later cast sets anew. The cast's object lives as long as its wizard, so a touch that one screen missed, or a friend
+# who joined later, would make every later cast differ. tools/Catalog (OwnChoices.cs) fails until each has its answer.
+# the cast::the field <TAB> handled (field 3 begins with the file) | harmless | unused <TAB> where or why
+Player+UseFlamePunch::jumpRange	handled	ArcanaMeets.cs: in a session each cast begins with the short leap back
+Player+TeleStrikeState::playerMarkerStatus	harmless	whether the game's own marker over the wizard goes off at the end of the cast; a sign of this screen, no place and no blow
+Player+UseBlazingBlitz::targetOffset	harmless	read only while targetEntity is set, which each cast sets anew and the same touch sets with it
+Player+UseHeroicLeap::targetEntity	harmless	read only while targetGrabbed or targetHit is set, which each cast clears and the same touch sets with it
+Player+UseFrostPunch::frostPunchCube	unused	no code of the game creates its arcana

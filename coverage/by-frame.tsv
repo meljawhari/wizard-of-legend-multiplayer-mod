@@ -1,0 +1,51 @@
+# What moves or turns by a fixed share in each picture goes another way at 144 pictures a second than at 60. These methods, which a picture reaches, make a direction, a place or a turn out
+# of itself and ask no clock for it. "mod": a Lerp, Slerp or MoveTowards of the mod whose share is a fixed number.
+# Read by tools/PatchCheck (ByFrame.cs), which fails for one that is not here, and for a row that does no such thing. Cameras of the game are not shown on two screens.
+# class::method<TAB>once, clock, looks or handled<TAB>why every screen ends at the same
+AirSlideTrap::Detonate	once	as the trap goes off: the middle of the blast
+Boss+BossSkillState::UpdateTargetVector	once	made anew from where the target and the boss are; only the last part normalises it
+BossRoomEventHandler+<StartPvP>c__Iterator2::MoveNext	once	the camera's place for a duel, before it moves there
+ChaosEraser::LateUpdate	looks	the way of its picture to whom it caught, by the time but from where it was in the last picture: more pictures a second bring it there a few hundredths of a second sooner. It ends at the same place, and TargetCaughtSync.cs names whom it holds
+ChaosSwordProjectile::Detonate	once	as the sword goes off: where the blast is
+Coffin+CoffinAttackState::Update	once	where it leaps to, set behind moveCompleted
+Compass::LateUpdate	looks	an arrow of the own screen, made anew from the places in each picture
+EarthAxe::ThrowToTargetVector	once	as the axe is thrown
+EarthBoss+EarthBossWallWaveState::SummonWall	once	called by OnEnter
+Enemy+SkillState::UpdateTargetVector	once	made anew from where the target and the enemy are; only the last part normalises it
+FinalBoss+FinalBossChaosWaveState::ExecuteSkill	once	ExecuteSkill of the game's own base: it runs once in a cast, and the next pictures go to ConcludeSkill
+FireBoss+FireBossFireComboState::ExecuteSkill	clock	asks a stopwatch for each blow (CheckInterval), and turns its way round with the last one
+Health::TakeDamage	once	for each blow; the host's counts
+IceBoss+IceBossIceLanceState::RetargetLances	clock	how far apart the lances aim goes by the share of the time that is over
+IceWaveBase+<CreateReturnWave>c__Iterator0::MoveNext	clock	one step for each part of the wave, and between two it waits for a time
+IceWaveBase::GetHomingVector	clock	one step for each part of the wave, as the interval of the wave says
+Laser+ShootState::Update	looks	made anew from the line in each picture; that turns by the time
+Laser+ShootState::UpdateShootEffects	looks	made anew from the line in each picture; that turns by the time
+LightningBoss+<CreateGrid>c__Iterator0::MoveNext	clock	one step for each line of the grid, whichever picture makes it
+Movement::OrbitTarget	clock	the angle goes on by the time of the picture; the place is made anew from it
+Player+ShootFireArc::FireChainProjectile	once	for each arc, by the stopwatch of the chain
+Player+SummonFireWall::ExecuteSkill	once	ExecuteSkill of the game's own base: it runs once in a cast, and the next pictures go to ConcludeSkill
+Player+SummonShark::ExecuteSkill	once	ExecuteSkill of the game's own base: it runs once in a cast, and the next pictures go to ConcludeSkill
+Player+SummonTornadoState+<SummonControlnado>c__Iterator0::MoveNext	clock	one step for each tornado of the signature, and between two it waits for a time
+Player+ThrowIceLance::ShootIceLance	once	for each lance, as it is thrown
+Player+UseChessPiece::ExecuteSkill	once	ExecuteSkill of the game's own base: it runs once in a cast, and the next pictures go to ConcludeSkill
+Player+UseChessPiece::GetChessVars	once	called by ExecuteSkill, which runs once in a cast
+Player+UseDragonStomp::ExecuteSkill	once	ExecuteSkill of the game's own base: it runs once in a cast, and the next pictures go to ConcludeSkill
+Player+UseEarthCascade::SetUltInput	clock	an eighth of the aim for each of the fifteen rows, sixteen a second by a stopwatch; StepWays.cs names each way
+Player+UseFireBombard::ExecuteSkill	clock	one step for each bomb, by a stopwatch (CheckInterval)
+Player+UsePhantomKnights::ExecuteSkill	once	ExecuteSkill of the game's own base: it runs once in a cast, and the next pictures go to ConcludeSkill
+Player+UseRockBarrage::ExecuteSkill	once	ExecuteSkill of the game's own base: it runs once in a cast, and the next pictures go to ConcludeSkill
+Player+UseSonicBoom::HandleTracking	handled	a fifth of the aim in every picture: a true fault of this kind. Repaired by the package BOOMWAYS (BoomSteering.cs: steered as at sixty pictures a second)
+Player+UseVineWave::ExecuteSkill	once	ExecuteSkill of the game's own base: it runs once in a cast, and the next pictures go to ConcludeSkill
+RandomDisasters+<SpawnBoulderDrop>c__Iterator3::MoveNext	once	for each boulder: a place around the one that was drawn
+RandomDisasters+<SpawnMeteor>c__Iterator1::MoveNext	once	for each meteor: a place around the one that was drawn
+Rat+RatRoamState::SetRandomMoveVector	clock	one step each time its stopwatch is over, and enemies go where the host's are
+ShockDragon::Update	once	where it comes down, set behind dropStarted and riseStarted
+SnowTrail::EmitTrail	looks	snow on the ground for each half unit of the way
+SuperCoffin+SuperCoffinJumpAttackState::ExecuteSkill	once	where it leaps to, set behind jumpStarted
+TargetLine::LateUpdate	looks	made anew from the aim in each picture
+ThunderAnchor::ThrowToTargetVector	once	as the anchor is thrown
+Turret+AttackState::Update	clock	a little aside for each shot, by the interval of the barrage, from an aim made anew in each picture
+mod WolMultiplayer.CameraFocusPatch::Postfix	looks	the middle between the wizards on the own screen, made anew in each picture
+mod WolMultiplayer.CloneDashes::Follow	once	a fixed distance from the wall, made anew in each step
+mod WolMultiplayer.EveryoneSummary::FitRows	looks	where a line of the summary ends
+mod WolMultiplayer.OffscreenIndicators::DrawArrow	looks	a colour, mixed anew in each picture

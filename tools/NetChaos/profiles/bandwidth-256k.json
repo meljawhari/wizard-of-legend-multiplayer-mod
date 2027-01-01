@@ -1,0 +1,4 @@
+{
+  "seed": 256,
+  "base": { "delayMs": 25, "bandwidthKbps": 256 }
+}

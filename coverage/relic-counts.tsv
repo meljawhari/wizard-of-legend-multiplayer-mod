@@ -1,0 +1,73 @@
+# Relics that change a number, a mark or a list of their own while they are worn, and are not in RelicMemory: why no guest stays wrong. Read by tools/PatchCheck (Collecting.cs), which fails for a
+# relic of the game that is in neither. What is in RelicMemory is told to who joins (RunRestore) and said again every 10 s (RelicCounts).
+# relic<TAB>kind<TAB>why
+# kind:  derived  worked out anew from something that has its own word; look  only a picture; short  over with the cast, the blow or its clock; host  only the host's has an effect;
+#        own  its player's screen decides; told  by a message of its own
+AirArcanaCountItem	short	for as long as one dash runs; the chance goes by the arcana that are worn
+ArcanaCountItem	derived	counts the arcana that are worn
+ArmorHPUpWithCursedRelics	derived	counts the relics that are worn, whose list a guest keeps to (RunRestore.KeepToTheList)
+ArmorUpWithGold	derived	counts by the purse, which the host says again (PurseWord)
+ArmorUpWithInventoryCount	derived	counts the relics that are worn
+ArmorUpWithPlatCount	derived	counts by the platinum of its player (BuyerPlatinum)
+BaseJumpSkillDamageUp	short	jumps in a row, over some seconds after the last one; the damage is the host's
+BuffOnProjectileNegate	short	within one touch
+BuffWithFriendship	derived	counts the relics that are worn
+BuffWithOverdrive	derived	by the signature meter, which is in PlayerState
+BuyWithHP	short	within one purchase, which the host carries out
+BuyWithPlat	short	within one purchase, which the host carries out
+CapDamageItem	derived	by the maximum health
+CritUpAtLowHealth	derived	by the health, which is in PlayerState
+CursedSeal	derived	counts the relics that are worn
+DamageCritUpWithCursedRelics	derived	counts the relics that are worn
+DamageOnStageLoad	short	a minute from the beginning of a floor (StandingThings tells a joiner)
+DamageUpAtLowHealth	derived	by the health
+DamageUpSkillsCostGold	derived	by the purse
+DamageUpVsBoss	derived	by the scene
+DamageUpWhenHurt	derived	by the health
+DamageUpWithCC	derived	a list that is made as it is put on
+DamageUpWithDash	told	SignatureBonusSync, every second
+DamageUpWithDiffElement	derived	by the arcana that are worn
+DamageUpWithInventoryCount	derived	counts the relics that are worn
+DamageUpWithPlatCount	derived	counts by the platinum of its player
+DamageUpWithSameElement	derived	by the arcana that are worn
+DestroyEnemyProjectilesOnHit	short	the shots that fly right now
+DoctorHpDamage	derived	by the health
+DoubleAttackChance	derived	a name that is made as it is put on
+EleArcanaUnlockCountItem	derived	by the arcana that its player has unlocked
+ElementalDamageUp	derived	a name that is made as it is put on
+ElementalResistanceWithArcana	derived	by the arcana that are worn
+EnemyHPBars	look	bars over enemies
+ExitRoomLocatorItem	look	arrows, by the rooms of the floor
+FireArcanaCountItem	short	for as long as one cast runs
+FireAuraItem	short	within one change of a number
+FreeCooldownsAtLowHealth	told	within one blow, and the host's blow says whether it went off (HurtRelics); its rest is told to a joiner (StandingThings)
+FrostFlameStanza	short	within one cast
+GoldOnTakeDamage	host	only the host drops the gold
+GroupItem	derived	its text, made anew when its parts change
+HealthToGold	host	once on each floor, as the host's does it: the gold by the purse, the health by PlayerState
+HealthUpWithDefRelics	derived	counts the relics that are worn
+HealthUpWithEmpowered	derived	counts the arcana that are upgraded
+HealthUpWithMoveArcana	derived	counts the arcana that are worn
+HealWithMapReveal	host	by the map at the end of a floor; the health is the host's
+IgnoreDeathChance	host	the host rolls (DeathCheated)
+InvulnerableOnMultiHurt	short	blows within a moment; its rest is told to a joiner (StandingThings)
+LightningArcanaCountItem	short	for as long as one cast runs
+MagicianHat	short	for as long as one cast runs
+MaxHPDownDamageUpPercent	derived	by the maximum health
+MoveSpeedUpPerCD	derived	counts the arcana that rest right now
+OnCCItem	short	within one blow
+ModWithHP	derived	by the health
+OverdriveMaxAtLowHealth	derived	by the health
+PerfectRoomLocatorItem	look	arrows, by the rooms of the floor
+PlayerWinItem	derived	by the wins of its player
+PortableTreasure	derived	by the floor on which it was found and the present one; the gold is the host's
+PotionPack	short	between its use and its end
+RandomDisasters	host	the host says when and where (RelicStrikes)
+RandomExplosiveBarrels	host	the floor's decorations are the host's
+RandomSkillAfterUse	own	its player's own computer counts the uses and picks (RelicChance); the arcana come with PlayerConfig
+ReduceCDWithCursedRelics	derived	counts the relics that are worn
+ResurrectArcanaLoss	short	within one moment; the arcana come with PlayerConfig
+RetributionHeal	host	the health is the host's, and the next blow sets it anew
+SequenceDefense	host	the last three blows: they are other ones after three more, and the damage is the host's
+SevenFlush	derived	by the arcana that are worn
+VampireSoul	short	within one cast

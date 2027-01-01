@@ -1,0 +1,97 @@
+# Every kind of shot of the game: who shows a guest its spark, burst and sound at a wall? Read by tools/PatchCheck (WallEnds.cs), which fails for a shot
+# that is not here, and for one that turns at a wall, counts it or is led by ReboundSync and is said to meet it by itself.
+# class<TAB>word, itself or nothing<TAB>why
+#   word     the host's word says that a wall was there, since the copy may never meet it
+#   itself   the guest's own copy flies against that wall
+#   nothing  the game shows nothing there
+# For all: PropSync ends a copy where the host's struck somebody or a thing, and shows the wall inside a thing. A copy that only this screen saw touch
+# somebody, of a shot that goes no further than that, shows no wall that the host's met behind him.
+AeroRipple	itself	nothing of the mod leads its flight or ends it at a wall
+AirDart	itself	nothing of the mod leads its flight or ends it at a wall
+AirSentry	itself	nothing of the mod leads its flight or ends it at a wall
+AirSpinner	itself	a blade, a shield or a stronger shot can end it by the host's word (ShotsMeet, VolleyShots); a wall ends the copy
+AquaCrest	itself	nothing of the mod leads its flight or ends it at a wall
+AquaPrisonProjectile	itself	TargetCaughtSync holds it only where it touched somebody; the word lets it go on or catches
+Arrow	word	that of the signature, which goes on to a second target: ReboundSync.TurnedAtWall. All others: none of the mod's code ends them at a wall, their copy meets it
+BallLightning	itself	TargetCaughtSync holds it only where it touched somebody; the word lets it go on or catches
+BlazingComboProjectile	itself	GrabSync leads whom it carries; the copy flies on to its wall
+BoltClaymore	itself	nothing of the mod leads its flight or ends it at a wall
+Boulder	itself	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and the copy is put so that it still flies against the wall
+BubbleProjectile	itself	nothing of the mod leads its flight or ends it at a wall
+ChaosBall	itself	as those of TouchUndo. Its time is up just as it is at the wall, so a frame more or less shows the spark or not, on every screen
+ChaosBasic	itself	RoomForStroke.cs: one that has shrunk goes off again or ends as the host's does; the second flight ends at the copy's own wall
+ChaosEraser	itself	TargetCaughtSync holds it only where it touched somebody; the word lets it go on or catches
+ChaosHado	itself	nothing of the mod leads its flight or ends it at a wall
+ChaosLunge	itself	nothing of the mod leads its flight or ends it at a wall
+ChaosSwordProjectile	nothing	the game shows and sounds nothing at a wall, the blade is hidden; whom or what it stuck to is told (SwordTouchSync)
+ChaosWeapon	itself	a blade, a shield or a stronger shot can end it by the host's word (ShotsMeet, VolleyShots); a wall ends the copy
+ChargedArrow	itself	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and the copy is put so that it still flies against the wall
+CupidArrow	itself	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and the copy is put so that it still flies against the wall
+CurrentBurst	itself	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and the copy is put so that it still flies against the wall
+EarthBoomerang	word	ReboundSync.TurnedAtWall: the word of its turn says that a wall was there
+EarthCascade	itself	nothing of the mod leads its flight or ends it at a wall
+EarthDrillProjectile	itself	the host's word (DrillSync) puts it at that wall and leaves what touches walls switched on, so the copy meets it; no recording lacked the spark
+EarthHammer	itself	nothing of the mod leads its flight or ends it at a wall
+EarthPellet	itself	nothing of the mod leads its flight or ends it at a wall
+EarthShot	itself	nothing of the mod leads its flight or ends it at a wall
+EnemyFireball	itself	nothing of the mod leads its flight or ends it at a wall
+ExplodingBoulder	itself	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and the copy is put so that it still flies against the wall
+FireArc	itself	a blade, a shield or a stronger shot can end it by the host's word (ShotsMeet, VolleyShots); a wall ends the copy
+FireArrow	itself	nothing of the mod leads its flight or ends it at a wall
+FireBoomerang	word	ReboundSync.TurnedAtWall: the word of its turn says that a wall was there
+FireBounce	itself	nothing of the mod leads its flight or ends it at a wall
+FireMine	itself	nothing of the mod leads its flight or ends it at a wall
+FireMinionProjectile	itself	nothing of the mod leads its flight or ends it at a wall
+FireShuriken	itself	nothing of the mod leads its flight or ends it at a wall
+Fireball	itself	nothing of the mod leads its flight or ends it at a wall
+FlakFieldProjectile	itself	nothing of the mod leads its flight or ends it at a wall
+FlameBuster	itself	nothing of the mod leads its flight or ends it at a wall
+FlameReturner	word	ReboundSync.TurnedAtWall: the word of its turn says that a wall was there
+FlameSlash	itself	nothing of the mod leads its flight or ends it at a wall
+FrostFanProjectile	itself	nothing of the mod leads its flight or ends it at a wall
+FrostWingProjectile	itself	FrostWings puts it to its wizard as it flies off, before any wall
+GravityVortex	itself	nothing of the mod leads its flight or ends it at a wall
+HomingMissile	word	MissilesPast.MayEnd: the host says where it ended and whether at a wall, and a guest's ends there
+IceBall	itself	nothing of the mod leads its flight or ends it at a wall
+IceBoomerang	word	ReboundSync.TurnedAtWall: the word of its turn says that a wall was there
+IceDaggerProjectile	itself	nothing of the mod leads its flight or ends it at a wall
+IceLance	itself	GrabSync leads whom it carries; the copy flies on to its wall
+IceShard	itself	nothing of the mod leads its flight or ends it at a wall
+IgnitionOrb	itself	nothing of the mod leads its flight or ends it at a wall
+LightningComboProjectile	itself	nothing of the mod leads its flight or ends it at a wall
+LightningXStrike	itself	nothing of the mod leads its flight or ends it at a wall
+MortalCoilProjectile	itself	GrabSync leads whom it carries; the copy flies on to its wall
+MultiShotArrow	itself	nothing of the mod leads it. Its time is up just as it is at the wall, so a frame more or less shows the spark or not, on every screen
+PoisonArrow	itself	nothing of the mod leads its flight or ends it at a wall
+PoisonBall	itself	nothing of the mod leads its flight or ends it at a wall
+PoisonBolasProjectile	itself	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and the copy is put so that it still flies against the wall
+RockThrowProjectile	itself	nothing of the mod leads its flight or ends it at a wall
+ShockBoomerang	word	ReboundSync.TurnedAtWall: the word of its turn says that a wall was there
+ShockDart	word	ReboundSync.EndedAtWall: the host tells the wall; a copy that was over before it, or left the way, shows it there
+ShockDragon	nothing	its answer to a wall is empty: it flies on
+ShockLine	itself	nothing of the mod leads its flight or ends it at a wall
+ShockSpear	word	ReboundSync.EndedAtWall: the host tells the wall; a copy that was over before it, or left the way, shows it there
+Shuriken	itself	nothing of the mod leads its flight or ends it at a wall
+SonicBoom	itself	nothing of the mod leads its flight or ends it at a wall
+SwordStorm	itself	ArcanaMeets changes whom it met, not where it flies
+SwordThrowProjectile	word	ReboundSync.TurnedAtWall: the word of its turn says that a wall was there
+ThunderFanBall	itself	FanShots names what is thrown, not where it ends
+ThunderFanProjectile	itself	FanShots names what is thrown, not where it ends
+ThunderOrbProjectile	word	ReboundSync.EndedAtWall: no spark but its burst, once more where the host's burst at a wall
+Twister	nothing	no spark and no sound at a wall, only its end
+VacuumFlame	itself	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and the copy is put so that it still flies against the wall
+VacuumShot	itself	GrabSync leads whom it carries; the copy flies on to its wall
+VinePullProjectile	itself	nothing of the mod leads its flight or ends it at a wall
+VoltSplinterProjectile	word	ReboundSync.EndedAtWall: the host tells the wall; a copy that was over before it, or left the way, shows it there
+WaterArcProjectile	itself	nothing of the mod leads its flight or ends it at a wall
+WaterBallProjectile	itself	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and the copy is put so that it still flies against the wall
+WaterBarrage	word	ShotPlaceSync: the place of its burst says whether that was at a wall (ShotPlace.AtWall)
+WaterBounceProjectile	word	ReboundSync: each bounce is told, and the wall that ended it (EndsThere)
+WaterMinionProjectile	itself	nothing of the mod leads its flight or ends it at a wall
+WindArcherChargedArrow	itself	ArrowEnds tells of wizards' blows only: a wall ends it on each screen (AttackTouchWire.EndsByItself)
+WindArrowBall	itself	ArrowBalls says only whether it bursts, once it stands still
+WindBall	itself	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and the copy is put so that it still flies against the wall
+WindFalcon	itself	the host names its turns (FalconTurns), its last way ends at a wall by itself. One whose word another one took flew to a wall on guests alone (MeetingBook.MayBeMeant)
+WindLance	word	ShotPlaceSync: the place of its burst says whether that was at a wall (ShotPlace.AtWall)
+WindShuriken	itself	WindShurikens leads where it stands and to whom it goes; a wall ends the copy
+WindSlashProjectile	itself	nothing of the mod leads its flight or ends it at a wall

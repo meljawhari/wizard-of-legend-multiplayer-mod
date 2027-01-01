@@ -1,0 +1,37 @@
+# Shots that make a burst, an attack or more shots as their flight ends. The host's can run out of time where a guest's copy was over before, at somebody whom
+# the host's flew past: how does the guest see what the host's makes there? Read by tools/PatchCheck (EndBursts.cs), which fails for such a shot that is not here.
+# Also the shots that steer at somebody: a guest's can go for another one, or set off alone, and end somewhere else. EndBursts.cs finds them too.
+# class<TAB>word, takenback, same or open<TAB>why
+#   word       the host says where it ended, or whether and where it makes that
+#   takenback  a touch that the host's did not have is taken back, and the copy flies on to its own end
+#   same       no word says it. Its own clock ends it at the same place on every screen: measured, with the numbers
+#   open       no word says where it ended when its time was up. Whether that can be seen has not been measured
+AirSentry	word	SentryShots: the host says each arrow and the end, and a guest's end waits for it
+Arrow	word	ReboundSync: the host says where the signature's arrow goes on to a second target and where it was over (TellGone); all other arrows steer at nobody
+BlazingComboProjectile	word	FarBursts: the host says where its time was up, and a copy that had met somebody elsewhere bursts there too (far-ends)
+Boulder	takenback	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and LateBursts shows what a late touch makes
+ChaosBall	takenback	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and LateBursts shows what a late touch makes
+ChaosHado	word	FarBursts: the host says where its time was up, and a copy that had met somebody elsewhere bursts there too (far-ends)
+ChaosWeapon	same	351 pairs in 49 runs of 28 to 30 December: it flies back to its wizard. More than 1.5 units apart only beside frames of 88 to 340 ms, and once in spells-chaos; WeaponsGo says from where and which way each one flies, also those that a cast lets go (O561: 12.6 units apart at a barrel)
+CurrentBurst	takenback	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and LateBursts shows what a late touch makes
+EarthDrillProjectile	word	DrillSync: the host says where each was over, and a guest's stands still until then
+EarthHammer	word	FarBursts: the host says where its time was up, and a copy that had met somebody elsewhere bursts there too (far-ends)
+ExplodingBoulder	takenback	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and LateBursts shows what a late touch makes
+FireBounce	word	FarBursts: the host says where its time was up, and a copy that had met somebody elsewhere bursts there too (far-ends). It also says whom it met, which PropSync could not see
+FireShuriken	open	its touches, its place and its end at a blade, a shield or another shot are told (FriendShots, ShotsMeet), and it stands still with its homing while it waits for that word (SHOTENDREST, O489). Told by nobody: the end when its time is up. With Shuriken 91 pairs in the runs of 28 to 30 December, 5 more than 1.5 units or 0.15 s apart, 3 of them at a boss room's gate that was not yet shut on the guests (playthrough 2026-12-30_14-26-02, 872.6 s)
+FlakFieldProjectile	word	FarBursts: the host says where its time was up, and a copy that had met somebody elsewhere bursts there too (far-ends)
+HomingMissile	word	MissilesPast: the host says where and when it ended, and a guest's ends there; it sets off only at the host's word (missile-cloud)
+IgnitionOrb	same	58 pairs in 49 runs of 28 to 30 December, all less than 0.5 units apart; a touch is told by PropSync
+PoisonBolasProjectile	takenback	a touch of the own one that the host's did not have is taken back (ArcanaMeets, TouchUndo), a friend's copy waits for the word (copiesWait), and LateBursts shows what a late touch makes
+ShockDart	word	ReboundSync: whom it touched, where to it goes on, and where it was over
+Shuriken	open	as FireShuriken
+ThunderFanBall	same	8 pairs in 49 runs of 28 to 30 December, all less than 0.5 units apart, though each beside a long frame; FanShots says what is thrown from it
+ThunderOrbProjectile	word	ReboundSync.OrbEnds: the host says where its time was up, and an orb that was over elsewhere bursts there too
+VoltSplinterProjectile	word	ReboundSync: whom it touched, where to it goes on, and where it was over
+WaterArcProjectile	word	its number: AttackDice.Table. FarBursts: the host says where its time was up, and a copy that had met somebody elsewhere bursts there too (far-ends)
+WaterBallProjectile	takenback	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and LateBursts shows what a late touch makes
+WaterBounceProjectile	word	ReboundSync: each bounce, and the wall that ended it
+WindArrowBall	word	ArrowBalls: the host says which ball bursts into arrows, one whose time is up ends quietly
+WindFalcon	takenback	a touch that the host's did not have is taken back (ArcanaMeets), and FalconTurns says where it turns. 93 pairs in the runs of 28 to 30 December, 5 apart: 2 in arcana-meets, which makes such a touch, 2 by 1.6 and 2.2 units, 1 by its time alone
+WindLance	word	ShotPlaceSync: the host says where a lancer's lance bursts, and a guest's waits for that
+WindShuriken	word	WindShurikens: the host says whom it turns to and from where, and whom it touches; ShotsMeet: its end at a blade, a shield or another shot, with whether it had turned

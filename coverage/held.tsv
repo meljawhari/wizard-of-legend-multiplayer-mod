@@ -1,0 +1,399 @@
+# The mod's lists that hold things of the game: a list keeps what it names in memory, with all that hangs on it, also when the game has destroyed it.
+# Read by tools/PatchCheck (Held.cs), which fails for one that is not here. A match in versus is one level, so a level load does not count. "It goes when the next one comes" is no reason: fifty such lists, each with the last round's wizard, were 167 MB (soak-versus-4p 2026-12-30_08-25-10). Ask of each: what is in it after 50 rounds?
+# Also the statics that are no list but lead to a wizard or an enemy, and that ForgetGone or OnSceneLoaded does not let go of (read out of the code): goes (that code lets go inside of it), call (within one call of the game) or lasts.
+# class.field<TAB>swept (GoneThings looks through it), goes (ForgetGone or a stage of the pump takes entries out by itself, or the mod says where; read out of the code), moment (within one call, frame or step), level (things of the level itself, of which a round of versus makes none; emptied as a scene loads) or lasts (no things of a floor)<TAB>why
+AnchorBeats._anchors	goes	ForgetGone lets go of those whose archer is gone, and the next throw of an archer of the ones before
+AnchorBeats._told	goes	ForgetGone, and Heard
+AnchorBeats._asking	goes	LetGo: once its wizard is up, 0.3 s are over, or the anchor or the wizard is gone
+ArcanaMeets._book._done	goes	by age, in ForgetGone and when the next one comes (MeetingBook)
+ArcanaMeets._book._lapsed	goes	by age, in ForgetGone and in Unsaid (MeetingBook)
+ArcanaMeets._book._open	goes	by age, in seconds (MeetingBook)
+ArcanaMeets._held	moment	Test builds only: the touches of one frame, until the word is done: the next frame empties it
+ArcanaMeets._kinds	lasts	a table of the kinds of arcana, filled once
+ArcanaMeets._onlyByWord	swept	what was taken back; lets go only when the next one comes
+ArcanaMeets._waiting	goes	Unsay and Tick let go of each as it is over
+ArcanaMemory._of	goes	ForgetGone lets go of each arcana whose wizard is gone
+ArcBursts._burstAt	swept	each arc of fire that has burst at a wizard on a guest; it is asked for as long as the arc flies
+AttackDice._by	goes	ForgetGone takes out the arcana of a wizard that is gone, OnSceneLoaded all of them
+ArcanaRest._underWay	goes	Tick lets go of each as it is over
+ArcherVolley._onBow	moment	filled and emptied in one call (StillOnTheBow)
+ArcherVolley._ready	moment	lives for one call: After empties it
+ArrowBalls._touches	swept	a ball that met its arrow; MayMeet lets go only when the next one comes
+ArrowEnds._blasts	swept	each blast of a gale; BlastMade lets go only when the next one comes
+ArrowEnds._ends	swept	every shot of an enemy that was let go
+ArrowEnds._keys	swept	every shot of an enemy that was let go
+ArrowEnds._let	swept	every shot of an enemy that was let go
+ArrowEnds._met	swept	every shot of an enemy that was let go
+ArrowEnds._numbers	swept	every shot of an enemy that was let go
+ArrowEnds._since	swept	every shot of an enemy that was let go
+ArrowEnds._told	swept	every shot of an enemy that was let go
+AttackBeats._layouts	lasts	one for each class of the game
+AttackDice._owners	swept	every thing that a cast made; TryFindShot and GoneShot still ask for one that has just ended
+AttackDice._running	call	the attack or relic that rolls dice right now; End gives back the one around it
+AttackDice._shots	swept	by the number of the shot; GoneShot still asks for one that has just ended
+AttackMemory._all	lasts	the attacks of the scene; ForgetGone begins anew, the pump goes on and drops those destroyed (FewAtATime.GoOn)
+AttackTouchSync.NoAttacks	lasts	an empty array
+AttackTouchSync._arrows	swept	the arrows of fans; FanBegins lets go only when the next fan comes
+AttackTouchSync._attacks	call	those here now, while a touch looks for its own
+AttackTouchSync._balls	swept	the balls of the boss; ThrowsAnew empties it at his next throw
+AttackTouchSync._onRing	moment	lives for one call: BackOnRing empties it
+AxeLanding._leaps	goes	MayLeap and Tick let go of those destroyed
+AxeSticks._axes	goes	ForgetGone lets go of those destroyed; one row for each axe, its last throw
+BodyOverlaps._passing	swept	who goes through whom; BeforeStep takes out only what is still there
+BodySigns._begun	goes	effects that nobody has looked at yet, at most 64; ForgetGone lets go of those that are gone, or whose body is
+BodySigns._sets	lasts	the colour sets of the bodies, which the game keeps: one entry for each
+BodySigns._worn	goes	what was put on a body; ForgetGone lets go of it with the body
+BoulderRing._bursts	call	the boulder that throws its ring right now; IsThrown empties it as the burst ends
+BoulderRing._rings	goes	Tick lets go of each 2 s after its burst
+BoomSteering._casts	goes	ForgetGone gives every wizard a new, empty cast
+BoomSteering._casts.Booms	goes	as the steering ends for the own wizard, for another one when its player's word is here or 0.5 s are over (End, HearTheWay); a scene load empties it (ForgetGone)
+BoomSteering._inTheAir	goes	Test builds only: LookAtFlights, a stage of the pump, takes each boom out in the frame in which it has struck or is destroyed
+BroomSync._brooms	level	the brooms that stand on the level; an arena has none
+CaltropLanding._thrown	goes	Created, Flies and FliesNow let go of those destroyed
+CardOpening._laid	goes	ForgetGone takes out each card that is gone
+CardOpening._lying	goes	Tick and WasHit let go of each as it is over
+CardShuffleSync._orders	swept	the card shufflers of the level
+CarriedByFists._carried	swept	the fists that are gone, and each a second after it last met somebody
+CastMakers.<Running>k__BackingField	call	what makes things right now; the end of the call gives back the one around it
+CastMakers._underWay	goes	Before and StopSteps let go of those destroyed
+ChestSyncPatch._held	goes	GuestTick lets go of those destroyed
+ChestSyncPatch._pending	level	the chests of the level that is being made
+ChestSyncPatch._unanswered	call	GuestTick lets go of it in its finally
+ClapPlace._struck	moment	the claps of one frame; Strike empties it
+CloneDashes._all	swept	otherwise only when the next clone comes
+CloneDashes._now	call	Makes and HasMade stand around one call
+CoffinBlocks._landings	goes	Tick lets go of those destroyed
+CoffinBlocks._thrown	goes	Tick lets go of those destroyed
+DecorationPrefabs.Placed	goes	Test builds only: the decorations of the level, emptied as the next one is made
+DecorationPrefabs._paths	lasts	the game's own prefabs, one entry for each kind
+Departures._waiting	goes	the wizards of one moment, four at most
+DragonFlights._all	swept	every dragon; Begins lets go only when the next one comes
+DrillSync._drills	swept	every drill; Started lets go only when the next one comes
+EarthWaves._hunts	swept	every wave of the earth boss; Follow lets go only when the next ones come
+EarthWaves._made	moment	lives for one call: End empties it
+EndRecorder._shown	goes	Tick lets go of each as it is gone, in every frame
+EnemyRecovers._above	swept	the stars over whoever is stunned
+EnemyRecovers._over	swept	the stars over whoever is stunned
+EnemyRecovers._short	goes	ShortIceBreaks lets go of each after 0.1 s at most
+EnemyRecovers._upSince	swept	the stars over whoever is stunned
+EnemyStateSync._byFsm	swept	the helpers, decoys and turrets of every round; nothing else takes one out within a level
+EnemyStateSync._byId	goes	HostCollectDeaths, LoseWithoutAWord and ClientKill let go of each as it is over
+EnemyStateSync._entering.Made	moment	one entry, of the moment: the next one takes its place
+EnemyStateSync._entering.MadeByState	moment	one entry, of the moment: the next one takes its place
+EnemyStateSync._fallen	swept	every one that died on this level; a late word asks for it within seconds
+EnemyStateSync._lastWays	goes	GlideTheDead lets go of each as it is over
+EnemyStateSync._running.Made	moment	one entry, of the moment: the next one takes its place
+EnemyStateSync._running.MadeByState	moment	one entry, of the moment: the next one takes its place
+EnemyStateSync._unborn	moment	enemies that die before they are bound; EndTheUnborn empties it
+EnemyStatusSync._told	goes	TellOfEnded lets go of each as it is over
+EnemyStrikes._echoes	moment	the echoes of one moment; Listen empties it
+EnemyStrikes._loose	moment	lives for one call: After empties it
+EvadeDice._decided	call	the strike that goes on right now; the end of the call gives back the one around it
+EnemyThrows._thrower	call	Begins and Ends stand around one call
+EnemyThrows._thrown	moment	lives for one call: Ends empties it
+EquipmentPanel.Pictures	lasts	the pictures of one panel
+EveryoneSummary._labels	lasts	the labels of one screen, made once and changed for each run
+FalconTurns._falcons	swept	every falcon; Started lets go only when the next one comes
+FallDust._begun	swept	the fall of a wizard, that keeps the wizard
+FallenBodies._lying	goes	Tick lets go of each half a second after the death, a minion a second after it, or as its object is gone
+FanLightning._fans	goes	Throws lets go of each 4 s after its cast (FanCount.IsForgotten), and ForgetGone and Throws of those whose arcana is gone; a bolt in it is the game's pooled one
+FanShots._fans	goes	Started, Tick and Settle let go of those destroyed
+FarBursts._bursts	swept	what a burst is made of, two seconds long; Keep takes older ones out too
+FarBursts._touching	call	within one call of FireBounce.OnTargetHit; a finalizer empties it
+FloorLootSync._drops	goes	Remove lets go of each as it is over
+FloorLootSync._mirrors	level	OnSceneLoaded lets go of the things; the loot that lies on the floor, in versus none; each goes as it is taken
+FreshStrikes._fresh	lasts	the list in it has a row of its own
+FriendBars._rows	lasts	one row for each friend
+LancesUnsaid._touches	goes	Tick lets go of each once the lance is gone, has broken or flew on; ForgetFloor empties it
+FriendShots._held	goes	MayStrike, StrikeNow and Tick let go of each as it is over
+GhostEmotes._own	call	Looks and HasLooked stand around one call
+GoneThings._sweep	lasts	the sweep itself; its lists have rows of their own
+GoneThings._sweep._lists	lasts	the lists that are swept, given once as the mod starts
+GoneThings._sweep._looks	lasts	one for each list that is swept
+GroundAims._ended	goes	Take and Leaves let go of those destroyed
+GroundAims._hidden	call	AtTarget and HasItsTargetAgain stand around one call
+GroundAims._rests	goes	ThrowRests lets go of those destroyed
+GroundAims._said	goes	Test builds only: Clear lets go of it through SaysHeld
+GroundAims._said.Made	moment	Test builds only: Tick lets go of the copy when it is gone
+GroundAims._said.MadeByState	moment	Test builds only: Tick lets go of the copy when it is gone
+HazardRoomSync._shown	level	the trap rooms of the level
+HeldShots.Droppers	lasts	a table in the code
+HitCountSync._blows	goes	ForgetGone takes out the stun of each boss that is gone
+HitCountSync._updating	call	UpdateBegins and UpdateEnds stand around one call
+HitEffects._showing	call	whose blow is being shown; the end gives back the one around it
+HitNumbers._healing	call	the RestoreHealth that is running; HealEnds gives back the one around it
+HitNumbers._running	call	the blow that is running; End gives back the one around it
+HunterSync._all	swept	otherwise only when the next hunter comes
+HunterSync._maker	call	Makes and HasMade stand around one call
+IceDecoys._here	swept	every decoy; Appeared lets go only when the next one comes
+InReach._casts.InReach	goes	ForgetGone takes out those destroyed; the next look makes a new list
+InReach._casts.Things	goes	the last cast of each arcana; ForgetGone lets go of the cast when its wizard is gone
+InReach._vines.InReach	moment	the cast that makes a vine right now: VineEnds lets go of it
+InReach._vines.Things	moment	the cast that makes a vine right now: VineEnds lets go of it
+KnightRuns._paths	goes	Follow lets go of those destroyed
+KnockWallSync._walls	swept	every wall of the earth boss
+LateBlows._silent	call	the one whose blow shows nothing right now; End gives back the one around it
+LateBursts._spent	goes	ForgetGone lets go of those over 10 s old, in versus too
+LateBursts._later._all	goes	Tick does what is due, or drops it with its target
+LateCooldowns.StillOut	lasts	a table in the code
+LateMeets._casts	goes	ForgetGone takes out each arcana whose wizard is gone
+LateMeets._later._all	goes	Tick does what is due, and ForgetGone drops those whose cast is gone
+LateShots._atItsEnd	call	EndBegins and EndIsOver stand around one call
+LateShots._counting	call	CountBegins and CountEnds stand around one call
+LateShots._droppedInHand	swept	balls that fell from the hand, otherwise only at a level load
+LateShots._firedAt	swept	every shot while a recording runs
+LateShots._relicFor	call	RelicBegins and RelicEnds stand around one call
+LateShots._rockFor	call	EarthBegins and EarthEnds stand around one call
+LateShots._shots	goes	ForgetGone takes out those too old to be taken back
+LateShots._things	goes	ForgetGone takes out those too old to be taken back
+LateStrikes._kinds	lasts	a table in the code
+LineHops._sent	lasts	Test builds only: a meter for each port of the other side; numbers and its own lock
+LineHops._socket	lasts	Test builds only: one meter: numbers and its own lock
+LitEffects._begun	goes	Test builds only: Sample lets go of each that is over, once a second
+LobbyScreen.Extras	lasts	filled once, at the start
+LobbyScreen._entries	lasts	the lines of the window, made anew with it
+LobbyScreen._lines	lasts	the lines of the window; Build empties it first
+LobbyScreen._players	lasts	the lines of the window; Build empties it first
+LostTimeSync._begun	goes	ForgetOld lets go of a clock a second after it began
+LostTimeSync._inOrder	goes	ForgetOld lets go of a clock a second after it began
+LostTimeSync._next	goes	SetOnTheNext lets go of it as the second clock begins, or as the thing is gone
+LostTimeSync._owed	goes	IsPaid and PayOwed let go of those too old
+MeterHeal._looks	call	Begins and Ends stand around one call
+MeteorPool._busyUntil	swept	a meteor of the pool, which goes with its level
+MinionStrikes._struck	goes	by age, in ForgetGone and when the next one comes
+MissilesPast._flights	swept	every missile; Started lets go only when the next one comes
+MissilesPast._looks	call	within one call of HomingMissile.Update; a finalizer empties it
+ModFeatures._forgetGone	lasts	filled once, at the start
+ModFeatures._init	lasts	filled once, at the start
+ModFeatures._layoutAgain	lasts	filled once, at the start
+ModFeatures._patch	lasts	filled once, at the start
+ModFeatures._patchParts	lasts	filled once, at the start
+ModFeatures._peerJoined	lasts	filled once, at the start
+ModFeatures._peerLeft	lasts	filled once, at the start
+ModFeatures._placeFreed	lasts	filled once, at the start
+ModFeatures._sceneLoaded	lasts	filled once, at the start
+ModFeatures._sessionEnd	lasts	filled once, at the start
+ModFeatures._welcome	lasts	filled once, at the start
+NetManager._peerLock	lasts	a lock: an empty object
+NetManager._standstills	lasts	clocks, one for each slot
+NetManager.inputLock	lasts	a lock: an empty object
+NoticePlace._bars	lasts	the parts of the boss's bar; those that are gone go as a scene loads
+NpcCompany._visits	goes	WalksOff and Tick let go of each as it is over
+OffscreenIndicators._hud	lasts	made once for the whole game
+OffscreenIndicators._hud._signs	moment	the signs of one frame; the next frame empties it
+OldAxes._kept	goes	PutBack and EndThoseOver let go of each as it is over
+OnScreenKeyboard._faces	lasts	the keys of one keyboard; Close empties it
+RecorderHooks._railLine	call	the line that is drawn right now
+RogueTurns._turned	swept	the last turn of each rogue; the next turn of any lets go of those that are gone
+OrbitalFlights._flights	swept	the orbitals of a cast; Moved lets go of each as it comes to rest, Begin of those destroyed before only when the next cast comes
+OwnKicks.Next	lasts	a table in the code
+OwnOutfit._worn	goes	ForgetGone lets go of each wizard that is gone
+OwnStatusBar.Icons	lasts	the icons of one bar; HolderOf empties it first
+OwnTakes._now.Unseen	moment	the shot whose own method runs
+OwnTakes._now	call	set by Begin and let go by End, before and after the one method of the game that takes a shot away
+OwnTakes._takes	goes	Tick lets go of each once its patience for the host's word is over, or the shot is; IsConfirmed at the word
+PauseMenuSettingsPatch._added	lasts	the entries of one menu; RemoveEntries empties it
+PauseMenuSettingsPatch._hovers	lasts	the lines of the menu, made anew with it
+PauseMenuSettingsPatch._muted	lasts	the entries of one menu; RemoveEntries empties it
+PhantomMages._all	goes	Made lets go of those destroyed
+PhantomMages._now	call	Begins and HasBegun stand around one call
+PhantomTargetSync._all	goes	Add lets go of those destroyed
+PhantomTargetSync._summoners	goes	SummonerMade lets go of those destroyed
+PitReturn._returning	call	FallPrefix and FallFinalizer stand around one call
+PlayerConfigSync._remotes	goes	ForgetGone lets go of each wizard that is gone
+PlayerStateSync.NoArcana	lasts	an empty array
+PlayerStateSync._casts	goes	ForgetGone lets go of the cast of each
+PlayerStateSync._falls	goes	ForgetGone lets go of the cast of each
+PropSync._barrels	level	the barrels of the level; a round makes none
+PropSync._blownOn	call	BlowShown and HitFinalizer stand around one call
+PropSync._heavy	call	HeavyHeard and HitFinalizer stand around one call
+PropSync._heldLances._until	goes	by age, in ForgetGone and when the next lance is held
+PropSync._laidAt	level	the barrels of the level, emptied with each new floor (ForgetFloor); a round makes none
+PropSync._placed	level	the props of the level; a round makes none
+PropSync._shotsToEnd	goes	EndShots lets go of those too old
+PropSync._sliding	goes	TellSlides and CarrySlides let go of each as it is over
+PropSync._spared	moment	a blow within a blow: the outer one takes it out again
+PropSync._touched	call	TouchPrefix and TouchFinalizer stand around one call
+Pump._stages	lasts	filled once, at the start
+ReboundSync._bounced	swept	a shot that ended in the frame of its bounce stays in it
+ReboundSync._flights	goes	Tick lets go of those destroyed or too old
+RefusedAttacks.Gone	swept	Test builds only: every attack that was taken back
+RefusedAttacks._late	swept	made after its press was refused; EndLate empties it
+RefusedAttacks._made._made	goes	CastLedger.Drop takes out those that are gone, from 256 entries on
+RefusedAttacks._made._makers	goes	CastLedger.Drop takes out those that are gone, from 256 entries on
+RefusedAttacks._made._read	goes	CastLedger.Drop takes out those that are gone, from 256 entries on
+RefusedAttacks._poolItems	level	the pools of the scene, built once
+RefusedCasts._free	goes	KeepFree lets go of each as it is over
+RefusedCasts._levels	goes	ForgetGone takes out each arcana whose wizard is gone
+RefusedCasts._off	goes	GiveBack and the next cooling of that wizard let go of them, ForgetGone of each whose wizard is gone
+RefusedCasts._endQuietly	goes	the end of the buff takes it out, ForgetGone each whose wizard is gone
+RefusedLooks._looks	goes	Note lets go of each two seconds after it was shown, or as its effect is used again
+RefusedLooks._leaves	call	the arcana that ends in this very change of state
+RefusedSounds._sounds	goes	by age, in ForgetGone and when the next one comes
+RefusedThings.ByField	lasts	a table in the code
+RefusedThings.PutBack	lasts	a table in the code
+RefusedThings._blastBy	call	Test builds only: BlastBegins and BlastEnds stand around one call
+RefusedThings._due	goes	After lets go of those too old
+RefusedThings._now	call	the cast that makes things right now; After and EndLater give back the one around it
+RefusedThings._things	goes	ForgetGone takes out those that are gone
+RelicChance._finding	call	FinderPrefix and FinderOver stand around one call
+RelicChance._rolls._waiting	goes	by age, in ForgetGone and when the next relic rolls
+RelicStrikes._bombRelic	call	BombRollPrefix and BombRollFinalizer stand around one call
+RisingPillars._pillars	swept	every pillar of the earth
+RoomKeepers._exiting	call	ExitingPrefix and ExitingFinalizer stand around one call
+SceneEnemySync._unbound	level	the enemies that the level itself brings; HostAnnounce empties it
+SentryShots._sentries	swept	every sentry; Started lets go only when the next one comes
+SetDowns._things	goes	by age, in ForgetGone and when the next one comes
+Settings._defs	lasts	the options of the mod
+Settings._items	lasts	the options of the mod
+SettingsMenu._lines	lasts	the lines of the menu; Build empties it first
+SettingsMenu._rows	lasts	the lines of the menu; Build empties it first
+ShotPlaceSync._arcana	goes	StateOf lets go of those destroyed
+ShotPlaceSync._grade	call	GradeBegins and GradeEnds stand around one call
+ShotPlaceSync._shots	goes	Add, TakeRing and OrbMayBurst let go of those destroyed
+ShotTakeBack._beginning	goes	shots of the frame in which they began
+ShotTakeBack._harmless	goes	FliesAgain and ForgetThoseGone let go of each as it is over
+ShotTakeBack._unmade	goes	GoOut and Finish let go of each as it is over
+ShotTargetSync._shots	goes	Add and GoOut let go of those destroyed
+ShotsMeet._doubts	goes	Doubt lets go of those destroyed, and ForgetGone of those that are over
+ShotsMeet._sparked	goes	Spark and Show let go of those destroyed, and ForgetGone of those that are over
+ShotsMeet._touches	goes	MayNegate and AsTouched let go of those destroyed, and ForgetGone of those that are over
+StandingThings._begun	goes	GoOn lets go of each as it is over
+SteamInvites._transport	lasts	the line of the session; it names no wizard
+StepShots._rows	lasts	a table in the code
+StepShots._stepOf	call	Before and After stand around one call
+StepShots._heldClocks	moment	filled before one step of the game and emptied after it, in the same call (Holds, LetGo); if the game throws between them, the next step empties it
+StoreStockSync._shelves	level	the shelves of the level; Tick takes out those destroyed
+StoredShots._stopped	swept	the shots of a boss that the host's word stopped, until they are back in the store
+StormTurns._storms	goes	OnSceneLoaded and OnSessionEnd let go of the newest coroutine of each slot (Forget); one for each slot
+SyncRecorder.LeftOut	lasts	Test builds only: a question that old-level asks for one step, and takes back
+SyncRecorder._aside	swept	Test builds only: the shots of an attack that a test turned; ShotsPutRight lets go only if the host's word comes
+SyncRecorder._fallen	goes	TickFallen lets go of each half a second after the death
+SyncRecorder._foes	goes	TickEnemies lets go of each that is gone, in every frame
+SyncRecorder._helpers	swept	the pictures of every minion, turret and seeker; LevelReset alone let go of them, and versus loads no level
+SyncRecorder._nameless	swept	enemies and helpers without an id; those that never get one stay
+SyncRecorder._namelessHelpers	moment	filled anew in every frame
+SyncRecorder._namelessNow	moment	filled anew in every frame
+SyncRecorder._outUnseen	swept	taken back before they were recorded; a shot of a pool outlives the wizard that is named beside it
+SyncRecorder._saves	lasts	the one that writes files; its two queues have rows of their own
+SyncRecorder._saves._done	goes	Poll takes out each in the next frame
+SyncRecorder._saves._waiting	moment	the writing thread takes out each at once
+SyncRecorder._shownSince	swept	shots that were recorded and not taken back
+SyncRecorder._staged	swept	Test builds only: what a test makes for itself
+SyncRecorder._stateOwners	swept	by the state machine; its owner says whether it is gone
+SyncRecorder._thrownAt	swept	thrown things that were recorded and not taken back
+SyncRecorder._toPlace	moment	strikes without a place, until the end of the frame
+SyncRecorder._wizards	goes	the last one of each slot; ForgetGone lets go of one that is gone
+TurnRecorder._alone	swept	rogues that met somebody on this screen only
+TurnRecorder._rogues	swept	strikes of rogues, some seconds of them
+TurnRecorder._seen	goes	Tick lets go of each that has been told or is over, in every frame
+TurnRecorder._thrown	swept	a Sonic Boom until it is announced; one that ends before that is not
+WallGaps._again	call	the place that is filled by the host's word right now; MakeAt empties it, also after a fault
+WallGaps._casts	goes	ForgetGone lets go of those of wizards that are gone
+WallGaps.Filled	goes	Test builds only: those of wizards that are gone go some time after them
+WallGaps._now	call	the place that an arcana asks about right now; HasAsked empties it, also after a fault
+WallGaps._open	goes	Tick lets go of each 2 s after its cast, or once the host's word has come
+SwordTouchSync._swords	goes	Created lets go of those destroyed
+TargetCaughtSync._ended	goes	MayEnd and GoesOn let go of those destroyed or too old
+TargetCaughtSync._held	goes	Release, Tick and Show let go of those destroyed
+ThingHits._here	goes	Tick lets go of those destroyed
+ThrowLanding._thrown	goes	Tick and FliesNow let go of those destroyed
+ThrowLanding._struck	goes	StruckGoOff asks in every frame and lets go of those that are destroyed or back in the store
+TitleScreenPatch.Extras	lasts	filled once, at the start
+TitleScreenPatch._items	lasts	the lines of the title menu, filled once
+TitleScreenPatch._ts	lasts	the title screen, which knows no wizard of a floor
+UdpTransport._latest	lasts	the line of the session; it names no wizard
+VacuumLanes._shots	swept	otherwise only at a level load
+VersusRound._begunIn	call	Tick lets go of it in the first frame in which its arena is gone (ForgetBegun)
+VersusScreen._graphics	lasts	the graphics of one screen
+WallContacts.<AtWall>k__BackingField	call	set and let go in one method, in its finally
+WallContacts._ended	moment	the shots of one physics step; HitWall empties it
+WallPlaces._casts	goes	NewCast lets go of those too old
+WallPlaces._meteors	swept	the meteors of each cloud; the next cloud alone let go of them
+WallPlaces._now.Clouds	moment	one entry, of the moment: the next one takes its place
+WallPlaces._now.Traps	moment	one entry, of the moment: the next one takes its place
+WallReach._now.Copies	moment	one entry, of the moment: the next one takes its place
+WallReach._now.Made	moment	one entry, of the moment: the next one takes its place
+WallReach._now.Starts	moment	one entry, of the moment: the next one takes its place
+WardHealth._here	goes	Tick lets go of each as it is over
+WavePieces._waves	goes	HasComeUp lets go of those destroyed
+WaveWays._all	swept	every wave; HasComeUp lets go only when the next one comes
+WavesMeet._known	swept	every wave; lets go only when the next one comes
+WavesMeet._maker	call	what makes waves right now; End gives back the one around it
+WavesMeet._thrown	swept	every trail of fire; lets go only when the next one comes
+WeaponsBack._by	call	Ask and Asked stand around one call
+WeaponsBack._gone	goes	by age, in 2 s as others come (UnfiredShots); ForgetGone takes out those that are gone
+WeaponsBack._of	call	Ask and Asked stand around one call
+WhipLashes._books._lashed	goes	ForgetGone empties the books in the middle of a level, and so does the next cast of that whip (LashBook.Of): never more than whom one cast met
+WhipLashes._books._told	goes	ForgetGone empties the books in the middle of a level, and so does the next cast of that whip (LashBook.Of): never more than whom one cast met
+WindShurikens.Made	lasts	Test builds only: none but while its scenario asks for it
+WindShurikens._flights	goes	Tick lets go of each as it is over
+WizardFlights._flights	goes	OnSceneLoaded clears each
+WizardHelpers._familiars	goes	NameFamiliars lets go of those destroyed
+WizardHitSync._running	call	the blow that is running; the finalizer gives back the one around it
+WizardHitSync._shown	call	set and let go in one method (Show)
+WizardHitSync._shownOn	call	set and let go in one method (Show)
+WizardHitSync._stunned	call	set and let go in one method (Show)
+WorldReplay.Gate	lasts	a lock: an empty object
+ArcanaMeets._book	goes	a meeting counts for seconds; MeetingBook lets go by age
+ArrowEnds._ending	call	set while the host's word ends the arrow
+AttackTouchSync._thrower	goes	one state of the last boss, which no arena has; the next throw writes over it
+AttackTouchSync._waiting	goes	news that wait a second for their attack; EarlyNews lets go of those too old as the next one comes
+BossFightJoin._room	goes	one room of a boss, which no arena has; a scene load lets go of it
+EnemyRecovers.WithoutStars	call	set around the one call that must show no stars
+EnemyShots._births	goes	shots of enemies that are made and not yet told; Settle and Announced take each out
+EnemyShots._makers	goes	shots of enemies, dropped as they are gone; a scene load empties it
+EnemyStateSync._entering	call	set while a copy enters the host's state, and let go right after
+EnemyStateSync._running	call	set while a puppet's state is updated, and let go right after
+HitLooks._waiting	goes	news that wait a second; EarlyNews lets go of those too old as the next one comes
+HostsWord._off	swept	blows of shots that wait for the host's word, until they go on, come up again or are gone
+HostsWord._stood	swept	shots that stand still, until they go on, come up again or are gone
+PropSync._heldLances	goes	props that a lance holds; they are the level's, no wizard's
+RoomKeepers._here	goes	the merchants of the room; a scene load lets go of them
+RoomKeepers._ownDance	goes	the jukebox of the hub; a scene load lets go of it
+RoomKeepers._spokenTo	goes	a merchant of the room; a scene load lets go of it
+SetDowns._airTrap	call	written as the dash ends and read in the same call
+SetDowns._anchors	call	set while the arcana's own method runs
+SetDowns._mines	call	set while the dash's own method runs
+ShotPlaceSync._caster	goes	the ice boss, which no arena has; the next barrage writes over it
+ShotPlaceSync._leaves	call	the ball that a turret makes at this moment
+TargetCaughtSync._waiting	goes	news that wait a second; EarlyNews lets go of those too old as the next one comes
+ThingHits._looks	goes	news that wait a second; EarlyNews lets go of those too old as the next one comes
+WallReach._book	goes	questions of a moment; Prune lets go of them by age
+WallReach._now	call	answered in the method that runs
+WizardHelpers._pairs	goes	minions, taken out by Forget as each of them ends
+InReach._casts	goes	ForgetGone lets go of the last cast of each arcana whose wizard is gone
+RailBursts._swung	goes	by age, in ForgetGone, and when there are too many
+ShotTakeBack._brokeThere	moment	NeverWas takes the shot out again before it returns
+TrapsUnderWay._built	level	the traps of a level that this guest is joining, from their building until its loading screen clears; emptied then, with the next level and with the session
+TrapsUnderWay._early	level	the same, built before the host's word for a joiner has come; emptied by that word, by the next level and with the session
+TrapsUnderWay._waiting	level	the traps of a level that this guest is joining, from their building until its loading screen clears; emptied then, with the next level and with the session
+WorldReplay.JoinHolds	lasts	filled once, at the start
+AttackMemory._all._all	goes	ForgetGone goes through them, some in each frame, and drops what is gone (FewAtATime)
+AttackTouchSync._waiting._waiting	goes	by age: a stage of the pump asks for each in every frame (EarlyNews.Show)
+HitLooks._waiting._waiting	goes	by age: a stage of the pump asks for each in every frame (EarlyNews.Show)
+TargetCaughtSync._waiting._waiting	goes	by age: a stage of the pump asks for each in every frame (EarlyNews.Show)
+ThingHits._looks._waiting	goes	by age: a stage of the pump asks for each in every frame (EarlyNews.Show)
+EnemyShots._births._counted	goes	ForgetGone (ShotBirths.LetGo)
+EnemyShots._births._noted	goes	ForgetGone (ShotBirths.LetGo)
+EnemyShots._makers._makers	goes	ForgetGone (ShotMakers.LetGo)
+FreshStrikes._fresh._fresh	goes	the pump takes each out as its first picture is there, one frame later (FirstPicture.PicturesAreThere)
+LateBursts._spent._all	goes	by age, in ForgetGone (SpentShots.ForgetOld)
+LateShots._shots._shots	goes	by age, in ForgetGone (UnfiredShots.ForgetOld)
+LateShots._things._shots	goes	by age, in ForgetGone (UnfiredShots.ForgetOld)
+LostTimeSync._fresh._before	moment	what came before the last look: each frame looks (NewOnes.Looked)
+LostTimeSync._fresh._sinceTheLook	moment	what came since the last look: each frame looks (NewOnes.Looked)
+LungeMarks._marked._met	goes	ForgetGone (MetOnce.Forget)
+RefusedThings._things._shots	goes	ForgetGone (UnfiredShots.Forget)
+WallReach._book._kept	goes	by age, in ForgetGone and with the next question (ReachBook.Prune)
+WeaponsBack._gone._shots	goes	ForgetGone (UnfiredShots.Forget)
+WizardHelpers._pairs._here	goes	by age, in Tick: one that the host never names goes (MinionPairs.NextUnknown)
+SyncRecorder._closing	lasts	Test builds only: text on its way to a file (WrittenBehind); the only object in it is what its two threads lock
+SyncRecorder._file	lasts	Test builds only: text on its way to a file (WrittenBehind); the only object in it is what its two threads lock
+HeadgearAhead.Reader._kept	lasts	the 17 prefabs of the masks, out of the bundle: no things of a floor, never destroyed, and kept on purpose for as long as the game runs
+SceneLook._look	lasts	one OneLook for good, made with the class; what it found it lets go of as each Together ends (OneLook.Together, finally), also after an error
+SummonedHealth._news	lasts	one NewsAfterCall for good, made with the class; the enemies in it go as the call that made them ends (IsDone, a finalizer), also after an error
+SummonedHealth._news._news	moment	full only while the game calls an enemy (IsDone empties it, also after an error)
+WaveGaps._making	call	the wave whose piece comes up by the host's word right now; PutIn empties it, also after a fault
+WaveGaps._open	goes	Tick lets go of each 2 s after it was asked, or once the host's word has come
+MimicShake._untold	goes	TellTheFirst, a stage of the pump: in every picture it takes out who is gone, no longer lies as a chest, or has its number by now

@@ -1,0 +1,4 @@
+{
+  "seed": 50,
+  "base": { "delayMs": 60, "jitterMs": 50 }
+}

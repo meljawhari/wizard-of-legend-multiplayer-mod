@@ -1,0 +1,8 @@
+# Does the memory in use grow? A measurement: read the "note growth-result" lines of the transcripts. In no other suite; started by hand.
+# The recorder is off, so there are no recordings to compare.
+# <scenario> [instances] [tcp] [profiles=a,b] [chaos=file] [exclusive] [timeout=seconds] [nocompare=reason]
+
+memory-growth        3 timeout=1800 nocompare=recorder-off
+memory-growth-alone  1 timeout=1500 nocompare=recorder-off
+memory-growth-bare   1 timeout=1500 nocompare=recorder-off
+memory-wizards-bare  1 timeout=900 nocompare=recorder-off

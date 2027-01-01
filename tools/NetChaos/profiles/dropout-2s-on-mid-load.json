@@ -1,0 +1,7 @@
+{
+  "seed": 1,
+  "base": { "delayMs": 25 },
+  "rules": [
+    { "on": "mid-load", "action": { "dropoutMs": 2000 } }
+  ]
+}

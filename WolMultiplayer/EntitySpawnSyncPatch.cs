@@ -1,187 +1,104 @@
-﻿using System;
-using System.IO;
-using System.Reflection;
-using System.Linq;
-using System.Text;
+﻿using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer
 {
-    // ── F9: summoner-minion spawn relay ─────────────────────────────────────
-    // Summoner minions (BasicMinion / Seeker) are Entities spawned via
-    // ChaosInst<T> inside Summoner's nested summon states — they bypass
-    // Enemy.Spawn entirely, so EnemySpawnRecordPatch never sees them and
-    // clients never see the minions at all.
-    //
-    // HOST: postfix both overloads, capture the fresh minion + its prefab +
-    // the summoner's net id, broadcast MsgType.EntitySpawn:
-    //   [summonerId u16][prefabName str][x f][y f][hp i16]
-    // CLIENT: find the local summoner by id, locate its matching summon state
-    // via FSM states dictionary, read the same private prefab field (the
-    // client's replayed enemy carries identical serialized fields), then
-    // replicate the vanilla setup lines (parentTrans/isEnemy/health/scale) and
-    // register into parent.summonedEnemies so the vanilla dead-state cleanup
-    // works.
+    // The minions of a summoner (BasicMinion, Seeker). They are not Enemies, so Enemy.Spawn never
+    // sees them. The host gives each one an id and announces it with EntitySpawn (MinionSpawn).
+    //   summoner id 0xFF00 + slot: a wizard's helper (WizardHelpers)
+    // The guest takes the prefab from its own copy of the summoner. From then on a minion is
+    // driven like an enemy: EnemyState and EnemyDied (EnemyStateSync).
     internal static class EntitySpawnSync
     {
-        private const string MinionStateName = "SummonerMinionState";
-        private const string SeekerStateName = "SummonerSeekerState";
+        private const float SummonedScale = 1.25f;  // as in the game's SummonEnemy methods
+        private const float SeekerDuration = 2.5f;
 
-        // ── HOST ────────────────────────────────────────────────────────────
-        internal static void HostRelayMinion(object state)
+        private static readonly System.Reflection.FieldInfo StatesField = AccessTools.Field(typeof(FSM), "states");
+
+        // -- Host -----------------------------------------------------------------------------
+
+        internal static void HostRelay(Enemy summoner, Entity minion, GameObject prefab, Vector2 at, int hp)
         {
-            HostRelay(state, "minionPrefab", "currentMinion");
+            if (!NetManager.IsHost) return;
+            var summonerId = summoner.GetComponent<EnemyNetId>();
+            if (summonerId != null) HostRelay(summonerId.Id, minion, prefab.name, at, hp);
         }
 
-        internal static void HostRelaySeeker(object state)
+        internal static void HostRelay(int summonerId, Entity minion, string prefab, Vector2 at, int hp, bool signature = false, bool upgraded = false)
         {
-            HostRelay(state, "seekerPrefab", "currentSeeker");
+            var netId = EnemyStateSync.HostAddMinion(minion);
+            netId.MinionSpawn = new MinionSpawn { Id = netId.Id, SummonerId = summonerId, Prefab = prefab, X = at.x, Y = at.y, Hp = hp, Signature = signature, Upgraded = upgraded }.Write();
+            EnemyStateSync.HostTell(MsgType.EntitySpawn, netId.MinionSpawn);
         }
 
-        private static void HostRelay(object state, string prefabField, string minionField)
+        // -- Guest ----------------------------------------------------------------------------
+
+        internal static void ClientSpawn(byte[] data)
         {
-            if (!NetManager.IsConnected || !NetManager.IsHost) return;
-            try
+            var news = MinionSpawn.Read(data);
+            int id = news.Id, summonerId = news.SummonerId, hp = news.Hp;
+            string prefab = news.Prefab;
+            var at = new Vector2(news.X, news.Y);
+            if (EnemyStateSync.IsKnown(id)) return;
+            if (summonerId >= WizardHelpers.SummonerBase)
             {
-                var t = state.GetType();
-                var ent = AccessTools.Field(t, "parent")?.GetValue(state) as Enemy;
-                if (ent == null) return;
-                int sumId = GetNetId(ent);
-                if (sumId < 0) return; // unsynced summoner: nothing to key off
-
-                var prefab = AccessTools.Field(t, prefabField)?.GetValue(state) as GameObject;
-                var minion = AccessTools.Field(t, minionField)?.GetValue(state) as Entity;
-                int hp = 35;
-                var hv = AccessTools.Field(t, "healthValue");
-                if (hv != null) hp = (int)hv.GetValue(state);
-
-                using (var ms = new MemoryStream())
-                using (var w = new BinaryWriter(ms))
-                {
-                    w.Write((ushort)sumId);
-                    w.Write(prefab != null ? prefab.name : string.Empty);
-                    w.Write(minion != null ? minion.transform.position.x : 0f);
-                    w.Write(minion != null ? minion.transform.position.y : 0f);
-                    w.Write((short)hp);
-                    NetManager.SendMsg(MsgType.EntitySpawn, ms.ToArray());
-                }
-                Plugin.Log.LogInfo($"[EntitySpawn] relayed {t.Name} minion for summoner id {sumId}");
+                WizardHelpers.Name(id, summonerId - WizardHelpers.SummonerBase, news);
+                return;
             }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning($"[EntitySpawn] host relay failed: {e.Message}");
-            }
-        }
-
-        private static int GetNetId(Enemy e)
-        {
-            foreach (var kv in EnemyStateSync.SnapshotIds())
-                if (kv.Value == e) return kv.Key;
-            return -1;
-        }
-
-        // ── CLIENT ──────────────────────────────────────────────────────────
-        internal static void ClientApply(byte[] data)
-        {
-            try
-            {
-                ushort sumId;
-                string prefabName;
-                float x, y;
-                short hp;
-                using (var ms = new MemoryStream(data))
-                using (var r = new BinaryReader(ms))
+            // Also one that has died since: its minion lives on, and would be seen by the host alone.
+            if (EnemyStateSync.EntityOrFallen(summonerId) is Enemy summoner && summoner != null && summoner.fsm != null)
+                foreach (var state in ((Dictionary<string, IState>)StatesField.GetValue(summoner.fsm)).Values)
                 {
-                    sumId = r.ReadUInt16();
-                    prefabName = r.ReadString();
-                    x = r.ReadSingle();
-                    y = r.ReadSingle();
-                    hp = r.ReadInt16();
-                }
-                if (!EnemyStateSync.TryGetEnemy(sumId, out var summoner) || summoner == null)
-                    return; // summoner puppet not materialized yet; acceptable loss
-
-                var fsm = summoner.fsm;
-                if (fsm == null) return;
-
-                // Locate whichever summon state matches the relayed minion kind
-                // by probing both known state types for their prefab field.
-                GameObject prefab = null;
-                bool seeker = IsSeekerPrefabName(prefabName);
-                string stateType = seeker ? SeekerStateName : MinionStateName;
-                string prefabField = seeker ? "seekerPrefab" : "minionPrefab";
-
-                foreach (var kv in EnumerateStates(fsm))
-                {
-                    if (!kv.Key.Contains(stateType)) continue;
-                    var pf = AccessTools.Field(kv.Value.GetType(), prefabField);
-                    if (pf != null) prefab = pf.GetValue(kv.Value) as GameObject;
-                    if (prefab != null) break;
-                }
-                if (prefab == null)
-                {
-                    // last resort: search ALL states for any prefab whose name matches
-                    foreach (var kv in EnumerateStates(fsm))
+                    if (state is Summoner.SummonerMinionState minions && minions.minionPrefab.name == prefab)
                     {
-                        var pf = AccessTools.Field(kv.Value.GetType(), "minionPrefab");
-                        if (pf == null)
-                            pf = AccessTools.Field(kv.Value.GetType(), "seekerPrefab");
-                        if (pf == null) continue;
-                        var go = pf.GetValue(kv.Value) as GameObject;
-                        if (go != null && go.name == prefabName) { prefab = go; break; }
+                        EnemyStateSync.Bind(CreateMinion(summoner, minions, at, hp), id);
+                        return;
+                    }
+                    if (state is Summoner.SummonerSeekerState seekers && seekers.seekerPrefab.name == prefab)
+                    {
+                        EnemyStateSync.Bind(CreateSeeker(summoner, seekers, at, hp), id);
+                        return;
                     }
                 }
-                if (prefab == null) return;
-
-                var minion = UnityEngine.Object.Instantiate(prefab,
-                    new Vector3(x, y, 0f), Quaternion.identity);
-                minion.name = prefabName + summoner.skillCategory;
-                var bm = minion.GetComponent<Entity>();
-                if (bm == null) return;
-
-                var pt = AccessTools.Field(bm.GetType(), "parentTrans");
-                if (pt != null && pt.FieldType == typeof(Transform))
-                    pt.SetValue(bm, summoner.transform);
-                minion.transform.localScale *= 1.25f;
-                AccessTools.Field(bm.GetType(), "isEnemy")?.SetValue(bm, true);
-                var sh = AccessTools.Field(bm.GetType(), "startingHealth");
-                sh?.SetValue(bm, (int)hp);
-
-                RegisterIntoSummonedList(summoner, bm);
-                Plugin.Log.LogInfo($"[EntitySpawn] client applied '{prefabName}' for summoner id {sumId}");
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning($"[EntitySpawn] client apply failed: {e.Message}");
-            }
+            Plugin.Log.LogWarning($"[EntitySpawn] minion {id} not created: no summoner {summonerId} here");
         }
 
-        private static void RegisterIntoSummonedList(Enemy summoner, Entity minion)
+        // As in Summoner.SummonerMinionState.SummonEnemy.
+        private static Entity CreateMinion(Enemy summoner, Summoner.SummonerMinionState state, Vector2 at, int hp)
         {
-            try
-            {
-                var listField = AccessTools.Field(typeof(Enemy), "summonedEnemies");
-                var list = listField?.GetValue(summoner) as System.Collections.IList;
-                list?.Add(minion);
-            }
-            catch { /* cosmetic registration only */ }
+            var minion = Create(state.minionPrefab, summoner, at).GetComponent<BasicMinion>();
+            minion.parentTrans = summoner.transform;
+            minion.isEnemy = true;
+            minion.SetSkillInfo(summoner.skillCategory, state.skillID, 1, false);
+            minion.useSummonDuration = false;
+            minion.useBurst = summoner.DifficultyValue > 0f;
+            minion.startingHealth = hp;
+            return minion;
         }
 
-        private static System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, object>> EnumerateStates(FSM fsm)
+        // As in Summoner.SummonerSeekerState.SummonEnemy.
+        private static Entity CreateSeeker(Enemy summoner, Summoner.SummonerSeekerState state, Vector2 at, int hp)
         {
-            var dict = AccessTools.Field(typeof(FSM), "states")?.GetValue(fsm)
-                as System.Collections.Generic.Dictionary<string, IState>;
-            if (dict == null) yield break;
-            foreach (var kv in dict)
-                yield return new System.Collections.Generic.KeyValuePair<string, object>(kv.Key, kv.Value);
+            var from = summoner.transform;
+            SoundManager.PlayAudioWithDistance("StandardThrow", at);
+            var seeker = Create(state.seekerPrefab, summoner, from.position).GetComponent<Seeker>();
+            seeker.SetTransforms(from, from, null);
+            seeker.SetThrowPosition(at);
+            seeker.isEnemy = true;
+            seeker.attack.SetAttackInfo(summoner.skillCategory, state.skillID, 1, false);
+            seeker.startingHealth = hp;
+            seeker.SetDuration(SeekerDuration);
+            return seeker;
         }
 
-        private static bool IsSeekerPrefabName(string name) =>
-            name != null && name.IndexOf("Seeker", StringComparison.OrdinalIgnoreCase) >= 0;
+        private static GameObject Create(GameObject prefab, Enemy summoner, Vector2 at)
+        {
+            var created = (GameObject)UnityEngine.Object.Instantiate(prefab, at, Quaternion.identity);
+            created.name = prefab.name + summoner.skillCategory;
+            created.transform.localScale *= SummonedScale;
+            return created;
+        }
     }
 }
-
-
-

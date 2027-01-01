@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Uses the C# compiler that comes with the .NET SDK, so it needs no package and no download. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <UseAppHost>false</UseAppHost>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Probe.cs</DefaultItemExcludes>
+    <Compiler>$(NetCoreRoot)\sdk\$(NETCoreSdkVersion)\Roslyn\bincore</Compiler>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis"><HintPath>$(Compiler)\Microsoft.CodeAnalysis.dll</HintPath></Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp"><HintPath>$(Compiler)\Microsoft.CodeAnalysis.CSharp.dll</HintPath></Reference>
+    <!-- Compiled into the measured tests, not into this program. -->
+    <None Include="Probe.cs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,426 +1,1010 @@
-# Agentic N-instance test harness (the SOLE oracle runner).
+# Runs one test scenario in one lane and prints a verdict.
 #
-# Builds the mod (Debug - AutoTest only exists there), configures every game
-# instance to run <Scenario> as host/client, launches instance 1 via Steam and
-# the rest from their Goldberg folders, watches ALL BepInEx logs for
-# [AUTOTEST-RESULT] lines, snaps window PNGs at scenario-marked moments AND at
-# the end, aggregates [AUTOTEST-COVERAGE] tags into per-instance files,
-# enforces the declared required-tags floor (ROADMAP section 8), kills the
-# games, and prints a verdict the coding agent can consume directly.
+# Builds the mod (Debug), copies it into the lane's own game folders, starts a host and 0-3
+# clients in the background, watches their logs for [AUTOTEST-RESULT] lines, takes window
+# screenshots when a scenario asks for one and at the end, stops the games it started, and
+# stores all evidence in autotest-runs\<time>_L<k>_<scenario>\. Then compare-run.ps1 compares
+# the recordings of host and guests.
 #
-# Verdicts: PASS (exit 0) / FAIL (exit 1) / INCOMPLETE (exit 2) / ERROR (exit 3)
-#           / STUCK (exit 4 - fail-fast abort on repeated identical log lines)
-#   - FAIL: failed checks OR unmet required coverage tags
-#   - INCOMPLETE: some instance never reported, or checks passed but a window
-#     capture failed (visual evidence degraded - ROADMAP F1 unhappy path)
+# Verdicts: PASS (exit 0) / FAIL (1) / INCOMPLETE (2) / ERROR (3) / STUCK (4)
+#   FAIL        the real save changed or was not protected (stops the run at once), failed checks, numbers that disagree,
+#               required coverage tags that did not fire, a network fault that was not there, or screens that differ or cannot be compared
+#   INCOMPLETE  an instance never reported, or reported without checking anything; or the computer was too full to judge the frame rate
+#   STUCK       the same log line 12+ times in a row: aborted early
 #
-# NOTE: keep this file PURE ASCII. PowerShell 5.1 parses BOM-less .ps1 files
-# as ANSI, so any non-ASCII character corrupts parsing.
+# Lanes do not share anything, so runs in different lanes can overlap; run-suite.ps1 does that.
+# Set lanes up once with setup-lane.ps1. Steam must be running.
 #
-# Usage:  .\scripts\run-autotest.ps1 [-Scenario udp-validate] [-TimeoutSec 240] [-SkipBuild] [-UseTcp] [-LatencyMs 200]
+# Usage: .\scripts\run-autotest.ps1 -Scenario versus-2p [-Instances 2] [-Lane 0] [-UseTcp] [-LatencyMs 200]
+#        .\scripts\run-autotest.ps1 -Scenario versus-2p -Lane 1 -DryRun     (prints the plan only)
+#        .\scripts\run-autotest.ps1 -SelfTest                              (checks the verdict rules, no game)
 #
-# Refuses to start while a game is already running, and at the end stops only the
-# games started from the instance folders below.
+# Keep this file PURE ASCII: PowerShell 5.1 reads BOM-less scripts as ANSI.
 
 param(
     [string]$Scenario = "udp-validate",
-    [int]$TimeoutSec = 240,
-    [switch]$SkipBuild,
-    [switch]$UseTcp,             # pin Network/UseUDP=false on every instance (tcp-regression)
-    [string]$P1Dir = "D:\SteamLibrary\steamapps\common\Wizard of Legend",
-    [string]$P2Dir = "C:\WoL-P2",    # second copy (setup-p2-folder-steam.ps1 or setup-p2-folder.ps1)
-    [string]$PnRoot = "C:\WoL-P",    # instances 3..4 live in <PnRoot>3, <PnRoot>4
-    [string]$HandleExe = "D:\Tools\handle\handle64.exe",  # closes the game's single-instance mutex
-    [int]$LatencyMs = 0,         # added ROUND TRIP, via a local UDP delay relay (UDP transport only)
-    [int]$Port = 7990,           # not the game's 7890, so a network tool filtering 7890 cannot skew results
-    [int]$SteamAppId = 445980,   # Wizard of Legend
-    [int]$Instances = 2          # 2..4
+    [ValidateRange(1, 4)][int]$Instances = 2,
+    [ValidateRange(0, 15)][int]$Lane = 0,
+    [string]$LaneRoot = "",          # default: <LaneRoot> in local.props, else C:\WoL-Lanes
+    [int]$TimeoutSec = 240,          # counted from the moment all games are up
+    [switch]$SkipBuild,              # use the last build in autotest-runs\build
+    [switch]$SkipDeploy,             # keep the mod already in the lane
+    [switch]$UseTcp,
+    [string]$SaveProfiles = "",      # one per instance: cleared,fresh,advanced (default cleared)
+    [string]$Chaos = "",             # network fault profile: a .json file, or a name in tools\NetChaos\profiles
+    [int]$LatencyMs = 0,             # shorthand for a profile that only adds this ROUND TRIP
+    [string]$TargetFps = "0",        # 0 = leave the frame rate alone; 144,60 = host 144, all guests 60
+    [string]$Languages = "",         # of the game, one per instance: English,Japanese (the last one holds for the rest)
+    [string]$Window = "",            # its shape at the start, one per instance: 16:9 (default), 4:3 or 21:9 (the last one holds for the rest)
+    [int]$Seed = -1,                 # of the random player (moments-random*): the same number gives the same list and builds; without it 1.
+                                     # Of the builds in soak-* and playthrough-earth: without it another one each time, the result names it.
+                                     # Of the grid (moments, moments-1 ...): which arcana of each group; 0 = the first of each, without it another one each time
+    [string]$MomentList = "",        # moments-shorten: the file with the stretch to make shorter; also plays a saved list with moments-random*
+    [Alias("Steps")][string]$Cells = "",   # only these steps, by the names of their PASS and FAIL lines: "guest-misses-ChaosBeam-*,host-misses-ChaosBeam-*".
+                                     # Verdict PARTIAL (exit code 5 = good), which never counts for the test. Which tests can: docs\BUILDING.md.
+                                     # Of the grid (moments): its cells, ten times each: "shot.strike.blow.*,leap*" (names: AutoTest\MomentTable.cs)
+    [ValidateRange(1, 50)][int]$Times = 1,   # with -Cells: each of these steps so often in one run (suite word times=5), to see what comes by chance. steps.txt has the sums
+    [string]$NoCompare = "",         # why the screens are not compared (suite word nocompare=<reason>)
+    [switch]$ThenWithoutMod,         # afterwards the same games start once more on the same saves, without the mod (scripts\without-mod.ps1)
+    [switch]$Exclusive,              # run while no other lane is running (timing scenarios)
+    [ValidateRange(0, 64)][int]$LaneThreads = 0,   # this lane's games run on so many logical processors of its own; 0 = on all
+    [ValidateSet("BelowNormal", "Normal", "AboveNormal")][string]$Priority = "Normal",   # of the games
+    [ValidateRange(0, 30)][double]$LaunchGapSec = 0,   # so long after the one before each game of the run starts; 0 = together
+    [switch]$CompareLast,            # the comparison after the run gives way to games of other lanes
+    [switch]$DryRun,
+    [switch]$SelfTest,
+    [switch]$SelfTestRegistry,       # with -SelfTest: also writes to and reads from a registry key of its own, and deletes it
+    [string]$SelfTestRuns = ""       # folder with saved runs (default: autotest-runs)
 )
 
-Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
-
-# -- EXCLUSIVE RUN LOCK (F2-P0 fix, 2026-08-25) ------------------------------
-# Two overlapping harness runs used to race UDP port 7890: the second game-host
-# either failed to bind or peers connected to the WRONG instance, poisoning both
-# runs' evidence. This session-local mutex serializes whole harness runs across
-# processes; released in finally so crashed runs never wedge the next one.
-$runLock = New-Object System.Threading.Mutex($false, "wol-mp-autotest-run-lock")
-[void]$runLock.WaitOne()
-Write-Host "[harness] run lock acquired."
-
-$script:pinnedTcp = $false   # A4: tracks whether THIS run pinned UseUDP=false
-
-$p1Cfg     = Join-Path $P1Dir "BepInEx\config\dev.wol.multiplayer.cfg"
-$p1Log     = Join-Path $P1Dir "BepInEx\LogOutput.log"
-$repoRoot  = Split-Path -Parent $PSScriptRoot   # this script lives in <repo>/scripts/
-
-# Instance table: [0]=host (Steam), [1..]=clients (Goldberg folders).
-$instanceDirs = @($P1Dir)
-for ($i = 2; $i -le $Instances; $i++) {
-    if ($i -eq 2) { $instanceDirs += $P2Dir } else { $instanceDirs += "$PnRoot$i" }
-}
-if ($LatencyMs -gt 0 -and $UseTcp) { throw "-LatencyMs only works with the UDP transport." }
-$hostPort  = $Port
-$relayPort = 7891
-$script:relay = $null
-foreach ($dir in @($instanceDirs | Select-Object -Skip 1)) {
-    if (-not (Test-Path "$dir\WizardOfLegend.exe")) {
-        throw "Instance folder not provisioned: $dir (run .\scripts\setup-pn-folder.ps1)"
-    }
-}
-
-# Role tag per instance: host / client2 / client3 / client4 (unique file names).
-$roleTags = @("host")
-for ($i = 2; $i -le $Instances; $i++) { $roleTags += "client$i" }
-
-$stamp = Get-Date -Format "yyyy-MM-dd_HH-mm-ss"
-$runDir = Join-Path $repoRoot "autotest-runs\$stamp"
-New-Item -ItemType Directory -Path $runDir -Force | Out-Null
+. (Join-Path $PSScriptRoot "lane-common.ps1")
+. (Join-Path $PSScriptRoot "without-mod.ps1")
 
 function Write-Step($msg) { Write-Host "[harness] $msg" }
 
-function Set-CfgKey([string]$file, [string]$section, [string]$key, [string]$value) {
-    if (-not (Test-Path $file)) { throw "Config not found: $file" }
-    $rawLines = @(Get-Content $file)
-    $lines = New-Object System.Collections.Generic.List[string]
-    foreach ($l in $rawLines) { [void]$lines.Add([string]$l) }
-    $inSection = $false; $replaced = $false
-    for ($i = 0; $i -lt $lines.Count; $i++) {
-        $l = $lines[$i].TrimEnd()
-        if ($l -match '^\[(.+)\]') {
-            if ($inSection -and -not $replaced) { $lines.Insert($i, "$key=$value"); $replaced = $true }
-            $inSection = ($Matches[1] -eq $section)
-            continue
+# --- Self-test of the verdict rules -----------------------------------------
+
+# The way back to games one after the other, for all lanes at once and without a new version: a number of seconds in this file (8 as until 30 December 2026).
+# No file, or no number from 0 to 30: together. The host puts its patches in fast either way.
+function Read-LaunchGap([string]$path) {
+    $gap = 0.0
+    $line = "$(Get-Content -LiteralPath $path -TotalCount 1 -ErrorAction SilentlyContinue)".Trim()
+    if ([double]::TryParse($line, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$gap) -and $gap -ge 0 -and $gap -le 30) { return $gap }
+    return 0.0
+}
+
+function Invoke-SelfTest {
+    $script:selfTestBad = 0
+    function Test-Verdict([string]$name, [string]$expected, [object[]]$instances, [bool]$needSaveProof, [string]$reason = "") {
+        $stuck = ""
+        foreach ($i in $instances) {
+            if (-not $stuck -and -not (Test-HasResult $i.Lines)) { $stuck = Get-StuckLine $i.Lines }
         }
-        if ($inSection -and $l -match ("^\s*" + [regex]::Escape($key) + "\s*=")) {
-            $lines[$i] = "$key=$value"; $replaced = $true
+        $v = Get-RunVerdict $instances $stuck $needSaveProof
+        $mark = "    "
+        if ($expected) {
+            if ($v.Verdict -eq $expected -and $v.Reason.StartsWith($reason)) { $mark = "ok  " } else { $mark = "BAD "; $script:selfTestBad++ }
         }
+        Write-Host ("{0}{1,-42} {2,-10} {3}" -f $mark, $name, $v.Verdict, $v.Reason.Substring(0, [Math]::Min(150, $v.Reason.Length)))
     }
-    if (-not $replaced) {
-        $hasSection = $false
-        foreach ($l in $lines) { if ($l.Trim() -eq "[$section]") { $hasSection = $true } }
-        if (-not $hasSection) { [void]$lines.Add("[$section]") }
-        [void]$lines.Add("$key=$value")
-    }
-    Set-Content -Path $file -Value $lines.ToArray() -Encoding UTF8
-}
+    function New-Fake([string]$role, [string[]]$lines) { [pscustomobject]@{ Role = $role; Lines = $lines } }
 
-function Get-AutotestLines([string]$log) {
-    if (-not (Test-Path $log)) { return @() }
-    return @(Select-String -Path $log -Pattern '\[AUTOTEST' | ForEach-Object { $_.Line })
-}
-
-# Map an instance folder to its game process id via the executable path
-# (launch order is racy across Steam/Goldberg starts, so match by path).
-function Get-PidForDir([string]$dir) {
-    $procs = @(Get-Process -Name WizardOfLegend -ErrorAction SilentlyContinue)
-    foreach ($proc in $procs) {
-        try {
-            $exePath = $proc.MainModule.FileName
-            if ($exePath -and $exePath.StartsWith($dir, [System.StringComparison]::OrdinalIgnoreCase)) {
-                return $proc.Id
-            }
-        } catch { continue }
+    $good = "[AUTOTEST] PASS a b", "[AUTOTEST-RESULT] scenario=x role=r passed=1 failed=0"
+    $tag = "[AUTOTEST-COVERAGE] role=r tag=T.one"
+    Test-Verdict "both good" "PASS" @((New-Fake host $good), (New-Fake client2 $good))
+    Test-Verdict "client checked nothing" "INCOMPLETE" @((New-Fake host $good), (New-Fake client2 "[AUTOTEST-RESULT] scenario=x role=r passed=0 failed=0"))
+    Test-Verdict "client never reported" "INCOMPLETE" @((New-Fake host $good), (New-Fake client2 "[AUTOTEST] PASS a b"))
+    Test-Verdict "a silent game says where it stood" "INCOMPLETE" @((New-Fake host "[Info] [AUTOTEST] note waits 60 s into the test, last word PASS a; x", "[Info] [AUTOTEST] note waits 90 s into the test, last word PASS a; Play"), (New-Fake client2 $good)) -reason "no result from host; host waits 90 s into the test, last word PASS a; Play"
+    function New-Gone([string]$role, [string[]]$lines) { [pscustomobject]@{ Role = $role; Lines = $lines; Gone = "the game of $role has gone" } }
+    Test-Verdict "a game closed by itself" "FAIL" @((New-Fake host "[AUTOTEST] PASS a b"), (New-Gone client2 "[AUTOTEST] PASS a b")) -reason "the game of client2 has gone; no result from host, client2"
+    Test-Verdict "a game closed, the host is stuck" "FAIL" @((New-Fake host (@("[AUTOTEST] load") * 12)), (New-Gone client2 "[AUTOTEST] PASS a b")) -reason "the game of client2 has gone"
+    Test-Verdict "a game that reported may close" "PASS" @((New-Fake host $good), (New-Gone client2 $good))
+    Test-Verdict "client log empty" "INCOMPLETE" @((New-Fake host $good), (New-Fake client2 @()))
+    Test-Verdict "failed check" "FAIL" @((New-Fake host $good), (New-Fake client2 "[AUTOTEST] FAIL a b", "[AUTOTEST-RESULT] scenario=x role=r passed=1 failed=1"))
+    Test-Verdict "FAIL line but failed=0" "FAIL" @((New-Fake host $good), (New-Fake client2 (@("[AUTOTEST] FAIL a b") + $good)))
+    Test-Verdict "failed=1 but no FAIL line" "FAIL" @((New-Fake host $good), (New-Fake client2 "[AUTOTEST-RESULT] scenario=x role=r passed=1 failed=1"))
+    Test-Verdict "pooled tag fired by the host" "PASS" @((New-Fake host ($good + $tag)), (New-Fake client2 ($good + "[AUTOTEST] required-tags T.one")))
+    Test-Verdict "a tag with a plus counts whole" "PASS" @((New-Fake host ($good + "[AUTOTEST-COVERAGE] role=r tag=T.A+B.c")), (New-Fake client2 ($good + "[AUTOTEST] required-tags T.A+B.c")))
+    $late = "[AUTOTEST] FAIL save-untouched GameData.gd was changed"
+    Test-Verdict "save FAIL after the result line" "FAIL" @((New-Fake host $good), (New-Fake client2 ($good + $late)))
+    Test-Verdict "save FAIL beats a silent instance" "FAIL" @((New-Fake host "[AUTOTEST] FAIL save-sandbox x", "[AUTOTEST-RESULT] scenario=x role=r passed=0 failed=1"), (New-Fake client2 @()))
+    Test-Verdict "save proof does not count as a check" "INCOMPLETE" @((New-Fake host $good), (New-Fake client2 "[AUTOTEST] PASS save-untouched 5", "[AUTOTEST-RESULT] scenario=x role=r passed=0 failed=0"))
+    Test-Verdict "save proof missing" "FAIL" @((New-Fake host ($good + "[AUTOTEST] PASS save-untouched 5")), (New-Fake client2 $good)) $true
+    Test-Verdict "client tag fired only by the host" "FAIL" @((New-Fake host ($good + $tag)), (New-Fake client2 ($good + "[AUTOTEST] required-tags-client T.one")))
+    Test-Verdict "client tag fired by one of two clients" "FAIL" @((New-Fake host ($good + "[AUTOTEST] required-tags-client T.one")), (New-Fake client2 ($good + $tag)), (New-Fake client3 $good))
+    Test-Verdict "host tag fired by the host" "PASS" @((New-Fake host ($good + $tag)), (New-Fake client2 ($good + "[AUTOTEST] required-tags-host T.one")))
+    Test-Verdict "missing tag is declared residue" "PASS" @((New-Fake host ($good + "[AUTOTEST] required-tags T.one" + "[AUTOTEST] residue-tags T.one")), (New-Fake client2 $good))
+    Test-Verdict "same line 12 times" "STUCK" @((New-Fake host $good), (New-Fake client2 (@("[AUTOTEST] load") * 12)))
+    $threw = "[Error  :Wol Multiplayer] [AUTOTEST] FAIL exception ArgumentException: x at Answer", "[AUTOTEST-RESULT] scenario=x role=client passed=2 failed=1"
+    Test-Verdict "a guest threw, the host ended too" "FAIL" @((New-Fake host "[AUTOTEST] FAIL other-game client: exception ArgumentException: x", "[AUTOTEST-RESULT] scenario=x role=r passed=1 failed=1"), (New-Fake client2 $threw)) -reason "client2 ended with an error: exception ArgumentException: x"
+    Test-Verdict "a guest threw, the host never ended" "FAIL" @((New-Fake host "[AUTOTEST] PASS a b"), (New-Fake client2 $threw)) -reason "client2 ended with an error: exception ArgumentException: x"
+    Test-Verdict "a guest threw, the host is stuck" "FAIL" @((New-Fake host (@("[AUTOTEST] load") * 12)), (New-Fake client2 $threw)) -reason "client2 ended with an error: exception ArgumentException: x"
+    $lost = "[Error  :Wol Multiplayer] [AUTOTEST] FAIL goes-on not reached within 60 s: the exit", "[Error  :Wol Multiplayer] [AUTOTEST] FAIL moment-came goes-on", "[AUTOTEST-RESULT] scenario=x role=host passed=14 failed=2"
+    $waits = "[AUTOTEST] PASS a b", "[Info   :Wol Multiplayer] [AUTOTEST] note waits 428 s into the test, last word PASS a; x"
+    Test-Verdict "the host failed, a guest waits on" "FAIL" @((New-Fake host $lost), (New-Fake client2 $waits)) -reason "host failed: goes-on not reached within 60 s: the exit; host: 2 failed"
+    Test-Verdict "the host failed, one of two guests waits on" "FAIL" @((New-Fake host $lost), (New-Fake client2 $good), (New-Fake client3 $waits)) -reason "host failed: goes-on"
+    Test-Verdict "the host failed, a guest was closed" "FAIL" @((New-Fake host $lost), (New-Gone client2 $waits)) -reason "host failed: goes-on"
+    Test-Verdict "the host failed, a guest ended well" "FAIL" @((New-Fake host $lost), (New-Fake client2 $good)) -reason "host: 2 failed"
+    Test-Verdict "the host is content, a guest waits on" "INCOMPLETE" @((New-Fake host $good), (New-Fake client2 $waits)) -reason "no result from client2"
+    Test-Verdict "a guest failed, the host waits on" "INCOMPLETE" @((New-Fake host $waits), (New-Fake client2 $lost)) -reason "no result from host"
+    foreach ($case in @(@("a failed result", $lost, $true), @("a good one", $good, $false), @("failed, but no result yet", $lost[0..1], $false), @("ten failed", @("[AUTOTEST-RESULT] scenario=x role=host passed=1 failed=10"), $true), @("nothing", @(), $false))) {
+        $right = [bool](Get-HostFailed $case[1]) -eq $case[2]
+        if (-not $right) { $script:selfTestBad++ }
+        Write-Host ("{0}ends the wait for the others: {1}" -f $(if ($right) { "ok  " } else { "BAD " }), $case[0])
     }
-    return 0
-}
+    Test-Verdict "a check with exception in its name" "FAIL" @((New-Fake host $good), (New-Fake client2 "[AUTOTEST] FAIL exceptions x", "[AUTOTEST-RESULT] scenario=x role=r passed=1 failed=1")) -reason "client2: 1 failed"
+    Test-Verdict "same note 12 times" "PASS" @((New-Fake host $good), (New-Fake client2 ((@("[AUTOTEST] note FAIL-safe wait") * 12) + $good)))
 
-# Stops only games running from this run's instance folders.
-function Stop-Instances {
-    foreach ($dir in $instanceDirs) {
-        $id = Get-PidForDir $dir
-        if ($id -ne 0) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+    function Test-Compare([string]$name, [string]$expected, [string]$before, [string]$status) {
+        $v = [pscustomobject]@{ Verdict = $before; ExitCode = 0; Reason = "checks" }
+        $v = Add-CompareResult $v $status "At 1.0 s it differs"
+        $mark = "ok  "
+        if ($v.Verdict -ne $expected -or (($status -eq "MISMATCH" -or $status -eq "BAD" -or ($status -eq "FULL" -and $before -eq "PASS")) -and $v.Reason -notmatch 'At 1\.0 s')) {
+            $mark = "BAD "; $script:selfTestBad++
+        }
+        Write-Host ("{0}{1,-42} {2,-10} {3}" -f $mark, $name, $v.Verdict, $v.Reason)
     }
-}
+    Test-Compare "screens match" "PASS" "PASS" "MATCH"
+    Test-Compare "no recordings" "PASS" "PASS" "NONE"
+    Test-Compare "one guest not compared" "PASS" "PASS" "PARTIAL"
+    Test-Compare "screens differ" "FAIL" "PASS" "MISMATCH"
+    Test-Compare "recordings unusable" "FAIL" "PASS" "BAD"
+    Test-Compare "screens differ in a stuck run" "STUCK" "STUCK" "MISMATCH"
+    Test-Compare "too full a computer" "INCOMPLETE" "PASS" "FULL"
+    Test-Compare "a failed check on a full computer" "FAIL" "FAIL" "FULL"
 
-function Capture-InstanceWindow([int]$idx, [string]$outName) {
-    $pidForDir = Get-PidForDir $instanceDirs[$idx]
-    if ($pidForDir -eq 0) {
-        Write-Host "[harness] no process found for $($instanceDirs[$idx]); cannot capture."
-        return $false
-    }
+    $looks = @{}
+    1..3 | ForEach-Object { Add-SharedLook $looks @("Its Game", "Other") { param($n) $n -eq "Its Game" } }
+    Add-SharedLook $looks @("Its Game", "Other") { param($n) $n -eq "Other" }
+    $folder = Join-Path ([IO.Path]::GetTempPath()) ("wol-beside-" + [Guid]::NewGuid().ToString("N")); [void](New-Item -ItemType Directory $folder)
     try {
-        & (Join-Path $PSScriptRoot "capture-window.ps1") -ProcessId $pidForDir `
-            -OutPath (Join-Path $runDir $outName) -NoFocus | Write-Host
+        $none = "$(@(Get-SharedNames $folder).Count)$(Get-SharedText $folder)"
+        Set-Content -LiteralPath (Join-Path $folder "beside.txt") -Value @(Get-SharedLines $looks) -Encoding ascii
+        Set-Content -LiteralPath (Join-Path $folder "shares-computer.txt") -Value "Its Game", "", "C:\x*" -Encoding ascii
+        $got = "$none; $(Get-SharedText $folder); $(@(Get-SharedNames $folder) -join '/')"
+    }
+    finally { Remove-Item -LiteralPath $folder -Recurse -Force -Confirm:$false }
+    $right = $got -eq "0; Its Game 75 %; Its Game"
+    if (-not $right) { $script:selfTestBad++ }
+    Write-Host ("{0}{1,-42} {2}" -f $(if ($right) { "ok  " } else { "BAD " }), "what the owner played beside a run", $got)
+
+    function Test-Part([string]$name, [string]$expected, [string]$before, [int]$code, [string]$cells, [string]$why = "checks") {
+        $v = Get-PartVerdict ([pscustomobject]@{ Verdict = $before; ExitCode = $code; Reason = $why }) $cells
+        $is = "$($v.Verdict) $($v.ExitCode)"
+        $mark = "ok  "
+        if ($cells -and $v.Verdict -eq "PARTIAL" -and "VERDICT: $($v.Verdict) ($($v.Reason))" -cmatch 'PASS') { $is += " but says PASS" }
+        if ($is -ne $expected -or $v.Reason -notmatch $why) { $mark = "BAD "; $script:selfTestBad++ }
+        Write-Host ("{0}{1,-42} {2,-10} {3}" -f $mark, $name, $is, $v.Reason)
+    }
+    Test-Part "the whole test" "PASS 0" "PASS" 0 ""
+    Test-Part "some steps that are good" "PARTIAL 5" "PASS" 0 "a-*"
+    Test-Part "some steps, one failed" "PARTIAL 1" "FAIL" 1 "a-*"
+    $some = Get-PartVerdict ([pscustomobject]@{ Verdict = "FAIL"; ExitCode = 1; Reason = "checks" }) "a-*" @("a-1 passed 3 of 5", "a-2 passed 5 of 5")
+    if ($some.Reason -notmatch '\(2 steps; a-1 passed 3 of 5\): checks$') { Write-Host "BAD  the step that passed 3 times of 5: $($some.Reason)"; $script:selfTestBad++ }
+    function Test-Steps([string]$name, [string]$scenario, [bool]$can) {
+        $text = Get-StepsFault $scenario (Join-Path $RepoRoot "WolMultiplayer\AutoTest")
+        $mark = "ok  "
+        if ([bool]$text -eq $can) { $mark = "BAD "; $script:selfTestBad++ }
+        Write-Host ("{0}{1,-42} {2}" -f $mark, $name, $text)
+    }
+    Test-Steps "a test with steps to choose from" "ground-aims" $true
+    Test-Steps "the first of two classes in one file" "spells-fire" $true
+    Test-Steps "the second one, which has none" "outfits" $false
+    Test-Steps "a test without any" "coop-move-smoke" $false
+    $sum = @(Get-StepSums "[Info   :Wol Multiplayer] [AUTOTEST-STEP] a-1 passed 3 of 5", "[Info   :Wol Multiplayer] [AUTOTEST] PASS a-1 x")
+    if ($sum.Count -ne 1 -or $sum[0] -ne "a-1 passed 3 of 5") { Write-Host "BAD  the sums of the steps: $($sum -join '|')"; $script:selfTestBad++ }
+    Test-Part "some steps, a game that hung" "PARTIAL 4" "STUCK" 4 "a-*"
+    Test-Part "some steps, the save was changed" "FAIL 1" "FAIL" 1 "a-*" "host: save-untouched x"
+
+    function Test-Fault([string]$name, [bool]$missing, [string]$settings, [string[]]$lines) {
+        $text = Get-MissingFault $lines (ConvertFrom-Json $settings)
+        $mark = "ok  "
+        if ([bool]$text -ne $missing) { $mark = "BAD "; $script:selfTestBad++ }
+        Write-Host ("{0}{1,-42} {2}" -f $mark, $name, $text)
+    }
+    $calm = "9.0 link1 toHost #0 40b deliver +25.0", "9.5 link1 toHost #1 40b deliver +29.0"
+    Test-Fault "packets were lost" $false '{"delayMs":25,"lossPct":5}' ($calm + "10.0 link1 toHost #2 40b drop loss")
+    Test-Fault "no packet was lost" $true '{"delayMs":25,"lossPct":5}' $calm
+    Test-Fault "the narrow line held packets back" $false '{"delayMs":25,"bandwidthKbps":256}' ($calm + "10.0 link1 toHost #2 900b deliver +54.0")
+    Test-Fault "the narrow line did nothing" $true '{"delayMs":25,"bandwidthKbps":256}' $calm
+    Test-Fault "a fault the game measures itself" $false '{"delayMs":50}' $calm
+
+    function Test-Gaps([string]$name, [string]$expected, [string[]]$lines) {
+        $text = Get-RecorderGaps $lines
+        $mark = "ok  "
+        if ($text -ne $expected) { $mark = "BAD "; $script:selfTestBad++ }
+        Write-Host ("{0}{1,-42} {2}" -f $mark, $name, $text)
+    }
+    $on = "[Info   :Wol Multiplayer] [Recorder] on (whole session: True, last 30 s: False)"
+    Test-Gaps "the recorder found everything" "" $on
+    Test-Gaps "enemies were not recorded" "EnemyStateSync.AssignNetId" @("[Warning:Wol Multiplayer] [Recorder] EnemyStateSync.AssignNetId not found; not recorded.", $on)
+    Test-Gaps "the disk was full" "a file could not be written" @($on, "[Error  :Wol Multiplayer] [Recorder] Could not write a recording: IOException")
+    Test-Gaps "a hook failed" "Arcana.Spawn" @("[Error  :Wol Multiplayer] [Recorder] Arcana.Spawn could not be hooked: x", $on)
+
+    function Test-Lost([string]$name, [string]$expected, [string]$line) {
+        $text = Get-LostFeatures @($on, $line)
+        $mark = "ok  "
+        if ($text -ne $expected) { $mark = "BAD "; $script:selfTestBad++ }
+        Write-Host ("{0}{1,-42} {2}" -f $mark, $name, $text)
+    }
+    Test-Lost "every feature started" "" "[Info   :Wol Multiplayer] [Feature] 41 found: InputInjector"
+    Test-Lost "a patch did not apply" "PropSync" "[Error  :Wol Multiplayer] [Patch] Deferred patch FAILED: PropSync: null"
+    function Test-SlowQuit([string]$name, [string]$expected, [string[]]$lines) {
+        $text = Get-SlowQuit $lines
+        $mark = "ok  "
+        if ($text -ne $expected) { $mark = "BAD "; $script:selfTestBad++ }
+        Write-Host ("{0}{1,-42} {2}" -f $mark, $name, $text)
+    }
+    $quits = "[Info   :Wol Multiplayer] [Quit] The game is closing. After 0 ms. Network threads: WolNet-UDP."
+    Test-SlowQuit "the game closed at once" "" @($quits, "[Info   :Wol Multiplayer] [Quit] The mod is done. After 310 ms. Network threads: none.")
+    Test-SlowQuit "the patches took long to remove" "21400 ms" @($quits, "[Info   :Wol Multiplayer] [Quit] Patches removed. After 21400 ms. Network threads: none.")
+    function Test-ModFault([string]$name, [string]$expected, [string[]]$lines) {
+        $text = Get-ModFaults (@($on) + $lines)
+        $mark = "ok  "
+        if ($text -ne $expected) { $mark = "BAD "; $script:selfTestBad++ }
+        Write-Host ("{0}{1,-42} {2}" -f $mark, $name, $text)
+    }
+    $mapFault = "[Error  :Wol Multiplayer] [Pump] Stage 'loading map (loop 0 tier 3 stage 1)' failed: System.NullReferenceException"
+    $broomFault = "[Error  :Wol Multiplayer] [Pump] Stage 'handler BroomRoam' failed (3 more since the last report): System.NullReferenceException"
+    $msgFault = "[Error  :Wol Multiplayer] [Net] Error handling msg 0x01 len=4: EndOfStreamException: x"
+    $says = "[Info   :Wol Multiplayer] [AUTOTEST] note provokes loading map"
+    Test-ModFault "nothing threw" "" @("[Info   :Wol Multiplayer] [Pump] 40 stages")
+    Test-ModFault "a stage threw" "handler BroomRoam" $broomFault
+    Test-ModFault "a message threw" "0x01 len=4" $msgFault
+    Test-ModFault "a number did not fit its message" "pace of a wave" "[Error  :Wol Multiplayer] [Wire] 'pace of a wave' does not fit: 300 goes out as 255"
+    Test-ModFault "the scenario said so before" "" @($says, $mapFault)
+    Test-ModFault "the scenario said so too late" "loading map (loop 0 tier 3 stage 1)" @($mapFault, $says)
+    Test-ModFault "another one beside an announced one" "handler BroomRoam" @($says, $mapFault, $broomFault)
+    # corrupt-fuzz: one announcement for each message type.
+    $each = "pvp mode", "handler ShotPlace", "0x01 len=" | ForEach-Object { "[Info   :Wol Multiplayer] [AUTOTEST] note provokes $_" }
+    $pvpFault = "[Error  :Wol Multiplayer] [Pump] Stage 'pvp mode' failed: System.IO.InvalidDataException: x"
+    Test-ModFault "each type announced its own" "" ($each + $pvpFault + $msgFault + "[Error  :Wol Multiplayer] [Pump] Stage 'handler ShotPlace' failed: x")
+    Test-ModFault "a stage that no type announced" "enemy sync, handler BroomRoam" ($each + $pvpFault + $broomFault + "[Error  :Wol Multiplayer] [Pump] Stage 'enemy sync' failed: x")
+    Test-ModFault "an empty announcement excuses nothing" "0x01 len=4" @("[Info   :Wol Multiplayer] [AUTOTEST] note provokes ", $msgFault)
+
+    Test-Lost "a feature lost its attribute" "InputInjector" "[Error  :Wol Multiplayer] [Feature] InputInjector has a Patch method but no [ModFeature]."
+
+    function Test-List([string]$name, [string]$expected, [string]$list, [string]$rest) {
+        try { $text = @(Expand-PerInstance "frame rate" $list 3 "0" "\d+" $rest) -join ' ' } catch { $text = "refused" }
+        $mark = "ok  "
+        if ($text -ne $expected) { $mark = "BAD "; $script:selfTestBad++ }
+        Write-Host ("{0}{1,-42} {2}" -f $mark, $name, $text)
+    }
+    Test-List "one value for all" "120 120 120" "120" ""
+    Test-List "the last value holds for the rest" "144 60 60" "144,60" ""
+    Test-List "the rest is given" "144 0 0" "144" "0"
+    Test-List "no list" "0 0 0" "" ""
+    Test-List "too many values" "refused" "1,2,3,4" ""
+    Test-List "not a value" "refused" "fast" ""
+
+    function Test-Mask([string]$name, [string]$expected, [int]$lane, [int]$threads, [long[]]$groups) {
+        try { $text = "{0:x}" -f (Get-LaneMask $groups $lane $threads) } catch { $text = "refused" }
+        $mark = "ok  "
+        if ($text -ne $expected) { $mark = "BAD "; $script:selfTestBad++ }
+        Write-Host ("{0}{1,-42} {2}" -f $mark, $name, $text)
+    }
+    $two = 0xffffL, 0xffff0000L
+    Test-Mask "lane 0 is in the first group" "ff" 0 8 $two
+    Test-Mask "lane 1 is in the second" "ff0000" 1 8 $two
+    Test-Mask "lane 2 is beside lane 0" "ff00" 2 8 $two
+    Test-Mask "lane 4 shares with lane 0" "ff" 4 8 $two
+    Test-Mask "never across both groups" "3f0000" 1 6 $two
+    Test-Mask "what is left of a group is not used" "3f" 4 6 $two
+    Test-Mask "more than a group has" "refused" 0 18 $two
+    Test-Mask "half a core" "refused" 0 3 $two
+
+    function Test-CpuUse([string]$name, [string]$expected, [datetime]$noted, [datetime]$afterWaiting) {
+        $game = [pscustomobject]@{ StartTime = $asked.AddSeconds(-100); ExitTime = $noted; Later = $afterWaiting
+            TotalProcessorTime = [TimeSpan]::FromSeconds(50); PrivilegedProcessorTime = [TimeSpan]::FromSeconds(25) }
+        $game | Add-Member ScriptMethod WaitForExit { param($ms) $this.ExitTime = $this.Later; $true }
+        $text = (Get-CpuUse $game $asked) -replace "`t", " "
+        $mark = "ok  "
+        if ($text -ne $expected) { $mark = "BAD "; $script:selfTestBad++ }
+        Write-Host ("{0}{1,-42} {2}" -f $mark, $name, $text)
+    }
+    # One clock for all of it: on a busy computer half a second between two readings changed the seconds.
+    $asked = Get-Date; $never = [datetime]::FromFileTime(0); $ended = $asked.AddSeconds(-50)
+    Test-CpuUse "a game that has ended" "50 1.00 0.50" $ended $ended
+    Test-CpuUse "its end is written down a little later" "50 1.00 0.50" $never $ended
+    Test-CpuUse "its end is never written down" "100 0.50 0.25" $never $never
+
+    function Test-That([string]$name, [bool]$ok, [string]$text = "") {
+        $mark = "ok  "
+        if (-not $ok) { $mark = "BAD "; $script:selfTestBad++ }
+        Write-Host ("{0}{1,-42} {2}" -f $mark, $name, $text)
+    }
+    # A real program that closes by itself, and what is said of it.
+    $goneLog = Join-Path ([IO.Path]::GetTempPath()) ("wol-gone-" + [Guid]::NewGuid().ToString("N") + ".log")
+    try {
+        [IO.File]::WriteAllLines($goneLog, @("first", "second", "", "third", "fourth"))
+        $short = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -ArgumentList "/c exit 3" -WindowStyle Hidden -PassThru
+        [void]$short.Handle
+        # A run asks for this only once the game has ended. On a full computer this one took longer for that than the 10 s that are waited there (2026-12-30 21:42).
+        [void]$short.WaitForExit(300000)
+        $said = Get-GoneText "client2" $short $goneLog
+        Test-That "a closed game says when, how and its last lines" ($said -match '^the game of client2 has gone \d+ s after its start, at \d\d:\d\d:\d\d, exit code 3; .*: second \| third \| fourth$') $said
+        $deep = [pscustomobject]@{ StartTime = $asked; ExitTime = $asked.AddSeconds(163); ExitCode = -1073741571 }
+        $deep | Add-Member ScriptMethod WaitForExit { param($ms) $true }
+        $said = Get-GoneText "client3" $deep "$goneLog.none"
+        $slow = [pscustomobject]@{ StartTime = $asked; ExitTime = $asked.AddSeconds(9); ExitCode = 0 }
+        $slow | Add-Member ScriptMethod WaitForExit { param($ms) $false }
+        $stays = Get-GoneText "host" $slow "$goneLog.none"
+        Test-That "one that still runs has not gone" ($stays -match '^the game of host was still running after 10 s .*it wrote no log$') $stays
+        Test-That "an endless recursion is named" ($said -match '163 s after its start.*exit code 0xC00000FD \(stack overflow.*it wrote no log$') $said
+    } finally { if (Test-Path -LiteralPath $goneLog) { Remove-Item -LiteralPath $goneLog -Force } }
+    # The games of a run start together: each is watched from the first moment on, whatever the others do.
+    $upFolder = Join-Path ([IO.Path]::GetTempPath()) ("wol-up-" + [Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $upFolder | Out-Null
+    try {
+        function Test-Up([string]$name, [string]$expected, [string[]]$logs, [bool[]]$gone, [bool[]]$windows) {
+            $script:upClock = [DateTime]::UtcNow; $script:upMuted = 0; $games = @()
+            for ($n = 0; $n -lt $logs.Count; $n++) {
+                $log = Join-Path $upFolder "$n.log"
+                if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force }
+                if ($logs[$n]) { [IO.File]::WriteAllText($log, $logs[$n]) }
+                $process = [pscustomobject]@{ Id = $n; HasExited = $gone[$n] }
+                $process | Add-Member ScriptMethod Refresh { }
+                $games += New-Launched $process "L9-i$($n + 1)" "game$n" $log
+            }
+            $said = "up"
+            try { Wait-GamesUp $games 90 { param($id) if ($windows[$id]) { [IntPtr]1 } else { [IntPtr]::Zero } } { $script:upMuted++ } { $script:upClock = $script:upClock.AddSeconds(3); $script:upClock } }
+            catch { $said = $_.Exception.Message }
+            Test-That $name ($said -eq $expected -and ($expected -ne "up" -or $script:upMuted -eq $games.Count)) $said
+        }
+        $proof = { param($n) "[Info] [AUTOTEST] sandbox mode=field path=C:/x/$SandboxFolderName/L9-i$n/ profile=cleared realFiles=5" }
+        Test-Up "all games up" "up" @((& $proof 1), (& $proof 2), (& $proof 3)) @($false, $false, $false) @($true, $true, $true)
+        Test-Up "the second is on another folder" "save-sandbox: L9-i2 wrong sandbox folder: C:/x/$SandboxFolderName/L9-i1/" @((& $proof 1), (& $proof 1)) @($false, $false) @($true, $true)
+        Test-Up "the second without proof, the first without window" "save-sandbox: L9-i2 did not log its sandbox in time." @((& $proof 1), "a log") @($false, $false) @($false, $false)
+        Test-Up "the second wrote no log at all" "save-sandbox: L9-i2 did not log its sandbox in time." @((& $proof 1), "") @($false, $false) @($true, $false)
+        Test-Up "the second has gone" "The game quit while starting (game1). Is Steam running?" @((& $proof 1), "a log") @($false, $true) @($true, $false)
+        Test-Up "the second has no window" "No game window after 90s (game1)." @((& $proof 1), (& $proof 2)) @($false, $false) @($true, $false)
+        foreach ($name in "wol-L9-stage.txt", "wol-L9-arrived-1.txt", "wol-L91-stage.txt", "wol-L8-stage.txt", "wol-L9-notes.log", "other.txt") { [IO.File]::WriteAllText((Join-Path $upFolder $name), "x") }
+        Clear-StageFiles 9 $upFolder
+        $kept = @(Get-ChildItem -LiteralPath $upFolder -File | Where-Object { $_.Name -notmatch '^\d\.log$' } | ForEach-Object { $_.Name } | Sort-Object) -join " "
+        Test-That "only this lane's files of the run before go" ($kept -eq "other.txt wol-L8-stage.txt wol-L91-stage.txt wol-L9-notes.log") $kept
+    } finally { Remove-TreeSafe $upFolder }
+    $up = "[Info   :Wol Multiplayer] [AUTOTEST] note window 1344x576", "[AUTOTEST] note window 640x360"
+    Test-That "the window has the size asked for" ((Get-WindowFault $up "1344x576") -eq "")
+    Test-That "the window has another size" ((Get-WindowFault $up "1280x720") -eq "1344x576 instead of 1280x720")
+    Test-That "enough room on the disk" ((Get-DiskFault "C:\" (5GB)) -eq "")
+    Test-That "too little room on the disk" ((Get-DiskFault "C:\" (300MB)) -eq "drive C:\ has 300 MB free, a run needs 5 GB")
+    $folder = Join-Path ([System.IO.Path]::GetTempPath()) ("wol-secrets-test-" + [Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    try {
+        function Test-Secret([string]$name, [string]$expected, [string]$text) {
+            $file = Join-Path $folder "LogOutput_host.log"
+            [System.IO.File]::WriteAllText($file, $text)   # UTF-8, as BepInEx writes it
+            $list = "start`trun", "password`tpw-lobby-1", "password`tab", "password`tp$([char]0xE4)ssword", "join-secret`tinvite-77", "session-token`t11473584667167602694"
+            $told = Find-Secrets $list @($file)
+            Test-That $name ($told -ceq $expected) $told
+        }
+        Test-Secret "no secret in the log" "" "a guest joined, slot 1, password given: yes, ab, 77"
+        Test-Secret "the password" "password in LogOutput_host.log" "x`r`nHello pw-lobby-1x"
+        Test-Secret "a password with other signs" "password in LogOutput_host.log" "p$([char]0xE4)ssword"
+        Test-Secret "the join secret" "join-secret in LogOutput_host.log" "lobby data invite-77"
+        Test-Secret "the token as a number" "session-token in LogOutput_host.log" "token=11473584667167602694"
+        Test-Secret "the token as a number below nothing" "session-token in LogOutput_host.log" "token=-6973159406541948922"
+        Test-Secret "the token by its bytes" "session-token in LogOutput_host.log" "06-B8-E4-12-77-5C-3A-9F"
+        Test-Secret "the token in base 16" "session-token in LogOutput_host.log" "0x9f3a5c7712e4b806"
+        Test-Secret "across two blocks" "password in LogOutput_host.log" (("x" * (4MB - 5)) + "pw-lobby-1")
+        Test-Secret "two of them" "join-secret in LogOutput_host.log, password in LogOutput_host.log" "invite-77 pw-lobby-1"
+    }
+    finally { Remove-TreeSafe $folder }
+
+    $line = "[Info   :Wol Multiplayer] [Pvp] round over: slot 1 wins, score 12"
+    Test-That "a line in every frame" ((Get-LogGrowthFault (@($line) * 60000) 900) -eq "15.3 MB an hour, at most 5; 60000 times: $($line -replace '\d+', '#')") (Get-LogGrowthFault (@($line) * 60000) 900)
+    Test-That "a usual log" ((Get-LogGrowthFault (@($line) * 6000) 900) -eq "")
+    Test-That "what only a test writes" ((Get-LogGrowthFault (@("[Info] [AUTOTEST] note $line") * 60000) 900) -eq "")
+    Test-That "too short to tell" ((Get-LogGrowthFault (@($line) * 60000) 500) -eq "")
+    Test-That "the size was not logged" ((Get-WindowFault @("[AUTOTEST] load") "1280x720") -eq "size not logged")
+    $shapes = @((Get-LanePlan "C:\x" 0 3 "" "0" "" "21:9,4:3").Instances | ForEach-Object { $_.Window }) -join ' '
+    Test-That "each game its shape" ($shapes -eq "1344x576 1024x768 1024x768") $shapes
+    $shapes = @((Get-LanePlan "C:\x" 0 2 "").Instances | ForEach-Object { $_.Window }) -join ' '
+    Test-That "16:9 if nothing is said" ($shapes -eq "1280x720 1280x720") $shapes
+
+    # A lane that builds holds up whoever needs the same folder, and nobody else. The other one is a thread of its own, as a lock lets its own thread in again.
+    $busy = Join-Path ([System.IO.Path]::GetTempPath()) ("wol-build-" + [Guid]::NewGuid().ToString("N"))
+    function Test-BuildLock([string]$dir) {
+        $other = [powershell]::Create()
+        try {
+            [void]$other.AddScript('param($common, $dir) . $common; try { $m = Enter-BuildLock $dir 0; Exit-NamedMutex $m; "free" } catch { "$_" }').AddArgument((Join-Path $PSScriptRoot "lane-common.ps1")).AddArgument($dir)
+            return "$($other.Invoke() | Select-Object -Last 1)"
+        }
+        finally { $other.Dispose() }
+    }
+    $holds = Enter-BuildLock $busy 0
+    try {
+        $said = Test-BuildLock $busy
+        Test-That "who needs the folder that is being built waits" ($said -like "Timed out*") $said
+        $said = Test-BuildLock ($busy.ToUpperInvariant() + "\")
+        Test-That "the same folder written in another way" ($said -like "Timed out*") $said
+        $said = Test-BuildLock "$busy-2"
+        Test-That "a lane with another folder starts meanwhile" ($said -eq "free") $said
+    }
+    finally { Exit-NamedMutex $holds }
+    $said = Test-BuildLock $busy
+    Test-That "the folder is free after the build" ($said -eq "free") $said
+    $turn = 'Enter-NamedMutex "wol-mp-build"'
+    Test-That "builds go one at a time, and copying waits for none in another folder" (${function:Invoke-ModBuild}.ToString().Contains($turn) -and -not ${function:Copy-ModToLane}.ToString().Contains($turn))
+
+    # Runs that come, go and are killed. $key: "" = without the registry, else a key below HKEY_CURRENT_USER.
+    function Test-Settings([string]$key) {
+        $where = "in memory"
+        if ($key) { $where = "in the registry" }
+        else {
+            $key = "memory"
+            $script:fakeSettings = @()
+            function Read-GameSettings([string]$key) { $script:fakeSettings }
+            function Write-GameSettings([string]$key, [object[]]$values) { $script:fakeSettings = $values }
+        }
+        $script:fakeGames = @()
+        function Get-LaneGames([string]$laneDir) { $script:fakeGames }
+        function New-Value([string]$name, [string]$kind, $data) { [pscustomobject]@{ Name = $name; Kind = $kind; Data = $data } }
+        $own = @((New-Value "Height" "DWord" 1080), (New-Value "Id" "Binary" ([byte[]](1, 2, 0))), (New-Value "Text" "String" "a %PATH% b"), (New-Value "Width" "DWord" 1440))
+        $test = @((New-Value "Height" "DWord" 360), (New-Value "New" "DWord" 1), (New-Value "Width" "DWord" 640))
+        function Test-Now([string]$name, [object[]]$expected) {
+            $now = Get-SettingsText @(Read-GameSettings $key)
+            Test-That "$name, $where" ($now -ceq (Get-SettingsText $expected)) $(($now -replace "`n", ' '))
+        }
+        $folder = Join-Path ([System.IO.Path]::GetTempPath()) ("wol-settings-test-" + [Guid]::NewGuid().ToString("N"))
+        $copy = "$folder\game-settings.xml"
+        try {
+            Write-GameSettings $key $own
+            $a = Enter-GameSettings "C:\x" $key $folder $false
+            Write-GameSettings $key $test
+            $b = Enter-GameSettings "C:\x" $key $folder $false
+            Test-That "the first to end leaves them, $where" ((Exit-GameSettings $a) -eq "in-use")
+            Test-Now "the second still has the test's" $test
+            Test-That "the last one puts them back, $where" ((Exit-GameSettings $b) -eq "done")
+            Test-Now "as they were" $own
+            Test-That "no copy is left, $where" (-not (Test-Path -LiteralPath $copy))
+
+            $a = Enter-GameSettings "C:\x" $key $folder $false
+            Write-GameSettings $key $test
+            $a.File.Dispose()   # what Windows does when the run is killed
+            $script:fakeGames = @("a game")
+            Test-That "not while its games are open, $where" ((Restore-GameSettings "C:\x" $key $folder) -eq "games")
+            $b = Enter-GameSettings "C:\x" $key $folder $false
+            $script:fakeGames = @()
+            Test-That "the next run after a kill does it, $where" ((Exit-GameSettings $b) -eq "done")
+            Test-Now "as they were before the kill" $own
+
+            $a = Enter-GameSettings "C:\x" $key $folder $false
+            Write-GameSettings $key $test
+            $a.File.Dispose()
+            Test-That "the watcher after a kill does it, $where" ((Restore-GameSettings "C:\x" $key $folder) -eq "done")
+            Test-Now "as they were before that kill" $own
+            Test-That "nothing is left to do, $where" ((Restore-GameSettings "C:\x" $key $folder) -eq "none")
+
+            Write-GameSettings $key @()
+            $a = Enter-GameSettings "C:\x" $key $folder $false
+            Write-GameSettings $key $test
+            [void](Exit-GameSettings $a)
+            Test-Now "a game that was never started here" @()
+        }
+        finally { Remove-TreeSafe $folder }
+    }
+    Test-Settings ""
+    if ($SelfTestRegistry) {
+        $ownKey = "Software\wol-autotest-selftest-" + [Guid]::NewGuid().ToString("N")
+        try { Test-Settings $ownKey }
+        finally { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($ownKey, $false) }
+    }
+
+    $good = @("mod-is-gone", "file-shape", "save-read", "hub", "loadout", "relic", "platinum", "saved-again", "no-error" | ForEach-Object { "[AUTOTEST] PASS without-mod.$_ x" })
+    $end = "[AUTOTEST-RESULT] scenario=without-mod passed=9 failed=0"
+    Test-That "without the mod: all is well" ((Get-WithoutModFault ($good + $end)) -eq "")
+    Test-That "without the mod: a check that failed" ((Get-WithoutModFault ($good + "[AUTOTEST] FAIL without-mod.hub no" + $end)) -eq "without-mod.hub no")
+    Test-That "without the mod: a step that was left out" ((Get-WithoutModFault (@($good | Where-Object { $_ -notmatch 'platinum' }) + $end)) -eq "platinum was not looked at")
+    Test-That "without the mod: a game that closed" ((Get-WithoutModFault $good) -eq "no result")
+    Test-That "without the mod: a game that said nothing" ((Get-WithoutModFault @()) -eq "no result")
+    $gapFile = Join-Path ([IO.Path]::GetTempPath()) "wol-launch-gap-$PID.txt"
+    try {
+        foreach ($case in @(@("8", 8), @("2.5", 2.5), @("0", 0), @("31", 0), @("eight", 0), @("", 0))) {
+            [IO.File]::WriteAllText($gapFile, $case[0])
+            Test-That "launch gap, '$($case[0])' in the file" ((Read-LaunchGap $gapFile) -eq $case[1])
+        }
+    }
+    finally { Remove-Item -LiteralPath $gapFile -Force -ErrorAction SilentlyContinue }
+    Test-That "launch gap, no file" ((Read-LaunchGap $gapFile) -eq 0)
+
+    # What a stopped test left behind.
+    $cfgFile = Join-Path ([IO.Path]::GetTempPath()) ("wol-self-test-" + [Guid]::NewGuid().ToString("N") + ".cfg")
+    try {
+        $wide = [string][char]0x307E + "W W"
+        $file = @("## Settings", "[AutoTest]", "# Default value: ", "Scenario = layout-2", "", "[Network]", "# Default value: true", "UseUDP = false",
+            "# Default value: 127.0.0.1", "HostIP = 10.0.0.9", "# Default value: ", "Password = secret", "[Diagnostics]", "# Default value: false", "SyncRecord = true", "# Default value: false",
+            "FeelRecorder = true", "[Players]", "# Default value: true", "OffscreenArrows = true", "# Default value: ", "Name = $wide", "[Session]", "Odd = 5", "# Default value: 60", "RejoinGraceSeconds = 6")
+        [IO.File]::WriteAllLines($cfgFile, [string[]]$file, [Text.Encoding]::UTF8)
+        $said = Reset-PlayerSettings $cfgFile
+        $now = @([IO.File]::ReadAllLines($cfgFile, [Text.Encoding]::UTF8))
+        Test-That "settings, the player's are back" (@("HostIP = 127.0.0.1", "Password = ", "FeelRecorder = false", "OffscreenArrows = true", "Name = ", "RejoinGraceSeconds = 60" |
+            Where-Object { $now -cnotcontains $_ }).Count -eq 0)
+        Test-That "settings, the run's own and one without a default stay" (@("Scenario = layout-2", "UseUDP = false", "SyncRecord = true", "Odd = 5" | Where-Object { $now -cnotcontains $_ }).Count -eq 0)
+        Test-That "settings, no other line changed" ($now.Count -eq $file.Count)
+        Test-That "settings, it says what it found, but no password" ($said -ceq "HostIP = 10.0.0.9; Password; FeelRecorder = true; Name = $wide; RejoinGraceSeconds = 6")
+        Test-That "settings, nothing is left the second time" (-not (Reset-PlayerSettings $cfgFile))
+        # The end of every run.
+        [IO.File]::WriteAllLines($cfgFile, [string[]]$file, [Text.Encoding]::UTF8)
+        Reset-InstanceConfig $cfgFile
+        $now = @([IO.File]::ReadAllLines($cfgFile, [Text.Encoding]::UTF8))
+        Test-That "settings, back at the end of a run" ($now -ccontains "Name = " -and $now -ccontains "UseUDP = true" -and $now -ccontains "Scenario = ")
+        # And at its beginning, before the run writes its own: the one before may have been killed.
+        $code = [IO.File]::ReadAllText($PSCommandPath)
+        $put = $code.IndexOf('$left = Reset-PlayerSettings $inst.Cfg'); $arm = $code.IndexOf('foreach ($key in $keys.Keys) { Set-CfgKey $inst.Cfg')
+        Test-That "settings, back at the beginning of a run" ($put -gt 0 -and $arm -gt $put)
+    }
+    finally { Remove-Item -LiteralPath $cfgFile -Force -ErrorAction SilentlyContinue }
+
+    # Real runs with a known outcome.
+    $known = @{
+        "2026-12-27_02-21-45" = "FAIL"; "2026-12-27_02-22-16" = "FAIL"; "2026-12-27_02-22-47" = "FAIL"
+        "2026-12-27_02-23-28" = "FAIL"; "2026-12-27_02-25-47" = "FAIL"; "2026-12-27_02-20-26" = "PASS"
+    }
+    $runs = $SelfTestRuns
+    if (-not $runs) { $runs = $RunsRoot }
+    $seen = 0
+    foreach ($dir in @(Get-ChildItem -Path "$runs\2026-12-27_*" -Directory -ErrorAction SilentlyContinue)) {
+        $set = @(foreach ($f in @(Get-ChildItem -LiteralPath $dir.FullName -Filter "transcript_*.txt")) {
+            New-Fake ($f.BaseName -replace '^transcript_', '') @(Get-Content -LiteralPath $f.FullName)
+        })
+        if ($set.Count -eq 0) { continue }
+        if ($known.ContainsKey($dir.Name)) { $seen++ }
+        Test-Verdict $dir.Name $known[$dir.Name] $set
+    }
+    if ($seen -lt $known.Count) { Write-Host "NOTE: only $seen of $($known.Count) known saved runs found in $runs." }
+    Write-Host ("SELF-TEST: " + $(if ($script:selfTestBad -eq 0) { "PASS" } else { "FAIL ($($script:selfTestBad) wrong)" }))
+    return
+}
+
+if ($SelfTest) {
+    Invoke-SelfTest
+    exit $(if ($script:selfTestBad -eq 0) { 0 } else { 1 })
+}
+if ($Times -gt 1 -and -not $Cells.Trim()) { throw "-Times goes only with -Cells: a whole test is repeated with run-suite.ps1 -Repeat" }
+if ($Cells.Trim()) {
+    # Before a lane is taken and a build made.
+    $cannot = Get-StepsFault $Scenario (Join-Path $RepoRoot "WolMultiplayer\AutoTest")
+    if ($cannot) { throw $cannot }
+}
+
+# --- Network faults ---------------------------------------------------------
+
+# Returns the profile file to use, or "" for none. -LatencyMs writes one into the run folder.
+function Resolve-ChaosProfile([string]$runDir) {
+    if ($Chaos) {
+        foreach ($c in @($Chaos, (Join-Path $RepoRoot "tools\NetChaos\profiles\$Chaos"), (Join-Path $RepoRoot "tools\NetChaos\profiles\$Chaos.json"))) {
+            if (Test-Path -LiteralPath $c -PathType Leaf) { return (Resolve-Path -LiteralPath $c).ProviderPath }
+        }
+        throw "Fault profile not found: $Chaos"
+    }
+    if ($LatencyMs -le 0) { return "" }
+    $file = Join-Path $runDir "latency.json"
+    Set-Content -LiteralPath $file -Encoding ASCII -Value ('{{"seed":1,"base":{{"delayMs":{0},"jitterMs":0,"lossPct":0,"dupPct":0,"reorderPct":0,"bandwidthKbps":0}},"rules":[]}}' -f [int]($LatencyMs / 2))
+    return $file
+}
+
+function Start-Proxy($plan, [string]$profileFile, [string]$runDir) {
+    $tool = Join-Path $BuildDir "netchaos\NetChaos.dll"
+    if (Test-Path -LiteralPath $tool) {
+        $log = Join-Path $runDir "chaos_L$($plan.Lane).log"
+        $exe = "dotnet"
+        $arguments = "`"$tool`" --listen $($plan.ProxyPort) --target $($plan.HostPort) --control $($plan.ControlPort) --profile `"$profileFile`" --log `"$log`""
+    }
+    else { throw "The fault proxy (tools\NetChaos) is not built." }
+    $proxy = Start-Process $exe -ArgumentList $arguments -WindowStyle Hidden -PassThru
+    Start-Sleep -Seconds 2
+    if ($proxy.HasExited) { throw "The fault proxy stopped at once." }
+    return $proxy
+}
+
+function Assert-PortsFree([int[]]$ports) {
+    $net = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties()
+    $used = @($net.GetActiveUdpListeners() + $net.GetActiveTcpListeners() | ForEach-Object { $_.Port })
+    foreach ($port in $ports) { if ($used -contains $port) { throw "Port $port is in use by another program." } }
+}
+
+# --- Run --------------------------------------------------------------------
+
+function Save-Window($inst, [string]$name) {
+    if (-not $inst.Process -or $inst.Process.HasExited) { return $false }
+    # When and how long: a picture makes the game's window wait. The recorder's hitchMs can be laid beside it.
+    $began = [DateTime]::UtcNow
+    try {
+        & (Join-Path $PSScriptRoot "capture-window.ps1") -ProcessId $inst.Process.Id -OutPath (Join-Path $runDir "$name.png") -NoFocus | Out-Null
         return $true
-    } catch {
-        Write-Host "[harness] capture failed for $($roleTags[$idx]): $($_.Exception.Message)"
-        return $false
+    }
+    catch { Write-Step "screenshot failed for $($inst.Role): $($_.Exception.Message)"; return $false }
+    finally {
+        $line = "{0}`t{1:0}`t{2}`t{3}" -f $began.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"), ([DateTime]::UtcNow - $began).TotalMilliseconds, $inst.Role, $name
+        try { Add-Content -LiteralPath (Join-Path $runDir "captures.tsv") -Value $line -Encoding ascii } catch { Write-Step "captures.tsv: $($_.Exception.Message)" }
     }
 }
 
-$script:launched = $false
-try {
-    if (Get-Process -Name WizardOfLegend -ErrorAction SilentlyContinue) {
-        throw "Wizard of Legend is already running. Close it first, then run the harness again."
+# Puts the log of every game into the run folder. Before the comparison, which reads there when a guest's line was cut,
+# and once more at the end, when the games are closed for certain.
+function Save-Logs {
+    New-Item -ItemType Directory -Path "$runDir\rawlogs" -Force | Out-Null
+    foreach ($inst in $plan.Instances) {
+        if (Test-Path -LiteralPath $inst.Log) { Copy-Item -LiteralPath $inst.Log -Destination "$runDir\rawlogs\LogOutput_$($inst.Role).log" -Force -ErrorAction Continue }
     }
+}
 
-    # 0. Build (Debug: deploys to both plugin folders + carries AutoTest).
-    if (-not $SkipBuild) {
-        Write-Step "Building Debug..."
-        dotnet build (Join-Path $repoRoot "WolMultiplayer\WolMultiplayer.csproj") -c Debug 2>&1 |
-            Select-Object -Last 4 | Write-Host
-        if ($LASTEXITCODE -ne 0) { throw "Build failed." }
+# Stops exactly the games this run started.
+function Stop-Games {
+    foreach ($game in $started) {
+        try { if (-not $game.HasExited) { $game.Kill(); [void]$game.WaitForExit(10000) } }
+        catch { Write-Step "could not stop process $($game.Id): $($_.Exception.Message)" }
     }
+}
 
-    # 1. Configure all instances for the scenario (host = instance 0).
-    Set-CfgKey $p1Cfg "AutoTest" "Scenario" $Scenario
-    Set-CfgKey $p1Cfg "AutoTest" "Role" "host"
-    Set-CfgKey $p1Cfg "AutoTest" "ListenPort" $hostPort
-    Set-CfgKey $p1Cfg "AutoTest" "ExpectedClients" ($Instances - 1)
-    $cfgs = @($p1Cfg); $logs = @($p1Log)
-    for ($i = 2; $i -le $Instances; $i++) {
-        $dir = $instanceDirs[$i - 1]
-        $cfg = "$dir\BepInEx\config\dev.wol.multiplayer.cfg"
-        Set-CfgKey $cfg "AutoTest" "Scenario" $Scenario
-        Set-CfgKey $cfg "AutoTest" "Role" "client"
-        $dialPort = $hostPort
-        if ($LatencyMs -gt 0) { $dialPort = $relayPort }
-        Set-CfgKey $cfg "AutoTest" "ConnectPort" $dialPort
-        $cfgs += $cfg; $logs += "$dir\BepInEx\LogOutput.log"
-    }
-    Write-Step ("Configs set: scenario='{0}', roles: host + {1} client(s)." -f $Scenario, ($Instances - 1))
-
-    # Optional transport pin: tcp-regression must exercise the TCP transport,
-    # so -UseTcp writes Network/UseUDP=false into EVERY instance config.
-    if ($UseTcp) {
-        foreach ($cfg in $cfgs) { Set-CfgKey $cfg "Network" "UseUDP" "false" }
-        $script:pinnedTcp = $true
-        Write-Step "Network/UseUDP=false pinned on all instance configs (-UseTcp)."
-    }
-
-    # 2. Clean slate: rotate logs, start the delay relay.
-    foreach ($log in $logs) {
-        if (Test-Path $log) { Move-Item $log "$log.last" -Force }
-    }
-
-    if ($LatencyMs -gt 0) {
-        $relayArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'udp-delay.ps1')`" " +
-            "-ListenPort $relayPort -TargetPort $hostPort -OneWayMs $([int]($LatencyMs / 2))"
-        $script:relay = Start-Process powershell.exe -ArgumentList $relayArgs -WindowStyle Hidden -PassThru
-        Write-Step "Delay relay: 127.0.0.1:$relayPort -> $hostPort, +$LatencyMs ms round trip (pid $($script:relay.Id))."
-    }
-
-    # 3. Launch P1 directly (needs Steam running). SteamAppId stops the game from relaunching
-    #    itself through Steam, whose launch popup takes keyboard focus.
-    if (-not (Get-Process -Name steam -ErrorAction SilentlyContinue)) { throw "Steam is not running." }
-    Write-Step "Launching P1..."
-    $script:launched = $true
-    $env:SteamAppId = "$SteamAppId"
-    & (Join-Path $PSScriptRoot "start-in-background.ps1") -Exe "$($instanceDirs[0])\WizardOfLegend.exe" | Out-Null
-    $deadline = (Get-Date).AddSeconds(90)
-    $p1 = $null
-    do {
-        Start-Sleep -Seconds 2
-        $p1 = Get-Process -Name WizardOfLegend -ErrorAction SilentlyContinue
-    } while (-not $p1 -and (Get-Date) -lt $deadline)
-    if (-not $p1) { throw "P1 (WizardOfLegend) did not appear within 90s - did Steam launch the game?" }
-    Write-Step "P1 running."
-
-    # 4. Close the P1 mutex once, then launch every client folder directly.
-    & (Join-Path $PSScriptRoot "launch-second-instance.ps1") -P2Exe "$($instanceDirs[1])\WizardOfLegend.exe" -HandleExe $HandleExe -Background | Write-Host
-    for ($i = 3; $i -le $Instances; $i++) {
-        Write-Step "Launching P$i..."
-        & (Join-Path $PSScriptRoot "start-in-background.ps1") -Exe "$($instanceDirs[$i - 1])\WizardOfLegend.exe" | Out-Null
-    }
-
-    # 5. Watch ALL logs for results + scenario-marked capture moments.
-    Write-Step "Monitoring logs across $($Instances) instances (timeout ${TimeoutSec}s), run dir:"
-    Write-Step "  $runDir"
-    $deadline = (Get-Date).AddSeconds($TimeoutSec)
-    $done = @{}
-    $seenCaptures = New-Object int[] $logs.Count
-    $capturedAny = New-Object bool[] $logs.Count
-    $script:captureFailed = $false
-    # Fail-fast stuck signature (TESTING-LOOP REFINEMENT 2026-08-26): an
-    # identical non-coverage [AUTOTEST] line repeating 12+ times is a wedged
-    # action loop (observed: per-tick LoadLevel re-calls spammed ~300 lines,
-    # run 2026-08-25_23-23-27, while the deadline burned). Abort early as
-    # STUCK - collection below still preserves rawlogs + captures.
-    # Coverage-probe tags are excluded: they legitimately repeat per frame.
-    $StuckRepeatFloor = 12
-    $script:stuckDetected = $false
-    $script:stuckDetail = ""
-    while ((Get-Date) -lt $deadline -and -not $script:stuckDetected) {
-        Start-Sleep -Seconds 3
-        for ($i = 0; $i -lt $logs.Count; $i++) {
-            $lines = @(Get-AutotestLines $logs[$i])
-            $done[$i] = @($lines | Where-Object { $_ -match 'AUTOTEST-RESULT' }).Count -gt 0
-
-            if (-not $done[$i]) {
-                $sigLines = @($lines | Where-Object { $_ -notmatch 'AUTOTEST-COVERAGE' })
-                $sigTail = $null; $sigRun = 0
-                foreach ($ln in $sigLines) {
-                    if ($ln -ceq $sigTail) { $sigRun++ }
-                    else { $sigTail = $ln; $sigRun = 1 }
-                }
-                if ($sigRun -ge $StuckRepeatFloor) {
-                    $script:stuckDetected = $true
-                    $preview = $sigTail
-                    if ($preview.Length -gt 140) { $preview = $preview.Substring(0, 140) }
-                    $script:stuckDetail = ("instance " + $roleTags[$i] + ": identical line x" + $sigRun + " -> " + $preview)
-                    Write-Step ("STUCK signature in " + $roleTags[$i] + ": identical line x" + $sigRun + " - early abort")
-                    Write-Step ("   last: " + $preview)
-                    break
-                }
-            }
-
-            # In-scenario capture hooks ([AUTOTEST-CAPTURE] label=x): snapshot
-            # THIS instance now so evidence lands at the exact key moment.
-            $capLines = @($lines | Where-Object { $_ -match 'AUTOTEST-CAPTURE' })
-            if ($capLines.Count -gt $seenCaptures[$i]) {
-                for ($c = $seenCaptures[$i]; $c -lt $capLines.Count; $c++) {
-                    if ($capLines[$c] -match 'label=([A-Za-z0-9_\-]+)') {
-                        $label = $Matches[1]
-                        $ok = Capture-InstanceWindow $i ("capture_" + $label + "_" + $roleTags[$i] + ".png")
-                        if ($ok) { $capturedAny[$i] = $true }
-                    }
-                }
-                $seenCaptures[$i] = $capLines.Count
-            }
-        }
-        $allDone = $true
-        for ($i = 0; $i -lt $logs.Count; $i++) { if (-not $done[$i]) { $allDone = $false } }
-        if ($allDone) { break }
-    }
-
-    # 6. Collect everything we saw + final window captures (may be post-mortem).
-    $allLines = @()
-    foreach ($log in $logs) { $allLines += @(Get-AutotestLines $log) }
-    $fails = @($allLines | Where-Object { $_ -match '\[AUTOTEST\] FAIL' })
-
-    # Final captures: best-effort. A scenario that quits itself may already be
-    # gone - that only degrades the verdict if NO labeled capture succeeded
-    # for that instance earlier in the run.
-    for ($i = 0; $i -lt $logs.Count; $i++) {
-        $ok = Capture-InstanceWindow $i ("window_" + $roleTags[$i] + ".png")
-        if (-not $ok -and -not $capturedAny[$i]) { $script:captureFailed = $true }
-    }
-
-    # 7. Shut down every instance, then preserve each instance's full BepInEx
-    #    log inside the run dir (rawlogs/) - the game rotates these on next
-    #    launch, so without this copy the per-run [Net]-letter evidence is lost
-    #    and post-run audits cannot grep IOoE/RCC/liveness classes.
-    Stop-Instances
-    $rawDir = Join-Path $runDir "rawlogs"
-    New-Item -ItemType Directory -Path $rawDir -Force | Out-Null
-    for ($i = 0; $i -lt $logs.Count; $i++) {
-        if (Test-Path $logs[$i]) {
-            Copy-Item $logs[$i] (Join-Path $rawDir ("LogOutput_" + $roleTags[$i] + ".log")) -Force
-        }
-    }
-
-    # 8. Coverage aggregation (ROADMAP section 8): per-instance tag files +
-    #    required-tags floor enforcement across the whole run. Tags declared as
-    #    justified residue by the scenario are excluded before the floor check.
-    $reqTags = New-Object System.Collections.Generic.HashSet[string]
-    $residueTags = New-Object System.Collections.Generic.HashSet[string]
-    $firedTags = New-Object System.Collections.Generic.HashSet[string]
-    for ($i = 0; $i -lt $logs.Count; $i++) {
-        if (-not (Test-Path $logs[$i])) { continue }
-        $content = @(Get-Content $logs[$i])
-        $perInstance = New-Object System.Collections.Generic.HashSet[string]
-        foreach ($line in $content) {
-            if ($line -match '\[AUTOTEST\]\s+required-tags\s+(.+)$') {
-                foreach ($t in ($Matches[1] -split ',')) { [void]$reqTags.Add($t.Trim()) }
-            }
-            if ($line -match '\[AUTOTEST\]\s+residue-tags\s+(.+)$') {
-                foreach ($t in ($Matches[1] -split ',')) { [void]$residueTags.Add($t.Trim()) }
-            }
-            if ($line -match '\[AUTOTEST-COVERAGE\]\s+role=\S+\s+tag=([\w.\-]+)') {
-                [void]$firedTags.Add($Matches[1])
-                [void]$perInstance.Add($Matches[1])
-            }
-        }
-        if ($perInstance.Count -gt 0) {
-            $tags = @($perInstance); [Array]::Sort($tags)
-            Set-Content -Path (Join-Path $runDir ("coverage_" + $roleTags[$i] + ".txt")) `
-                -Value $tags -Encoding ASCII
-        }
-    }
-    $missing = @()
-    foreach ($t in $reqTags) {
-        if (-not $firedTags.Contains($t) -and -not $residueTags.Contains($t)) { $missing += $t }
-    }
-    $residueMissed = @()
-    foreach ($t in $reqTags) {
-        if (-not $firedTags.Contains($t) -and $residueTags.Contains($t)) { $residueMissed += $t }
-    }
-    Write-Step ("Coverage: {0} required tag(s), {1} fired, {2} missing, {3} justified-residue not fired." -f $reqTags.Count, $firedTags.Count, $missing.Count, $residueMissed.Count)
-    if ($residueMissed.Count -gt 0) {
-        Set-Content -Path (Join-Path $runDir "coverage_residue_justification.txt") `
-            -Value $residueMissed -Encoding ASCII
-    }
-
-    # 9. Verdict.
-    Write-Host ""
-    Write-Host "=== AUTOTEST LINES ==="
-    foreach ($line in $allLines) { Write-Host $line }
-    Write-Host ""
-
-    # Persist the run transcript (all [AUTOTEST*] lines, per instance) so every
-    # run's evidence lives in autotest-runs/<stamp>/ alongside its PNGs.
-    for ($i = 0; $i -lt $logs.Count; $i++) {
-        $instanceLines = @(Get-AutotestLines $logs[$i])
-        Set-Content -Path (Join-Path $runDir ("transcript_" + $roleTags[$i] + ".txt")) `
-            -Value $instanceLines -Encoding ASCII
-    }
-
-    $reported = 0
-    for ($i = 0; $i -lt $logs.Count; $i++) { if ($done[$i]) { $reported++ } }
-    if ($reported -eq $logs.Count -and $fails.Count -eq 0) {
-        if ($missing.Count -gt 0) {
-            Write-Host ("VERDICT: FAIL (coverage floor unmet - required tags did not fire: " + ($missing -join ', ') + ")")
-            exit 1
-        }
-        if ($script:captureFailed) {
-            # Checks + coverage are the ORACLE; window PNGs are supplementary
-            # evidence. Scenarios whose instances quit themselves right after
-            # Finish() legitimately miss the final snapshot - that must not
-            # poison an otherwise fully-green run.
-            Write-Host "VERDICT: PASS (checks passed; coverage met; window capture degraded - instances quit before final snapshot)"
-            exit 0
-        }
-        Write-Host "VERDICT: PASS (all $Instances instances reported, no failed checks, coverage floor met)"
+function Write-Verdict([string]$verdict, [string]$reason) {
+    $line = "VERDICT: $verdict ($($reason -replace '\s+', ' '))"   # one line: run-suite.ps1 parses it
+    if ($runDir -and (Test-Path -LiteralPath $runDir)) {
+        Set-Content -LiteralPath (Join-Path $runDir "verdict.txt") -Value $line -Encoding UTF8
         Write-Host "Evidence: $runDir"
-        exit 0
     }
-    elseif ($script:stuckDetected) {
-        Write-Host ("VERDICT: STUCK (fail-fast abort - wedged action loop, " + $script:stuckDetail + ")")
-        exit 4
+    Write-Host $line
+}
+
+$plan = $null; $gate = $null; $laneLock = $null; $launchLock = $null; $proxy = $null
+$runDir = ""; $configured = $false; $exitCode = 3; $saveBefore = $null; $saveCopy = ""
+$started = New-Object System.Collections.ArrayList
+$verdict = ""; $reason = ""; $hung = ""; $settings = $null; $desktop = $null
+
+try {
+    $LaneRoot = Resolve-LaneRoot $LaneRoot
+    $plan = Get-LanePlan $LaneRoot $Lane $Instances $SaveProfiles $TargetFps $Languages $Window
+    $faults = [bool]$Chaos -or $LatencyMs -gt 0
+    if ($Seed -lt 0) { $Seed = $(if ($Scenario -match '^(moments(-\d|-rooms|-versus)?|soak-(coop-3p(-night)?|versus-4p)|playthrough-earth)$') { Get-Random -Minimum 1 -Maximum 100000 } else { 1 }) }
+    if ($Chaos -and $LatencyMs -gt 0) { throw "Use -Chaos or -LatencyMs, not both." }
+    if ($faults -and $UseTcp) { throw "Network faults only work with the UDP transport." }
+    if ($MomentList) { $MomentList = (Resolve-Path -LiteralPath $MomentList).ProviderPath.Replace('\', '/') }   # the config file reads \ as the start of a sign
+    $dialPort = $(if ($faults) { $plan.ProxyPort } else { $plan.HostPort })
+
+    [long]$mask = 0
+    if ($LaneThreads) { $mask = Get-LaneMask (Get-ProcessorGroups) $Lane $LaneThreads }
+
+    if ($DryRun) {
+        if ($Chaos) { [void](Resolve-ChaosProfile "") }
+        Write-Host "Lane L$Lane  scenario=$Scenario  transport=$(if ($UseTcp) { 'TCP' } else { 'UDP' })  timeout=${TimeoutSec}s  exclusive=$Exclusive  fps=$TargetFps  seed=$Seed$(if ($MomentList) { "  list=$MomentList" })"
+        Write-Host "  ports: host $($plan.HostPort), proxy $($plan.ProxyPort), control $($plan.ControlPort); clients dial $dialPort"
+        if ($faults) { Write-Host "  faults: $(if ($Chaos) { $Chaos } else { "+$LatencyMs ms round trip" })" }
+        if ($LaneThreads) { Write-Host ("  processors: {0:x}" -f $mask) }
+        Write-Host "  run folder: $RunsRoot\<time>_L${Lane}_$Scenario"
+        foreach ($inst in $plan.Instances) {
+            $state = $(if (Test-Path -LiteralPath $inst.Exe) { "ready" } else { "not set up" })
+            Write-Host ("  {0,-8} tag={1} profile={2,-8} fps={3} language={4} window={5} ({6}) dir={7} ({8})" -f $inst.Role, $inst.Tag, $inst.Profile, $inst.Fps, $inst.Language, $inst.Window, $inst.Shape, $inst.Dir, $state)
+        }
+        $exitCode = 0
+        return
     }
-    elseif ($reported -lt $logs.Count) {
-        Write-Host ("VERDICT: INCOMPLETE (" + $reported + "/" + $logs.Count + " instance(s) reported before timeout)")
-        exit 2
+
+    Assert-LaneReady $plan
+    Assert-DiskSpace @($RunsRoot, $LaneRoot, $RealSaveRoot)
+    if (-not (Get-Process -Name steam -ErrorAction SilentlyContinue)) { throw "Steam is not running." }
+    $laneLock = Lock-Lane $plan
+    if (Test-Path -LiteralPath $plan.StopFile) { Remove-Item -LiteralPath $plan.StopFile -Force }
+
+    $runDir = Join-Path $RunsRoot ("{0}_L{1}_{2}" -f (Get-Date -Format "yyyy-MM-dd_HH-mm-ss"), $Lane, ($Scenario + $(if ($Cells.Trim()) { $StepsMark })))
+    New-Item -ItemType Directory -Path $runDir -Force | Out-Null
+    $profileFile = Resolve-ChaosProfile $runDir
+
+    if (-not $SkipBuild) { Invoke-ModBuild }
+    if (-not $SkipDeploy) { Copy-ModToLane $plan }
+
+    $configured = $true
+    foreach ($inst in $plan.Instances) {
+        $isHost = $inst.Role -eq "host"
+        $keys = [ordered]@{
+            Scenario = $Scenario
+            Role = $(if ($isHost) { "host" } else { "client" })
+            ExpectedClients = $Instances - 1
+            ListenPort = $(if ($isHost) { $plan.HostPort } else { 0 })
+            ConnectPort = $(if ($isHost) { 0 } else { $dialPort })
+            InstanceTag = $inst.Tag
+            SaveProfile = $inst.Profile
+            TargetFps = $inst.Fps
+            Cells = $Cells
+            Times = $Times
+            Language = $inst.Language
+            FaultControlPort = $(if ($faults) { $plan.ControlPort } else { 0 })
+            Seed = $Seed
+            MomentList = $MomentList
+        }
+        # At the beginning too: the run before may have been stopped before it could.
+        $left = Reset-PlayerSettings $inst.Cfg
+        if ($left) { Write-Step "$($inst.Tag): settings left by an earlier run put back: $left" }
+        foreach ($key in $keys.Keys) { Set-CfgKey $inst.Cfg "AutoTest" $key $keys[$key] }
+        Set-CfgKey $inst.Cfg "Network" "UseUDP" $(if ($UseTcp) { "false" } else { "true" })
+        Set-CfgKey $inst.Cfg "Diagnostics" "SyncRecord" "true"
+        if (Test-Path -LiteralPath $inst.Log) { Remove-Item -LiteralPath $inst.Log -Force }
+        Remove-TreeSafe (Join-Path $inst.Dir "BepInEx\wol-recordings")
+        $secrets = Join-Path $inst.Dir $SecretsFile
+        if (Test-Path -LiteralPath $secrets) { Remove-Item -LiteralPath $secrets -Force }
     }
+
+    $gate = Enter-LaneGate $LaneRoot ([bool]$Exclusive)
+    $saveBefore = Get-RealSaveHashes
+    $saveCopy = Copy-RealSave $saveBefore (Join-Path $runDir "real-save-copy")
+    Assert-PortsFree @($plan.HostPort, $plan.ProxyPort, $plan.ControlPort)
+    if ($faults) { $proxy = Start-Proxy $plan $profileFile $runDir }
+
+    $settings = Enter-GameSettings $LaneRoot
+
+    # Before the first game starts, all of them are looked through: a scenario is set, the tag is right, the mod is a test build.
+    # launch-instance.ps1 looks at each once more right before its start.
+    foreach ($inst in $plan.Instances) { Assert-Sandboxed $inst.Dir $inst.Tag }
+    Clear-StageFiles $Lane
+
+    # The launch lock is recursive: holding it here starts this lane's games together, while no other lane launches.
+    $launchLock = Enter-NamedMutex "wol-mp-launch" 900
+    . (Join-Path $PSScriptRoot "test-desktop.ps1")
+    $desktop = [WolDesktop]::Open()   # held until every game is on it: Windows removes a desktop that nobody has open
+    if (-not $PSBoundParameters.ContainsKey('LaunchGapSec')) { $LaunchGapSec = Read-LaunchGap (Join-Path $LaneRoot "launch-gap.txt") }
+    if ($LaunchGapSec -gt 0) { Write-Step "Games start $LaunchGapSec s apart" }
+    $launched = @()
+    foreach ($inst in $plan.Instances) {
+        if ($launched.Count -gt 0 -and $LaunchGapSec -gt 0) { Start-Sleep -Milliseconds ([int]($LaunchGapSec * 1000)) }
+        Write-Step "Launching $($inst.Tag) ($($inst.Role))..."
+        $inst.Process = & (Join-Path $PSScriptRoot "launch-instance.ps1") -Exe $inst.Exe -InstanceTag $inst.Tag -Started $started `
+            -Window $inst.Window -Mask $mask -Priority $Priority -StartOnly
+        [void]$inst.Process.Handle   # without it nobody can say afterwards what it took
+        $launched += New-Launched $inst.Process $inst.Tag $inst.Exe $inst.Log
+    }
+    Wait-GamesUp $launched
+    [WolDesktop]::Close($desktop); $desktop = $null
+    Exit-NamedMutex $launchLock
+    $launchLock = $null
+
+    $threads = @{}
+    Write-Step "Watching $Instances instances (timeout ${TimeoutSec}s), run folder:"
+    Write-Step "  $runDir"
+    $watchedFrom = [DateTime]::UtcNow
+    $shared = @{}; $sharedNames = @(Get-SharedNames (Get-LocalProp "LaneRoot" "C:\WoL-Lanes")); $sharedNext = $watchedFrom
+    $deadline = $watchedFrom.AddSeconds($TimeoutSec)
+    $captures = @{}; $gone = @{}; $ended = @{}
+    $stuck = ""; $unsafe = $false; $hostFailed = ""
+    while ([DateTime]::UtcNow -lt $deadline) {
+        Start-Sleep -Seconds 3
+        if (Test-Path -LiteralPath $plan.StopFile) { throw "Stopped on request." }
+        if ([DateTime]::UtcNow -ge $sharedNext) { Add-SharedLook $shared $sharedNames; $sharedNext = [DateTime]::UtcNow.AddSeconds(30) }
+        $waiting = 0
+        foreach ($inst in $plan.Instances) {
+            $exited = $inst.Process.HasExited   # read before the log, so a last line is not missed
+            if (-not $exited) { $inst.Process.Refresh(); $threads[$inst.Role] = $inst.Process.Threads.Count }
+            $lines = @(Get-AutotestLines $inst.Log)
+
+            if (@($lines -match '\[AUTOTEST\] FAIL save-(sandbox|untouched)\b').Count -gt 0) { $unsafe = $true; break }
+
+            # A scenario marks key moments with [AUTOTEST-CAPTURE] label=x.
+            $marks = @($lines | Where-Object { $_ -match '\[AUTOTEST-CAPTURE\]' })
+            for ($c = [int]$captures[$inst.Role]; $c -lt $marks.Count; $c++) {
+                if ($marks[$c] -match 'label=([A-Za-z0-9_\-]+)') { [void](Save-Window $inst "capture_$($Matches[1])_$($inst.Role)") }
+            }
+            $captures[$inst.Role] = $marks.Count
+
+            # The others end by themselves (RunOver.cs). One that does not is not waited for.
+            if (-not $ended[$inst.Role] -and (Get-EarlyEnd $lines)) {
+                $ended[$inst.Role] = $true
+                Write-Step "$($inst.Role) ended with an error: $(Get-EarlyEnd $lines)"
+                if ($deadline -gt [DateTime]::UtcNow.AddSeconds(60)) { $deadline = [DateTime]::UtcNow.AddSeconds(60) }
+            }
+
+            # A guest that waits for a host that has failed holds the lane until the time of the run is up (pause-alone 2026-12-30_12-47-44, ended by hand after 4.5 minutes).
+            if ($inst.Role -eq "host" -and -not $hostFailed) {
+                $hostFailed = Get-HostFailed $lines
+                if ($hostFailed) {
+                    Write-Step "the host has failed: $hostFailed. The others have $HostFailedSec s."
+                    if ($deadline -gt [DateTime]::UtcNow.AddSeconds($HostFailedSec)) { $deadline = [DateTime]::UtcNow.AddSeconds($HostFailedSec) }
+                }
+            }
+
+            if (Test-HasResult $lines) { continue }
+            if ($exited) {
+                if (-not $gone[$inst.Role]) {
+                    Write-Step "$($inst.Role) closed without a result."
+                    $gone[$inst.Role] = $true
+                    # The run has failed. The others get a moment to write down that somebody is missing, not the rest of their time.
+                    if ($deadline -gt [DateTime]::UtcNow.AddSeconds(10)) { $deadline = [DateTime]::UtcNow.AddSeconds(10) }
+                }
+                continue
+            }
+            $waiting++
+            $repeat = Get-StuckLine $lines
+            if ($repeat) { $stuck = "$($inst.Role): $repeat"; break }
+        }
+        if ($unsafe -or $stuck -or $waiting -eq 0) { break }
+    }
+
+    # Steps are added to a scenario, and its line in the suite stays as it was: said before the time is too short.
+    $watched = [int]([DateTime]::UtcNow - $watchedFrom).TotalSeconds
+    $tight = $(if ($waiting -eq 0 -and $watched -gt 0.85 * $TimeoutSec) { "took $watched of its $TimeoutSec s, give it more (scripts\suites)" } else { "" })
+
+    # Before the harness ends any game itself: which had closed by itself without a result.
+    foreach ($inst in $plan.Instances) {
+        if ($inst.Process.HasExited -and -not (Test-HasResult @(Get-AutotestLines $inst.Log))) { $gone[$inst.Role] = Get-GoneText $inst.Role $inst.Process $inst.Log }
+    }
+
+    # A game that quit by itself after reporting has no window left; that is fine.
+    # No picture of a game that is closing: asking a closing window for one may be what made a game hang once.
+    foreach ($inst in $plan.Instances) {
+        if (-not ((Get-AutotestLines $inst.Log) -match 'quitting game|AUTOTEST-RESULT')) { [void](Save-Window $inst "window_$($inst.Role)") }
+    }
+    # After its result each game checks the save once more, then quits by itself.
+    if (-not $unsafe -and -not $stuck) {
+        $quitBy = [DateTime]::UtcNow.AddSeconds(12)
+        while ([DateTime]::UtcNow -lt $quitBy -and @($started | Where-Object { -not $_.HasExited }).Count -gt 0) { Start-Sleep -Milliseconds 500 }
+        # A game that said it quits but is still there after half a minute hangs: players would see it freeze.
+        $quitBy = $quitBy.AddSeconds(18)
+        do {
+            $hung = @($plan.Instances | Where-Object { $_.Process -and -not $_.Process.HasExited -and
+                (Get-AutotestLines $_.Log) -match 'quitting game' } | ForEach-Object { $_.Role }) -join ", "
+            if ($hung) { Start-Sleep -Milliseconds 500 }
+        } while ($hung -and [DateTime]::UtcNow -lt $quitBy)
+    }
+    Stop-Games
+    Add-SharedLook $shared $sharedNames
+    $beside = @(Get-SharedLines $shared)
+    if ($beside.Count -gt 0) { Set-Content -LiteralPath (Join-Path $runDir "beside.txt") -Value $beside -Encoding ascii }
+    # What each game took of the processor, from its start to its end.
+    $cpu = @("role`tseconds`tprocessors`tkernel`tthreads`tlaneThreads=$LaneThreads priority=$Priority")
+    $cpu += @(foreach ($inst in $plan.Instances) {
+        if ($inst.Process -and $inst.Process.HasExited) { "$($inst.Role)`t$(Get-CpuUse $inst.Process)`t$($threads[$inst.Role])" }
+    })
+    Set-Content -LiteralPath (Join-Path $runDir "cpu.tsv") -Value $cpu -Encoding ascii
+    if ($CompareLast) { (Get-Process -Id $PID).PriorityClass = "BelowNormal" }   # what it starts from here on gets the same
+
+    $results = @(foreach ($inst in $plan.Instances) {
+        $recordings = Join-Path $inst.Dir "BepInEx\wol-recordings"
+        if (Test-Path -LiteralPath $recordings) { Copy-Item -LiteralPath $recordings -Destination "$runDir\recordings_$($inst.Role)" -Recurse -Force }
+        $lines = @(Get-AutotestLines $inst.Log)
+        Set-Content -LiteralPath "$runDir\transcript_$($inst.Role).txt" -Value $lines -Encoding UTF8
+        [pscustomobject]@{ Role = $inst.Role; Lines = $lines; Gone = "$($gone[$inst.Role])" }
+    })
+    $v = Get-RunVerdict $results $stuck $true
+    if ($faults) {
+        $asked = (Get-Content -LiteralPath $profileFile -Raw | ConvertFrom-Json).base
+        $missing = Get-MissingFault @(Get-Content -LiteralPath (Join-Path $runDir "chaos_L$Lane.log") -TotalCount 200000) $asked
+        if ($missing) {
+            $v.Reason = "the network fault was not there: $missing; $($v.Reason)"
+            if ($v.Verdict -eq "PASS") { $v.Verdict = "FAIL"; $v.ExitCode = 1 }
+        }
+    }
+    $logs = @(foreach ($inst in $plan.Instances) { if (Test-Path -LiteralPath $inst.Log) { Get-Content -LiteralPath $inst.Log } })
+    if ($hung) {
+        $v.Reason = "did not close after quitting: $hung; $($v.Reason)"
+        if ($v.Verdict -eq "PASS") { $v.Verdict = "FAIL"; $v.ExitCode = 1 }
+    }
+    # What a run shows depends on the shape of its window, so that must not be left to chance.
+    $odd = @(for ($n = 0; $n -lt $results.Count; $n++) {
+        $text = Get-WindowFault $results[$n].Lines $plan.Instances[$n].Window
+        if ($text) { "$text ($($results[$n].Role))" }
+    }) -join ', '
+    if ($odd) {
+        $v.Reason = "the window did not start as it should: $odd; $($v.Reason)"
+        if ($v.Verdict -eq "PASS") { $v.Verdict = "FAIL"; $v.ExitCode = 1 }
+    }
+    $slow = @(foreach ($inst in $plan.Instances) {
+        if (Test-Path -LiteralPath $inst.Log) {
+            $text = Get-SlowQuit @(Get-Content -LiteralPath $inst.Log)
+            if ($text) { "$text ($($inst.Role))" }
+        }
+    }) -join ', '
+    if ($slow) {
+        $v.Reason = "slow to close: $slow; $($v.Reason)"
+        if ($v.Verdict -eq "PASS") { $v.Verdict = "FAIL"; $v.ExitCode = 1 }
+    }
+    $lost = Get-LostFeatures $logs
+    if ($lost) {
+        $v.Reason = "part of the mod did not start: $lost; $($v.Reason)"
+        if ($v.Verdict -eq "PASS") { $v.Verdict = "FAIL"; $v.ExitCode = 1 }
+    }
+    $threw = @(foreach ($inst in $plan.Instances) {
+        if (Test-Path -LiteralPath $inst.Log) {
+            $text = Get-ModFaults @(Get-Content -LiteralPath $inst.Log)
+            if ($text) { "$text ($($inst.Role))" }
+        }
+    }) -join '; '
+    if ($threw) {
+        $v.Reason = "an error in the mod: $threw; $($v.Reason)"
+        if ($v.Verdict -eq "PASS") { $v.Verdict = "FAIL"; $v.ExitCode = 1 }
+    }
+    $secrets = @(); $silent = @(); $files = @()
+    foreach ($inst in $plan.Instances) {
+        $file = Join-Path $inst.Dir $SecretsFile
+        if (Test-Path -LiteralPath $file) { $secrets += @(Get-Content -LiteralPath $file -Encoding UTF8) } else { $silent += $inst.Role }
+        if (Test-Path -LiteralPath $inst.Log) { $files += $inst.Log }
+        $files += @(Get-ChildItem -LiteralPath "$runDir\recordings_$($inst.Role)" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+    }
+    $told = Find-Secrets $secrets $files
+    if ($silent.Count) { $told = "not looked for, no list from $($silent -join ', ')$(if ($told) { "; $told" })" }
+    if ($told) {
+        $v.Reason = "secrets in the log or a recording: $told; $($v.Reason)"
+        if ($v.Verdict -eq "PASS") { $v.Verdict = "FAIL"; $v.ExitCode = 1 }
+    }
+    $grew = @(foreach ($inst in $plan.Instances) {
+        if (Test-Path -LiteralPath $inst.Log) {
+            $text = Get-LogGrowthFault @(Get-Content -LiteralPath $inst.Log) $watched
+            if ($text) { "$text ($($inst.Role))" }
+        }
+    }) -join '; '
+    if ($grew) {
+        $v.Reason = "the log grows too fast: $grew; $($v.Reason)"
+        if ($v.Verdict -eq "PASS") { $v.Verdict = "FAIL"; $v.ExitCode = 1 }
+    }
+    if (-not $NoCompare) {
+        $gaps = Get-RecorderGaps $logs
+        if ($gaps) {
+            $v.Reason = "the recorder did not record everything: $gaps; $($v.Reason)"
+            if ($v.Verdict -eq "PASS") { $v.Verdict = "FAIL"; $v.ExitCode = 1 }
+        }
+    }
+    foreach ($r in $results) {
+        if ($v.Fired[$r.Role].Count -gt 0) { Set-Content -LiteralPath "$runDir\coverage_$($r.Role).txt" -Value $v.Fired[$r.Role] -Encoding ASCII }
+        Write-Host "=== $($r.Role) ==="
+        $r.Lines | Where-Object { $_ -notmatch '\[AUTOTEST-COVERAGE\]' } | Write-Host
+    }
+    if ($NoCompare) { $compare = @("COMPARE: NONE $($NoCompare -replace '-', ' ')") }
     else {
-        $reason = "" + $fails.Count + " failed check(s)"
-        if ($missing.Count -gt 0) { $reason += "; coverage tags missing: " + ($missing -join ', ') }
-        Write-Host ("VERDICT: FAIL (" + $reason + ")")
-        exit 1
+        Save-Logs
+        try { $compare = @(& (Join-Path $PSScriptRoot "compare-run.ps1") -Path $runDir -Whole) }
+        catch { $compare = @("COMPARE: BAD $($_.Exception.Message)") }
     }
+    $compare | Write-Host
+    if ($compare[-1] -match '^COMPARE: (\w+) ?(.*)$') { $v = Add-CompareResult $v $Matches[1] $Matches[2] }
+    if ($v.ResidueNotFired.Count -gt 0) {
+        Set-Content -LiteralPath "$runDir\coverage_residue_justification.txt" -Value $v.ResidueNotFired -Encoding ASCII
+    }
+    if ($ThenWithoutMod -and $v.Verdict -eq "PASS") {   # else there is a fault to look at first
+        Write-Step "The same saves without the mod..."
+        $wrong = Invoke-WithoutMod $plan $runDir $started $mask
+        if ($wrong) {
+            $v.Reason = "without the mod: $wrong; $($v.Reason)"
+            if ($v.Verdict -eq "PASS") { $v.Verdict = "FAIL"; $v.ExitCode = 1 }
+        }
+    }
+    $sums = @()
+    if ($Cells.Trim()) {
+        $sums = @($results | Where-Object { $_.Role -eq "host" } | ForEach-Object { Get-StepSums $_.Lines })
+        Set-Content -LiteralPath "$runDir\steps.txt" -Value $(if ($sums.Count) { $sums } else { "no step was played to its end" }) -Encoding ASCII
+    }
+    $v = Get-PartVerdict $v $Cells $sums
+    $verdict = $v.Verdict; $reason = $v.Reason; $exitCode = $v.ExitCode
+    if ($tight) { $reason += "; $tight" }
 }
 catch {
-    if ($script:launched) { Stop-Instances }
-    Write-Host ("VERDICT: ERROR - " + $_.Exception.Message)
-    exit 3
+    $verdict = "ERROR"; $reason = $_.Exception.Message; $exitCode = 3
+    if ($reason -like "save-sandbox*") { $verdict = "FAIL"; $exitCode = 1 }
 }
 finally {
-    if ($script:relay -and -not $script:relay.HasExited) {
-        Stop-Process -Id $script:relay.Id -Force -ErrorAction SilentlyContinue
+    Stop-Games
+    if ($desktop) { [WolDesktop]::Close($desktop) }
+    try { if ((Exit-GameSettings $settings) -eq "games") { Write-Step "games of another run are open; the game's own window size is put back when they close" } }
+    catch { Write-Step "the game's settings in the registry: $($_.Exception.Message)" }
+    # The games' own save check is missing when one is killed or hangs, so look from outside too.
+    if ($null -ne $saveBefore) {
+        try { $changed = @(Compare-SaveHashes $saveBefore (Get-RealSaveHashes)) -join ', ' }
+        catch { $changed = "could not be read: $($_.Exception.Message)" }
+        if ($changed) { $verdict = "FAIL"; $reason = "real-save-changed: $changed; $reason"; $exitCode = 1 }
     }
-    # Leave every install ready for normal play: no scenario armed, default transport.
-    foreach ($dir in $instanceDirs) {
-        $cfg = Join-Path $dir "BepInEx\config\dev.wol.multiplayer.cfg"
-        try {
-            Set-CfgKey $cfg "AutoTest" "Scenario" ""
-            Set-CfgKey $cfg "AutoTest" "ConnectPort" "0"
-            Set-CfgKey $cfg "AutoTest" "ListenPort" "0"
-            if ($script:pinnedTcp) { Set-CfgKey $cfg "Network" "UseUDP" "true" }
+    if ($saveCopy -and $reason -match 'real-save-changed|save-sandbox|save-untouched') {
+        $reason += "; copy of the real save from before this run: $saveCopy"
+    }
+    if ($verdict) { Write-Verdict $verdict $reason }
+    if ($proxy -and -not $proxy.HasExited) { try { $proxy.Kill() } catch { } }
+    if ($configured) {
+        Save-Logs
+        foreach ($inst in $plan.Instances) {
+            $secrets = Join-Path $inst.Dir $SecretsFile
+            if (Test-Path -LiteralPath $secrets) { Remove-Item -LiteralPath $secrets -Force -ErrorAction Continue }
+            try { Reset-InstanceConfig $inst.Cfg }
+            catch { Write-Step "config reset failed for $($inst.Cfg): $($_.Exception.Message)" }
         }
-        catch { Write-Host "[harness] config restore failed for ${cfg}: $($_.Exception.Message)" }
     }
-    try { $runLock.ReleaseMutex() } catch { }
-    $runLock.Dispose()
+    if ($launchLock) { Exit-NamedMutex $launchLock }
+    if ($gate) { $gate.Dispose() }
+    if ($laneLock) { $laneLock.SetLength(0); $laneLock.Dispose() }
 }
+exit $exitCode

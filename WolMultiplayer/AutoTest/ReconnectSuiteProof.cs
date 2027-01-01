@@ -1,5 +1,6 @@
 #if DEBUG
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer.AutoTest
@@ -178,14 +179,15 @@ namespace WolMultiplayer.AutoTest
                 bool bothWizards = HostDuoReady();
                 if (bothWizards)
                 {
+                    if (ScenarioGates.PollHub(_host, now, FinishRun) != Gate.Open) return;
                     _hostSeenSlot = FirstHeldSlot();
-                    _host.Pass("established", $"duo hub live in {Application.loadedLevelName} (peer slot {_hostSeenSlot})");
+                    _host.Pass("established", $"duo hub live in {SceneManager.GetActiveScene().name} (peer slot {_hostSeenSlot})");
                     Enter(Phase.Arm, now);
                 }
                 else if (st == F4HostBootstrapper.Status.Failed ||
                          now - _phaseStart > SetupTimeoutSec + ConnectTimeoutSec)
                 {
-                    _host.Fail("established", $"bootstrap incomplete: scene={Application.loadedLevelName} status={st}");
+                    _host.Fail("established", $"bootstrap incomplete: scene={SceneManager.GetActiveScene().name} status={st}");
                     FinishRun();
                 }
                 return;
@@ -196,7 +198,8 @@ namespace WolMultiplayer.AutoTest
             // gameplay scenarios use), then a quiet arm settle.
             if (ClientOwnWizardReady())
             {
-                _host.Pass("established", $"own wizard live in {Application.loadedLevelName} (slot {NetManager.OwnSlot})");
+                if (ScenarioGates.PollHub(_host, now, FinishRun) != Gate.Open) return;
+                _host.Pass("established", $"own wizard live in {SceneManager.GetActiveScene().name} (slot {NetManager.OwnSlot})");
                 Enter(Phase.Arm, now);
                 return;
             }
@@ -259,12 +262,12 @@ namespace WolMultiplayer.AutoTest
 
             // CLIENT (TCP-meaningful): production unexpected-drop signature.
             bool noticed = F4Notices.ContainsSub(ConnectionLostNeedle);
-            bool landedTitle = Application.loadedLevelName == "TitleScreen";
+            bool landedTitle = SceneManager.GetActiveScene().name == "TitleScreen";
             if (noticed && landedTitle)
             {
                 CoverageProbe.Hit("F4.rec.drop-landed-title");
                 EmitCaptureMarker("dropped-title");
-                _host.Pass("drop-landed-title", $"{F4Notices.Describe()}; back on {Application.loadedLevelName}");
+                _host.Pass("drop-landed-title", $"{F4Notices.Describe()}; back on {SceneManager.GetActiveScene().name}");
                 Enter(Phase.Redial, now);
                 return;
             }
@@ -374,7 +377,7 @@ namespace WolMultiplayer.AutoTest
                 CoverageProbe.Hit("F4.rec.stream-data-flowing");
                 EmitCaptureMarker("rejoined-wizard");
                 _host.Pass("reconnected-full-participant",
-                    $"scene={Application.loadedLevelName}, wizard[{own}] live, stream flowing (pos={PlayerStateSync.LastStreamPos[own]})");
+                    $"scene={SceneManager.GetActiveScene().name}, wizard[{own}] live, stream flowing (pos={PlayerStateSync.LastStreamPos[own]})");
                 Enter(Phase.FinalSoak, now);
                 return;
             }
@@ -390,7 +393,7 @@ namespace WolMultiplayer.AutoTest
                 // failing hop from logs alone.
                 _host.Fail("reconnected-full-participant",
                     "reconnect incomplete after " + WizardStreamWindowSec.ToString("F0") + "s -> "
-                    + "scene=" + Application.loadedLevelName + (sceneOk ? "(ok)" : "(STILL-MENU: no relayed load for rejoined peer)")
+                    + "scene=" + SceneManager.GetActiveScene().name + (sceneOk ? "(ok)" : "(STILL-MENU: no relayed load for rejoined peer)")
                     + ", wizard[" + own + "]=" + (wizardOk ? "ok" : "MISSING")
                     + ", stream[" + own + "]=" + (streamOk ? "flowing" : "NO-FRAMES")
                     + ", scripts=" + (scripts == null ? "null" : scripts.Length.ToString())
@@ -435,7 +438,7 @@ namespace WolMultiplayer.AutoTest
 
         private static bool InGameScene()
         {
-            string s = Application.loadedLevelName;
+            string s = SceneManager.GetActiveScene().name;
             return s != "TitleScreen" && s != "InitialLoad" && !LoadingScreen.loading;
         }
 
@@ -470,7 +473,7 @@ namespace WolMultiplayer.AutoTest
         private static string DescribeClientSetup()
         {
             var scripts = GameController.playerScripts;
-            return "client wizard missing after timeout: scene=" + Application.loadedLevelName
+            return "client wizard missing after timeout: scene=" + SceneManager.GetActiveScene().name
                    + ", scripts=" + (scripts == null ? "null" : scripts.Length.ToString())
                    + ", slot=" + NetManager.OwnSlot;
         }

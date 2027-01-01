@@ -1,0 +1,80 @@
+# States of enemies and helpers that sound, or let out sparks, a shot or a line, as they are entered or in their Update, outside the classes that are told once they ran for a frame
+# (EnemyStateSync.ToldOnceItRan, which Unheard.cs reads from the mod's code; an archer's, which need an arrow for that, are here if they show something as they are entered):
+# how do guests learn of one that is over before the next message, 50 ms later? Read by tools/PatchCheck (Unheard.cs), which fails for one that is not here.
+# state<TAB>kind<TAB>why
+#   kept    in EnemyStateSync.ShowsAtOnce, which PatchCheck looks up
+#   told    by another rule or word
+#   later   nothing of it can be there after 50 ms
+#   no      nothing is missing without it
+AirBoss/AirBossIdleState	no	a rest makes no sound of its own, and in 59 recorded runs of 2026-12-29 no guest missed one that fell into such a short rest
+AirBoss/AirBossIntroState	no	it lasts for seconds, and the room begins and ends it
+AirBoss/AirBossOutroState	no	it lasts for seconds, and the room begins and ends it
+Archer/ArcherAttackSkillState	told	EnemyStateSync.ShowedMore, once its arrow is there, which the first Update makes; before that it has its bow raised and its line for no picture, and its sound comes at a quarter of the draw
+Archer/NeutralArcherAttackState	told	EnemyStateSync.ShowedMore, once its arrow is there, which the first Update makes; before that it has its bow raised and its line for no picture, and its sound comes at a quarter of the draw
+Archer/NeutralArcherDoubleState	told	EnemyStateSync.ShowedMore, once its arrow is there, which the first Update makes; before that it has its bow raised and its line for no picture, and its sound comes at a quarter of the draw
+BasicMinion/FollowParentState	no	the sound of its steps goes by a clock of its own, and the next state in which it walks sounds the same
+BasicMinion/MinionAttackState	no	each of the six minions has an attack of its own
+BasicMinion/MoveToEnemyState	no	the sound of its steps goes by a clock of its own, and the next state in which it walks sounds the same
+Blob/BlobAttackState	told	extends Enemy.AttackState: once its swing has sounded
+ChaosMinion/ChaosMinionAttackState	kept	ChaosBlobChargeEffect and the glow of its laser as it enters
+ChaosMinion/ChaosMinionIdleState	told	its lasers while it idles are news of their own (MinionLasers.cs)
+ChargeFamiliar/AttackState	kept	only once it has wound up (FamiliarCharge.Began); before that nothing is to be heard
+Contestant/AttackState	no	nothing of the game creates a Contestant (not-synced.tsv)
+Contestant/DashState	no	nothing of the game creates a Contestant (not-synced.tsv)
+Contestant/FireballState	no	nothing of the game creates a Contestant (not-synced.tsv)
+Contestant/SwordThrowState	no	nothing of the game creates a Contestant (not-synced.tsv)
+Contestant/TornadoState	no	nothing of the game creates a Contestant (not-synced.tsv)
+EarthArcher/EarthArcherPoisonArrowState	told	EnemyStateSync.ShowedMore, once its arrow is there, which the first Update makes; before that it has its bow raised and its line for no picture, and its sound comes at a quarter of the draw
+EarthBoss/EarthBossIdleState	no	a rest makes no sound of its own, and in 59 recorded runs of 2026-12-29 no guest missed one that fell into such a short rest
+EarthBoss/EarthBossIntroState	no	it lasts for seconds, and the room begins and ends it
+EarthBoss/EarthBossOutroState	no	it lasts for seconds, and the room begins and ends it
+EarthMinion/EarthMinionAttackState	told	with its leap (AttackBeats.Counts); it enters in silence, and its stones come late in that leap
+EarthZoneEnemy/EarthZoneAttackState	kept	BlobCharge as it enters
+Enemy/AttackState	told	EnemyStateSync.ShowedMore, once its swing has sounded (SwingSounded, SoundedSeq)
+Enemy/AttackStateRotational	told	extends Enemy.AttackState: once its swing has sounded
+EnemyTurret/TurretAttackState	later	it warns with a picture only, and shoots when the clock of that is over
+FinalBoss/FinalBossIdleState	no	a rest makes no sound of its own, and in 59 recorded runs of 2026-12-29 no guest missed one that fell into such a short rest
+FinalBoss/FinalBossIntroState	no	it lasts for seconds, and the room begins and ends it
+FinalBoss/FinalBossOutroState	no	it lasts for seconds, and the room begins and ends it
+FireBoss/FireBossIdleState	no	a rest makes no sound of its own, and in 59 recorded runs of 2026-12-29 no guest missed one that fell into such a short rest
+FireBoss/FireBossIntroState	no	it lasts for seconds, and the room begins and ends it
+FireBoss/FireBossOutroState	no	it lasts for seconds, and the room begins and ends it
+FireMinion/FireMinionAttackState	told	with its shot (AttackBeats.Counts), which its first Update makes; it enters in silence
+FlameArcher/FlameArcherFireArrowState	told	EnemyStateSync.ShowedMore, once its arrow is there, which the first Update makes; before that it has its bow raised and its line for no picture, and its sound comes at a quarter of the draw
+FlameZoneEnemy/FlameZoneAttackState	kept	a burst of fire and VacuumExplosionForm as it enters
+FrostArcher/FrostArcherAttackState	told	EnemyStateSync.ShowedMore, once its arrow is there, which the first Update makes; before that it has its bow raised and its line for no picture, and its sound comes at a quarter of the draw
+FrostZoneEnemy/FrostZoneAttackState	told	with its first ice (AttackBeats.Counts); as it enters it changes its picture only
+FrostZoneEnemy/FrostZoneRepositionState	no	it chimes again and again by a clock as it floats: ambience, no warning
+IceBoss/IceBossIntroState	no	it lasts for seconds, and the room begins and ends it
+IceBoss/IceBossOutroState	no	it lasts for seconds, and the room begins and ends it
+Lancer/LancerAttackStateRotational	told	extends Enemy.AttackState: once its swing has sounded; its picture does that in its first frame
+LightningBoss/LightningBossIdleState	no	a rest makes no sound of its own, and in 59 recorded runs of 2026-12-29 no guest missed one that fell into such a short rest
+LightningBoss/LightningBossIntroState	no	it lasts for seconds, and the room begins and ends it
+LightningBoss/LightningBossOutroState	no	it lasts for seconds, and the room begins and ends it
+LightningMinion/LightningMinionAttackState	told	with its strike (AttackBeats.Counts), before which it walks up to its target in silence and marks its strike with a LightningWarning for 0.35 s
+MimicEnemy/MimicAttackState	told	extends Enemy.AttackState: its swing sounds as it enters, the bite has a word of its own (MimicBite.cs)
+MiniBoss/MiniBossReadyState	kept	its armor goes, with sparks, as it gets ready
+MovingStatue/MovingStatueAttackState	kept	MovingStatueRoar as it enters
+OrbChargeFamiliar/OrbChargeAttackState	kept	LaserOrbWindup and its line as it enters
+OrbChargeFamiliar/OrbQueueAttackState	told	extends OrbChargeAttackState; its summoner's call has a goal of its own (PutGoal)
+OrbMetalFamiliar/BurstAttackState	kept	its sound as it enters
+OrbMetalFamiliar/SpinAttackState	kept	StandardSpin as it enters
+OrbShootFamiliar/OrbShootAttackState	kept	LaserOrbWindup as it enters
+PoisonPlant/PoisonPlantAttackState	later	it shoots in the middle of its picture
+ProjectileFamiliar/AttackState	no	no code of the game uses the class (not-synced.tsv)
+Rogue/RogueAttackState	told	extends Enemy.AttackState: once its swing has sounded
+SuperBlob/SuperBlobAttackState	told	extends Enemy.AttackState: once its swing has sounded; its dust comes as it lands
+SuperKnight/SuperKnightAttackState	told	extends Enemy.AttackState: once its swing has sounded; the rest comes at three quarters of its picture
+SuperLancer/SuperLancerAttackState	told	extends Enemy.AttackState: once its swing has sounded
+SuperMage/SuperMageRepositionState	later	its armor comes or goes only as its clock is over (ExitTransition)
+SuperRogue/SuperRogueAttackState	told	extends Enemy.AttackState: once its swing has sounded
+ThunderArcher/ThunderArcherShockArrowState	told	EnemyStateSync.ShowedMore, once its arrow is there, which the first Update makes; before that it has its bow raised and its line for no picture, and its sound comes at a quarter of the draw
+ThunderZoneEnemy/ThunderZoneAttackState	kept	DrillShort and stones as it enters
+TrainingDummy/IdleState	later	a dummy goes back to its place when its clock is over; no short state
+Turret/AttackState	later	it shoots when the clock of its warning is over (attackWarningStopwatchID)
+Turret/SpawnState	no	a turret appears for its whole clock; how it came about is told with its spawn
+WaterMinion/WaterMinionAttackState	told	with its shot (AttackBeats.Counts), before which it winds up in silence
+WindArcher/WindArcherChargedArrowState	told	EnemyStateSync.ShowedMore, once its arrow is there, which the first Update makes; before that it has its bow raised and its line for no picture, and its sound comes at a quarter of the draw
+WindMinion/WindMinionAttackState	kept	WindCircle as it enters
+WindZoneEnemy/WindZoneAttackState	kept	its wind, BlobCharge and TornadoStart as it enters
+WindZoneEnemy/WindZoneRepositionState	no	the wind around it is one sound that goes on as it floats: ambience, no warning

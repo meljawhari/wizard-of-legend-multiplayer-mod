@@ -1,0 +1,35 @@
+# The host's word says that one of an arcana's things has met somebody (the table in ArcanaMeets.cs). A cast can make several of a kind: how is the right one found? Where they come one after the
+# other, the word about the next can be here before that one, and must not go to the one before (IsNumbered). WordNumbersTests.cs fails for one of the table that is not here.
+# kind<TAB>how<TAB>why
+# how:  number    a shot, or a rock: one with another number is passed over
+#       own       it has a number that says which is the nearest (NumberOf)
+#       together  all of a cast are made in one frame, so none is yet to come
+#       one       a cast makes one
+#       rule      a rule of its own
+ReboundRock	number	three kicks throw one each, a tenth of a second apart
+Boulder	number	a shot
+WindBall	number	a shot
+VacuumFlame	number	a shot
+Twister	number	a shot; those of a mage have a number too (AttackDice)
+ChargedArrow	number	a shot; one of a pool is told by its place (PoolUses)
+CurrentBurst	number	a shot; nine at once can also trade places (TradesPlaces)
+ChaosBall	number	a shot; the small ones around it meet nobody
+Bolas	number	a shot
+Lunge	number	a shot, of the wizard or of a clone
+Falcon	number	a shot; the five of the signature come one after the other
+Claymore	number	a shot
+StormSword	number	a shot, and it has a number of its own (NumberOf)
+WaterBall	number	a shot, and it has a number of its own (NumberOf)
+Rogue	number	the rogues of a cast come one after the other, each with its number (MeetingBook.HasOwnNumber)
+ChaosPillar	own	called one after the other by balls, waves and lancers
+ChaosBeam	own	the orbs of a cast shoot one each
+ChaosCircle	own	a ward calls one after the other
+IonSpike	own	several stand at once
+LightningSword	one	the cast makes one, and it has no number: no attack's dice know it (AttackDice.Things)
+Vine	one	UseVineJump.ExecuteSkill makes one, and a wizard has one at a time
+AirTrap	one	AirTrapDash.OnExit leaves one
+EarthWheel	together	the wheels of a cast stand side by side, all made in one frame; they have no number (AttackDice.Things), so the place tells them apart
+FlameTrap	together	UseFlameTrap.ExecuteSkill makes all in one call; each waits at its own place
+VineTrap	rule	the vines of a cast come up one after the other, 1.4 units apart, and the place tells them apart: a word looks one unit far (SamePlace), so one about a vine that is yet to come waits for it
+DragonStomp	together	UseDragonStomp.ExecuteSkill makes all in one call; Dragon Grade makes one
+Tendril	rule	the next grows from whom one has met: only one that is still free is meant (FollowThing)

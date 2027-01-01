@@ -14,19 +14,20 @@ namespace WolMultiplayer
         [HarmonyPrefix]
         static bool Prefix()
         {
-            if (!NetManager.IsConnected) return true;
             if (NetManager.IsHost)
             {
                 SpawnSync.EnemyRecordWindow = true;
                 return true;
             }
+            if (!NetManager.IsConnected) return true;
             // Client: enemies come from the host via SpawnData.
             Plugin.Log.LogInfo("[SpawnSync] Client enemy decoration suppressed");
             return false;
         }
 
-        [HarmonyPostfix]
-        static void Postfix()
+        // Also after a fault: else each enemy that comes later on would be told as one of the level.
+        [HarmonyFinalizer]
+        static void Finalizer()
         {
             SpawnSync.EnemyRecordWindow = false;
         }
@@ -40,9 +41,9 @@ namespace WolMultiplayer
     internal static class EnemySpawnRecordPatch
     {
         [HarmonyPostfix]
-        static void Postfix(Enemy __result, Transform parentTrans)
+        static void Postfix(Enemy __result, Transform parentTrans, bool spawnCard)
         {
-            if (__result == null || !NetManager.IsConnected || !NetManager.IsHost) return;
+            if (__result == null || !NetManager.IsHost) return;
 
             // ── Static, generation-time enemy → record into SpawnData for the
             // client's deterministic replay. Identity = record index. ──────────
@@ -68,8 +69,8 @@ namespace WolMultiplayer
             // generation (those are the static records above). ─────────────────
             if (!SpawnSync.HostGenActive)
             {
-                var payload = EnemyStateSync.HostBuildDynamicSpawn(__result, parentTrans);
-                if (payload != null) NetManager.SendMsg(MsgType.EnemySpawn, payload);
+                var payload = EnemyStateSync.HostBuildDynamicSpawn(__result, parentTrans, spawnCard);
+                if (payload != null) SummonedHealth.Tell(__result, payload);
             }
         }
     }
@@ -122,6 +123,7 @@ namespace WolMultiplayer
                         EnemiesPerCycle = f.enemiesPerCycle
                     });
                 }
+                SurvivalRoomSync.Bind(sr, SpawnSync.Recording.SurvivalRooms.Count);
                 SpawnSync.Recording.SurvivalRooms.Add(rec);
             }
         }
@@ -142,18 +144,49 @@ namespace WolMultiplayer
         }
 
         [HarmonyPostfix]
-        static void Postfix(GameObject __result, Decoration __instance)
+        static void Postfix(GameObject __result, Decoration __instance, GameObject ___prefab)
         {
             if (!SpawnSync.HostGenActive || !NetManager.IsHost) return;
             if (__result == null || SpawnSync.Recording == null) return;
 
+            string? path = DecorationPrefabs.PathOf(___prefab);
+            if (path == null)
+            {
+                Plugin.Log.LogWarning($"[SpawnSync] {__instance.GetType().Name} placed '{___prefab.name}', " +
+                                      "which is not in the game's bundle; guests will not see it");
+                return;
+            }
             SpawnSync.Recording.Props.Add(new PropRecord
             {
-                DecoTypeName = __instance.GetType().FullName,
+                PrefabPath = path,
+                Setting = DecorationPrefabs.SettingOf(__instance),
                 X = __result.transform.position.x,
                 Y = __result.transform.position.y,
                 Parent = SpawnSync.EncodeParent(__result.transform.parent)
             });
+#if DEBUG
+            DecorationPrefabs.Note(__result);
+#endif
+        }
+    }
+
+    // ── Host: bring a peer that was just served the current scene up to date ───
+
+    // The served floor is the one that was generated. This adds what happened on it since, which
+    // the guest holds until its enemies are placed.
+    [ModFeature]
+    internal static class JoinWorldState
+    {
+        private static void Init(BepInEx.Configuration.ConfigFile cfg) =>
+            WorldReplay.Served += (connId, slot) => Send(slot);
+
+        private static void Send(int slot)
+        {
+            foreach (int id in EnemyStateSync.DeadStaticIds)
+                NetManager.SendToSlot(slot, MsgType.EnemyDied, new EnemyDeath { Id = (ushort)id }.Write());
+            EnemyStateSync.SendLiveDynamicTo(slot);
+            SurvivalRoomSync.SendClearedTo(slot);
+            Plugin.Log.LogInfo($"[SpawnSync] World state -> slot {slot}: {EnemyStateSync.DeadStaticIds.Count} dead enemies");
         }
     }
 
@@ -161,24 +194,26 @@ namespace WolMultiplayer
 
     internal static class SpawnApplier
     {
-        // Cache of Decoration instances constructed to resolve their prefab field.
-        private static readonly Dictionary<string, GameObject?> _decoPrefabCache =
-            new Dictionary<string, GameObject?>();
-
         public static void Apply(SpawnData data)
         {
             int enemies = 0, props = 0, survs = 0;
+#if DEBUG
+            DecorationPrefabs.Placed.Clear();
+#endif
 
             // Per-item try/catch: enemy ids ARE record indices, so one failed spawn
             // must not abort the loop (a batch abort would shift every later id and
             // corrupt the whole enemy-sync session). A skipped record leaves its id
             // unbound; snapshots for it are ignored, deaths no-op — everything after
             // stays aligned.
+            // The relic that randomizes elements must not pick again here: the key is the host's result.
+            bool randomElements = EnemyDecorator.useRandomElementalEnemies;
             for (int i = 0; i < data.Enemies.Count; i++)
             {
                 var e = data.Enemies[i];
                 try
                 {
+                    EnemyDecorator.useRandomElementalEnemies = false;
                     var parent = SpawnSync.DecodeParent(e.Parent);
                     var enemy = Enemy.Spawn(e.PrefabKey, new Vector3(e.X, e.Y, 0f), parent,
                         dropLoot: true, alerted: false, spawnCard: false);
@@ -194,35 +229,41 @@ namespace WolMultiplayer
                 {
                     Plugin.Log.LogError($"[SpawnSync] Enemy {i} '{e.PrefabKey}' failed (skipped, ids stay aligned): {ex.Message}");
                 }
+                finally { EnemyDecorator.useRandomElementalEnemies = randomElements; }
             }
 
             foreach (var p in data.Props)
             {
                 try
                 {
-                    var prefab = ResolveDecoPrefab(p.DecoTypeName);
+                    var prefab = ChaosBundle.Get(p.PrefabPath);
                     if (prefab == null)
                     {
-                        Plugin.Log.LogWarning($"[SpawnSync] No prefab for deco '{p.DecoTypeName}'");
+                        Plugin.Log.LogWarning($"[SpawnSync] No prefab '{p.PrefabPath}'");
                         continue;
                     }
                     var obj = UnityEngine.Object.Instantiate(prefab, new Vector3(p.X, p.Y, 0f), Quaternion.identity);
                     obj.name += Globals.generatedPostfix;
                     var parent = SpawnSync.DecodeParent(p.Parent);
                     if (parent != null) obj.transform.SetParent(parent);
+                    DecorationPrefabs.ApplySetting(obj, p.Setting);
                     props++;
+#if DEBUG
+                    DecorationPrefabs.Note(obj);
+#endif
                 }
                 catch (System.Exception ex)
                 {
-                    Plugin.Log.LogError($"[SpawnSync] Prop '{p.DecoTypeName}' failed (skipped): {ex.Message}");
+                    Plugin.Log.LogError($"[SpawnSync] Prop '{p.PrefabPath}' failed (skipped): {ex.Message}");
                 }
             }
 
-            foreach (var s in data.SurvivalRooms)
+            for (int i = 0; i < data.SurvivalRooms.Count; i++)
             {
+                var s = data.SurvivalRooms[i];
                 try
                 {
-                    ApplySurvivalRoom(s);
+                    ApplySurvivalRoom(s, i);
                     survs++;
                 }
                 catch (System.Exception ex)
@@ -236,13 +277,14 @@ namespace WolMultiplayer
                 $"{survs} survival rooms, totalEnemyCount={data.TotalEnemyCount}");
         }
 
-        private static void ApplySurvivalRoom(SurvivalRoomRecord s)
+        private static void ApplySurvivalRoom(SurvivalRoomRecord s, int index)
         {
             var parent = SpawnSync.DecodeParent(s.Parent);
             var srObj = UnityEngine.Object.Instantiate(SurvivalRoom.Prefab,
                 new Vector3(s.X, s.Y, 0f), Quaternion.identity, parent);
             var sr = srObj.GetComponent<SurvivalRoom>();
             sr.order = s.Order;
+            SurvivalRoomSync.Bind(sr, index);
             sr.gameObject.name += Globals.generatedPostfix;
             if (s.Order == 0)
             {
@@ -270,28 +312,6 @@ namespace WolMultiplayer
                 factory.spawnInterval = f.SpawnInterval;
                 factory.maxSpawnCycles = f.MaxSpawnCycles;
             }
-        }
-
-        static GameObject? ResolveDecoPrefab(string typeName)
-        {
-            if (_decoPrefabCache.TryGetValue(typeName, out var cached)) return cached;
-
-            GameObject? prefab = null;
-            try
-            {
-                var type = AccessTools.TypeByName(typeName);
-                if (type != null && typeof(Decoration).IsAssignableFrom(type))
-                {
-                    var deco = (Decoration)Activator.CreateInstance(type);
-                    prefab = (GameObject)AccessTools.Field(typeof(Decoration), "prefab").GetValue(deco);
-                }
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning($"[SpawnSync] Deco prefab resolve failed for '{typeName}': {e.Message}");
-            }
-            _decoPrefabCache[typeName] = prefab;
-            return prefab;
         }
     }
 }

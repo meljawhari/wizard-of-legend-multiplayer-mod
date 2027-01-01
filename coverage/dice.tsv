@@ -1,0 +1,401 @@
+# The game's methods that roll dice, each with its answer. Every screen rolls for itself, so a method without an answer
+# may show something else to every player: tools/Catalog fails until it has one.
+# thing <TAB> answer <TAB> where or why. A thing is Type::Method or a Type for all its methods; the longest that fits counts.
+#   synced  the host's result reaches the others       same  rolled the same on every screen
+#   host    only the host's roll does anything         (these three: the third field begins with the file of the mod)
+#   looks   only looks or sounds                       unused  no player comes across it, or it never gets to the roll
+# What AttackDice.cs and SharedDice.cs name in their tables needs no line here.
+# Makers: AttackDice.cs gives its things dice only while a part of an attack in its table makes them. So whatever else makes one needs
+# a line too, "Type::Method makes Thing", with the same answers; a line for the method alone does not count (tools/Catalog/Makers.cs).
+# A method that rolls how long a clock runs needs a line of its own for "looks" (tools/Catalog/Dice.cs): say why nothing that moves goes by it.
+# Never write an answer that nobody checked: leave the method out, and the tool names it.
+#
+# Enemies. The host sends place, state, target and health of each; a guest runs the state it is told.
+Boss	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Boss+BossReadyState	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+FinalBoss::InitAttackPatterns	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+EarthBoss	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Contestant	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Cyclops	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Dove	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Rat	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+LaserOrb	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Enemy::Awake	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Enemy::RandomizeExtraSkillCDs	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Enemy::RandomizeFacingDir	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Enemy+DashState	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Enemy+DiagonalDashState::Update	host	Network/EnemyStateSync.cs: whether it leaps once more is another state, which only the host begins
+Enemy+RandomTeleportState	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Enemy+IdleState	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Enemy+RoamState	host	RoamWays.cs: whether it finds a way, and so its picture; where to is the host's
+Enemy+RepositionState	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Enemy+FleeState	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Enemy+EnemyHurtState	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Enemy+EnemyDeadState	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Enemy+LungeState	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Enemy+AttackState	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+OrbChargeFamiliar	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Summoner	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+ZoneEnemy	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+ChaosNullifier	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+# The OnEnter of a state needs its own line: a guest's copy rolls there too.
+ChargeFamiliar+FollowState::OnEnter	host	Network/EnemyStateSync.cs: how far beside its wizard it hovers: WizardHelpers.cs puts it where the host's is
+Contestant+ContestantChaseState::OnEnter	unused	nothing of the game creates a Contestant (not-synced.tsv)
+Dove+DoveFlyState::OnEnter	host	Network/EnemyStateSync.cs: which way it flies off: its place is the host's
+EarthBoss+EarthBossDeadState::OnEnter	looks	the pitch of its groan
+EarthZoneEnemy+EarthZoneHurtState::OnEnter	looks	two or three leaves that fall
+Enemy+IdleRoamState::OnEnter	host	Network/EnemyStateSync.cs: how long it stands before it roams, which only the host begins
+EnemyTurret+TurretHurtState::OnEnter	looks	the pitch of a sound
+LightningMinion+LightningMinionDeadState::OnEnter	looks	the pitch of a sound
+OrbFamiliar+OrbRoamState::OnEnter	host	Network/EnemyStateSync.cs: where it roams to and for how long: its place and what follows are the host's
+Pinata+PinataIdleState::OnEnter	host	Network/EnemyStateSync.cs: how long it stands: what follows is the host's
+Pinata+PinataRoamState::OnEnter	host	Network/EnemyStateSync.cs: how long it roams: its place and what follows are the host's
+SuperMage+SuperMageAttackCheckState::OnEnter	host	Network/EnemyStateSync.cs: which attack comes next is another state, which only the host begins
+ThunderZoneEnemy+ThunderZoneHurtState::OnEnter	looks	the pitch of a sound
+WindZoneEnemy+WindZoneDeadState::OnEnter	looks	its remains lie up to 10 degrees turned
+WindMinion+WindMinionAttackState::OnEnter	host	Network/EnemyStateSync.cs: to which side it drifts for half a second after its spin: a guest's copy is put back to the host's place after every step
+ZoneEnemy+ZoneRepositionState::OnEnter	host	Network/EnemyStateSync.cs: where it moves to: its place is the host's
+BasicMinion	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+ChaosMinion	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+WaterMinion	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+WindMinion	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+EarthMage	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+FlameZoneEnemy	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+FrostZoneEnemy	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+ThunderZoneEnemy	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Rogue	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+SuperArcher	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+WindKnight	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+WindZoneEnemy	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+Pinata	host	Network/EnemyStateSync.cs: which state, where to and at whom is the host's, and the rest is sound
+FinalBoss::TransitionToNextState	host	LastBossPuppet.cs: only the host changes its phase and attack
+Enemy::GetRandomElementalEnemyPrefab	synced	SpawnSyncPatch.cs: the enemy that came of it is sent by name
+EnemyDecorator	synced	SpawnSyncPatch.cs: the enemy that came of it is sent by name
+EnemyFactory	host	SurvivalRoomSyncPatch.cs: only the host's spawners make enemies, and each enemy is sent
+ExitRoomEventHandler	host	SurvivalRoomSyncPatch.cs: only the host's spawners make enemies, and each enemy is sent
+FinalBossExitRoom	host	SurvivalRoomSyncPatch.cs: only the host's spawners make enemies, and each enemy is sent
+EndingRoomEventHandler::SpawnBosses	synced	EndingSync.cs: when the bosses come is the host's
+Blob+BlobDeadState	synced	BlobSplitSync.cs: the parts come from the host, with the place where each begins and how high it is thrown
+SuperBlob+SuperBlobDeadState	synced	BlobSplitSync.cs: the parts come from the host
+Blob+BlobAttackState::get_AttackDelay	same	AttackDice.cs: rolled while Update runs
+AirBoss+AirBossAirRailState::CreateRailEffect	looks	which way a picture faces, how fast it moves, sparks and sounds
+EarthBossCube::Update	looks	which way a picture faces, how fast it moves, sparks and sounds
+RockBarrage	looks	where in the circle its rocks rise; what strikes is the whole circle, whose size does not roll
+FinalBoss+FinalBossOutroState	looks	which way a picture faces, how fast it moves, sparks and sounds
+FinalBoss+FinalBossReadyState	looks	which way a picture faces, how fast it moves, sparks and sounds
+FinalBoss+FinalBossDashState::FixedUpdate	host	Network/EnemyStateSync.cs: how long he stands after a dash while he evades: only the host begins what follows; the other roll is a sound
+FinalBoss+FinalBossDashState::SpawnTeleportEffect	looks	which way a picture faces, how fast it moves, sparks and sounds
+WindArcher+WindArcherWindVolleyState::CreateAirVolley	looks	which way a picture faces, how fast it moves, sparks and sounds
+MimicEnemy+MimicIdleState	synced	MimicShake.cs: guests are told when the host's shakes; the rest is the pause until then
+TrainingDummy	same	TrainingDummies.cs: to which side its number jumps goes by the damage
+AirBoss+AirBossAirRailState::GetDashVector	same	AttackDice.cs
+Enemy+DashState::GetRandomVector	host	Network/EnemyStateSync.cs: rolled as the enemy asks whether it can dash (IsReady), which only the host's does; where to is told
+AirVolleyArrow	looks	the wind archer, its only user, sets the random part of the place to 0
+ChargeFamiliar	host	Network/EnemyStateSync.cs: with WizardHelpers.cs the host's familiar drives the guest's; FamiliarCharge.cs: way and length of its charge, which the dice for its place change too
+#
+# Hits, status effects and what relics do about them.
+Health	host	WizardHitSync.cs: a guest ignores hits on wizards, EnemySyncPatch.cs those on enemies, and shows the host's. What a blow leaves behind a guest rolls for no prop or helper either (EnemyStatusSync.cs)
+DoTEffect::Update	host	WizardHitSync.cs: a guest ignores hits on wizards, EnemySyncPatch.cs those on enemies, and shows the host's
+ChaosLunge+ChaosLungeDotEffect	host	WizardHitSync.cs: a guest ignores hits on wizards, EnemySyncPatch.cs those on enemies, and shows the host's
+SuperCritChance	host	CritStops.cs: a guest never rolls, and the host's stop of the time comes with the number of the blow; the damage is the host's (WizardHitSync.cs, EnemySyncPatch.cs)
+FlakField::OnColHit	host	WizardHitSync.cs: a guest ignores hits on wizards, EnemySyncPatch.cs those on enemies, and shows the host's
+IgnoreDeathChance	host	RelicChance.cs: the host rolls and tells; on a guest the wizard is death proof while a hit is shown
+EarthArcanaCountItem	synced	WizardHitSync.cs: whether the hit was guarded comes with it
+Attack::ExecuteAttack	same	EvadeDice.cs: whether the blow is evaded, by its number and its target; the word "evade" comes from the host (EvadePushSync.cs). The other roll, whether it is critical, is the host's, with the number of the hit (HitNumbers.cs)
+Player::HandleOverdrive	same	RelicChance.cs: rolled by the press (AttackDice.SignatureRoll)
+FreeDashChargesOnKillChance	synced	RelicChance.cs
+LoseArcanaRelicOnHurtChance	synced	RelicChance.cs
+Inventory::GetRandomItem	synced	RelicChance.cs
+RandomSkillAfterUse	synced	RelicChance.cs
+ResetCDChance	synced	RelicChance.cs
+WaterArcanaCountItem	synced	RelicChance.cs
+ExplosionOnKillChance	synced	RelicStrikes.cs
+FireBombChance	synced	RelicStrikes.cs
+FireBombChanceOnBasic	synced	RelicStrikes.cs
+FreezeOnKillChance	synced	RelicStrikes.cs
+MindControlOnHurt	synced	RelicStrikes.cs
+RandomDisasters::get_CooldownDelay	synced	RelicStrikes.cs
+AoEStatusEffects::OnDoTEvent	synced	RelicStrikes.cs: the host rolls, and tells whom the burst is around and of what kind
+FrostField::Update	synced	RelicStrikes.cs: the host decides when a field strikes, and tells where
+PoisonField::Update	synced	RelicStrikes.cs: the host decides when a field strikes, and tells where
+WindField::Update	synced	RelicStrikes.cs: the host decides when a field strikes, and tells where
+LightningStorm::Update	synced	RelicStrikes.cs: the host decides when a field strikes, and tells where
+#
+# Loot, shops, people.
+DropTableEntry	host	FloorLootSync.cs: only the host drops loot, guests are sent what lies there
+ItemSpawner	host	FloorLootSync.cs: only the host drops loot, guests are sent what lies there
+GoldOnTakeDamage	host	FloorLootSync.cs: only the host drops loot, guests are sent what lies there
+PlatFinderItem	synced	RelicChance.cs: only the host rolls; it drops the platinum and tells who found it, for the "!"
+LootManager	host	FloorLootSync.cs: only the host drops loot, guests are sent what lies there. Who else has it pick something: tools/PatchCheck/Asking.cs
+LootManager::GetLockedChaosArcana	synced	EndingSync.cs
+RunData::GetWinnerData	synced	EndingSync.cs
+TreasureChest	synced	ChestSyncPatch.cs
+TreasureChestElemental	synced	ChestSyncPatch.cs
+TreasureChestParty	synced	ChestSyncPatch.cs
+ItemStoreItem::Start	synced	StoreStockSyncPatch.cs: the goods on the shelf
+ItemStoreItem::GetCombinedID	synced	StoreStockSyncPatch.cs: the goods on the shelf
+ItemRecipe	synced	StoreStockSyncPatch.cs: the goods on the shelf
+SkillStoreItem	synced	StoreStockSyncPatch.cs: the goods on the shelf
+FreePurchaseChance	host	NpcOwnershipPatch.cs: the host runs every purchase for gold
+DoctorNpc::AddDoctorItemFromList	synced	NpcOwnershipPatch.cs: the prescription is sent, the arcana it costs with the player's own loadout
+ShufflerNpc::ShuffleCards	synced	CardShuffleSync.cs
+Player::GetRandomStandardSkill	synced	CardShuffleSync.cs
+Player::RandomizeBuild	synced	Network/PlayerConfigSync.cs: outfit, arcana and relic of the own wizard are sent to the others
+Player::RandomizeRelic	synced	Network/PlayerConfigSync.cs: outfit, arcana and relic of the own wizard are sent to the others
+BankerNpc	looks	which line, voice, note or pose
+CollectorNpc	looks	which line, voice, note or pose
+DifficultyNpc	looks	which line, voice, note or pose
+DoctorNpc::HandleConditionalInteraction	looks	which line, voice, note or pose
+EpicBeardWizardNpc	looks	which line, voice, note or pose
+JukeboxNpc	looks	which line, voice, note or pose
+MimicNpc	synced	IdlePoses.cs: what it does by itself; the pause after a talk only holds the next one back
+Npc::Start	looks	which of its lines a person says first; a dialogue is read on the own screen only, and shared dice would make it the same line on every visit
+SpellBookNpc	synced	IdlePoses.cs
+WardrobeNpc	synced	IdlePoses.cs
+ItemStoreItem::Buy	looks	which line, voice, note or pose
+EmoteRandomizer	looks	which bubbles rise over a crowd, a new one every 0.35 to 0.75 s
+Player::ShowEmote	looks	which of the voices for an emote is heard; the bubble is the one that was pressed
+BroomNpc	synced	BroomSync.cs: the host says when a broom sets off, from where and with which dice
+Gold	looks	how fast a coin or gem begins to fly to a wizard; who gets it is the host's
+Platinum	looks	how fast a coin or gem begins to fly to a wizard; who gets it is the host's
+SlotsNpc	unused	the game never creates a slot machine
+#
+# The floor.
+LayoutGenerator	synced	LayoutSyncPatch.cs: every room and corridor as the host placed it
+AutoTiler	synced	TerrainSyncPatch.cs: the finished tiles
+OrganicPathGenerator	synced	TerrainSyncPatch.cs: the finished tiles
+TileSet	synced	TerrainSyncPatch.cs: the finished tiles
+CastleBaseTileSet	synced	TerrainSyncPatch.cs: the finished tiles
+EarthTileSet	synced	TerrainSyncPatch.cs: the finished tiles
+FireTileSet	synced	TerrainSyncPatch.cs: the finished tiles
+ForestTileSet	synced	TerrainSyncPatch.cs: the finished tiles
+LightningTileSet	synced	TerrainSyncPatch.cs: the finished tiles
+PrisonTileSet	synced	TerrainSyncPatch.cs: the finished tiles
+Decoration	synced	SpawnSyncPatch.cs: what a decoration placed is sent as an object
+SpikeDecorationBase	synced	SpawnSyncPatch.cs: what a decoration placed is sent as an object
+MineTrackDeco	synced	SpawnSyncPatch.cs: what a decoration placed is sent as an object
+GameController::set_NextLevelName	synced	BiomeOrderPatch.cs
+RandomizeXY	same	SharedDice.cs: rolled while Awake or Start runs
+SpriteRandomizer	same	SharedDice.cs: rolled while Awake runs; an icicle of a blizzard and a burn mark roll anew each time, which only looks
+Tree::Initialize	same	SharedDice.cs: rolled while Awake or Start runs
+RandomRotation	same	SharedDice.cs: rolled while Start runs
+AnimationRandomizer	looks	where in its loop a picture begins; each screen begins it when it has loaded, so the same die would not bring them in step
+ElementalSpriteVars	same	SharedDice.cs: only a statue asks for one, in its Start
+BarricadedDoor	looks	SharedDice.cs has how its boards hang; what is left is the pitch of the blow
+Candle	looks	SharedDice.cs has which flame; what is left is where in its flicker it begins, and that goes by when a screen has loaded anyway
+Torch	looks	where in its flicker the flame begins, which goes by when a screen has loaded anyway
+Railing	same	SharedDice.cs: rolled while Start runs
+Tree::TakeDamageEvent	looks	two or three leaves that fall
+KnockbackWall	looks	whether a rock wall is mirrored, for the seconds that it stands; its place and width are the same
+HazardSpikeWall	looks	where in its shaking the wall begins, for the wind-up only
+AirStageCameraEffects	looks	which way a picture faces, which one it is, or when it moves
+LightningStageCameraEffects	looks	which way a picture faces, which one it is, or when it moves
+Tombstone	unused	nothing calls its Instantiate
+Destructible	looks	the pitch of the crash
+Fog	looks	how large a cloud of mist is this time; it fades and comes back with another size
+LeafEmitter	looks	how bright a falling leaf is
+WoodBreakEffect	looks	which way a picture faces, which one it is, or when it moves
+Entity::GetAvailableNearbyLocation	synced	Network/PlayerStateSync.cs: the place of a wizard, and of an enemy EnemyStateSync.cs
+EndingAltar	looks	beams, flashes and shaking
+FinalBossRoomEventHandler	looks	beams, flashes and shaking
+MuseumTutorial	looks	beams, flashes and shaking
+WinTokenTest	looks	beams, flashes and shaking
+CameraController	looks	beams, flashes and shaking
+#
+# Versus.
+PvpController::Start	synced	PvpRoundSyncPatch.cs: which arcana lands where, and when
+PvpController::HandleSkillSpawn	synced	PvpRoundSyncPatch.cs: which arcana lands where, and when
+PvpController::get_DroppedEmpowered	synced	PvpRoundSyncPatch.cs: which arcana lands where, and when
+PvpController::Update	synced	PitReturn.cs: the place where a wizard comes back after a fall is the host's
+#
+# Arcana.
+ChaosBall::CreateSubChaosBall	same	AttackDice.cs: rolled while a method of its table runs
+Player+UseChaosBeam::get_AccuracyVal	same	AttackDice.cs: rolled while a method of its table runs
+Player+TeleStrikeState+TSHVars	same	AttackDice.cs: rolled while a method of its table runs
+VinePull::GetRandVineTargetPos	same	AttackDice.cs: rolled while a method of its table runs
+AnimEffect	looks	sparks, sounds and which way a picture faces
+ParticleAutoSeed	looks	sparks, sounds and which way a picture faces
+ParticleEffect	looks	sparks, sounds and which way a picture faces
+BlizzardIcicle	looks	sparks, sounds and which way a picture faces
+Blizzard	looks	sparks, sounds and which way a picture faces
+CastingCircle	looks	sparks, sounds and which way a picture faces
+CircleOutlineEffect	looks	sparks, sounds and which way a picture faces
+CursedAura	looks	sparks, sounds and which way a picture faces
+ChaosDotEffect	looks	sparks, sounds and which way a picture faces
+CreepingTendrilDotEffect	looks	sparks, sounds and which way a picture faces
+FireExplosionEffect	looks	sparks, sounds and which way a picture faces
+FloorCrackEffect	looks	sparks, sounds and which way a picture faces
+VortexParticleEffect	looks	sparks, sounds and which way a picture faces
+WaterStreakEffect	looks	sparks, sounds and which way a picture faces
+ItemFamiliar	looks	sparks, sounds and which way a picture faces
+Turret+IdleState	looks	sparks, sounds and which way a picture faces
+AquaBeam	looks	sparks, sounds and which way a picture faces
+AquaBlitzBall	looks	sparks, sounds and which way a picture faces
+BoltRush	looks	sparks, sounds and which way a picture faces
+ChaosPillar	looks	sparks, sounds and which way a picture faces
+EarthExplosion	looks	it works out places in a ring and does nothing with them
+EarthLance	looks	sparks, sounds and which way a picture faces
+EarthPillar	looks	sparks, sounds and which way a picture faces
+Laser	looks	sparks, sounds and which way a picture faces
+LightningFistBasic	looks	sparks, sounds and which way a picture faces
+LightningStorm::StrikeLocation	looks	sparks, sounds and which way a picture faces
+MagSphere	looks	sparks, sounds and which way a picture faces
+SharkBait	looks	sparks, sounds and which way a picture faces
+ShockBurstOrb	looks	sparks, sounds and which way a picture faces
+UnstableGround	looks	sparks, sounds and which way a picture faces
+VinePull	looks	sparks, sounds and which way a picture faces
+VortexOrbital	looks	sparks, sounds and which way a picture faces
+VortexWave	looks	sparks, sounds and which way a picture faces
+WaterWall	looks	sparks, sounds and which way a picture faces
+WindWard	looks	sparks, sounds and which way a picture faces
+AirWave	looks	sparks, sounds and which way a picture faces
+ChaosBeamOrb	looks	sparks, sounds and which way a picture faces
+ChaosCoilOrb	looks	sparks, sounds and which way a picture faces
+DragonBreath	looks	sparks, sounds and which way a picture faces
+EarthClap	looks	sparks, sounds and which way a picture faces
+EarthWave	looks	sparks, sounds and which way a picture faces
+ElectricAura	looks	sparks, sounds and which way a picture faces
+FireBeam	looks	sparks, sounds and which way a picture faces
+FireMine	looks	sparks, sounds and which way a picture faces
+IceFist	looks	sparks, sounds and which way a picture faces
+IceBomb	looks	sparks, sounds and which way a picture faces
+LanceStrike	looks	sparks, sounds and which way a picture faces
+LanceWave	looks	sparks, sounds and which way a picture faces
+LightningFist	looks	sparks, sounds and which way a picture faces
+PiercingShock	looks	sparks, sounds and which way a picture faces
+TornadoKickBase	looks	sparks, sounds and which way a picture faces
+VoidShift	looks	sparks, sounds and which way a picture faces
+WaterWard	looks	sparks, sounds and which way a picture faces
+WindSlam	looks	sparks, sounds and which way a picture faces
+PhantomKnight	looks	sparks, sounds and which way a picture faces
+PhantomSummoner::DestroySummoner	looks	sparks, sounds and which way a picture faces
+PhantomArcher::Reset	looks	sparks, sounds and which way a picture faces
+PhantomLancer::Reset	looks	sparks, sounds and which way a picture faces
+PhantomMage	looks	sparks, sounds and which way a picture faces
+PhantomOrb::DestroyOrb	looks	sparks, sounds and which way a picture faces
+PhantomRogue::Update	looks	sparks, sounds and which way a picture faces
+PhantomRogue::DestroyRogue	looks	sparks, sounds and which way a picture faces
+StunShield	looks	where two of its three sparkles come, within 2 units of the wizard; the stun itself is round the wizard
+Arcana	looks	sparks, sounds and which way a picture faces
+Player+ChaosDashState	looks	sparks, sounds and which way a picture faces
+Player+UseTwister	looks	sparks, sounds and which way a picture faces
+Player+UseRisingDragon	looks	sparks, sounds and which way a picture faces
+Player+UseShockSpear	looks	sparks, sounds and which way a picture faces
+Player+UseWindDefense	looks	sparks, sounds and which way a picture faces
+Player+WaterDash::OnExit	looks	sparks, sounds and which way a picture faces
+AquaCrest	looks	sparks, sounds and which way a picture faces
+AirSpinner	looks	sparks, sounds and which way a picture faces
+Arrow	looks	sparks, sounds and which way a picture faces
+BoltClaymore	looks	sparks, sounds and which way a picture faces
+BlazingComboProjectile	looks	sparks, sounds and which way a picture faces
+ChaosBasic	looks	sparks, sounds and which way a picture faces
+ChaosEraser	looks	sparks, sounds and which way a picture faces
+ChaosLunge	looks	sparks, sounds and which way a picture faces
+ChaosWeapon::Update	looks	sparks, sounds and which way a picture faces
+EarthAxe	looks	sparks, sounds and which way a picture faces
+EarthAxeBasic	looks	sparks, sounds and which way a picture faces
+EarthRebound::Detonate	looks	sparks, sounds and which way a picture faces
+EarthShot	looks	sparks, sounds and which way a picture faces
+ExplodingBoulder	looks	sparks, sounds and which way a picture faces
+FireBounce	looks	sparks, sounds and which way a picture faces
+FlameBuster	looks	sparks, sounds and which way a picture faces
+FlameSlash	looks	sparks, sounds and which way a picture faces
+MortalCoilProjectile	looks	sparks, sounds and which way a picture faces
+SonicBoom::ResetProjectile	looks	sparks, sounds and which way a picture faces
+SwordThrowProjectile	looks	sparks, sounds and which way a picture faces
+WaterBallProjectile::ResetProjectile	looks	sparks, sounds and which way a picture faces
+WaterBounceProjectile	looks	sparks, sounds and which way a picture faces
+WindArrowBall	looks	sparks, sounds and which way a picture faces
+WindBall	looks	sparks, sounds and which way a picture faces
+ThrownCaltrop	looks	sparks, sounds and which way a picture faces
+NegateProjectiles	unused	the only relic that reflects shots sets the chance to 1, and then nothing rolls
+CustomControllerDemo_Player	unused	an example that came with the controller library
+DualShock4SpecialFeaturesExample	unused	an example that came with the controller library
+#
+# Screens.
+SoundManager	looks	which picture or pitch; within an attack it rolls beside the dice of that attack (AttackDice.PatchParts)
+GameProgressBoard	looks	which picture or pitch
+IconManager	looks	which picture or pitch
+LoadoutUI	looks	which picture or pitch
+WardrobeUI	looks	which picture or pitch
+#
+# Makers of things that roll. "Throws of 27 Dec": both screens' landing places in the recordings from 15:00 on. A scatter would be another
+# on each screen in every throw; the poison bomb, which has one, was a tenth of a unit and up to 1.8 apart.
+EarthRogue+EarthRogueEarthCaltropState::CreateCaltrop makes ThrownCaltrop	unused	InitThrow rolls only with a randomOffset, and ThrownCaltrop has none: 189 throws of 27 Dec, middle distance 0
+ExplodingBoulder::CreateCaltrop makes ThrownCaltrop	unused	InitThrow rolls only with a randomOffset, and ThrownCaltrop has none: 189 throws of 27 Dec, middle distance 0
+FlameArcher+FlameArcherThrowFlameState::ExecuteSkill makes ThrownFireTrail	unused	InitThrow rolls only with a randomOffset, and ThrownFireTrail has none: 14 throws of 27 Dec, middle distance 0
+FlameLancer+FlameLancerThrownFireballState::CreateThrownFireball makes ThrownFireball	unused	InitThrow rolls only with a randomOffset, and ThrownFireball has none: 268 throws of 27 Dec, middle distance 0
+IceBoss+IceBossWaterBombState::CreateWaterBombs makes WaterBomb	unused	InitThrow rolls only with a randomOffset, and WaterBomb has none: 166 throws of 27 Dec, middle distance 0
+LightningBoss+LightningBossSkyJavelinState::CreateThunderJavelin makes ThunderJavelin	unused	InitThrow rolls only with a randomOffset, and ThunderJavelin has none: 91 throws of 27 Dec, middle distance 0.01
+LightningBoss::CreateShockBurstOrbPool makes ShockBurstOrb	unused	InitThrow rolls only with a randomOffset, and ShockBurstOrb has none: 50 throws of 27 Dec, middle distance 0
+MetalOrb::ActivateNet makes ShockNetOrb	unused	InitThrow rolls only with a randomOffset, and ShockNetOrb has none: 30 throws of 27 Dec, middle distance 0
+SuperCoffin::CreateCoffinBlock makes ThrownCoffinBlock	unused	InitThrow rolls only with a randomOffset, and ThrownCoffinBlock has none: 185 throws of 27 Dec, middle distance 0
+ThunderArcher+ThunderArcherThunderAnchorState::CreateThunderAnchor makes ThunderAnchor	unused	InitThrow rolls only with a randomOffset, and ThunderAnchor has none: 34 throws of 27 Dec, middle distance 0
+ThunderLancer+ThunderLancerThunderJavelinState::CreateLanceStrike makes ThunderJavelin	unused	InitThrow rolls only with a randomOffset, and ThunderJavelin has none: 91 throws of 27 Dec, middle distance 0.01
+Player+SummonShark::ExecuteSkill makes SharkBait	unused	InitThrow rolls only with a randomOffset, and SharkBait has none: 16 throws of 27 Dec, middle distance 0
+Player+UseChessPiece::CreateChessPiece makes ChessPiece	unused	InitThrow rolls only with a randomOffset, and ChessPiece has none: 48 throws of 27 Dec, middle distance 0
+Player+UseFrostBlock::CreateIceTrap makes IceTrap	unused	InitThrow rolls only with a randomOffset, and IceTrap has none: 96 throws of 27 Dec, middle distance 0
+Player+UseThunderAnchor::ExecuteSkill makes ThunderAnchor	unused	InitThrow rolls only with a randomOffset, and ThunderAnchor has none: 34 throws of 27 Dec, middle distance 0
+Player+UseWaterSlam::DropWaterBomb makes WaterBomb	unused	InitThrow rolls only with a randomOffset, and WaterBomb has none: 166 throws of 27 Dec, middle distance 0
+Player+UseWaterSlam::ThrowWaterBomb makes WaterBomb	unused	InitThrow rolls only with a randomOffset, and WaterBomb has none: 166 throws of 27 Dec, middle distance 0
+Player+UseWaterSlam::ThrowVortexBomb makes AquaVortexBomb	unused	InitThrow rolls only with a randomOffset, and AquaVortexBomb has none: 16 throws of 27 Dec, middle distance 0
+AoEStatusEffects::OnDoTEvent makes PoisonBomb	unused	it sets the randomOffset of the bomb to 0 before the throw, and then InitThrow does not roll
+LightningBoss::get_Partner makes LightningGirl	unused	no code throws her: her ThrownItem is never read, and her states move her
+Player+UseChaosBall::.ctor makes ChaosBall	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+Player+UsePoisonBolas::.ctor makes PoisonBolasProjectile	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+Player+UseExplodingBoulder::.ctor makes ExplodingBoulder	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+Player+UseWaterBall::.ctor makes WaterBallProjectile	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+Player+UseAirSentry::ExecuteSkill makes AirSentry	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+Player+UseShockDragon::CreateDragon makes ShockDragon	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+Player+UseWindFalcon::ExecuteSkill makes WindFalcon	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+Player+ShootBallLightningState::.ctor makes BallLightning	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+Player+UseChaosEraser::CreateChaosEraser makes ChaosEraser	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+Player+UseShockBoomerang::ExecuteSkill makes ShockBoomerang	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+PhantomMage::Create makes PhantomMage	same	PhantomMages.cs: only its dash calls it, and gives each mage its number by the cast (AttackDice.GiveFrom)
+Player+UseChaosMinion::.ctor makes ChaosMinion	same	AttackDice.cs: it only names the prefab, and Player+UseBaseMinion::SummonMinion makes the minion
+Player+UseEarthMinion::.ctor makes EarthMinion	same	AttackDice.cs: it only names the prefab, and Player+UseBaseMinion::SummonMinion makes the minion
+Player+UseFireMinion::.ctor makes FireMinion	same	AttackDice.cs: it only names the prefab, and Player+UseBaseMinion::SummonMinion makes the minion
+Player+UseLightningMinion::.ctor makes LightningMinion	same	AttackDice.cs: it only names the prefab, and Player+UseBaseMinion::SummonMinion makes the minion
+Player+UseWaterMinion::.ctor makes WaterMinion	same	AttackDice.cs: it only names the prefab, and Player+UseBaseMinion::SummonMinion makes the minion
+Player+UseWindMinion::.ctor makes WindMinion	same	AttackDice.cs: it only names the prefab, and Player+UseBaseMinion::SummonMinion makes the minion
+Player+UseEarthSeekers::.ctor makes EarthSeeker	same	AttackDice.cs: it only names the prefab, and Player+UseSeekers::CreateSeeker makes the seeker
+Player+UseFlameSeekers::.ctor makes FlameSeeker	same	AttackDice.cs: it only names the prefab, and Player+UseSeekers::CreateSeeker makes the seeker
+Player+UseThunderSeekers::.ctor makes ThunderSeeker	same	AttackDice.cs: it only names the prefab, and Player+UseSeekers::CreateSeeker makes the seeker
+Player+UseWindSeekers::.ctor makes WindSeeker	same	AttackDice.cs: it only names the prefab, and Player+UseSeekers::CreateSeeker makes the seeker
+Player+SummonIceSeekersState::.ctor makes IceSeeker	same	AttackDice.cs: it only names the prefab, and Player+UseSeekers::CreateSeeker makes the seeker
+Player+SummonTurretState::.ctor makes Turret	same	AttackDice.cs: it only names the prefab, and its ExecuteSkill makes the turret
+Player+UseChaosWard::.ctor makes ChaosWard	same	AttackDice.cs: it only names the prefab, and CreateWard of BaseWardState makes the ward
+EarthBoss::InitComponents makes ThrownItem	host	Network/EnemyStateSync.cs: its own body leaps, and that is where the host's is
+FireBoss::InitComponents makes ThrownItem	host	Network/EnemyStateSync.cs: its own body leaps, and that is where the host's is
+Lancer::InitComponents makes ThrownItem	host	Network/EnemyStateSync.cs: its own body leaps, and that is where the host's is
+SuperLancer::InitComponents makes ThrownItem	host	Network/EnemyStateSync.cs: its own body leaps, and that is where the host's is
+SuperCoffin+SuperCoffinJumpAttackState::.ctor makes ThrownItem	host	Network/EnemyStateSync.cs: its own body leaps, and that is where the host's is
+Player::InitComponents makes ThrownItem	host	Network/PlayerStateSync.cs: the wizard's own body leaps, and that is put right by the host's
+Blob+BlobDeadState::SpawnBlob makes ThrownItem	synced	BlobSplitSync.cs: the host says from where, how high and where to; the component is new and has no randomOffset
+EarthSummoner::InitFSM makes EarthMinion	host	EntitySpawnSyncPatch.cs: the host says who is summoned and where, and then drives it
+EarthSummoner::InitFSM makes EarthSeeker	host	EntitySpawnSyncPatch.cs: the host says who is summoned and where, and then drives it
+FlameSummoner::InitFSM makes FireMinion	host	EntitySpawnSyncPatch.cs: the host says who is summoned and where, and then drives it
+FlameSummoner::InitFSM makes FlameSeeker	host	EntitySpawnSyncPatch.cs: the host says who is summoned and where, and then drives it
+FrostSummoner::InitFSM makes WaterMinion	host	EntitySpawnSyncPatch.cs: the host says who is summoned and where, and then drives it
+FrostSummoner::InitFSM makes IceSeeker	host	EntitySpawnSyncPatch.cs: the host says who is summoned and where, and then drives it
+ThunderSummoner::InitFSM makes LightningMinion	host	EntitySpawnSyncPatch.cs: the host says who is summoned and where, and then drives it
+ThunderSummoner::InitFSM makes ThunderSeeker	host	EntitySpawnSyncPatch.cs: the host says who is summoned and where, and then drives it
+WindSummoner::InitFSM makes WindMinion	host	EntitySpawnSyncPatch.cs: the host says who is summoned and where, and then drives it
+WindSummoner::InitFSM makes WindSeeker	host	EntitySpawnSyncPatch.cs: the host says who is summoned and where, and then drives it
+Summoner+SummonerMinionState::SummonEnemy makes BasicMinion	host	EntitySpawnSyncPatch.cs: the host says who is summoned and where, and then drives it
+Summoner+SummonerSeekerState::SummonEnemy makes Seeker	host	EntitySpawnSyncPatch.cs: the host says who is summoned and where, and then drives it
+HeadgearItem::Activate makes Headgear	same	SharedDice.cs: by the relic and the wizard
+PotionPack::Activate makes Headgear	same	SharedDice.cs: by the relic and the wizard
+WindField::Update makes AirChannel	synced	RelicStrikes.cs numbers the channel of each strike that the host tells (AttackDice.Give)
+Player+UseIceChargeSwordBasic::.ctor makes IceChargeSword	unused	only reads the prefab; CreateSword makes the sword
+Player+SwordThrowState::CreateWindBoomerang makes SwordThrowProjectile	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+Player+UseFlameBuster::ShootBuster makes FlameBuster	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+Player+UseThunderFan::ThrowThunderFanBall makes ThunderFanBall	same	AttackDice.cs: it only names the prefab, and Player+ProjectileAttackState::CreateProjectile makes the shot
+Contestant+SwordThrowState::Update makes SwordThrowProjectile	unused	nothing of the game creates a Contestant (not-synced.tsv)
+BoltClaymore::Update	looks	the clock of its hum, a sound where it is
+Fog::Awake	looks	how long until this cloud of mist fades in, where it stands
+ShockNova::FixedUpdate	looks	the clock of its flashes and their sound, at the place where it stands; its blow has a clock of its own
+VineTrap::Update	looks	the clock of its picture, as it stands there; it moves whom it holds without it
+FinalBoss+FinalBossReadyState::Update	looks	the clock of the bursts around him before the fight, each at a rolled place anyway
+MimicEnemy+MimicDeadState::OnEnter	host	FloorLootSync.cs: it rolls whether something drops, and only the host drops loot
+VacuumShot::get_WindSwirlMedOverride	looks	how long one of its swirls is seen

@@ -2,6 +2,7 @@
 using HarmonyLib;
 using Rewired;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer.AutoTest
@@ -55,7 +56,7 @@ namespace WolMultiplayer.AutoTest
         private float _nextTap;
         private bool _release;
 
-        private int _samples, _hostWizardActed, _ownActed, _aimMismatch;
+        private int _samples, _hostWizardActed, _ownActed, _aimMismatch, _aimedElsewhere;
 
         public string[] RequiredTags => new string[0];
         public string[] ResidueTags => new string[0];
@@ -128,8 +129,8 @@ namespace WolMultiplayer.AutoTest
                     if (now - _phaseStart < ActSec) break;
                     if (!_host.IsHostRole)
                     {
-                        Check("host-wizard-ignores-guest-input", _hostWizardActed == 0,
-                            $"host wizard acted in {_hostWizardActed}/{_samples} frames while only the guest attacked");
+                        // The own wizard acts by the same input that must not move the host's.
+                        _host.None("host-wizard-ignores-guest-input", _hostWizardActed, _ownActed, "frames in which only the guest attacked had the host's wizard acting");
                         Check("guest-wizard-acts", _ownActed > 0, $"own wizard acted in {_ownActed}/{_samples} frames");
                         CheckAim();
                     }
@@ -145,7 +146,7 @@ namespace WolMultiplayer.AutoTest
                     {
                         Check("host-wizard-follows-host", _hostWizardActed > 0,
                             $"host wizard acted in {_hostWizardActed}/{_samples} frames while only the host attacked");
-                        Check("guest-wizard-ignores-host-input", _ownActed == 0, $"own wizard acted in {_ownActed}/{_samples} frames");
+                        _host.None("guest-wizard-ignores-host-input", _ownActed, _hostWizardActed, "frames in which only the host attacked had the own wizard acting");
                         CheckAim();
                     }
                     CoopMarkerCheck.Run(_host);
@@ -180,7 +181,9 @@ namespace WolMultiplayer.AutoTest
             _samples++;
             if (IsActing(remote)) _hostWizardActed++;
             if (IsActing(own)) _ownActed++;
-            if (remote.inputDevice.GetAimVector() != NetManager.RemoteInputs[0].AimVector) _aimMismatch++;
+            Vector2 hosts = NetManager.RemoteInputs[0].AimVector;
+            if (remote.inputDevice.GetAimVector() != hosts) _aimMismatch++;
+            if (hosts != Vector2.zero && hosts != own.inputDevice.GetAimVector()) _aimedElsewhere++;
         }
 
         private static bool IsActing(Player p)
@@ -189,10 +192,10 @@ namespace WolMultiplayer.AutoTest
             return s != "Idle" && s != "Run";
         }
 
-        private void CheckAim() => Check("host-wizard-aim-is-the-hosts", _aimMismatch == 0,
-            $"aim differed from the host's stream in {_aimMismatch}/{_samples} frames");
+        private void CheckAim() => _host.None("host-wizard-aim-is-the-hosts", _aimMismatch, _aimedElsewhere,
+            "frames in which the host aimed another way than the guest showed another aim than the host's stream");
 
-        private void ResetSamples() { _samples = _hostWizardActed = _ownActed = _aimMismatch = 0; }
+        private void ResetSamples() { _samples = _hostWizardActed = _ownActed = _aimMismatch = _aimedElsewhere = 0; }
 
         private void LogRouting(string when)
         {
@@ -209,7 +212,7 @@ namespace WolMultiplayer.AutoTest
 
         private static bool WizardsReady()
         {
-            string scene = Application.loadedLevelName;
+            string scene = SceneManager.GetActiveScene().name;
             var p = GameController.playerScripts;
             return scene != "InitialLoad" && scene != "TitleScreen" && !LoadingScreen.loading
                 && p != null && p.Length > 1 && p[0] != null && p[1] != null

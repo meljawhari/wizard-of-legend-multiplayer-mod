@@ -1,0 +1,133 @@
+# Who puts right what the mod changes on a thing that the game takes from a store and uses again? Read by tools/PatchCheck (Reused.cs), which finds every such setting and fails for one that is not here.
+# Class.field, or Class.method set_x<TAB>the method of the game or the mod that puts it right (it has to write it), or - if nobody needs to<TAB>why
+# An orb of the lightning boss that was once told where to come down flew through walls ever after (MEETSLAST3), and a shard of the ice boss that the host's word had ended hung still (THINGSREUSED).
+# Scale, layer and parent are asked for on every object that the mod changes. Not asked for: places (145 calls in the players' version of 30 Dec 2026), turns (17) and SetActive (76) on what is only known as an object or a transform.
+# Their lines were read by hand that day, with the code around them where a thing from a store could be meant. A new use gives each its place and its turn, and switches it on (AnimEffect.Play, DashAirBurst.BaseBurst, Wave.ActivateWave).
+AnimEffect.ignoreAnimCheck	Arcana.Spawn	as the game's own end of the card; the card sets it each time that it appears
+AnimEffect.playing	AnimEffect.Play	taken away as the picture ends, as the game does; every new picture sets it
+Arcana.flipPlayed	Arcana.InitCardSettings	each use of a card sets it anew
+Arcana.spawnPlayed	Arcana.InitCardSettings	each use of a card sets it anew
+Attack.atkInfo	Attack.SetAttackInfo	who takes an attack from a store gives it its numbers
+Attack.attackCollisionEventHandlers	-	the circle of a Bolt Rail is made anew, and TouchUndo gives a flying spell back what it had before the touch
+Attack.entityCollisionEventHandlers	-	the drill and the stab belong to their own state, and TouchUndo gives a flying spell back what it had before the touch
+Attack.generatedAtkInfo	Attack.GenerateAttackInfo	only a memory of the last blow; the next one writes it
+Attack.generatedEntity	Attack.GenerateAttackInfo	only a memory of the last blow; the next one writes it
+Attack.knockbackMultiplierOverride	-	TouchUndo gives a flying spell of a wizard back what it had before the touch
+Attack.knockbackOverwriteVector	-	only on the spells and shots of wizards, minions or small enemies, which are made anew each time; the game sets it for each arc, arrow, orb and shard of a boss
+Attack.onHitAtkInfo	Attack.ExecuteAttack	only a memory of the last blow; the next one writes it
+Attack.targetHealth	Attack.ExecuteAttack	only a memory of the last blow; the next one writes it
+AxeSticks.LandsHere set_enabled	-	on a Whirling Axe, which is made anew for each cast
+BlobSplitSync.GuestSplit SetParent	-	the parts of a blob are enemies, which are made anew
+EnemyTarget.PlaceOf set_parent	-	on an object that the mod has just made
+EntitySpawnSync.Create set_localScale	-	on an object that the mod has just made
+EveryoneSummary.Fit set_localScale	-	our own window or a line of the game's screens, from no store
+EveryoneSummary.PlaceRowName set_localScale	-	our own window or a line of the game's screens, from no store
+EveryoneSummary.ShowRowName SetParent	-	our own window or a line of the game's screens, from no store
+EveryoneSummary.Unseen SetParent	-	our own window or a line of the game's screens, from no store
+FamiliarCharge.FliesBack set_enabled	-	on a familiar, which is no thing of a store; the game does the same as its charge ends
+FriendBars.NewRow SetParent	-	our own window or a line of the game's screens, from no store
+FriendBars.NewRow set_layer	-	our own window or a line of the game's screens, from no store
+FriendBars.NewRow set_localScale	-	our own window or a line of the game's screens, from no store
+HostsWord.GiveBack set_drag	HostsWord.GiveBack	this is where a shot gets back what it had before it stood still, also when it comes out of the store (ComesUp)
+KnockWallSync.Show set_enabled	-	on an earth wall of a wizard, made anew for each cast; as its own OnImpact
+LightningStream.hitCount	-	on a stream that the mod makes itself; the boss's partner sets it for each of hers
+LightningStream.targetLocation	-	on streams of minions and seekers, which are made anew; the boss's partner sets it for each of hers
+LightningStream.targetTrans	-	on streams of an arcana, which are made anew; those of the store go to a place
+LobbyScreen.Build SetParent	-	our own window or a line of the game's screens, from no store
+LobbyScreen.Build set_layer	-	our own window or a line of the game's screens, from no store
+LobbyScreen.Build set_localScale	-	our own window or a line of the game's screens, from no store
+Movement.dashInitiated	-	only on wizards, enemies, minions and clones; of what comes from a store only the orbs of the lightning and the ice boss have such a part
+Movement.dashTimer	-	only on wizards, enemies, minions and clones; of what comes from a store only the orbs of the lightning and the ice boss have such a part
+Movement.dashVector	-	only on wizards, enemies, minions and clones; of what comes from a store only the orbs of the lightning and the ice boss have such a part
+Movement.moveVector	-	only on wizards, enemies, minions and clones; of what comes from a store only the orbs of the lightning and the ice boss have such a part
+OnScreenKeyboard.Build SetParent	-	our own window or a line of the game's screens, from no store
+OnScreenKeyboard.Build set_layer	-	our own window or a line of the game's screens, from no store
+OnScreenKeyboard.Build set_localScale	-	our own window or a line of the game's screens, from no store
+OwnTakes.End set_enabled	OwnTakes.Show	Tick shows a shot again as soon as it is over or in the store
+OwnTakes.End set_simulated	OwnTakes.Show	Tick gives a shot its body back as soon as it is over or in the store
+OwnTakes.Show set_enabled	OwnTakes.Show	this is where what a take hid is shown again
+OwnTakes.Show set_simulated	OwnTakes.Show	this is where a shot gets its body back
+OwnTakes.WaitThere set_simulated	OwnTakes.Show	as soon as the wait is over, or the shot is in the store
+ParticleEffect.delayRunning	ParticleEffect.Play	each use sets it: it waits or it does not
+ParticleEffect.reqFollowTrans	ParticleEffect.Stop	as ShockSpear.Start: the glow stops once its spear is gone, and stopping takes it away
+ParticleEffect.followTransform	ParticleEffect.Stop	as Player.HandleHealthRegen: the glow stops at its end, and stopping lets go of whom it follows
+Projectile.boomerangReturning	Projectile.ResetProjectile	the end of each flight sets it
+Projectile.calculatedDamage	Projectile.UpdateCalculatedDamage	Projectile.Start calls it, and a shot from a store is started for each use
+Projectile.flagForReset	Projectile.ResetProjectile	the end of each flight sets it
+Projectile.flyTime	-	only on the spells and shots of wizards, minions or small enemies, which are made anew each time
+Projectile.forcedReturn	Projectile.ResetProjectile	the end of each flight sets it
+Projectile.goThroughWalls	-	on a Wind Falcon, which is made anew for each cast
+Projectile.ignoreNegate	-	only on the spells and shots of wizards, minions or small enemies, which are made anew each time
+Projectile.ignoreProjectileCollisions	-	only on the spells and shots of wizards, minions or small enemies, which are made anew each time
+Projectile.ignoreReflect	-	only on the spells and shots of wizards, minions or small enemies, which are made anew each time
+Projectile.isPointedAtMoveVector	Projectile.CallOnDisable	a shot that goes into the store forgets it
+Projectile.moveSpeed	StoredShots.GoesBack	the ice boss's shards get their speed only once from the game: one that the host's word ended hung still at its next use
+Projectile.moveVector	Projectile.CallOnDisable	a shot that goes into the store forgets it, and its next use gives it a new one
+Projectile.parentEntity	Projectile.Start	a shot from a store is started for each use; OwnTakes puts back whose it was
+Projectile.parentObject	-	OwnTakes puts back whose it was, and ShotsMeet does only what the game does as a blade throws a shot back
+Projectile.ricochetCounter	-	only on the spells and shots of wizards, minions or small enemies, which are made anew each time
+Projectile.rotationVector	Projectile.Start	a shot from a store is started for each use
+Projectile.updateVelocity	HostsWord.GiveBack	when it goes on, and when it comes out of the store (HostsWord.ComesUp); ShotPlaceSync does it for an orb that bursts
+PvpWinTokenWidenPatch.Prefix SetParent	-	our own window or a line of the game's screens, from no store
+RailBursts.Burst set_radius	-	the circle is made anew for each burst
+ReboundSync.Rest set_enabled	ReboundSync.Wake	it follows only spells that are made anew, and Wake shows them again
+ReboundSync.Rest set_simulated	ReboundSync.Wake	it follows only spells that are made anew, and Wake switches them on again
+ReboundSync.ShowsItsEnd SetParent	ReboundSync.Wake	on the glow of a Shock Dart of a wizard, which is made anew for each cast; the game takes it off there too
+ReboundSync.Wake SetParent	ReboundSync.Wake	this is where the glow of a Shock Dart is hung on it again
+ReboundSync.Wake set_enabled	ReboundSync.Wake	this is where what Rest hid is shown again; it follows only spells that are made anew
+ReboundSync.Wake set_simulated	ReboundSync.Wake	this is where what Rest switched off is on again; it follows only spells that are made anew
+SettingsMenu.Build SetParent	-	our own window or a line of the game's screens, from no store
+SettingsMenu.Build set_layer	-	our own window or a line of the game's screens, from no store
+SettingsMenu.Fit set_localScale	-	our own window or a line of the game's screens, from no store
+ShotTakeBack.EndThoseThatBegan set_simulated	ShotTakeBack.EndThoseThatBegan	this is where a shot gets its body back
+ShotTakeBack.GoOut set_simulated	ShotTakeBack.EndThoseThatBegan	in the same frame, for every shot that was put on that list
+ShotTargetSync.Show set_enabled	-	on a homing missile of a wizard, made anew for each cast
+SpawnApplier.Apply SetParent	-	on an object of the level that the mod has just made
+Spectate.ShowCollected SetParent	-	on a soul's glow that the mod has just made
+StandingThings.Make SetParent	-	on an object that the mod has just made
+StandingThings.Make set_localScale	-	on an object that the mod has just made
+StunEffect.duration	-	as Entity.HurtState.OnEnter, which leaves its own time in it too; it is as long as the host's stun
+ThrownItem.ignoreLineLerpPosition	-	on enemies and helpers that leap; the orb of the lightning boss is the only thrown thing from a store
+ThrownItem.lineLerpPosition	ThrownItem.InitThrow	each throw begins with it
+ThrownItem.randomOffset	ThrowLanding.PutBack	as soon as the throw is worked out; caltrops are made anew
+ThrownItem.spriteStartPosition	ThrownItem.SetSpriteVars	each throw begins with it
+ThrownItem.startPosition	ThrownItem.InitThrow	each throw begins with it
+ThrownItem.targetPosition	ThrownItem.ThrowToTargetVector	the orbs are thrown by it, each with a goal of its own
+ThrownItem.throwHeight	-	on the parts of a blob; an orb of the lightning boss is reset by the game
+ThrownItem.useLineCastPosition	ThrowLanding.PutBack	as soon as the throw is worked out; axes and caltrops are made anew
+TitleScreenPatch.BuildNetPanel SetParent	-	our own window or a line of the game's screens, from no store
+TitleScreenPatch.BuildNetPanel set_localScale	-	our own window or a line of the game's screens, from no store
+TouchUndo.Calm set_enabled	-	only on the spells and shots of wizards, minions or small enemies, which are made anew each time
+TouchUndo.Close set_localScale	-	on a Wind Ball or a Vacuum Flame, which are made anew for each cast
+TouchUndo.FalconsGoFor SetParent	-	on the mark of a Wind Falcon, which is made anew with it for each cast; the game hangs it there too
+TouchUndo.GoOn set_enabled	-	a flying spell of a wizard gets back what it had before the touch
+TouchUndo.GoOn set_radius	-	a flying spell of a wizard gets back what it had before the touch
+TouchUndo.RollsOn set_enabled	-	on an Earth Wheel, which is made anew for each cast
+TouchUndo.RollsOn set_size	-	on an Earth Wheel, which is made anew for each cast
+VinePull.isSmallVer	VinePull.Reset	the game's own end of a vine
+VinePull.lostTarget	VinePull.Reset	the game's own end of a vine
+VinePull.pullAnimStarted	VinePull.Reset	the game's own end of a vine
+VinePull.targetPos	VinePull.Initialize	each vine begins with it
+VinePull.targetTrans	VinePull.Reset	the game's own end of a vine
+WallReach.Follow set_offset	-	only on the spells and shots of wizards, minions or small enemies, which are made anew each time
+WallReach.Follow set_size	-	only on the spells and shots of wizards, minions or small enemies, which are made anew each time
+Wave.activationPosition	-	only on waves with a number, which are made anew for each cast or attack; the pillars of the earth boss, the only wave from a store, have none
+Wave.autoTarget	EarthWaves.HasChosen	in the same step of the wave, right after the game has chosen
+Wave.destroyQueued	-	only on waves with a number, which are made anew for each cast or attack; the pillars of the earth boss, the only wave from a store, have none
+Wave.hitStopLayerMask	-	only on waves with a number, which are made anew for each cast or attack; the pillars of the earth boss, the only wave from a store, have none
+Wave.homing	-	only on waves with a number, which are made anew for each cast or attack; the pillars of the earth boss, the only wave from a store, have none
+Wave.homingVector	Wave.InitHomingVars	each wave begins with it
+Wave.lastWavePosition	Wave.ActivateWave	each wave begins with it
+Wave.moveVector	EarthBossEarthPillarState.CreatePillarWave	the pillars of the earth boss are the only wave from a store, and each gets its way
+Wave.spawnTransform	WaveWays.HasComeUp	taken away for one piece only, and put back as that has come up; the pillars of the earth boss, the only wave from a store, never have one
+Wave.stopSpawning	-	only on waves with a number, which are made anew for each cast or attack; the pillars of the earth boss, the only wave from a store, have none
+Wave.targetTrans	-	on waves that seek somebody; the pillars of the earth boss, the only wave from a store, go straight
+Wave.waveCount	-	only on waves with a number, which are made anew for each cast or attack; the pillars of the earth boss, the only wave from a store, have none
+Wave.wavesElapsed	-	only on waves with a number, which are made anew for each cast or attack; the pillars of the earth boss, the only wave from a store, have none
+WaveGaps.PutIn set_offset	-	on a Churning Earth, which is made anew for each cast
+WaveGaps.PutIn set_size	-	on a Churning Earth, which is made anew for each cast
+WizardHelpers.MarkAt set_parent	-	on an object that the mod has just made
+DragonFlights.EndBlows set_enabled	-	on a dragon of Aqua Dragon, which is made anew for each cast
+HostsWord.StopBlow set_enabled	HostsWord.BlowAgain	as soon as it waits no more, and ComesUp asks for it before each new flight
+HostsWord.BlowAgain set_enabled	HostsWord.BlowAgain	this is where the blow is switched on again
+HostsWord.OnSessionEnd set_enabled	HostsWord.OnSessionEnd	this is where the blow is switched on again

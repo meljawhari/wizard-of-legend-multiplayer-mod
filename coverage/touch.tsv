@@ -1,0 +1,216 @@
+# What an attack of the game does, besides its damage, once it has touched somebody, and what the engine itself calls at a touch (OnTrigger...,
+# OnCollision...), each with its answer: at the edge of its reach it touches on one screen and not on the other. A method without an answer may
+# go off, stop or break at another moment on every screen: tools/Catalog (OwnChoices.cs) fails until it has one.
+# method, or type for all its methods <TAB> answer <TAB> where or why
+#   handled   the mod sees to it; the third field begins with its file
+#   harmless  nothing of it stays different
+#   unused    no player comes across it
+# Never write an answer that nobody checked: leave the method out, and the tool names it.
+#
+# Arcana: each acts at once, and the host's word about the touch corrects it (ArcanaMeets.cs says how for each)
+Player+TeleStrikeState::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+Player+UseBlazingBlitz::SetHitTarget	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+Player+UseEarthDrill::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+Player+UseEarthRebound::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+Player+UseExplosiveCharge::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+Player+UseFlameWolf::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+Player+UseFrostSurf::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+Player+UseHeroicLeap::SetHitTarget	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+Player+UseMindControlCloud::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+Player+UsePiercingShock::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back. A friend's copy does nothing before the word (copiesWait)
+Player+UseShieldCharge::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+Player+UseShockWhip::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back; WhipLashes.cs: and from which of its lashes on
+Player+UseTornadoKick::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+BabylonScales::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+ChaosBall::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back. A friend's copy does nothing before the word (copiesWait)
+ChaosLunge::OnTargetEntHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+ChaosPillar::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+CurrentBurst::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+EarthRebound::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+ExplodingBoulder::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+LightningSword::OnEntityHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+PhantomRogue::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back. A friend's copy does nothing before the word (copiesWait)
+PoisonBolasProjectile::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met, an enemy's too (TargetCaught.ByEnemies); what only one screen's met is made up for or taken back
+Twister::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+VacuumFlame::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+WaterBallProjectile::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met, an enemy's too (TargetCaught.ByEnemies); what only one screen's met is made up for or taken back
+WindArcherChargedArrow::OnTargetHit	handled	ArcanaMeets.cs: a wizard's: the host says whom it met. The air boss's: AttackTouchSync.cs, each by its number. A wind archer's: ArcanaMeets.cs. A friend's copy does nothing before the word (copiesWait) too (TargetCaught.ByEnemies)
+WindBall::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+IonSpike::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+WindFalcon::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+CreepingTendril::OnTargetColHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+DragonStomp::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+EarthWheel::EntityHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back. A friend's copy does nothing before the word (copiesWait)
+BoltClaymore::OnInitialImpact	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back. A friend's copy does nothing before the word (copiesWait)
+FlameTrap::OnTargetHit	handled	ArcanaMeets.cs: a guest's waits for the host's word
+AirSlideTrap::Detonate	handled	ArcanaMeets.cs: a guest's waits for the host's word
+SwordStorm::IncrementHitCounter	handled	ArcanaMeets.cs: a guest's waits for the host's word
+CreepingTendril::OnTargetEntHit	handled	EnemyStatusSync.cs: it only gives a status, and only the host's does; the next tendril follows from OnTargetColHit
+TornadoKickBase::OnTargetHit	handled	ArcanaMeets.cs: the list of those that the whirl carries along comes with the kick's touch
+TornadoKick::HitEntity	handled	GrabSync.cs: only the host moves an enemy or a wizard that is carried along
+IceLance::GrabTargetOnContact	handled	PropSync.cs: at one that it cannot carry it breaks, where the host says; whom it carries only the host moves (GrabSync.cs)
+VacuumShot::GrabTargetOnContact	handled	GrabSync.cs: only the host moves an enemy or a wizard that is carried along; VacuumLanes.cs: which shot of a volley holds him the host says
+MortalCoilProjectile::OnTargetHit	handled	GrabSync.cs: only the host moves an enemy or a wizard that is carried along
+VoidShift::OnTargetHit	handled	GrabSync.cs: only the host moves an enemy or a wizard that is carried along
+VineTrap::EntityEventHandler	handled	ArcanaMeets.cs: a guest's waits for the host's word; GrabSync.cs: only the host moves whom it holds
+BlazingComboProjectile::OnTargetHit	handled	GrabSync.cs: only the host moves an enemy or a wizard that is carried along
+Player+WaterDash::OnHitTarget	handled	GrabSync.cs: only the host moves an enemy or a wizard that is carried along
+AquaPrisonProjectile::OnTargetHit	handled	TargetCaughtSync.cs: it stays at whom the host's caught
+BallLightning::OnTargetHit	handled	TargetCaughtSync.cs: it stays at whom the host's caught
+ChaosEraser::OnTargetHit	handled	TargetCaughtSync.cs: it stays at whom the host's caught
+ChaosSwordProjectile::OnTargetHit	handled	SwordTouchSync.cs: it sticks to whom the host's stuck to
+EarthDrillProjectile::OnTargetHit	handled	DrillSync.cs: it bores where the host's does
+FlameReturner::OnTargetHit	handled	ReboundSync.cs: it turns, or goes on to the next one, where the host's does
+IceBoomerang::OnTargetHit	handled	ReboundSync.cs: it turns, or goes on to the next one, where the host's does
+ShockSpear::HandleEntityCollision	handled	ReboundSync.cs: it turns, or goes on to the next one, where the host's does
+HomingMissile::OnTargetHit	handled	ShotTargetSync.cs: it goes for whom the host's goes for; MissilesPast.cs: and flies on the way the host's does
+WindShuriken::OnTargetHit	handled	WindShurikens.cs: it touches at the host's word
+KnockbackWall::OnImpact	handled	KnockWallSync.cs: it breaks at the host's word
+AquaDragon+AttackState::OnTargetHit	handled	HunterSync.cs: a dragon goes for whom the host's goes for
+#
+# Enemies and bosses: a touch counts when the host says so
+AirBoss+AirBossTornadoDashState::OnTargetHit	handled	AttackTouchSync.cs: the host says that it has touched the wizard
+Blob+BlobAttackState::CheckCollision	handled	AttackTouchSync.cs: the host says that it has touched a wizard, or anything else (ByAnything)
+BlobRoller+BlobRollState::OnTargetHit	handled	AttackTouchSync.cs: the host says that it has touched the wizard
+Cyclops+CyclopsAttackState::OnLaserHit	handled	AttackTouchSync.cs: the host says that it has touched a wizard, or anything else (ByAnything)
+EarthBoss+EarthBossDrillAttackState::OnTargetHit	handled	AttackTouchSync.cs: the host says that it has touched the wizard
+EarthLancer+EarthLancerDrillChargeState::OnTargetHit	handled	AttackTouchSync.cs: the host says that it has touched the wizard
+FireBoss+FireBossFireDashState::OnTargetHit	handled	AttackTouchSync.cs: the host says that it has touched the wizard
+MimicEnemy+MimicAttackState::CheckCollision	handled	AttackTouchSync.cs: the host says that it has touched a wizard, or anything else (ByAnything)
+Rogue+RogueLungeState::StopLunge	handled	AttackTouchSync.cs: the host says that it has touched a wizard, or anything else (ByAnything)
+SuperBlob+SuperBlobAttackState::OnTargetHit	handled	AttackTouchSync.cs: the host says that it has touched a wizard, or anything else (ByAnything)
+SuperKnight+SuperKnightLungeState::OnAttackHit	handled	AttackTouchSync.cs: the host says that it has touched the wizard
+ThunderKnight+ThunderKnightThunderChargeState::OnTargetHit	handled	AttackTouchSync.cs: the host says that it has touched the wizard
+ThunderRogue+ThunderRogueTeleStabState::OnTargetHit	handled	AttackTouchSync.cs: the host says that it has touched the wizard
+ThunderRogue+ThunderRogueTeleStrikeState::OnTargetHit	handled	AttackTouchSync.cs: the host says that it has touched the wizard
+VortexTrap::OnTargetHit	handled	AttackTouchSync.cs: the host says that it has touched the wizard
+FinalBoss+FinalBossChaosBallState::OnProjectileHit	handled	AttackTouchSync.cs: of the last boss, told apart by a number: the big balls by their order, the small ones by their dice
+FinalBoss+FinalBossChaosBeamState::OnTargetHit	handled	AttackTouchSync.cs: of the last boss, told apart by the place
+FinalBoss+FinalBossChaosGrabState::OnChaosCoilHit	handled	AttackTouchSync.cs: of the last boss, told apart by the place
+FinalBoss+FinalBossSuperCoilState::TargetHit	handled	AttackTouchSync.cs: of the last boss, told apart by the place
+AirBoss+AirBossVortexState::OnHit	handled	VortexSync.cs: the whirl comes up at whom the host's caught
+ThunderLancer+ThunderLancerPiercingShockState::OnTargetHit	handled	ShotPlaceSync.cs: it stops at whom the host's met, and the lance bursts where the host's does
+WindLance::GrabTargetOnContact	handled	ShotPlaceSync.cs: it stops at whom the host's met, and the lance bursts where the host's does
+Laser::HandleAttackCollision	handled	OtherTargets.cs: the beam ends at whom the host's does
+Rogue+RogueAttackState::OnAttackHit	harmless	it only sets a later end of the stab, and that end is the host's
+#
+# Nothing that could differ for long
+Arrow::OnTargetHit	harmless	a list that this arrow alone reads and nothing acts on: whom it touched already
+FireArc::OnTargetHit	harmless	a small fire where it touched, without a blow of its own
+BoltClaymore::OnTargetHit	harmless	two lines of lightning to whom it struck. That it goes off is ArcanaMeets.cs
+BoltRail::CreateChain	harmless	a line of lightning to whom it touched and a burst without a name, which has no blow. Of a guest's own rail RailBursts.cs draws it
+FireBounce::OnTargetHit	harmless	it ends there, as every shot does at its first touch: Projectile::HandleCollision
+Boulder::CreateBurst	harmless	not at whom it touched: at the boulder's own place, where it ends with this touch; whom the burst hits the host says
+Player+UseVineJump::OnKickHit	harmless	the kick at the end of the leap: its pose, a burst of stones and a sound. It changes a place that nothing reads any more
+BoulderShield::OnAttack	harmless	the shield flashes and jerks; its strength and its end are not touched. A blow at a boulder takes nothing either: its Health is invulnerable in the prefab, and no code of the game changes that
+ChaosBeam::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+ChaosBeamOrb::OnBeamHit	harmless	it only passes the touch on to the last boss, whose touches are AttackTouchSync's
+ChaosCircle::OnTargetHit	handled	ArcanaMeets.cs: the host says whom it met; what only one screen's met is made up for or taken back
+FlakField::OnColHit	harmless	which way the next blow pushes: the host's blow does that
+FreezingLungeFist::TargetHit	harmless	whom it does not strike a second time: blows are the host's
+Player+UseBlazingCombo::OnTargetHit	handled	ArcanaMeets.cs: only at one that cannot be carried along: the host says whom it met. The wizard stops there and its fists burst right there
+Player+UseFlamePunch::OnTargetHit	handled	ArcanaMeets.cs: only at an enemy that cannot be carried along: it stops there and leaps back further, 4 units and not 2.5. The game never makes that leap short again; in a session each cast begins with the short one
+Player+FreezingLungeState::OnTargetHit	handled	ArcanaMeets.cs: only the signature: the host says at whom each of its three lunges stopped
+DragonBreath::OnTargetHit	harmless	it pushes whom it touched, and pushes are the host's (EvadePushSync.cs)
+VineJumpWhip::OnTargetHit	handled	ArcanaMeets.cs: the wizard leaps to whom the host's vine touched last. A friend's copy goes by the host's word alone; the own wizard whose vine is back before the word still leaps when it comes
+PressureWave::OnTargetHit	harmless	its limit is set only for the relic of random disasters, and the host starts those (RelicStrikes.cs)
+#
+# No player comes across these
+ChaosNullifier::OnTargetHit	unused	no code of the game creates its arcana
+LightningComboProjectile::OnTargetHit	unused	no code of the game creates its arcana
+BoltRush::AddMark	unused	no code of the game creates its arcana
+WaterWall::OnSlowAnim	unused	no code of the game creates its arcana
+Snowman::ExcludeTarget	unused	no code of the game creates its arcana
+Player+UseShockSpin::OnHit	unused	no code of the game creates its arcana
+Player+UseMobiusIgnition::OnHit	unused	no code of the game creates its arcana
+Player+UseFrostPunch::SetHitTarget	unused	no code of the game creates its arcana
+Player+UseChaosStasis::OnEntityCollision	unused	no code of the game creates its arcana
+SpikeSpider::OnCollision	unused	nothing of the game creates one (not-synced.tsv)
+#
+# Shots, waves and seekers
+Projectile::HandleCollision	handled	PropSync.cs: the host says where a shot ended at a wizard, an enemy or a thing that breaks; one that goes on to the next is ReboundSync's. One that ended here only is over a little early
+Projectile::OnTriggerEnter2D	handled	ShotsMeet.cs: shots that meet each other
+Arrow::HandleCollision	handled	PropSync.cs: as every shot
+ChargedArrow::HandleCollision	handled	PropSync.cs: as every shot
+AquaPrisonProjectile::HandleCollision	handled	TargetCaughtSync.cs: whom it holds the host says; the rest is drops of water
+ShockDart::HandleCollision	handled	ReboundSync.cs: whom it touched and where to it goes on
+ThunderOrbProjectile::HandleCollision	handled	ReboundSync.cs: whom it touched and where to it goes on
+VoltSplinterProjectile::HandleCollision	handled	ReboundSync.cs: whom it touched and where to it goes on
+WaterBounceProjectile::HandleCollision	handled	ReboundSync.cs: whom it touched and where to it goes on
+WaterBounceProjectile::OnCollisionEnter2D	handled	ReboundSync.cs: where it bounced off a wall
+ProjectileWallDetector::OnTriggerEnter2D	handled	WallContacts.cs: walls are in the same place everywhere; two at once end it once
+BubbleProjectile::OnCollisionEnter2D	harmless	it squeezes at a wall, which every screen has
+NegateProjectiles::OnTriggerEnter2D	handled	ShotsMeet.cs: what a blade or a shield takes away
+NegateWaves::OnTriggerEnter2D	handled	WavesMeet.cs: a shield or a fire takes a wave away at the host's word
+Wave::OnWaveCollision	handled	WavesMeet.cs: which of two waves goes on
+WaveCollisionDetector::OnTriggerEnter2D	handled	WavesMeet.cs: it only hands on to Wave.OnWaveCollision
+Wave::HandleCollision	handled	WavesMeet.cs: a wave that stops at whom it hits
+EarthWave::HandleCollision	handled	WavesMeet.cs: a wave that stops at whom it hits; one that runs on (Earth Dash) bursts at one who may evade by the host's word
+MagSphere::OnTriggerEnter2D	harmless	sparks
+MagSphere::OnTriggerStay2D	harmless	it bends the shots of others and makes them its wizard's. One that only grazes it on one screen flies another way there until its flight is over, a second at most; whom it hits the host says
+Seeker::HandleCollision	handled	SeekerSync.cs: it goes off at whom the host's does
+FlameSeeker::HandleCollision	handled	SeekerSync.cs: it goes off at whom the host's does
+IceSeeker::HandleCollision	handled	SeekerSync.cs: it goes off at whom the host's does
+ThunderSeeker::HandleCollision	handled	SeekerSync.cs: it goes off at whom the host's does
+WindSeeker::HandleCollision	handled	SeekerSync.cs: it goes off at whom the host's does
+Ward::OnTargetHit	harmless	its mark comes anew with each pulse, and marks of enemies and wizards are the host's
+ChaosWard::OnTargetHit	harmless	its mark comes anew with each pulse, and marks of enemies and wizards are the host's
+MeleeAttackObject::CheckCollision	harmless	a note that nothing but it and Bolt Rail reads (for that one: RailBursts.cs)
+BoltRail::CheckCollision	handled	RailBursts.cs: the burst of the last blow comes where the host's came, and only if the host's came
+Attack::OnTriggerEnter2D	handled	WizardHitSync.cs: blows are the host's, on enemies EnemySyncPatch.cs; what else a touch does is in this list by its handler
+GravityEffector::OnTriggerEnter2D	harmless	the pull of a vortex on bodies whose places are the host's; the speed it leaves a wizard with is too (PullEnds.cs)
+WallWaveColumn::OnTriggerEnter2D	harmless	it falls at the end of its way, at a thing of the same attack
+# Traps and rooms
+Hazard::OnTriggerEnter2D	handled	ContactTraps.cs: only the host's steps set it off
+FloorSpike::OnTriggerEnter2D	handled	ContactTraps.cs: only the host's steps set it off
+IceTrap::OnTriggerEnter2D	handled	ContactTraps.cs: only the host's steps set it off; one of a wizard bursts after half a second anyway
+HazardTrigger::OnTriggerEnter2D	handled	HazardRoomSync.cs: only the host turns a group of traps over
+Blockcade	harmless	a wizard near it puts it among what enemies and helpers can aim at, and those that reset themselves take it out again as the wizard leaves; whom they aim at the host says, and it breaks as every crate does
+ProjectileHazard	unused	no room has it
+Destructible::OnTriggerEnter2D	handled	PropSync.cs: what the own wizard breaks by running into it, and what the host says
+SurvivalRoom::OnTriggerEnter2D	handled	SurvivalRoomSyncPatch.cs: only the host sets a room off
+MiniBossActivationCircle	handled	SurvivalRoomSyncPatch.cs: the host sees the press; the prompt is OwnPrompts'
+BossRoomEventHandler::OnTriggerEnter2D	handled	BossRoomGathering.cs: the host alone moves the wizards in
+EndingRoomEventHandler::OnTriggerEnter2D	handled	BossRoomGathering.cs: the host alone moves the wizards in, and it starts once
+AirBossBirdTrigger::OnTriggerEnter2D	harmless	birds that fly up
+EnemyHPBarActivator::OnTriggerEnter2D	harmless	an enemy without a bar that comes into its circle gets one; the bar shows the enemy's health, which is the host's
+Dove::OnTriggerEnter2D	handled	EnemySyncPatch.cs: a step on it is a blow, and those the host decides
+Rat	unused	no code, room or scene has it
+CompassIndicatorTrigger::OnTriggerEnter2D	handled	RunNumbersSync.cs: what is found on the map is the host's
+MinimapSection::OnTriggerEnter2D	handled	RunNumbersSync.cs: what is found on the map is the host's
+OverdriveRegenZone	handled	SignatureZone.cs: the host charges
+Portal::OnTriggerEnter2D	handled	ExitPortalSync.cs: who goes through and where to
+NextLevelLoader	handled	ExitPortalSync.cs: the next floor is the host's; the prompt is OwnPrompts'
+PvpController	handled	PvpRoundSyncPatch.cs: the host begins a round
+PvpStageLoader	handled	PvpRoundSyncPatch.cs: a prompt; only the host loads the arena
+BgmChanger	harmless	the music of the next part, once the wizard or thing that it names walks through; every screen has all wizards there
+Checkpoint::OnTriggerEnter2D	handled	PitReturn.cs: where a wizard comes back after a fall the host says
+HubEventHandler::OnTriggerEnter2D	handled	TutorialSyncPatch.cs: the scene with the knight
+# Loot, people and shops: what is taken, bought or said the host says; what comes near is a prompt, for the own wizard only
+Gold	handled	FloorLootSync.cs: who takes it the host says; what a guest's wizard took too early comes back
+Platinum	handled	FloorLootSync.cs: who takes it the host says; what a guest's wizard took too early comes back
+HealthPowerup	handled	FloorLootSync.cs: who takes it the host says; what a guest's wizard took too early comes back
+ItemDrop	handled	FloorLootSync.cs: who takes it the host says; what a guest's wizard took too early comes back
+SkillDrop	handled	FloorLootSync.cs: who takes it the host says; what a guest's wizard took too early comes back
+SoulPowerup	handled	SpectatePatch.cs: the soul goes to the ghost at the host's word
+RelicWell	handled	FloorLootSync.cs: a relic lies where the host says, so it is in the well on both or on none; only the host's well gives gold, and the relic is gone at the host's word
+ManaPowerup	unused	the game never drops one
+Npc	handled	NpcOwnershipPatch.cs: who talks to whom; the prompt is for the own wizard
+BroomNpc	harmless	its touch is empty
+Candle	harmless	its touch is empty
+TreasureChest	harmless	its touch is empty
+JukeboxNpc	handled	RoomKeepers.cs: a prompt; the choice of music is told
+LoadoutNpc	handled	OwnPrompts.cs: a prompt, for the own wizard only
+WardrobeNpc	handled	OwnPrompts.cs: a prompt, for the own wizard only
+SpellBookNpc	handled	OwnPrompts.cs: a prompt, for the own wizard only
+MimicNpc	handled	OwnPrompts.cs: a prompt, for the own wizard only
+TrophyShelf	handled	OwnPrompts.cs: a prompt, for the own wizard only
+MirrorNpc	handled	RunChoiceSync.cs: a prompt; what is chosen is told
+StoreItem	handled	NpcOwnershipPatch.cs: a prompt; the purchase is the host's or the buyer's
+MuseumPlacard	handled	TutorialSyncPatch.cs: a prompt, and what is read
+NPCSpawner::OnTriggerEnter2D	handled	GreeterSync.cs: who comes out on one screen comes out on all; a wizard that stops at the edge is a little further on its own screen
+ChallengeMerchant	unused	the prefab exists, but no code, room or scene of the game creates it
+SlotsNpc	unused	the game never creates a slot machine
+StoreNPC	unused	the old shop, which no code of the game creates
+UnlockNotifierTest	unused	no scene or prefab has it
+WinTokenTest	unused	no scene or prefab has it

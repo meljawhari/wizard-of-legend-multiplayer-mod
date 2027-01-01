@@ -1,0 +1,82 @@
+# The host's words name enemies by number, and one that has died is gone from that list at once: what does each handler do then, and what does a player see?
+#   Class.method <TAB> living or body <TAB> kind <TAB> File.cs: why
+# body:         it also finds one that has just died and still lies there (EntityOrFallen, FellJustNow, Fell); living: it does not
+# goes on:      what the word says is seen all the same
+# nothing left: what it says went with the enemy, or cannot be on a body
+# never:        that cannot come about, or nobody would see it
+# own:          this screen's own choice goes on until the host's next word
+# later:        the word waits, and is dropped after its time
+# "Debug only: File.cs: ...": the test build must have it, and the players' build must not.
+# tools/PatchCheck finds them (GoneHere.cs) and fails for one that is not here.
+ArcanaMeets.IsHereAlive	living	never	Debug only: ArcanaMeets.cs: that is the question: a test holds the word until its target has died here
+ArcanaMeets.SayLater	body	never	Debug only: ArcanaMeets.cs: a test makes up a word about a wizard, who does not die in it
+ArcanaMeets.HearNow	body	goes on	ArcanaMeets.cs: whoever has no body either stays in the list of words, and Tick says what comes of it
+ArcanaMeets.HearOwners	body	never	ArcanaMeets.cs: on the host. One that has died there cannot stop the ride any more (CanStop), and the word is refused after a quarter of a second
+ArcanaMeets.Take	body	goes on	ArcanaMeets.cs: the arcana goes on at the body that lies there. Whoever is gone altogether: Tick
+ArcanaMeets.Tick	body	goes on	ArcanaMeets.cs: if there is no body either, the wizard stands in for it where the game only asks whether it met somebody (Network/MeetsWhom.cs); the others say so in the log
+AttackTouchSync.DashOf	living	never	AttackTouchSync.cs: the host asks its own air boss which dash it is in, as it tells of the touch
+AttackTouchSync.IsItsTornadoOut	living	goes on	AttackTouchSync.cs: if the boss has died there is no dash to wait for, and the word goes on as one without a number
+AttackTouchSync.MeetAThing	living	nothing left	AttackTouchSync.cs: the attack of an enemy that has died here meets nobody any more, and the game's handler is not called with nobody
+AttackTouchSync.NotOutYet	living	nothing left	AttackTouchSync.cs: the attack of an enemy that has died is over, and the wizard's hurt has a word of its own (WizardHitSync)
+AttackTouchSync.ShowBeforeEnd	living	nothing left	AttackTouchSync.cs: the attack of an enemy that has died is over, and the wizard's hurt has a word of its own (WizardHitSync)
+AttackTouchSync.ShowEndedRoll	living	nothing left	AttackTouchSync.cs: a roller that has died rolls no more; the wizard's hurt has a word of its own (WizardHitSync)
+AttackTouchSync.ShowState	living	nothing left	AttackTouchSync.cs: what follows the touch is a state of the enemy, and it is in its last one
+AttackTouchSync.StateNow	living	never	AttackTouchSync.cs: only the line in the log, which says that it is not here
+AttackTouchSync.StrikeOn	living	never	AttackTouchSync.cs: it is asked only after the rogue was found here in his strike, in the same step
+AttackTouchSync.Tick	living	nothing left	AttackTouchSync.cs: a word that waits for the enemy's state goes unseen after its time and is named in the log
+EnemyPictures.Hear	living	nothing left	EnemyPictures.cs: the picture of an attack, and its death has a picture of its own
+EnemyPuppets.BossTargetPostfix	body	goes on	EnemySyncPatch.cs: an enemy that went for it goes for the place where it fell (EnemyTarget.NoWizard, Fell)
+EnemyPuppets.LastBossTargetPrefix	body	goes on	EnemySyncPatch.cs: an enemy that went for it goes for the place where it fell (EnemyTarget.NoWizard, Fell)
+EnemyPuppets.TargetPrefix	body	goes on	EnemySyncPatch.cs: an enemy that went for it goes for the place where it fell (EnemyTarget.NoWizard, Fell)
+EnemyRecovers.Show	body	goes on	EnemyRecovers.cs: the ice breaks on the body too; without a body there is nothing in it
+EnemyStatusSync.Show	living	nothing left	EnemyStatusSync.cs: nobody burns or is poisoned after its death; a lethal one is heard all the same
+EnemyTarget.Refresh	body	goes on	EnemySyncPatch.cs: an enemy that went for it goes for the place where it fell (EnemyTarget.NoWizard, Fell)
+EntitySpawnSync.ClientSpawn	body	goes on	EntitySpawnSyncPatch.cs: the minion of a summoner that has just died comes all the same. Not for who joined after its death: there it stays unseen, and the log says so
+EvadePushSync.GuestReceive	living	nothing left	EvadePushSync.cs: a push moves somebody who evades, and a body evades nothing
+GripSync.Hear	body	goes on	GripSync.cs: the rock grows around the body, as on the host
+GroundAims.IsFirstAwaited	living	never	Debug only: GroundAims.cs: a copy that is gone waits for no place, so the place is let go after its time as before
+GroundAims.LetGo	living	never	Debug only: GroundAims.cs: only a note for the recording; places of an enemy that is gone go unused
+HitCountSync.Show	body	goes on	HitCountSync.cs: the boss's burst comes on the body too
+HitLooks.IsDone	body	goes on	HitLooks.cs: spark and sound come where it fell (FellJustNow)
+HitLooks.Receive	body	goes on	HitLooks.cs: the blow that killed looks as on the host, on the body or where it fell
+HitNumbers.ArrivalOf	body	goes on	HitNumbers.cs: tells one that has died from one that has yet to come
+HitNumbers.Show	body	goes on	HitNumbers.cs: the number of the last blow comes over the body or where it fell
+HunterSync.Heard	living	own	HunterSync.cs: the host's looks for another one as its own dies and says so; until then this one goes on as it did
+InReach.SetStrike	body	goes on	InReach.cs: strike, wave, vine or rock go for the body, as the host's went for who still stood there
+InReach.SetVines	body	goes on	InReach.cs: strike, wave, vine or rock go for the body, as the host's went for who still stood there
+InReach.SetWaves	body	goes on	InReach.cs: strike, wave, vine or rock go for the body, as the host's went for who still stood there
+InReach.TakeTheHosts	body	goes on	InReach.cs: strike, wave, vine or rock go for the body, as the host's went for who still stood there
+MimicShake.Show	living	nothing left	MimicShake.cs: only a chest that still stands there shakes
+MimicShake.ShowTheFirst	living	later	MimicShake.cs: the word waits 3 s for the mimic to be there; one that has died does not shake
+MinionLasers.TryShow	living	later	MinionLasers.cs: the word waits a moment for a minion that has yet to come; one that is gone fires no more
+PhantomTargetSync.Picked	body	goes on	PhantomTargetSync.cs: the phantom goes for the body: it leaps or shoots at the place once, and then asks for the next one
+PhantomTargetSync.Show	body	goes on	PhantomTargetSync.cs: the phantom goes for the body: it leaps or shoots at the place once, and then asks for the next one
+PropSync.IsOver	living	goes on	PropSync.cs: the shot ends at the place that the word names all the same; only what its touch means for the shots beside it (SistersFlyOn) is left out, and no other shot meets an enemy that is dead here
+ReboundSync.Show	body	goes on	ReboundSync.cs: the spark, the burst and the next flight come at the body; a thunder orb bursts at the place of the word if there is none
+RelicStrikes.Bomb	body	goes on	RelicStrikes.cs: the fire bomb hangs on the body and goes off there, as on the host
+RelicStrikes.Burst	body	goes on	RelicStrikes.cs: the burst comes at the body, as on the host
+RelicStrikes.Show	living	never	RelicStrikes.cs: this lookup is for the charm alone, and nobody who has died is charmed
+SentryShots.TakeTheHosts	body	goes on	SentryShots.cs: the arrow flies at the body; without one the log says so and the orb stays
+ShieldCount.Show	body	goes on	ShieldCount.cs: the count goes on with the enemy that lies there; without one its shield is gone too
+ShotPlaceSync.ShowStream	body	goes on	ShotPlaceSync.cs: the last streams of a lancer that has fallen go where the host's went
+ShotTargetSync.TakeEarly	body	goes on	ShotTargetSync.cs: a knight goes for the body, as the host's does (KnightRuns.BodyEnds keeps it). A missile keeps its own choice until it sets off
+ShotTargetSync.Show	body	goes on	ShotTargetSync.cs: a homing missile sets off for the body too, and flies on from where the host's struck (MissilesPast.Flies). A phantom knight too: the host's strikes at the body for as long as it lies there, and says nothing new (KNIGHTSLATE6)
+ShotsMeet.HasToThrowBack	body	goes on	ShotsMeet.cs: the shield of one that has just died has thrown the shot back all the same
+ShotsMeet.Show	body	goes on	ShotsMeet.cs: the shot belongs to who threw it back, also a body; if that one is gone it still flies the host's way
+StandingThings.Describe	living	never	StandingThings.cs: asks whether the thing is a wizard's, on the host
+StandingThings.Dress	living	nothing left	StandingThings.cs: what stood on an enemy goes with it; who joins is told of the living only
+StandingThings.Make	living	nothing left	StandingThings.cs: what stood on an enemy goes with it; who joins is told of the living only
+SwordTouchSync.Show	body	goes on	SwordTouchSync.cs: the sword sticks in the body; without one it stays where the word says, and is seen, for only a wall hides its blade
+TargetCaughtSync.DeathIsToCome	living	never	Debug only: TargetCaughtSync.cs: the test asks just that, whether it has died here yet
+TargetCaughtSync.Hear	body	goes on	TargetCaughtSync.cs: hands the word on to the handlers of its arcana, which have lines of their own
+TargetCaughtSync.ShowNews	body	goes on	TargetCaughtSync.cs: Chaos Eraser, Aqua Prison and Ball Lightning do at the body what they do at who still stands
+TargetCaughtSync.Those	body	never	TargetCaughtSync.cs: only the line in the log, about a word that changed nothing
+TrainingDummies.IsPutHome	living	never	TrainingDummies.cs: a training dummy does not die
+TrainingDummies.Show	living	never	TrainingDummies.cs: a training dummy does not die
+VacuumLanes.Show	body	goes on	VacuumLanes.cs: the body has its lane like the others, so that the others get the host's
+VortexSync.Show	living	nothing left	VortexSync.cs: a boss that has fallen draws nobody in
+WizardHelpers.Aim	body	goes on	WizardHelpers.cs: the helper strikes at the place where it fell (Fell)
+WizardHelpers.NameFamiliars	living	never	WizardHelpers.cs: asks whether the number of a familiar is free, not for a target
+WizardHelpers.TrackPrefix	body	goes on	WizardHelpers.cs: the turret's volley goes to the place where it fell (Fell)
+WizardHitSync.GuestReceive	living	goes on	WizardHitSync.cs: only the mark of a Chaos Lunge asks who struck; the hurt itself is in the word
+WizardHitSync.InfoOf	living	goes on	WizardHitSync.cs: damage, place and effects are in the word; who struck matters only for what goes back to it

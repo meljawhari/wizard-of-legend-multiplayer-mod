@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Puts marks into the test build: what each patch did in a run. Run by Invoke-ModBuild (scripts/lane-common.ps1).
+       Needs local.props with a game folder that has BepInEx, for Mono.Cecil. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\..\local.props" Condition="Exists('$(MSBuildThisFileDirectory)..\..\local.props')" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net35</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <BepInExCoreDir>$(GameDir)\BepInEx\core</BepInExCoreDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)\Mono.Cecil.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Mono.Cecil.Rocks"><HintPath>$(BepInExCoreDir)\Mono.Cecil.Rocks.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+</Project>

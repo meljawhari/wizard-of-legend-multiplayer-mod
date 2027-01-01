@@ -1,0 +1,28 @@
+# The game shows a sign over somebody where the thing happens, and much happens on one screen only. What shows it on the other screens?
+# Read by tools/PatchCheck (Gestures.cs), which fails for a method of the game without a row, and for a row that shows no sign.
+# class.method<TAB>what shows it on the other screens
+StoreItem.Buy	NpcOwnershipPatch.cs: bought for gold, ShopSounds.Laughs with the news of the purchase; a no and what costs platinum, ShopSounds.Tell
+ItemStoreItem.Buy	as StoreItem.Buy
+ItemStoreItem.PlayDenyBuyEffects	a no: ShopSounds.Tell
+ItemStoreItem.BuyWithPlat	a no: ShopSounds.Tell
+SkillStoreItem.Buy	as StoreItem.Buy
+OutfitStoreItem.Buy	a no: ShopSounds.Tell; nobody laughs at a purchase
+JukeboxNpc.SelectAlbum	RoomKeepers.cs shows it with the news of the choice
+LoopNpc.HandleConditionalInteraction	RunChoiceSync.cs, with the news of the choice
+DifficultyNpc.HandleConditionalInteraction	RunChoiceSync.cs, with the news of the choice
+RandomBuildNpc.HandleConditionalInteraction	RunChoiceSync.cs, with the news of the choice
+JewelerNpc.HandleConditionalInteraction	RunChoiceSync.cs, with the news of the choice
+EpicBeardWizardNpc.LockLevel	RunChoiceSync.cs, with the news of the choice
+BankerNpc.TradeGold	NpcOwnershipPatch.ApplyBankerTrade, with the news of the trade
+DoctorNpc.HandleConditionalInteraction	NpcOwnershipPatch.cs (KindDoctor), with the news of the treatment
+CollectorNpc.DialogResponse	every screen has the relic in the well and its answer: Collector1 on both, room-npcs 2026-12-29_22-02-07, 176.8 s
+EmoteRandomizer.HandleTimer	nothing: a crowd that each screen rolls for itself (dice.tsv)
+TreasureChestElemental.AdvanceElementSequence	ChestSyncPatch.cs: the chest opens a lock at the host's word, and this runs on every screen
+TreasureChestElemental.ResetElementSequence	ChestSyncPatch.cs, as the lock
+LootManager.DropSoul	SpectatePatch.cs, ShowDropped: the ghost notices a soul that the host dropped
+FreePurchaseChance.OnBuyEvent	FreePurchase.Show, with the news of the purchase
+PlatFinderItem.OnMinimapReveal	RelicChance.cs: the host tells who found platinum
+HubEventHandler.LanovaKnightCutScene	TutorialSyncPatch.cs: the scene runs on every screen, in step with the host's
+Ghost/IdleState.Update	GhostEmotes.cs tells what the own ghost shows
+Ghost/DanceState.OnEnter	GhostEmotes.cs tells what the own ghost shows
+Player.ShowEmote	nothing: right Ctrl and a number key, read by the game past its key bindings (not-synced.tsv, CharmShort); what the mod has for it goes to all, PingEmote.cs

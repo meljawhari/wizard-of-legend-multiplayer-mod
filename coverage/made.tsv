@@ -1,0 +1,125 @@
+# Who ends what the mod itself makes, and when? Read by tools/PatchCheck (Made.cs), which finds every place where the mod makes an object and fails for one that is not here.
+# Class.method<TAB>what<TAB>who ends it<TAB>why, also if its wizard falls or leaves
+# itself: it puts itself away, read out of the game's code ("itself <kind>" if what is made is not named by its kind). under: it goes with what it hangs under (making it under nothing is a fault).
+# mod <Class.method>: that method ends it. game <Type::Method>: the game makes the same in that method, or ends it there, and needs no more. word: it has a number of the host's, whose word ends it.
+# floor: it stays until the floor is left, as on the host. screen: a window or a part of the screen, kept or gone with its scene.
+# An attack of the game (Attack.CirclePrefab and its like) has no end of its own: the circle of a Bolt Rail stayed on the guests (O422).
+AttackDice.NewEmitterMovesTheDice	ParticleEffect	itself	Debug only: asked for once, to see whether the game's dice move; it is never played
+AxeSticks.Crater	ParticleEffect	itself	a puff of the pool: the small crater where a whirling axe came down, which plays once and puts itself away
+BossRoomGathering.Arrives	Player.SpawnAllyPortal	itself SpawnPortal	the swirl out of which a wizard comes; it closes by itself
+BoulderRing.ThrowTo	ThrownCaltrop	itself	its time is set to the length that the game gives it; the host's word can also take it back
+ChestSyncPatch.GuestTick	GameObject	floor	a chest that the host has: it lies there until somebody opens it or the floor is left, as the host's
+EnemyRecovers.Show	FrozenOverlay	mod EnemyRecovers.Break	the ice that breaks at once is frozen and let go in one call
+EnemyRecovers.Show	ParticleEffect	itself	a puff of the pool: it plays once and puts itself away
+EnemyRecovers.StandInIce	FrozenOverlay	mod EnemyRecovers.ShortIceBreaks	it has an end by the clock, and goes sooner if whoever it is around is gone
+EnemyStateSync.ClientApplySpawn	Enemy.Spawn	word	the host's enemy: its death is the host's word, and with the floor all go
+EnemyStateSync.ShowStars	StunEffect	game HurtState::OnExit	the stars are given to the stun that they belong to, which puts them away however it ends
+EnemyStateSync.SparkOfTheFall	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+EnemyTarget.PlaceOf	GameObject	floor	an empty place without look or body, one for each enemy at most, which is used again
+EntitySpawnSync.Create	GameObject	word	a minion or seeker that an enemy called: the host tells of its end, and it has a time of its own (SeekerDuration)
+EveryoneSummary.CopyOf	GameObject	under	a part of a menu or window: a column of the summary, which goes with the summary
+EveryoneSummary.Unseen	GameObject	under	a part of a menu or window: a text that nobody sees, below the summary, which goes with it
+FanShots.SendBack	GameObject	mod FanShots.SendBack	an empty place to fly to; it is destroyed after a fixed time as it is made
+FanShots.ShootLate	ThunderFanProjectile	itself	a shot like those of the game: it ends with its flight, at its wizard or after its time
+FanShots.StreamLate	LightningStream	itself	it strikes a counted number of times and is gone, also if its target is
+FarBursts.BurstOf	ChaoticBurst	itself	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes there
+FarBursts.BurstOf	EarthBurst	itself	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes there
+FarBursts.BurstOf	FireExplosion.SpawnExplosion	itself FireExplosion	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes there
+FarBursts.BurstOf	FlakField	itself	it has a counted number of blasts and is gone after the last one; it hangs under nothing in the game either
+FarBursts.BurstOf	FlameBurst	itself	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes there
+FarBursts.BurstOf	IceBurst	itself	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes there
+FarBursts.BurstOf	ParticleEffect	itself	a puff of the pool: it plays once and puts itself away
+FloorLootSync.Fulfil	LootManager.DropHealth	word	loot of the floor with the host's number: picked up by the host's word, or left with the floor
+FloorLootSync.Fulfil	LootManager.DropPlat	word	loot of the floor with the host's number: picked up by the host's word, or left with the floor
+FloorLootSync.Glow	GameObject	mod FloorLootSync.Restore	the glow of a healing orb, as the game makes it under the wizard; taken away if the host does not confirm the pickup
+FriendBars.NewRow	GameObject	mod FriendBars.OnSessionEnd	the small bar of a friend, below the own one: used again, switched off when there are fewer friends, destroyed as the session ends
+GripSync.MakeRock	GameObject	itself GraspingEarth	the rock asks for its prisoner in every picture and goes when that one is free, dead or gone, or after its time
+GuestSummonBlock.ClonePrefix	Enemy.SpawnEnemyPortal	itself SpawnPortal	the swirl of a summoned enemy; it closes by itself
+HandBursts.Hear	EarthBurst	itself	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes of a hammer that a blow stops
+HealthReturns.Hear	GameObject	game HealthPowerup::OnTriggerEnter2D	the heal effect of the game, made as there: under the wizard, and over by itself
+HealthReturns.LightUp	ParticleEffect	itself	a glow with a length, which puts itself away after it: the game's 40 s, for who has just joined what the host's has left
+HitLooks.Show	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+HitLooks.Show	ParticleEffect	itself	a puff of the pool: it plays once and puts itself away
+HitLooks.Show	WaterHitEffect	itself	a spark of the pool: it plays once and puts itself away
+KnightBarrier.Raise	IceBarrier	itself	it is given to the knight, whose own code ends it, and goes by itself when the hand that it follows is gone
+LastBossPuppet.Portal	SpawnPortal	itself	a swirl of the pool; it closes by itself
+LastBossPuppet.RaiseBarrier	ChaosBarrier	under	among the things of the boss, which go with each of his forms; it breaks when his shield is used up
+LateBursts.ArrowSpent	ParticleEffect	itself	a puff of the pool: it plays once and puts itself away
+LateBursts.Sparks	ParticleEffect	itself	a puff of the pool: it plays once and puts itself away
+LateBursts.Strike	LightningBurst	itself	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes there
+LateBursts.Strike	LightningStream	itself	it strikes a counted number of times and is gone, also if its target is
+LateMeets.WolfBurst	FlameBurst	itself	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes there
+LateMeets.WolfBurst	FlameWolfEffect	game UseFlameWolf::OnTargetHit	the game makes the same at each touch of a wolf and keeps no hold of it: a picture that plays once
+LateMeets.Combo	FireExplosion.SpawnExplosion	itself FireExplosion	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes there
+LateMeets.Combo	FlameBurst	itself	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes there
+LateMeets.Drill	GameObject	mod LateMeets.Drill	the place that a late drill turns at: destroyed after the drill's last strike, by a clock of the mod
+LateMeets.RockBursts	EarthBurst	itself	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes there
+LobbyScreen.Build	GameObject	screen	a part of a menu or window: built once for a title screen, shown and hidden, and gone with that scene
+LobbyScreen.Copy	GameObject	under	a part of a menu or window: a line of the window that it is built for
+MapPieces.AddPieces	GameObject	under	the pieces of wizards 3 and 4 on the map of the loading screen, beside the game's own two, which go with that map
+MeteorPool.MakeRoom	GameObject	under	one more meteor for the pool of the game, under the pool as the others: used again and again, and as many as the pool may have
+MeteorPool.Next	MeteorStrike	itself	a meteor of the pool: it puts itself away after its strike
+MeterHeal.Show	GameObject	game HealthPowerup::OnTriggerEnter2D	the heal effect of the game, made as there: under the wizard, and over by itself
+SignatureZone.HostSays	GameObject	game OverdriveRegenZone::OnTriggerEnter2D	the glow of the game, made as there: under the wizard, and over by itself
+NpcOwnershipPatch.ApplyStoreBuy	ParticleEffect	itself	a puff of the pool: it plays once and puts itself away
+OnScreenKeyboard.Build	GameObject	screen	a part of a menu or window: built once for a title screen, shown and hidden, and gone with that scene
+PotionBack.Show	ParticleEffect	itself	a puff of the pool: it plays once and puts itself away
+OutfitUpgrade.Upgrade	GameObject	mod OutfitUpgrade.Upgrade	a tailor who is never awake, for one call: destroyed before the method returns
+OwnPrompts.ComesUpOver	GameObject	mod OwnPrompts.ComesUpOver	Debug only: a prompt for one question of a test: destroyed before the method returns
+OwnPrompts.TouchPrefix	GameObject	screen	one spare prompt that is switched off as it wakes, made anew only when the one before is gone with its scene
+P2JoinPatch.PlaceNearPartner	AnimEffect	itself	a picture of the pool that plays once and puts itself away
+P2JoinPatch.SpawnDirectSlot	Player.Spawn	word	a wizard of the party: it leaves by the word of its game or of the host (Departures)
+PauseMenuSettingsPatch.AddEntry	GameObject	under	a part of a menu or window: a line of the pause menu, which goes with that menu
+PinataSync.GetUp	Player.SpawnAllyPortal	itself SpawnPortal	the swirl out of which a wizard comes; it closes by itself
+PingEmote.EnsureHud	GameObject	screen	one for the whole game, kept over the scenes and made only once: it draws the pings that are there and nothing else
+PitReturn.Init	Player.SpawnAllyPortal	itself SpawnPortal	the swirl out of which a wizard comes; it closes by itself
+PitReturn.Lands	Player.SpawnAllyPortal	itself SpawnPortal	the swirl out of which a wizard comes; it closes by itself
+PlayerStateSync.ClientApply	Player.SpawnAllyPortal	itself SpawnPortal	the swirl out of which a wizard comes; it closes by itself
+PlayerStateSync.TrySpawnPuppet	AnimEffect	itself	a picture of the pool that plays once and puts itself away
+PlayerStateSync.TrySpawnPuppet	Player.Spawn	word	a wizard of the party: it leaves by the word of its game or of the host (Departures)
+PlayerStateSync.TrySpawnPuppet	Player.SpawnAllyPortal	itself SpawnPortal	the swirl out of which a wizard comes; it closes by itself
+PropSync.Break	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+PropSync.EndShot	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+PvpSkillDropRelayPatch.ClientApply	Player.SpawnAllyPortal	itself SpawnPortal	the swirl out of which a wizard comes; it closes by itself
+PvpWinTokenWidenPatch.Prefix	GameObject	under	a part of a menu or window: the token of a round that was won, in the row of its wizard
+PvpWinTokenWidenPatch.RowFor	GameObject	under	a part of a menu or window: the row of tokens of wizards 3 and 4, beside the game's own two
+RailBursts.Burst	Attack	under	a circle has no end of its own. It hangs under its rail, as in the game; if that one is gone, the same method destroys it after a tenth of a second
+RailBursts.Burst	LightningBurst	itself	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes there
+RailBursts.Chain	LightningBurst	itself	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes there
+RailBursts.Chain	SectionedTrailEmitter	itself	a line of lightning of the pool: it fades and puts itself away
+ReboundSync.MaySplash	WaterHitEffect	itself	a spark of the pool: it plays once and puts itself away
+ReboundSync.ShowsItsEnd	ParticleEffect	itself	a puff of the pool: the flash at the end of an own dart or spear, which plays once and puts itself away
+ReboundSync.SplashAt	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+ReboundSync.SplashAtTheEnd	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+ReboundSync.StruckWallAt	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+RelicStrikes.Bomb	FireBomb.SpawnFireBomb	itself FireBomb	a bomb of the game: it goes off after its time, or with whom it sticks to
+RelicStrikes.ShowField	AirChannel	itself	a gust that is over after its time; it hangs under nothing in the game either
+RelicStrikes.ShowField	AttackGeneric	itself	a circle of the pool with a length, half a second, after which it puts itself away
+RoomKeepers.ShowNewAlbum	ParticleEffect	itself	a puff of the pool: it plays once and puts itself away
+RunChoiceSync.Emote	EmoteEmitter	game EmoteEmitter::Emit	the pool's own object, which stays there and shows nothing: each emote is a puff that is over by itself
+RunChoiceSync.Sparkle	ParticleEffect	itself	a puff of the pool: it plays once and puts itself away
+RunSlide.ShowBurst	DashAirBurst	itself	a burst of air of the pool: it switches itself off as its picture is over
+SeekerSync.ShowLeap	LightningStream	itself	it has no attack data and no target to follow: it shows once and is gone
+SettingsMenu.Build	GameObject	screen	a part of a menu or window: built once for a scene, shown and hidden, and gone with that scene
+SettingsMenu.Copy	GameObject	under	a part of a menu or window: a line of the window that it is built for
+ShotPlaceSync.SparkOf	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+ShotsMeet.Glint	ParticleEffect	itself	a puff of the pool: it plays once and puts itself away
+ShotsMeet.GoesStraightHome	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+ShotsMeet.Show	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+ShotsMeet.Spark	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+SpawnApplier.Apply	Enemy.Spawn	word	an enemy of the floor with the host's number: its death is the host's word, and with the floor all go
+SpawnApplier.Apply	GameObject	floor	the props of the host's floor: they stay as long as the floor, or until the host's break
+SpawnApplier.ApplySurvivalRoom	GameObject	floor	the survival rooms of the host's floor and what makes their enemies: they stay as long as the floor
+Spectate.CreateGhost	GameObject	itself Ghost	the ghost of a fallen wizard: it is told to go as that one returns, and goes with the floor
+Spectate.ShowCollected	GameObject	game SoulPowerup::OnTriggerStay2D	the effect of a soul, as the game makes it: under the ghost, and over by itself
+Spectate.ShowReturn	Player.SpawnAllyPortal	itself SpawnPortal	the swirl out of which a wizard comes; it closes by itself
+StandingThings.Make	GameObject	word	what stood on the host as somebody joined, with the rest of its time: every kind has a clock of its own (PatchCheck Standing.cs)
+StandingThings.Make	Projectile	itself	a shot of the game with the rest of its time; it ends as those that were shot here
+StruckSync.ShowLeaves	LeafEmitter	itself	a puff of the pool: it plays once and puts itself away
+TitleScreenPatch.AwakePostfix	GameObject	under	a part of a menu or window: a line of the title menu, which goes with that menu
+TitleScreenPatch.BuildNetPanel	GameObject	screen	a part of a menu or window: built once for a title screen, shown and hidden, and gone with that scene
+WavesMeet.Show	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+WizardHelpers.MarkAt	GameObject	under	an empty place under the helper that aims at it, one for each, which goes with it
+WizardHelpers.Place	GameObject	word	a turret or snowman of a wizard with the host's number: the host's word ends it, and it has a time of its own
+WizardHitSync.ShowParry	HitSparkEmitter	itself	a spark of the pool: it plays once and puts itself away
+WizardHitSync.ShowParry	RockDebrisEmitter	itself	a puff of the pool: it plays once and puts itself away

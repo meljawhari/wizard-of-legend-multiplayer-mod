@@ -1,0 +1,60 @@
+# Where the mod switches a body off, lets two bodies pass through each other, or drops the comparison of a wizard's place with the host's: does the creature's own walk, dash or lunge
+# go through there too? On a guest such an exception is made because the host moves or pushes the creature, and it is easily too wide (packages SPECT790B and WALKTHROUGH).
+# Read by tools/PatchCheck (Passing.cs), which fails for a method that is not here.
+# Class.method<TAB>what it does<TAB>kind<TAB>why
+#   stopped  it would, and the mod named there stops it or ends the exception
+#   none     nothing of its own moves it then
+#   alike    it does, and on the host's screen as well
+#   nobody   no creature's body: a shot, an attack box, a trigger, a picture
+# Enemies need no line: a guest's copy of one has no speed of its own (EnemyStateSync.RunState, ShowBody).
+BodyOverlaps.Look	IgnoreCollision	stopped	StopsLunges: a run, a cast's step and a lunge end at the enemy where the host's do; a dash goes through enemies on the host too; a dead body stops nobody
+BodyOverlaps.LookAtFriend	IgnoreCollision	alike	two wizards push each other along and hold nobody up, so the one that runs goes on on the host too, only slower; they pass only while one of them is led and until they are apart
+BodyOverlaps.BeforeStep	IgnoreCollision	none	makes the two solid again
+BodyOverlaps.OnSessionEnd	IgnoreCollision	none	makes them solid again
+RisingPillars.BeforeStep	IgnoreCollision	stopped	WalksAgainst: a run, a cast's step and a lunge end at the pillar where the host's do; a dash goes through on the host too
+RisingPillars.StandsAgain	IgnoreCollision	none	makes them solid again
+TrainingDummies.SetSolid	ToggleFloorContact	alike	in a session every screen, the host's too, lets all wizards walk through the dummies
+OwnActionPrediction.Follow	Reacted	none	held, shoved or stunned on the host: its speed is taken away in every step (Drift), so its own legs move it nowhere
+OwnActionPrediction.Pushed	Reacted	stopped	HeldPush.IsOver: a walk or a dash sets a speed of its own, and from there on it is compared again
+OwnActionPrediction.RecordPosition	Reacted	stopped	only while Follow or a push lasts, see those two
+OwnActionPrediction.GoToHosts	Reacted	none	it falls: no input moves it until it is back
+OwnActionPrediction.Lie	Reacted	none	it is dead, and lies where the host's lies
+OwnActionPrediction.Correct	Clear	none	it has just been put on the host's place, and the next input is compared again
+OwnActionPrediction.Forget	Clear	none	another wizard, or none: there is no way before that
+OwnActionPrediction.ForgetPath	Clear	none	the host or the game has put it somewhere else at once; what it does from there is recorded anew
+WizardCopies.Forget	Clear	none	another wizard, or none: there is no way before that
+WizardCopies.WasPlaced	Clear	none	put somewhere at once; what it does from there is recorded anew
+WizardCopies.Hear	Clear	none	held, shoved or hit: its speed is taken away in every step (Steps). In a flight it goes between two places that are settled as the flight begins, alike on every screen (WizardFlights)
+WizardCopies.Look	Clear	none	it neither walks nor casts, and is put on the host's place with each message
+OwnTakes.End	simulated	nobody	a shot that the own blade took away rests out of sight until the host's word
+OwnTakes.WaitThere	simulated	nobody	a shot thrown back here only rests where it would end until the host's word
+OwnTakes.Show	simulated	nobody	the same shot flies on
+ReboundSync.Rest	simulated	nobody	a shot that waits for the host's word, and stands meanwhile
+ReboundSync.Wake	simulated	nobody	the same shot goes on
+ShotTakeBack.EndThoseThatBegan	simulated	nobody	a shot of a cast that the host refused fades where it is
+ShotTakeBack.GoOut	simulated	nobody	the same shot, for the next one that the pool makes of it
+ShotTargetSync.Show	enabled	nobody	the attack box of a missile, switched on as the game does
+KnockWallSync.Show	enabled	nobody	the attack box of a flung wall, which has met somebody on the host
+DrillSync.MayEnd	enabled	nobody	the edge of a drill that stands at its end and waits for the host's word
+DrillSync.Show	enabled	nobody	the same edge on again
+TouchUndo.GoOn	enabled	nobody	a shot goes on as before a touch that the host's never had
+TouchUndo.RollsOn	enabled	nobody	the attack box of a wheel that goes on
+TouchUndo.Calm	enabled	nobody	the attack box of a whirl that is over
+FamiliarCharge.FliesBack	enabled	nobody	the attack box of a familiar that flies back; its body is on no list of what holds a wizard
+ContactTraps.SetOff	enabled	nobody	the plate of a trap that has gone off, a trigger
+BossRoomGathering.LookAgain	enabled	nobody	the strip that calls the boss, a trigger, off and on again in one step
+BossDuel.BossIsGone	enabled	nobody	the strip that calls the boss, a trigger
+BossFightJoin.Follow	enabled	nobody	the strip that calls the boss, a trigger; who joins a fight has missed it
+SpawnApplier.ApplySurvivalRoom	enabled	nobody	the trigger of a room's later waves, off as the game makes them
+RunChoiceSync.StartLoop	enabled	nobody	where one can talk to somebody, a trigger
+TutorialSync.LetTalkAgain	enabled	nobody	where one can talk to somebody, a trigger
+FriendBars.NewRow	layer	nobody	a picture beside the health bars
+LobbyScreen.Build	layer	nobody	a window, no creature
+OnScreenKeyboard.Build	layer	nobody	a window, no creature
+SettingsMenu.Build	layer	nobody	a window, no creature
+AxeSticks.LandsHere	enabled	nobody	what a whirling axe strikes with, turned off as it comes down, as the game does; no wizard and no enemy has one
+AxeSticks.StopAtWalls	enabled	nobody	what stops a whirling axe at walls, a body of its own; no wizard and no enemy has one
+DragonFlights.EndBlows	enabled	nobody	the blows of a dragon that is about to end, or waits for the host's end
+HostsWord.StopBlow	enabled	nobody	the blow of a shot that waits for the host's word
+HostsWord.BlowAgain	enabled	nobody	the same blow on again
+HostsWord.OnSessionEnd	enabled	nobody	the same blows on again

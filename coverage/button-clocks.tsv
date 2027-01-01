@@ -1,0 +1,35 @@
+# What a player decides with a button while a clock of the game runs: charged or not, pressed in time, held long enough. Each screen has its own clock, so without a word they can decide differently.
+# Read by tools/PatchCheck (ButtonClocks.cs). It finds every method of a wizard, its ghost, its arcana and its relics that looks at a button, and every arcana that is held; each needs a line.
+# method or type<TAB>kind<TAB>where or why
+#   told     the player's own screen says what became of it, and the copies do the same. The third field begins with the file of the mod that sees to it
+#   nothing  no clock decides anything here that another screen could see. The third field says why
+#   unused   no code of the game creates it (the check looks)
+Player+SkillState::HandleHoldButton	told	HoldTells.cs: whether a held arcana lets go; BallNeedles.cs: how many charges it has by then; HeldWays.cs: which way it goes
+Player+ThrowIceLance::HandleHoldButton	told	HoldTells.cs and HeldWays.cs: asks by itself; it does not charge
+Player+UseShockNova::HandleHoldButton	told	BallNeedles.cs: one strike more for each charge; HoldTells.cs: when it lets go
+Player+UseGraspingEarth::HandleHoldButton	told	HoldTells.cs: when it lets go. The circle grows by the clock, but the host names those whom a rock runs to (InReach.cs)
+Player+NegMeleeState::HandleHoldButton	told	ChargedSwings.cs: whether the last swing of a basic arcana was charged
+Player+UseIceBoomerang::HandleHoldButton	told	VolleyShots.cs: how many are thrown
+Player+ProjectileChainAttackState	told	VolleyShots.cs: how many shots a volley has
+Player+ProjectileHoldAttackState	told	HoldTells.cs: with BallNeedles.cs, as for all arcana that are held
+Player::TransitionToSkill	told	SwingWays.cs: the next step of a combo has the name of its swing; CutCasts.cs: the press that cuts a cast short
+Player+SlideState::Update	nothing	a dash button that is still down leaves out the slide; the dash that comes is told as every cast, and the place is the host's
+Player+SkillState::UpdateRepeatLock	nothing	takes a lock away as the button goes up, and asks no clock
+Player::HandleOverdrive	told	OwnActionPrediction.cs: a signature is cast where the host casts it; whether the bar is full is the host's
+Player+ShootBoltClaymore+<HandleDetonation>c__Iterator0::MoveNext	told	SecondPresses.cs: listens for a second press from 0.25 s after the cast on
+Player+UseChaosSwordSummon+<HandleDetonation>c__Iterator0::MoveNext	told	SecondPresses.cs: listens for 1.75 s
+Player+UseFlameBuster::ConcludeSkill	nothing	the second kick comes in any case, sooner if the button goes up: a copy shows it as late as that news is
+Player+UseSonicBoom::ConcludeSkill	told	BoomSteering.cs: how long its player steers it
+Player+UseFrostBlock	nothing	held in the game's words only: a fixed time ends it, and no button is asked
+Player+UseLightningFist	nothing	held in the game's words only: a fixed delay ends it, and no button is asked
+Player+FreezingLungeState	nothing	held in the game's words only: it lets go as its picture is far enough, and no button is asked
+Player+DeadState::HandleResurrect	nothing	a press at any time after a fixed one; it lets nobody miss a blow
+Ghost+IdleState::Update	told	GhostEmotes.cs: which emote a ghost shows
+Ghost+DanceState::Update	told	GhostEmotes.cs: how long a ghost dances
+Player+NegDashState::HandleHoldButton	unused	no dash of the game is made of it
+Player+UseCoiledVine::HandleHoldButton	unused	would have three vines more after 0.375 s
+Player+UseFrostPunch::Update	unused	would strike again at a press in time
+Player+ChargeState+<ChargeOn>c__Iterator0::MoveNext	unused	would end at a second press after 1 s
+Player+ShootGravityVortex+<HandleDetonation>c__Iterator0::MoveNext	unused	would open at a second press after 0.125 s
+Player+UseVinePullProjectile+<HandleDetonation>c__Iterator0::MoveNext	unused	would end at a second press after 0.25 s
+JustFrameDashListener::Update	unused	for a relic that rewards a dash pressed within 0.067 s (JustFrameDash), which is not among those of LootManager: nobody can get it

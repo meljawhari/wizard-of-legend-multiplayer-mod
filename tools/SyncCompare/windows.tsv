@@ -1,0 +1,96 @@
+# Every fixed length of 2 to 20 ms in the comparison: where, its name, its value, and why it is a time and not "the same picture".
+# "The same picture" is asked with Recording.SameFrame, NotBefore, NotAfter, OfItsFrame (one frame) or AtMostAFrame, WithinAFrameOf (from one to the next): they go by the
+# frames that the recording holds, so a slow picture does not break them. WindowsTests refuses a number that is not in this list, and a row whose number is gone.
+# file	in (- = for the whole class)	name	ms	what it is	why
+BeganUnseen.cs	BeganAgainUnseen	LeastLostMs	10	game time that a picture lacks	an amount, not a moment: how much more of the game's time went by in it than it shows; where it stands is written to the hundredth, 4 ms of it
+Between.cs	-	SendingMs	17	trip	the host tells of its wizards 60 times a second, so its word can leave that much later
+Clips.cs	-	StillMs	20	length	a picture as short as one frame stands still; compared with lengths of clips, not with moments
+Clips.cs	ClipTimesOf	AFrameMs	17	length	how much of a clip one usual frame is
+Clips.cs	ClipTimesOf	FrameMs	17	trip	the guest draws the host's news in its next frame
+Clips.cs	ClipTimesOf	RoundedMs	3	rounding	of a length written with two digits
+Clips.cs	ClipTimesOf	TogetherMs	20	two screens	when the picture was set back here, against a slow frame of the other game
+Comparer.cs	MadeByTheTest	ClockMs	20	length	how much less than asked a game that a test held may have stood
+Comparer.cs	PutThereByTheTest	FrameMs	20	two screens	the word of one screen's test, what was seen on the other
+Comparer.cs	-	BodyFrameMs	17	trip	the guest samples the body up to a frame after the host wrote its death or its rest
+Comparer.cs	-	SameFrameMs	2	one call	two states written by one call of the game; two frames apart is a different finding there
+Comparer.cs	WithinALongFrameOfTheHost	FrameMs	20	long frame	the edge of a frame that is looked up already
+Comparer.cs	StoodThroughALongFrameOfTheHost	FrameMs	20	long frame	the same, and how much sooner than the host's a copy may begin; twice that: how much longer than the frame it may stand
+Comparer.cs	-	FirstSlowFrameMs	20	long frame	the first frame of slow motion, looked up by its record
+Comparer.cs	-	PictureGameMs	3	no time	the number of a field
+Comparer.cs	-	PictureClockMs	4	no time	the number of a field
+Comparer.cs	StruckAsItWentOn	NextFrameMs	17	long frame	the frame after one that is looked up
+Comparer.cs	OwnDashIntoTheHeldBlow	FrameMs	20	two screens	a dash here, a blow there
+Comparer.cs	PassedOver	FrameMs	20	two screens	how late a copy is, against how late it was before
+Comparer.cs	BegunAndStopped	WithItMs	2	one call	the attack that a state begins with; one that comes later in the same frame has rules of its own (StruckNobodyInAGlimpse), which ask whether it struck
+Comparer.cs	BreathBetweenBlows	FrameMs	17	length	what a usual frame takes, off the length of a long one
+Comparer.cs	OverBeforeItWoke	FrameMs	20	two screens	when a body woke on each
+Comparer.cs	Sequence	SameFrameMs	20	long frame	the end of a stall that is looked up
+Comparer.cs	SortedAtOnce	OneLookMs	5	one call	effects that the game sorts anew at one look; a second look in the same frame counts apart
+Comparer.cs	CastIntoAStun	ClockMs	15	two screens	how far the clocks of two screens are off
+Comparer.cs	CutSoonerThere	ClockMs	15	two screens	how far the clocks of two screens are off
+Comparer.cs	CutSoonerThere	FrameMs	17	length	the usual frame before a long one, in which what was due waited for the end of the long one
+Comparer.cs	PutElsewhereByTheTest	SameFrameMs	16	length	a step of the physics: a slower frame could hide that the test put a body aside after the swing had begun
+Comparer.cs	SecondOfABlowOfTheGuestsOnly	FrameMs	20	two screens	a second strike here, the blow there
+Comparer.cs	OfAThingTakenBack	MadeWithinMs	10	rounding	when it was made is reckoned from an age written with two digits
+Comparer.cs	HitBeforeItsTrail	FrameMs	20	two screens	a ball on both screens
+Comparer.cs	HitBeforeItsTrail	IntoItMs	4	within a frame	how far into its frame something is written down, added to two whole frames
+Comparer.cs	DustOfAFrame	FrameMs	12	length	a slide shorter than a frame is not seen; a longer one is, also in a slow game
+Comparer.cs	DustOfASkippedSlide	FrameMs	20	way	where a wizard was a frame after its fall
+Comparer.cs	WrittenWithIt	NoPauseMs	5	no pause	asks for entries without a gap, which says more than the frame
+Comparer.cs	WrittenWithIt	FrameMs	16	no pause	the longest such row; the rows themselves decide
+Comparer.cs	OfAnUnmadeShotUntilItWentOut	WrittenMs	5	one call	smoke that comes after the shot went out is not its own, not even in the same long frame
+Comparer.cs	HealthBeforeItsOutfit	SameMs	20	two screens	health here, the outfit on the host
+Comparer.cs	WentWithItsThing	SameMs	20	rounding	when it came is reckoned from how long it was seen, written with two digits
+LateWords.cs	DeedOfALancerTakenBack	SameMs	20	rounding	when it came is reckoned from how long it was seen, written with two digits
+Comparer.cs	OfAStrikeTakenBack	SameMomentMs	10	rounding	when it was made is reckoned from an age written with two digits
+Comparer.cs	OfASwordThatTouched	TogetherMs	20	long frame	how far a sword turned in a frame that is looked up
+Comparer.cs	Effects	DustFrameMs	12	length	as DustOfAFrame
+Comparer.cs	-	BodyFrameMs	17	two screens	a body drawn on the guest, its death and the place where it comes to rest as the host wrote them
+CrossedDashes.cs	BlowsOfTwoDashesThatCrossed	FrameMs	17	length	how far a dash goes in one usual frame, on top of what it was ahead: both blows are seen in a frame, not in between
+DroppedShots.cs	DroppedByTheHostsWizard	ClockMs	15	two screens	how far the clocks of two screens are off
+Flights.cs	ArrowThatFlewOnInALongFrame	StepMs	20	way	how far something flies in a step beyond the long frame
+Flights.cs	DropOfAFlightInALongFrame	JustMs	5	long frame	the record of the long frame, written at its end
+Flights.cs	DropOfAFlightInALongFrame	StepMs	20	way	how far something flies in a step beyond the long frame
+Flights.cs	DropOfTheIceBosssRingInALongFrame	JustMs	10	long frame	the record of the long frame, written at its end, and the bombs that he throws in that frame
+Flights.cs	FlewOnInALongFrame	StepMs	20	way	how far something flies in a step beyond the long frame
+Flights.cs	OneThatFlewOnInALongFrame	StepMs	20	way	how far something flies in a step beyond the long frame
+FreezesAsOne.cs	FrozeOnceForBlowsOfOnePicture	JitterMs	20	two screens	how far the clocks of two screens are off
+LongOwnFrames.cs	OwnDashInALongFrame	BeforeMs	5	long frame	the edge of a frame that is looked up already
+LongOwnFrames.cs	OwnDashInALongFrame	AfterMs	20	long frame	the edge of a frame that is looked up already
+LongOwnFrames.cs	SetRightBeforeTheHostStoodStill	AfterMs	20	long frame	the edge of a frame that is looked up already
+LongRuns.cs	DueAsItsMakerDied	TogetherMs	20	two screens	how long each stood there from mark to death
+LongRuns.cs	ShotAsItsFamiliarWent	TogetherMs	20	two screens	how long each flew
+LongRuns2.cs	-	OneFrameMs	17	two screens	a blow on both, and the edges of long frames
+LostBlows.cs	DropBlowsWhoseWordWasLost	RepeatMs	20	trip	how much later than its first word a repeat comes
+LostBlows.cs	DropBlowsWhoseWordWasLost	SameBlowMs	10	trip	from the stun to the host's word of it, which is sent apart
+NotDueYet.cs	ShotJustBeforeItsFamiliarWent	TogetherMs	20	two screens	how long each had aimed, and when each went
+OnACircle.cs	EndOfASpinnerRoundItsWizard	FrameMs	17	length	a frame of the slower screen, by which the measured life of a spinner can be wrong; it becomes degrees of its turn
+OnACircle.cs	EndOfASplinterRoundItsWizard	StepMs	10	length	the step in which the way of the wizard is walked back along, no window for a moment
+OwnShots.cs	EndOfADartFromWhereItsTargetWasThen	StepMs	10	length	the step in which the way of the struck enemy is walked back along, no window for a moment
+OneFrame.cs	GotFastAsItWasStruck	FrameMs	20	two screens	a blow with the way of its news
+OneFrame.cs	GotFastAsItWasStruck	ClockMs	5	two screens	how far the clocks of two screens are off
+Places.cs	EndOfAShotAsFastAsAFrame	FrameMs	20	way	how far a shot flies in a frame
+Places.cs	BesideABodyThatIsOff	FrameMs	20	way	where a body was a frame sooner or later
+Places.cs	EndOfAChargeInALongFrame	StepMs	5	length	the step in which the way of the charge is walked along, no window for a moment
+Recording.cs	-	SameFrameMs	5	the helper	never less than this, for games with 144 pictures a second
+Recording.cs	AsTheyEnded	ClearlyMs	10	length	by how much a silence must be shorter than the frame before what the game wrote inside of that frame can be the reason
+Recording.cs	DrewBetween	OneCallMs	2	the helper	the recorder reads its clock for each entry
+Recording.cs	WaitOfTheStages	StepMs	16	length	the turn of the mod's stages
+Recording.cs	WroteOnUntil	HalfAFrameMs	8	long frame	entries closer together than half a picture at 60 a second belong to one frame; it finds where that frame ended, and the row is still asked by AtMostAFrame
+Recording.cs	WorkIn	StepMs	16	length	Windows tells the main thread's time in steps of its own clock, and one can be missing
+Recording.cs	WentOn	NextFrameMs	20	long frame	the frame after a stall that is looked up
+Recording.cs	AsTheyEnded	JustThereMs	2	rounding	where the frame before ended, counted back from the row by a length written with two digits
+Refused.cs	-	FrameMs	20	trip	after the host's word for a refused cast
+SeekerSteps.cs	LastStepOfASeeker	FrameMs	20	two screens	the end of a seeker on both
+SeekerSteps.cs	StruckAsItsStepWasDue	FrameMs	20	long frame	between the death of a seeker and its end, both on one screen
+SentryArrows.cs	AimsAtTheEnemyAsShownHere	StepMs	20	way	looks along a way in such steps
+SentryArrows.cs	WhereSuchAnArrowEnds	FrameMs	20	length	how long an arrow stays where it ended
+Sides.cs	-	UsualFrameMs	17	length	what a usual frame takes, off the length of a long one
+Sounds.cs	CutOffWithItsCast	SameMs	20	rounding	when it began is reckoned from an age written with two digits
+Sounds.cs	OfASwingCutOffAsItSounded	FrameMs	20	two screens	a sound here, a blow there
+Sounds.cs	OfAShotThatStruckBeforeTheWord	FrameMs	20	trip	after the host's word
+Sounds.cs	LookOfOneThatLivedLonger	DeathMs	5	two screens	a look here, a death there
+Sounds.cs	OfAnAttackThatDeathCutSooner	FrameMs	20	two screens	how long each had been in that state
+Sounds.cs	OfOneThatWasHurtLater	FrameMs	20	two screens	how long each had been in that state
+Sounds.cs	LivedLonger	FrameMs	20	two screens	how long each had been in that state
+LateCopies.cs	PutBackInsideALongFrame	TogetherMs	20	length	how long the two pictures together lasted against the one, and when the first ended, each added up from the looks of two games

@@ -5,8 +5,7 @@ namespace WolMultiplayer.Network
 {
     // Throttled diagnostics for the input relay: how often InputState goes out, how much
     // reliable traffic is waiting behind LiteNetLib's 64-packet send window, and whether
-    // button edges survive the trip. A growing queue means input (and every other
-    // reliable message, they share one ordered channel) arrives late.
+    // button edges survive the trip. A growing queue means events arrive late; input does not wait there.
     internal static class InputRelayStats
     {
         private const float ReportIntervalSec = 5f;
@@ -37,7 +36,7 @@ namespace WolMultiplayer.Network
         internal static void OnReceived() => Interlocked.Increment(ref _received);
         internal static void OnEdgeFrameMerged() => Interlocked.Increment(ref _edgeFramesMerged);
 
-        // Once per frame from Plugin.LateUpdate.
+        // Pump stage, once per frame.
         internal static void Tick()
         {
             float now = Time.unscaledTime;
@@ -56,7 +55,7 @@ namespace WolMultiplayer.Network
             {
                 _lastQueueWarn = now;
                 Plugin.Log.LogWarning($"[InputRelay] Reliable send queue backed up: {depth} packets " +
-                    $"(rtt={NetManager.LastRttMs}ms) - input and events will arrive late.");
+                    $"(rtt={NetManager.LastRttMs}ms) - events will arrive late.");
             }
 
             float span = now - _windowStart;
@@ -65,6 +64,10 @@ namespace WolMultiplayer.Network
             LastSendRate = _sent / span;
             int received = Interlocked.Exchange(ref _received, 0);
             int merged = Interlocked.Exchange(ref _edgeFramesMerged, 0);
+            NetManager.TakeInputLosses(out int lost, out int recovered, out int dropped);
+            if (lost > 0 || dropped > 0)
+                Plugin.Log.LogInfo($"[InputRelay] {lost} input messages lost; {recovered} presses or releases came with a later one, "
+                    + $"{dropped} given up without an answer.");
             if (merged > 0)
                 Plugin.Log.LogWarning($"[InputRelay] {merged} button edge frame(s) merged: inbound edge queue was full.");
 #if DEBUG

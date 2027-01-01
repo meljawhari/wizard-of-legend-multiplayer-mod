@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lists what the game's own code contains, for the coverage checklist. No packages.
+       Run from the repository root: dotnet run (project tools/Catalog). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <UseAppHost>false</UseAppHost>
+    <!-- tests/ is its own project. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <!-- "coverage" compares recordings with SyncCompare's own reader and rules. -->
+  <ItemGroup>
+    <Compile Include="../../WolMultiplayer/Network/OwnFall.cs" Link="mod/OwnFall.cs" />
+    <Compile Include="../SyncCompare/*.cs" Exclude="../SyncCompare/Program.cs" />
+    <None Include="../SyncCompare/rules.default.json" Link="rules.default.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

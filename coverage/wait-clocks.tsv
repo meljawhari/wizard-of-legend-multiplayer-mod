@@ -1,0 +1,154 @@
+# By which clock does each wait of patience.tsv count, and why does that do no harm in the slow motion of a death or a signature? Read by tools/PatchCheck (WaitClocks.cs).
+# That slow motion lasts 0.88 s of the real time, and 0.17 s of the time of the game. What the other game does comes as slowly as this one's; what is only on its way comes in real time.
+# kind<TAB>name<TAB>clock<TAB>why that does no harm<TAB>standstill
+# clock: "game" = Time.time and its like, "real" = the unscaled ones, "none" = no wait.
+# standstill: what a game that stood still for 0.25 s does to it, asked of each wait by the real time of at most 0.5 s: "paid back" (PlayedTime.Waited or OwnActionPrediction.PlayedNow), or why using it up does no harm.
+# "comes with PACKAGE: " before the reason: the wait is in a package that is not in yet, so the row may be about nothing. The mark goes before a version is frozen.
+# "game" for a wait with something that is seen in real time, as a wizard beside its place, or "real" for something that the other game still has to do: both were faults (O288).
+length	AwaitWord.WaitSec	game	in slow motion everything stands nearly still, this too; what it waits for the other game does, which is as slow, so by the real time it would give up too early
+length	HostsEnd.WaitSec	game	the guard that it waits with runs by the time of the game on both screens, so in slow motion the end on the host comes as much later as this wait lasts longer
+length	EvenRun.LongestSec	game	it counts the steps of the physics, which go by the time of the game as the run does	one picture of 0.25 s is longer than this: after 0.15 s of it the wizard comes to rest, as in the game alone
+length	HostsWord.HoldSec	game	as AwaitWord.WaitSec
+length	TimeOffs.WaitSec	game	it waits for a friend's copy to come so far in its cast that the cooldown begins, and that goes by the time of the game, as the cooldown itself does
+length	VolleyShots.HoldSec	game	the player's own game is as slow, and its shot comes later by as much; by the real time the wait was over within the slow motion
+length	StepWays.HoldSec	game	as VolleyShots.HoldSec
+length	OwnTouchWire.WaitSec	game	the host's copy rides by the time of the game, and so does what it waits for
+length	HoldRule.LongestWaitSec	game	as VolleyShots.HoldSec; what the slow motion takes from one screen only is in its length
+length	HoldRule.LastChargeWaitSec	game	as AwaitWord.WaitSec
+length	HeldTurn.WaitSec	game	as AwaitWord.WaitSec
+trip	FalconTurns.MayTurn	game	as AwaitWord.WaitSec
+trip	HostsWord.get_PatienceSec	game	as AwaitWord.WaitSec
+trip	HostsWord.IsAwaited	game	as AwaitWord.WaitSec
+trip	ArcanaMeets.get_PatienceSec	game	as AwaitWord.WaitSec
+trip	ArcanaMeets.AwaitsTheDeath	game	as AwaitWord.WaitSec: the blows that wait go by the time of the game too
+trip	AxeLanding.MayLeap	game	as AwaitWord.WaitSec
+trip	AxeSticks.LandsHere	game	as AwaitWord.WaitSec
+trip	CoffinBlocks.Lands	game	as AwaitWord.WaitSec
+trip	DrillSync.MayEnd	game	as AwaitWord.WaitSec
+trip	MissilesPast.GoesOn	game	nothing waits; in slow motion less of the game's time passes until the word, so a later touch may count as the same one, and the missile is as much slower
+trip	MissilesPast.MayEnd	game	as AwaitWord.WaitSec
+trip	DrillSync.Tick	game	as AwaitWord.WaitSec
+trip	InReach.StrikesGoOn	game	as AwaitWord.WaitSec
+trip	ShotPlaceSync.DragonMayDrop	game	as AwaitWord.WaitSec
+trip	ShotPlaceSync.Init	game	as AwaitWord.WaitSec
+trip	ShotPlaceSync.IsOver	game	as AwaitWord.WaitSec
+trip	ShotPlaceSync.MayGoOff	game	as AwaitWord.WaitSec
+trip	ThrowLanding.OrbMayBurst	game	as AwaitWord.WaitSec
+trip	ShotPlaceSync.MustWait	game	as AwaitWord.WaitSec
+trip	SwordTouchSync.MayEnd	game	as AwaitWord.WaitSec
+trip	TargetCaughtSync.Hold	game	as AwaitWord.WaitSec
+trip	HostsWord.IsPast	game	as AwaitWord.WaitSec
+trip	TargetCaughtSync.MayEnd	game	as AwaitWord.WaitSec
+trip	KnightRuns.AsksForSide	game	as AwaitWord.WaitSec
+trip	KnightRuns.Before	game	as AwaitWord.WaitSec
+trip	MinionStrikes.MayGo	game	as AwaitWord.WaitSec
+trip	ShotsMeet.Doubt	game	as AwaitWord.WaitSec
+length	ReboundSync.AnswerSec	game	as AwaitWord.WaitSec
+trip	ReboundSync.get_Deadline	game	as AwaitWord.WaitSec
+trip	ReboundSync.Tick	game	as AwaitWord.WaitSec
+length	ReboundSync.LateSec	game	as AwaitWord.WaitSec
+trip	ReboundSync.get_Late	game	as AwaitWord.WaitSec
+length	SharedRun.MostWaitSec	game	in slow motion everything stands nearly still, this too; what it waits for the other game does, which is as slow, so by the real time it would give up too early
+length	SentryShots.EndWaitSec	game	in slow motion everything stands nearly still, this too; what it waits for the other game does, which is as slow, so by the real time it would give up too early
+length	OwnLanding.LongestSec	game	the host's wizard flies back for 0.2 s of the game's time; its news that it is back ends the wait at once
+trip	OwnActionPrediction.Landed	game	see OwnLanding.LongestSec
+length	AimReadSync.DrillLateSec	real	nothing waits: how old the word may be. A drill that flies slowly takes it all the same
+length	AimReadSync.LeapLateSec	real	nothing waits: how old the word may be. In a slow motion a leap that has hardly begun may keep its own way, and lands at the host's place	the leap stood still too, but is put right as it lands in any case
+length	KnockWallSync.WaitSec	game	the wall stands on, as everything does
+trip	LateBursts.AgoSec	game	what ended here is remembered longer: the host's ends later by as much
+length	LateBursts.LongestAgo	game	what ended here is remembered longer: the host's ends later by as much
+length	HostMoves.WaitSec	real	both screens move the wizard at the end of a scene, by the news and not by the time of the game	0.25 s of it are left after a stutter, and the news of the move comes with the others of the standstill
+length	HeldLances.LongestSec	real	only the snow: it begins on a lance that hardly moves, and the lance breaks by the word all the same	snow for about one picture at a point-blank hit; the lance breaks by the word all the same
+length	FriendTouch.WaitSec	game	in slow motion everything stands nearly still, this too; what it waits for the other game does, which is as slow, so by the real time it would give up too early
+trip	FriendShots.WaitInDoubt	game	as FriendTouch.WaitSec
+length	CopyFacing.PatienceSec	real	the news of the host's side come in real time also then	it is turned at once to the newest side of the host's, which is the right one
+length	HitLooks.WaitSec	real	the number is there at once and the spark belongs to it. The own copy's blow that comes later within the slow motion shows nothing more (LateBlows)	paid back
+length	SisterShots.WaitSec	game	shot and word stand nearly still together, and the picture shows no difference
+length	GrabSync.HoldSec	game	the pull itself is as slow: by the real time the wizard would be let go in the middle of it
+trip	GrabSync.HoldsOn	none	a reach, not a time
+length	GrabFollow.LateSec	real	the news of the held wizard come in real time also then	it is let go and taken up again with the news in the same picture, and glides for 0.15 s
+length	GrabFollow.LongestLateSec	real	how old the newest news is, which come in real time	no wait: how long a late step takes on the screen at the most
+length	BossForms.MostLateSec	real	the boss's fight and its intro are told by the news; no wizard can cast in an intro	at most the last moments of the intro are cut; after a longer one it really is behind, as meant
+length	CopiedCast.LateSec	real	the news that the host's cast is over come in real time. The copy's cast ends a little before its end, in a picture that stands nearly still	the cast ends at once, and on the host it is over; one that begins after the standstill counts anew
+length	StunShows.LateSec	game	stars and stun are both pictures of the game's time
+length	LateAttack.LongestSec	real	the copy is 0.1 s behind the host's enemy, more than the slow motion begins sooner there, so the word is here before it is asked for	paid back
+length	LateAttack.LongestShortSec	real	as LateAttack.LongestSec	paid back
+length	BoomSteering.WordSec	real	the word is only on its way, and that takes real time	0.25 s of it are left after a stutter, and the word comes with the first news
+length	ShotCount.LongestSec	real	the copy is 0.1 s behind the host's enemy, more than the slow motion begins sooner there, so the word is here before it is asked for	paid back
+length	HeldParts.LongestSec	real	the parts of one message come in real time	paid back
+length	StrikeHold.LongestSec	game	the host's strike comes by the time of the game
+length	WallStory.LateSec	game	the boss's punch comes by the time of the game
+length	CastFirst.LongestSec	real	one picture, which takes no longer in slow motion	it also counts pictures (WaitedFrames.IsTurnToCome): the press has its turn whatever the clock says
+length	HeldHits.LongestSec	real	the next PlayerState, which comes in real time	it counts a long frame as 0.1 s by itself (GoOn)
+length	HeldForId`1.WaitSec	real	the word of the id comes in real time	0.25 s of it are left after a stutter, and what it waits for comes in order on the same line
+length	PutBeforeState.LongestSec	game	the state that it waits for is made by the game's steps
+length	FreezeOwner.LongestSec	real	it is the slow motion itself, which lasts by the real time
+length	Shove.LongestSec	game	the glide goes by the steps of the game
+length	BarrelSlide.LongestSec	game	the barrel slides by the steps of the game
+length	ArcanaMeets.WaitSec	game	the word is kept longer: what it is for comes later too
+length	AttackTouchSync.WaitSec	game	the word is kept longer: what it is for comes later too
+length	BroomSync.WaitSec	real	until the hub stands here, which is loaded in real time
+length	CopyPairs.WaitSec	real	the host's word for the enemy comes in real time
+length	DrillSync.WaitSec	game	the word is kept longer: what it is for comes later too
+length	EarlyNews`1.WaitSec	game	the word is kept longer: what it is for comes later too
+length	FanShots.WaitSec	game	the word is kept longer: what it is for comes later too
+length	ReboundSync.WaitSec	game	the word is kept longer: what it is for comes later too
+length	SetDowns.WaitSec	game	the word is kept longer: what it is for comes later too
+length	ShieldCount.WaitSec	game	the word is kept longer: what it is for comes later too
+length	ShotPlaceSync.WaitSec	game	the word is kept longer: what it is for comes later too
+length	ShotPlaceSync.LanceWaitSec	game	the word is kept longer: what it is for comes later too
+length	ShotsMeet.WaitSec	game	the word is kept longer: what it is for comes later too
+length	TargetCaughtSync.WaitSec	game	the word is kept longer: what it is for comes later too
+length	VacuumLanes.WaitSec	game	the word is kept longer: what it is for comes later too
+trip	RoomForStroke.MayAsk	game	as AwaitWord.WaitSec
+length	WavesMeet.WaitSec	game	the word is kept longer: what it is for comes later too
+length	ArrivalPortal.LateSec	real	menus, floors and the session do not go by the time of the game
+length	CameDown.LateSec	real	the word is on its way in real time; in slow motion the two flights end up to a second of real time apart only if the screens are 0.2 s apart, and then a portal is missing, no more
+length	PortalNews.LongestSec	real	menus, floors and the session do not go by the time of the game
+length	CardShuffleSync.AnswerSec	real	menus, floors and the session do not go by the time of the game
+length	CastLedger`1.LateSec	real	3 s: longer than a slow motion of 0.88 s and what a cast makes late
+length	RefusedThings.LateSec	real	3 s: longer than a slow motion of 0.88 s and what a cast makes late
+length	LastTalk.WaitSec	real	menus, floors and the session do not go by the time of the game
+length	MusicFollower.PatienceSec	real	menus, floors and the session do not go by the time of the game
+length	P2JoinPatch.PanelWaitSec	real	menus, floors and the session do not go by the time of the game
+length	PickupSyncPatch.HoldLimitSec	real	menus, floors and the session do not go by the time of the game
+length	RunRestore.HostWaitSec	real	menus, floors and the session do not go by the time of the game
+length	RunRestore.GuestWaitSec	real	menus, floors and the session do not go by the time of the game
+length	ToldPress.LongestSec	game	the copy listens a quarter of a second of the game's time after its own cast; by the real time the word was too old within the slow motion
+length	ShotMet.LongestSec	none	a limit for a number in a message
+length	UnfiredShots`1.LongestSec	real	it goes by the numbers of the inputs, which are sent in real time
+trip	ArcanaMeets.LeapsLate	none	no wait: it only reckons with the round trip
+trip	ArcanaMeets.Resume	none	no wait: it only reckons with the round trip
+trip	ArcanaMeets.SlidesOn	none	no wait: it only reckons with the round trip
+trip	ArcanaRest.Hear	none	no wait: it only reckons with the round trip
+trip	PlayerStateSync.TakeCharges	none	no wait: it only reckons with the round trip
+trip	PlayerStateSync.EndFallWithHost	real	the host's wizard stands by the news, and the own one is put there	as CopiedCast.LateSec: it is over on the host
+trip	ConnectionHud.Measure	none	no wait: it only reckons with the round trip
+trip	SteamInvites.LogRoute	none	no wait: it only reckons with the round trip
+trip	OwnActionPrediction.IsElsewhere	real	the own wizard is led to the host's place in real time, also in slow motion
+trip	OwnActionPrediction.Lead	real	the own wizard glides to the host's place in real time, also in slow motion
+length	Flight.LaterSec	game	the host's wizard can still fly, as slowly. Not in the slow motion of its own signature, which it casts after its flight: there it counts by the real time (Flight.SignatureBegins)
+length	CastPlace.LateSec	real	comes with ASIDECOPY3: nothing waits; it is how old the beginning of a cast may be, and a word that is under way ages in real time	the place really is that old, so the clock is right
+length	SwingPatience.WaitSec	game	as VolleyShots.HoldSec (LATEPLAY2 has the same wait)
+length	HunterNumbers.WaitSec	game	as AwaitWord.WaitSec, which is the host's bomb
+trip	ChargedSwings.VerdictOf	game	comes with HALFCAST: as VolleyShots.HoldSec
+length	ReboundSync.FriendsAnswerSec	game	comes with BUNDLEB3: as AwaitWord.WaitSec
+length	WallsAtTheEnd.WaitSec	game	it waits for a shot here to be over, and that flies by the time of the game too
+trip	OwnTakes.Begin	game	as AwaitWord.WaitSec
+trip	OwnTakes.End	game	as AwaitWord.WaitSec
+trip	OwnTakes.Tick	game	as AwaitWord.WaitSec
+trip	OwnActionPrediction.RecordPosition	real	comes with BUNDLEB3: the own wizard goes the missing way in real time, also in slow motion	the host's place counts as usual a moment earlier; the difference is made up for as any other
+trip	OwnActionPrediction.LetGo	none	comes with STUNCAST2: no wait, only a way is reckoned
+length	LeapPlaces.WaitSec	game	what it waits for is the cast of the friend's copy on this screen, which begins and ends by the time of the game too
+length	PictureSides.MostLateSec	real	nothing waits for it: it says how old a turn of the host may be that the copy makes now, and the stream that told of it comes in real time. In a whole slow motion the copy can be further behind; then it looks as before, mirrored for one dash
+length	MimicShake.WaitsSec	game	the word waits longer: the copy that it is for shuts by the host's state, which comes in real time, so it is there well before
+length	TitleWait.LongestSec	game	the countdown before it is counted by the time of the game too, and in slow motion the wait still ends with the title's picture or the host's bell, whichever comes first
+length	DragonEnd.WaitSec	game	as AwaitWord.WaitSec
+length	OwnPresses.WaitSec	real	the host says with each picture which inputs it has met in a stun, in slow motion too; so its word is only on its way, and that takes real time	a quarter of a second is left after such a frame, more than the word needs; and over, the button works at once
+length	OwnPresses.ColdSec	real	the host has cast already, and its wizard is not to be left alone with it for long, in slow motion either	paid back
+length	RailBursts.LateSec	game	Unity's own Destroy after a time: the circle strikes by the steps of the physics, which are as slow in slow motion, so it has as many of them
+length	BonusBefore.LongestSec	game	the bonus itself wears off by the time of the game (ChaosStopwatch), so in slow motion the note stays by as much longer as the bonus does
+length	AnchorBeats.WaitSec	real	the news is on its way, which slow motion does not change	paid back
+length	MoreHealthSoon.LongestSec	real	the news of the outfit or relic is on its way, which slow motion does not change	the news lies there as the game goes on, and is read in the same picture as the state
+length	ToldDances.WaitsSec	real	the ghost looks in every picture, and slow motion does not make those fewer	the ghost looks as the game goes on and again in the next picture, and both are within 0.5 s
+length	OwedBursts.WaitsSec	game	it waits for this screen's own arc, which flies by the time of the game: in slow motion the arc is as much later as the wait is longer

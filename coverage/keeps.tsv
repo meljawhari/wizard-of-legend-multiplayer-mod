@@ -1,0 +1,60 @@
+# class.field: where a thing of the game stood as it began, which the game works from later. kind (set: whoever in the mod moves the thing sets the note; still: nobody moves it; looks: only looks go by it), why. Read by tools/PatchCheck (Keeping.cs)
+AirChannel.moveVector	set	WallReach.Follow stretches the share of the full length that its box reaches out
+AirSlideTrap.blastPos	still	noted only as it goes off, after anybody has moved it
+AirWave.endPosition	set	WallReach.Follow: where the wave turns back is half a step short of the host's answer
+AquaBlitzBall.startPosition	still	of a wizard's arcana that asks no wall for its place, and nobody in the mod moves it once it stands
+BoulderDrop.currentPosition	set	WallReach.MoveWhole: what is noted at the old place goes along; else dust, boom and crater stay behind
+CameraController.spawnPos	still	stands in the level or hangs in the scene; nobody in the mod moves it
+ChaosLunge.currentPosition	looks	the sound of its end comes from where it began, on every screen
+DragonBreath.startPosition	still	of a wizard's arcana that asks no wall for its place, and nobody in the mod moves it once it stands
+DragonGrade.currentPosition	still	of a wizard's arcana that asks no wall for its place, and nobody in the mod moves it once it stands
+EarthAxeBasic.tempPosition	still	noted as it lands or strikes, where it is then
+EarthBoomerang.ultPos	still	noted as it lands or strikes, where it is then
+EarthLance.spawnPosition	still	of an enemy's attack: nobody in the mod moves it once it stands
+EarthShot.spawnOffset	set	WallReach.Rewrite, together with the place from which it rises
+EarthShot.spawnPosition	set	WallReach.Rewrite, with the place to which it rises
+ExitRoomEventHandler.centerSpawnLocation	still	stands in the level or hangs in the scene; nobody in the mod moves it
+ExitRoomEventHandler.currentPosition	still	stands in the level or hangs in the scene; nobody in the mod moves it
+ExplodingBoulder.currentPosition	still	noted anew in every step of the game, so it follows
+Fall.preFallPos	still	noted anew in every step of the game, so it follows
+FinalBossExitRoom.currentPosition	still	stands in the level or hangs in the scene; nobody in the mod moves it
+FlakField.currentPos	still	of a wizard's arcana that asks no wall for its place, and nobody in the mod moves it once it stands
+FlameTrap.currentPosition	set	SetDowns.Move and WallPlaces.Hear
+GaleBlast.currentPosition	still	of an enemy's attack: nobody in the mod moves it once it stands
+GravityEffector.currentPosition	still	noted anew in every step of the game, so it follows
+HazardBoulderDrop.spawnPosition	still	stands in the level or hangs in the scene; nobody in the mod moves it
+HazardFireWall.spawnVector	still	stands in the level or hangs in the scene; nobody in the mod moves it
+HazardIceShard.spawnVector	still	stands in the level or hangs in the scene; nobody in the mod moves it
+ItemFamiliar.currentPosition	still	noted anew in every step of the game, so it follows
+LightningShadow.targetPosition	still	of a wizard's arcana that asks no wall for its place, and nobody in the mod moves it once it stands
+MeteorRain.currentPosition	set	WallReach.MoveWhole, with the cloud
+MeteorRainCloud.currentPosition	set	WallReach.MoveWhole, with the cloud
+PoisonBolasProjectile.impactPosition	still	noted as it lands or strikes, where it is then
+Portal.targetLocation	still	stands in the level or hangs in the scene; nobody in the mod moves it
+RelicWell.lootDropLocation	still	stands in the level or hangs in the scene; nobody in the mod moves it
+ShatterStone.originPosition	set	WallReach.Rewrite, with the place to which it rises
+ShatterStone.risePosition	set	WallReach.Rewrite, together with the place from which it rises
+ShieldCharge.currentPosition	still	noted only as it goes off, after anybody has moved it
+ShockBomb.currentPosition	still	of an enemy's attack: nobody in the mod moves it once it stands
+ShockBox.centerPosition	still	of a wizard's arcana that asks no wall for its place, and nobody in the mod moves it once it stands
+ShockBurstOrb.currentPosition	still	noted anew in every step of the game, so it follows
+ShockLace.startPosition	set	WallReach.Rewrite, and the nodes in WallReach.Follow
+ShockNova.centerStrikePosition	set	SetDowns.Move; of the signature the cast writes it once more after that, so with an early word the bolts of its middle lie beside
+ShockNova.spawnPosition	set	SetDowns.Move
+ShockTouchObject.attackPos	still	of a wizard's arcana that asks no wall for its place, and nobody in the mod moves it once it stands
+ShufflerNpc.currentPosition	set	CardShuffleSync works from this middle itself
+ThrownFireTrail.landedPosition	still	noted as it lands or strikes, where it is then
+ThrownItem.heightOffsetPosition	still	worked out anew in every step from startPosition and targetPosition
+ThrownItem.lineLerpPosition	still	worked out anew in every step from startPosition and targetPosition
+ThrownItem.startPosition	set	SetDowns.Move and WallReach.Rewrite
+ThrownItem.targetPosition	set	SetDowns.Move and WallReach.Rewrite
+ThunderJavelin.currentPosition	still	noted as it lands or strikes, where it is then
+TouchJoystickExample.origWorldPosition	still	stands in the level or hangs in the scene; nobody in the mod moves it
+TremorLance.targetPosition	still	of an enemy's attack: nobody in the mod moves it once it stands
+VineTrap.movePos	still	noted as it lands or strikes, where it is then
+Ward.spawnPosition	set	SetDowns.Move and WallReach.Rewrite
+Wave.lastWavePosition	set	WallReach.FlamesGoOn, and WallReach.Rewrite before its first piece
+Wave.origin	set	WallReach.Rewrite as the wave stands at the answer or was made beside it
+WindFalcon.currentPosition	set	the game notes it anew with each turn, after FalconTurns has put the falcon where the host's turned
+WindFalcon.diveInitPos	set	the game notes it anew with each turn, after FalconTurns has put the falcon where the host's turned
+WindFalcon.diveTargetPos	set	the game notes it anew with each turn, after FalconTurns has put the falcon where the host's turned

@@ -1,0 +1,19 @@
+# A grid of moments: a cast, what comes in between (a blow, ice, death, a fall, a grab, another arcana, a relic given away)
+# and the frame in which it comes. MomentTable.cs in AutoTest has the table, MomentsProof.cs says what is checked.
+# Four quarters for four lanes side by side, the cells that load a room or cut the connection, and the short list for the arena.
+# Each run draws other arcana for the cells. The seed is in the result moments-seed; -Seed <n> gives the same again, seed=0 the first arcana of each group.
+# One cell again, ten times: run-autotest.ps1 -Scenario moments -Instances 3 -TimeoutSec 900 -Cells "shot.strike.blow.*"
+# Not in full.txt yet: it has never run, and its first rounds are expected to find faults.
+# <scenario> [instances] [tcp] [profiles=a,b] [chaos=file] [latency=ms] [exclusive] [timeout=seconds]
+
+moments-1        3 timeout=900 window=16:9
+moments-2        3 timeout=900 window=21:9
+moments-3        3 timeout=900 window=4:3
+moments-4        3 timeout=900 window=16:9
+moments-rooms    3 timeout=900 window=16:9
+moments-versus   3 timeout=900 window=16:9
+
+# The same over a line with a round trip of 200 ms: what a guest does and what the host says are then a tenth of a second apart each way.
+# One quarter has cells of every kind; the others by hand: run-autotest.ps1 -Scenario moments-2 -Instances 3 -TimeoutSec 900 -LatencyMs 200
+moments-1        3 latency=200 timeout=900 window=16:9
+moments-versus   3 latency=200 timeout=900 window=16:9

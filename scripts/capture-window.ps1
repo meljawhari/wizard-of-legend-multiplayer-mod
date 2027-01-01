@@ -13,6 +13,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
+. (Join-Path $PSScriptRoot "test-desktop.ps1")
 
 if (-not ('Win32Cap' -as [type])) {
     Add-Type @"
@@ -28,11 +29,15 @@ public class Win32Cap {
 }
 
 $proc = Get-Process -Id $ProcessId -ErrorAction Stop
-$hwnd = $proc.MainWindowHandle
+$hwnd = [WolDesktop]::WindowOf($ProcessId)
+$apart = $hwnd -ne [IntPtr]::Zero   # a test game, on the desktop of its own
+if (-not $apart) { $hwnd = $proc.MainWindowHandle }
 if ($hwnd -eq [IntPtr]::Zero) { throw "No main window handle for PID $ProcessId ($($proc.ProcessName))." }
+# PrintWindow waits for the window without an end: a game that hung while closing stopped a whole suite.
+if (($apart -and [WolDesktop]::Hangs($hwnd)) -or -not $proc.Responding) { throw "The window of PID $ProcessId does not respond." }
 
 $rect = New-Object Win32Cap+RECT
-[Win32Cap]::GetWindowRect($hwnd, [ref]$rect) | Out-Null
+if ($apart) { $rect.Left, $rect.Top, $rect.Right, $rect.Bottom = [WolDesktop]::Place($hwnd) } else { [Win32Cap]::GetWindowRect($hwnd, [ref]$rect) | Out-Null }
 $width  = $rect.Right - $rect.Left
 $height = $rect.Bottom - $rect.Top
 if ($width -le 0 -or $height -le 0) { throw "Window rect is empty for PID $ProcessId." }
@@ -52,12 +57,12 @@ function Test-FrameNonEmpty([System.Drawing.Bitmap]$b) {
 $bmp = New-Object System.Drawing.Bitmap($width, $height)
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 $hdc = $g.GetHdc()
-$ok = [Win32Cap]::PrintWindow($hwnd, $hdc, 2)   # 2 = PW_RENDERFULLCONTENT
+$ok = if ($apart) { [WolDesktop]::Print($hwnd, $hdc) } else { [Win32Cap]::PrintWindow($hwnd, $hdc, 2) }   # 2 = PW_RENDERFULLCONTENT
 [void]$g.ReleaseHdc($hdc)
 $g.Dispose()
 
 if (-not $ok -or -not (Test-FrameNonEmpty $bmp)) {
-    if ($NoFocus) { $bmp.Dispose(); throw "Window could not be captured in the background." }
+    if ($NoFocus -or $apart) { $bmp.Dispose(); throw "Window could not be captured in the background." }
     # Fallback: bring to front and copy from screen (steals focus briefly).
     [Win32Cap]::SetForegroundWindow($hwnd) | Out-Null
     Start-Sleep -Milliseconds 350

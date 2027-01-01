@@ -1,0 +1,17 @@
+# Pairs of things that no test puts together, on purpose, each with the letter of the rule that leaves it out (coverage/README.md) and why.
+# A fault found in such a group moves the whole group to "every member" until its guard exists: then its row here goes.
+# what<TAB>letter<TAB>why
+relic with relic, where both only change numbers of one wizard	b	sums in one stat table, on the host and on each screen alike; the order does not matter
+relic with arcana, for a relic that never looks at the arcana	a	it reads no flag or number of a skill and makes none; about 250 relics by refs on SkillState
+every arcana of a kind with every relic of that kind	e	they run through the same flag and handler; one of each group, and every member only where the mod has code of its own
+arcana with outfit	a	an outfit writes stats only; no relic or arcana reads its numbers
+helper with outfit	a	an outfit writes stats only, which no helper reads apart from them
+status with status, beyond the random run	b	effects are rolled and counted by the host alone
+enemy with enemy, beyond the rooms that the game builds	a	the game never puts others together
+relic that drops more (gold, healing, platinum), carried by two	b	only the host drops; its modifiers add up as on one couch (GoldUp keeps its effect while another carries it: SharedRelics.TwoHaveIt)
+relic that pays for a new wallet amount, carried by two	b	each changes its own wizard from the shared amount; the two that act on platinum have their answer in shared.tsv
+chest, exit portal, boss door, card shuffler, switch or signature zone against a relic	a	no relic subscribes to them or is named there
+two wizards on one switch of a group of traps	b	the host turns its group on once (inferred, not run)
+two wizards paying platinum or buying the cursed relic from their own saves	b	each computer pays from its own save
+every shared thing at every latency	e	both-at-once at 200 ms is the worst that the suites have; 0 and 100 ms add nothing
+shops in versus	a	there are none

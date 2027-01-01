@@ -1,0 +1,32 @@
+# What does the blow of a thing do while the thing waits for the host's word? Read by tools/PatchCheck (WaitingBlows.cs), which fails for a method that makes something wait and is not here.
+# The host's may be over by then: whoever comes to the guest's was touched on that screen alone. A dragon touched a wizard whom the host's had not reached, and cried.
+# method<TAB>what its blow does<TAB>why
+#   off     it is switched off, here (HostsWord.StopBlow) or by the game
+#   none    there is none
+#   word    it strikes, or what it touches counts here only by the host's word
+#   caller  whoever calls this has a row
+ArcanaMeets.AwaitsTheDeath	none	the Blitz strikes no more until the death is here
+AwaitWord.IsAwaited	caller	says only whether the wait goes on
+BallAtWall.Asks	caller	RoomForStroke.MayAsk
+DragonFlights.WaitForTheEnd	off	DragonFlights.EndBlows, from DragonEnd.LastSec before its own end; the word of the end tells of a cry of the host's (dragon-past-its-end, dragon-last-cry)
+DrillSync.MayEnd	off	its edge, until the word
+DrillSync.Tick	off	as DrillSync.MayEnd
+FriendShots.MayStrike	word	it stands at whom it touched, and strikes there only by the word; nobody else meanwhile
+LancesUnsaid.Tick	off	it stands for a quarter of a second at one that it cannot carry, and grabs nobody else meanwhile
+SentryShots.WaitForTheHost	off	it stands until the host goes on; its arrows it throws at the host's word only
+FriendShots.WaitInDoubt	word	as FriendShots.MayStrike
+HostsWord.IsAwaited	caller	says only whether the wait goes on
+HostsWord.StandStill	caller	stops only the flight
+InReach.StrikesGoOn	none	the next strike itself is what waits
+MissileEnd.MayEnd	caller	MissilesPast.MayEnd
+MissilesPast.MayEnd	off	HostsWord.StopBlow; if the host's touches somebody then, the word does it here (touches-nobody-more)
+OwnTakes.End	off	its whole body is out of the physics, OwnTakes.Show brings it back
+OwnTakes.WaitThere	off	as OwnTakes.End
+RoomForStroke.MayAsk	off	by the game, from ChaosBasic.Shrink until it strikes again
+ShotPlaceSync.DragonMayDrop	off	by the game: its picture Rise switches its attack off from the first frame (30 of 30 frames seen, 2026-12-31_02-51-16)
+ShotPlaceSync.IsOver	word	as ShotPlaceSync.MustWait
+ShotPlaceSync.MayGoOff	off	by the game: the picture Primed of a sword that sticks switches its attack off
+ShotPlaceSync.MustWait	word	an orb of the ice boss touches nobody on a guest (OrbTouches); a wind lance takes nobody along there (GrabSync), and blows on wizards are the host's (WizardHitSync)
+SwordTouchSync.MayEnd	off	HostsWord.StopBlow; the word lets it stick in whom the host's touched (swords-past-end)
+TargetCaughtSync.Hold	word	it stands at whom it touched and catches nobody but by the word
+ThrowLanding.OrbMayBurst	none	an orb of the lightning boss strikes only as it bursts

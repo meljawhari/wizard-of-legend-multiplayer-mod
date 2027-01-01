@@ -1,6 +1,6 @@
 # One-time setup: creates a second-instance folder WITHOUT a Steam emulator.
-# Uses the game's own Steam files; the launch script closes the game's
-# single-instance mutex so a second copy can start.
+# Uses the game's own Steam files. The game's single-instance lock is named after its
+# folder, so the copy starts next to the first one.
 # Usage: .\scripts\setup-p2-folder-steam.ps1 [-GameDir ...] [-P2Dir ...]
 
 param(

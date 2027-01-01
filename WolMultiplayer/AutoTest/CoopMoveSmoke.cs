@@ -1,7 +1,9 @@
 #if DEBUG
+using System.Collections.Generic;
 using HarmonyLib;
 using Rewired;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer.AutoTest
@@ -14,17 +16,6 @@ namespace WolMultiplayer.AutoTest
         // Declared changed-line tags that may justifiably not fire (ROADMAP §8
         // residue) — enumerated + justified per scenario.
         string[] ResidueTags { get; }
-    }
-
-    // Host for scenario callbacks — implemented by AutoTestRunner so scenarios
-    // share the exact [AUTOTEST] PASS/FAIL/RESULT log contract.
-    internal interface IScenarioHost
-    {
-        bool IsHostRole { get; }
-        string ScenarioName { get; }
-        void Pass(string check, string detail);
-        void Fail(string check, string detail);
-        void Finish();
     }
 
     // ── coop-move-smoke: gameplay-tier scripted-input oracle (DEBUG ONLY) ────
@@ -53,12 +44,16 @@ namespace WolMultiplayer.AutoTest
         private const float ConnectRetrySec = 5f;
         private const float SetupTimeoutSec = 90f;
         private const float DriveSec = 3f;
-        private const float SettleSec = 0.5f;
+        private const float SettleSec = 4f; // covers the dashes and the Skill0 cast that follow the drive
+        private const float DashAt = DriveSec + 0.3f;
+        private const float CastAt = DriveSec + 1.3f;
+        private const float OtherOptionsAt = DriveSec + 2.2f; // the cast is over
+        private const float DashAgainAt = DriveSec + 3.2f;
+        private const float DashWaitSec = 10f;
         private const float SpawnRetrySec = 1f;
 
         // Ordering guard constants — see SetupHostSide comment.
         private const float P1SpawnDelaySec = 10f;
-        private const float RelayRetrySec = 8f;
 
         // Rendezvous (deterministic drive start, no new wire messages): once its
         // wizards exist, the CLIENT taps Confirm every HeartbeatSec; those edges
@@ -74,6 +69,22 @@ namespace WolMultiplayer.AutoTest
         // noise, far below PlayerRoom's walkable span, so a wall cannot eat it.
         public const float MinDisplacementUnits = 2f;
 
+        // Both wizards run from here past the training dummies at (4.5, 0.5) and (4.5, -1.5). One that
+        // gets caught on a dummy runs at half speed on that screen, or is pushed off its line.
+        private static readonly Vector2[] StartLine = { new Vector2(0f, 0f), new Vector2(0f, 0.7f) };
+        private const float StartLineTolerance = 0.1f;
+        private const float TimedFromX = 3f, TimedToX = 12f; // over before the game's running boost
+        private const float MinSpeed = 7f; // recorded: free 8.2 to 8.3 u/s, caught on a dummy 4.6 on the host and 6.0 on the guest
+        private const float MaxOffLine = 0.08f;    // brushing a dummy moved a wizard by 0.11
+
+        private sealed class Run
+        {
+            public bool AtStart;
+            public float From = -1f, To = -1f; // when it passed the two marks
+            public float FromX, ToX, ToY;
+        }
+        private readonly Run[] _runs = { new Run(), new Run() };
+
         private readonly IScenarioHost _host;
         private readonly ScenarioTimeline _timeline;
         private Phase _phase = Phase.Boot;
@@ -84,17 +95,28 @@ namespace WolMultiplayer.AutoTest
         private bool _endMarkerSent;
         private bool _gameStarted;
         private float _setupT0;
-        private bool _relayRetried;
 
         // slot -> baseline body position, captured when Drive opens.
         private readonly Vector2[] _baseline = new Vector2[NetManager.MaxSlots];
         private bool _baselineCaptured;
+
+        // Each wizard's two dashes as this screen ran them. The options differ on the two sides, and both aim up
+        // while they face or walk right. First only the guest has Mouse Dash: its dash goes up, the host's right.
+        // Then only the host has a controller, and both have Lock Aim, which counts with a controller only: the
+        // host's goes up, the guest's right.
+        private static readonly Vector2[][] DashWays =
+        {
+            new[] { Vector2.right, Vector2.up }, new[] { Vector2.up, Vector2.right },
+        };
+        private readonly List<Vector2>[] _dashes = { new List<Vector2>(), new List<Vector2>() };
+        private readonly bool[] _dashing = new bool[2];
 
         // Rendezvous state (see HeartbeatSec note).
         private int _heartbeatPhase; // 0 idle, 1 pressing this poll, 2 releasing
         private float _lastHeartbeat = -10f;
         private bool _heartbeatTagged;
         private int _heartbeatsSent;
+        private bool _heartbeatSeen;
 
         // ROADMAP §8: the item's declared changed-line tag set. Everything here
         // MUST fire across the GREEN x2 pair except the enumerated residue tags,
@@ -111,6 +133,7 @@ namespace WolMultiplayer.AutoTest
                 "F1.inject.sourceof-scripted",
                 "F1.inject.scripted-btn-down",
                 "F1.inject.scripted-btn-held",
+                "F1.inject.scripted-btn-up",
                 "F1.inject.scripted-move",
                 "F1.inject.scripted-aim",
                 "F1.timeline.move-active",
@@ -134,12 +157,6 @@ namespace WolMultiplayer.AutoTest
 
         internal static readonly string[] ResidueTags_ =
         {
-            // Injector answer-sites are LAZY: they fire only when the game FSM
-            // queries that exact edge on the owning device. Nothing queries
-            // GetButtonUp("Confirm") during a movement-only drive, so the up-site
-            // stays cold here (it IS reached whenever a scenario taps a button
-            // the FSM releases, e.g. future combat scenarios).
-            "F1.inject.scripted-btn-up",
             // Exception path of the provider poll — negative-only by design.
             "F1.capture.provider-fault",
         };
@@ -147,12 +164,18 @@ namespace WolMultiplayer.AutoTest
         public CoopMoveSmoke(IScenarioHost host)
         {
             _host = host;
-            // Movement right for 3s on BOTH roles; a scripted Confirm tap
-            // mid-drive exercises the edge machinery (consumed by nothing in
-            // PlayerRoom — deliberate no-op that must not disturb the run).
+            // Movement right for 3s on BOTH roles, with a Confirm tap mid-drive (edge
+            // machinery only; PlayerRoom has no reader for it). After the drive two dashes with
+            // different options on the two sides (see _dashes); between them one Skill0 tap casts the
+            // basic attack: only a running skill is certain to query
+            // GetButton and GetButtonUp, which movement alone never does.
             _timeline = new ScenarioTimeline()
                 .Move(0f, DriveSec, new Vector2(1f, 0f))
-                .Tap(1.5f, "Confirm");
+                .Tap(1.5f, "Confirm")
+                .Tap(DashAt, "Skill1")
+                .Tap(CastAt, "Skill0")
+                .Move(DashAgainAt - 0.2f, DashAgainAt + 0.1f, new Vector2(1f, 0f))
+                .Tap(DashAgainAt, "Skill1");
 
             DebugMarkers.Ensure(_host.ScenarioName, _host.IsHostRole ? "host" : "client");
             // Scripted bytes flow through InputCapture from construction; the
@@ -184,11 +207,17 @@ namespace WolMultiplayer.AutoTest
                 }
             }
             float t = _driveStart >= 0f ? Time.unscaledTime - _driveStart : -1f;
-            return _timeline.Poll(t, Time.unscaledDeltaTime);
+            state = _timeline.Poll(t);
+            if (t >= DriveSec && t < CastAt || t >= OtherOptionsAt) state.AimVector = Vector2.up;
+            return state;
         }
 
         public void Tick(float now)
         {
+            LatchDashes();
+            // In every frame: the game looks for the controller that was used last.
+            if (_driveStart >= 0f) SetOwnOptions(now - _driveStart >= OtherOptionsAt);
+            TimeRuns(now);
             switch (_phase)
             {
                 case Phase.Boot: TickBoot(now); break;
@@ -248,12 +277,16 @@ namespace WolMultiplayer.AutoTest
             var scripts = GameController.playerScripts;
 
             if (_host.IsHostRole) SetupHostSide(now);
-            else SetupClientSide(now);
+            LatchHeartbeat();
 
             bool ready = BothWizardsReady(scripts) && !LoadingScreen.loading;
             if (ready)
             {
-                _host.Pass("puppets-ready", $"slots present in {Application.loadedLevelName}");
+                if (ScenarioGates.PollHub(_host, now) != Gate.Open) return;
+                _host.Pass("puppets-ready", $"slots present in {SceneManager.GetActiveScene().name}");
+                // The guest does not run before it sees its wizard there, so this cannot come too late.
+                if (_host.IsHostRole)
+                    for (int i = 0; i < StartLine.Length; i++) PutAtStart(scripts![i], i);
                 EnterPhase(Phase.DrivePending, now);
                 return;
             }
@@ -287,7 +320,13 @@ namespace WolMultiplayer.AutoTest
                         CoverageProbe.Hit("F1.scenario.ready-heartbeat");
                     }
                 }
-                if (_heartbeatsSent >= 3) EnterDrive(now);
+                if (_heartbeatsSent < 3 || !readyNow) return;
+                int own = NetManager.OwnSlot;
+                bool atStart = Vector2.Distance(PlayerStateSync.LastStreamPos[own], StartLine[own]) < StartLineTolerance;
+                if (!atStart && now - _phaseStart <= RendezvousTimeoutSec) return;
+                if (atStart) PutAtStart(scripts![own], own);
+                else _host.Fail("start-line", $"the host did not put slot {own} there within {RendezvousTimeoutSec}s - starting anyway");
+                EnterDrive(now);
                 return;
             }
 
@@ -295,7 +334,8 @@ namespace WolMultiplayer.AutoTest
             // (visible until this frame's FlushRemoteInput clears it — Tick runs
             // before that). Bounded wait: proceed anyway so BOTH instances still
             // report full results; the displacement assertions stay honest.
-            if (NetManager.RemoteInputs[1].PressedButtons.Contains(HeartbeatButton))
+            LatchHeartbeat();
+            if (_heartbeatSeen)
             {
                 CoverageProbe.Hit("F1.scenario.rendezvous-met");
                 EnterDrive(now);
@@ -308,13 +348,20 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
+        // Host: the guest sends only three beats, and may do so while this side is still in Setup.
+        private void LatchHeartbeat()
+        {
+            if (_host.IsHostRole && NetManager.RemoteInputs[1].PressedButtons.Contains(HeartbeatButton))
+                _heartbeatSeen = true;
+        }
+
         private bool BothWizardsReady(Player[]? scripts)
         {
             if (scripts == null) return false;
             // The client's stream-puppets can transiently materialize while the
             // scene relay is still in flight (InitialLoad) — those die at the
             // scene switch. Never start a drive on them.
-            string scene = Application.loadedLevelName;
+            string scene = SceneManager.GetActiveScene().name;
             if (scene == "InitialLoad" || scene == "TitleScreen") return false;
             int own = _host.IsHostRole ? 0 : InputCapture.LocalSlot;
             int other = _host.IsHostRole ? 1 : 0;
@@ -325,7 +372,7 @@ namespace WolMultiplayer.AutoTest
         private static string DescribeSetupState(Player[]? scripts, int own, int other)
         {
             return "wizards missing after timeout: "
-                + $"scene={Application.loadedLevelName}"
+                + $"scene={SceneManager.GetActiveScene().name}"
                 + $", scripts={(scripts == null ? "null" : scripts.Length.ToString())}"
                 + $", own[{own}]={(scripts != null && own < scripts.Length && scripts[own] != null)}"
                 + $", other[{other}]={(scripts != null && other < scripts.Length && scripts[other] != null)}";
@@ -342,35 +389,19 @@ namespace WolMultiplayer.AutoTest
         // NRE mid-flight (intermittent, two distinct IL offsets observed) — the
         // scene never switches and the run cascades. The host therefore waits
         // P1SpawnDelaySec after StartGame before its FIRST wizard spawn, so the
-        // client's first relay-load runs on an empty activePlayers list. One
-        // relay re-broadcast (RelayRetrySec) backstops a lost/crashed first load.
+        // client's first relay-load runs on an empty activePlayers list.
         private void SetupHostSide(float now)
         {
             if (!_gameStarted)
             {
-                var ts = Object.FindObjectOfType<TitleScreen>();
+                var ts = SceneThings.One<TitleScreen>();
                 if (ts == null) return;
                 GameController.coopOn = true;              // exactly what "Two Players" does...
                 ts.StartGame(loadPvP: false);              // ...minus the local-controller gate
                 _gameStarted = true;
                 _setupT0 = now;
-                _host.Pass("game-start-triggered", "TitleScreen.StartGame + coopOn (real title-menu action)");
+                _host.Note("game-start-triggered", "TitleScreen.StartGame + coopOn (real title-menu action)");
                 return;
-            }
-
-            if (!_relayRetried && now - _setupT0 >= RelayRetrySec)
-            {
-                _relayRetried = true;
-                string scene = Application.loadedLevelName;
-                if (NetManager.IsConnected && scene != "InitialLoad" && scene != "TitleScreen")
-                {
-                    // Backstop: re-broadcast the transition so a client whose
-                    // first load crashed re-runs it (still wizard-free on both
-                    // sides at this point — nothing to disturb).
-                    NetManager.SendMsg(MsgType.RoomTransition,
-                        System.Text.Encoding.UTF8.GetBytes(scene));
-                    _host.Pass("relay-rebroadcast", $"re-sent RoomTransition({scene}) as backstop");
-                }
             }
 
             if (now - _setupT0 < P1SpawnDelaySec) return;  // client clean-load window
@@ -385,24 +416,17 @@ namespace WolMultiplayer.AutoTest
                 var rewired = ReInput.players.GetPlayer(0); // backing only — queries intercepted
                 if (rewired == null) return;
                 var dev = new ChaosInputDevice(rewired);
-                dev.playerID = 0;
                 if (ReInput.controllers.Keyboard != null)
                     dev.SetPrimaryController(ReInput.controllers.Keyboard);
                 AccessTools.Field(typeof(PlayerCharacterSelectUI), "playerInputDev").SetValue(ui, dev);
                 ui.SpawnPlayer();                           // real vanilla join: AssignPlayerID ->
                                                             // UpdateActivePlayers -> TeleportToPartner
                 ui.Disable(false);
-                // Bind the device to the spawned player exactly as the vanilla
-                // char-select Update does — an unbound device NREs inside the
-                // vanilla GetAimVector body (attackOriginTrans deref).
-                var spawned = GameController.playerScripts;
-                if (spawned != null && spawned.Length > 0 && spawned[0] != null)
-                    dev.SetPlayer(spawned[0]);
-                _host.Pass("host-wizard-spawned", "P1 panel SpawnPlayer executed (real join path)");
+                _host.Note("host-wizard-spawned", "P1 panel SpawnPlayer executed (real join path)");
             }
             catch (System.Exception e)
             {
-                _host.Fail("host-wizard-spawned", $"panel join threw: {e.Message}");
+                _host.Fail("host-wizard-spawned", $"panel join threw: {Thrown.Short(e)}");
                 _host.Finish();
             }
             // Slot 1 spawns via the REAL P2JoinPatch path once the P2 panel is
@@ -412,7 +436,6 @@ namespace WolMultiplayer.AutoTest
         // CLIENT bootstrap is fully passive: the host's LoadLevel relays over,
         // and both wizards materialize from the authoritative PlayerState
         // stream (TrySpawnPuppet). Nothing to drive here — just observe.
-        private void SetupClientSide(float now) { }
 
         private void EnterDrive(float now)
         {
@@ -433,7 +456,7 @@ namespace WolMultiplayer.AutoTest
             _baselineCaptured = true;
             _driveStart = now;
             CoverageProbe.Hit("F1.scenario.drive-start");
-            _host.Pass("drive-start", $"{DriveSec}s scripted MoveVector=(+1,0) on both roles");
+            _host.Note("drive-start", $"{DriveSec}s scripted MoveVector=(+1,0) on both roles");
             EnterPhase(Phase.Drive, now);
         }
 
@@ -446,6 +469,12 @@ namespace WolMultiplayer.AutoTest
             {
                 _midMarkerSent = true;
                 EmitCaptureMarker("drive-mid");
+                string? wrong = OwnPrompts.Wrong();
+                // Nothing on this stretch has a prompt, so one is asked for above each wizard.
+                int own = InputCapture.LocalSlot;
+                bool mine = OwnPrompts.ComesUpOver(GameController.playerScripts[own]), others = OwnPrompts.ComesUpOver(GameController.playerScripts[1 - own]);
+                if (wrong == null && mine && !others) _host.Pass("own-prompts", "one above the own wizard is seen here, one above the other player's is not");
+                else _host.Fail("own-prompts", $"{wrong ?? "none left over"}; seen above the own wizard={mine}, above the other={others}");
             }
             if (t >= DriveSec) EnterPhase(Phase.Settle, now);
         }
@@ -453,8 +482,75 @@ namespace WolMultiplayer.AutoTest
         private void TickSettle(float now)
         {
             DebugMarkers.StatusText = "phase=settle";
-            if (now - _phaseStart >= SettleSec)
+            // The two drives do not start together, so the other wizard's dash may come later.
+            bool dashed = _dashes[0].Count >= DashWays[0].Length && _dashes[1].Count >= DashWays[1].Length;
+            if (now - _phaseStart >= (dashed ? SettleSec : SettleSec + DashWaitSec))
                 EnterPhase(Phase.Asserting, now);
+        }
+
+        private static void PutAtStart(Player wizard, int slot) => HostPlaces.Put(wizard, StartLine[slot]);
+
+        // The other side's wizard may start before this side's own drive does.
+        private void TimeRuns(float now)
+        {
+            var scripts = GameController.playerScripts;
+            for (int i = 0; scripts != null && i < _runs.Length && i < scripts.Length; i++)
+            {
+                if (scripts[i] == null) continue;
+                var run = _runs[i];
+                Vector2 at = scripts[i].transform.position;
+                if (Vector2.Distance(at, StartLine[i]) < StartLineTolerance) run.AtStart = true;
+                if (!run.AtStart) continue;
+                if (run.From < 0f && at.x >= TimedFromX)
+                {
+                    run.From = now;
+                    run.FromX = at.x;
+                }
+                if (run.From >= 0f && run.To < 0f && at.x >= TimedToX)
+                {
+                    run.To = now;
+                    run.ToX = at.x;
+                    run.ToY = at.y;
+                }
+            }
+        }
+
+        // Both screens are held to the speed of a free wizard, so they also agree with each other.
+        private void CheckRun(int slot, string kind)
+        {
+            var run = _runs[slot];
+            if (run.To <= run.From)
+            {
+                _host.Fail($"run-speed-{kind}", $"slot {slot} never ran from x={TimedFromX} to x={TimedToX} (seen at the start: {run.AtStart})");
+                return;
+            }
+            float speed = (run.ToX - run.FromX) / (run.To - run.From);
+            float offLine = Mathf.Abs(run.ToY - StartLine[slot].y);
+            string detail = $"slot {slot} ran past the dummies at {speed:F2} u/s (need {MinSpeed}), {offLine:F2}u off its line (max {MaxOffLine})";
+            if (speed >= MinSpeed && offLine <= MaxOffLine) _host.Pass($"run-speed-{kind}", detail);
+            else _host.Fail($"run-speed-{kind}", detail);
+        }
+
+        private void LatchDashes()
+        {
+            var scripts = GameController.playerScripts;
+            for (int i = 0; scripts != null && i < scripts.Length && i < _dashes.Length; i++)
+            {
+                bool dashing = scripts[i] != null && scripts[i].fsm != null && scripts[i].fsm.currentState is Player.BaseDashState;
+                if (dashing && !_dashing[i]) _dashes[i].Add(scripts[i].movement.dashVector);
+                _dashing[i] = dashing;
+            }
+        }
+
+        // For this run only, never saved.
+        private void SetOwnOptions(bool second)
+        {
+            ChaosInputDevice.allowMouseDash = !second && !_host.IsHostRole;
+            ChaosInputDevice.lockControllerAim = second;
+            var scripts = GameController.playerScripts;
+            var own = scripts != null ? scripts[InputCapture.LocalSlot] : null;
+            if (own != null && own.inputDevice != null)
+                own.inputDevice.inputScheme = second && _host.IsHostRole ? ChaosInputDevice.InputScheme.Gamepad : ChaosInputDevice.InputScheme.Keyboard;
         }
 
         // Window-capture hook: the harness watches for these lines and snaps
@@ -487,7 +583,26 @@ namespace WolMultiplayer.AutoTest
             int other = _host.IsHostRole ? 1 : 0;
             CheckDisplacement(scripts, own, "own");
             CheckDisplacement(scripts, other, "remote");
+            CheckRun(own, "own");
+            CheckRun(other, "remote");
+            CheckDash(own, "own");
+            CheckDash(other, "remote");
             _host.Finish();
+        }
+
+        private void CheckDash(int slot, string kind)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                Vector2 went = i < _dashes[slot].Count ? _dashes[slot][i] : Vector2.zero, want = DashWays[slot][i];
+                string check = (i == 0 ? "dash-direction-" : "dash-direction-other-options-") + kind;
+                string detail = $"slot {slot} dashed ({went.x:F2},{went.y:F2}), must be ({want.x:F0},{want.y:F0})";
+                bool right = Vector2.Dot(went.normalized, want) > 0.9f;
+                if (right) _host.Pass(check, detail);
+                else _host.Fail(check, detail);
+                // Of the two, only the host's wizard has a controller, so only its dash shows the lock. For the coverage checklist.
+                if (i == 1 && slot == 0 && right) _host.Pass("option.lockControllerAim", detail);
+            }
         }
 
         private void CheckDisplacement(Player[] scripts, int slot, string kind)

@@ -1,0 +1,19 @@
+# How the game feels at 0, 100 and 200 ms round trip. Timing: every line runs alone, at 120 fps;
+# feel-rates.txt has the same with two frame rates.
+# Limits and how to fill them: feel-limits.json. Green numbers do not replace playing it.
+# <scenario> [instances] [tcp] [profiles=a,b] [chaos=file] [exclusive] [timeout=seconds]
+
+feel-0                exclusive timeout=360
+feel-100              chaos=wan-100 exclusive timeout=360
+feel-200              chaos=wan-200 exclusive timeout=360
+
+# How evenly the others move and whether their pictures fit: steps back of the copies have a limit, the other numbers are in compare.txt ("How evenly they moved").
+smooth                exclusive timeout=600
+smooth                chaos=wan-100 exclusive timeout=600
+smooth                chaos=wan-200 exclusive timeout=600
+smooth                chaos=jitter-50 exclusive timeout=600
+smooth                chaos=lossy-5 exclusive timeout=600
+smooth-versus         exclusive timeout=420
+smooth-versus         chaos=wan-100 exclusive timeout=420
+smooth-versus         chaos=wan-200 exclusive timeout=420
+smooth-versus         chaos=jitter-50 exclusive timeout=420

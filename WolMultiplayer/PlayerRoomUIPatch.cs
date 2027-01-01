@@ -5,15 +5,15 @@ using UnityEngine;
 
 namespace WolMultiplayer
 {
-    // ── F2-HOTFIX (wave 3): vanilla duo-array UI structures vs networked ids ──
+    // ── vanilla duo-array UI structures vs networked ids ──
     //
-    // Defect CLASS (G6 CLAIM-FAIL evidence, runs autotest-runs/2026-08-25_16-*):
+    // Defect CLASS:
     // PlayerRoomUI hardcodes `playerCount = 2` (decompiled L7) and Initialize
     // (L136-200) sizes ALL FOUR per-player UI families from it — spellBooks,
     // wardrobes, relicChests, loadouts (+ their GameObjects). EIGHT public
     // indexers then address those arrays by [p.playerID] / [givenPlayer.playerID]
     // (OpenSpellBook/Wardrobe/RelicChest/Loadout L202-236,
-    // IsUsingSpellBook/Wardrobe/RelicChest/Loadout L238-256). Once F2's HOP-2 fix
+    // IsUsingSpellBook/Wardrobe/RelicChest/Loadout L238-256). Since SlotEntries
     // puts SOUND wizards on slots >= 2 (playerID 2/3), ANY overlap frame throws
     // IndexOutOfRangeException — repeated per physics tick while overlapping:
     //   SpellBookNpc.OnTriggerStay2D L100 -> IsUsingSpellBook(component)
@@ -23,7 +23,7 @@ namespace WolMultiplayer
     // OnTriggerStay2D aborting before CurrentOverheadPrompt.Initialize means
     // slot>=2 wizards never receive the Interact prompt.
     //
-    // FIX LAW (extends the proven GameDataSlotPatch mechanism): correct the
+    // FIX LAW (as SlotEntries does for the save data): correct the
     // OWNING CHANNEL — widen `playerCount` to NetManager.MaxSlots ONCE, before
     // vanilla allocation runs, so vanilla itself allocates and loops N-shaped.
     // Every getter bound by the same field stays self-consistent for free; no

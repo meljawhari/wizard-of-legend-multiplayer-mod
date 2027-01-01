@@ -1,0 +1,38 @@
+# Attacks of the game that are not Enemy.SkillState, Enemy.AttackState or Boss.BossSkillState: how a guest learns, when the host's dies in one, whether anything had come of it.
+# Read by tools/PatchCheck (Begun.cs), which fails for one that is not here.
+# class<TAB>kind<TAB>why
+#   says    a word of its own
+#   counts  its beats are counted (AttackBeats.CountsForDeath)
+#   no      it is no attack
+#   open    the copy goes on a frame longer; not looked into
+ChargeFamiliar/AttackState	says	FamiliarCharge.Began: before it is close enough it says nothing, and the copy goes at once; gone in its wind-up it counts one step (LateAttack.ChargeSteps)
+OrbChargeFamiliar/OrbChargeAttackState	says	EnemyStateSync.CameOff: whether it had rushed off, and whether its rush was over
+OrbChargeFamiliar/OrbQueueAttackState	says	as OrbChargeAttackState, whose class it extends
+ChaosMinion/ChaosMinionAttackState	counts	AttackBeats counts its strikes, and the death says how many
+EarthMinion/EarthMinionAttackState	counts	AttackBeats counts its strikes, and the death says how many
+FireMinion/FireMinionAttackState	counts	AttackBeats counts its strikes, and the death says how many
+LightningMinion/LightningMinionAttackState	counts	AttackBeats counts its strikes, and the death says how many
+WaterMinion/WaterMinionAttackState	counts	AttackBeats counts its strikes, and the death says how many
+WindMinion/WindMinionAttackState	counts	AttackBeats counts its strikes, and the death says how many
+EarthZoneEnemy/EarthZoneAttackState	counts	AttackBeats counts its strikes, and the death says how many
+FlameZoneEnemy/FlameZoneAttackState	counts	AttackBeats counts its strikes, and the death says how many
+FrostZoneEnemy/FrostZoneAttackState	counts	AttackBeats counts its strikes, and the death says how many
+ThunderZoneEnemy/ThunderZoneAttackState	counts	AttackBeats counts its strikes, and the death says how many
+WindZoneEnemy/WindZoneAttackState	counts	AttackBeats counts its strikes, and the death says how many
+ZoneEnemy/ZoneAttackState	counts	AttackBeats counts its strikes, and the death says how many
+BasicMinion/MinionAttackState	open	counts as begun from its first moment
+ProjectileFamiliar/AttackState	open	counts as begun from its first moment
+Turret/AttackState	open	counts as begun from its first moment
+VineMinion/VineAttackState	open	counts as begun from its first moment
+AquaDragon/AttackState	open	counts as begun from its first moment
+WhirlingAxe/AttackState	open	counts as begun from its first moment
+Coffin/CoffinAttackState	open	counts as begun from its first moment
+Contestant/AttackState	open	counts as begun from its first moment
+EnemyTurret/TurretAttackState	open	counts as begun from its first moment
+OrbMetalFamiliar/BurstAttackState	open	counts as begun from its first moment
+OrbMetalFamiliar/SpinAttackState	open	counts as begun from its first moment
+OrbShootFamiliar/OrbShootAttackState	open	counts as begun from its first moment
+PoisonPlant/PoisonPlantAttackState	open	counts as begun from its first moment
+Spider/AttackState	open	counts as begun from its first moment
+Mage/BaseAttackCheckState	open	counts as begun from its first moment
+SuperMage/SuperMageAttackCheckState	open	counts as begun from its first moment

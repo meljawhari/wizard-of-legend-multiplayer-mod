@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Applies the mod's patches to the game's assembly without the game. Run by scripts/run-unit-tests.ps1.
+       Needs local.props with a game folder that has BepInEx. Reads from that folder and copies nothing out of it. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\..\local.props" Condition="Exists('$(MSBuildThisFileDirectory)..\..\local.props')" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net35</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <Optimize>true</Optimize> <!-- in the Debug build too: it computes for half a minute in every check -->
+    <GameManagedDir>$(GameDir)\WizardOfLegend_Data\Managed</GameManagedDir>
+    <BepInExCoreDir>$(GameDir)\BepInEx\core</BepInExCoreDir>
+    <ModDir>$(MSBuildThisFileDirectory)..\..\WolMultiplayer\</ModDir>
+    <StartArguments>"$(ModDir)bin\$(Configuration)\net35\WolMultiplayer.dll" "$(BepInExCoreDir)" "$(GameManagedDir)" "$(ModDir)lib"</StartArguments>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="0Harmony"><HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx"><HintPath>$(BepInExCoreDir)\BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="MonoMod.Utils"><HintPath>$(BepInExCoreDir)\MonoMod.Utils.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)\Mono.Cecil.dll</HintPath><Private>false</Private></Reference>
+    <!-- Built first, never deployed. -->
+    <ProjectReference Include="$(ModDir)WolMultiplayer.csproj" AdditionalProperties="DeployOnBuild=false" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

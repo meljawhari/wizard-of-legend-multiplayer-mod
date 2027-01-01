@@ -1,0 +1,31 @@
+# Play over a bad connection: every fault profile in co-op and in versus.
+# The scenario is "fault-<profile>[-versus]" and must run with chaos=<profile>.
+# After the fault every guest must match the host again, or be back at the title screen with a message.
+# compare-run.ps1 checks the recordings from the host's "note sync-from" on.
+# <scenario> [instances] [tcp] [profiles=a,b] [chaos=file] [exclusive] [timeout=seconds]
+
+fault-wan-100                            3 chaos=wan-100 timeout=1200
+fault-wan-200                            3 chaos=wan-200 timeout=1200
+fault-lossy-5                            3 chaos=lossy-5 timeout=1200
+fault-jitter-50                          3 chaos=jitter-50 timeout=1200
+fault-bandwidth-256k                     3 chaos=bandwidth-256k timeout=1200
+fault-dropout-2s-on-mid-load             3 chaos=dropout-2s-on-mid-load timeout=1200
+fault-dropout-on-purchase                3 chaos=dropout-on-purchase timeout=1200
+fault-dropout-on-death                   3 chaos=dropout-on-death timeout=1200
+fault-dropout-on-boss-start              3 chaos=dropout-on-boss-start timeout=1200
+
+fault-wan-100-versus                     3 chaos=wan-100 timeout=900
+fault-wan-200-versus                     3 chaos=wan-200 timeout=900
+fault-lossy-5-versus                     3 chaos=lossy-5 timeout=900
+fault-jitter-50-versus                   3 chaos=jitter-50 timeout=900
+fault-bandwidth-256k-versus              3 chaos=bandwidth-256k timeout=900
+fault-dropout-2s-on-mid-load-versus      3 chaos=dropout-2s-on-mid-load timeout=900
+fault-dropout-on-death-versus            3 chaos=dropout-on-death timeout=900
+fault-dropout-on-round-end-versus        3 chaos=dropout-on-round-end timeout=900
+
+# Longer than the mod waits for a silent player: every guest must end at the title screen with a message.
+fault-dropout-8s-on-death                3 chaos=dropout-8s-on-death timeout=1200
+fault-dropout-8s-on-round-end-versus     3 chaos=dropout-8s-on-round-end timeout=900
+
+# The same dropout, but the guests come back by themselves, get their wizards back and match again.
+fault-dropout-8s-on-death-rejoin         3 chaos=dropout-8s-on-death timeout=1200

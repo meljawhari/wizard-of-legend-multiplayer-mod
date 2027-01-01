@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Measures two builds of the mod in the same way: see scripts/measure-baseline.ps1. A BepInEx
+       plugin of its own that lies beside WolMultiplayer.dll and never refers to it, so the same file
+       works with every version. Never part of a release. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\..\local.props" Condition="Exists('$(MSBuildThisFileDirectory)..\..\local.props')" />
+
+  <PropertyGroup>
+    <TargetFramework>net35</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <GameManagedDir>$(GameDir)\WizardOfLegend_Data\Managed</GameManagedDir>
+    <BepInExCoreDir>$(GameDir)\BepInEx\core</BepInExCoreDir>
+    <!-- The linked sandbox is test code: it only exists with DEBUG. -->
+    <DefineConstants>$(DefineConstants);DEBUG</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\WolMultiplayer\AutoTest\SaveSandbox.cs" Link="SaveSandbox.cs" />
+    <Compile Include="..\..\WolMultiplayer\AutoTest\TestWindow.cs" Link="TestWindow.cs" />
+    <Compile Include="..\..\WolMultiplayer\AutoTest\LogBehind.cs" Link="LogBehind.cs" />
+    <Compile Include="..\..\WolMultiplayer\Diagnostics\WrittenBehind.cs" Link="WrittenBehind.cs" />
+    <Reference Include="BepInEx"><HintPath>$(BepInExCoreDir)\BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Rewired_Core"><HintPath>$(GameManagedDir)\Rewired_Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(GameManagedDir)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(GameManagedDir)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(GameManagedDir)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="LiteNetLib"><HintPath>..\..\WolMultiplayer\lib\LiteNetLib.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+</Project>

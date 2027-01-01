@@ -1,0 +1,7 @@
+# Half an hour of bots playing without a break. Run it with -Repeat 1.
+# compare-run.ps1 checks the whole recordings.
+# Overnight: run-autotest.ps1 -Scenario soak-coop-3p-night -Instances 3 -TimeoutSec 31200  (8 hours)
+# <scenario> [instances] [tcp] [profiles=a,b] [chaos=file] [exclusive] [timeout=seconds]
+
+soak-coop-3p     3 timeout=3000 window=21:9
+soak-versus-4p   4 timeout=3000 window=4:3

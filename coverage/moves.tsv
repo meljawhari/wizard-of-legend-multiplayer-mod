@@ -1,0 +1,80 @@
+# Every method of an arcana, a dash or a relic that moves its wizard by itself, or throws a thing in the same way (no relic does either). tools/Catalog (OwnChoices.cs) fails until each
+# has its answer. Between two places by the clock (MovePosition, ThrowToTargetVector) a correction in mid-flight takes the place of a step: the wizard comes down short, and strikes there.
+# So there none is made (WizardFlights.cs). By speed (DashToTarget, MoveToMoveVector, velocity, a push) a correction adds to it. u = units. All numbers are read in the game's code, before
+# upgrades and relics, not measured. Not in the list: a place that is set at once (transform.position), and what holds or throws a wizard from outside (GrabSync.cs, WizardMoves.cs).
+# method, or type for all its methods <TAB> handled (field 3 begins with the file) | harmless | unused <TAB> where or why
+# By the clock
+Player+ChaosDashState::FixedUpdate	handled	WizardFlights.cs: up to 6 u in 0.125 s, 48 u/s
+Player+TeleStrikeState	handled	WizardFlights.cs: up to 6 u forward in 0.125 s, 48 u/s, and the way back in 0.15 s; the walk after it is by speed
+Player+UseThunderDrop	handled	WizardFlights.cs: up to 5.5 u in 0.125 s, 44 u/s, then down on the spot. Its end is set at once, so only the way there could be off
+Player+UseChaosDrop::FixedUpdate	handled	WizardFlights.cs: 5 u or on the spot in 0.125 s, 40 u/s. Its end is set at once, so only the way there could be off
+Player+BaseJumpState::OnEnter	handled	WizardFlights.cs: all leaps: 5.5 u in 0.5 s, 11 u/s, if it says nothing else; Earth Jump 4.5 u in 0.35 s, 13 u/s; Flame Leap 6 u in 0.4 s, 15 u/s; Frost Surf 4 u in 0.3 s, 13 u/s; Rising Dragon and Whirlpool on the spot
+Player+UseWindSlam	handled	WizardFlights.cs: up on the spot, then 6 u in 0.1 s, 60 u/s; the signature five times
+Player+UseVineJump::ExecuteSkill	handled	WizardFlights.cs: to the vine in 0.1 to 0.25 s, by how far it is
+Player+UseVineJump::OnLanding	harmless	by speed: a correction shifts it and costs no step, the end is by time; it walks on
+Player+UseHeroicLeap::InitJump	handled	WizardFlights.cs: the leap, 0.625 s
+Player+UseHeroicLeap::Update	handled	WizardFlights.cs: the fall, 0.125 s, a quarter of a unit
+Player+UseHeroicLeap::FixedUpdate	harmless	by speed: a correction shifts it and costs no step, the end is by time; the dash before the leap, 0.125 s. MovePosition is for its attack
+Player+UseHeroicLeap::MoveTargetEntity	handled	GrabSync.cs: moves whom it caught, not its wizard
+Player+UseFlamePunch::InitJump	handled	WizardFlights.cs: back 2.5 u in 0.3 s, 8 u/s; 4 u, 13 u/s after a touch at one that cannot be carried along
+Player+UseFlamePunch	harmless	by speed: a correction shifts it and costs no step, the end is by time; the dash after the leap, and the step back
+Player+UseEarthRebound::InitJump	handled	WizardFlights.cs: 4 u in 0.3 s, 13 u/s
+Player+UseEarthRebound	harmless	by speed: a correction shifts it and costs no step, the end is by time; a push of 35 or 28, and it walks on
+Player+UseWaterSlam::Update	handled	WizardFlights.cs: up on the spot, down in 0.125 s
+Player+UseWaterSlam	harmless	throws its bombs, not its wizard
+# By speed: dashes and what throws its wizard forward. A copy is not pulled after a host that is ahead on that way only (CopyPath.WithoutLead)
+Player+BaseDashState::FixedUpdate	harmless	by speed: a correction shifts it and costs no step, the end is by time; every dash but the chaos dash, about 5 u in 0.125 s
+Player+WaterDash::FixedUpdate	handled	GrabSync.cs: the speed is for those that the wave takes along; its wizard goes as in every dash
+Player+UseBlazingBlitz::FixedUpdate	harmless	by speed: a correction shifts it and costs no step, the end is by time; 0.15 s, the signature 0.2 s. MovePosition is for its attack
+Player+UseBlazingBlitz::MoveTargetEntity	handled	GrabSync.cs: moves whom it caught, not its wizard
+Player+UseFlameWolf	harmless	by speed: a correction shifts it and costs no step, the end is by time; 0.08 s. MovePosition is for its attack
+Player+UseTornadoKick	harmless	by speed: a correction shifts it and costs no step, the end is by time; 0.125 s. MovePosition is for its attack
+Player+UseFrostPunch	harmless	by speed: a correction shifts it and costs no step, the end is by time; a dash. MovePosition is for its attack
+Player+UseChaosLunge::FixedUpdate	harmless	by speed: a correction shifts it and costs no step, the end is by time; 0.125 s
+Player+UsePiercingShock	harmless	by speed: a correction shifts it and costs no step, the end is by time; 60 to 80 u/s for 0.15 s, and a push back
+Player+UseShieldCharge	harmless	by speed: a correction shifts it and costs no step, the end is by time; 75 or 90 u/s for 0.1 s
+Player+UseEarthDrill	harmless	by speed: a correction shifts it and costs no step, the end is by time; 60 to 70 u/s for 0.25 s
+Player+FreezingLungeState	harmless	by speed: a correction shifts it and costs no step, the end is by time; 60 u/s for about 0.2 s
+Player+UseExplosiveCharge	harmless	by speed: a correction shifts it and costs no step, the end is by time; a push of 40. MovePosition is for its attack
+Player+UseShockSpin	harmless	by speed: a correction shifts it and costs no step, the end is by time; a push of 60
+# By speed: a step with a blow, a push back, or a walk while it goes on
+Player+ChargeState::ChargeOn	harmless	by speed: a correction shifts it and costs no step, the end is by time; walks while it charges
+Player+MeleeAttackState::GetAttackAndMoveVectors	harmless	by speed: a correction shifts it and costs no step, the end is by time; a step with each blow
+Player+NegMeleeState::ExecuteAttack	harmless	by speed: a correction shifts it and costs no step, the end is by time; a step with each blow
+Player+ParryState::OnEnter	harmless	by speed: a correction shifts it and costs no step, the end is by time; a step
+Player+PunchBasic::ExecuteAttack	harmless	by speed: a correction shifts it and costs no step, the end is by time; a step with each blow
+Player+SlideState::FixedUpdate	harmless	by speed: a correction shifts it and costs no step, the end is by time; the slide after a dash
+Player+SummonTumbleFistState	harmless	by speed: a correction shifts it and costs no step, the end is by time; walks on, 10 to 16 u/s faster
+Player+UseAirStreakBasic	harmless	by speed: a correction shifts it and costs no step, the end is by time; a step of 24
+Player+UseAquaBlitz	harmless	by speed: a correction shifts it and costs no step, the end is by time; steps of 8, and one of 24
+Player+UseBlazingCombo::ExecuteSkill	harmless	by speed: a correction shifts it and costs no step, the end is by time; steps of 10 and 60
+Player+UseChaosBall::FireMainProj	harmless	by speed: a correction shifts it and costs no step, the end is by time; a push of 10
+Player+UseChaosBeam::OnEnter	harmless	by speed: a correction shifts it and costs no step, the end is by time; a push of 10
+Player+UseChaosEraser::ExecuteSkill	harmless	by speed: a correction shifts it and costs no step, the end is by time; a push of 20
+Player+UseChaosScytheBasic::FixedUpdate	harmless	by speed: a correction shifts it and costs no step, the end is by time; a step with each blow
+Player+UseCreepingTendril::OnEnter	harmless	by speed: a correction shifts it and costs no step, the end is by time; a push of 32
+Player+UseEarthAxeBasic::ExecuteAttack	harmless	by speed: a correction shifts it and costs no step, the end is by time; a step of 8
+Player+UseFlameBuster::ConcludeSkill	harmless	by speed: a correction shifts it and costs no step, the end is by time; it walks on
+Player+UseFlameSwirl::StartFlameSwirl	harmless	by speed: a correction shifts it and costs no step, the end is by time; a push of 24, or 42
+Player+UseFrostFan	harmless	by speed: a correction shifts it and costs no step, the end is by time; steps of 12
+Player+UseFrostSurf::FixedUpdate	harmless	by speed: a correction shifts it and costs no step, the end is by time; surfs, 16 u/s faster than a run, and its player steers
+Player+UseFrostSwing::FixedUpdate	harmless	by speed: a correction shifts it and costs no step, the end is by time; steps of 14 to 45
+Player+UseHammerThrow	harmless	by speed: a correction shifts it and costs no step, the end is by time; a push of 20 or less
+Player+UseLightningFist::HandleHoldButton	harmless	by speed: a correction shifts it and costs no step, the end is by time; a step of 10
+Player+UseLightningSword::OnEnter	harmless	by speed: a correction shifts it and costs no step, the end is by time; a push of 20
+Player+UsePentaVortex	harmless	by speed: a correction shifts it and costs no step, the end is by time; steps of 10 and 24
+Player+UseShatterStone::Update	harmless	by speed: a correction shifts it and costs no step, the end is by time; a step of 16
+Player+UseShockVolley::FireChainProjectile	harmless	by speed: a correction shifts it and costs no step, the end is by time; a push of 2
+Player+UseShockWhip::OnEnter	harmless	by speed: a correction shifts it and costs no step, the end is by time; a push of 35
+Player+UseSlicingBarrage::ExecuteSkill	harmless	by speed: a correction shifts it and costs no step, the end is by time; a step with each blow
+Player+UseThunderFan	harmless	by speed: a correction shifts it and costs no step, the end is by time; steps of 12
+Player+UseWaterBlast::ExecuteSkill	harmless	by speed: a correction shifts it and costs no step, the end is by time; a step
+Player+UseWhirlpool::FixedUpdate	harmless	by speed: a correction shifts it and costs no step, the end is by time; whirls at a run, and its player steers
+Player+UseWhirlwind::FixedUpdate	harmless	by speed: a correction shifts it and costs no step, the end is by time; whirls, 12 u/s faster than a run, and its player steers
+# Throws a thing, not its wizard
+Player+SummonShark::ExecuteSkill	harmless	moves only the shark
+Player+UseChaosCluster::ExecuteSkill	harmless	moves only the cluster
+Player+UseEarthAxe::CreateEarthAxe	harmless	moves only the axe
+Player+UseFrostBlock::CreateIceTrap	harmless	moves only the block of ice
+Player+UseThunderAnchor::ExecuteSkill	harmless	moves only the anchor
+Player+UseThrowBoulder	harmless	moves only the boulder over its head, and its throw

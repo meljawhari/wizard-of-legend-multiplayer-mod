@@ -1,6 +1,8 @@
 #if DEBUG
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using WolMultiplayer.Diagnostics;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer.AutoTest
@@ -26,13 +28,18 @@ namespace WolMultiplayer.AutoTest
         private const float SetupTimeoutSec = 90f;
         private const float HostWaitForTotalsSec = 60f;
         private const float ClientLingerSec = 20f;
-        // One-way trip plus this much is still "immediate" for a 60 Hz relay.
+        private const string LimitKey = "input-latency.ageMs.p95";
+        // With added latency (-LatencyMs) the limit of the direct connection does not apply. There,
+        // the one-way trip plus this much is still "immediate" for a 60 Hz relay.
         private const float DelayBudgetMs = 100f;
         private const float MaxSendRate = 90f;
 
-        // AimVector.y tags; no real aim vector is longer than 1.
-        private const float StampTag = 7777f;
-        private const float TotalsTag = 8888f;
+        // The guest scripts its aim, so AimVector can carry a number: y says which, x is the number
+        // times Unit. Everything stays shorter than 1 (InputState shortens longer vectors) and exact.
+        private const float StampTag = 0.25f;
+        private const float TotalsTag = 0.5f;
+        private const float Unit = 1f / 8388608f; // 2^-23
+        private const long ClockRange = 4194304;  // 2^22 ms
 
         private readonly IScenarioHost _host;
         private readonly F4HostBootstrapper _boot;
@@ -49,7 +56,7 @@ namespace WolMultiplayer.AutoTest
         private float _releaseAt = -1f;
         private bool _tapping;
         private float _maxSendRate;
-        private int _maxQueue;
+        private int _maxQueue, _queueLooks;
         private bool _markersChecked;
 
         // Host measurements.
@@ -69,14 +76,13 @@ namespace WolMultiplayer.AutoTest
             InputCapture.SetScriptedProvider(Poll);
         }
 
-        // Exact in a float: stays below 2^23.
         private static float NowMs() =>
-            (float)((System.DateTime.UtcNow.Ticks / System.TimeSpan.TicksPerMillisecond) % 8000000L);
+            (float)((System.DateTime.UtcNow.Ticks / System.TimeSpan.TicksPerMillisecond) % ClockRange);
 
         private static float AgeMs(float stamp)
         {
             float age = NowMs() - stamp;
-            return age < -4000000f ? age + 8000000f : age;
+            return age < -ClockRange / 2 ? age + ClockRange : age;
         }
 
         private InputState Poll()
@@ -88,7 +94,7 @@ namespace WolMultiplayer.AutoTest
             float t = now - _phaseStart;
             if (t < WarmupSec + DriveSec || _tapping)
             {
-                s.AimVector = new Vector2(NowMs(), StampTag);
+                s.AimVector = new Vector2(NowMs() * Unit, StampTag);
                 if (_tapping)
                 {
                     if (now >= _releaseAt)
@@ -110,7 +116,7 @@ namespace WolMultiplayer.AutoTest
                     _releaseAt = _pressesSent % 2 == 0 ? now : now + LongHoldSec;
                 }
             }
-            else s.AimVector = new Vector2(_pressesSent, TotalsTag);
+            else s.AimVector = new Vector2(_pressesSent * Unit, TotalsTag);
             return s;
         }
 
@@ -144,10 +150,13 @@ namespace WolMultiplayer.AutoTest
                     _boot.Pump(now);
                     if (WizardsReady())
                     {
-                        // The bug needs an uncapped frame rate; settings may cap it.
+                        // The bug needs an uncapped frame rate; settings may cap it. A TargetFps
+                        // of the harness is put back every frame and wins.
+                        int cap = Plugin.AutoTestScenario.ConfigFile.Bind("AutoTest", "TargetFps", 0, "").Value;
+                        if (cap > 0) _host.Note("frame-rate", $"capped at {cap}: a backlog that needs 300+ fps cannot show in this run");
                         QualitySettings.vSyncCount = 0;
                         Application.targetFrameRate = -1;
-                        _host.Pass("wizards-ready", Application.loadedLevelName);
+                        _host.Pass("wizards-ready", SceneManager.GetActiveScene().name);
                         _windowAt = now;
                         _fpsAt = now;
                         Enter(Phase.Drive, now);
@@ -172,12 +181,14 @@ namespace WolMultiplayer.AutoTest
         {
             if (InputRelayStats.LastSendRate > _maxSendRate) _maxSendRate = InputRelayStats.LastSendRate;
             if (InputRelayStats.LastQueueDepth > _maxQueue) _maxQueue = InputRelayStats.LastQueueDepth;
+            if (NetManager.IsConnected) _queueLooks++;
             if (now - _phaseStart < WarmupSec + DriveSec + ClientLingerSec) return;
 
             float fps = _frames / (now - _fpsAt);
             Check("send-rate", _maxSendRate > 0f && _maxSendRate <= MaxSendRate,
                 $"max {_maxSendRate:F0} input msgs/s at {fps:F0} fps (limit {MaxSendRate})");
-            Check("send-queue", _maxQueue <= 64, $"max reliable queue {_maxQueue} packets (limit 64)");
+            Check("send-queue", _maxQueue <= 64 && _queueLooks > 0 && _pressesSent > 0,
+                $"max reliable queue {_maxQueue} packets (limit 64) in {_queueLooks} looks, {_pressesSent} presses sent");
             Plugin.Log.LogInfo($"[AUTOTEST] client sent presses={_pressesSent} releases={_releasesSent}");
             Finish();
         }
@@ -189,9 +200,10 @@ namespace WolMultiplayer.AutoTest
             if (ri.ReleasedButtons.Contains(TapButton)) _releasesSeen++;
 
             Vector2 aim = ri.AimVector;
+            float number = aim.x / Unit;
             if (aim.y == StampTag)
             {
-                float age = AgeMs(aim.x);
+                float age = AgeMs(number);
                 _ages.Add(age);
                 _windowAges.Add(age);
             }
@@ -208,35 +220,32 @@ namespace WolMultiplayer.AutoTest
             bool timedOut = now - _phaseStart > WarmupSec + DriveSec + HostWaitForTotalsSec;
             if (!totals && !timedOut && NetManager.IsConnected) return;
             // Edges replay one per frame; let the queue behind the totals drain.
-            if (totals && (int)aim.x > _pressesSeen && !timedOut && NetManager.IsConnected) return;
+            if (totals && (int)number > _pressesSeen && !timedOut && NetManager.IsConnected) return;
             if (totals && _releasesSeen < _pressesSeen && !timedOut && NetManager.IsConnected) return;
 
-            float budget = NetManager.LastRttMs / 2f + DelayBudgetMs;
+            bool direct = Plugin.AutoTestScenario.ConfigFile.Bind("AutoTest", "FaultControlPort", 0, "").Value == 0;
+            float? limit = FeelLimits.Get(LimitKey);
+            if (limit == null) _host.Fail("limits", $"no {LimitKey} in scripts/suites/feel-limits.json");
+            float budget = direct && limit != null ? limit.Value : NetManager.LastRttMs / 2f + DelayBudgetMs;
             float p95 = Percentile(_ages, 0.95f);
             Check("input-delay", _ages.Count > 0 && p95 <= budget,
                 $"median={Percentile(_ages, 0.5f):F0}ms p95={p95:F0}ms max={Percentile(_ages, 1f):F0}ms " +
                 $"(budget {budget:F0}ms, rtt {NetManager.LastRttMs}ms, {_frames / (now - _fpsAt):F0} fps)");
-            Check("edges-complete", totals && _pressesSeen == (int)aim.x && _releasesSeen == (int)aim.x,
-                totals ? $"presses {_pressesSeen}/{(int)aim.x}, releases {_releasesSeen}/{(int)aim.x}"
+            Check("edges-complete", totals && _pressesSeen == (int)number && _releasesSeen == (int)number,
+                totals ? $"presses {_pressesSeen}/{(int)number}, releases {_releasesSeen}/{(int)number}"
                        : $"guest totals never arrived (seen presses={_pressesSeen} releases={_releasesSeen})");
             Finish();
         }
 
         private bool WizardsReady()
         {
-            string scene = Application.loadedLevelName;
+            string scene = SceneManager.GetActiveScene().name;
             var p = GameController.playerScripts;
             return scene != "InitialLoad" && scene != "TitleScreen" && !LoadingScreen.loading
                 && p != null && p.Length > 1 && p[0] != null && p[1] != null;
         }
 
-        private static float Percentile(List<float> values, float q)
-        {
-            if (values.Count == 0) return -1f;
-            var sorted = new List<float>(values);
-            sorted.Sort();
-            return sorted[Mathf.Clamp((int)(q * (sorted.Count - 1)), 0, sorted.Count - 1)];
-        }
+        private static float Percentile(List<float> values, float q) => FeelMetrics.Percentile(values, q);
 
         private void Check(string name, bool ok, string detail)
         {

@@ -1,0 +1,58 @@
+# Arcana that strike a while after they were cast (as they land, or at a step that Update waits for), and those that ask as they end whether a blow ends them.
+# The host's wizard can strike and be hit in the next moment. A guest whose copy is a little behind hears of the blow first: then its copy never struck.
+# tools/Catalog (OwnChoices.cs) finds them and fails until a method, or a whole arcana, has an answer.
+# method, or type for all its methods <TAB> answer <TAB> where or why
+#   handled   the mod sees to it; the third field begins with the file
+#   harmless  nothing is missing on the other screen
+#   unused    no player comes across it
+# Never write an answer that nobody checked: leave the method out, and the tool names it.
+Player+BaseJumpState::OnLanding	handled	LateStrikes.cs: every leap that strikes as it lands has a line of its own below
+Player+UseEarthJump::OnLanding	handled	LateStrikes.cs: the strike counts among what the cast made, and a copy that is behind makes it before the blow is shown
+Player+UseFlameLeap::OnLanding	handled	LateStrikes.cs: as Earth Jump
+Player+UseWaterSlam	handled	LateStrikes.cs: its bombs are counted as they are made (CastThings.cs), and a copy that is behind drops them before the blow
+Player+UseRisingDragon::OnLanding	handled	LateStrikes.cs: as Earth Jump
+Player+UseWhirlpool::OnLanding	handled	LateStrikes.cs: as Earth Jump
+Player+UseWindSlam	handled	LateStrikes.cs: as Earth Jump
+Player+UseThunderDrop	handled	LateStrikes.cs: as Earth Jump, once it is over its place
+Player+UseEarthRebound::OnLanding	handled	LateStrikes.cs: the rocks go off as it lands, and never if a blow ends the leap
+Player+UseHammerThrow::FixedUpdate	handled	LateStrikes.cs: the hammer is thrown after a whole turn and one more to the aim; one that was not thrown yet bursts in the hand at a blow
+Player+UseChaosScytheBasic::FixedUpdate	handled	LateStrikes.cs: the last spin of a charged swing, with its ring
+Player+UseDrillFan::FixedUpdate	handled	StepShots.cs: a row there, the word of the cut says how many it made
+Player+UseFrostFan::FixedUpdate	handled	StepShots.cs: as Drill Fan
+Player+UseFrostSwing::FixedUpdate	handled	StepShots.cs: as Drill Fan
+Player+UseShockWhip::FixedUpdate	handled	StepShots.cs: as Drill Fan
+Player+UseAirStreakBasic::FixedUpdate	handled	StepShots.cs: as Drill Fan
+Player+UseBlazingBlitz::FixedUpdate	handled	LateStrikes.cs: EndBlitz ends the blows of the combo and brings the last burst; BlowByBlow the signature's bursts before it
+Player+UseShieldCharge::FixedUpdate	handled	LateStrikes.cs: it only says that the dash is over; MakeReady comes to the step in which the shield bursts
+Player+UseHeroicLeap::OnLanding	handled	LateStrikes.cs: the last blow comes a frame after the landing
+Player+UseVineJump::OnLanding	handled	LateStrikes.cs: the leap itself strikes; MakeReady lets the vine come back first
+Player+UseShieldCharge::OnExit	handled	LateStrikes.cs: MakeReady comes to the step in which the shield bursts
+Player+UseTornadoKick::Update	handled	LateStrikes.cs: the kick after the tornado
+Player+UseThrowBoulder::Update	handled	LateStrikes.cs: a boulder that was not thrown yet falls to pieces at a blow
+Player+UseShatterStone::Update	handled	LateStrikes.cs: a rock that was not kicked yet falls to pieces at a blow
+Player+UseMortalCoil::Update	handled	LateStrikes.cs: the storm of the signature
+Player+UseFlameSwirl::Update	handled	LateStrikes.cs: each swirl counts
+Player+UseBlazingBlitz::Update	handled	LateStrikes.cs: the last burst, if the copy has met somebody too
+Player+UseFlameWolf::Update	handled	LateStrikes.cs: the burst, if the copy has met somebody too
+Player+WaterDash::OnExit	handled	LateStrikes.cs: a blow takes its ball away; a dash that was over on the host ends first
+Player+AirSpinBasic::OnExit	handled	LateStrikes.cs: a blow takes its spinner away; as Water Dash
+Player+ThrowIceLance::OnExit	handled	WizardHitSync.cs: FinishCast throws a lance that the host's had thrown before the blow
+Player+UseFlamePunch::OnLanding	harmless	the leap back shows a picture and moves the wizard, and strikes nobody; its three punches are steps of the cast (StepShots.cs)
+Player+UseFrostSurf	harmless	the landing only begins the ride, which a blow ends in the same moment; it bursts at a touch
+Player+UseRisingDragon::FixedUpdate	harmless	puffs of fire that are over at once; what they hit is the host's, and LateStrikes.cs brings the end (tools/PatchCheck/Stepping.cs)
+Player+UseWhirlpool::FixedUpdate	harmless	one box around the wizard for all its hits, which are the host's; LateStrikes.cs brings the end (tools/PatchCheck/Stepping.cs)
+Player+UseWhirlwind::FixedUpdate	harmless	one box around the wizard for all its hits, which are the host's (tools/PatchCheck/Stepping.cs)
+Player+UsePiercingShock::FixedUpdate	harmless	moves the wizard and the shock before it, and ends the dash; the shock is made as it is cast
+Player+UseThrowBoulder::FixedUpdate	harmless	only lifts the boulder; the throw is in Update
+Player+UseTornadoKick::FixedUpdate	harmless	only sets how hard the tornado pushes; the kick is in Update
+Player+SummonTumbleFistState::FixedUpdate	harmless	only moves the fists that are there
+Player+TeleStrikeState::FixedUpdate	harmless	as its Update
+Player+UseChaosDrop::FixedUpdate	harmless	only moves the wizard to its place
+Player+UseChaosDrop::Update	harmless	only ends the cast: its clones are made as it begins and strike by themselves
+Player+UseAquaBlitz::OnExit	harmless	only gives back the number of the shield, which is the host's
+Player+UseWaterBlast::OnExit	harmless	only gives back the number of the shield, which is the host's
+Player+UseExplosiveCharge::OnExit	harmless	only asks whether the wizard comes to a stop
+Player+AirDartBasic::OnExit	handled	LateStrikes.cs: as Air Spin; darts that the host's threw before the blow are thrown first (LateShots.cs)
+Player+UsePentaVortex	unused	the game never makes this state (Player.InitFSM)
+Player+TeleStrikeState::Update	harmless	its strikes come while the wizard is out of sight and its hurt box is off: nothing can hit it out of them
+Player+ShootLaserBeamState	unused	the game never makes this state (Player.InitFSM)

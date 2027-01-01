@@ -1,12 +1,13 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Text;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using WolMultiplayer.Network;
 #if DEBUG
 using System.Runtime.InteropServices;
@@ -24,7 +25,8 @@ namespace WolMultiplayer
         internal static ConfigEntry<float> InputSnapThresholdCfg = null!;
         internal static ConfigEntry<bool> FairnessInputDelay = null!
 ;
-        // Clamped accessor so a hand-edited config can't wedge the session.
+        // Clamped accessor so a hand-edited config can't wedge the session. Only for deciding how
+        // many players to admit when hosting starts; array sizes and loops use NetManager.MaxSlots.
         internal static int MaxPlayersValue => Mathf.Clamp(MaxPlayers?.Value ?? 4, 2, 4);
 #if DEBUG
         // Agentic test driver (DEBUG-only — see AutoTest/AutoTestRunner.cs).
@@ -35,65 +37,17 @@ namespace WolMultiplayer
         internal static ConfigEntry<int> AutoTestListenPort = null!;
         private WolMultiplayer.AutoTest.AutoTestRunner? _autoTest;
 #endif
-        // HUD panel position: absolute pixels from the top-right screen corner
-        // (X = gap to right edge, Y = gap to top edge). Tuned to sit below P2's
-        // healthbar, right edges aligned.
-        private const float HudOffsetX = 40f;
-        private const float HudOffsetY = 84f;
         private Harmony harmony = null!;
-        private bool _wasGenerating = false;
-        private bool _dropSkillPatched = false;
-        private float _lastPingTime;
-        private float _lastEnemySend;
-        private readonly System.Collections.Generic.List<int> _enemyDeaths = new System.Collections.Generic.List<int>();
-        private static GUIStyle? _hudStyle;
-        private static Font? _hudFont;
-        // Signal-strength icons [0]=weak(red) [1]=medium(yellow) [2]=strong(green).
-        // Loaded from <plugin dir>/WolHud/wifi_{weak,medium,strong}.png; may be null
-        // (missing files) → the HUD falls back to a colored dot.
-        private static Texture2D?[]? _wifiIcons;
-        private static bool _iconsLoaded;
-
-        // WoL-flavored palette.
-        private static readonly Color HudFill   = new Color(0.10f, 0.09f, 0.16f, 0.88f);
-        private static readonly Color HudBorder = new Color(0.85f, 0.80f, 0.62f, 0.90f);
-        private static readonly Color HudText   = new Color(0.96f, 0.93f, 0.84f, 1f);
-        private static readonly Color Good = new Color(0.45f, 1f, 0.45f);
-        private static readonly Color Okay = new Color(1f, 0.85f, 0.30f);
-        private static readonly Color Bad  = new Color(1f, 0.45f, 0.45f);
-
-        private static void EnsureHudAssets()
-        {
-            if (_hudFont == null)
-            {
-                try { _hudFont = ChaosBundle.Get<Font>("Assets/Fonts/MunroSmall.ttf"); } catch { }
-            }
-            if (!_iconsLoaded)
-            {
-                _iconsLoaded = true;
-                _wifiIcons = new Texture2D?[3];
-                try
-                {
-                    string dir = Path.Combine(
-                        Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? ".", "WolHud");
-                    _wifiIcons[0] = LoadPng(Path.Combine(dir, "wifi_weak.png"));
-                    _wifiIcons[1] = LoadPng(Path.Combine(dir, "wifi_medium.png"));
-                    _wifiIcons[2] = LoadPng(Path.Combine(dir, "wifi_strong.png"));
-                }
-                catch (System.Exception e) { Log.LogWarning($"[HUD] icon load failed: {e.Message}"); }
-            }
-        }
-
-        private static Texture2D? LoadPng(string path)
-        {
-            if (!File.Exists(path)) return null;
-            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            tex.LoadImage(File.ReadAllBytes(path));
-            tex.filterMode = FilterMode.Point;   // keep pixel art crisp
-            tex.wrapMode = TextureWrapMode.Clamp;
-            return tex;
-        }
-
+        private PatchQueue? _deferred; // null: not begun
+        private static bool _patched;
+        private int _sinceGuest = -1; // pictures since a guest came in; -1: none is here
+        private bool _loadingSeen;   // the loading screen was already there in the last frame
+#if DEBUG
+        internal static int PatchesLeft { get; private set; } = -1; // -1: not begun
+        internal static string PatchedWhere { get; private set; } = "";
+        internal static double LongestPatchFrameMs { get; private set; }
+        internal static double LongestPatchWorkMs { get; private set; } // by the thread's own time: what the checks judge
+#endif
 #if DEBUG
         [DllImport("user32.dll", CharSet = CharSet.Auto)] static extern bool SetWindowText(IntPtr hWnd, string text);
         [DllImport("user32.dll", CharSet = CharSet.Auto)] static extern IntPtr FindWindow(string cls, string title);
@@ -102,6 +56,12 @@ namespace WolMultiplayer
         private void Awake()
         {
             Log = Logger;
+#if DEBUG
+            // Before anything that can throw: a test run must never reach the player's real save.
+            WolMultiplayer.AutoTest.SaveSandbox.Install(Config);
+            WolMultiplayer.AutoTest.SaveSandbox.AchievementAsked = WolMultiplayer.AutoTest.AchievementWatch.Asked;
+#endif
+            NetManager.BindMainThread();
 
             // Belt-and-suspenders: resolve the bundled LiteNetLib.dll from our own
             // plugin folder if the runtime can't find it (BepInEx usually does, but
@@ -118,9 +78,7 @@ namespace WolMultiplayer
 
             HostIP = Config.Bind("Network", "HostIP", "127.0.0.1",
                 "Host IP address to connect to when joining an online game.");
-            // UDP validated live 2026-08-25 via AutoTest udp-validate (connect ~5.5s,
-            // RTT ~25ms loopback, 30s clean soak) -> it is the DEFAULT transport now.
-            // TCP remains selectable for fallback/diagnostics; both peers must match.
+            // UDP is the default; TCP is the fallback. Both peers must match.
             UseUdp = Config.Bind("Network", "UseUDP", true,
                 "Use the UDP transport (LiteNetLib) instead of TCP. Both peers must " +
                 "match. UDP avoids TCP head-of-line blocking and detects dead peers " +
@@ -128,7 +86,8 @@ namespace WolMultiplayer
             InputSnapThresholdCfg = Config.Bind("Fairness", "OwnSnapThreshold", 1.5f,
                 "How far your own wizard may predict (units) before snapping to the host position. Higher = smoother, less authoritative.");
             FairnessInputDelay = Config.Bind("Fairness", "InputDelayEqualization", false,
-                "EXPERIMENTAL: buffer remote inputs by the average RTT to equalize latency between players.");
+                "EXPERIMENTAL, host only: your friends' movement and aim update at most 20 times a second, at a steady, " +
+                "slightly slower pace. Their buttons still act at once.");
             MaxPlayers = Config.Bind("Network", "MaxPlayers", 4,
                 new BepInEx.Configuration.ConfigDescription(
                     "Maximum number of players (host included). 2 = classic duo.",
@@ -139,12 +98,14 @@ namespace WolMultiplayer
             // const — no JIT folding) and playerScripts is allocated once behind a
             // null guard from this value; setting it here (plugin Awake runs long
             // before any GameController use on the title screen) makes every
-            // playerScripts.Length consumer see 4 slots.
+            // playerScripts.Length consumer see 4 slots. Always all of them, whatever
+            // MaxPlayers says: that setting can change in-game and differs per instance; it
+            // only limits how many players a host admits (NetManager.StartHost).
             try
             {
                 var f = AccessTools.Field(typeof(GameController), "maxPlayerCount");
-                f.SetValue(null, MaxPlayersValue);
-                Log.LogInfo($"[Net] GameController.maxPlayerCount forced to {MaxPlayersValue}.");
+                f.SetValue(null, NetManager.MaxSlots);
+                Log.LogInfo($"[Net] GameController.maxPlayerCount forced to {NetManager.MaxSlots}.");
             }
             catch (Exception e)
             {
@@ -167,7 +128,16 @@ namespace WolMultiplayer
                 "DEBUG BUILDS ONLY. Port the host listens on instead of 7890 (0 = off).");
 #endif
             harmony = new Harmony(PluginInfo.GUID);
+#if DEBUG
+            Pump.Add(0, "autotest", () => TickAutoTest());
+#endif
+            PumpStages.Register(() => EnsureDeferredPatches());
+            ModFeatures.DiscoverAndInit(Config);
+            SceneManager.sceneLoaded += OnSceneLoaded;
+
             harmony.PatchAll();
+            PatchMemory.Release();
+            if (!PatchMemory.Fits) Log.LogWarning("[Patch] This version of Harmony keeps the memory of the patches: the game may stand still for longer at times.");
             LevelGenerator.levelGeneratedEventHandlers += OnLevelGenerated;
 
 #if DEBUG
@@ -187,10 +157,35 @@ namespace WolMultiplayer
             if (!string.IsNullOrEmpty(AutoTestScenario.Value) && AutoTestScenario.Value.Trim().Length > 0)
             {
                 string role = AutoTestRole.Value != null ? AutoTestRole.Value.Trim().ToLowerInvariant() : "host";
-                WolMultiplayer.AutoTest.TestWindow.LeaveMouseAlone(harmony);
+                WolMultiplayer.AutoTest.OwnWorld.Begin(harmony);
                 _autoTest = new WolMultiplayer.AutoTest.AutoTestRunner(AutoTestScenario.Value.Trim(), role);
             }
 #endif
+        }
+
+#if DEBUG
+        private void TickAutoTest()
+        {
+            if (_autoTest == null) return;
+            AutoTest.TestWindow.StayInBackground();
+            _autoTest.Tick();
+            AutoTest.StartTogether.Tick(Time.unscaledTime);
+        }
+#endif
+
+#if DEBUG
+        internal static Action? BeforeForgetting; // for memory-floors: as a level is there, before anything is let go of
+#endif
+
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            ModFeatures.RaiseSceneLoaded(scene.name);
+#if DEBUG
+            if (_patched) BeforeForgetting?.Invoke();
+#endif
+            if (_patched) ModFeatures.RaiseForgetGone();
+            Network.SharedSearch.ForgetAll();
+            PatchMemory.Release(); // of patches that came later, or from another mod
         }
 
         // Resolve bundled dependency DLLs (LiteNetLib, our System.Runtime.Serialization
@@ -213,11 +208,6 @@ namespace WolMultiplayer
         // and enemy placement are all final at this point.
         private static void OnLevelGenerated()
         {
-            if (!NetManager.IsConnected)
-            {
-                SpawnSync.Reset();
-                return;
-            }
             if (NetManager.IsHost)
             {
                 SpawnSync.HostGenActive = false;
@@ -226,7 +216,7 @@ namespace WolMultiplayer
                 {
                     rec.TotalEnemyCount = Level.totalEnemyCount;
                     byte[] data = rec.Serialize();
-                    // F4 step 3 (WorldReplay): retain the exact bytes being
+                    // WorldReplay: retain the exact bytes being
                     // broadcast so a later mid-level join/rejoin can replay
                     // THIS floor byte-identically.
                     WorldReplay.RetainSpawn(data);
@@ -236,6 +226,7 @@ namespace WolMultiplayer
                     SpawnSync.Recording = null;
                 }
             }
+            else if (!NetManager.IsConnected) SpawnSync.Reset();
             else
             {
                 SpawnSync.ClientGenActive = false;
@@ -244,58 +235,136 @@ namespace WolMultiplayer
         }
 
         // Patches on types whose static initializers need game data (LootManager,
-        // Player, SkillDrop — PROGRESS.md rule 3) cannot be applied at Awake: the
-        // initializer would throw and kill PatchAll. They are applied here on first
-        // connection, when the game is fully loaded.
+        // Player, SkillDrop — PROGRESS.md HARD RULES) cannot be applied at Awake: the
+        // initializer would throw and kill PatchAll. They are applied before the first
+        // connection counts, when the game is fully loaded. Together they take seconds, so they
+        // begin a few each frame at the title screen, as soon as the player hosts or types an
+        // address. If a guest is there before the last one they go on so, only faster (PatchQueue.Share). What is left when the host
+        // starts the game goes in behind the loading screen.
+        // A guest does not connect before they are all there (NetManager.AllowDialing).
         private void EnsureDeferredPatches()
         {
-            if (_dropSkillPatched || !NetManager.IsConnected) return;
-            _dropSkillPatched = true;
-            ApplyDeferredPatch("PvP SkillDrop relay/suppress",
+            if (_patched) return;
+            bool connected = NetManager.IsConnected;
+            bool hosts = NetManager.State != ConnectionState.Idle;
+            _sinceGuest = connected ? _sinceGuest + 1 : -1;
+            // One frame later, so that the loading screen is drawn first. The game itself waits for two.
+            bool loading = hosts && TitleScreenPatch.IsLevelLoading(), behindIt = loading && _loadingSeen;
+            _loadingSeen = loading;
+            double share = PatchQueue.Share(connected, _sinceGuest >= 0 && _sinceGuest < 3, hosts || TitleScreenPatch.IsTyping, TitleScreenPatch.IsQuiet, loading, behindIt, NetManager.WaitsToDial || TestHurries);
+            if (share <= 0) return;
+            if (_deferred == null)
+            {
+                _deferred = new PatchQueue { Tidy = () => PatchMemory.Release() };
+#if DEBUG
+                _deferred.WorkMs = Diagnostics.FrameCauses.ThreadCpuMs;
+#endif
+                // 82 to 132 ms on the test computer, 2026-12-27.
+                // And whatever took more than about 50 ms there in 100 and more of 500 games of 2026-12-31.
+                foreach (string name in new[] { "EndingSync", "LoadLevelSafetyPatch", "RunRestore", "RelicChance", "ChestSyncPatch", "StepWays", "WizardHitSync", "BossFightJoin", "LateBursts",
+                    "ArcherVolley", "SlashAims", "TutorialSync", "InputInjector", "EnemyStatusSync", "Enemy client damage suppress", "PropSync 3", "BossAimPlaces 1", "AttackDice 31",
+                    "AttackDice 32", "RelicStrikes 3" }) _deferred.LongParts.Add(name);
+                ListDeferredPatches();
+#if DEBUG
+                string gone = string.Join(", ", _deferred.NotThere().ToArray());
+                if (gone != "") Log.LogWarning($"[Patch] called long, but no longer there: {gone}");
+#endif
+            }
+            int left = _deferred.Left;
+            double before = _deferred.SpentMs;
+            _deferred.Run(share);
+#if DEBUG
+            PatchesLeft = _deferred.Left;
+#endif
+            if (_deferred.Left > 0) return;
+
+            _patched = true;
+#if DEBUG
+            if (_autoTest != null) AutoTest.StartTogether.Patched(); // the games of a test arrive in their order
+            else
+#endif
+            NetManager.AllowDialing();
+            string where = behindIt ? "behind the loading screen" : share == PatchQueue.All ? "at the connection" : "at the title screen";
+#if DEBUG
+            PatchedWhere = where;
+            LongestPatchFrameMs = _deferred.LongestFrameMs;
+            LongestPatchWorkMs = _deferred.LongestFrameWorkMs;
+            CodeSearch.Judge();
+            var costs = new List<KeyValuePair<string, double>>(_deferred.CostMs);
+            costs.Sort((a, b) => b.Value.CompareTo(a.Value));
+            if (costs.Count > 25) costs.RemoveRange(25, costs.Count - 25);
+            Log.LogInfo($"[Patch] {_deferred.WorkSpentMs:F0} ms of work, {_deferred.TidyMs:F0} by the clock for the memory. By feature: {string.Join(", ", costs.ConvertAll(one => $"{one.Key} {one.Value:F0}").ToArray())}");
+#endif
+            Log.LogInfo($"[Patch] {_deferred.Parts} parts in {_deferred.Frames} frames: {_deferred.SpentMs:F0} ms, longest frame {_deferred.LongestFrameMs:F0} ms, " +
+                $"slowest part {_deferred.SlowestPart} {_deferred.SlowestPartMs:F0} ms; the last {left} parts {where}, {_deferred.SpentMs - before:F0} ms" +
+                (_deferred.SlowParts.Count > 0 ? $"; over {PatchQueue.SlowMs} ms: {string.Join(", ", _deferred.SlowParts.ToArray())}" : ""));
+        }
+
+#if DEBUG
+        private bool TestHurries => _autoTest != null && AutoTest.StartTogether.HostHurries;
+#else
+        private const bool TestHurries = false;
+#endif
+
+        private void ListDeferredPatches()
+        {
+            AddDeferredPatch("PvP SkillDrop relay/suppress",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(ItemSpawner), "SpawnItem"),
                     prefix: new HarmonyMethod(typeof(PvpSkillDropRelayPatch), "SpawnItemPrefix"),
                     postfix: new HarmonyMethod(typeof(PvpSkillDropRelayPatch), "SpawnItemPostfix")));
-            ApplyDeferredPatch("PickUpSkill relay",
+            AddDeferredPatch("PickUpSkill relay",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(Player), "PickUpSkill"),
                     postfix: new HarmonyMethod(typeof(PickupSyncPatch), "PickUpSkillPostfix")));
-            ApplyDeferredPatch("SkillDrop.OnInteract client suppress",
+            AddDeferredPatch("SkillDrop.OnInteract place",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(SkillDrop), "OnInteract"),
                     prefix: new HarmonyMethod(typeof(PickupSyncPatch), "SkillDropOnInteractPrefix")));
-            // ── F3/F8: duo-HUD guard — Player.Hide/Show NRE on slots 2+ and
+            // ── duo-HUD guard — Player.Hide/Show NRE on slots 2+ and
             // abort scene loads mid-flight (queued consumed, scene never
             // loads). See HudShapePatch header.
-            ApplyDeferredPatch("Player.Hide/Show duo-HUD guard",
+            AddDeferredPatch("Player.Hide/Show duo-HUD guard",
                 () => {
                     harmony.Patch(AccessTools.Method(typeof(Player), "Hide"),
                         prefix: new HarmonyMethod(typeof(HudShapePatch), "HidePrefix"));
                     harmony.Patch(AccessTools.Method(typeof(Player), "Show"),
-                        prefix: new HarmonyMethod(typeof(HudShapePatch), "ShowPrefix"));
+                        prefix: new HarmonyMethod(typeof(HudShapePatch), "ShowPrefix"),
+                        postfix: new HarmonyMethod(typeof(HudShapePatch), "ShowPostfix"));
                 });
-            ApplyDeferredPatch("Npc ownership routing",
-                () => harmony.Patch(
-                    AccessTools.Method(typeof(Npc), "Update"),
-                    prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), "UpdatePrefix"),
-                    postfix: new HarmonyMethod(typeof(NpcOwnershipPatch), "UpdatePostfix")));
-            // ── F7 loot/economy result relays (LootEvent 0x18) ─────────────────
-            ApplyDeferredPatch("Gold pickup relay",
+            AddDeferredPatch("Npc ownership routing",
+                () => {
+                    harmony.Patch(AccessTools.Method(typeof(Npc), "Update"),
+                        prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), "UpdatePrefix"),
+                        finalizer: new HarmonyMethod(typeof(NpcOwnershipPatch), "ScopeFinalizer"));
+                    var ownOnly = new HarmonyMethod(typeof(NpcOwnershipPatch), "NpcTriggerPrefix");
+                    harmony.Patch(AccessTools.Method(typeof(Npc), "OnTriggerEnter2D"), prefix: ownOnly);
+                    harmony.Patch(AccessTools.Method(typeof(Npc), "OnTriggerStay2D"), prefix: ownOnly);
+                });
+            AddDeferredPatch("Interact in the own menus",
+                () => {
+                    foreach (var menu in NpcOwnershipPatch.ReadsInteract())
+                        harmony.Patch(menu,
+                            prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), "MenuPrefix"),
+                            finalizer: new HarmonyMethod(typeof(NpcOwnershipPatch), "MenuFinalizer"));
+                });
+            // ── loot/economy result relays (LootEvent 0x18) ────────────────────
+            AddDeferredPatch("Gold pickup relay",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(Gold), "OnTriggerStay2D"),
                     prefix: new HarmonyMethod(typeof(PickupSyncPatch), "GoldPrefix"),
                     postfix: new HarmonyMethod(typeof(PickupSyncPatch), "GoldPostfix")));
-            ApplyDeferredPatch("Platinum pickup relay",
+            AddDeferredPatch("Platinum pickup relay",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(Platinum), "OnTriggerStay2D"),
                     prefix: new HarmonyMethod(typeof(PickupSyncPatch), "PlatinumPrefix"),
                     postfix: new HarmonyMethod(typeof(PickupSyncPatch), "PlatinumPostfix")));
-            ApplyDeferredPatch("Health orb relay",
+            AddDeferredPatch("Health orb relay",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(HealthPowerup), "OnTriggerEnter2D"),
                     prefix: new HarmonyMethod(typeof(PickupSyncPatch), "HealthOrbPrefix"),
                     postfix: new HarmonyMethod(typeof(PickupSyncPatch), "HealthOrbPostfix")));
-            ApplyDeferredPatch("Item/relic ground-pickup relay",
+            AddDeferredPatch("Item/relic ground-pickup relay",
                 () => {
                     harmony.Patch(AccessTools.Method(typeof(ItemDrop), "OnTriggerStay2D"),
                         prefix: new HarmonyMethod(typeof(PickupSyncPatch), "ItemDropActivePrefix"),
@@ -304,13 +373,14 @@ namespace WolMultiplayer
                         prefix: new HarmonyMethod(typeof(PickupSyncPatch), "ItemDropActivePrefix"),
                         postfix: new HarmonyMethod(typeof(PickupSyncPatch), "ItemDropInteractPostfix"));
                 });
-            ApplyDeferredPatch("Store ownership routing",
+            AddDeferredPatch("Store ownership routing",
                 () => {
                     harmony.Patch(AccessTools.Method(typeof(StoreItem), "Update"),
                         prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), "StoreUpdatePrefix"),
-                        postfix: new HarmonyMethod(typeof(NpcOwnershipPatch), "StoreUpdatePostfix"));
+                        finalizer: new HarmonyMethod(typeof(NpcOwnershipPatch), "ScopeFinalizer"));
                     var buyPrefix = new HarmonyMethod(typeof(NpcOwnershipPatch), "StoreBuyPrefix");
                     var buyPostfix = new HarmonyMethod(typeof(NpcOwnershipPatch), "StoreBuyPostfix");
+                    var buyFinalizer = new HarmonyMethod(typeof(NpcOwnershipPatch), "StoreBuyFinalizer");
                     // Base + every override that does not route through the base
                     // gold path — __0 positional binding keeps one pair reusable.
                     foreach (var t in new System.Type[] {
@@ -319,52 +389,54 @@ namespace WolMultiplayer
                     {
                         var m = AccessTools.Method(t, "Buy");
                         if (m == null) { Log.LogWarning($"[Patch] Store Buy missing on {t.Name}"); continue; }
-                        harmony.Patch(m, prefix: buyPrefix, postfix: buyPostfix);
+                        harmony.Patch(m, prefix: buyPrefix, postfix: buyPostfix, finalizer: buyFinalizer);
                     }
                 });
-            ApplyDeferredPatch("Banker trade relay",
+            AddDeferredPatch("Banker trade relay",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(BankerNpc), "TradeGold"),
                     prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), "BankerTradePrefix"),
                     postfix: new HarmonyMethod(typeof(NpcOwnershipPatch), "BankerTradePostfix")));
-            ApplyDeferredPatch("Doctor prescription relay",
+            AddDeferredPatch("Doctor talk relay",
+                () => harmony.Patch(
+                    AccessTools.Method(typeof(DoctorNpc), "HandleConditionalInteraction"),
+                    prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), "DoctorTalkPrefix")));
+            AddDeferredPatch("Doctor prescription relay",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(DoctorNpc), "WritePrescription"),
                     prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), "DoctorPrescriptionPrefix"),
                     postfix: new HarmonyMethod(typeof(NpcOwnershipPatch), "DoctorPrescriptionPostfix")));
             // ── Enemy sync (Enemy/Health touch game-data statics → deferred) ──
-            ApplyDeferredPatch("Enemy client damage suppress",
+            AddDeferredPatch("Enemy client damage suppress",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(Health), "TakeDamage"),
                     prefix: new HarmonyMethod(typeof(EnemySyncPatch), "TakeDamagePrefix")));
-            ApplyDeferredPatch("Enemy client loot suppress",
+            AddDeferredPatch("Enemy client loot suppress",
                 () => harmony.Patch(
-                    AccessTools.Method(AccessTools.TypeByName("Enemy+EnemyDeadState"), "EnemyDropLoot"),
+                    AccessTools.Method(typeof(Enemy).Assembly.GetType("Enemy+EnemyDeadState"), "EnemyDropLoot"),
                     prefix: new HarmonyMethod(typeof(EnemySyncPatch), "DropLootPrefix")));
-            ApplyDeferredPatch("Enemy client AI suppress",
+            AddDeferredPatch("Enemy client AI suppress",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(Entity), "Update"),
                     prefix: new HarmonyMethod(typeof(EnemySyncPatch), "EntityUpdatePrefix")));
-            ApplyDeferredPatch("Client factory spawn suppress",
+            AddDeferredPatch("Client factory spawn suppress",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(EnemyFactory), "Update"),
                     prefix: new HarmonyMethod(typeof(EnemySyncPatch), "FactoryUpdatePrefix")));
-            ApplyDeferredPatch("Survival room host-authoritative clear",
+            AddDeferredPatch("Survival room host-authoritative clear",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(SurvivalRoom), "CheckSpawners"),
                     postfix: new HarmonyMethod(typeof(SurvivalRoomSync), "CheckSpawnersPostfix")));
-            // ── F2: root duo-cap replacement (Player touches game-data statics
+            // ── root duo-cap replacement (Player touches game-data statics
             //    → deferred like every patch above) ──
-            ApplyDeferredPatch("UpdateActivePlayers generalization (root duo cap)",
+            AddDeferredPatch("UpdateActivePlayers generalization (root duo cap)",
                 () => harmony.Patch(
                     AccessTools.Method(typeof(Player), "UpdateActivePlayers"),
                     prefix: new HarmonyMethod(typeof(PlayerActiveSetPatch), "UpdateActivePlayersPrefix")));
-            // ── F4: relay-load phase-2 NRE wedge guards (root-caused 2026-08-25;
-            //    GameController touches game-data statics → deferred like every
-            //    patch above). Full chain documented in LoadLevelSafetyPatch header.
-            //    Third site (F2 wave-R3): GetPlayerPositionAverage — the
-            //    CameraController.Update storm's remaining unguarded iteration.
-            ApplyDeferredPatch("Load-level phase-2 NRE guards",
+            // ── relay-load phase-2 NRE guards (GameController touches game-data
+            //    statics → deferred like every patch above). Full chain documented
+            //    in the LoadLevelSafetyPatch header.
+            AddDeferredPatch("Load-level phase-2 NRE guards",
                 () => {
                     harmony.Patch(AccessTools.Method(typeof(GameController), "PauseAllPlayers"),
                         prefix: new HarmonyMethod(typeof(LoadLevelSafetyPatch), "PauseAllPlayersPrefix"));
@@ -375,36 +447,15 @@ namespace WolMultiplayer
                     harmony.Patch(AccessTools.Method(typeof(GameController), "PlayerIsDead"),
                         prefix: new HarmonyMethod(typeof(LoadLevelSafetyPatch), "PlayerIsDeadPrefix"));
                 });
-            // ── F2 wave-R3 (HOP-2): duo-sized save data zombies. gameData is
-            //    deserialized from GameData.gd at the FILE's playerData length
-            //    (2); any slot>=2 wizard then IOoEs inside Player.Start
-            //    (GetPlayerData / OutfitIsInUse) and spawns as a half-init
-            //    zombie. Resize to MaxSlots on every load path AND before
-            //    every Player.Start (belt+braces; both types deferred).
-            ApplyDeferredPatch("Four-player save-data capacity guard",
-                () => {
-                    harmony.Patch(AccessTools.Method(typeof(Player), "Start"),
-                        prefix: new HarmonyMethod(typeof(GameDataSlotPatch), "PlayerStartPrefix"));
-                    var load = AccessTools.Method(typeof(GameDataManager), "Load");
-                    if (load != null)
-                        harmony.Patch(load,
-                            postfix: new HarmonyMethod(typeof(GameDataSlotPatch), "GameDataLoadPostfix"));
-                    var loadChaos = AccessTools.Method(typeof(GameDataManager), "LoadChaosData");
-                    if (loadChaos != null)
-                        harmony.Patch(loadChaos,
-                            postfix: new HarmonyMethod(typeof(GameDataSlotPatch), "GameDataLoadPostfix"));
-                    harmony.Patch(AccessTools.Method(typeof(GameDataManager), "LoadSettings"),
-                        finalizer: new HarmonyMethod(typeof(GameDataSlotPatch), "LoadSettingsFinalizer"));
-                });
-            // ── F2-HOTFIX (wave 3): vanilla duo-array UI structures vs networked
+            // ── vanilla duo-array UI structures vs networked
             //    ids. PlayerRoomUI.playerCount=2 sizes spellBooks/wardrobes/
             //    relicChests/loadouts; slots>=2 overlap frames threw IOoE storms
             //    through SpellBookNpc/WardrobeNpc/LoadoutNpc/MimicNpc and aborted
-            //    the Interact prompt (G6 CLAIM-FAIL). Heal = widen playerCount
-            //    BEFORE vanilla allocation (GameDataSlotPatch resize law); the
+            //    the Interact prompt. Heal = widen playerCount
+            //    BEFORE vanilla allocation; the
             //    four IsUsing* finalizers are observe-only class tripwires.
             //    Gameplay type -> deferred like every patch above.
-            ApplyDeferredPatch("PlayerRoomUI duo-array participant heal",
+            AddDeferredPatch("PlayerRoomUI duo-array participant heal",
                 () => {
                     harmony.Patch(AccessTools.Method(typeof(PlayerRoomUI), "Initialize"),
                         prefix: new HarmonyMethod(typeof(PlayerRoomUIPatch), "InitializePrefix"));
@@ -417,14 +468,31 @@ namespace WolMultiplayer
                     harmony.Patch(AccessTools.Method(typeof(PlayerRoomUI), "IsUsingLoadout"),
                         finalizer: new HarmonyMethod(typeof(PlayerRoomUIPatch), "IsUsingLoadoutFinalizer"));
                 });
+            ModFeatures.ApplyPatches(harmony, AddDeferredPatch, (name, part) => _deferred!.Add(name, () => ApplyGuarded(name, part, quiet: true)));
+            _deferred!.Add("shared states", CheckSharedStates);
+            Diagnostics.SyncRecorder.AddHooks(_deferred);
         }
 
-        private static void ApplyDeferredPatch(string name, System.Action apply)
+        // Like a patch that did not apply: the harness fails the run.
+        private static void CheckSharedStates()
+        {
+            foreach (var method in Harmony.GetAllPatchedMethods())
+            {
+                var prefixes = new List<MethodInfo>();
+                foreach (var patch in Harmony.GetPatchInfo(method).Prefixes) prefixes.Add(patch.PatchMethod);
+                foreach (string name in PatchGuard.SharedStates(prefixes))
+                    Log.LogError($"[Feature] {name} has two prefixes with {PatchGuard.StateName} on {method.DeclaringType?.Name}.{method.Name}.");
+            }
+        }
+
+        private void AddDeferredPatch(string name, System.Action apply) => _deferred!.Add(name, () => ApplyGuarded(name, apply));
+
+        private static void ApplyGuarded(string name, System.Action apply, bool quiet = false)
         {
             try
             {
                 apply();
-                Log.LogInfo($"[Patch] Deferred patch applied: {name}");
+                if (!quiet) Log.LogInfo($"[Patch] Deferred patch applied: {name}");
             }
             catch (System.Exception e)
             {
@@ -434,309 +502,44 @@ namespace WolMultiplayer
 
         private void LateUpdate()
         {
+            Pump.Run(); // stages: PumpStages.Register
 #if DEBUG
-            if (_autoTest != null)
-            {
-                AutoTest.TestWindow.StayInBackground();
-                _autoTest.Tick();
-            }
+            Diagnostics.FrameCauses.ModDone();
 #endif
-            InputCapture.FlushAndSend();
-            NetManager.FlushRemoteInput();
-            InputRelayStats.Tick();
-            PvpModePatch.ClientHoldCoopFlag();
-            PvpModePatch.LogChanges();
-            // Host: retry direct spawns for connected slots >= 2 (F2). Lives on
-            // this pump — the panel-Update hook dies once slot 1's panel
-            // deactivates itself (P2JoinPatch.TickDirectSpawns doc).
-            P2JoinPatch.TickDirectSpawns();
-            EnsureDeferredPatches();
-
-            // ── Liveness: total inbound silence = dead link (TCP can't detect
-            // cable-pull/power-loss on its own). Runs before the ping so a dead
-            // session tears down instead of probing it further. ────────────────
-            NetManager.CheckLiveness();
-
-            // Latency probe: ping the peer twice a second (RTT shown in the HUD).
-            if (NetManager.IsConnected && Time.unscaledTime - _lastPingTime >= 0.5f)
-            {
-                _lastPingTime = Time.unscaledTime;
-                NetManager.SendPing();
-            }
-
-            // ── Host: stream authoritative player state every frame ───────────
-            PlayerStateSync.HostSend();
-
-            // ── Host: stream enemy snapshots + death events at ~20Hz ──────────
-            if (NetManager.IsHost && Time.unscaledTime - _lastEnemySend >= 0.05f)
-            {
-                _lastEnemySend = Time.unscaledTime;
-                // Deaths first (reliable), so the client kills before it stops
-                // getting snapshots for that id.
-                EnemyStateSync.HostCollectDeaths(_enemyDeaths);
-                foreach (int id in _enemyDeaths)
-                    NetManager.SendMsg(MsgType.EnemyDied, System.BitConverter.GetBytes(id));
-                var enemyData = EnemyStateSync.HostSerialize();
-                if (enemyData != null) NetManager.SendMsg(MsgType.EnemyState, enemyData);
-            }
-
-            // ── Both sides: loadout ownership sync (send own, reconcile remote) ─
-            PlayerConfigSync.Update();
-
-            // ── Both roles: loot/economy RESULT events (F7). World pickups are
-            // relayed h→c, owner-executed store/NPC flows flow back c→h, so the
-            // pump is deliberately symmetric (unlike the client-only streams
-            // below). Retries first so a just-materialized receiver applies a
-            // held event before newer traffic. ────────────────────────────────
-            if (NetManager.IsConnected)
-            {
-                PickupSyncPatch.PumpRetries();
-                byte[]? lootEvent;
-                while ((lootEvent = NetManager.DequeueLootEvent()) != null)
-                    PickupSyncPatch.ClientApply(lootEvent);
-                if (NetManager.DroppedUnexpectedly) PickupSyncPatch.Reset();
-            }
-
-            // ── Client: apply latest player state / pvp mode from host ────────
-            if (NetManager.IsConnected && !NetManager.IsHost)
-            {
-                if (NetManager.PendingPvpMode != null)
-                    PvpModePatch.ClientApply(NetManager.ConsumePendingPvpMode());
-                if (NetManager.PendingPlayerState != null)
-                    PlayerStateSync.ClientApply(NetManager.ConsumePendingPlayerState());
-
-                byte[]? drop;
-                while ((drop = NetManager.DequeuePvpSkillDrop()) != null)
-                    PvpSkillDropRelayPatch.ClientApply(drop);
-
-                byte[]? pickup;
-                while ((pickup = NetManager.DequeueSkillPickup()) != null)
-                    PickupSyncPatch.ApplySkillPickup(pickup);
-
-                // ── Enemy sync: spawns first (so ids exist), then deaths, then
-                // snapshots, then interpolate/extrapolate. ──────────────────────
-                byte[]? enemySpawn;
-                while ((enemySpawn = NetManager.DequeueEnemySpawn()) != null)
-                    EnemyStateSync.ClientApplySpawn(enemySpawn);
-                while (NetManager.TryDequeueSurvivalCleared(out int clearedOrder))
-                    SurvivalRoomSync.ClientMarkCleared(clearedOrder);
-                while (NetManager.TryDequeueEnemyDied(out int deadId))
-                    EnemyStateSync.ClientKill(deadId);
-                byte[]? enemyData;
-                while ((enemyData = NetManager.DequeueEnemyState()) != null)
-                    EnemyStateSync.ClientReceive(enemyData);
-                EnemyStateSync.ClientInterpolate();
-
-                // Host relayed its authoritative match-end ResetStage(full) — run it
-                // on the client (relay-driven, so PvpResetPatch lets it through). The
-                // client's OWN MatchOver ResetStage/LoadLevel were suppressed; this +
-                // the RoomTransition relay (for exit) are how the client mirrors.
-                // Host relayed its authoritative match-end ResetStage(full) — run it
-                // on the client (relay-driven, so PvpResetPatch lets it through). The
-                // client's OWN MatchOver ResetStage/LoadLevel were suppressed; this +
-                // the RoomTransition relay (for exit) are how the client mirrors.
-                if (NetManager.PendingPvpReset)
-                {
-                    NetManager.ConsumePvpReset();
-                    var ctrl = UnityEngine.Object.FindObjectOfType<PvpController>();
-                    if (ctrl != null)
-                    {
-                        PvpMatchEnd.RelayDrivenReset = true;
-                        try { AccessTools.Method(typeof(PvpController), "ResetStage")
-                                  .Invoke(ctrl, new object[] { true }); }
-                        catch (System.Exception e) { Log.LogError($"[Pvp] client ResetStage failed: {e.Message}"); }
-                        finally { PvpMatchEnd.RelayDrivenReset = false; }
-                        Log.LogInfo("[Pvp] client ResetStage(full) applied from relay");
-                    }
-                }
-            }
-
-            // Clear the once-per-prompt relay guard when no prompt is showing
-            // (either instance can be the decider).
-            if (NetManager.IsConnected && !PvpMatchEnd.PromptActive())
-                PvpMatchEnd.ResetPromptGuards();
-
-            if (NetManager.DroppedUnexpectedly)
-            {
-                NetManager.ClearDropFlag();
-                _wasGenerating = false;
-                Log.LogWarning("[Net] Connection dropped — returning to title screen.");
-                GameUI.BroadcastNoticeMessage("Connection lost.");
-                GameController.LoadLevel("TitleScreen");
-            }
-
-            // ── Host: serve join-time world replay to newly-slotted peers ─────
-            // (F4 steps 2+3, WorldReplay) — supersedes the old biome-only queue:
-            // every granted slot gets its biome order immediately; peers who
-            // missed the current floor's generation broadcasts (mid-level joins
-            // + reconnects) additionally get the retained layout/spawn/terrain
-            // snapshots and the scene relay so they land as full participants.
-            if (NetManager.IsHost)
-            {
-                WorldReplay.HostPump();
-            }
-
-            // ── Client: apply received BiomeOrder ─────────────────────────────
-            if (!NetManager.IsHost && NetManager.PendingBiomeOrder != null)
-            {
-                string order = NetManager.PendingBiomeOrder;
-                NetManager.ConsumePendingBiomeOrder();
-                string[] biomes = order.Split(',');
-                GameController.levelNameList.Clear();
-                foreach (string b in biomes) GameController.levelNameList.Add(b);
-                Log.LogInfo($"[Sync] BiomeOrder applied: {order}");
-                // The suppressed NextLevelName setter would normally refresh the
-                // loading-screen progress board — do it here instead.
-                try
-                {
-                    var ls = GameController.loadingScreen;
-                    var board = ls != null
-                        ? Traverse.Create(ls).Field("gameProgressBoard").GetValue()
-                        : null;
-                    if (board != null)
-                        Traverse.Create(board).Method("InitializeTierOrders").GetValue();
-                }
-                catch (System.Exception e)
-                {
-                    Log.LogWarning($"[Sync] Progress board refresh failed: {e.Message}");
-                }
-            }
-
-            // ── Host: detect generation complete → send LayoutData ────────────
-            if (NetManager.IsConnected && NetManager.IsHost)
-            {
-                bool nowGenerating = LayoutGenerator.isGenerating;
-                if (_wasGenerating && !nowGenerating)
-                {
-                    var recordings = LayoutReplay.GetRecordings();
-                    if (recordings.Count > 0)
-                    {
-                        byte[] data = LayoutSerializer.Serialize(recordings);
-                        // F4 step 3 (WorldReplay): retain the exact bytes being
-                        // broadcast so a later mid-level join/rejoin can replay
-                        // THIS floor byte-identically.
-                        WorldReplay.RetainLayout(data);
-                        NetManager.SendMsg(MsgType.LayoutData, data);
-                        Log.LogInfo($"[LayoutSync] LayoutData sent: {recordings.Count} records, {data.Length} bytes");
-                        LayoutReplay.ClearRecordings();
-                    }
-                }
-                _wasGenerating = nowGenerating;
-            }
-            else
-            {
-                _wasGenerating = false;
-            }
-
-            // ── Client: apply enemy/prop spawn data once the level is ready ───
-            if (!NetManager.IsHost && NetManager.PendingSpawnData != null && SpawnSync.ClientLevelReady)
-            {
-                SpawnSync.ClientLevelReady = false;
-                byte[] raw = NetManager.ConsumePendingSpawnData();
-                try
-                {
-                    SpawnApplier.Apply(SpawnData.Deserialize(raw));
-                }
-                catch (System.Exception e)
-                {
-                    Log.LogError($"[SpawnSync] Apply failed: {e}");
-                }
-            }
-
-            // ── Client: load scene relayed from host ──────────────────────────
-            // Gated by ClientRelayLoad so ClientLoadGatePatch lets this (and only
-            // this) client scene load through — client-initiated loads are suppressed.
-            if (!NetManager.IsHost && NetManager.PendingSceneName != null)
-            {
-                string scene = NetManager.PendingSceneName;
-                NetManager.ConsumePendingScene();
-                Log.LogInfo($"[Sync] Loading scene from host: {scene}");
-                PvpMatchEnd.ClientRelayLoad = true;
-                try { GameController.LoadLevel(scene); }
-                finally { PvpMatchEnd.ClientRelayLoad = false; }
-            }
         }
+#if DEBUG
+        private void FixedUpdate() => Diagnostics.FrameCauses.ScriptRuns();
+        private void Update() => Diagnostics.FrameCauses.ScriptRuns();
+#endif
 
-        // In-game connection HUD: WoL-styled panel with the game's pixel font, a
-        // signal-strength icon (or colored dot fallback) and role + latency.
-        // Top-right corner, only while a session is active.
-        private void OnGUI()
+        // Before anything is destroyed: the game shuts Steam down in an OnDestroy of its own, and
+        // the goodbye to friends has to go out first.
+        private void OnApplicationQuit()
         {
-            var state = NetManager.State;
-            if (state == ConnectionState.Idle) return;
-
-            EnsureHudAssets();
-            if (_hudStyle == null)
-                _hudStyle = new GUIStyle
-                {
-                    fontSize = 16,
-                    alignment = TextAnchor.MiddleLeft,
-                };
-            _hudStyle.font = _hudFont; // null → Unity default; MunroSmall when loaded
-            _hudStyle.normal.textColor = HudText;
-
-            // Text + signal tier (-1 = no signal yet: hosting/connecting/pre-pong).
-            string text;
-            int tier;
-            if (state == ConnectionState.Connected)
-            {
-                string role = NetManager.IsHost ? "HOST" : "CLIENT";
-                int rtt = NetManager.LastRttMs;
-                tier = rtt < 0 ? -1 : rtt < 60 ? 2 : rtt < 130 ? 1 : 0;
-                text = rtt < 0 ? $"{role}   --" : $"{role}   {rtt}ms";
-            }
-            // ASCII only: the HUD font has no em-dash/ellipsis glyphs (and these
-            // strings were previously double-encoded into "a-circumflex..." junk).
-            else { text = state == ConnectionState.Hosting ? "HOSTING..." : "CONNECTING..."; tier = -1; }
-
-            var content = new GUIContent(text);
-            Vector2 ts = _hudStyle.CalcSize(content);
-
-            const float padX = 10f, padY = 6f, icon = 16f, gap = 8f, border = 2f;
-            float innerH = Mathf.Max(icon, ts.y);
-            float w = padX * 2 + icon + gap + ts.x;
-            float h = padY * 2 + innerH;
-            float x = Mathf.Round(Screen.width - w - HudOffsetX);
-            float y = Mathf.Round(HudOffsetY);
-
-            // Panel: cream border + dark indigo fill.
-            Fill(new Rect(x - border, y - border, w + border * 2, h + border * 2), HudBorder);
-            Fill(new Rect(x, y, w, h), HudFill);
-
-            // Signal icon (or colored dot fallback), vertically centered.
-            float iconY = y + (h - icon) * 0.5f;
-            var iconRect = new Rect(x + padX, iconY, icon, icon);
-            Texture2D? tex = (tier >= 0 && _wifiIcons != null) ? _wifiIcons[tier] : null;
-            if (tex != null)
-            {
-                var prev = GUI.color; GUI.color = Color.white;
-                GUI.DrawTexture(iconRect, tex, ScaleMode.ScaleToFit, true);
-                GUI.color = prev;
-            }
-            else
-            {
-                Color dot = tier == 2 ? Good : tier == 1 ? Okay : tier == 0 ? Bad
-                          : new Color(0.6f, 0.8f, 1f); // no-signal states
-                float d = 10f;
-                Fill(new Rect(iconRect.x + (icon - d) * 0.5f, iconRect.y + (icon - d) * 0.5f, d, d), dot);
-            }
-
-            GUI.Label(new Rect(x + padX + icon + gap, y, ts.x + 4f, h), content, _hudStyle);
+            HostLeftNotice.CloseGame("The game is closing");
+            _closing = true;
         }
 
-        private static void Fill(Rect r, Color c)
-        {
-            var prev = GUI.color;
-            GUI.color = c;
-            GUI.DrawTexture(r, Texture2D.whiteTexture);
-            GUI.color = prev;
-        }
+        private static bool _closing;
 
         private void OnDestroy()
         {
+            QuitLog.Step("The mod is being removed");
             NetManager.OrderlyExit(); // announce deliberate quit BEFORE teardown (teardown grace)
             NetManager.Disconnect();
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            if (_closing)
+            {
+                // What the game's own Quit does. When its window is closed instead, the engine shuts down step by
+                // step, and now and then that never ends (seen in test runs). Nothing is saved in there.
+                // The patches stay: to take back 1400 of them took seconds, on a busy computer half a minute, and the process is gone anyway.
+                QuitLog.Step("The mod is done");
+                System.Diagnostics.Process.GetCurrentProcess().Kill();
+                return;
+            }
+            QuitLog.Step("Removing the patches");
             harmony.UnpatchSelf();
+            QuitLog.Step("Patches removed");
         }
     }
 
@@ -744,9 +547,6 @@ namespace WolMultiplayer
     {
         public const string GUID = "dev.wol.multiplayer";
         public const string Name = "Wol Multiplayer";
-        public const string Version = "1.1.0";
+        public const string Version = "1.9.0";
     }
 }
-
-
-

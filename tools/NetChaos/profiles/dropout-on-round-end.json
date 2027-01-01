@@ -1,0 +1,7 @@
+{
+  "seed": 4,
+  "base": { "delayMs": 25 },
+  "rules": [
+    { "on": "round-end", "action": { "dropoutMs": 3000 } }
+  ]
+}

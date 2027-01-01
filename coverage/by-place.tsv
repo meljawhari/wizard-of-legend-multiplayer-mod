@@ -1,0 +1,44 @@
+# Every file of the mod that finds the same thing on two screens by nearness, with how many such lines it has (ByPlaceTests.cs counts).
+# A new line needs three answers: can its place move with something that stands elsewhere on the other screen (a wizard 0.2 s behind is
+# 2.4 units off)? Can two be within the limit? Is the limit larger than that? Where one can go wrong: match by number or owner instead.
+# file <TAB> lines <TAB> what decides <TAB> why it holds
+ArcanaMeets.cs	4	number	Pillars, spikes, sword storm swords, rogues and water balls by number (not one of a pool); a tendril that follows its wizard counts as at the host's place. A flying one without a number: 6 if it is the only one of its wizard, live or just ended, else 2 (with several of one kind a friend's can still be missed).
+ArrowEnds.cs	1	number	An enemy's arrows, by the number in the fan and the skill. They start where the enemy is in that state on either screen: no friend's lag, 2 is enough. Fans are seconds apart.
+AsksDistance.cs	1	number	A later stab of the thunder rogue goes by the host's word with the number of the state and of the stab. The distance is asked only if that word has not come: whom it struck is known, nothing is matched by it.
+AttackTouchSync.cs	5	skill+place	Enemies' attacks on wizards (chaos balls, big and small, erasers and the last boss's thrown swords by number: several of them fly side by side). They start where the enemy is in that state on either screen: no friend's lag, 2 is enough. The last boss's beams, pillars and circles have a number too: another one is taken only when that one has not come within 0.25 s. A word without a number never goes to a numbered ball. The fourth looks for the wizard's helper that a strike met (Met, 5 units): helpers do stand elsewhere here, and two can be that near. A wrong one, or the enemy itself if there is none, is no fault: the states ask only whether it is a crate, whether it can be pulled along, and (thunder rogue) where its next strikes go, whose damage is the host's. The fifth picks nothing: it counts how many were within 2 where no number decided, and the log says so if there was more than one.
+BodyOverlaps.cs	2	same screen	Which bodies are near on this screen; nothing from the other screen is matched.
+CardShuffleSync.cs	2	stands	The card shufflers of the floor, which do not move.
+ChestSyncPatch.cs	3	stands	Chests lie where the host says; the first of the three is host only.
+ContactTraps.cs	4	number	Ice traps by the number of their throw (AttackDice). Other traps are part of the floor.
+ExitPortalSync.cs	2	stands	Portals of the floor.
+GrassSync.cs	3	stands	Tufts of grass, which grow where the floor put them.
+Network/AxeStand.cs	2	number	A whirling axe, by the number of its throw. The limit only says that the copy is already where the host's is; a wizard elsewhere moves it by less than that as a rule, and else it goes to the host's place.
+Network/BarrelSlide.cs	1	same thing	One barrel's own way, at the same age on both screens.
+Network/BrokenProps.cs	1	stands	Props by where they first stood.
+Network/CardShuffleWire.cs	1	stands	The card shufflers, which do not move.
+Network/CopyPairs.cs	1	interchangeable	Enemies without a number, by name and start. A summoner elsewhere can swap two of one kind: they are alike and get the host's state at once.
+Network/CopyPath.cs	4	same thing	One wizard's own path on two screens; no second one to take it for.
+Network/DecoyFellWire.cs	2	number	Ice likenesses by number. The shark's bait has none: by owner, 6 if it is the only one.
+Network/FanCount.cs	1	same screen	How far the ball of this wizard is from its own bolt, against how far the game's lightning goes; nothing from the other screen is matched. The host says so where it is in doubt.
+Network/FlightLog.cs	1	same thing	Where one shot bounced, here and on the host.
+Network/MeetingBook.cs	3	number	By number where the thing has one, else by target and place.
+Network/MissileEnd.cs	1	number	The missile itself is found by the number of its throw. The place only says whether its touch here was the host's touch; how long the host's still had to fly says it too. Taken for another one by mistake, it waits for the host's end, which is right as well.
+Network/RestingPlace.cs	2	same thing	One prop's own place.
+Network/ShotEnd.cs	1	same thing	One shot against the place where the host's ended.
+Network/StrikeHold.cs	1	same thing	One enemy's own body against the place where the host's let a part of its attack off, by the number of the enemy, of its state and of the part. No second one to take it for.
+Network/SpentShots.cs	2	number	Shots that have ended, by caster, number where there is one, and line of flight.
+Network/StrikeSides.cs	1	same screen	Whether a knight is near its target here.
+PickupSyncPatch.cs	1	the drop's place	The host names where its drop lay, which moves with nobody. Arcana that the host shows as floor loot go by their id.
+PropSync.cs	10	stands	Props and barrels by where they first stood, which is the floor's layout. Two of a kind can stand on one spot: among those the one with the look that the word names (LookOf), then the nearest. The seventh is on this screen alone: the fire arc nearest to a thing that fire just broke by the word (2 units). With two arcs that close the other one may show the burst, at most that far off; nothing but the look hangs on it. The eighth (BrokeAt) asks for the same first place among those that broke here, only when none stands there any more: a flame is heard there, nothing else. The ninth keeps a status from the prop beside a broken one (StandingAt): the nearest of all counts, broken or not. The tenth (BodyOf) asks for the same first place among those that the own wizard broke here, the last of them; only where a sound comes from hangs on it.
+RefusedLooks.cs	1	this screen only	Nothing of the other screen is matched: a burst of chaos that this screen showed is found again where this screen put it, within 2 s. It does not move. Two within 0.1 units would be the same burst twice, and look alike.
+RoomKeepers.cs	1	not a place	A stage of a talk, compared as a number.
+ShopSounds.cs	1	same screen	Which shelf a sound comes from.
+ShotPlaceSync.cs	1	number	Stuck swords by owner, cast (of the boss the number of his state) and place in the cast: two are never equal. The distance only guards against the impossible.
+StoreStockSyncPatch.cs	1	stands	Shop shelves, which are part of the room and do not move.
+StruckSync.cs	4	stands	Chests, candles and trees that shed leaves do not move. A blow that was shown here already is asked for only among the own wizard's, each counts for one word, and the limit of 1 is for a barrel that slides; mixed up at worst with a blow on the prop beside it. Which prop turns red: the nearest within 1, only for the eye.
+TargetCaughtSync.cs	2	owner	Erasers, prisons and ball lightning of one wizard by line of flight: 6 if it is the only one, else 2 (with several a friend's can still be missed). Never another wizard's.
+TouchUndo.cs	2	not a place	Charges and pools by their age.
+WardShots.cs	1	owner	The wards of one owner, which stand. The target is the host's place; two wards within a lag of each other would only differ in where the throw starts.
+Network/Overlap.cs	1	same screen	How far the bodies stand apart where the host has them, against the reach of a touch, only to choose from which speed on a step is stopped; nothing is matched.
+Network/PositionHistory.cs	1	same thing	The own wizard's own way, only the stretch that its last inputs allow; no second one to take it for. What lies beside the way or beyond the stretch stays a difference.
+Network/RowPlaces.cs	2	not a place	Steps between rows of text in a menu; nothing of the other screen is matched.

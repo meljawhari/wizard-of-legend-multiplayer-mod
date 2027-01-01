@@ -10,7 +10,7 @@
     <AssemblyName>WolMultiplayer</AssemblyName>
     <RootNamespace>WolMultiplayer</RootNamespace>
     <Nullable>enable</Nullable>
-    <Version>1.1.0</Version>
+    <Version>1.9.0</Version>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
 
@@ -90,6 +90,12 @@
       <Private>false</Private>
     </Reference>
 
+    <!-- Holds the Steamworks.NET the game ships with -->
+    <Reference Include="Assembly-CSharp-firstpass">
+      <HintPath>$(GameManagedDir)\Assembly-CSharp-firstpass.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
     <!-- Reliable-UDP transport (LiteNetLib 0.9.5.2, the last net35-targeting build;
          mscorlib 2.0 ref → loads on the game's .NET 3.5 Mono). Bundled, MIT-licensed. -->
     <Reference Include="LiteNetLib">
@@ -105,6 +111,11 @@
   <ItemGroup>
     <Compile Remove="lib\**" />
     <None Remove="lib\**" />
+  </ItemGroup>
+
+  <!-- Limits for the feel scenarios (test build only). -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <EmbeddedResource Include="..\scripts\suites\feel-limits.json" LogicalName="feel-limits.json" />
   </ItemGroup>
 
 </Project>

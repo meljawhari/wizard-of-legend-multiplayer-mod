@@ -3,10 +3,8 @@ using UnityEngine;
 
 namespace WolMultiplayer
 {
-    // F4 KNOWN BUG fix: client relay-load LoadLevel phase-2 NRE wedge.
+    // Keeps a client's relayed LoadLevel from getting stuck in its phase 2.
     //
-    // Root cause (pinned from autotest-runs/2026-08-25_08-14-11 rawlogs +
-    // decompiled GameController.cs, 2026-08-25):
     //   LoadLevel phase 2 calls PauseAllPlayers() at L373 but clears
     //   queuedLevelName at L375. During a client relay-load the puppet
     //   pipeline can surface an activePlayers entry whose lowerHUD claim
@@ -19,19 +17,17 @@ namespace WolMultiplayer
     //   The same unsound entries crashed CameraController.Update via
     //   GetAlivePlayerCount, which iterates activePlayers with NO null check.
     //
-    // THIRD SITE (G6 wave-R2 evidence, 2026-08-25): GetPlayerPositionAverage -
-    // CameraController.Update calls it every frame and it dereferences BOTH
-    // player.fsm AND player.cameraLockTransform per entry with no guards.
-    // Storm volumes after the first two fixes: 783..4109 stack frames per run
-    // on every instance (autotest-runs/2026-08-25_12-*).
+    // GetPlayerPositionAverage: CameraController.Update calls it every frame
+    // and it dereferences BOTH player.fsm AND player.cameraLockTransform per
+    // entry with no guards.
     //
     // Fix law: intervene ONLY where vanilla would throw. Healthy state runs
-    // the original untouched; corrupt state degrades gracefully (pausing
-    // players before an unload that happens on the next statement is purely
-    // cosmetic; counting/averaging only sound entries preserves alive-count
-    // and camera-centering semantics everywhere vanilla does not crash). The
+    // the original untouched; corrupt state degrades gracefully (pausing,
+    // counting and averaging only the entries that can take it preserves the
+    // semantics everywhere vanilla does not crash). The
     // two-phase deferred re-call gate is deliberately untouched - this fix
     // makes the re-call SUCCEED.
+    [ModFeature]
     internal static class LoadLevelSafetyPatch
     {
         private const float WarnIntervalSec = 2f;
@@ -45,30 +41,81 @@ namespace WolMultiplayer
             Plugin.Log.LogWarning(message);
         }
 
-        private static bool HasUnsoundEntry(Player[] players)
+        // The counting functions read nothing but the fsm. A wizard without a HUD (only the
+        // own one has it) is sound for them; only PauseAllPlayers uses the HUD.
+        private static bool HasUnsoundEntry(Player[] players, bool needsHud = false)
         {
             if (players == null) return true;
             for (int i = 0; i < players.Length; i++)
             {
                 var p = players[i];
-                if (p == null || p.fsm == null || p.lowerHUD == null) return true;
+                if (p == null || p.fsm == null || (needsHud && p.lowerHUD == null)) return true;
             }
             return false;
         }
 
-        // Skip vanilla exactly when its first post-null-check dereference
-        // (player.lowerHUD.SetEquipMenuAllowed / player.fsm.*) would NRE.
-        public static bool PauseAllPlayersPrefix()
+        private static void Patch(Harmony h)
         {
-            if (!HasUnsoundEntry(GameController.activePlayers)) return true;
-            ThrottledWarn("[LoadSafety] PauseAllPlayers skipped: unsound activePlayers entry mid-load (vanilla NRE guarded)");
+            h.Patch(AccessTools.Method(typeof(GameController), "LoadLevel"),
+                prefix: new HarmonyMethod(typeof(LoadLevelSafetyPatch), nameof(RemoveHalfBuiltWizards)));
+            h.Patch(AccessTools.Method(typeof(GameController), "ClearLevelStats"),
+                prefix: new HarmonyMethod(typeof(LoadLevelSafetyPatch), nameof(GiveNewWizardsStats)));
+        }
+
+        // Phase 1 of LoadLevel resets the stats of every active wizard. Player.Start creates them,
+        // so a wizard spawned in the same frame has none yet and the rest of phase 1 was lost. It
+        // is healthy by phase 2, and its Start replaces these.
+        private static void GiveNewWizardsStats()
+        {
+            foreach (var p in GameController.activePlayers)
+                if (p.stats == null) p.stats = new PlayerEndStats();
+        }
+
+        // Phase 2 of LoadLevel resets every active wizard after it has cleared queuedLevelName, so
+        // one that never finished building throws there and the scene is never loaded. Such a
+        // wizard is useless; without it the load goes through and the slot is spawned again.
+        private static void RemoveHalfBuiltWizards(string givenLevelName)
+        {
+            if (GameController.queuedLevelName == string.Empty ||
+                givenLevelName != GameController.queuedLevelName) return; // phase 1 only queues
+
+            var wizards = GameController.playerScripts;
+            if (wizards == null) return;
+            bool removed = false;
+            for (int i = 0; i < wizards.Length; i++)
+            {
+                var p = wizards[i];
+                if (p == null || (p.fsm != null && p.health != null && p.overheadPrompt != null)) continue;
+                Plugin.Log.LogWarning($"[LoadSafety] Removed the half-built wizard of slot {i} before loading {givenLevelName} " +
+                    $"(fsm={p.fsm != null} health={p.health != null} prompt={p.overheadPrompt != null})");
+                Object.Destroy(p.gameObject);
+                wizards[i] = null;
+                removed = true;
+            }
+            if (removed) Player.UpdateActivePlayers();
+        }
+
+        // Vanilla dereferences lowerHUD and fsm of every wizard. Only the own wizard has a HUD, so
+        // for the others do the same without it; one without an fsm cannot be paused.
+        public static bool PauseAllPlayersPrefix(bool state)
+        {
+            var players = GameController.activePlayers;
+            if (!HasUnsoundEntry(players, needsHud: true)) return true;
+            if (players == null) return false;
+            string stateName = state ? "Paused" : "Idle";
+            foreach (var p in players)
+            {
+                if (p == null) continue;
+                if (p.lowerHUD != null) p.lowerHUD.SetEquipMenuAllowed(!state);
+                if (p.fsm == null) continue;
+                p.fsm.defaultStateName = stateName;
+                if (p.fsm.currentStateName != DeadState) p.fsm.ChangeState(stateName, false);
+            }
             return false;
         }
 
-        // Fourth site (F2 wave-R3 evidence): PlayerIsDead is called from
-        // CameraController.Update every frame and derefs player.fsm per entry
-        // with NO null check at all (GameController.cs L1659-1674) — rawlogs
-        // 12-* show it as the camera storm's other stack frame. Degrade:
+        // PlayerIsDead is called from CameraController.Update every frame and
+        // derefs player.fsm per entry with NO null check at all. Degrade:
         // answer "not dead" while any entry is unsound (vanilla would throw;
         // not-dead never triggers a premature run-end mid-load).
         public static bool PlayerIsDeadPrefix(ref bool __result)
@@ -120,7 +167,7 @@ namespace WolMultiplayer
             return false;
         }
 
-        // Third site (CameraController.Update calls this every frame). Degrade:
+        // CameraController.Update calls this every frame. Degrade:
         // average only entries vanilla could not have thrown on, replicating
         // the vanilla math including the boss double-weighting; exact "Dead"
         // match per repo law (Contains false-positives on anim clip names).

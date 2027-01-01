@@ -4,6 +4,7 @@ using System.Text;
 using HarmonyLib;
 using Rewired;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer.AutoTest
@@ -14,8 +15,8 @@ namespace WolMultiplayer.AutoTest
     // round array AND gates warmup via BothPlayersAlive
     // (activePlayers.Length == numberOfPlayers) — never true at 3 players,
     // i.e. the warmup deadlock. PvpNPlayerStartPatch sets the real roster
-    // count before Start() allocates; PvpExtraSpawnPlacementPatch rings
-    // slots 2+ around p2StartPos.
+    // count before Start() allocates; VersusPlaces gives
+    // everybody an evenly spread start place.
     //
     // Choreography reuses the PROVEN coop-hub machinery verbatim (mesh join,
     // panel join, heartbeat rendezvous, DriveGo) then diverges:
@@ -33,20 +34,30 @@ namespace WolMultiplayer.AutoTest
     //                     WarmupTimeoutSec — THE deadlock clause: vanilla
     //                     Update() L267 can only pass when
     //                     BothPlayersAlive && BothPlayersReady holds at N=3
-    //      (ready taps ride the scripted provider while waiting)
-    //   4. kill slot 1 via Health.TakeDamage -> fsm EXACTLY "Dead" everywhere,
-    //      survivors alive (repo death law + proven hub clause)
+    //   4. the rounds. A versus round is a free-for-all: it ends when ONE wizard is left.
+    //      Per round, checked on EVERY instance:
+    //      round-live      : the bell rang; everybody is alive, vulnerable and at their start
+    //                        position, and the game counts this as round r
+    //      hp-death-sync   : the host kills one wizard after the other with a PvP hit through
+    //                        Health.TakeDamage -> fsm EXACTLY "Dead" and no health left
+    //      survivor-alive  : nobody else died
+    //      round-continues : two or more left -> the round is still running
+    //      round-complete  : one left -> the round ends, and that wizard alone gets the win:
+    //                        in the game's counters and as a token in its own row
+    //      The host only goes on once every guest has confirmed the step (a Confirm tap
+    //      through the real input relay), so nobody can miss one, and nobody leaves before
+    //      the last round is confirmed.
     internal sealed class Versus3PProof : IAutoTestScenario
     {
-        private enum Phase { Boot, AwaitConnect, Setup, Rendezvous, Drive, GoArena, AwaitArena, Warmup, Damage }
+        private enum Phase { Boot, AwaitConnect, Setup, Rendezvous, Drive, GoArena, AwaitArena, Warmup, Match, Leave }
+        private enum Step { Bell, Death, Win }
 
         private const float ConnectTimeoutSec = 120f;
         private const float ConnectRetrySec = 5f;
         private const float SetupTimeoutSec = 90f;
-        private const float DriveSec = 2f;
+        private const float DriveSec = 1.5f; // not 2 s: there a run turns into a sprint, which ends in a slide
         private const float SpawnRetrySec = 1f;
         private const float P1SpawnDelaySec = 10f;
-        private const float RelayRetrySec = 8f;
 
         private const string ArenaScene = "PvPArena";
         private const float ArenaLoadTimeoutSec = 45f;
@@ -57,12 +68,17 @@ namespace WolMultiplayer.AutoTest
         private const float ClientDriveGoDeadlineSec = 30f;
         private const string ReadyButton = "Confirm";
 
-        private const int VictimSlot = 1;
         private const int LethalDamage = 9999;
         private const string DamageSkillId = "AutoTestLethal";
-        private const float InvulnWaitTimeoutSec = 40f;   // warmup bell + margin
-        private const float DamageTimeoutSec = 12f;       // death convergence post-damage
-        private const float HostFinishGraceSec = 6f;
+        private const float BellTimeoutSec = 40f;         // reset, everybody re-joins, countdown
+        private const float DeathTimeoutSec = 12f;        // from the hit to "Dead" on this instance
+        private const float WinTimeoutSec = 15f;          // the game shows the token after 2.5 s
+        private const float StillRunningSec = 1.5f;       // the game ends a round on the next frame
+        private const float GuestsTimeoutSec = 20f;
+        private const float LeaveTimeoutSec = 60f;
+        private const float StartPosTolerance = 1f;
+        private const float EvenTolerance = 1.5f;         // the nearest opponent is as far away for everybody
+        private const float NearestOpponent = 5f;
         private const string DeadStateName = "Dead";   // repo death law: exact match only
 
         private readonly IScenarioHost _host;
@@ -74,7 +90,6 @@ namespace WolMultiplayer.AutoTest
         private float _nextRetry;
         private bool _gameStarted;
         private float _setupT0;
-        private bool _relayRetried;
         private bool _arenaLoadRequested;
 
         private int _heartbeatPhase;
@@ -85,9 +100,6 @@ namespace WolMultiplayer.AutoTest
         private bool _midMarkerSent;
 
         private bool _nplayersAsserted;
-        private bool _matchLiveAsserted;
-        private bool _damageDealt;
-        private float _finishAt = -1f;
 
         public string[] RequiredTags =>
             new[]
@@ -116,9 +128,26 @@ namespace WolMultiplayer.AutoTest
             };
 
         private readonly int _rounds;
-        private int _completedRounds;
-        private float _revivalWaitStart = -1f;
-        private const float RevivalWaitTimeoutSec = 45f;
+        private int _round;                 // 0-based
+        private Step _step;
+        private float _stepStart;
+        private int _kills;                 // in this round
+        private bool _hitDealt;             // host: the current victim was hit
+        private float _deadSince = -1f;     // the current victim's death was seen here
+        private bool _sawMatchOver;
+        private readonly int[] _expectedWins = new int[NetManager.MaxSlots];
+        private readonly int[] _emptyRow = new int[NetManager.MaxSlots];
+
+        private int _stepsDone;
+        private bool _awaitGuests;          // host: own check passed, guests still to confirm
+        private readonly int[] _confirmed = new int[NetManager.MaxSlots];
+        private int _tapsToSend;            // guest
+        private bool _tapDown;
+
+        // Another wizard wins every round. In round 1 slot 1 dies first, and with three or more
+        // players slot 2 wins, for which the game itself has no win row.
+        private int WinnerOf(int round) => (round + 2) % TotalPlayers;
+        private int VictimOf(int round, int kill) => (round + (kill == 0 ? 1 : kill + 2)) % TotalPlayers;
 
         public Versus3PProof(IScenarioHost host, int expectedClients, int rounds = 1)
         {
@@ -134,28 +163,23 @@ namespace WolMultiplayer.AutoTest
             CoverageProbe.Hit(_host.IsHostRole ? "F3.scenario.setup" : "F3.scenario.setup");
         }
 
-        // Pre-drive client heartbeats (rendezvous), ready taps while waiting
-        // out the vanilla prompt gate in the arena, timeline drive otherwise.
+        // Guests: heartbeats until the drive (rendezvous), then one Confirm tap per confirmed step.
+        // Everybody: the timeline drive. Nothing moves in the arena, or the bell would not ring.
         private InputState PollScriptedInput()
         {
             var state = new InputState();
-            // Rejoin taps: whenever a char-select panel is active post-reset,
-            // tap Confirm so the panel join paths re-fire (slot 1 on clients;
-            // host P1 handled by the Tick-level TryPanelJoin rerun).
-            bool panelUp = Object.FindObjectsOfType<PlayerCharacterSelectUI>()
-                .Any(u => u != null && u.activated);
-            if (panelUp && Time.unscaledTime - _lastHeartbeat >= HeartbeatSec)
+            if (_tapDown)
             {
-                _lastHeartbeat = Time.unscaledTime;
-                if (_heartbeatPhase == 0)
-                {
-                    state.PressedButtons.Add(ReadyButton);
-                    state.HeldButtons.Add(ReadyButton);
-                    _heartbeatPhase = 1;
-                    return state;
-                }
+                _tapDown = false;
                 state.ReleasedButtons.Add(ReadyButton);
-                _heartbeatPhase = 0;
+                return state;
+            }
+            if (_tapsToSend > 0 && InputIsRelayed())
+            {
+                _tapsToSend--;
+                _tapDown = true;
+                state.PressedButtons.Add(ReadyButton);
+                state.HeldButtons.Add(ReadyButton);
                 return state;
             }
             bool preDrive = _driveStart < 0f;
@@ -175,37 +199,22 @@ namespace WolMultiplayer.AutoTest
                     return state;
                 }
             }
-            if (!preDrive || _phase == Phase.Warmup || _phase == Phase.AwaitArena)
-            {
-                // Continuous ready-tap: the vanilla prompt gate wants a real
-                // Confirm edge from every wizard's device; edges replay
-                // one-per-frame through the normal pipeline.
-                if (_phase == Phase.Warmup && Time.unscaledTime - _lastHeartbeat >= HeartbeatSec)
-                {
-                    _lastHeartbeat = Time.unscaledTime;
-                    if (_heartbeatPhase != 1)
-                    {
-                        state.PressedButtons.Add(ReadyButton);
-                        state.HeldButtons.Add(ReadyButton);
-                        _heartbeatPhase = 1;
-                        return state;
-                    }
-                }
-                if (_heartbeatPhase == 1 && _phase == Phase.Warmup &&
-                    Time.unscaledTime - _lastHeartbeat >= HeartbeatSec * 0.4f)
-                {
-                    state.ReleasedButtons.Add(ReadyButton);
-                    _heartbeatPhase = 0;
-                    return state;
-                }
-            }
             float t = _driveStart >= 0f ? Time.unscaledTime - _driveStart : -1f;
-            return _timeline.Poll(t, Time.unscaledDeltaTime);
+            return _timeline.Poll(t);
+        }
+
+        // Input leaves this instance only while its own wizard exists and has no menu open.
+        private static bool InputIsRelayed()
+        {
+            var scripts = GameController.playerScripts;
+            int own = NetManager.OwnSlot;
+            return NetManager.IsConnected && scripts != null && own >= 0 && own < scripts.Length &&
+                   scripts[own] != null && !InputCapture.OwnPlayerInMenu();
         }
 
         private bool InRealScene()
         {
-            string scene = Application.loadedLevelName;
+            string scene = SceneManager.GetActiveScene().name;
             return scene != "InitialLoad" && scene != "TitleScreen";
         }
 
@@ -225,7 +234,7 @@ namespace WolMultiplayer.AutoTest
             // and re-arms char-select panels expecting everyone to Confirm back
             // in. Humans do this naturally; scripted choreography must too.
             if (_host.IsHostRole && _gameStarted && !GameController.p1Joined &&
-                Application.loadedLevelName == ArenaScene && now >= _nextRetry)
+                SceneManager.GetActiveScene().name == ArenaScene && now >= _nextRetry)
             {
                 _nextRetry = now + SpawnRetrySec;
                 TryPanelJoin();
@@ -240,7 +249,8 @@ namespace WolMultiplayer.AutoTest
                 case Phase.GoArena: TickGoArena(now); break;
                 case Phase.AwaitArena: TickAwaitArena(now); break;
                 case Phase.Warmup: TickWarmup(now); break;
-                case Phase.Damage: TickDamage(now); break;
+                case Phase.Match: TickMatch(now); break;
+                case Phase.Leave: TickLeave(now); break;
             }
         }
 
@@ -296,29 +306,18 @@ namespace WolMultiplayer.AutoTest
             {
                 if (!_gameStarted)
                 {
-                    var ts = Object.FindObjectOfType<TitleScreen>();
+                    var ts = SceneThings.One<TitleScreen>();
                     if (ts != null)
                     {
                         GameController.coopOn = true;
                         ts.StartGame(loadPvP: false);
                         _gameStarted = true;
                         _setupT0 = now;
-                        _host.Pass("game-start-triggered", "TitleScreen.StartGame + coopOn");
+                        _host.Note("game-start-triggered", "TitleScreen.StartGame + coopOn");
                     }
                 }
                 else
                 {
-                    if (!_relayRetried && now - _setupT0 >= RelayRetrySec)
-                    {
-                        _relayRetried = true;
-                        string scene = Application.loadedLevelName;
-                        if (NetManager.IsConnected && InRealScene())
-                        {
-                            NetManager.SendMsg(MsgType.RoomTransition,
-                                System.Text.Encoding.UTF8.GetBytes(scene));
-                            _host.Pass("relay-rebroadcast", $"re-sent RoomTransition({scene}) as backstop");
-                        }
-                    }
                     if (now - _setupT0 >= P1SpawnDelaySec && !GameController.p1Joined &&
                         now >= _nextRetry)
                     {
@@ -330,16 +329,17 @@ namespace WolMultiplayer.AutoTest
 
             if (WizardsPresent(TotalPlayers))
             {
+                if (ScenarioGates.PollHub(_host, now) != Gate.Open) return;
                 CoverageProbe.Hit("F3.scenario.ready-gate");
                 _host.Pass("slotted-ready", $"{TotalPlayers}/{TotalPlayers} wizards present in " +
-                                            $"{Application.loadedLevelName}");
+                                            $"{SceneManager.GetActiveScene().name}");
                 EnterPhase(Phase.Rendezvous, now);
                 return;
             }
             if (now - _phaseStart > SetupTimeoutSec + ConnectTimeoutSec)
             {
                 _host.Fail("slotted-ready", $"wizards missing after timeout: scene=" +
-                                            $"{Application.loadedLevelName}, scripts=" +
+                                            $"{SceneManager.GetActiveScene().name}, scripts=" +
                                             $"{(GameController.playerScripts == null ? "null" : GameController.playerScripts.Length.ToString())}");
                 _host.Finish();
             }
@@ -354,20 +354,16 @@ namespace WolMultiplayer.AutoTest
                 var rewired = ReInput.players.GetPlayer(0);
                 if (rewired == null) return;
                 var dev = new ChaosInputDevice(rewired);
-                dev.playerID = 0;
                 if (ReInput.controllers.Keyboard != null)
                     dev.SetPrimaryController(ReInput.controllers.Keyboard);
                 AccessTools.Field(typeof(PlayerCharacterSelectUI), "playerInputDev").SetValue(ui, dev);
                 ui.SpawnPlayer();
                 ui.Disable(false);
-                var spawned = GameController.playerScripts;
-                if (spawned != null && spawned.Length > 0 && spawned[0] != null)
-                    dev.SetPlayer(spawned[0]);
-                _host.Pass("host-wizard-spawned", "P1 panel SpawnPlayer executed (real join path)");
+                _host.Note("host-wizard-spawned", "P1 panel SpawnPlayer executed (real join path)");
             }
             catch (System.Exception e)
             {
-                _host.Fail("host-wizard-spawned", $"panel join threw: {e.Message}");
+                _host.Fail("host-wizard-spawned", $"panel join threw: {Thrown.Short(e)}");
                 _host.Finish();
             }
         }
@@ -445,7 +441,7 @@ namespace WolMultiplayer.AutoTest
             }
             _driveStart = now;
             CoverageProbe.Hit("F3.scenario.drive-start");
-            _host.Pass("drive-start", $"{DriveSec:F0}s sanity drive begins");
+            _host.Note("drive-start", $"{DriveSec:F1}s sanity drive begins");
             EnterPhase(Phase.Drive, now);
         }
 
@@ -491,7 +487,7 @@ namespace WolMultiplayer.AutoTest
         // 2026-08-25_23-*: ~300 identical loads, clients stuck in PlayerRoom).
         private void TickGoArena(float now)
         {
-            if (!_host.IsHostRole || Application.loadedLevelName == ArenaScene ||
+            if (!_host.IsHostRole || SceneManager.GetActiveScene().name == ArenaScene ||
                 _arenaLoadRequested)
             {
                 EnterPhase(Phase.AwaitArena, now);
@@ -505,8 +501,8 @@ namespace WolMultiplayer.AutoTest
 
         private void TickAwaitArena(float now)
         {
-            DebugMarkers.StatusText = $"phase=await-arena scene={Application.loadedLevelName}";
-            if (Application.loadedLevelName == ArenaScene && !LoadingScreen.loading &&
+            DebugMarkers.StatusText = $"phase=await-arena scene={SceneManager.GetActiveScene().name}";
+            if (SceneManager.GetActiveScene().name == ArenaScene && !LoadingScreen.loading &&
                 WizardsPresent(TotalPlayers))
             {
                 CoverageProbe.Hit("F3.scenario.arena-entered");
@@ -518,7 +514,7 @@ namespace WolMultiplayer.AutoTest
             if (now - _phaseStart > ArenaLoadTimeoutSec)
             {
                 _host.Fail("arena-entered", $"never reached {ArenaScene} with full roster " +
-                                            $"(scene={Application.loadedLevelName}, loading={LoadingScreen.loading}, " +
+                                            $"(scene={SceneManager.GetActiveScene().name}, loading={LoadingScreen.loading}, " +
                                             $"queued='{GameController.queuedLevelName}')");
                 _host.Finish();
             }
@@ -544,7 +540,7 @@ namespace WolMultiplayer.AutoTest
             {
                 _posDumped = true;
                 var sbp = new StringBuilder("warmup geometry |");
-                foreach (var c in Object.FindObjectsOfType<Collider2D>())
+                foreach (var c in SceneThings.All<Collider2D>())
                     if (c != null && c.gameObject.name == "AllyFloorContact")
                         sbppad(sbp, c);
                 var sc = GameController.playerScripts;
@@ -558,7 +554,7 @@ namespace WolMultiplayer.AutoTest
                     }
                 Plugin.Log.LogInfo("[AUTOTEST] " + sbp.ToString());
             }
-            var pc = Object.FindObjectOfType<PvpController>();
+            var pc = SceneThings.One<PvpController>();
             if (pc == null)
             {
                 if (now - _phaseStart > WarmupTimeoutSec)
@@ -595,10 +591,10 @@ namespace WolMultiplayer.AutoTest
             if (live)
             {
                 CoverageProbe.Hit("F3.warmup.check");
-                _matchLiveAsserted = true;
                 _host.Pass("match-live", "matchInProgress=true — warmup passed at N=" + TotalPlayers + " (deadlock broken)");
                 EmitCaptureMarker("match-live");
-                EnterPhase(Phase.Damage, now);
+                EnterPhase(Phase.Match, now);
+                EnterStep(Step.Bell, now);
                 return;
             }
             DebugMarkers.StatusText = "phase=warmup (awaiting matchInProgress)";
@@ -616,152 +612,332 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
-        // Proven hub kill clause, verbatim semantics: real AttackInfo through
-        // Health.TakeDamage; EVERY instance converges on fsm=="Dead" + hp<=0
-        // with survivors intact. Host holds a finish grace for slower peers.
-        private void TickDamage(float now)
+        private void EnterStep(Step step, float now)
         {
-            if (!_matchLiveAsserted) return; // unreachable; guard anyway
-            var scripts = GameController.playerScripts;
-            var victimHere = scripts != null && scripts.Length > VictimSlot
-                ? scripts[VictimSlot] : null;
-            // Post-kill teardown: a lethal ends the round -> vanilla MatchOver ->
-            // ResetStage destroys the corpse. If OUR OWN kill already landed and
-            // the victim is gone, that IS round-end evidence; advance the round
-            // loop (revival repopulates the slot; the invuln gate waits out the
-            // next bell) instead of finishing while rounds remain.
-            if (_damageDealt && victimHere == null)
-            {
-                CoverageProbe.Hit("F3.hpdeath.check");
-                _host.Pass("hp-death-sync",
-                    "victim destroyed post-kill by round-end teardown (kill landed)");
-                if (!AdvanceRound()) { _host.Finish(); }
-                return;
-            }
-            if (victimHere == null || scripts == null)
-            {
-                // Inter-round window: MatchOver -> ResetStage destroys players,
-                // revival repopulates them a few seconds later. While rounds
-                // remain, WAIT for revival (bounded) instead of failing.
-                if (_completedRounds > 0 && _completedRounds < _rounds)
-                {
-                    if (_revivalWaitStart < 0f) _revivalWaitStart = Time.unscaledTime;
-                    if (Time.unscaledTime - _revivalWaitStart > RevivalWaitTimeoutSec)
-                    {
-                        _host.Fail("hp-death-sync",
-                            $"victim slot {VictimSlot} never revived after {_revivalWaitStart:F0}s-wait");
-                        _host.Finish();
-                    }
-                    return;
-                }
-                _host.Fail("hp-death-sync", $"victim slot {VictimSlot} vanished before damage phase");
-                _host.Finish();
-                return;
-            }
-            var victim = victimHere;
-            if (_host.IsHostRole && !_damageDealt &&
-                victim.health != null && victim.fsm != null &&
-                WizardsPresent(TotalPlayers)) // no damage mid-rejoin windows
-            {
-                // Vanilla keeps everyone invulnerable from warmup until the
-                // match bell (PvpController L500: MetalBell -> pvpOn ->
-                // invulnerable=false). A TakeDamage inside that window is
-                // silently ignored — run _00-00-43 (hp stayed 500). Gate on
-                // the REAL state instead of guessing the countdown length.
-                if (victim.health.invulnerable)
-                {
-                    DebugMarkers.StatusText = "phase=damage (awaiting invuln-off bell)";
-                    if (now - _phaseStart > DamageTimeoutSec)
-                    {
-                        _host.Fail("hp-death-sync",
-                            $"victim still invulnerable {DamageTimeoutSec:F0}s after match-live — bell never rang?");
-                        _host.Finish();
-                    }
-                    return;
-                }
-                _damageDealt = true;
-                var atk = new AttackInfo();
-                atk.skillID = DamageSkillId;
-                atk.damage = LethalDamage;
-                victim.health.TakeDamage(atk);
-                CoverageProbe.Hit("F3.hpdeath.damage-dealt");
-                _host.Pass("damage-dealt", $"slot {VictimSlot} took {LethalDamage} via Health.TakeDamage ({DamageSkillId}) post-bell");
-            }
+            _step = step;
+            _stepStart = now;
+            _awaitGuests = false;
+            _hitDealt = false;
+            _deadSince = -1f;
+        }
 
-            bool dead = victim.fsm != null && victim.fsm.currentStateName == DeadStateName;
-            bool converged = dead && victim.health != null && victim.health.CurrentHealthValue <= 0;
-            if (converged)
+        private void FailAndFinish(string check, string detail)
+        {
+            _host.Fail(check, $"round {_round + 1}: {detail}");
+            _host.Finish();
+        }
+
+        private void TickMatch(float now)
+        {
+            DebugMarkers.StatusText = $"phase=match round={_round + 1}/{_rounds} step={_step} kills={_kills}";
+            // A round that ends because somebody left proves nothing.
+            if (_host.IsHostRole ? NetManager.PeerSlotCount < _clients : !NetManager.IsConnected)
             {
-                if (_host.IsHostRole && _finishAt < 0f)
-                {
-                    _finishAt = now + HostFinishGraceSec;
-                    return;
-                }
-                if (!_host.IsHostRole || now >= _finishAt)
-                {
-                    CoverageProbe.Hit("F3.hpdeath.check");
-                    string survivors = DescribeSurvivors(scripts);
-                    _host.Pass("hp-death-sync", $"slot {VictimSlot} dead everywhere: fsm=Dead hp={victim.health.CurrentHealthValue}");
-                    if (survivors == null)
-                        _host.Fail("survivor-alive", "a non-victim slot is also Dead");
-                    else
-                        _host.Pass("survivor-alive", survivors);
-                    // Multi-round loop: a completed kill = one finished round. The
-                    // vanilla MatchOver -> ResetStage -> warmup cycle revives and
-                    // re-arms invulnerability; our existing invuln gate then waits
-                    // out the NEXT bell before dealing the next damage.
-                    if (!AdvanceRound()) { _host.Finish(); }
-                }
+                FailAndFinish("everybody-stays", _host.IsHostRole
+                    ? $"only {NetManager.PeerSlotCount}/{_clients} guests left in the session"
+                    : "the session ended before the last round was confirmed");
+                return;
+            }
+            var pc = PvpMatchEnd.Controller;
+            if (pc == null)
+            {
+                FailAndFinish("arena-stays", $"no PvpController (scene={SceneManager.GetActiveScene().name})");
+                return;
+            }
+            if (_host.IsHostRole)
+                for (int s = 1; s <= _clients; s++)
+                    if (NetManager.RemoteInputs[s].PressedButtons.Contains(ReadyButton)) _confirmed[s]++;
+
+            int alive = AliveCount();
+            if (_step == Step.Death && alive >= 2 && Field<bool>(pc, "matchOver"))
+            {
+                FailAndFinish("round-continues", $"the round ended with {alive} wizards alive: {Describe()}");
                 return;
             }
 
-            if (now - _phaseStart > DamageTimeoutSec)
+            if (_awaitGuests)
             {
-                int hp = victim.health != null ? victim.health.CurrentHealthValue : -1;
-                _host.Fail("hp-death-sync",
-                    $"slot {VictimSlot} not dead after {DamageTimeoutSec:F0}s: " +
-                    $"fsm={victim.fsm?.currentStateName ?? "null"} hp={hp}");
-                _host.Finish();
+                if (GuestsConfirmed()) NextStep(now);
+                else if (now - _stepStart > GuestsTimeoutSec)
+                    FailAndFinish("guests-confirm", $"step {_step} (no. {_stepsDone}) not confirmed by every guest within " +
+                        $"{GuestsTimeoutSec:F0}s: confirmed=[{Join(_confirmed)}]");
+                return;
+            }
+
+            switch (_step)
+            {
+                case Step.Bell: TickBell(pc, now); break;
+                case Step.Death: TickDeath(now); break;
+                case Step.Win: TickWin(pc, alive, now); break;
             }
         }
 
-        // One completed kill = one finished round. Asserts win-count advancement
-        // on the host (the authority that ran MatchOver), resets per-round state,
-        // and returns true while more rounds remain.
-        private bool AdvanceRound()
+        private void StepPassed(float now)
         {
-            _completedRounds++;
-            CoverageProbe.Hit("F3.round.complete");
+            _stepsDone++;
             if (_host.IsHostRole)
             {
-                var pc = Object.FindObjectOfType<PvpController>();
-                var counts = pc != null
-                    ? AccessTools.Field(typeof(PvpController), "playerWinCounts")
-                        ?.GetValue(pc) as int[] : null;
-                int total = counts != null ? counts.Sum() : -1;
-                _host.Pass("round-complete", $"round {_completedRounds}: winCounts=[{(counts != null ? string.Join(",", counts.Select(v => v.ToString()).ToArray()) : "null")}] total={total}");
-                if (total < _completedRounds)
-                {
-                    _host.Fail("round-complete", $"win count did not advance (total={total}, rounds={_completedRounds})");
-                    return false;
-                }
+                _awaitGuests = true;
+                _stepStart = now;
+                return;
             }
-            if (_completedRounds >= _rounds) return false;
-            _damageDealt = false;
-            _finishAt = -1f;
+            _tapsToSend++;
+            NextStep(now);
+        }
+
+        private bool GuestsConfirmed()
+        {
+            for (int s = 1; s <= _clients; s++) if (_confirmed[s] < _stepsDone) return false;
             return true;
         }
 
-        private string DescribeSurvivors(Player[] scripts)
-        {            var sb = new StringBuilder($"{TotalPlayers - 1} survivors alive:");
-            for (int i = 0; i < TotalPlayers; i++)
+        private void NextStep(float now)
+        {
+            switch (_step)
             {
-                if (i == VictimSlot) continue;
-                var p = scripts[i];
-                string state = p != null && p.fsm != null ? p.fsm.currentStateName : "null";
-                if (state == DeadStateName) return null;
-                int hpp = p != null && p.health != null ? p.health.CurrentHealthValue : -1;
-                sb.Append($" s{i}=({state},{hpp}hp)");
+                case Step.Bell:
+                    _kills = 0;
+                    EnterStep(Step.Death, now);
+                    return;
+                case Step.Death: // two or more are left
+                    _kills++;
+                    EnterStep(Step.Death, now);
+                    return;
+                default:
+                    _round++;
+                    if (_round < _rounds) EnterStep(Step.Bell, now);
+                    else EnterPhase(Phase.Leave, now);
+                    return;
+            }
+        }
+
+        // The bell drops the invulnerability and turns PvP on. In later rounds everybody was
+        // destroyed and spawned again before it.
+        private void TickBell(PvpController pc, float now)
+        {
+            string? wrong = NotLive(pc);
+            if (wrong != null)
+            {
+                if (now - _stepStart > BellTimeoutSec)
+                    FailAndFinish("round-live", $"not running within {BellTimeoutSec:F0}s: {wrong}; {Describe()}");
+                return;
+            }
+            var wins = Field<int[]>(pc, "playerWinCounts");
+            int counted = Field<int>(pc, "roundCounter");
+            wrong = counted != _round + 1 ? $"the game calls it round {counted}"
+                : !WinsAsExpected(wins) ? $"wins are [{Join(wins)}], expected [{Join(_expectedWins)}]"
+                : WrongStart(pc);
+            if (wrong != null)
+            {
+                FailAndFinish("round-live", $"{wrong}; {Describe()}");
+                return;
+            }
+            if (_round == 0)
+                for (int s = 0; s < TotalPlayers; s++) _emptyRow[s] = TokensInRow(pc, s);
+            _host.Pass("round-live", $"round {_round + 1}: bell rang, everybody at the start:{Describe()}");
+            StepPassed(now);
+        }
+
+        private string? NotLive(PvpController pc)
+        {
+            if (!WizardsPresent(TotalPlayers)) return "a wizard is missing";
+            if (Field<bool>(pc, "matchOver") || !Field<bool>(pc, "playersReady")) return "the countdown has not started";
+            if (!GameController.pvpOn) return "the bell has not rung";
+            for (int s = 0; s < TotalPlayers; s++)
+            {
+                var p = GameController.playerScripts[s];
+                if (p.fsm == null || p.health == null || p.health.CurrentHealthValue <= 0 || IsDead(p)) return $"slot {s} is not alive";
+                if (p.health.invulnerable) return $"slot {s} is still invulnerable";
+            }
+            return null;
+        }
+
+        private string? WrongStart(PvpController pc)
+        {
+            for (int s = 0; s < TotalPlayers; s++)
+            {
+                var p = GameController.playerScripts[s];
+                float off = Vector2.Distance(p.transform.position, VersusPlaces.Of(pc, s));
+                if (off > StartPosTolerance) return $"slot {s} is {off:F1} away from its start position";
+                // Guests mirror the host's health; only the host knows every wizard's maximum.
+                int full = (int)p.health.healthStat.ModifiedValue;
+                if (_host.IsHostRole && p.health.CurrentHealthValue < full)
+                    return $"slot {s} starts with {p.health.CurrentHealthValue}/{full} health";
+            }
+            float[] nearest = Enumerable.Range(0, TotalPlayers).Select(NearestTo).ToArray();
+            string distances = string.Join(", ", nearest.Select(d => d.ToString("F1")).ToArray());
+            if (nearest.Min() < NearestOpponent || nearest.Max() - nearest.Min() > EvenTolerance)
+                return $"the start is not even: nearest opponents at {distances}";
+            _host.Note("start-distances", distances);
+            return null;
+        }
+
+        private float NearestTo(int slot) => Enumerable.Range(0, TotalPlayers).Where(s => s != slot)
+            .Min(s => Vector2.Distance(GameController.playerScripts[s].transform.position, GameController.playerScripts[slot].transform.position));
+
+        private void TickDeath(float now)
+        {
+            int slot = VictimOf(_round, _kills);
+            var scripts = GameController.playerScripts;
+            var victim = scripts != null && slot < scripts.Length ? scripts[slot] : null;
+            if (_host.IsHostRole && !_hitDealt && scripts != null && victim != null)
+            {
+                _hitDealt = true;
+                int winner = WinnerOf(_round);
+                var atk = new AttackInfo();
+                atk.skillID = DamageSkillId;
+                atk.damage = LethalDamage;
+                atk.showDamageEffect = false; // the blow exists on the host only
+                atk.entity = scripts[winner];
+                CoverageProbe.Hit("F3.hpdeath.damage-dealt");
+                _host.Note("damage-dealt", $"round {_round + 1}: slot {winner} hits slot {slot} for {LethalDamage} via Health.TakeDamage");
+                victim.health.TakeDamage(atk, scripts[winner]);
+            }
+
+            bool dead = victim != null && IsDead(victim) && victim.health != null && victim.health.CurrentHealthValue <= 0;
+            if (!dead)
+            {
+                // A guest also waits here until the others have confirmed the step before.
+                float limit = DeathTimeoutSec + (_host.IsHostRole ? 0f : GuestsTimeoutSec);
+                if (now - _stepStart > limit)
+                    FailAndFinish("hp-death-sync", $"slot {slot} not dead after {limit:F0}s: {Describe()}");
+                return;
+            }
+            bool last = _kills == TotalPlayers - 2;
+            if (_deadSince < 0f)
+            {
+                _deadSince = now;
+                CoverageProbe.Hit("F3.hpdeath.check");
+                _host.Pass("hp-death-sync", $"round {_round + 1}: slot {slot} dead here: fsm=Dead hp={victim!.health!.CurrentHealthValue}");
+                for (int s = 0; s < TotalPlayers; s++)
+                {
+                    bool shouldLive = true;
+                    for (int k = 0; k <= _kills; k++) if (VictimOf(_round, k) == s) shouldLive = false;
+                    if (shouldLive == IsAlive(s)) continue;
+                    FailAndFinish("survivor-alive", $"slot {s} should be {(shouldLive ? "alive" : "dead")}: {Describe()}");
+                    return;
+                }
+                _host.Pass("survivor-alive", $"{TotalPlayers - 1 - _kills} left:{Describe()}");
+                if (last)
+                {
+                    _sawMatchOver = false;
+                    EnterStep(Step.Win, now);
+                    return;
+                }
+            }
+            if (now - _deadSince < StillRunningSec) return; // TickMatch fails if the round ends
+            _host.Pass("round-continues", $"round {_round + 1}: still running with {TotalPlayers - 1 - _kills} wizards alive");
+            StepPassed(now);
+        }
+
+        private void TickWin(PvpController pc, int alive, float now)
+        {
+            int winner = WinnerOf(_round);
+            if (!_sawMatchOver)
+            {
+                if (Field<bool>(pc, "matchOver"))
+                {
+                    if (alive != 1 || !IsAlive(winner))
+                    {
+                        FailAndFinish("round-complete", $"slot {winner} should be the only one left: {Describe()}");
+                        return;
+                    }
+                    _sawMatchOver = true;
+                    _expectedWins[winner]++;
+                }
+                else if (now - _stepStart > WinTimeoutSec)
+                    FailAndFinish("round-complete", $"one wizard left, but the round did not end within {WinTimeoutSec:F0}s: {Describe()}");
+                return;
+            }
+
+            var wins = Field<int[]>(pc, "playerWinCounts");
+            bool right = WinsAsExpected(wins);
+            var tokens = new int[TotalPlayers];
+            for (int s = 0; s < TotalPlayers; s++)
+            {
+                tokens[s] = TokensInRow(pc, s) - _emptyRow[s];
+                if (tokens[s] != _expectedWins[s]) right = false;
+            }
+            string seen = $"wins=[{Join(wins)}] tokens=[{Join(tokens)}]";
+            if (right)
+            {
+                CoverageProbe.Hit("F3.round.complete");
+                _host.Pass("round-complete", $"round {_round + 1}: won by slot {winner}, {seen}");
+                EmitCaptureMarker($"round-{_round + 1}-won");
+                StepPassed(now);
+            }
+            else if (now - _stepStart > WinTimeoutSec)
+                FailAndFinish("round-complete", $"slot {winner} won, {seen}, expected [{Join(_expectedWins)}] for both");
+        }
+
+        // The host ends the session once every guest has confirmed the last round; the guests stay
+        // until then.
+        private void TickLeave(float now)
+        {
+            DebugMarkers.StatusText = "phase=leave";
+            if (_host.IsHostRole)
+            {
+                _host.Pass("match-proven", $"{_rounds} round(s) confirmed by all {TotalPlayers} instances");
+                _host.Finish();
+            }
+            else if (!NetManager.IsConnected)
+            {
+                _host.Pass("match-proven", $"{_rounds} round(s) seen here, stayed until the host quit");
+                _host.Finish();
+            }
+            else if (now - _phaseStart > LeaveTimeoutSec)
+            {
+                _host.Fail("match-proven", $"the host did not end the session within {LeaveTimeoutSec:F0}s");
+                _host.Finish();
+            }
+        }
+
+        private static T Field<T>(PvpController pc, string name) =>
+            (T)AccessTools.Field(typeof(PvpController), name).GetValue(pc);
+
+        private static bool IsDead(Player p) => p.fsm != null && p.fsm.currentStateName == DeadStateName;
+
+        private static bool IsAlive(int slot)
+        {
+            var scripts = GameController.playerScripts;
+            return scripts != null && slot < scripts.Length && scripts[slot] != null && !IsDead(scripts[slot]);
+        }
+
+        private int AliveCount()
+        {
+            int alive = 0;
+            for (int s = 0; s < TotalPlayers; s++) if (IsAlive(s)) alive++;
+            return alive;
+        }
+
+        private bool WinsAsExpected(int[] wins)
+        {
+            for (int s = 0; s < TotalPlayers; s++)
+                if (s >= wins.Length || wins[s] != _expectedWins[s]) return false;
+            return true;
+        }
+
+        // What the player sees: the tokens hanging in this slot's row.
+        private static int TokensInRow(PvpController pc, int slot)
+        {
+            var row = slot < 2 ? Field<Transform[]>(pc, "winCountTransform")[slot]
+                               : PvpWinTokenWidenPatch.ExtraContainers[slot];
+            return row != null ? row.childCount : 0;
+        }
+
+        private static string Join(int[] values) =>
+            string.Join(",", values.Select(v => v.ToString()).ToArray());
+
+        private string Describe()
+        {
+            var sb = new StringBuilder();
+            var scripts = GameController.playerScripts;
+            for (int s = 0; s < TotalPlayers; s++)
+            {
+                var p = scripts != null && s < scripts.Length ? scripts[s] : null;
+                if (p == null) { sb.Append($" s{s}=missing"); continue; }
+                sb.Append($" s{s}=({p.fsm?.currentStateName},{(p.health != null ? p.health.CurrentHealthValue : -1)}hp," +
+                          $"{p.transform.position.x:F1}/{p.transform.position.y:F1})");
             }
             return sb.ToString();
         }
@@ -774,10 +950,3 @@ namespace WolMultiplayer.AutoTest
     }
 }
 #endif
-
-
-
-
-
-
-

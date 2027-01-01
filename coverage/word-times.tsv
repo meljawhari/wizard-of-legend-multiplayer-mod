@@ -1,0 +1,117 @@
+# Which methods ask how late a word came, or for the round trip, before they take one of two ways, and why do the screens agree all the same? Read by tools/PatchCheck (WhenItCame.cs), which finds them.
+# The lateness of a word has pictures of both games in it: what it tells is right at 60 pictures a second and wrong at 120 (O811, O810). So never tell by it whether two things on two screens are
+# one: the word itself has to say it, by a number, a count, or its own age.
+# kind<TAB>method<TAB>how<TAB>why
+#   kind: "came", how long ago a word came; "since", as a word comes: how long ago something was; "trip", the round trip
+#   how:  "old", it only forgets; "wait", something waits for the word, or the word for its thing; "far", how far or how much, or a look; "one", there can be only one in that time; "same", whether
+#         two are one: the reason says what else tells it
+# Read by hand on 31 Dec (combined-1047). "OPEN: " = a fault that is booked, with its package. "comes with NAME: " before it: that package takes the place away, and the line may stand until then without one.
+came	AimMeeting.Comes	one	a drill or leap of this wizard began within 1 s before or after the word; a leap has its number in the word, and a drill has none, but a wizard casts no second one in that time
+since	AimMeeting.Told	one	as AimMeeting.Comes; a leap that has flown for 0.15 s stays as it is, whatever the word says, and its place is put right as it lands
+came	ArcanaMeets.FollowThing	same	the thing's number in the word tells which one is meant. Only a free one with another number may be taken, once the right one had 0.25 s to come: two casts counted differently, which is seldom
+came	ArcanaMeets.HearOwners	wait	the word is about a named ride at a named target; after the time it is refused, and the host's ride goes on (patience.tsv, OwnTouchWire.WaitSec)
+came	ArcanaMeets.IsHere	wait	Debug only: a test holds the word back for a time of its own
+came	ArcanaMeets.IsHeldBack	wait	Debug only: as IsHere
+trip	ArcanaMeets.LeapsLate	far	the word names cast and target. Whether the leap is still shown with a slow line; where the wizard stands is the host's either way
+trip	ArcanaMeets.Resume	far	as ArcanaMeets.LeapsLate, for the strikes of Tele Strike
+trip	ArcanaMeets.SlidesOn	far	how much of the slide is left for the own wizard; its place is the host's afterwards
+since	ArcanaMeets.TakeBack	far	which touch is meant is asked of the book of meetings by cast and target; the time says only how far the shot has to be put on
+came	ArcanaMeets.Tick	wait	each word names cast and target, and is tried until its thing is here; then it is told as missed
+came	ArcanaRest.Take	far	the time says how much of the rest is left; the word names wizard and arcana
+came	AttackTouchSync.Show	far	the word names the enemy and its attack; the time says how far its shot can have flown since, so that one which has passed the place still counts
+came	BallAtWall.Hear	old	each ball has its number; a word is kept for some seconds and only then thrown away
+came	BossFightJoin.UpdatePostfix	wait	only for somebody who joins: how long the intro may still run before it is cut
+came	CastLedger`1.Drop	old	what is gone or nobody asks for any more is forgotten
+came	CastLedger`1.Note	same	the number of the press tells whose cast a thing is; the time only lets an old entry go for a thing that is used again
+trip	ChargedSwings.VerdictOf	wait	its row in patience.tsv says how long and why; the word names what it is about
+trip	ConnectionHud.Measure	far	the round trip itself is shown
+came	ContactTraps.ShowNews	wait	the word names the trap; it is tried until the trap stands here
+since	DyingBlows.TryTake	same	the thing has its number; the blow that broke it and the word about that lie in one picture of the same game
+came	EarlyNews`1.Show	wait	the news names its thing; tried until that is here, then lost
+came	EarlyNews`1.Take	wait	as EarlyNews`1.Show
+came	EarlyRests.Take	old	a rest that has ended by itself needs no word any more
+since	EnemyPictures.Hear	same	state, number and name of the picture are in the word; one that has been up for long stays, which is only a look
+came	EnemyRecovers.ShortIceBreaks	wait	when the short ice of this enemy ends, by the host's length
+came	EnemyStateSync.ClientTick	wait	Debug only: a test lets the words come late on purpose
+since	EnemyStateSync.FellJustNow	same	the enemy has its id; the time only says whether the number over it still makes sense
+came	EnemyStateSync.GlideTheDead	far	how far the fallen one has slid since the word
+trip	FalconTurns.MayTurn	wait	the word has the number of the falcon and of its turn; patience.tsv
+since	FanShots.Settle	far	which bolts go is a count in the word; the time is for the recording
+since	FarBursts.Hear	same	the shot has its number; the time only empties the list
+since	Flight.Covers	wait	nobody is asked whether two flights are one: the place of the host is left alone so long after the flight here, and is right afterwards
+since	FlinchRow.Bears	old	only for an achievement: whether the row here was broken off in between; no stun lasts that long without a blow
+came	FloorLootSync.Create	far	only whether the drop hops as it appears or lies there: what is there and where is in the word
+came	FriendShots.Tick	wait	patience.tsv, FriendTouch.WaitSec: the shot hangs so long and flies on
+came	GrassSync.CutNews	far	only whether the grass is cut with its sound or without
+since	GroundAims.Take	same	enemy, state and throw stand in the word with their numbers; the time only forgets those that hurt nobody any more
+came	GroundAims.ThrowRests	old	a throw whose fire hurts nobody any more is not made
+came	HeldForId`1.Deliver	wait	the news has the id of its thing; tried until that is here, then lost
+came	HitLooks.IsDone	wait	only a look: so long the own copy may show the hit itself. Shown twice or a little late at the worst; the hit is the host's
+came	HostsPlace.Take	one	the host says for one fall where the wizard comes back; it falls again no sooner than after some 2 s, and each word counts once
+trip	HostsWord.IsAwaited	wait	how long everybody waits who asks it; patience.tsv
+trip	KnightRuns.AsksForSide	wait	its row in patience.tsv says how long and why; the word names what it is about
+trip	KnightRuns.Before	wait	its row in patience.tsv says how long and why; the word names what it is about
+since	KnockWallSync.Hear	same	the word has the number of the enemy and of the throw, and the age of the host's wall itself: ages are compared, not when the word came
+came	LeapPlaces.Glides	same	the word names the cast; the time only ends the wait for a cast that never comes
+came	LostTimeSync.PayOwed	wait	the word names arcana and clock; what is owed is taken off as soon as that clock runs
+trip	MinionStrikes.MayGo	wait	its row in patience.tsv says how long and why; the word names what it is about
+trip	MissilesPast.MayEnd	wait	its row in patience.tsv says how long and why; the word names what it is about
+came	MusicFollower.Due	wait	the track is changed to the host's if this screen has not come to it by itself; nothing but music hangs on it
+came	OwnActionPrediction.IsPushed	wait	how long the own wizard is left to a push that it feels already; its place is the host's afterwards
+trip	OwnActionPrediction.Lead	far	how fast the own wizard is led to the host's place
+came	PingEmoteHud.AddMarks	old	how long a mark is seen
+came	PingEmoteHud.OnGUI	old	how long a mark or a face is seen, and how it fades
+trip	PlayerStateSync.EndFallWithHost	wait	the host's wizard has to stand for a round trip and more while the own one falls; the fall that begins there later begins the count anew
+trip	PlayerStateSync.TakeCharges	far	how much of a charge has come back; which casts the host has met is told by the number of the input
+came	PortalNews.GivesUp	wait	how long the portal is looked for before it is told as not found
+came	PortalNews.Next	old	the word is about one floor, and is thrown away with it
+came	PropSync.CarrySlides	old	the word names the barrel; where it slid seconds ago is of no use
+came	PropSync.EndShots	wait	the word names the shot; it is ended as soon as it is there, or it is over by itself
+came	PropSync.Handled	far	only whether it breaks with its look or quietly: that it breaks is in the word
+came	PropSync.HasExploded	old	a barrel slides no longer than that
+came	PropSync.TakeReports	wait	the host breaks what a guest says it broke, if its own has not by then; the word names the thing by its place, and barrels are left out
+came	PropSync.TellSlides	far	the host's own barrel: how often it says where that is
+came	PullWord.End	one	the word counts for the first pull of this wizard that ends here in that time, and once; it says only with which speed the wizard goes on, and its place is the host's
+came	Pump.Fault	old	how often one fault is written into the log
+since	PurseWord.Takes	wait	a repeated amount counts only once the own purse has been left alone for a time; the next repeat puts right what was taken too soon
+came	RateLimit.TryTake	old	how many marks somebody may send in a time
+since	ReachBook`1.Hear	same	as ReachBook`1.TryTold
+came	ReachBook`1.TryTold	same	the question has its number and its count in the word; the time only forgets it before the number means another
+trip	ReboundSync.Tick	wait	the touch has its number; patience.tsv, ReboundSync.AnswerSec
+came	RecentWords`1.IsFresh	old	the number in the word says which thing is meant; the time only forgets it, after 6 s of game time. In 900 recordings none of those things lived for more than 1.5 s in play (5.1 s where a test holds one), and no enemy used a number again in less than 14.8 s (WORDSAGE)
+came	RefusedCasts.KeepFree	old	the press has its number; how long its arcana is kept free of a cooldown that the host never began
+since	RefusedLooks.Wipe	old	the press has its number; a look that is over by itself is not taken away
+since	RefusedSounds.TakeBack	old	the press has its number; a sound that has ended by itself is not stopped
+came	RefusedThings.NoteAfterTheWord	old	Debug only: only written down for a test
+came	RefusedThings.NoteBlast	old	Debug only: only written down for a test
+came	RefusedThings.TakeLate	old	the press has its number; how long what comes later of it is looked for
+came	RogueWays.Hear	old	caster, thing and strike stand in the word; the time forgets them
+came	RogueWays.TryTake	same	caster, thing and strike stand in the word; an old one is of an earlier rogue with the same number
+trip	RoomForStroke.MayAsk	wait	the ball has its number; patience.tsv
+came	RoundFollower.BellDue	wait	the result is the host's and stays; the time says only when it is shown to one whose round has not begun
+came	RoundFollower.EndDue	wait	as RoundFollower.BellDue: the last blow is shown first, but not for long
+came	SharedSearch`1.Frame	old	Debug only: the test build counts how often things are searched for
+trip	ShotPlaceSync.DragonMayDrop	wait	its row in patience.tsv says how long and why; the word names what it is about
+since	ShotTargetSync.GoOut	far	which missiles go is in the word; the time is for the recording
+came	SignatureBonusSync.Compare	wait	the host's count is taken over once nothing of the own wizard is on the way any more. Too soon, it is one behind until the next word
+came	StandingStill.Tick	old	how often the host says once more who stands still
+came	StruckSync.ShowNews	far	only whether it is shown with its look or quietly
+trip	HostsWord.IsPast	wait	how long everybody waits who asks it, and longer while the host says nothing at all; patience.tsv
+trip	OwnTakes.Tick	far	by how much the flight of a shot that waits is lengthened; the word names the shot
+came	TargetCaughtSync.Tick	wait	patience.tsv, TargetCaughtSync.Hold: the shot stands so long at whom it touched
+came	ThingHits.IsDone	wait	as HitLooks.IsDone, for a thing that is hit
+came	ThingHits.Show	old	the look of a blow that is long past is not shown at one that stands here only now
+came	TimeOffs.Tick	wait	the word names the cast that began the cooldown, and only the cooldown of that cast is shortened; a copy that runs behind has WaitSec to begin it, then the word is dropped
+came	ToldPress.Take	one	one that casts the arcana again and presses once more needs longer than that; a word whose arcana had gone off already must not set off the next one
+came	TrainingDummies.IsPutHome	same	the word names the dummy, and the jump in the stream is looked at too; the time ends it
+came	TutorialSync.AtLastTalk	wait	Debug only: a test holds the talk open for a time
+came	TutorialSync.Tick	wait	the host goes on if the cutscene never ends
+since	UnfiredShots`1.OfPress	same	the press and the cast have their numbers; the time only passes over those of an input whose number has come round
+since	UnfiredShots`1.Take	same	as UnfiredShots`1.OfPress
+came	WallsAtTheEnd.TryTake	wait	the word names the shot; its wall is shown once that is over here
+came	WindShield.Raised	one	a wind knight raises its next shield after 7 s at the earliest, and the word counts for 1 s
+came	CameDown.Lands	same	the word names the flight, a pit's or the pull with that number; two landings out of pits are 1.3 s apart at the least, the word counts for 1 s
+since	CameDown.Told	same	as CameDown.Lands: a word for another landing opens nothing, and is kept for its own
+came	WaveGaps.HasBroken	old	the host only: it forgets what broke over 1 s ago (FreshSec), and no thing is told from another by it
+came	WaveGaps.IsInDoubt	old	the host only: whether it says of a piece if there was room, once more than needed or not at all. Which wave and which piece is meant says the number in the word (WavesMeet.Number and the piece). A guest that hears nothing within 1 s of the break goes by its own look, as without the word
+came	OwedBursts.Look	old	it only forgets a burst whose arc did not come: the host's arc has burst already, and what is asked is how near this screen's own arc is, not how late the word was

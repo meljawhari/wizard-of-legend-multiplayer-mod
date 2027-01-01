@@ -1,0 +1,77 @@
+# The game's code that picks whoever is near, or everybody in reach, each with its answer: every screen does it by its own picture, where an enemy
+# stands a little elsewhere. A method without an answer may shoot at another enemy on every screen: tools/Catalog (OwnChoices.cs) fails until it has one.
+# method, or type for all its methods <TAB> answer <TAB> where or why
+#   handled   the mod sees to it; the third field begins with its file
+#             Ask both questions: at whom, and whether at anybody. "The same way as the host" is half an answer if one screen finds nobody in reach (Electric Aura, O126).
+#             So the row ends with "; nobody: Class.Method", the mod's method by which a guest hears that the host's found nobody, or "; nobody: no word, why" (PatchCheck Nobody.cs).
+#   harmless  the choice is the same everywhere, or only the own player's
+#   unused    no player comes across it
+# Never write an answer that nobody checked: leave the method out, and the tool names it.
+#
+# Enemies and bosses: the host names the target
+Enemy::UpdateTargetInfo	handled	EnemySyncPatch.cs: the host names the target of every enemy; nobody: EnemyTarget.FromHost
+Boss::UpdateTargetInfo	handled	EnemySyncPatch.cs: the host names the target; nobody: EnemyStateSync.HostAim
+FinalBoss::UpdateTargetInfo	handled	EnemySyncPatch.cs: the host names the target; nobody: EnemyStateSync.HostAim
+BasicMinion::UpdateTargetInfo	handled	EnemySyncPatch.cs: a minion's target is the host's, also on a guest; nobody: WizardHelpers.TargetId
+Dove+DoveIdleState::Update	handled	Network/EnemyStateSync.cs: which state, where to and at whom is the host's; nobody: no word, it flies off as the host's does: that is a state, and a dove hurts nobody
+EnemyTurret+TurretIdleState::Update	handled	ShotPlaceSync.cs: it shoots where the host's shoots; nobody: EnemyPuppets.SkillReadyPrefix
+PoisonPlant+PoisonPlantIdleState::UpdateAndFaceTarget	handled	SlashAims.cs: it strikes the way the host's does; nobody: EnemyPuppets.SkillReadyPrefix
+Wave::GetHomingVector	handled	EarthWaves.cs: the host says whom a wave hunts and from which step on; WaveWays.cs: and where its pieces come up; nobody: EarthWaves.HasChosen
+Contestant+ContestantChaseState::Update	unused	nothing of the game creates a Contestant (not-synced.tsv)
+Contestant+ContestantGoBackState::Update	unused	nothing of the game creates a Contestant (not-synced.tsv)
+Contestant+AttackState::OnEnter	unused	nothing of the game creates a Contestant (not-synced.tsv)
+Contestant+AttackState::Update	unused	nothing of the game creates a Contestant (not-synced.tsv)
+Spider+ChaseState::Update	unused	nothing of the game creates a Spider (not-synced.tsv)
+#
+# Helpers of a wizard
+ChaosMinion::GetTargetsInRange	handled	MinionLasers.cs: it fires at whom the host's does; nobody: MinionLasers.MayFire
+ChargeFamiliar+FollowState::Update	handled	WizardHelpers.cs: a familiar goes for whom the host's goes for; when it charges is in FamiliarCharge.cs; nobody: WizardHelpers.TargetId
+Turret::TrackClosestTarget	handled	WizardHelpers.cs: a turret follows the host's; nobody: WizardHelpers.TrackPrefix
+ChaosWard::FixedUpdate	handled	WardShots.cs: it throws where the host's does; nobody: WardShots.Hold
+Seeker+SeekerIdleState::Update	handled	SeekerSync.cs: it goes off at whom it hunts where the host's does; nobody: SeekerSync.TouchPrefix
+ThunderSeeker::HandleCollision	handled	SeekerSync.cs: the host says whom its lightning leaps to; nobody: SeekerSync.TouchPrefix
+Snowman::Update	unused	only Player.SummonSnowman makes one, and no code of the game creates that arcana
+VineMinion+VineIdleState::Update	unused	no code of the game creates one
+#
+# Arcana
+AquaDragon::UpdateTargetInfo	handled	HunterSync.cs: a dragon goes for whom the host's goes for; nobody: HunterSync.FindsNone
+MagmaBomb::Update	handled	HunterSync.cs: the bomb flies to whom the host's flies to; nobody: HunterSync.FindsNone
+HomingMissile::Update	handled	ShotTargetSync.cs: a missile goes for whom the host's goes for; nobody: ShotTargetSync.MissileChose
+PhantomKnight::AquireTarget	handled	ShotTargetSync.cs: a knight goes for whom the host's goes for; nobody: KnightRuns.HostsIsOver
+PhantomArcher::FindTarget	handled	PhantomTargetSync.cs: the host names each pick; nobody: PhantomTargetSync.Picked
+PhantomLancer::FindTarget	handled	PhantomTargetSync.cs: the host names each pick; nobody: PhantomTargetSync.Picked
+PhantomOrb::FindTarget	handled	PhantomTargetSync.cs: the host names each pick; nobody: PhantomTargetSync.Picked
+ShockDragon::Update	handled	ShotPlaceSync.cs: it comes down where the host's does; nobody: ShotPlaceSync.DragonDrops
+Player+UseElectricAura::OnSkillUse	handled	ShotPlaceSync.cs: a guest never looks; the lightning strikes at the host's word, the host's way; nobody: ShotPlaceSync.AuraLooks
+Player+UseGraspingEarth::GetTargets	handled	InReach.cs: a rock runs to each one to whom the host's run; GripSync.cs: and closes around whom the host's holds; nobody: InReach.Looked
+Player+TeleStrikeState::GetTargetPosition	handled	InReach.cs: each strike goes to whom the host's went; AttackDice.cs: until the word is here, to the one of those in reach with the highest rank (OneTarget); nobody: InReach.Looked
+Player+SummonIceWaveState::ExecuteSkill	handled	InReach.cs: the signature's waves hunt whom the host's hunt, or come up in a ring; AttackDice.cs: until the word is here, those in reach by rank (OneTarget); nobody: InReach.Looked
+Player+VinePullDash::OnEnter	handled	InReach.cs: the vines take whom the host's took; AttackDice.cs: until the word is here, those in reach by rank (OneTarget); nobody: InReach.Looked
+AirSentry::Update	handled	AttackDice.cs: its arrows take those in reach by rank, in the same order (OneTarget); SentryShots.cs: a guest's shoots only at whom the host says; nobody: SentryShots.InReach
+Arrow::ResetProjectile	handled	ReboundSync.cs: an arrow of the signature flies on where the host's does; nobody: ReboundSync.TellGone
+Projectile::HandleCollision	handled	ReboundSync.cs: a shot goes on to the next one where the host's does; nobody: ReboundSync.Touched
+ShockDart::HandleCollision	handled	ReboundSync.cs: a shot goes on to the next one where the host's does; nobody: ReboundSync.Touched
+ThunderOrbProjectile::HandleCollision	handled	ReboundSync.cs: a shot goes on to the next one where the host's does; nobody: ReboundSync.Touched
+VoltSplinterProjectile::HandleCollision	handled	ReboundSync.cs: a shot goes on to the next one where the host's does; nobody: ReboundSync.Touched
+WaterBounceProjectile::HandleCollision	handled	ReboundSync.cs: a shot goes on to the next one where the host's does; nobody: ReboundSync.Touched
+VinePullProjectile::FindTargets	unused	only Player.UseVinePullProjectile makes one, and no code of the game creates that arcana
+#
+# Relics
+FrostField::Update	handled	RelicStrikes.cs: the host decides when a field strikes, and tells where; nobody: RelicStrikes.FieldPrefix
+LightningStorm::Update	handled	RelicStrikes.cs: the host decides when a storm strikes, and tells where; nobody: RelicStrikes.FieldPrefix
+PoisonField::Update	handled	RelicStrikes.cs: the host decides when a field strikes, and tells where; nobody: RelicStrikes.FieldPrefix
+WindField::Update	handled	RelicStrikes.cs: the host decides when a field strikes, and tells where; nobody: RelicStrikes.FieldPrefix
+#
+# Loot, shops and people
+HealthPowerup::FixedUpdate	handled	FloorLootSync.cs: the host decides who gets an orb; nobody: FloorLootSync.OrbPrefix
+PickupItem::FixedUpdate	handled	FloorLootSync.cs: the host decides who gets what lies there; nobody: no word, only which way it flies towards somebody: a guest's is taken by nobody without the host
+ItemSpawner::GetRandomSpawnLocation	handled	FloorLootSync.cs: only the host drops loot, and says where; nobody: FloorLootSync.SpawnItemPrefix
+StoreItem::Update	harmless	a shelf is dark while an enemy is near it; the purchase is decided once, by the host or the buyer
+StoreItem::OnTriggerStay2D	harmless	whether the own wizard is offered it; the purchase is decided once, by the host or the buyer
+Npc::OnTriggerEnter2D	harmless	whether the own wizard may talk while enemies are near
+Npc::OnTriggerStay2D	harmless	whether the own wizard may talk while enemies are near
+ChallengeMerchant::OnTriggerStay2D	harmless	whether the own wizard may talk while enemies are near
+#
+# Walls and pits, which stand at the same place on every screen
+Globals::CheckCircle	harmless	asks for walls and pits only, not for anybody who moves; who asks it for a place that is not the same on every screen is another matter: PROGRESS, package ONEMORETOUCH
+Fall::CheckOnPit	harmless	asks for pits only; where a wizard falls and comes back is in PitReturn.cs

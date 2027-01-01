@@ -1,0 +1,79 @@
+# Lists of the mod that know things by a number and keep no time beside it: can an old entry be taken for a new thing with the same number? (tools/PatchCheck/Ageless.cs)
+# What enemies make has numbers from one byte that counts the enemy's states: after 256 of them they are the same again. For such a number take RecentWords.
+# Class.field	what the number is: seed (AttackDice.SeedOf, comes round), press, id, unity, slot, place or value	why an old entry does no harm; of a seed: "taken out ..." or "does no harm ..."
+ArcanaMeets._bolas	press	the number goes by the wizard's press, which counts to 65536; and only the last 64 are kept
+ArrowEnds.EndedInFlight	value	noted for attack-meets, nothing else reads it; emptied on each floor
+AttackDice._shots	seed	taken out as soon as the shot is destroyed and the store is swept (GoneThings, 40 to 120 s), and a new shot takes the place of an old one with its number; a used one is asked itself (SeedOf). Left: a word that comes before the new copy finds the old one over
+AttackDice.Turned	value	how nets stood, for the tests
+BroomSync._brooms	place	the seed is that of the place where the broom stands; emptied with each scene
+MimicShake._come	id	filled and emptied within one call, from the words that wait at most 3 s
+CastMakers._refusedUnderWay	press	only counted, nobody asks for one of them
+FalconTurns.Turned	value	which turn of a falcon it was, for the tests: crate-shot empties it before each cast, and the end of a session does
+FarBursts._bursts	seed	taken out as FarEnds forgets the shot, 2 s after its end (Forget)
+FarBursts._old	seed	taken out in the same call: the list of what goes now
+HostsWord._off	unity	Unity's number of a shot; another shot never gets it, and those whose blow is gone are swept out
+HostsWord._stood	unity	Unity's number of a thing that is there; another thing never gets it
+Cast.Looks	value	a list by row: how often it has looked. It goes with its cast
+Cast.Keys	value	whom the last look took; made anew by the next look
+KnightRuns.Fled	place	for the tests: the number of a knight in its cast and how many strikes it has left; emptied with each cast of the step
+KnockWallSync.Places	place	for the tests: the number of a wall in its ring
+KnockWallSync.Broken	place	for the tests: the number of a wall in its ring
+LostTimeSync._beforeLoad	id	the game's clocks that ran as a load began; made anew at each load, and the game counts its clocks upwards
+MapPieces._shown	slot	who is on the loading screen; made anew each time that it shows
+MinionLasers._fired	value	directions of the shots of one step, sent and emptied at once
+OffscreenIndicators.TagOf	slot	written again in each picture
+PoolUses.Numbers	value	noted for attack-meets, nothing else reads it
+PropSync._homes	unity	Unity's number of a prop of this floor
+PropSync._known	unity	Unity's number of a prop of this floor
+PropSync._toReportOf	unity	Unity's number of a prop; emptied as the report goes out
+PropSync._reported	unity	Unity's number of a prop of this floor
+QuietEnds._taken	unity	Unity's number of a thing that goes at the end of this frame; taken out as it goes
+RogueTurns._seen	unity	Unity's number of a rogue, twice, and one more for its second turn
+Settings._items	id	the setting's own number, never used for another
+Settings._hostValues	id	the setting's own number, never used for another
+ShotsMeet._notYet	seed	taken out at the beginning of each look through the waiting words (Tick)
+SurvivalRoomRecordPatch._seen	unity	Unity's number of a room of this floor
+SurvivalRoomSync._keys	unity	Unity's number of a room of this floor
+SurvivalRoomSync._hostRelayed	place	the room's place on the floor and its wave
+SurvivalRoomSync._clientCleared	place	the room's place on the floor and its wave
+SurvivalRoomSync._clientStarted	place	the room's place on the floor and its wave
+SurvivalRoomSync._clientEarly	place	the room's place on the floor and its wave
+One.Looks	value	how the blows of one frame looked; sent and emptied with it
+WallGaps.Filled	place	the gap's place in its row; those that are gone are taken out before it is asked
+Cast.Clouds	value	the number of a place within one cast, and it goes with the cast
+Cast.Left	value	the numbers of the places within one cast, and it goes with the cast
+WindShurikens.Turns	seed	does no harm: for the tests, null in play
+WindShurikens.Early	seed	does no harm: for the tests, null in play
+WindShurikens.Gusts	seed	does no harm: for the tests, null in play
+ArrowCount._last	value	the count of arrows of a skill within one cast; Begins puts it back
+Blows.Looks	value	how the blows of one message looked
+BrokenProps._byId	unity	Unity's number of a prop of this floor
+EnemyStateSync._deadStatic	id	the enemy's number, given once on a floor
+EnemyStateSync._placed	id	the enemy's number, given once on a floor
+EnemyStateSync._deadPlaced	id	the enemy's number, given once on a floor
+EnemyStateSync._calm	id	the enemy's number, given once on a floor
+EvadeRolls._struck	seed	does no harm: it only counts strikes, and both screens count alike. At most the first blow after 256 states has another number for a guest who joined in between, and the host decides whether it hits
+FlightLog.After	value	whom one flight went on to; it goes with that flight
+FlightLog.AfterItsLast	value	whom the host's touched once this flight was over; it goes with that flight, tests only
+HitNews._held	slot	one entry for each wizard, always the newest
+HitNews._thawed	slot	one entry for each wizard, always the newest
+HitNews._pulled	slot	one entry for each wizard, always the newest
+LastSteps._seen	unity	Unity's number of a shot; what is older than 600 pictures goes, and an old wait never holds a shot
+LeftBehind._heard	id	the enemy's number, given once on a floor
+NetManager._peerSlot	id	the number of a connection, which goes as it ends
+NetManager._rejected	id	the number of a connection, which goes as it ends
+NetManager._lastRecvByConn	id	the number of a connection, which goes as it ends
+NetManager._toReject	id	the number of a connection; a list for one call
+NetManager._tooLate	id	the number of a connection; a list for one call
+NetManager._orderlyLeaves	id	the number of a connection, taken out as it ends
+NumberRows._shown	id	emptied with each picture
+OwnAccount._paid	id	the number of a host's account, drawn at random for each
+PressCasts._never	press	the numbers of casts from the newest on; those that come again are taken out
+RecentWords`1._old	seed	taken out in the same call: the list of what goes now
+ClockOffset._samples	value	differences between two clocks; the oldest goes for each new one
+SteamLobby._members	id	Steam's number of a player
+SteamLobby._sessions	id	Steam's number of a player, with the time it was last seen
+SteamTransport._peers	id	the number of a connection, which goes as it ends
+SteamTransport._refused	id	Steam's number of a player; a newer connection is told apart
+UdpTransport._peersById	id	the number of a connection, which goes as it ends
+CodeSearch._called	id	the numbers of the methods that the code of one method calls, from the game's own file: emptied before each method is read, and no attack has to do with it

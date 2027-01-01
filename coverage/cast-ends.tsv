@@ -1,0 +1,22 @@
+# What of a cast goes with its wizard depends on what ends it: many arcana ask for the next state as they end. Some take back their shot after a stun only, others after a death as well.
+# Every method of a wizard's state that asks (get_nextStateName, or the name of FSM.nextState), and every arcana whose OnExit drops a shot. tools/PatchCheck (InTheHand.cs) finds them, and fails until each has a row.
+# method <TAB> what it asks for: Hurt, Dead, default (the state in which it stands), - (nothing) <TAB> what goes, and when <TAB> what the mod does
+AirDartBasic.OnExit	Hurt	a stun takes the last dart, also one that flies; with a death it flies on	HeldShots.cs (Asks)
+AirSpinBasic.OnExit	Hurt	a stun takes the last spinner; with a death it goes on round the wizard	HeldShots.cs (Asks)
+ThrowIceLance.OnExit	Hurt Dead	a stun or a death takes all lances of the cast, anything else those that wait	HeldShots.cs (Asks)
+WaterDash.OnExit	Hurt Dead	a stun or a death takes the ball; with anything else it is let go and flies	LateStrikes.cs (EndFirst): a dash that was over on the host ends first. LateShots.cs (EndCast): one that was cut on the host and was over here gives its ball back (HeldShots.LeftAtTheEnd)
+FireDashState.OnExit	Hurt Dead	a stun or a death stops the wall of fire where it is, and an upgraded one ends without its burst	WavesMeet.cs (DashEnds): the host says that the wall stopped. LateShots.cs (EndCast): the burst of one that was over here goes out (HeldShots.LeftAtTheEnd)
+MultiShotState.OnExit	Hurt Dead	a stun or a death takes the arrows that have not shot off yet	HeldShots.cs (Asks)
+UseAquaBlitz.OnExit	Hurt Dead	the balls that are left go in any case; a stun or a death leaves the shield as the blow left it, anything else puts it back	UnthrownBalls.cs for the balls; the shield is the same for a stun and a death
+UseWaterBlast.OnExit	Hurt Dead	the blasts go in any case; a stun or a death leaves the shield as the blow left it, anything else puts it back	RefusedThings.cs and StepShots.cs for the blasts; the shield is the same for a stun and a death
+UseShieldCharge.OnExit	Hurt Dead	a stun or a death leaves the shield as the blow left it, anything else puts it back	nothing needed: the same for a stun and a death, and no shot
+UseEarthRebound.OnLanding	Hurt Dead	no landing after a stun or a death	LateStrikes.cs; the same for both
+UseFlamePunch.OnLanding	Hurt Dead	no landing after a stun or a death	nothing needed: the same for both, and the landing strikes nobody
+UseVineJump.OnLanding	Hurt Dead	no landing after a stun or a death	LateStrikes.cs; the same for both
+UseExplosiveCharge.OnExit	default	its movement ends only if the wizard stands next	nothing needed: the same for a stun and a death
+ShootFireball.OnExit	-	a ball that was not thrown goes in any case	HeldShots.cs
+UseThrowBoulder.OnExit	-	a boulder that was not thrown goes in any case	HeldShots.cs
+UseHammerThrow.OnExit	-	a hammer that was not thrown goes in any case	HeldShots.cs
+ProjectileHoldAttackState.OnExit	-	a shot that was not thrown goes in any case	HeldShots.cs
+UseBlazingCombo.OnExit	-	a fist that was not thrown goes in any case	HeldShots.cs
+UseWhirlpool.OnExit	-	the water in the hand goes in any case	LateShots.cs (DropsWater)

@@ -1,0 +1,45 @@
+# The game's code that asks whether a place is free of walls or pits, and what it does if not. Each screen asks for itself, and at a wall the answer goes by a few hundredths of a unit:
+# so one makes a thing that the other leaves out. Read by tools/PatchCheck/WallChecks.cs, which fails for a method that is not here.
+# method<TAB>answer<TAB>where or why
+#   handled   the host says how it came out; the third field begins with the file
+#   same      it asks about a place that all screens have from the host, or only the host asks
+#   harmless  nothing that strikes is left out by it
+Player+UseChaosBeam::CreateChaosBeamOrb	handled	WallGaps.cs: the host says which of the seven orbs of the signature it left out
+Player+ShootVacuumShot::CreateVacuumShot	handled	WallGaps.cs: the same for the seven shots of each wall of the signature; the plain shot is one of them too
+Player+UseChessPiece::CreateChessPiece	handled	WallGaps.cs: the same for the four pieces
+Player+UseChaosDrop::OnEnter	handled	WallGaps.cs: which of the four shadows of the signature stand in a wall and strike in another way
+ExplodingBoulder::CreateCaltrop	handled	BoulderRing.cs: the host says which places of the ring stayed empty
+RootShield::CreateVineTrap	handled	RelicStrikes.cs: the host says where a pillar came up; a guest makes those and no others
+Player+UseRockBarrage::ExecuteSkill	harmless	one thing, always made. It looks for a free place in steps back from its wizard, the first a quarter of a unit, and reaches 3 units; whom it strikes is the host's
+SpikeRing::CreateSpikeRing	harmless	leaves out dust and cracks only; the ring strikes as one
+EarthClap::OnImpact	harmless	leaves out a crack of the floor
+UnstableGround::CreateEffects	harmless	only the trail of dust along the cracks
+FireWall::ActivateWave	harmless	leaves out a burn mark
+Wave::ActivateWave	handled	WaveWays.cs: the waves of enemies that steer and those of wizards are led by the host's, so they meet the same walls but for a piece at the very edge; WaveGaps.cs: near a breakable thing the host says of each piece whether it had room
+CombustionWave::ActivateWave	handled	WaveGaps.cs: it blasts before what stands there; the host says so
+DragonStomp::ActivateWave	handled	WaveGaps.cs: the dragon stops before what stands there; the host says so
+IceWaveBase+<CreateReturnWave>c__Iterator0::MoveNext	harmless	the wave always comes back; it begins one step nearer or not
+EarthBoss+EarthBossPoisonBombState::ThrowBomb	same	leaves a bomb out over a pit. The places are a ring around the one that the host names (BossAimPlaces.cs)
+Coffin::Land	same	a coffin is where the host's is, and over a pit there is no dust
+AirVolleyArrow::SetLandingPosition	same	tries places around the one that the host's archer aims at, with dice that all screens share
+VoidShift::OnLanding	harmless	which picture its mark shows over a pit
+ChessPiece+JumpState::OnEnter	same	where a piece lands is the host's place (SetDowns.cs)
+EarthAxe::OnLanding	handled	AxeLanding.cs: it comes down where the host's does
+ThunderAnchor::OnLanding	handled	ThrowLanding.cs: it comes down where the host's does, so it is gone over a pit there and here
+ThunderJavelin::OnLanding	handled	GroundAims.cs: it comes down where the host's does
+EarthAxeBasic::FixedUpdate	handled	AxeWalls.cs: from its first look on it looks in every step, so it ends at the same wall on every screen
+ChaosBasic::FixedUpdate	handled	RoomForStroke.cs: the host says it as soon as his shot comes to a stand
+FrostLancer+FrostLancerIceWaveState::OnEnter	handled	GroundAims.cs: where to it leaps
+ThunderLancer+ThunderLancerThunderJavelinState::OnEnter	handled	GroundAims.cs: where to it leaps
+SuperKnight+SuperKnightLungeState::OnEnter	harmless	leaves out a puff of dust
+SuperArcher+SuperArcherStrafeState::GetStrafeVector	handled	SuperArcherStrafe.cs: it strafes the way the host's does
+GhoulLarge+GhoulLargeAttackState::ExecuteSkill	handled	Network/EnemyStateSync.cs: where the body of an enemy goes is the host's
+Enemy+DashState::IsReady	same	only the host changes the state of an enemy
+Enemy+RandomTeleportState::LocationIsReady	handled	Network/EnemyStateSync.cs: where an enemy is is the host's
+Player+ChaosDashState::OnEnter	handled	WallReach.cs: the way is as long as the host says
+Player::RequestTeleportMoveToLocation	handled	WizardMoves.cs: where the host moves a wizard to
+Player+PlayerFallState::Update	handled	PitReturn.cs: where a wizard comes back after a fall
+Fall::CheckOnPit	handled	PitReturn.cs, Network/EnemyStateSync.cs: who falls is the host's
+PickupItem::FixedUpdate	handled	FloorLootSync.cs: where loot lies is the host's
+ItemSpawner::GetRandomSpawnLocation	same	only the host drops loot
+Entity::GetAvailableNearbyLocations	harmless	a free place beside a wizard that appears or is moved; places are the host's

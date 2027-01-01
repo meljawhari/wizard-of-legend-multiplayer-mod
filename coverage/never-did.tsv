@@ -1,0 +1,51 @@
+# Patches that never did something in a whole round, and why that is right. Read by tools/PatchMarks (list), which scripts/update-coverage.ps1 runs: one without a row stops the gate.
+# method<TAB>reason. No row for one that was not looked at.
+# "no test: ..." says what no test makes, though it can happen. The gate names these each time; they are for a person or for a later test.
+CastMakers.FamiliarComes	the game never makes a ProjectileFamiliar: no arcana in its list summons one
+CastMakers.TurretStands	the game never makes a Turret: no arcana in its list summons one
+EnemyPuppets.DropLootPostfix	no enemy of any run had dropLootChest set, and none of the game's code sets it
+EnemySyncPatch.TakeDamagePrefix	the result it sets (false) is what the game would have said already; it holds the method back, and that did happen
+FloorLootSync.RelicStayPrefix	every ItemDrop of the game asks for the button (requireInteract), so none is taken by a touch
+FriendSounds.OfDash	JustFrameDash, whose listener this is, is not in the game's list of relics
+FamiliarCharge.MayCharge	no test: a relic's familiar that has wound up goes with the word of its death, nearly always before it is asked again. False only if that word waits a frame more (EnemyStateSync.ShowLastState) or while a floor loads: in none of 169 runs, cut-charge among them
+FrostWings.FliesOff	a guard: false only for a wing that is gone already, where the game itself would throw
+InputInjector.DashesBehindMenu	JustFrameDash, whose listener this is, is not in the game's list of relics
+LoadLevelSafetyPatch.GetAlivePlayerCountPrefix	a guard: only with a wizard in the list that is only half there, where the game itself would throw (once in 7311 games, join-state)
+LoadLevelSafetyPatch.GetPlayerPositionAveragePrefix	a guard: only with a wizard in the list that is only half there, where the game itself would throw
+NpcCompany.FacePrefix	false only if there is no wizard left to look at
+PickupSyncPatch.ItemDropStayPostfix	every ItemDrop of the game asks for the button (requireInteract), so none is taken by a touch
+RefusedThings.GivesBack	no test: a method of the game throws while it makes something of a cast (O506)
+RelicStrikes.BombPrefix	only for a bomb of a FireBombChance relic, and those are not in the game's list
+RelicStrikes.BombRollFinalizer	the FireBombChance relics are not in the game's list of relics
+RelicStrikes.BombRollPrefix	the FireBombChance relics are not in the game's list of relics
+SessionLoadout.SavePrefix	a guard: false only if a session saves while the own wizard does not exist; then nothing may be written
+WizardHelpers.SnowmanSummoned	SummonSnowman is no arcana of the game's list
+WizardHelpers.TrackPrefix	the same: there is no Turret
+WizardHelpers.Tracked	the same: there is no Turret
+WizardHelpers.TurretSummoned	the same: SummonTurretState is no arcana of the game's list
+ArcherVolley.LetsGo	no test: an archer's copy that would let more arrows go than the host's
+BossDuel.HandlePvPPrefix	no test: outside a session the game's own method runs untouched ("return true"). In a session it is always ours
+BossFightJoin.Lost	no test: a boss fight that everybody loses, asked in the moment in which all lie
+EndingSync.AfterCredits	no test: the credits end by themselves after minutes; the tests skip them (EndingProof)
+EveryoneSummary.WinnerPrefix	no test: exactly two wizards left of more, one of them in the third or fourth place, at the end of a co-op level
+InputInjector.PrefixDirectionWasPressed	no test: outside a session the game's own method runs untouched ("return true"). In a session it is always ours
+InputInjector.PrefixGetButton	no test: outside a session the game's own method runs untouched ("return true"). In a session it is always ours
+InputInjector.PrefixSqMouseDist	no test: outside a session the game's own method runs untouched ("return true"). In a session it is always ours
+KnockWallSync.MaySendOff	no test: a guest strikes a wall that the host has already sent off
+LevelSummarySync.DeactivatePrefix	no test: a guest's own game wants to close the level summary before the host
+MinionStrikes.BoltIsMade	no test: a lightning minion strikes on a guest before the host's word (the same for water and fire was seen)
+OwnHud.TogglePrefix	no test: outside a session the game's own method runs untouched ("return true"). In a session it is always ours
+PauseMenuSettingsPatch.AfterDisable	no test: the pause menu vanishes while the page of our settings is open
+PauseMenuSettingsPatch.SkipsTutorial	no test: outside a session the game's own method runs untouched ("return true"). In a session it is always ours
+PvpPromptPauseBlockPatch.Prefix	no test: the pause button while the question for a rematch is shown
+PvpPromptPauseConfirmGuardPatch.Prefix	no test: a pause menu that was open already when the question for a rematch came
+RunNumbersSync.HostCallsItPerfect	no test: a guest carries the relic for perfect boss fights and its own game would call one perfect
+ShotPlaceSync.DragonBegins	no test: Dragon Grade with Shock Dragon also carried
+ShotPlaceSync.GradeBegins	no test: Dragon Grade with Shock Dragon also carried
+ShotPlaceSync.GradeEnds	no test: Dragon Grade with Shock Dragon also carried
+ShotPlaceSync.LanceMayBurst	no test: a wind lance of the air boss that touches on a guest before the host's has
+SurvivalRoomSync.ResetPostfix	no test: a survival room begins anew because no wizard is left standing in it
+SurvivalRoomSync.ResetPrefix	no test: a survival room begins anew because no wizard is left standing in it
+TitleScreenPatch.AllowMultiplayerPostfix	no test: a computer with a single input device (the game wants more than one before it lets two play)
+TutorialSync.AssignSkillPrefix	no test: outside a session the game's own method runs untouched ("return true"). In a session it is always ours
+WizardHelpers.CreateSeeker	no test: seekers that a guest has to make because its own copy of the cast made none

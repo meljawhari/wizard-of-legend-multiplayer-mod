@@ -1,0 +1,14 @@
+# The random player with fixed seeds: the same lists in every round. New seeds only in the night job (scripts\run-moments.ps1).
+# <scenario> [instances] [timeout=seconds] [seed=n]
+
+moments-random         3 timeout=1200 seed=1
+moments-random         3 timeout=1200 seed=2
+moments-random         3 timeout=1200 seed=3 window=21:9
+moments-random-fight   3 timeout=1200 seed=1 window=4:3
+moments-random-versus  3 timeout=1500 seed=1
+moments-random-versus  3 timeout=1500 seed=2 window=21:9
+moments-random-refused 3 timeout=1500 seed=1
+# Menus, talks, the wheel, leaving and coming back while the level changes or a boss falls: some 13 minutes, in versus 10.
+moments-random-menus        3 timeout=1800 seed=1
+moments-random-menus        3 timeout=1800 seed=2 window=21:9
+moments-random-menus-versus 3 timeout=1800 seed=1

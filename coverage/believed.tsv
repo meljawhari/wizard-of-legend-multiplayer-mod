@@ -1,0 +1,202 @@
+# Values of the mod that nothing but the tests reads. A step that goes by such a value believes the mod: it stays green though the player sees something else
+# (set-down-*, reach-UseWaterBlast). Read by tools/PatchCheck (Believed.cs), which fails for one that is not here.
+# field<TAB>moment, thing, looked, compared or open<TAB>why
+#   moment    it says only that the moment came about, or explains a failure; something else judges
+#   thing     it is noted where the game's thing itself is asked, made, ended or drawn
+#   looked    the step also looks at the thing itself
+#   compared  the comparison of the screens judges the same thing from the recordings
+#   open      nobody has looked yet whether the step should ask the thing itself
+AimReadSync.Put	moment	says which kind of turn it was; the step compares the moves of the wizard itself
+ArcanaMeets.PartsNamed	moment	proof that a small ball was near; what is touched is asked for by itself
+ArrowEnds.EndedInFlight	looked	which arrow it was; the step also sees that this one was thrown back, and GoneLook that it is gone in the frame after
+FalconTurns.TurnedAlone	looked	the step also compares where the falcon turned on the two screens, turn by turn
+FalconTurns.WaitedInSilenceMs	moment	proof that the guest's falcon stood at a turn while nothing came from the host; the turns themselves are compared
+KnightRuns.Fled	moment	says that the target fled as a knight had it in reach; where the knights struck on the two screens judges
+LeapPlaces.Began	thing	read from the wizard itself, where it stands as the game begins the cast
+LeapPlaces.WasOff	moment	says only that the copy had been put elsewhere before; the step judges where the cast began, went for and ended
+LeapPlaces.Lands	thing	read from the game's own flight in every picture: where it brings the wizard
+AttackDice.Turned	thing	the number that the game itself gets for turning its ring, noted where it asks for it (CreateAllOrbs)
+AttackTouchSync.ShotEndedAside	thing	measured at the shot itself after it was put to its place, against the host's place; none (-1) fails the step
+AttackTouchSync.TornadoWaited	moment	proof that the word was here before its tornado; the tornadoes and how long the last goes on are looked at themselves
+AxeLanding.StatThrown	moment	proof that the throw was turned; both blows are asked where they land
+AxeLanding.StatWaited	moment	proof that the axe waited; both blows are asked where they land
+BallNeedles.MadeUp	moment	proof that the moment came about: the beats themselves are compared by both screens (Total) and as strikes
+BallNeedles.Volleys	compared	counted as the volley is let through; the count of each cast is held against the other screen's, and every shot is in the recording (prj, atk)
+BallNeedles.Total	compared	counted after the beat has struck; every strike is in the recording (atk)
+BossFightJoin.Cuts	moment	explains a cut speech that the step knows of itself
+ChestSyncPatch.SparklesShown	compared	the sparkle is in the recording (cos, snd)
+CoffinBlocks.StatEnded	moment	proof that the moment came about; the shield and the effects behind it are compared
+CoffinBlocks.StatOtherWay	moment	proof that the guest's own way was another one; where each block comes down on both screens is compared
+CoffinBlocks.StatWentOn	moment	proof that the moment came about; the shield and the effects behind it are compared
+EnemyArmor.FallsShown	compared	the armor that falls is in the recording (cos, snd)
+EnemyHeals.OwnOnGuest	compared	health and numbers of enemies are in the recording (hp, dmg)
+EnemyStateSync.ComingOff	moment	says that the mod itself takes this step now, so that the test does not hold it back
+EnemyStateSync.TakenAway	thing	a fault that is counted, as each enemy goes; what stands there is watched by EnemyLives
+EnemyStrikes.EchoesTakenBack	looked	GoneLook looks whether circle, sound and particles are gone; those that are not count as left
+EnemyStrikes.TakenBack	looked	GoneLook looks at each strike in the frame after; one that is still there counts as left
+EnemyThrows.TakenBack	looked	GoneLook looks at each in the frame after; one that is still there counts as left
+ExitPortalSync.LongestLook	moment	for the log: how long the search for the exit took
+FamiliarCharge.Charges	thing	counted as the game's own charge begins
+FamiliarCharge.Lines	thing	counted while the game's own line of the charge is up (TargetLine.lineVisible)
+FamiliarCharge.Went	thing	counted as the test itself sends the host's familiar into the game's own Dead
+FloorLootSync.StatOrbsTaken	compared	what lies there and what is taken is in the recording (loot, gold, hp, snd)
+FloorLootSync.StatPredicted	compared	what lies there and what is taken is in the recording (loot, gold, hp, snd)
+FloorLootSync.StatRestored	compared	what lies there and what is taken is in the recording (loot, gold, hp, snd)
+FloorLootSync.StatShown	compared	what lies there and what is taken is in the recording (loot, gold, hp, snd)
+ShotStarts.Moved	moment	only named in the text of the step; where the shot began is asked of the shot
+FriendShots.Spared	looked	proof that a shard was there to be let go; that none stood is counted by WentOn
+FriendShots.EndedUnsaid	looked	said in the detail of host-silent-*; where the shot ended is asked of the shot
+SentryShots.LeftAtEnd	thing	counted on the sentry itself (what it still holds) as the game ends it
+SentryShots.From	thing	where the arrow itself stood as it left
+SentryShots.EndsUnsaid	thing	counted where the game ends the sentry and no word of the host's had come
+FriendShots.WentOn	moment	explains a failure of sisters-*; how long a shard stood is asked of the shard
+FriendShots.Waited	moment	proof that the shot waited; where it ended, its splashes and sparks are asked of the shot
+HunterSync.BurstByWord	moment	tells whether the bomb waited; where it burst is asked of the bomb
+GrabSync.RefusedHere	moment	a refused grab is the moment; that the wizard stands is asked of the wizard
+GroundAims.AtNobody	moment	how the words of the host came; where the attacks strike is asked for and compared (atk, pic)
+GroundAims.Early	moment	how the words of the host came; where the attacks strike is asked for and compared (atk, pic)
+GroundAims.LateWords	moment	how the words of the host came; where the attacks strike is asked for and compared (atk, pic)
+GroundAims.MadeLate	moment	how the words of the host came; where the attacks strike is asked for and compared (atk, pic)
+GroundAims.Unasked	moment	how the words of the host came; where the attacks strike is asked for and compared (atk, pic)
+GuestClaims.StatCorrected	looked	the step also asks the wizard for what it carries and wears
+GuestClaims.StatRelicsRefused	looked	the step also asks the wizard for what it carries and wears
+HazardRoomSync.StatLoud	compared	a switched trap shows and sounds in the recording (pic, snd)
+HazardRoomSync.StatQuiet	compared	a switched trap shows and sounds in the recording (pic, snd)
+HeldCasts.Kept	moment	proof that the tap fell on the edge; the cast itself is compared
+HeldCasts.MadeUp	moment	proof that the tap fell on the edge; the cast itself is compared
+HitCountSync.LastRow	thing	the number with which the game itself announces the end of a row
+HitCountSync.RowsEnded	thing	counted as the game itself announces the end of a row
+HitLooks.OverNobody	thing	counted in the call that shows the blow; its spark is compared as well (cos)
+HitNumbers.EnemyDoubled	compared	health and numbers of enemies are in the recording (hp, dmg)
+HitNumbers.EnemyHealed	compared	health and numbers of enemies are in the recording (hp, dmg)
+HitNumbers.EnemyHealth	compared	health and numbers of enemies are in the recording (hp, dmg)
+HitNumbers.MostAtOnce	looked	since STEPLOOK2 caught also looks where the numbers fly
+HitNumbers.OverNobody	thing	counted in the call that shows the number; the number is compared as well (dmg)
+HitNumbers.OverPartner	looked	the step also notes every number that rises from the partner (OverheadNumber.Activate) on both screens
+IceDecoys.Broken	thing	counted as the game's own state of the broken decoy begins; how many stand is asked besides
+IceDecoys.StruckFrom	thing	read from the attack of the decoy as it strikes
+KnockWallSync.Broken	thing	noted in the game's own KnockbackWall.Break, on both screens
+LateMeets.RocksMadeUpFor	compared	counted beside the burst, which is in the recording (cos, snd)
+LateShots.Made	thing	counted where the shot or thing itself is made or ended
+SpeedPerRest.PutBack	looked	speed-per-rest also asks the relic and the speed of the wizard
+LateShots.RocksTakenBack	thing	counted where the rock itself is ended
+LateShots.StillFlying	thing	asked of the shot itself right after it was ended: is it still switched on?
+LateShots.TakenBack	thing	counted where the shot or thing itself is made or ended
+LateShots.BrokenInFlight	thing	counted where the shot or thing itself is made or ended
+LateShots.ThingsMade	thing	counted where the shot or thing itself is made or ended
+LateShots.ThingsTakenBack	thing	counted where the shot or thing itself is made or ended
+LateStrikes.MadeUp	moment	says that a strike was owed and made up for; whether it struck is asked of the cast itself
+LobbyScreen.SaidGettingReady	thing	noted where the window writes the line
+LungeMarks.Made	looked	grab also looks at the marks on the wizard in every frame; in spell-sweep the damage is compared
+LungeMarks.Told	looked	grab also looks at the marks on the wizard in every frame; in spell-sweep the damage is compared
+MapPieces.LastShown	thing	counted from the pieces that are switched on
+MimicShake.ByItself	compared	the shake of a mimic is in the recording (pic, snd)
+MimicShake.FirstTold	compared	the shake of a mimic is in the recording (pic, snd)
+MimicShake.Shown	compared	the shake of a mimic is in the recording (pic, snd)
+NpcOwnershipPatch.StoreApplyCount	looked	the step also has the game's own purchase and the shelf
+OffscreenIndicators.ArrowsAboveMoney	thing	counted in the call that draws it, from where it was drawn
+OffscreenIndicators.ArrowsOffBossBar	thing	counted in the call that draws it, from where it was drawn
+TurnRecorder.WordsWritten	moment	that the recording took up the host's word of a rogue's strike; how the slash went is judged by the way of the slash itself
+RogueTurns.Asides	moment	that the guest's rogue was turned aside by the test; the way of its slash judges
+OffscreenIndicators.ArrowsOffMap	thing	counted in the call that draws it, from where it was drawn
+OffscreenIndicators.ArrowsOffRelics	thing	counted in the call that draws it, from where it was drawn
+OffscreenIndicators.ArrowsOnMap	thing	counted in the call that draws it, from where it was drawn
+OffscreenIndicators.ArrowsOnMoney	thing	counted in the call that draws it, from where it was drawn
+OffscreenIndicators.CoveredTags	thing	counted in the call that draws it, from where it was drawn
+OffscreenIndicators.CutTags	thing	counted in the call that draws it, from where it was drawn
+OffscreenIndicators.DrawnArrows	thing	counted in the call that draws it, from where it was drawn
+OffscreenIndicators.DrawnTags	thing	counted in the call that draws it, from where it was drawn
+OffscreenIndicators.HeldInTags	thing	counted in the call that draws it, from where it was drawn
+OffscreenIndicators.RaisedTags	thing	counted in the call that draws it, from where it was drawn
+OffscreenIndicators.TagOf	thing	counted in the call that draws it, from where it was drawn
+PatchMarks.Did	moment	which patches ran at all; it judges no picture
+PauseHud.DrawnFrames	thing	counted in the call that draws it, from where it was drawn
+PickupSyncPatch.LastParitySentTotal	looked	the host's number, compared with this screen's own purse
+PickupSyncPatch.LastRelayedHealAmount	looked	the amount that was told, compared with what the health really gained
+PickupSyncPatch.ScenarioAckReceived	moment	set by the test or its two games to go on together
+PickupSyncPatch.ScenarioDoneReceived	moment	set by the test or its two games to go on together
+PickupSyncPatch.ScenarioFloor	moment	set by the test or its two games to go on together
+PingEmote.DebugEmotesFrom	thing	counted in the call that draws it, from where it was drawn
+PingEmote.DebugMarksFrom	thing	counted in the call that draws it, from where it was drawn
+PingEmoteHud.DebugOver	thing	counted in the call that draws it, from where it was drawn
+PingEmoteHud.ExpressionsInTheWay	thing	counted in the call that draws it, from where it was drawn
+PingEmoteHud.NamesCameFirst	moment	says only how often the names were drawn first; ExpressionsOnTags judges
+PingEmoteHud.ExpressionsOnTags	thing	counted in the call that draws it, from where it was drawn
+PitReturn.OwnCameBackAt	looked	versus-result also looks where the wizard is after its flight back from the pit
+PlayerStateSync.CastsFirst	moment	proof that the news of the fall met a cast that had not begun; the swings are counted at the game's own state
+PlayerStateSync.StunsLonger	looked	the step watches the state of the wizard in every frame
+Plugin.AutoTestExpectedClients	moment	set by the test or its two games to go on together
+Plugin.HostIP	moment	set by the test or its two games to go on together
+PoolUses.Numbers	looked	the same row counts the sparks of the orbs at walls, where the game shows them; the numbers say why they agree
+PressQueue.LoadoutsGivenUp	looked	the comparison of the screens sees the late cast itself; this names the cause
+PressQueue.LoadoutsHere	moment	it says only how often a press came whose loadout was here; the comparison of the screens sees a late cast itself
+PressQueue.TooLate	looked	the step itself counts the hearts; this says that the swing came too late
+PropSync.EndsTold	looked	whom the thing holds is asked of the thing; this names a word too many
+PropSync.LancesWaited	moment	proof that the shot waited; where it ended, its splashes and sparks are asked of the shot
+PropSync.StatMissing	compared	a broken prop shows and sounds in the recording (pic, snd, atk)
+PropSync.StatOwn	compared	a broken prop shows and sounds in the recording (pic, snd, atk)
+PropSync.StatShown	compared	a broken prop shows and sounds in the recording (pic, snd, atk)
+PropSync.StatSlid	compared	the place of the explosion is compared, and the step puts the barrel 3 units aside
+QuietEnds.Count	compared	a burst of lightning too many is in the recording (cos, snd)
+RefusedLooks.Ended	compared	the pictures that go are in the recording (cos, wipe), and the test looks for the portals itself
+RefusedSounds.EndedWithThings	compared	the sounds that end are in the recording (snd, stay)
+RefusedSounds.EndedWithWork	compared	the sounds that end are in the recording (snd, hush)
+RefusedThings.Made	thing	counted where the shot or thing itself is made or ended
+RefusedThings.TakenBack	thing	counted where the shot or thing itself is made or ended
+RunChoiceSync.StatRefused	compared	the refusal is seen and heard, and both are in the recording (cos, snd)
+RunSlide.Corrected	moment	proof that a correction was due; the slide itself is measured
+ShotPlaceSync.Stopped	compared	bursts of the orbs are in the recording (cos, atk)
+ShotTargetSync.Removed	compared	the missiles are in the recording (prj)
+Spectate.ReturnPortals	compared	a portal beside the wizard shows and sounds in the recording (cos, snd)
+Spectate.Returns	compared	a portal beside the wizard shows and sounds in the recording (cos, snd)
+StepShots.MakesUp	moment	judges nothing: tells the step which steps of a cast it must not hold back; how many things were made is judged by the numbers
+StepShots.Sent	thing	the game's own step counter of the cast, read right after the game's step
+StepWays.Told	moment	whether the word of each step came; the ways are compared by the step
+StepWays.Untold	moment	whether the word of each step came; the ways are compared by the step
+StormTurns.StoodBack	moment	it says only that two storms worked at once; the step counts the swords themselves, by place, on both screens
+StruckSync.StatChanges	looked	the step also asks the chest whether it is open
+TargetCaughtSync.TouchedHere	moment	proof that the copy had touched somebody; whom it holds is asked of the thing itself
+TargetCaughtSync.WentOn	moment	proof that the copy had ended before; whom it holds is asked of the thing itself
+TargetCaughtSync.AfterDeath	moment	proof that the news of the touch came after that of the death; whom it holds is asked of the thing itself
+SwordTouchSync.WordsFirst	moment	proof that the word was there before the sword; whom the sword sticks to is asked of the thing itself
+ThingHits.LastNumber	compared	the numbers over a hit are in the recording (dmg)
+ThingHits.Shown	compared	the numbers over a hit are in the recording (dmg)
+ThingHits.ShownForHost	compared	the numbers over a hit are in the recording (dmg)
+TutorialSync.CutscenesPlayed	thing	counted in the game's own first step of the cutscene, whoever asked for it
+TutorialSync.Requests	moment	how often the guest had to ask; that the scene comes, and once, is seen by itself
+UnthrownBalls.PutBack	thing	counted only if the game's own list of balls in the hand holds the ball again and it is switched off
+VolleyShots.Held	moment	proof that an arrow waited for its word
+VolleyShots.Upwards	compared	counted after the game has fired; every arrow and its way are in the recording (prj)
+MeteorPool.Burst	thing	counted as the game lets each meteor burst
+MeteorPool.Lost	thing	counted as the game hands out a meteor that has not burst; with too few meteors it must stay 0
+WallPlaces.Corrected	moment	proof that this screen was wrong first; since STEPLOOK the step looks at the things
+WallPlaces.InTime	moment	proof that this screen was wrong, and that the word was there before it mattered; the step looks at the things
+WallPlaces.Wrong	moment	proof that this screen was wrong in every cast; the step looks at the things
+WallReach.Corrected	moment	proof that this screen was wrong first; since STEPLOOK the step looks at the things
+WallReach.LastLength	looked	since STEPLOOK the step also asks each attack of the cast where it is
+WavePieces.HiddenPieces	looked	GoneLook looks at each piece in the frame after; one that is still there counts as left
+WindShurikens.Turns	thing	the place of the shuriken itself, as the game turns it
+WizardCopies.PutBack	moment	proof that the wizard had been thrown; the step asks where it is
+WizardCopies.Stopped	moment	how often a leap ended so; the step asks the game's own flight where it still takes the wizard
+WizardHelpers.EnemysJumps	compared	the jump is in the recording (min, snd)
+ShotPlaceSync.BurstTouched	moment	it says at which wizards a ring of shards begins; the step counts at the shards themselves whether one ended there
+SwingWays.Waited	moment	that the host was ahead of the guest; which way each swing went is asked of the wizard as it strikes
+WeaponsBack.LetGoHere	thing	counted as the game lets the weapon go
+WeaponsBack.CameBack	looked	the step also counts the weapons that hang around the wizard, and asks their clocks
+LaserOrbs.Held	moment	proof that the copy was held between the blow and the death; that no lasers came is asked of CreateLasers itself
+EnemyStrikes.Blasts	thing	counted in the game's own maker of the blast, on both screens
+KnockWallSync.JumpedAtTheEnd	thing	measured at the wall itself, before it is put at the host's place
+ThrowLanding.Corrected	moment	proof that a throw was put right; the step looks at the things themselves, where they lie at last
+ThrowLanding.InTheLastMoment	moment	that a word came in the last two steps of a flight; the step looks at the things themselves, where they lie at last
+ThrowLanding.Unnumbered	thing	noted in the game's own InitThrow, of the thing that is thrown
+RelicSteps.LongestMs	thing	a clock around the game's own putting on and taking off of a relic; that it is worn the step asks of the wizard
+RunRestore.MostRelicsInOnePicture	thing	counted where each relic is taken off or put on; that all ten are worn the step asks of the wizards
+AttackBeats.HeldForWord	moment	that a part was due between the blow and the word, so that the try counts; what was thrown the step counts at the shots themselves, on both screens
+SwingWays.Turned	moment	a line for a failure in SpikeTurnedProof: was the strike turned at all; the burst and the picture of the strike judge
+SceneLook.StatMostSearches	thing	counted in the very method that asks the engine for the scene; departure asks it as slot 1 is told what stands
+DragonFlights.CriesTold	compared	that the cry of the host's came by the word; the comparison of the screens hears the sound itself
+WizardHitSync.Heard	moment	that the blow has reached this screen, so that the lost inputs come after it; the state of the copy and what it casts judge
+EnemyRecovers.IceWordsPast	moment	that the word about the ice was read after the news of the next blow; the step counts the ice itself (FrozenOverlay.Freeze and LetItGo)
+InputCapture.TurnsUnsaid	looked	ways-UseSonicBoom-* also measures how far aside the first booms fly on the caster's screen and on the copy's
+InputCapture.TurnWaitedSec	moment	it only explains a failure: how long the turned aim waited
+TurnRecorder.WentOnTurning	thing	counted where the record of a shot is written without a way; which way the orbs flew the step asks the orbs themselves

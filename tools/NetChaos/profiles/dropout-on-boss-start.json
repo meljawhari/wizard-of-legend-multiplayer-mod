@@ -1,0 +1,7 @@
+{
+  "seed": 5,
+  "base": { "delayMs": 25 },
+  "rules": [
+    { "on": "boss-start", "action": { "dropoutMs": 3000 } }
+  ]
+}

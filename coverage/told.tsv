@@ -1,0 +1,113 @@
+# Every message of the mod: what puts a guest right again if its own copy went another way, and what somebody who joins later gets. Read by tools/PatchCheck (Told.cs), which fails for a message
+# that is not here. A value that the host tells only when it changes stays wrong on a guest that once went another way, until the next change: the shared purse was two gold short for minutes.
+# message<TAB>kind<TAB>why
+# kind:  stream  said many times a second, or every few seconds, whether it has changed or not
+#        again   said on change and again from time to time; a guest takes it only for a value that it left alone
+#        led     said on change; the guest's copy cannot change it by itself, so the last word holds. A joiner is told
+#        owner   the screen of the player whose it is has the last word
+#        event   something that happens and is over; nothing of it lasts beyond what another row tells
+#        session the talk of joining, leaving and measuring
+InputState	stream	60 times a second; presses are repeated until confirmed; a joiner gets the press of each arcana that is held right then (InputStreams.Holds)
+RoomTransition	event	the host changes the level; who joins gets the level it is in (WorldReplay)
+BiomeOrder	led	fixed for the run; a joiner gets it with the world (WorldReplay)
+LayoutData	led	fixed for the floor; a guest builds nothing by itself; a joiner gets it (WorldReplay)
+SpawnData	led	fixed for the floor; a joiner gets it (WorldReplay)
+TerrainData	led	fixed for the floor; a joiner gets it (WorldReplay)
+PlayerState	stream	60 times a second: place, health, shield, signature meter, charges of the arcana, dead, held, casting. A copy that stands by while a held arcana goes on begins it (CopiedCast.MissedHeld)
+PvpMode	led	co-op or versus and the arena; only the host switches; a joiner gets it
+PvpSkillDrop	event	an arcana falls into the arena; the guest's own drops are off
+PvpReset	event	the next match begins; who joins gets score and round (VersusRound)
+SkillPickup	owner	the arcana of a wizard come with PlayerConfig as well
+PlayerConfig	owner	the loadout, by its player's screen, at each change; a joiner gets everybody's
+PvpChoice	event	the answer to the question after a match
+Ping	session	every second
+Pong	session	every second
+EnemyState	stream	place, health, state and target; an enemy that rests is repeated every few messages (EnemyStream.RestTicks)
+EnemyDied	event	a guest lets none die by itself, and one that the stream no longer names goes
+EnemySpawn	event	a joiner gets all that live (WorldReplay)
+SurvivalCleared	led	a guest never clears a wave by itself (SurvivalRoomSyncPatch); a joiner gets the cleared ones
+Hello	session	joining
+Welcome	session	joining
+Reject	session	joining
+LootEvent	again	gold and debt again every 10 s (PurseWord). Heals show and the health is in PlayerState. The list of relics goes out as a whole at every change and after a level load, and a guest keeps to the last one (RunRestore.KeepToTheList); what relics have collected: RelicCount
+DriveGo	session	Debug only: orders of the tests
+Leave	session	leaving
+EntitySpawn	event	helpers of enemies: with ids, in the stream from then on; a joiner gets those that live
+TutorialEvent	event	steps of the tutorial's dialogue
+PauseState	led	who has the menu open, by that player's screen; whether the world stands, by the host. A joiner is told
+DumpRequest	event	writes a recording
+ChestKind	led	a guest hides a chest until it knows; a joiner gets all
+HostSettings	led	a guest cannot change them in a session; a joiner gets all
+KeepAlive	session	keeps the line open
+StoreStock	led	a guest's purchase is carried out by the host; what is on a shelf goes out as a whole at each change; a joiner gets all
+WizardHit	event	each blow once; the health is in PlayerState, statuses end by their own time (a joiner: StandingThings, EnemyStatus; its number, by which casts are named: LastBlows)
+TrapClock	stream	at each change of phase, about three times a second; guests do not count
+BossDuel	led	only the host changes the phase; a joiner is told
+PingEmote	event	a mark for a few seconds
+FallenState	stream	20 times a second while somebody lies: ghosts, souls, whether the run is over
+LevelSummary	event	opens on the host's word and closes with the load
+ExitPortal	event	the way out of the floor
+LobbyState	stream	every second
+HostLeft	session	leaving
+RunStateTaken	session	joining
+PlayerNotice	event	a line of text
+ArriveTogether	stream	repeated until everybody has entered
+FloorLoot	led	only the host drops and gives; a joiner gets all that lies there
+CardShuffle	led	one game of cards, rolled by the host; a joiner gets it
+PlatinumBalance	owner	each player's own save counts; the host adds up what it charged (PlatinumAccount) and tells it in totals, so a lost one is made up by the next; a joiner gets all
+CursedRelic	event	question and answer of a purchase
+EvadePush	event	an evade or a push; the place is in PlayerState
+RelicSpent	event	the list of relics follows
+SurvivalPull	event	the place is in PlayerState
+PropBroken	led	what a guest breaks at once it reports, and then it is broken for all; nothing is whole again. A joiner gets all
+HazardRooms	led	only the host's switches work; the whole list at each change; a joiner gets it
+GrassCut	led	as PropBroken; a joiner gets all
+AttackTouch	event	one attack
+TargetCaught	event	one cast
+MinionLasers	event	one attack
+WardShot	event	one shot
+HubChoice	led	only the host carries out a choice; a joiner gets all that are in force
+RunNumbers	stream	every second as a whole: clocks, enemies defeated, potions, merchants, map, DamageUpWithBossPerfect
+BossLamps	led	a guest's lamps go by it alone; a joiner gets them
+RunDeeds	owner	whom the guest has dealt with, once each; the host's sum comes back in RunNumbers
+SwordTouch	event	one sword
+DeadBody	stream	ten times a second for half a second after a death while the body moves, and once at the end
+ShotTarget	event	one shot
+BroomRoam	event	one roam; the next one says from where
+DeathCheated	event	the relic is off the list, or its rest runs (a joiner: StandingThings); whether the crown is ready: RelicCount
+PlatFound	event	a look
+Rebound	event	one shot
+EnemyStatus	event	begins and ends by the game's time; a joiner is told of what runs and when it ends
+VortexCatch	event	one catch
+ShotPlace	event	one shot
+Drill	event	one shot
+SignatureBonus	stream	every second and at each change, and a guest takes it when no cast has counted there for 1 s
+CastRest	event	with every cast that the relic hears of; the next one sets its whole rest anew on every screen, and it is over after 7 s in any case. A joiner: StandingThings
+FallPlace	event	one fall, told as it begins, as it begins once more after a death in it, as it ends and as the flight back does; the place is in PlayerState
+OutfitRefused	event	an answer
+StunRecover	event	one stun
+KnockWall	event	a wall lives for 1.5 s
+StruckThings	led	only the host's blows count; a joiner gets all
+ShotMet	event	one shot
+DecoyFell	event	a likeness lives for 3 s
+Music	again	at each change, and to everybody when somebody joins; a guest whose own game asked for another track goes back to it (MusicFollower)
+TrapSprung	event	one trap
+ArcanaRest	event	rests end by themselves; told after a long frame and to a joiner
+HitCount	led	only the host counts; it ends with the stun; a joiner is told
+RunRecord	event	what the epilogue shows; a joiner is told
+KeeperUse	owner	by the screen of whoever uses it; a joiner is told
+AimRead	event	one cast
+Greeters	led	who came out on one screen comes out on all, and nobody goes in again; a joiner is told
+StandingThings	session	to a joiner
+PictureSide	event	one picture; the next one says it anew
+HitNumbers	event	a number over a head
+DragonFlight	stream	ten times a second while one flies
+WaveWay	stream	eleven times a second while one runs
+GhostEmote	again	an emote is an event; the dance is said at its beginning and every second as long as it lasts, so a joiner sees it too
+SecondPress	event	a press is over in the same moment; a word that is lost with its line leaves an arcana that goes off by itself, as without a press
+OwnTouch	event	one touch of one cast; if it is refused, the host's own ride says at its end that it met nobody
+RelicCount	again	what relics and the outfit have collected: half a second after a change and every 10 s; a guest takes it for a count that it left alone for 3 s
+LetOff	event	each part of an attack once, as it is let off; for a joiner the copy goes with the body, as before
+HealthReturn	event	a glow of a few seconds with its sounds; a guest counts nothing itself, and who joins in the middle of one hears the rest of the sounds
+LastBlows	led	to who joins, and to all 0.9 s after a blow: the number of the last blow of each wizard; before that it comes with WizardHit, whose copies can all be lost
+WardHealth	led	a guest's ward loses nothing by itself (every frame it gets the host's number back); it lives for 8 s; a joiner is told (StandingThings)

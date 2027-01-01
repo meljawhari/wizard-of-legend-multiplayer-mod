@@ -7,7 +7,7 @@ namespace WolMultiplayer
     // The NextLevelName setter shuffles levelNameList on EVERY assignment (run start,
     // hub reset, etc). Host: broadcast the resulting order after each shuffle.
     // Client: skip the setter entirely — the list is only ever mutated by BiomeOrder
-    // messages from the host, applied in Plugin.LateUpdate.
+    // messages from the host, applied in PluginPump.
     [HarmonyPatch(typeof(GameController), "NextLevelName", MethodType.Setter)]
     internal static class BiomeOrderPatch
     {

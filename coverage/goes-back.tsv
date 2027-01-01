@@ -1,0 +1,58 @@
+# What the game changes of a shot that goes on to somebody else as it touches one. On a guest a touch that the host's never had is taken back, and the shot flies on as before (ReboundSync.GoesBack).
+# Read by tools/PatchCheck (GoingBack.cs), which reads the game for it and fails for a change without a row, for a row without a change, and for "back" where ReboundSync does not name it.
+# shot.what<TAB>back, back:<by which name>, or stays<TAB>why
+ShockDart.Refresh	back	the time that was left to it before the touch
+ShockDart.Stop	back:Refresh	its clock: the time that was left to it
+ShockDart.flagForReset	back	it is not over
+ShockDart.flyTime	back	0.4 s before its first touch, 0.25 s after each
+ShockDart.isPointedAtMoveVector	back	its picture turns to that way in its next step: FlyOn
+ShockDart.knockbackOverwriteVector	back	the way in which it pushes: FlyOn
+ShockDart.moveSpeed	back	28 units a second before its first touch and 40 after it for the dart, a quarter more for the spear, a speed of its own for the orb
+ShockDart.moveVector	back	the way that it had: FlyOn
+ShockDart.nextTargetInfo	stays	the game looks for the next one anew at each touch, and reads it only there
+ShockDart.ricochetCounter	back	one touch less
+ShockDart.targetHit	back	whether it has touched somebody
+ShockDart.targetList	stays	the game looks for the next one anew at each touch, and reads it only there
+ShockSpear.ChangeAttackInfoLevel	back	the level of its blows before the first touch
+ShockSpear.Refresh	back	the time that was left to it before the touch
+ShockSpear.SetActive	back	its light, which goes out at the first touch
+ShockSpear.Stop	back:Play	its glow, and its clock (Refresh)
+ShockSpear.boomerangReturning	stays	written for shots that come back, and the spear is none
+ShockSpear.flagForReset	back	it is not over
+ShockSpear.ignoreNegate	back	blades, shields and other shots stop it again
+ShockSpear.ignoreProjectileCollisions	back	blades, shields and other shots stop it again
+ShockSpear.ignoreReflect	back	blades, shields and other shots stop it again
+ShockSpear.isPointedAtMoveVector	back	its picture turns to that way in its next step: FlyOn
+ShockSpear.lastHitEntity	back	from whom its next lightning is drawn
+ShockSpear.moveSpeed	back	28 units a second before its first touch and 40 after it for the dart, a quarter more for the spear, a speed of its own for the orb
+ShockSpear.moveVector	back	the way that it had: FlyOn
+ShockSpear.nextTargetInfo	stays	the game looks for the next one anew at each touch, and reads it only there
+ShockSpear.ricochetCalled	back	its blows get stronger with its first touch
+ShockSpear.ricochetCounter	back	one touch less
+ShockSpear.set_enabled	back:SetMode	its picture, and what makes walls stop it: the mode in which it flew
+ShockSpear.targetHit	back	whether it has touched somebody
+ShockSpear.targetHitPosition	back	from where its next lightning is drawn
+ThunderOrbProjectile.Refresh	back	the time that was left to it before the touch
+ThunderOrbProjectile.Stop	back:Refresh	its clock: the time that was left to it
+ThunderOrbProjectile.burstCreated	stays	the game itself takes it back in the same call, so that the next one bursts too
+ThunderOrbProjectile.flagForReset	back	it is not over
+ThunderOrbProjectile.isPointedAtMoveVector	back	its picture turns to that way in its next step: FlyOn
+ThunderOrbProjectile.knockbackOverwriteVector	back	the way in which it pushes: FlyOn
+ThunderOrbProjectile.moveSpeed	back	28 units a second before its first touch and 40 after it for the dart, a quarter more for the spear, a speed of its own for the orb
+ThunderOrbProjectile.moveVector	back	the way that it had: FlyOn
+ThunderOrbProjectile.nextTargetInfo	stays	the game looks for the next one anew at each touch, and reads it only there
+ThunderOrbProjectile.ricochetCounter	back	one touch less
+VoltSplinterProjectile.Refresh	back	the time that was left to it before the touch
+VoltSplinterProjectile.isOrbiting	back	it flies home first
+VoltSplinterProjectile.isPointedAtMoveVector	back	its picture turns to that way in its next step: FlyOn
+VoltSplinterProjectile.knockbackOverwrite	stays	says only that the way in which it pushes counts, and that way is given back
+VoltSplinterProjectile.knockbackOverwriteVector	back	the way in which it pushes: FlyOn
+VoltSplinterProjectile.moveVector	back	the way that it had: FlyOn
+VoltSplinterProjectile.nextTargetInfo	stays	the game looks for the next one anew at each touch, and reads it only there
+VoltSplinterProjectile.ricochetCounter	back	one touch less
+VoltSplinterProjectile.targetHit	back	whether it has touched somebody
+WaterBounceProjectile.Stop	back:Refresh	its clock: the time that was left to it
+WaterBounceProjectile.flagForReset	back	it is not over
+WaterBounceProjectile.moveVector	back	the way that it had: FlyOn
+WaterBounceProjectile.nextTargetInfo	stays	the game looks for the next one anew at each touch, and reads it only there
+WaterBounceProjectile.ricochetCounter	back	one touch less

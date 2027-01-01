@@ -1,0 +1,100 @@
+# The game's code that asks what this computer's own save has unlocked or beaten, each with its answer: every player of a session has another save.
+# A method without an answer may show a wall, a person or a boss on one screen only: tools/Catalog (OwnChoices.cs) fails until it has one.
+# method, or type for all its methods <TAB> answer <TAB> where or why
+#   handled   the mod sees to it; the third field begins with its file
+#   harmless  it is about the own player only, or only the host's counts
+#   unused    no player comes across it
+# Never write an answer that nobody checked: leave the method out, and the tool names it.
+#
+# What the world looks like
+FinalBossRoomEventHandler::Start	handled	LastBossLamps.cs: the host sends its lamps
+HubEventHandler::ToggleBossRushArea	handled	RunNumbersSync.cs: the host says whether the crates stand
+HubEventHandler::ToggleNoxArea	handled	RunNumbersSync.cs: Nox or the jeweler stands there as in the host's hub
+LoopNpc::Start	handled	RunNumbersSync.cs: who offers another round is there when the host has beaten the last boss
+MuseumTutorial::Start	handled	TutorialSyncPatch.cs: the tutorial starts for all when the host's does
+PlayerRoom::Start	harmless	its own gift of platinum, and a chair and a picture as a trophy of the own save
+WallCalendar	harmless	how often the own save's wizard has died, on the wall of the own room
+#
+# Loot, shops and relics
+EleArcanaUnlockCountItem::ArcanaConditional	handled	RelicChance.cs: the relic counts its carrier's arcana, not this save's
+LootManager::Initialize	harmless	what can be found; loot and the shelves are the host's
+LootManager::ResetAvailableItems	harmless	what can be found; loot and the shelves are the host's
+LootManager::ResetAvailableSkills	harmless	what can be found; loot and the shelves are the host's
+LootManager::get_ChaosSpellsAvailable	harmless	what can be found; loot and the shelves are the host's
+LootManager::GetLockedChaosArcana	handled	EndingSync.cs: one arcana for the winner, on every screen
+SkillStoreItem::SetSkillIDFromList	handled	StoreStockSyncPatch.cs: the shelves are the host's
+ItemStoreItem::Buy	handled	BuyerPlatinum.cs: a purchase with platinum is the buyer's, with the buyer's save
+Item::IsUnlocked	harmless	the question itself; who asks it is in this list
+OutfitMerchantNpc	harmless	the outfits that the own save lacks; each player buys for the own save
+PlayerStartItem::get_ExtraInfo	harmless	a number in the description of the own relic
+#
+# Wizards: their loadout comes from their own player
+LoadoutEntry::Sanitize	harmless	the own list of loadouts
+Outfit::.ctor	harmless	sets that it is locked
+Outfit::GetAvailableOutfit	handled	SessionLoadout.cs: OutfitIsAvailable says yes for a friend's wizard
+Outfit::HandleNOutfit	handled	SessionLoadout.cs: OutfitIsAvailable says yes for a friend's wizard
+Outfit::OutfitIsAvailable	handled	SessionLoadout.cs: says yes for a friend's wizard
+Outfit::OutfitIsInUse	handled	SessionLoadout.cs: no friend's wizard keeps an outfit from the own one
+Outfit::UnlockOutfit	harmless	what the own save gets
+Outfit::UpdateOutfitDictData	harmless	reads the own outfits
+Outfit::UpdateStarterOutfits	handled	OwnOutfit.cs: "Hope" and "Patience" get powers once a save has five others; another player's wizard gets those that its player says (PlayerConfig)
+Player::EquipOutfit	handled	SessionLoadout.cs: a friend's outfit is worn as it is
+Player::GiveDesignatedItem	handled	Network/PlayerConfigSync.cs: a friend's relic comes from the friend
+Player::HandleSkillUnlock	handled	SessionLoadout.cs: only the own player's go into the save
+Player::InitFSM	harmless	notes which arcana the own save has; who asks for that is in this list
+Player::Start	handled	SessionLoadout.cs: a friend's wizard does not come from this save
+Player::UpdateRandOutfitIDs	handled	RandomBuildSync.cs: a build is rolled once and sent
+Player::UpdateRandRelicIDs	handled	RandomBuildSync.cs: a build is rolled once and sent
+Player::UpdateRandSkillsDict	handled	RelicChance.cs: the carrier's own computer says which arcana the relic swaps in; a random build is in RandomBuildSync.cs
+Player+SkillState::InitializeSkill	harmless	sets that it is locked
+#
+# What is counted for the own save
+Player+DeadState::OnEnter	handled	SessionLoadout.cs: only the own wizard's falls are counted
+Player+PlayerFallState::OnEnter	handled	SessionLoadout.cs: only the own wizard's falls are counted
+Enemy+EnemyDeadState::OnEnter	harmless	counts the enemy for the own save
+Painting+PaintingDeadState::OnEnter	handled	PropSync.cs: counts it for the own save; one that broke before this player came is not counted
+FinalBoss+FinalBossDeadState::OnBossDefeat	harmless	what the own save gets for the victory
+EndingRoomEventHandler::SpawnBosses	handled	EndingSync.cs: the same ending on every screen
+AchievementManager::DefeatedEnemy	harmless	asks what the own save counts
+AchievementManager::DestroyedPaintings	harmless	asks what the own save counts
+AchievementManager::MaxedGems	handled	BuyerPlatinum.cs: the own balance stands in the save, also while a friend's is lent
+AchievementManager::UnlockedAllArcana	harmless	asks what the own save counts
+AchievementManager::UnlockedAllOutfits	harmless	asks what the own save counts
+AchievementManager::UnlockedAllRelics	harmless	asks what the own save counts
+AchievementManager::UnlockedHalfArcana	harmless	asks what the own save counts
+AchievementManager::UnlockedHalfRelics	harmless	asks what the own save counts
+AchievementManager::UnlockedThreeChaos	harmless	asks what the own save counts
+#
+# Achievements, for good and on the own account: one line for each place and achievement (no line for a type or a method answers for them).
+# The group's count for everybody, as with two players at one screen; one wizard's for its own player only (Network/DeedOwner.cs, OwnAchievements.cs)
+AchievementManager::Init gives any	harmless	as the game starts: all that the own save has reached
+Boss+BossHurtState::Update gives HitSpellCombo	handled	HitCountSync.cs: the host tells the player whose wizard struck fifty of the row
+MiniBoss+MiniBossHurtState::Update gives HitSpellCombo	handled	HitCountSync.cs: the same
+BossRoomEventHandler::CheckForPerfectFight gives PerfectBoss	handled	OwnAchievements.cs: for the own wizard alone, whatever happened to the friends
+Inventory::AddItem gives HoldFourCursed	handled	SessionLoadout.cs: the own wizard's relics are counted, whoever took one
+IceBoss+IceBossDeadState::OnEnter gives DefeatIceBoss	harmless	the group's
+EarthBoss+EarthBossDeadState::OnEnter gives DefeatEarthBoss	harmless	the group's
+FireBoss+FireBossDeadState::OnEnter gives DefeatFireBoss	harmless	the group's
+FinalBoss+FinalBossDeadState::OnBossDefeat gives DefeatFinalBoss	harmless	the group's
+Pinata+PinataDeadState::OnEnter gives DefeatPinata	harmless	the group's, by the own save's count
+Painting+PaintingDeadState::OnEnter gives DestroyPaintings	handled	PropSync.cs: the group's, by the own save's count, which leaves out what broke before this player came
+GameController::LoadLevel gives StartCoopRun	harmless	the group's: a run with friends
+GameController::LoadLevel gives SpeedRun	handled	OwnAchievements.cs: the group's, but not for who came straight into the ending, whose clock stands at nothing
+PlayerRoomTutorial::Update gives CompleteTutorial	harmless	the group's
+GameData::PushPlatinumBalance gives MaxGems	handled	BuyerPlatinum.cs: the own balance
+Item::IsUnlocked gives UnlockHalfRelics	harmless	the own save's relics
+Item::IsUnlocked gives UnlockAllRelics	harmless	the own save's relics
+OutfitStoreItem::Buy gives UnlockAllOutfits	harmless	the own save's outfits
+Player::HandleSkillUnlock gives UnlockHalfArcana	handled	SessionLoadout.cs: a friend's pickup does not come this far
+Player::HandleSkillUnlock gives UnlockAllArcana	handled	SessionLoadout.cs: a friend's pickup does not come this far
+EndingRoomEventHandler::SpawnBosses gives UnlockThreeChaos	harmless	the own save's arcana, one for everybody in the ending
+FinalBossRoomEventHandler::BossOutro gives UnlockThreeChaos	harmless	the own save's arcana
+#
+# Menus, which show the own save
+RelicChestUI	harmless	the own menu
+SBElementPageUI	harmless	the own menu
+SpellBookUI	harmless	the own menu
+WardrobeUI	harmless	the own menu
+TitleScreen::StartGame	harmless	before a session
+DebugMenu	unused	a menu of the makers
+SoundDesignTest	unused	a scene of the makers

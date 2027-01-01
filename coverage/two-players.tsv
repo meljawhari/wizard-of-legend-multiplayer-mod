@@ -1,0 +1,77 @@
+# The game's methods that know only two players, each with its answer: what becomes of wizards 3 and 4? A method without
+# an answer may give them nothing, or an error: tools/Catalog (TwoPlayers.cs) fails until it has one.
+# method <TAB> answer <TAB> where or why
+#   handled   the mod sees to it; the third field begins with its file
+#   harmless  right for four as it is, or it cannot happen in a session
+#   unused    no player comes across it
+# Never write an answer that nobody checked: leave the method out, and the tool names it.
+#
+# Combat
+Attack::GenerateAttackInfo	handled	BlowOwner.cs: the blows of minions of wizards 3 and 4 count for their wizard
+OverdriveRegenZone::OnTriggerEnter2D	handled	SignatureZone.cs: the array has a place for all four
+Inventory::BothPlayersHaveItem	handled	SharedRelics.cs: true as long as two carry it
+BossStunDurationUp::Deactivate	handled	SharedRelics.cs: asks BothPlayersHaveItem
+GoldUp::Deactivate	handled	SharedRelics.cs: asks BothPlayersHaveItem
+GradBouquet::Deactivate	handled	SharedRelics.cs: asks BothPlayersHaveItem
+GradCap::Deactivate	handled	SharedRelics.cs: asks BothPlayersHaveItem
+GradSet::Deactivate	handled	SharedRelics.cs: asks BothPlayersHaveItem
+RandomElementalEnemies::SetEventHandlers	handled	SharedRelics.cs: asks BothPlayersHaveItem
+BuffWithFriendship::OnInventoryChange	handled	SharedRelics.cs: strong as long as two friends carry it
+BossRoomEventHandler::HandlePvP	handled	BossDuelPatch.cs: the duel for the relic starts and ends for all who live
+#
+# Versus
+PvpController::Awake	handled	VersusPlaces.cs: a start place for each
+PvpController::ResetPlayers	handled	VersusPlaces.cs: a start place for each
+PvpController::ResetStage	handled	P2JoinPatch.cs: everybody comes back between rounds
+PvpController::Update	handled	PvpRoundSyncPatch.cs: the host decides each round
+PvpController::get_BothPlayersAlive	handled	PvpRoundSyncPatch.cs: the round goes on while two live
+PvpController::get_BothPlayersReady	handled	PvpRoundSyncPatch.cs: waits for everybody
+PvpStageLoader::Update	handled	Departures.cs: opens when everybody is there
+#
+# Joining and saving
+GameController::.cctor	harmless	sets p2Joined to false at the start of the game
+GameController::LoadLevel	harmless	notes whether there is a second wizard; where that is asked, Departures.cs asks for everybody
+GameController::Start	harmless	p2Joined if a second wizard is in the first scene
+PlayerRoom::Update	handled	Departures.cs: the way out opens when everybody is there
+Player::UpdateActivePlayers	handled	PlayerActiveSetPatch.cs: all four
+Player::EquipOutfit	harmless	only the outfit used in place of a missing one: Hope for the first wizard, Patience for the others
+InputController::OnControllerConnected	harmless	the controllers of this computer; wizards get their input from the mod
+InputController::OnControllerDisconnected	harmless	the controllers of this computer; wizards get their input from the mod
+GameVars::Reset	handled	SessionLoadout.cs: only the own loadout is kept
+GameVars::GetLoadouts	handled	SessionLoadout.cs: only the own loadout is kept
+GameVars::SetLoadoutEntry	handled	SessionLoadout.cs: only the own loadout is kept
+RunHistoryEntry::Save	harmless	asks only whether there is a winner, any of the four
+#
+# The own bars, menus and the picture
+CameraController::Update	handled	CameraSyncPatch.cs: no leash in co-op, and in versus the farthest wizard decides the zoom
+CameraHurtEffect::Awake	harmless	finds the red borders of the screen
+CameraHurtEffect::FlashRed	handled	OwnHud.cs: the whole border, for the own wizard only
+CharacterSelectUI::Awake	handled	OwnHud.cs: one window, for the own wizard
+CharacterSelectUI::Disable	handled	OwnHud.cs: one window, for the own wizard
+CharacterSelectUI::Update	handled	OwnHud.cs: one window, for the own wizard
+PlayerCharacterSelectUI::SpawnPlayer	handled	P2JoinPatch.cs: the mod brings the others
+TitleScreen::Start	harmless	hides the window of the second player
+GameUI::Awake	handled	OwnHud.cs: the left one is the own wizard's, the right one stays empty
+GameUI::ClaimLowerHUD	handled	OwnHud.cs: the left one is the own wizard's, the right one stays empty
+GameUI::RefreshCDUI	handled	OwnHud.cs: the left one is the own wizard's, the right one stays empty
+GameUI::ToggleLowerHud	handled	OwnHud.cs: the left one is the own wizard's, the right one stays empty
+GameUI::Update	handled	OwnHud.cs: the left one is the own wizard's, the right one stays empty
+PauseMenuUI::TogglePause	handled	OwnHud.cs: the left one is the own wizard's, the right one stays empty
+ItemStatusBar+ItemWindow::Initialize	handled	OwnStatusBar.cs: the left bar is the own wizard's, its icons begin at the left
+PlayerStatusBar::Claim	handled	OwnStatusBar.cs: the left bar is the own wizard's; the others are in the list of FriendBars.cs
+PlayerStatusBar::ClaimPlayerStatusBar	handled	OwnStatusBar.cs: the left bar is the own wizard's; the others are in the list of FriendBars.cs
+PlayerStatusBar::ClaimWithoutInit	handled	OwnStatusBar.cs: the left bar is the own wizard's; the others are in the list of FriendBars.cs
+GameProgressBoard::Start	handled	MapPieces.cs: a piece for everybody
+GameProgressBoard::MovePlayerPiece	handled	MapPieces.cs: a piece for everybody
+GameProgressBoard::SetPlayerColors	handled	MapPieces.cs: a piece for everybody
+GameProgressBoard::SetPlayerPiece	handled	MapPieces.cs: a piece for everybody
+LevelSummary::Initialize	handled	EveryoneSummary.cs: the numbers of everybody
+LevelSummary::SetValues	handled	EveryoneSummary.cs: the numbers of everybody
+LevelSummary::Update	handled	EveryoneSummary.cs: the numbers of everybody
+DeathSummaryUI::ShowDeathSummary	handled	EveryoneSummary.cs: the numbers of everybody
+EquipMenu::SkillClicked	harmless	with several wizards a click counts only for one that plays by keyboard
+EquipMenu::SkillHovered	harmless	with several wizards a click counts only for one that plays by keyboard
+InventoryMenu::ItemSelected	harmless	with several wizards a click counts only for one that plays by keyboard
+OutfitMenu::SelectOutfit	harmless	with several wizards a click counts only for one that plays by keyboard
+SkillStoreUI::Load	unused	the old shop of StoreNPC, which the game never creates
+SkillStoreUI::Update	unused	the old shop of StoreNPC, which the game never creates

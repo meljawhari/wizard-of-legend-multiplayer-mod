@@ -1,0 +1,4 @@
+# How the game feels with 144 fps on the host and 60 on the guest, as on two different PCs. Its limits
+# (feel-100-fps144.host.*, feel-100-fps60.guest.*) are in feel-limits.json. Apart from feel.txt, which runs at 120 fps.
+
+feel-100              chaos=wan-100 fps=144,60 exclusive timeout=360

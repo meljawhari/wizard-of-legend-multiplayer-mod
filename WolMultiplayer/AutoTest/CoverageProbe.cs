@@ -20,27 +20,28 @@ namespace WolMultiplayer.AutoTest
     // Callers are main-thread only (input handlers, scenario ticks) — no lock.
     internal static class CoverageProbe
     {
-        private static readonly HashSet<string> Hits = new HashSet<string>();
+        private static readonly Dictionary<string, int> Hits = new Dictionary<string, int>();
 
         // Set once by AutoTestRunner construction ("host" or "client").
         internal static string Role = "unset";
 
         internal static void Hit(string tag)
         {
-            if (!Hits.Add(tag)) return;
+            int before = Times(tag);
+            Hits[tag] = before + 1;
+            if (before > 0) return;
             Plugin.Log.LogInfo($"[AUTOTEST-COVERAGE] role={Role} tag={tag}");
         }
+
+        internal static int Times(string tag) => Hits.TryGetValue(tag, out int times) ? times : 0;
 
         // Summary line so a run with ZERO hits still leaves an aggregatable mark.
         internal static void Dump()
         {
-            List<string> sorted = new List<string>(Hits);
+            List<string> sorted = new List<string>(Hits.Keys);
             sorted.Sort();
             Plugin.Log.LogInfo($"[AUTOTEST-COVERAGE] role={Role} summary count={sorted.Count} tags={string.Join(",", sorted.ToArray())}");
         }
-
-        // Test/diagnostic surface: has a tag fired in this process?
-        internal static bool Fired(string tag) => Hits.Contains(tag);
     }
 }
 #endif

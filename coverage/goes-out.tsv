@@ -1,0 +1,78 @@
+# Effects of the game that go on until somebody stops them, begun without reqFollowTrans, which ends one with what it follows: what ends each, so that it cannot stay behind on one screen?
+# Read by tools/PatchCheck (Staying.cs), which finds every such Play in the game and in the mod, fails for a class that is not here, and looks up a method that is said to stop it.
+# Counted over the recordings of 2026-12-30 and 31 (some 2000 runs): but for the glow of a Shock Spear (ReboundSync.IsAsBefore) none outlasted the host's by itself.
+# class<TAB>stops:<method>, time, part, passes or told<TAB>why
+#   stops   this method of the class leads to its Stop
+#   time    it is played with a time of its own
+#   part    the effect is a part of the thing, or goes with its scene
+#   passes  only hands on what it is asked for
+#   told    the mod plays it, and the host tells its end
+AeroRing	part	its rings of wind are parts of the ring itself and go with it
+AirBoss/AirBossAirRailState	stops:OnExit	as the state is left; a guest's copy leaves it with the host's boss, or as it dies
+AirBoss/AirBossTwisterSlideState	stops:OnExit	as the state is left
+AirBoss/AirBossVortexState	stops:OnExit	as the state is left, at a blow, or once the skill is over
+AquaBeam	stops:OnDestroy	with the beam, and before that as the beam is over
+AquaVortexBomb	stops:OnLanding	a bomb that is thrown always lands; one that the host never threw goes by CastThings.Quiet (EnemyThrows.GoOut)
+BallLightning	stops:ResetProjectile	as its flight ends, by itself or by the host's word
+BroomNpc/BroomRoamState	stops:OnExit	as the broom comes to rest; BroomSync begins its roams and the state ends them
+ChaosCoilOrb	time	0.3 s
+ChaosPillar	time	0.5 s, all four
+ChurningEarth	stops:OnDestroy	with the wave
+Cyclops/CyclopsAttackState	stops:OnExit	as the state is left
+DustSuctionEffect	passes	hands on the time and the loop of whoever calls it
+EarthClap	time	0.35 s, all four
+EarthExplosion	stops:Update	by its own clock; one that the host never made goes by CastThings.Quiet
+EarthSpikeBall	time	0.2 s
+ElectricAura	stops:Update	by its own clock; it lies where it was cast and hangs on nobody
+EmoteEmitter	passes	hands on the time and the loop of whoever calls it; notes and hearts of people in the hub
+EndingAltar/<GoHome>c__Iterator0	part	the sparkles of the winner's crest, and the next scene, which stops all, is loaded at its end
+EndingRoomEventHandler/<SpawnBosses>c__Iterator5	stops:MoveNext	as the crest goes; each screen shows it once its own player has read on
+FireMine	stops:ResetProjectile	as the mine goes off or its time is up, by itself or by the host's word
+FireMinionProjectile	stops:ResetProjectile	as its flight ends
+Fireball	stops:ResetProjectile	as its flight ends
+FlakFieldProjectile	stops:ResetProjectile	as its flight ends
+GaleBlast	stops:OnDestroy	with the blast, and before that as its wind-up is over
+Ghost/DanceState	time	0.25 s, a note at a time
+IceBoss/IceBossAquaBeamState	stops:OnExit	as the state is left
+IceChakram	stops:OnDestroy	with the chakram, and as it is put back
+Laser/ShootState	stops:OnExit	as the state is left
+LaserOrb/LaserOrbAttackState	stops:OnExit	as the state is left
+LeafEmitter	passes	hands on the time of whoever calls it
+LightningBoss/LightningBossShockNetState	stops:OnExit	as the state is left
+LightningGirl/DashState	stops:FixedUpdate	as her dash is over; she is no enemy, and each screen shows her by itself
+LightningGirl/TakeoffState	stops:Update	as she is in the air; she is no enemy, and each screen shows her by itself
+LightningShadow	time	0.12 s
+LocalSyncParticleEffect	passes	hands on the time and the loop of whoever calls it
+ParticleEffect/<PlayDelayed>c__Iterator1	passes	plays what Play was asked for, a moment later
+Player	stops:StopRegenEvent	a blow, full health or a fall ends the glow of returning health, and the host tells it (HealthReturns)
+Player/BerserkState	stops:SetBuffStatus	as the buff is over; the effect is a part of the wizard and goes with it
+Player/FlameStrikeBasic	stops:OnExit	as the cast is left
+Player/UseAquaCooling	stops:SetBuffStatus	as the buff is over; the effect is a part of the wizard and goes with it
+Player/UseLightningFistBasic	stops:OnExit	as the cast is left
+Player/UsePiercingShock	stops:OnExit	as the cast is left
+Player/UseRisingDragon	stops:OnLanding	a leap that is cut short lands first: BaseJumpState.OnExit calls OnLanding
+Player/UseShockWhip	stops:OnExit	as the cast is left
+Player/UseThunderDrop	stops:OnLanding	a leap that is cut short lands first: BaseJumpState.OnExit calls OnLanding
+Player/UseWhirlpool	stops:OnExit	as the cast is left
+Player/UseWindDefense	stops:SetBuffStatus	as the buff is over
+RockDebrisEmitter	passes	hands on the time of whoever calls it
+RockMedDebrisEmitter	passes	hands on the time of whoever calls it
+ShockBomb	stops:OnDestroy	with the bomb, and as it goes off
+ShockNova	stops:FixedUpdate	as the nova is over; one that the host never made goes by CastThings.Quiet
+Snowman	stops:OnDestroy	with the snowman
+SwordStorm	stops:ResetProjectile	played and stopped in the same moment, for a last puff
+ThunderArcher	stops:SetLFStatus	ThunderArcherThunderAnchorState calls it as it is left
+ThunderBeacon	stops:Update	by its own clock; one that the host never made goes by CastThings.Quiet
+ThunderJavelin	time	0.25 s
+ThunderKnight	stops:StopLF	his boom and his charge call it as they are left, his shield as it stands
+ThunderRogue/ThunderRogueTeleStabState	stops:DeactivatePowerUpEffect	SkillState.OnExit calls it as the state is left
+TumbleFist	stops:FixedUpdate	as the fist is over; one that the host never made goes by CastThings.Quiet
+WaterBomb	stops:OnLanding	a bomb that is thrown always lands; one that the host never threw goes by CastThings.Quiet (EnemyThrows.GoOut)
+WaterHitEffect	passes	hands on the time of whoever calls it
+WindBall	stops:ResetProjectile	as its flight ends
+WindKnight/WindKnightAirShieldState/<EvadeOn>c__Iterator0	part	made as a part of the knight's shield, and goes with it
+WindLancer/WindLancerWindFlurryState	stops:OnExit	as the state is left
+WindLancer/WindLancerWindLanceState	stops:OnExit	as the state is left
+WindMage/WindMageSpreadShotState	stops:OnExit	as the state is left
+WolMultiplayer.HealthReturns	told	the glow of a friend's returning health: the host says each end (HealthReturnWire.Ends, Through)
+WoodBreakEffect	passes	hands on the time of whoever calls it

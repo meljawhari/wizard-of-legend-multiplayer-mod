@@ -1,0 +1,83 @@
+# Does each wait of a guest for the host's word last longer while the host's game stands still? No word comes then about anything. Read by tools/PatchCheck (WhileSilent.cs), which fails for a wait that is not here.
+# kind<TAB>name (both as in patience.tsv, rows "own" and "copy")<TAB>the method that asks (HostsWord.IsPast, Waited, IsAwaited, Longer), or "no"<TAB>why
+# Seen: five Wind Falcons turned alone on both guests while the host stood still for 1.5 s, 4.2 units beside its own (moments-4 2026-12-31_22-17-01, 294.8 s).
+length	AwaitWord.WaitSec	HostsWord.IsAwaited	it goes on waiting, and for as long after the silence as that was
+length	HostsWord.HoldSec	HostsWord.IsAwaited	it goes on waiting, and for as long after the silence as that was
+length	HeldTurn.WaitSec	FalconTurns.MayTurn	it goes on waiting, and for as long after the silence as that was
+trip	FalconTurns.MayTurn	FalconTurns.MayTurn	it goes on waiting, and for as long after the silence as that was
+trip	HostsWord.get_PatienceSec	HostsWord.IsAwaited	it goes on waiting, and for as long after the silence as that was
+trip	OwnTakes.Begin	OwnTakes.Tick	it goes on waiting, and for as long after the silence as that was
+trip	OwnTakes.End	OwnTakes.Tick	it goes on waiting, and for as long after the silence as that was
+trip	OwnTakes.Tick	OwnTakes.Tick	it goes on waiting, and for as long after the silence as that was
+trip	HostsWord.IsAwaited	HostsWord.IsAwaited	it goes on waiting, and for as long after the silence as that was
+trip	ArcanaMeets.get_PatienceSec	ArcanaMeets.Tick	it goes on waiting, and for as long after the silence as that was
+trip	AxeLanding.MayLeap	AxeLanding.Look	it goes on waiting, and for as long after the silence as that was
+trip	AxeSticks.LandsHere	AxeSticks.Tick	it goes on waiting, and for as long after the silence as that was
+trip	CoffinBlocks.Lands	CoffinBlocks.IsPutRight	it goes on waiting, and for as long after the silence as that was
+trip	DrillSync.MayEnd	DrillSync.MayEnd	it goes on waiting, and for as long after the silence as that was
+trip	MissilesPast.MayEnd	MissilesPast.MayEnd	it goes on waiting, and for as long after the silence as that was
+trip	DrillSync.Tick	DrillSync.Tick	it goes on waiting, and for as long after the silence as that was
+trip	InReach.StrikesGoOn	no	it holds the own wizard or its steps: its player would lose the controls for as long as the host stands still
+trip	ShotPlaceSync.DragonMayDrop	ShotPlaceSync.DragonMayDrop	it goes on waiting, and for as long after the silence as that was
+trip	ShotPlaceSync.Init	no	nothing waits: a strike that is told before the guest's own exists is kept so long, from the word on
+trip	ShotPlaceSync.IsOver	ShotPlaceSync.IsOver	it goes on waiting, and for as long after the silence as that was
+trip	ShotPlaceSync.MayGoOff	ShotPlaceSync.MayGoOff	it goes on waiting, and for as long after the silence as that was
+trip	ThrowLanding.OrbMayBurst	ThrowLanding.OrbMayBurst	it goes on waiting, and for as long after the silence as that was
+trip	ShotPlaceSync.MustWait	ShotPlaceSync.MustWait	it goes on waiting, and for as long after the silence as that was
+trip	SwordTouchSync.MayEnd	SwordTouchSync.MayEnd	it goes on waiting, and for as long after the silence as that was
+trip	TargetCaughtSync.Hold	TargetCaughtSync.Tick	it goes on waiting, and for as long after the silence as that was
+trip	HostsWord.IsPast	HostsWord.IsPast	it goes on waiting, and for as long after the silence as that was
+trip	TargetCaughtSync.MayEnd	TargetCaughtSync.GoesOn	it goes on waiting, and for as long after the silence as that was
+trip	KnightRuns.AsksForSide	KnightRuns.AsksForSide	it goes on waiting, and for as long after the silence as that was
+trip	KnightRuns.Before	KnightRuns.Before	it goes on waiting, and for as long after the silence as that was
+trip	MinionStrikes.MayGo	MinionStrikes.MayGo	it goes on waiting, and for as long after the silence as that was
+trip	ShotsMeet.Doubt	no	an own shot that touches somebody meanwhile is held by FriendShots, which lets the touch count while the host is silent (FriendTouch.WhenOver); a longer doubt would refuse that very blow
+length	ReboundSync.AnswerSec	ReboundSync.get_HeardTime	it goes on waiting, and for as long after the silence as that was
+length	ReboundSync.FriendsAnswerSec	ReboundSync.get_HeardTime	it goes on waiting, and for as long after the silence as that was
+trip	ReboundSync.get_Deadline	ReboundSync.get_HeardTime	it goes on waiting, and for as long after the silence as that was
+trip	ReboundSync.Tick	ReboundSync.get_HeardTime	it goes on waiting, and for as long after the silence as that was
+length	ReboundSync.LateSec	no	nothing waits for so long: until the next word the shot touches nobody, and that word puts it right
+trip	ReboundSync.get_Late	no	nothing waits for so long: until the next word the shot touches nobody, and that word puts it right
+length	SharedRun.MostWaitSec	KnightRuns.LooksOn	it goes on waiting, and for as long after the silence as that was
+length	SentryShots.EndWaitSec	SentryShots.HasWaited	it goes on waiting, and for as long after the silence as that was
+length	OwnLanding.LongestSec	no	it holds the own wizard or its steps: its player would lose the controls for as long as the host stands still
+trip	OwnActionPrediction.Landed	no	it holds the own wizard or its steps: its player would lose the controls for as long as the host stands still
+length	AimReadSync.DrillLateSec	no	nothing waits: older news of an aim is not used
+length	AimReadSync.LeapLateSec	no	nothing waits: older news of an aim is not used
+length	KnockWallSync.WaitSec	no	the wall flies on meanwhile and touches nothing: longer, it would leave the room. Its burst can lie elsewhere then; blows are the host's
+trip	LateBursts.AgoSec	LateBursts.AgoSec	it goes on waiting, and for as long after the silence as that was
+length	LateBursts.LongestAgo	LateBursts.AgoSec	it goes on waiting, and for as long after the silence as that was
+length	HostMoves.WaitSec	no	it holds the own wizard or its steps: its player would lose the controls for as long as the host stands still
+length	HeldLances.LongestSec	LancesUnsaid.Asks	it goes on waiting, and for as long after the silence as that was
+length	FriendTouch.WaitSec	FriendShots.Tick	it goes on waiting, and for as long after the silence as that was
+trip	FriendShots.WaitInDoubt	FriendShots.Tick	it goes on waiting, and for as long after the silence as that was
+length	HitLooks.WaitSec	no	the host's blow is here: it waits for the copy of the blow on this screen
+length	TimeOffs.WaitSec	no	the host's word is here: it waits for the cooldown of the copy on this screen
+length	SisterShots.WaitSec	no	it begins with a word, and the second one comes with the same news
+length	GrabFollow.LateSec	no	the wizard is let go when the stream is silent, not held for longer
+length	GrabFollow.LongestLateSec	no	it only says how far behind the news is followed at most
+length	BossForms.MostLateSec	no	the copy of an enemy or wizard goes by the stream, which stands still as well, and shows its next state when the stream goes on
+length	CopiedCast.LateSec	no	the copy of an enemy or wizard goes by the stream, which stands still as well, and shows its next state when the stream goes on
+length	StunShows.LateSec	no	the copy of an enemy or wizard goes by the stream, which stands still as well, and shows its next state when the stream goes on
+length	LateAttack.LongestSec	no	the copy of an enemy or wizard goes by the stream, which stands still as well, and shows its next state when the stream goes on
+length	LateAttack.LongestShortSec	no	the copy of an enemy or wizard goes by the stream, which stands still as well, and shows its next state when the stream goes on
+length	BoomSteering.WordSec	no	it waits for the word of another player's screen, not of the host's game; the way of a boom that nobody told is that of its throw
+length	ShotCount.LongestSec	no	the copy of an enemy or wizard goes by the stream, which stands still as well, and shows its next state when the stream goes on
+length	HeldParts.LongestSec	no	the copy of an enemy or wizard goes by the stream, which stands still as well, and shows its next state when the stream goes on
+length	StrikeHold.LongestSec	no	the copy of an enemy or wizard goes by the stream, which stands still as well, and shows its next state when the stream goes on
+length	WallStory.LateSec	no	nothing waits: the word is here and is shown when the copy has come as far
+length	CastFirst.LongestSec	no	it waits for the next frame of this screen
+length	HeldHits.LongestSec	no	the copy of an enemy or wizard goes by the stream, which stands still as well, and shows its next state when the stream goes on
+trip	RoomForStroke.MayAsk	RoomForStroke.MayAsk	it goes on waiting, and for as long after the silence as that was
+trip	ArcanaMeets.AwaitsTheDeath	no	it holds the own wizard or its steps: its player would lose the controls for as long as the host stands still
+trip	PlayerStateSync.EndFallWithHost	no	it holds the own wizard or its steps: its player would lose the controls for as long as the host stands still
+trip	OwnActionPrediction.IsElsewhere	no	it holds the own wizard or its steps: its player would lose the controls for as long as the host stands still
+length	HunterNumbers.WaitSec	HunterSync.BombMayBurst	it goes on waiting, and for as long after the silence as that was
+length	Flight.LaterSec	no	it holds the own wizard or its steps: its player would lose the controls for as long as the host stands still
+length	CastPlace.LateSec	no	the copy of an enemy or wizard goes by the stream, which stands still as well, and shows its next state when the stream goes on
+trip	OwnActionPrediction.RecordPosition	no	it holds the own wizard or its steps: its player would lose the controls for as long as the host stands still
+length	HostsEnd.WaitSec	no	three seconds outlast each silence that was seen, and RunRestore puts right what is left
+length	WallsAtTheEnd.WaitSec	no	the word is here: it waits for the copy on this screen
+length	DragonEnd.WaitSec	DragonFlights.WaitForTheEnd	it goes on waiting, and for as long after the silence as that was
+length	OwnPresses.WaitSec	no	it holds the own wizard or its steps: its player would lose the controls for as long as the host stands still
+length	OwnPresses.ColdSec	no	it holds the own wizard or its steps: its player would lose the controls for as long as the host stands still

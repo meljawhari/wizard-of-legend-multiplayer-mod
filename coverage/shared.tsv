@@ -1,0 +1,46 @@
+# Relics that act on something the wizards share: every relic of the game that adds itself to a list or a number of the shops, the purse, the drops
+# or the floor (tools/PatchCheck/Shared.cs finds them and fails for one that is not here, and for a row that is gone).
+# relic<TAB>shared thing<TAB>two press at once<TAB>two wizards carry it
+# Each of the last two: "scenario/step", "none: why it cannot matter", or "open: what is missing". The run of PatchCheck says how many are open.
+ArmorUpStorePriceUp	price	none: it only writes the price of goods; a press is sold as at any price (both-at-once/shelf-*, lastgold-*)	none: it only writes the price of goods, and a guest's shelf shows the host's (StoreStockSync.UpdatePricePrefix)
+ArmorUpWithGold	purse	none: no press; the host settles the purse (GoldBalance)	none: each carrier changes only its own wizard from what is shared
+ArmorUpWithPlatCount	purse	none: no press; the host settles the purse (GoldBalance)	none: each carrier changes only its own wizard from what is shared
+BankLoan	purse	none: no press; the host settles the purse (GoldBalance)	none: each carrier changes only its own wizard from what is shared
+BuyWithHP	shelf	last-moments/buyer-falls-*	none: each carrier changes only its own wizard from what is shared
+BuyWithPlat	shelf	plat-store/*	none: each pays from its own save
+DamageUpSkillsCostGold	purse	none: no press; the host settles the purse (GoldBalance)	none: each carrier changes only its own wizard from what is shared
+DamageUpStorePriceUp	price	none: it only writes the price of goods; a press is sold as at any price (both-at-once/shelf-*, lastgold-*)	none: it only writes the price of goods, and a guest's shelf shows the host's (StoreStockSync.UpdatePricePrefix)
+DamageUpWithGold	purse	none: no press; the host settles the purse (GoldBalance)	none: each carrier changes only its own wizard from what is shared
+DamageUpWithMapReveal	floor	none: no press; a new floor reaches every screen	none: each carrier changes only its own wizard from what is shared
+DamageUpWithPlatCount	purse	none: no press; the host settles the purse (GoldBalance)	none: each carrier changes only its own wizard from what is shared
+DeathProofCrown	floor	none: no press; a new floor reaches every screen	none: each carrier changes only its own wizard from what is shared
+DoctorDiscount	price	none: it only writes the price of goods; a press is sold as at any price (both-at-once/shelf-*, lastgold-*)	none: it only writes the price of goods, and a guest's shelf shows the host's (StoreStockSync.UpdatePricePrefix)
+EmpowerArcanaOnStageLoad	floor	none: no press; a new floor reaches every screen	none: each carrier changes only its own wizard from what is shared
+FreePurchaseChance	shelf	none: the host alone sells, one purchase for each shelf and frame	none: only the host sells and rolls; two copies roll as on one couch
+GoldOnBossCombo	floor	none: no press; a new floor reaches every screen	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+GoldOnBossKillWithWeakness	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+GoldOnKillStreak	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+GoldOnTakeDamage	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+GoldUp	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+GradBouquet	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+GradCap	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+GradSet	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+HealDropBoostItem	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+HealOnPlatPickup	purse	none: no press; it acts on platinum that arrives, which every screen is given	none: each copy heals its own wizard from the same sum, and health is the host's
+HealRestock	shelf	none: the new potion is dearer than the sold one (healBuyCount), so the slower press is refused (UnseenGoods, PurchaseTests)	store-stock/potion-restocked
+HealWithMapReveal	floor	none: no press; a new floor reaches every screen	none: each carrier changes only its own wizard from what is shared
+LoseArcanaRelicOnHurtChance	price	none: it only writes the price of goods; a press is sold as at any price (both-at-once/shelf-*, lastgold-*)	none: it only writes the price of goods, and a guest's shelf shows the host's (StoreStockSync.UpdatePricePrefix)
+NoPlatinumAllGold	purse	none: no press; it acts on platinum that arrives, and a banker's trade is told with the sum before it (NpcOwnershipPatch.SeePay)	none: every screen has every copy; the first takes the sum, the next finds 0; only the host drops the gold
+NoPlatinumDamageUp	purse	none: no press; the host settles the purse (GoldBalance)	none: each carrier changes only its own wizard from what is shared
+OverhealGivesGold	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+PlatFinderItem	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+PortableTreasure	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+PotionPack	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+PreventEnemySkills	floor	none: no press; a new floor reaches every screen	none: enemies are run by the host alone; the switch is one for all, as on one couch
+PreventHealDecrease	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+RandomArcanaChest	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+RandomRelicChest	drops	none: no press; only the host drops loot (FloorLootSync)	none: the host's game alone makes drops (SpawnItem and SpawnGoldValue do nothing on a guest); what two copies add up to is as on one couch
+RandomSkillAfterUse	price	none: it only writes the price of goods; a press is sold as at any price (both-at-once/shelf-*, lastgold-*)	none: it only writes the price of goods, and a guest's shelf shows the host's (StoreStockSync.UpdatePricePrefix)
+RelicDiscount	price	none: it only writes the price of goods; a press is sold as at any price (both-at-once/shelf-*, lastgold-*)	store-stock/purchases
+SpellDiscount	price	none: it only writes the price of goods; a press is sold as at any price (both-at-once/shelf-*, lastgold-*)	none: it only writes the price of goods, and a guest's shelf shows the host's (StoreStockSync.UpdatePricePrefix)
+StoreRestock	shelf	both-at-once/restock-*	both-at-once/restock-*

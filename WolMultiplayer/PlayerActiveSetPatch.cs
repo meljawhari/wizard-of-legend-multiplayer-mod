@@ -1,18 +1,16 @@
-using HarmonyLib;
 
 namespace WolMultiplayer
 {
     /// <summary>
-    /// ROOT DUO-CAP REPLACEMENT (ROADMAP F2 step 3): vanilla
+    /// ROOT DUO-CAP REPLACEMENT: vanilla
     /// <see cref="Player.UpdateActivePlayers"/> hard-counts only playerScripts[0]
     /// and [1], capping <c>GameController.activePlayers</c> at 2 forever — every
     /// active-set consumer (AllPlayersDead / GetAlivePlayerCount / pause gating /
     /// GetPlayerPositionAverage / PvpController alive checks / death→run-end /
     /// DeathSummaryUI.gameWon / partner teleport search) inherits the cap. This
-    /// prefix skips the original and loops over the FULL playerScripts array,
-    /// exactly as PROGRESS.md's four-player research mandates.
+    /// prefix skips the original and loops over the FULL playerScripts array.
     ///
-    /// Applied DEFERRED (Plugin.EnsureDeferredPatches) — Player has game-data
+    /// Applied DEFERRED (Plugin.ListDeferredPatches) — Player has game-data
     /// static initializers; attribute-patching it at Awake kills PatchAll
     /// (PROGRESS.md HARD RULE).
     /// </summary>
@@ -41,8 +39,7 @@ namespace WolMultiplayer
                     count++;
 
             // Change-only resize log: inherently throttled observability of the
-            // active-set size on this instance (host-vs-client counts land in
-            // both BepInEx logs per AGENTS.md).
+            // active-set size on this instance.
             if (GameController.activePlayers == null || GameController.activePlayers.Length != count)
             {
 #if DEBUG
@@ -50,7 +47,7 @@ namespace WolMultiplayer
 #endif
                 Plugin.Log.LogInfo(
                     $"[Sync] activePlayers resized -> {count}/{scripts.Length} " +
-                    $"(scene={UnityEngine.Application.loadedLevelName})");
+                    $"(scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().name})");
                 GameController.activePlayers = new Player[count];
             }
 

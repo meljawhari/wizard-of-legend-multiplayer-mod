@@ -1,0 +1,65 @@
+# A cast that the host's wizard never made is taken back on a guest (LateShots). Read by tools/PatchCheck (TakenAlong.cs), which fails for an open place without a row here.
+# First part: a way of taking it back <TAB> what it does not ask <TAB> why nothing is left. Better than a row is to call it.
+# Between them: who gives back what a cast has cost <TAB> cost <TAB> who takes back what it had made.
+# Second part: whom the game tells that a cast begins or ends <TAB> begins or ends <TAB> what puts that right after a cast that never was.
+# "again" in the second place: it keeps a cast by its name, and is not told in RefusedCounts.Begins that a cast begins under the name of one that never was <TAB> why it cannot mix them up.
+# "dice" in the second place: it rolls by a line of AttackDice.Table while it is told of another cast <TAB> how it gets the dice of that cast.
+# Never write a reason that nobody checked. One that begins with "open:" is a known fault with its item.
+TakeBack	RefusedThings	at a death TakeUnbegun and EndByFall come first (PlayerStateSync) and ask it for the last cast of each arcana
+TakeBack	RefusedAttacks	as RefusedThings
+TakeBack	RefusedSounds	as RefusedThings; each shot and thing that goes out here takes its own sound with it (GoOut)
+TakeBack	ArcanaMemory	as RefusedThings
+TakeSurplus	RefusedAttacks	only steps too many go, and what each has made goes with it (GoOut, RefusedThings.TakeBeyond); the cast itself is there on every screen
+TakeSurplus	RefusedSounds	as RefusedAttacks; the sounds of the cast itself are there on every screen
+TakeSurplus	ArcanaMemory	the cast is there on every screen, and so is what it leaves in the arcana
+TakePlain	WeaponsBack	a dash lets no weapon go (UseChaosWeapons.OnSkillExec asks isDash)
+TakePlain	ArcanaMemory	it keeps notes of no dash
+TakeBack	SpeedPerRest	as RefusedThings; and a dead wizard does not walk
+TakeSurplus	SpeedPerRest	the cast is there on every screen, and the speed that came as it began
+TakePlain	SpeedPerRest	a plain dash has begun on every screen
+EndCast	SpeedPerRest	the host's wizard had begun that cast, and the speed came with it
+OwnActionPrediction.GiveBack	cost	AnswerPresses and PlayerStateSync call it, and both call LateShots.TakeRefused for the same press
+RefusedCasts.KeepFree	cost	for casts that LateShots.TakeRefused has handed over (RefusedCasts.End)
+AltElementLowersCD.OnSkillEnter	begins	the player's own computer says whether it shortened a cooldown, and all others follow (RelicChance)
+FireArcanaCountItem.OnSkillEnter	begins	only for as long as that cast runs: the game takes it back as the cast ends
+AirArcanaCountItem.OnSkillEnter	begins	only for as long as that dash runs; evading is decided by the host
+LightningArcanaCountItem.OnSkillEnter	begins	only for as long as that cast runs: the game takes it back as the cast ends
+BaseJumpSkillDamageUp.OnSkillEnter	begins	more damage for leaps in a row; the damage is decided by the host
+DamageUpSkillsCostGold.OnSkillEnter	begins	it takes gold; the host's purse is said again (GoldBalance)
+IgnoreHurtDuringCast.OnSkillEnterEvent	begins	only for as long as that cast runs: the end of the cast switches it off
+IncreaseWaveSize.OnSkillUse	begins	critical hits after a signature; they are decided by the host
+JustFrameDashListener.OnSkillEnter	begins	for a relic that nobody can get (JustFrameDash, see button-clocks.tsv)
+MagicianHat.OnSkillEnter	begins	only for as long as that cast runs; its doves are noted with the cast and go with it (RefusedThings)
+MoveSpeedUpPerCD.OnSkillUse	begins	SpeedPerRest: its speed is as before that cast, also one that would still run
+ODIncreaseOnUse.OnSkillUse	begins	the host's count wins once no cast can be on its way any more (SignatureBonusSync)
+OutOfCombatCrit.OnSkillUse	begins	CastRestSync: the rest is as before that cast, and the host says of each cast whether the relic went off with it
+VampireSoul.OnSkillEnter	begins	only within that cast: the damage, which is decided by the host
+UseChaosMirror.RecordLastSkill	begins	the game never makes a UseChaosMirror: nothing calls its constructor
+UseChaosWeapons.OnSkillEnter	begins	WeaponsBack: the weapons that a signature let go come back if it never began
+UseEarthEnhance.OnSkillUse	begins	LateShots books the rock with the basic cast that it was thrown with, and it goes out with that; its way is that of the strike before, which ArcanaMemory takes back with the strike
+AirArcanaCountItem.OnSkillExit	ends	the end of what its beginning switched on, which is right for a cast that never was too
+FireArcanaCountItem.OnSkillExit	ends	the end of what its beginning switched on, which is right for a cast that never was too
+LightningArcanaCountItem.OnSkillExit	ends	the end of what its beginning switched on, which is right for a cast that never was too
+BaseJumpSkillDamageUp.OnSkillExit	ends	the end of what its beginning switched on, which is right for a cast that never was too
+IgnoreHurtDuringCast.OnSkillExitEvent	ends	the end of what its beginning switched on, which is right for a cast that never was too
+MagicianHat.OnSkillExit	ends	the end of what its beginning switched on, which is right for a cast that never was too
+VampireSoul.OnSkillExit	ends	the end of what its beginning switched on, which is right for a cast that never was too
+DamageUpWithDash.OnSkillExit	ends	the host's count wins (SignatureBonusSync)
+JustFrameDashListener.OnSkillExit	ends	for a relic that nobody can get (JustFrameDash, see button-clocks.tsv)
+RandomSkillAfterUse.HandleSkillUse	ends	its player's own computer counts the uses and picks, and all others follow (RelicChance)
+ReduceCDWithBasicFinalHit.OnSkillExit	ends	LateShots.CountsHere: not told if the strike has been taken back, as a blow does before it ends the strike. One that had ended by itself before the word came has shortened the cooldowns here
+UseChaosMirror.UnempowerLastSkill	ends	the game never makes a UseChaosMirror: nothing calls its constructor
+UseEarthEnhance.OnSkillUse	ends	LateShots: no rock at the end of a strike that has been taken back, and one that came before goes out with the strike
+UseEarthEnhance.OnSkillUse	dice	AttackDice.Begin takes those of the strike (LateShots.RockFor), so a strike more on one screen moves none of the next
+TakeBack	RefusedCounts	as RefusedThings: TakeUnbegun takes each through TakeCast, which asks it
+TakeSurplus	RefusedCounts	the cast is there on every screen and counts
+TakePlain	RefusedCounts	a plain dash is a cast on every screen and counts
+DashEndPlace	again	kept on the host alone (ToThePlace), and the host gives no name twice
+HandBursts	again	a guest's come from the host's word alone (Hear), which names casts that the host made; the host gives no name twice
+InputCapture	again	what was sent last; RunOuts.NamedAgain empties the own one, so the next input differs from it and is sent
+NetManager	again	what another player's screen says of its run out of a cast; that screen empties it (RunOuts.NamedAgain)
+PlayerStateSync	again	CastFirst and _owed: from the host's word of an end alone. CopiedCast forgets its cast with the first news in which the copy is not in it
+SpeedPerRest	again	a cast that never was is taken out of its book first, by the same call that takes it out of the count (NeverWas; TakenAlong asks it of every way)
+CastRestSync	again	a cast that never was is taken out of its two books first, by the same call that takes it out of the count (NeverWas)
+TargetCaughtSync	again	the host's words, which name casts that the host made
+VacuumLanes	again	as TargetCaughtSync

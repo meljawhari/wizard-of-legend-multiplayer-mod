@@ -1,0 +1,7 @@
+# Are fights too easy with 3 or 4 wizards? Compare the "measured" notes of the three runs.
+# Every line runs alone: the seconds are the result.
+# <scenario> [instances] [tcp] [profiles=a,b] [chaos=file] [exclusive] [timeout=seconds]
+
+fight-length        2 exclusive timeout=2100
+fight-length        3 exclusive timeout=2100
+fight-length        4 exclusive timeout=2100

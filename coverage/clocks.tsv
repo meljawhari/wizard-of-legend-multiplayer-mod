@@ -1,0 +1,108 @@
+# Kinds of the game that keep a clock, do not strike, and are not set on after a standstill (LastingThings.cs), each with the reason. Read by tools/PatchCheck/Lasting.cs.
+# kind<TAB>reason
+BankerNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+BlizzardIcicle	only a look, which goes with what it belongs to or within a moment
+BossNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+BossRushNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+BroomNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+CastingCircle	only a look, which goes with what it belongs to or within a moment
+ChargeFamiliar	goes by the host's word; picks by the host's word: WizardHelpers
+CollectorNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+CooldownUI	a picture on the screen or in a menu, of this screen alone
+Credits	a picture on the screen or in a menu, of this screen alone
+DialogManager	a person of the hub or the shop: its words and gestures, which no arcana waits for
+DifficultyNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+DoctorNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+DustEmitter	only a look, which goes with what it belongs to or within a moment
+EarthBossCube	the look of the boss getting up, under half a second
+ElementBoostManager	the glow of an element that a familiar gives
+ElementalStatusEffect	only a look, half a second
+EmoteRandomizer	a person of the hub or the shop: its words and gestures, which no arcana waits for
+EnemyFactory	part of the floor: the host says when it works (TrapClockSync, HazardRoomSync, SurvivalRoomSyncPatch, EntitySpawnSync)
+EnemyHealthBar	a picture on the screen or in a menu, of this screen alone
+EnemyTargetLine	only a look, which goes with what it belongs to or within a moment
+EpicBeardWizardNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+EquipWindowUI	a picture on the screen or in a menu, of this screen alone
+ExitRoomEventHandler	part of the floor: the host says when it works (TrapClockSync, HazardRoomSync, SurvivalRoomSyncPatch, EntitySpawnSync)
+Fall	how long a pit does nothing; a fall is the host's word
+Fog	only a look, which goes with what it belongs to or within a moment
+FrozenOverlay	only a look, which goes with what it belongs to or within a moment
+GameObjectRespawner	part of the floor: the host says when it works (TrapClockSync, HazardRoomSync, SurvivalRoomSyncPatch, EntitySpawnSync)
+Ghost	a fallen wizard, by the host's word (SpectatePatch)
+GlobalDialog	a person of the hub or the shop: its words and gestures, which no arcana waits for
+Gold	something that lies on the floor: it is there and taken by the host's word; its clock is for the jump out of a chest or for its look
+Headgear	only a look, which goes with what it belongs to or within a moment
+Health	how long nothing hurts, and damage is the host's
+HealthPowerup	something that lies on the floor: it is there and taken by the host's word; its clock is for the jump out of a chest or for its look
+HealthProxy	the same
+IcicleFormEffect	only a look, which goes with what it belongs to or within a moment
+ItemDrop	something that lies on the floor: it is there and taken by the host's word; its clock is for the jump out of a chest or for its look
+ItemFamiliar	follows its wizard; looks for it every 0.1 s
+ItemRespawner	part of the floor: the host says when it works (TrapClockSync, HazardRoomSync, SurvivalRoomSyncPatch, EntitySpawnSync)
+JewelerNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+JukeboxNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+JustFrameDashListener	0.07 s
+KnockbackWall	the host says when it ends (KnockWallSync)
+LightningBlastEffect	only a look, which goes with what it belongs to or within a moment
+LightningWarning	only a look, which goes with what it belongs to or within a moment
+LoadingScreen	a picture on the screen or in a menu, of this screen alone
+LoadoutNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+LoadoutUI	a picture on the screen or in a menu, of this screen alone
+LoopNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+ManaPowerup	something that lies on the floor: it is there and taken by the host's word; its clock is for the jump out of a chest or for its look
+MimicNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+MirrorNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+MultiCard	a picture on the screen or in a menu, of this screen alone
+MuseumNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+MuseumSignatureExample	a picture on the screen or in a menu, of this screen alone
+Npc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+OutfitMerchantNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+OverdriveCard	a picture on the screen or in a menu, of this screen alone
+OverdriveEffects	only a look, which goes with what it belongs to or within a moment
+OverheadNumber	a picture on the screen or in a menu, of this screen alone
+PhantomArcher	later after a standstill, at the same place; picks by the host's word: PhantomTargetSync
+PhantomKnight	goes where the host tells each run; picks by the host's word: KnightRuns
+PhantomLancer	later after a standstill (0.14 s measured), at the same place; picks by the host's word: PhantomTargetSync
+PhantomMage	stands where it was made and shoots one way: after a standstill later, not elsewhere
+PhantomOrb	later after a standstill, at the same place; picks by the host's word: PhantomTargetSync
+PhantomRogue	dashes once, one way: after a standstill later (0.31 s measured), not elsewhere
+PhantomSummoner	stands where it was made: after a standstill its orbs come later, not elsewhere
+PickupItem	something that lies on the floor: it is there and taken by the host's word; its clock is for the jump out of a chest or for its look
+Platinum	something that lies on the floor: it is there and taken by the host's word; its clock is for the jump out of a chest or for its look
+Player	LostTimeSync.Of has the clocks of a wizard
+PlayerRoomTutorialNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+PlayerStatusBar	a picture on the screen or in a menu, of this screen alone
+PlayerUIBase	a picture on the screen or in a menu, of this screen alone
+PoisonCircle	the look of a poison trap, 0.75 s
+PoisonField	stands as long as its relic is worn; the clock is for its blows, and damage is the host's
+ProjectileHazard	part of the floor: the host says when it works (TrapClockSync, HazardRoomSync, SurvivalRoomSyncPatch, EntitySpawnSync)
+PvpController	the arena, whose rounds are the host's (PvpRoundSyncPatch)
+PvpEnemySpawner	the arena, whose rounds are the host's (PvpRoundSyncPatch)
+RandomBuildNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+RelicChestUI	a picture on the screen or in a menu, of this screen alone
+RelicDrop	something that lies on the floor: it is there and taken by the host's word; its clock is for the jump out of a chest or for its look
+SBCardInfoPageUI	a picture on the screen or in a menu, of this screen alone
+SBElementPageUI	a picture on the screen or in a menu, of this screen alone
+SBPlayerPageUI	a picture on the screen or in a menu, of this screen alone
+SBPlayerUI	a picture on the screen or in a menu, of this screen alone
+SBSpellPageUI	a picture on the screen or in a menu, of this screen alone
+ShufflerNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+SkillDrop	something that lies on the floor: it is there and taken by the host's word; its clock is for the jump out of a chest or for its look
+SlotsNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+SoulPowerup	something that lies on the floor: it is there and taken by the host's word; its clock is for the jump out of a chest or for its look
+SpellBookNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+SpellBookUI	a picture on the screen or in a menu, of this screen alone
+SpinningFlower	only a look, which goes with what it belongs to or within a moment
+SpriteTrail	only a look, which goes with what it belongs to or within a moment
+StunEffect	only a look, which goes with what it belongs to or within a moment
+SurvivalRoom	part of the floor: the host says when it works (TrapClockSync, HazardRoomSync, SurvivalRoomSyncPatch, EntitySpawnSync)
+TailorNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+ThrownItem	the flight of something thrown, under a second
+TitleScreen	a picture on the screen or in a menu, of this screen alone
+Turret	no arcana of the game makes one; picks by the host's word: WizardHelpers
+UnlockNotifier	a picture on the screen or in a menu, of this screen alone
+VortexParticleEffect	only a look, which goes with what it belongs to or within a moment
+WallWaveColumn	nothing in the game's code makes one
+WardrobeNpc	a person of the hub or the shop: its words and gestures, which no arcana waits for
+WardrobeUI	a picture on the screen or in a menu, of this screen alone
+WindField	stands as long as its relic is worn; the clock is for its blows, and damage is the host's

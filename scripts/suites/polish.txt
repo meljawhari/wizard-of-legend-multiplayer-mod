@@ -1,0 +1,92 @@
+# What makes it pleasant: names, pings, watching others, the lobby, coming back, Steam invitations.
+# The steam-* lines run without Steam itself (AutoTest/LoopbackSteam.cs).
+# <scenario> [instances] [tcp] [profiles=a,b] [chaos=file] [exclusive] [timeout=seconds]
+
+names-hud             timeout=420
+names-hud             lang=English,Japanese timeout=420
+names-hud-3p        3 timeout=420 window=4:3
+names-wide          4 nocompare=too-short lang=English,Japanese,German,Russian timeout=600
+names-wide-versus   4 nocompare=too-short lang=English,Japanese,German,Russian timeout=600
+ping-emote            timeout=420
+ping-emote-3p       3 timeout=420 window=21:9
+spectate-2p           timeout=600
+spectate-3p         3 timeout=600 window=21:9
+spectate-leave        timeout=600
+lobby-ready-start     timeout=420
+lobby-early-guest     timeout=420
+lobby-early-start     timeout=420
+lobby-early-start-versus timeout=420
+lobby-ready-start-3p 3 timeout=420
+reconnect-auto        timeout=600
+reconnect-give-up     timeout=600
+run-restore           timeout=600
+outfit-levels         timeout=420
+host-leaves           timeout=600
+host-leaves-tcp       tcp timeout=600
+host-leaves-summary   timeout=600
+host-quits          3 timeout=600
+host-quits-tcp      3 tcp timeout=600
+guest-leaves          timeout=600
+guest-leaves-3p     3 timeout=600
+run-over-wait         timeout=780
+
+# The mod's screens with a controller, a keyboard and a mouse, all simulated (AutoTest/MenuDevicesProof.cs, SimulatedInput.cs).
+menus-devices         timeout=960
+menus-devices       4 timeout=960 window=21:9
+menus-devices-versus  timeout=960
+# Wheel, on-screen keyboard and lobby by mouse, other resolutions, connecting; two menus at once (MenuWindowsProof.cs).
+menus-windows         timeout=600
+menus-hub             timeout=600 window=4:3
+
+steam-invite          timeout=600
+steam-start           timeout=420
+steam-mixed-3p      3 timeout=420
+lobby-close           nocompare=too-short timeout=420
+own-hud               timeout=420
+own-hud-3p          3 timeout=420
+own-hud-4p          4 timeout=420 window=21:9
+own-hud-versus        timeout=600
+own-hud-versus-4p   4 timeout=600 window=4:3
+layout              1 nocompare=too-short timeout=600
+layout-2              nocompare=too-short lang=English,Japanese timeout=600
+layout-3            3 nocompare=too-short lang=German,Russian,French timeout=600
+layout-4            4 nocompare=too-short lang=English,Japanese,German,Russian timeout=600
+layout-versus         nocompare=too-short timeout=600
+layout-versus-3     3 nocompare=too-short timeout=900
+layout-versus-4     4 nocompare=too-short lang=English,Japanese,German,Russian timeout=900
+guards                nocompare=changed-by-test timeout=600
+arrive-together       timeout=600
+arrive-together     3 timeout=600
+arrive-together       chaos=wan-200 timeout=600
+arrive-slow         3 timeout=600
+arrive-wait         3 timeout=600
+card-shuffler         timeout=600
+grabs                 nocompare=attacks-on-one-screen-only timeout=420
+grabs                 chaos=wan-200 nocompare=attacks-on-one-screen-only timeout=600
+
+# After a won run: dropping out, joining and the host leaving in the ending, credits and epilogue (AutoTest/AfterWinProof.cs).
+drop-ending         3 timeout=780
+drop-credits          timeout=780
+drop-epilogue         timeout=600
+join-credits        3 timeout=780
+join-epilogue       3 timeout=600
+host-leaves-ending  3 timeout=600
+host-leaves-credits 3 timeout=600
+altar-while-reading   timeout=600
+ending-gap          3 timeout=600
+ending-together       timeout=600
+
+# Rounds and a rematch with a known list of winners: a draw, and a winner who falls right after (AutoTest/VersusMatchProof.cs).
+versus-result       4 timeout=900
+versus-result       4 chaos=lossy-5 timeout=900
+versus-result       4 chaos=wan-200 timeout=900
+versus-result       4 chaos=dropout-on-round-end timeout=900
+# One start of the game after the other: host, guest, alone, host again (AutoTest/RolesProof.cs), and the game without a session with the mod's
+# patches in and taken out, for one player and for two at one computer (AutoTest/AloneProof.cs).
+roles                 timeout=1500 then-without-mod
+alone               1 timeout=1200 nocompare=recorder-off
+alone-couch         1 timeout=1200 nocompare=recorder-off
+alone-refused       1 timeout=1200 nocompare=recorder-off
+# What the relic that gives health back shows, which takes eight seconds without a blow.
+health-returns        timeout=420
+health-returns-versus timeout=420

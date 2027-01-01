@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -14,23 +15,49 @@ namespace WolMultiplayer.Network
         private sealed class TcpPeer
         {
             public readonly int ConnId;
-            public TcpClient Client;
+            public readonly TcpClient Client;
+            public readonly IPEndPoint Remote; // still known after the socket is closed
             public readonly object SendLock = new object();
-            public volatile bool Connected;
+            public volatile bool Leaving; // has said goodbye and only waits for the other side to close
+            private int _closed;
 
             public TcpPeer(int connId, TcpClient client)
-            { ConnId = connId; Client = client; }
+            { ConnId = connId; Client = client; Remote = (IPEndPoint)client.Client.RemoteEndPoint; }
+
+            public bool Connected => Thread.VolatileRead(ref _closed) == 0;
+
+            // True for exactly one caller: that one reports the disconnect.
+            public bool Close()
+            {
+                if (Interlocked.Exchange(ref _closed, 1) != 0) return false;
+                try { Client.Client.Shutdown(SocketShutdown.Both); } catch { }
+                try { Client.Close(); } catch { }
+                return true;
+            }
         }
 
-        private const int MaxFrameBytes = 16 * 1024 * 1024;
+        // World data from the host can be large; a guest never sends more than MsgPolicy.HostInboundMax.
+        private const int MaxFrameFromHost = 16 * 1024 * 1024;
+        private const int MaxFrameFromGuest = 4096;
+        // Room for what a peer has not taken yet, minutes of an ordinary session. A peer that lets it fill up does not
+        // read, and is dropped at once: waiting for it would hold the caller (the game's main thread).
+        private const int SendBufferBytes = 4 * 1024 * 1024;
+        // For a frame that the system does not take whole. One that stops in the middle of a frame must not hold a thread.
+        private const int SendTimeoutMs = 2000;
+        private const int ConnectTimeoutMs = 5000; // the system's own is over 20 s
+        private const int FrameTimeoutMs = 10000;
 
         private TcpListener? _listener;
         private TcpPeer? _clientPeer;              // client-side single connection
-        private readonly List<TcpPeer> _peers = new List<TcpPeer>(); // host-side
+        private readonly List<TcpPeer> _peers = new List<TcpPeer>(); // host-side; also guards _running changes
         private int _nextConnId;
-        private Thread? _acceptThread;
+        // Host. The password itself is checked by NetManager; its refusals pass through Send.
+        private readonly PasswordGuard<IPAddress> _passwordGuard = new PasswordGuard<IPAddress>(); // its own lock
+        private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+        private int _maxInboundFrame = MaxFrameFromHost;
         private volatile bool _running;
 
+        // Only the unit tests ask.
         public bool IsConnected
         {
             get
@@ -42,86 +69,140 @@ namespace WolMultiplayer.Network
 
         public Action<int>? OnPeerConnected { get; set; }
         public Action<int, bool>? OnPeerDisconnected { get; set; }
-        public Action? OnConnectFailed { get; set; }
+        public Action<string>? OnConnectFailed { get; set; }
         public Action<int, MsgType, byte[]>? OnMessage { get; set; }
+        public Func<int, bool>? IsJoined { get; set; }
 
         public void StartHost(int port, int maxRemotePeers)
         {
-            // Capacity is enforced by NetManager's slot allocator at Hello time,
-            // not here — maxRemotePeers is accepted for ITransport symmetry.
-
+            // Whether the game is full is decided by NetManager when the Hello arrives, so that the
+            // guest is told so. Here only those who have not joined are limited, see Admit.
+            _maxInboundFrame = MaxFrameFromGuest;
             _listener = new TcpListener(IPAddress.Any, port);
             _listener.Start();
             _running = true;
             Plugin.Log.LogInfo($"[Net/TCP] Hosting on port {port}, capacity {maxRemotePeers} peers...");
-            _acceptThread = new Thread(AcceptLoop) { IsBackground = true, Name = "WolNet-TCP-Accept" };
-            _acceptThread.Start();
+            var listener = _listener;
+            NetThread.Start("WolNet-TCP-Accept", () => AcceptLoop(listener));
         }
 
-        public void StartClient(string host, int port)
+        public void StartClient(JoinTarget target)
         {
-            _running = true;
-            _thread = new Thread(() => ClientLoop(host, port)) { IsBackground = true, Name = "WolNet-Client" };
-            _thread.Start();
-        }
-
-        private Thread? _thread;
-
-        public void Poll() { /* blocking read threads — nothing to pump */ }
-
-        // ------- Host: accept every dialer; the Hello handshake enforces -------
-        // capacity (NetManager Hello handler → Reject reason=full → close).
-        // F4 repair R4: the old accept-time socket close PRECEDED any Hello, so
-        // an over-capacity client saw connect-then-unexpected-drop instead of
-        // the uniform app-level reject UDP already delivers. Rejected peers are
-        // pruned by Disconnect(connId) → RemovePeer, so the peer list stays honest.
-        private void AcceptLoop()
-        {
-            try
+            if (target.Kind == JoinKind.SteamHost)
             {
-                while (_running)
+                Plugin.Log.LogError($"[Net/TCP] Cannot dial {target.Describe()} over TCP");
+                OnConnectFailed?.Invoke(ConnectText.NotSupported);
+                return;
+            }
+            _running = true;
+            NetThread.Start("WolNet-Client", () => ClientLoop(target));
+        }
+
+        // ------- Host: accept thread -------
+        private void AcceptLoop(TcpListener listener)
+        {
+            while (_running)
+            {
+                TcpClient? client = null;
+                try
                 {
-                    TcpClient client;
-                    try { client = _listener!.AcceptTcpClient(); }
-                    catch (Exception) { break; } // listener stopped
-                    if (!_running) { try { client.Close(); } catch { } break; }
-                    client.NoDelay = true;
-                    var peer = new TcpPeer(_nextConnId++, client);
-                    lock (_peers) { _peers.Add(peer); }
-                    Plugin.Log.LogInfo($"[Net/TCP] Peer connId={peer.ConnId} connected. Starting read...");
-                    peer.Connected = true;
-                    var t = new Thread(() => ReadLoop(peer)) { IsBackground = true, Name = "WolNet-TCP-Read" + peer.ConnId };
-                    t.Start();
-                    OnPeerConnected?.Invoke(peer.ConnId);
+                    client = listener.AcceptTcpClient();
+                    Admit(client);
+                }
+                catch (Exception e)
+                {
+                    // Also reached when a dialer is gone again before it was accepted: keep listening.
+                    try { client?.Close(); } catch { }
+                    if (!_running) break;
+                    ThrottledLog.Warn("tcp-accept", $"[Net/TCP] Accept failed: {e.Message}");
+                    Thread.Sleep(10);
                 }
             }
-            finally
-            {
-                Plugin.Log.LogInfo("[Net/TCP] Accept loop exited.");
-            }
+            Plugin.Log.LogInfo("[Net/TCP] Accept loop exited.");
         }
-        // ------- Client thread -------
-        private void ClientLoop(string host, int port)
+
+        private void Admit(TcpClient client)
         {
-            Plugin.Log.LogInfo($"[Net/TCP] Connecting to {host}:{port}...");
+            Prepare(client);
+            var peer = new TcpPeer(_nextConnId, client);
+            _nextConnId = (_nextConnId + 1) % SteamTransport.FirstConnId; // the numbers from there on are Steam's
+            TcpPeer[] others;
+            lock (_peers) others = _peers.ToArray();
+            var waiting = new List<TcpPeer>(); // oldest first, like _peers
+            foreach (var p in others)
+                if (IsJoined == null || !IsJoined(p.ConnId)) waiting.Add(p);
+            if (!PendingLimit.Allows(waiting.ConvertAll(p => p.Remote.Address), peer.Remote.Address, out int giveUp))
+            {
+                peer.Close();
+                ThrottledLog.Warn("tcp-pending", $"[Net/TCP] Closed {peer.Remote}: too many connections that have not joined.");
+                return;
+            }
+            if (giveUp >= 0) RemovePeer(waiting[giveUp], unexpected: true);
+            bool stopped;
+            lock (_peers)
+            {
+                stopped = !_running;
+                if (!stopped) _peers.Add(peer); // only this thread adds
+            }
+            if (stopped) { peer.Close(); return; }
+            ThrottledLog.Info("tcp-peer", $"[Net/TCP] Peer connId={peer.ConnId} connected from {peer.Remote}.", burst: 5);
+            // Reported before the first read, so no message can overtake it.
+            OnPeerConnected?.Invoke(peer.ConnId);
+            NetThread.Start("WolNet-TCP-Read" + peer.ConnId, () => ReadLoop(peer));
+        }
+
+        private static void Prepare(TcpClient client)
+        {
+            client.NoDelay = true;
+            client.SendTimeout = SendTimeoutMs;
+            client.SendBufferSize = SendBufferBytes;
+        }
+
+        // ------- Client thread -------
+        private void ClientLoop(JoinTarget target)
+        {
+            Plugin.Log.LogInfo($"[Net/TCP] Connecting to {target.Describe()}...");
+            var client = new TcpClient();
             try
             {
-                var client = new TcpClient();
-                client.Connect(host, port);
-                client.NoDelay = true;
-                _clientPeer = new TcpPeer(0, client) { Connected = true };
-                Plugin.Log.LogInfo("[Net/TCP] Connected to host! Starting read...");
-                OnPeerConnected?.Invoke(0);
-                ReadLoop(_clientPeer);
+                Dial(client, target);
+                Prepare(client);
             }
             catch (Exception e)
             {
-                if (_running)
-                {
-                    Plugin.Log.LogError($"[Net/TCP] ClientLoop error: {e.Message}");
-                    OnConnectFailed?.Invoke();
-                }
+                try { client.Close(); } catch { }
+                if (!_running) return;
+                Plugin.Log.LogError($"[Net/TCP] Could not connect: {e.Message}");
+                OnConnectFailed?.Invoke(ConnectText.NoAnswer);
+                return;
             }
+
+            var peer = new TcpPeer(0, client);
+            bool stopped;
+            lock (_peers)
+            {
+                stopped = !_running; // cancelled while dialing
+                if (!stopped) _clientPeer = peer;
+            }
+            if (stopped) { peer.Close(); return; }
+            Plugin.Log.LogInfo("[Net/TCP] Connected to host.");
+            OnPeerConnected?.Invoke(0);
+            ReadLoop(peer);
+        }
+
+        // On a thread of its own. BeginConnect takes one of the pool, which the whole game shares: while that was held up, a host that was there had "no answer".
+        private static void Dial(TcpClient client, JoinTarget target)
+        {
+            Exception? failed = null;
+            var ended = new ManualResetEvent(false); // not disposed: a dial that comes to its end after the limit still sets it
+            NetThread.Start("WolNet-Dial", () =>
+            {
+                try { client.Connect(target.Address, target.Port); }
+                catch (Exception e) { failed = e; } // also: closed after the limit
+                finally { ended.Set(); }
+            });
+            if (!ended.WaitOne(ConnectTimeoutMs, false)) throw new TimeoutException($"no answer within {ConnectTimeoutMs / 1000}s");
+            if (failed != null) throw failed;
         }
 
         // ------- Read loop (one per connection) -------
@@ -129,77 +210,100 @@ namespace WolMultiplayer.Network
         {
             byte[] typeBuf = new byte[1];
             byte[] lenBuf = new byte[4];
-            Socket sock = peer.Client.Client;
             try
             {
-                while (peer.Connected && _running)
+                Socket sock = peer.Client.Client;
+                while (peer.Connected)
                 {
+                    sock.ReceiveTimeout = 0; // silence between messages is NetManager's business
                     ReceiveExact(sock, typeBuf, 1);
-                    var msgType = (MsgType)typeBuf[0];
+                    sock.ReceiveTimeout = FrameTimeoutMs;
                     ReceiveExact(sock, lenBuf, 4);
                     int length = BitConverter.ToInt32(lenBuf, 0);
-                    if (length < 0 || length > MaxFrameBytes)
-                        throw new Exception($"Protocol violation: frame length {length} for msg 0x{(byte)msgType:X2}");
+                    if (length < 0 || length > _maxInboundFrame)
+                        throw new InvalidDataException($"frame length {length} for msg 0x{typeBuf[0]:X2}");
                     byte[] data = new byte[length];
-                    if (length > 0) ReceiveExact(sock, data, length);
+                    ReceiveExact(sock, data, length);
 
-                    OnMessage?.Invoke(peer.ConnId, msgType, data);
+                    if (peer.Leaving) continue;
+                    if (typeBuf[0] == (byte)MsgType.Hello && ToldToWait(peer)) continue;
+                    OnMessage?.Invoke(peer.ConnId, (MsgType)typeBuf[0], data);
                 }
             }
-            catch (Exception e)
+            catch (Exception e) { Drop(peer, "Read error", e); }
+        }
+
+        // Host: this address has guessed too often. Its request to join is not looked at.
+        private bool ToldToWait(TcpPeer peer)
+        {
+            byte[] refusal;
+            lock (_passwordGuard)
             {
-                if (peer.Connected && _running)
-                {
-                    Plugin.Log.LogWarning($"[Net/TCP] Read error (connId={peer.ConnId}): {e.Message}");
-                    RemovePeer(peer, unexpected: true);
-                }
+                long now = _clock.ElapsedMilliseconds;
+                if (!_passwordGuard.IsBlocked(peer.Remote.Address, now)) return false;
+                refusal = _passwordGuard.Refusal(peer.Remote.Address, now);
             }
-            Plugin.Log.LogInfo($"[Net/TCP] Read loop exited (connId={peer.ConnId}).");
+            Send(peer.ConnId, MsgType.Reject, refusal, DeliveryMode.ReliableOrdered);
+            return true;
+        }
+
+        private void Drop(TcpPeer peer, string what, Exception e)
+        {
+            if (peer.Leaving) { peer.Close(); return; } // the other side has read everything
+            if (!peer.Connected) return; // closed on purpose
+            ThrottledLog.Warn("tcp-drop", $"[Net/TCP] {what} (connId={peer.ConnId}): {e.Message}", burst: 5);
+            RemovePeer(peer, unexpected: true);
         }
 
         private void RemovePeer(TcpPeer peer, bool unexpected)
         {
-            peer.Connected = false;
-            bool removed = false;
-            lock (_peers) { removed = _peers.Remove(peer); }
-            if (_clientPeer == peer) { /* keep handle; IsConnected reflects flag */ }
-            try { peer.Client.Client?.Shutdown(SocketShutdown.Both); } catch { }
-            try { peer.Client.Close(); } catch { }
-            if (removed || _clientPeer == peer)
-                OnPeerDisconnected?.Invoke(peer.ConnId, unexpected);
+            if (!peer.Close()) return;
+            lock (_peers) { _peers.Remove(peer); }
+            OnPeerDisconnected?.Invoke(peer.ConnId, unexpected);
         }
+
+        public bool LineIsUp(int connId) => false; // the other side's thread answers, see Standstill
 
         public void Send(int connId, MsgType type, byte[] data, DeliveryMode delivery)
         {
             TcpPeer? peer = FindPeer(connId);
             if (peer == null || !peer.Connected) return;
-
-            bool drop = false;
-            Monitor.Enter(peer.SendLock);
-            try
+            if (Goodbye.Is(type)) _goodbye = true; // here: the host says it to each guest by itself
+            if (type == MsgType.Reject && data.Length > 0 && data[0] == Handshake.RejectPassword)
             {
-                SendExact(peer, new byte[] { (byte)type });
-                SendExact(peer, BitConverter.GetBytes(data.Length));
-                SendExact(peer, data);
+                lock (_passwordGuard)
+                {
+                    long now = _clock.ElapsedMilliseconds;
+                    if (!_passwordGuard.CountWrong(peer.Remote.Address, now)) data = _passwordGuard.Refusal(peer.Remote.Address, now);
+                }
             }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning($"[Net/TCP] Send error (connId={connId}): {e.Message}");
-                drop = true;
-            }
-            finally { Monitor.Exit(peer.SendLock); }
 
-            if (drop && peer.Connected) RemovePeer(peer, unexpected: true);
+            var frame = new byte[5 + data.Length];
+            frame[0] = (byte)type;
+            BitConverter.GetBytes(data.Length).CopyTo(frame, 1);
+            data.CopyTo(frame, 5);
+
+            Exception? error = null;
+            lock (peer.SendLock)
+            {
+                try
+                {
+                    var sock = peer.Client.Client;
+                    if (!sock.Poll(0, SelectMode.SelectWrite)) throw new IOException("the other side does not read");
+                    for (int sent = 0; sent < frame.Length;)
+                        sent += sock.Send(frame, sent, frame.Length - sent, SocketFlags.None);
+                }
+                // The stream may now end in half a frame, so the connection is unusable.
+                catch (Exception e) { error = e; }
+            }
+            if (error != null) Drop(peer, "Send error", error);
         }
+
+        private volatile bool _goodbye; // was sent
 
         public void Broadcast(MsgType type, byte[] data, DeliveryMode delivery)
         {
-            // F4-REPAIR (A3 ROOT FIX): _peers is the HOST-side list. A client
-            // registers only _clientPeer (ClientLoop), so broadcasting over
-            // _peers alone silently dropped EVERY client->host message — Hello,
-            // Pong, input — since the multi-peer rewrite: the host never saw a
-            // handshake (ghost "slot -1" peers), RTT never resolved, and the
-            // liveness watchdog exempted never-spoken peers forever.
+            // _peers is the host's list; a client only has _clientPeer.
             TcpPeer? cli = _clientPeer;
             if (cli != null) { Send(cli.ConnId, type, data, delivery); return; }
 
@@ -216,7 +320,8 @@ namespace WolMultiplayer.Network
 
         private TcpPeer? FindPeer(int connId)
         {
-            if (_clientPeer != null && _clientPeer.ConnId == connId) return _clientPeer;
+            TcpPeer? cli = _clientPeer;
+            if (cli != null) return cli.ConnId == connId ? cli : null;
             lock (_peers)
             {
                 foreach (var p in _peers) if (p.ConnId == connId) return p;
@@ -225,23 +330,35 @@ namespace WolMultiplayer.Network
         }
 
         public int ReliableQueueDepth => 0; // the OS socket buffer hides its backlog
+        public int UnreliableRoom => int.MaxValue; // everything goes one way
 
         public void Stop()
         {
-            _running = false;
-            try { _listener?.Stop(); } catch { }
-            TcpPeer[] all;
-            lock (_peers) { all = _peers.ToArray(); _peers.Clear(); }
-            var list = new List<TcpPeer>(all);
-            if (_clientPeer != null) list.Add(_clientPeer);
-            foreach (var p in list)
+            var all = new List<TcpPeer>();
+            lock (_peers)
             {
-                p.Connected = false;
-                try { p.Client?.Client?.Shutdown(SocketShutdown.Both); } catch { }
-                try { p.Client?.Close(); } catch { }
+                _running = false;
+                all.AddRange(_peers);
+                _peers.Clear();
+                if (_clientPeer != null) all.Add(_clientPeer);
+                _clientPeer = null;
             }
-            _clientPeer = null;
+            try { _listener?.Stop(); } catch { }
             _listener = null;
+            if (_goodbye) LetThemRead(all);
+            foreach (var p in all) p.Close();
+        }
+
+        // Closing while the other side still sends resets the connection, and what it has not read yet is gone, the goodbye with it.
+        private void LetThemRead(List<TcpPeer> all)
+        {
+            foreach (var p in all)
+            {
+                p.Leaving = true;
+                try { p.Client.Client.Shutdown(SocketShutdown.Send); } catch { p.Close(); }
+            }
+            long until = _clock.ElapsedMilliseconds + Goodbye.WaitMs;
+            while (all.Exists(p => p.Connected) && _clock.ElapsedMilliseconds < until) Thread.Sleep(5);
         }
 
         private static void ReceiveExact(Socket sock, byte[] buf, int count)
@@ -250,17 +367,9 @@ namespace WolMultiplayer.Network
             while (received < count)
             {
                 int n = sock.Receive(buf, received, count - received, SocketFlags.None);
-                if (n == 0) throw new Exception("Connection closed by remote.");
+                if (n == 0) throw new IOException("Connection closed by remote.");
                 received += n;
             }
-        }
-
-        private static void SendExact(TcpPeer peer, byte[] buf)
-        {
-            var sock = peer.Client!.Client;
-            int sent = 0;
-            while (sent < buf.Length)
-                sent += sock.Send(buf, sent, buf.Length - sent, SocketFlags.None);
         }
     }
 }

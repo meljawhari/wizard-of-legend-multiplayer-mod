@@ -1,0 +1,7 @@
+{
+  "seed": 2,
+  "base": { "delayMs": 25 },
+  "rules": [
+    { "on": "purchase", "action": { "dropoutMs": 3000 } }
+  ]
+}

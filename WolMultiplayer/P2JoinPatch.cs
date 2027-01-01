@@ -12,14 +12,19 @@ namespace WolMultiplayer
     // stream has spawned that slot's wizard. A guest confirming there spawned wizard 0
     // itself, on a device with playerID -1, which the injector treats as local hardware:
     // the host's wizard then copied the guest's aim and attacks on the guest's screen.
+    // On the host the second panel stays closed too: the wizards there belong to guests, and a
+    // couch player's wizard would get no input. Hosting starts at the title screen only, where no wizard is
+    // left, and ends there: so nobody shares the host's couch in a session, and SessionLoadout has no save of such a player to keep.
     [HarmonyPatch(typeof(PlayerCharacterSelectUI), "ClaimInputDevice")]
     internal static class ClientPanelClaimPatch
     {
         [HarmonyPrefix]
-        static bool Prefix(ref bool __result)
+        static bool Prefix(PlayerCharacterSelectUI __instance, ref bool __result)
         {
-            if (!NetManager.IsConnected || NetManager.IsHost) return true;
-            Plugin.Log.LogInfo("[Sync] Ignored Confirm on the guest's join panel (the host spawns every wizard)");
+            bool closed = NetManager.HostsSession ? __instance.playerID != 0
+                                                  : NetManager.IsConnected && !NetManager.IsHost;
+            if (!closed) return true;
+            Plugin.Log.LogInfo($"[Sync] Ignored Confirm on join panel {__instance.playerID}");
             __result = false;
             return false;
         }
@@ -36,7 +41,7 @@ namespace WolMultiplayer
         static bool Prefix(PlayerCharacterSelectUI __instance)
         {
             // Host only: spawn joiners whenever the panel is up, P1 has joined,
-            // and they haven't. Not gated on JoinRequested — PvP's ResetStage
+            // and they haven't. Not a one-shot on join — PvP's ResetStage
             // destroys players and clears p2Joined between rounds, so everyone
             // must auto-rejoin every time.
             // (Client puppets spawn from the PlayerState stream, not from this
@@ -49,7 +54,9 @@ namespace WolMultiplayer
             // Wait for P1 to join first so we don't race ahead of them.
             if (__instance.playerID == 1
                 && __instance.activated
-                && !GameController.p2Joined
+                && GameController.playerScripts[1] == null
+                && NetManager.IsSlotConnected(1)
+                && VersusRound.MaySpawn(1)
                 && GameController.p1Joined)
             {
                 Rewired.Player rewiredP1 = ReInput.players.GetPlayer(1);
@@ -64,7 +71,7 @@ namespace WolMultiplayer
                 // which blocks P1 from claiming it when they press Confirm to join.
                 // InputInjector handles all P2 input from the network instead.
                 var inputDev = new ChaosInputDevice(rewiredP1);
-                // ROUTING-CRITICAL (2026-08-25): the injector keys off device.playerID.
+                // ROUTING-CRITICAL: the injector keys off device.playerID.
                 // Without this the P2 device keeps playerID=0 -> host routes it as
                 // vanilla/original -> P2's puppet reads dead unclaimed Rewired maps and
                 // freezes in gameplay.
@@ -81,7 +88,6 @@ namespace WolMultiplayer
                 AccessTools.Method(typeof(PlayerCharacterSelectUI), "SpawnPlayer").Invoke(__instance, null);
                 AccessTools.Method(typeof(PlayerCharacterSelectUI), "Disable").Invoke(__instance, new object[] { false });
 
-                NetManager.ConsumeJoinRequest();
                 Plugin.Log.LogInfo("[Net] P2 spawned.");
                 didSpawn = true;
             }
@@ -95,26 +101,27 @@ namespace WolMultiplayer
         }
 
         // Slots 2..N direct-spawn retry loop — HOST ONLY, called once per frame
-        // from Plugin.LateUpdate. Spawned EXACTLY like stream puppets:
+        // from the pump. Spawned EXACTLY like stream puppets:
         // Player.Spawn + AssignPlayerID + device.playerID set. Gated on a live
         // network peer holding the slot so empty slots stay empty. RE-CHECKED
-        // EVERY FRAME (F2): a single shot behind the P2-spawn frame lost any
-        // slot whose peer handshake landed late or whose spawn threw transiently
-        // — with no retry path. Idempotent via the scripts[s] null-check;
+        // EVERY FRAME: a single shot would lose any slot whose peer handshake
+        // lands late or whose spawn throws transiently. Idempotent via the scripts[s] null-check;
         // re-fires after PvP ResetStage destroys players, same as the P2 path.
         //
-        // F2 wave-R3 (HOP-3): AT MOST ONE SPAWN PER FRAME. Placement searches
-        // sample Physics2D colliders; a transform-only teleport made in the
-        // SAME frame still holds its OLD collider pose, so back-to-back
-        // placements double-booked one cell (exact 0.00u stacking,
-        // autotest-runs/2026-08-25_12-11-11) or read every candidate blocked
-        // and left the wizard at the shared origin (_12-21-47). Spacing spawns
-        // across frames lets each body settle before the next search. This loop
-        // deliberately does NOT live in the P2JoinPatch prefix anymore: that
-        // patch rides PlayerCharacterSelectUI.Update, and Disable() calls
-        // SetActive(false) (decompile L175-183) — after slot 1 joins the panel
-        // never Updates again, which silently killed all slot-2+ retries when
-        // the loop was first serialized (run 2026-08-25_15-52-29).
+        // AT MOST ONE SPAWN PER FRAME. Placement searches sample Physics2D
+        // colliders; a transform-only teleport made in the SAME frame still
+        // holds its OLD collider pose, so back-to-back placements would
+        // double-book one cell or read every candidate as blocked. Spacing
+        // spawns across frames lets each body settle before the next search.
+        // This loop does NOT live in the P2JoinPatch prefix: that patch rides
+        // PlayerCharacterSelectUI.Update, and Disable() calls SetActive(false)
+        // — after slot 1 joins the panel never Updates again.
+        //
+        // Slot 1 comes here only where the game shows no join panel (on a floor). Panels react
+        // within a frame, so a slot 1 that is still missing after this long will not get one.
+        private const float PanelWaitSec = 1f;
+        private static float _slot1MissingSince = -1f; // unscaled time, negative = not missing
+
         internal static void TickDirectSpawns()
         {
             if (!NetManager.IsConnected || !NetManager.IsHost) return;
@@ -122,26 +129,38 @@ namespace WolMultiplayer
 
             var scripts = GameController.playerScripts;
             if (scripts == null) return;
-            // STRICT ORDER (hub-4 evidence, run 2026-08-25_16-07-23): slots >= 2
-            // place only AFTER slot 1 exists. Slot 1 is placed by the vanilla
+            // STRICT ORDER: slots >= 2
+            // place only AFTER a slot 1 that is about to come. Slot 1 is placed by the vanilla
             // SpawnPlayer tail, which knows nothing of our separation floor — if
             // a direct slot lands first, vanilla later drops slot 1 wherever it
             // likes and the baseline pairwise margin collapses to ~0.01u.
-            if (scripts.Length < 2 || scripts[1] == null) return;
-            for (int s = 2; s < NetManager.MaxSlots && s < Plugin.MaxPlayersValue; s++)
+            if (scripts.Length < 2) return;
+            if (scripts[1] == null && NetManager.IsSlotConnected(1) && VersusRound.MaySpawn(1))
+            {
+                if (_slot1MissingSince < 0f || LoadingScreen.loading) _slot1MissingSince = Time.unscaledTime;
+                if (Time.unscaledTime - _slot1MissingSince < PanelWaitSec) return;
+                _slot1MissingSince = -1f;
+                if (!SpawnDirectSlot(1)) return;
+                GameController.p2Joined = true;
+                var panel = CharacterSelectUI.P2CharacterSelectUI;
+                if (panel != null && panel.activated) panel.Disable(false);
+                return;
+            }
+            _slot1MissingSince = -1f;
+            for (int s = 2; s < NetManager.MaxSlots && s < scripts.Length; s++)
             {
                 if (scripts[s] != null) continue;              // already in-game
                 if (!NetManager.IsSlotConnected(s)) continue;  // nobody owns this slot
+                if (!VersusRound.MaySpawn(s)) continue;        // joined during a round
                 SpawnDirectSlot(s);
-                break;                                         // one spawn per frame (HOP-3)
+                break;                                         // one spawn per frame
             }
         }
 
-        // Direct spawn for one network slot >= 2 plus the pieces the UI path
-        // gets natively from SpawnPlayer but this path historically skipped:
-        // the active-set refresh (root duo cap) and near-partner placement
-        // (CORRECTED ROOT CAUSE: without it slots materialize stacked on the
-        // shared PlayerSpawnArea origin with a stale active list).
+        // Direct spawn for one network slot plus the pieces the UI path
+        // gets natively from SpawnPlayer: the active-set refresh (root duo
+        // cap) and near-partner placement (without it slots materialize
+        // stacked on the shared PlayerSpawnArea origin).
         private static bool SpawnDirectSlot(int s)
         {
 #if DEBUG
@@ -185,63 +204,50 @@ namespace WolMultiplayer
             }
         }
 
-        // Partner-relative placement, mirroring the tail of the vanilla
-        // CharacterSelectUI.SpawnPlayer: teleport next to ANY other active
-        // wizard (GetAvailableNearbyLocation randomizes so consecutive slots
-        // land apart); second chance + portal effect if the first search fails.
-        //
-        // F2 wave-R3 (HOP-3): the search samples Physics2D colliders
-        // (OverlapCircleNonAlloc, Entity.cs:997-1019) whose poses LAG
-        // transform-only teleports — back-to-back placements double-booked a
-        // cell (exact stacking, autotest-runs/2026-08-25_12-11-11) or read all
-        // candidates blocked (_12-21-47). This game's Unity lacks
-        // Physics2D.SyncProfile, so we verify against TRANSFORM truth (written
-        // synchronously by TeleportToArea) and redraw: TeleportToPartner
-        // re-randomizes per call, so bounded retries find a transform-distinct
-        // cell or fail loudly through the residue-tagged fallback.
-        private const int MaxPlacementAttempts = 8;
-        // Comfortably above the scenario's 0.75u pairwise-separation floor, and
-        // ACHIEVABLE on vanilla's placement ring (8 candidates at radius 1.0,
-        // Globals.Vector2DirectionalArray) — 1.1u demanded in run
-        // 2026-08-25_16-03-00 was geometrically unreachable and everything
-        // degraded to the fallback.
-        private const float MinPlacementSeparation = 0.95f;
-
+        // Beside another wizard, like the tail of the game's CharacterSelectUI.SpawnPlayer. The game takes
+        // any free place around that wizard by chance. With three or four wizards that can be a taken one: it
+        // looks at colliders, and those of a wizard placed in this frame are still where it came from. So
+        // take the place furthest from everybody.
         private static void PlaceNearPartner(Player player)
         {
-            for (int attempt = 0; attempt < MaxPlacementAttempts; attempt++)
+            Vector2? best = null;
+            float room = 0f;
+            foreach (var other in GameController.playerScripts)
             {
-                if (!player.TeleportToPartner(-1, showSpawnPortal: false, excludeOrigin: true))
-                    continue;
-                if (!PlacementIsDistinct(player)) continue;
-                PoolManager.GetPoolItem<AnimEffect>("TeleportEffect").Play(player.transform.position, string.Empty);
+                if (other == null || other == player) continue;
+                foreach (var place in Entity.GetAvailableNearbyLocations(other.transform.position, true))
+                {
+                    float distance = ToNearestWizard(place, player);
+                    if (distance <= room + 0.01f) continue;
+                    room = distance;
+                    best = place;
+                }
+            }
+            if (best != null)
+            {
+                player.transform.position = best.Value;
 #if DEBUG
                 CoverageProbe.Hit("F2.spawn.partner-placed");
 #endif
-                return;
             }
+            else
+            {
 #if DEBUG
-            CoverageProbe.Hit("F2.spawn.partner-fallback");
+                CoverageProbe.Hit("F2.spawn.partner-fallback");
 #endif
-            Plugin.Log.LogWarning($"[Net] Slot {player.playerID} placement: {MaxPlacementAttempts} attempts did not separate; accepting vanilla fallback.");
-            player.TeleportToPartner(-1, showSpawnPortal: true, excludeOrigin: true);
+                Plugin.Log.LogWarning($"[Net] Slot {player.playerID}: no free place beside another wizard");
+                player.TeleportToPartner(-1, showSpawnPortal: true, excludeOrigin: true);
+            }
             PoolManager.GetPoolItem<AnimEffect>("TeleportEffect").Play(player.transform.position, string.Empty);
         }
 
-        // Transform positions are the synchronous truth after a teleport (the
-        // physics body catches up later); comparing transforms therefore sees
-        // every prior placement immediately, stale colliders notwithstanding.
-        private static bool PlacementIsDistinct(Player placed)
+        private static float ToNearestWizard(Vector2 place, Player except)
         {
-            var scripts = GameController.playerScripts;
-            if (scripts == null) return true;
-            Vector2 pos = placed.transform.position;
-            foreach (var p in scripts)
-            {
-                if (p == null || p == placed) continue;
-                if (Vector2.Distance(pos, p.transform.position) < MinPlacementSeparation) return false;
-            }
-            return true;
+            float nearest = float.MaxValue;
+            foreach (var wizard in GameController.playerScripts)
+                if (wizard != null && wizard != except)
+                    nearest = Mathf.Min(nearest, Vector2.Distance(place, wizard.transform.position));
+            return nearest;
         }
     }
 }

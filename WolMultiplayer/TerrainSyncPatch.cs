@@ -1,136 +1,137 @@
-using System.Collections.Generic;
-using System.IO;
+using System;
 using HarmonyLib;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer
 {
-    // Pits and other terrain edits are made by tile-mutating decorations with local
-    // random rolls (e.g. HallwayPitDecoration, spawnChance 0.24). Instead of syncing
-    // each decoration, the host sends the final terrain grid and the client overwrites.
+    // The finished tiles of a generated floor: what is wall, floor or pit, and the pictures on it.
+    // Decorations change both with their own dice (a pit in a hallway, a statue on a wall pillar,
+    // rubble, cracks, paths). Instead of syncing each decoration, the host sends the final grid
+    // and the guest takes it over. What a decoration places as an object comes with SpawnData.
     //
-    // MUST run at TileGrid.InitLayerVertices — the step that computes each tile's mesh
-    // vertex/uv data — BEFORE it runs. LevelGenerator order is: InitLayerVertices →
-    // GenerateWalls → MeshGenerator. Applying at GenerateWalls (the old point) was too
-    // late: the vertices were already built from the OLD terrain, so overwriting
-    // tile.terrain afterward left vertex/uv arrays mismatched → "Mesh.uv is out of
-    // bounds" → invisible floor on the client (found via logs 2026-08-04). Decorations
-    // (which finalize pits) run before InitLayerVertices, so terrain is final here.
+    // This must happen right before TileGrid.InitLayerVertices, the first of the steps that build
+    // the floor (vertices, wall colliders, meshes, pits). Decorations are done by then. Later is
+    // too late: the vertices would belong to the old tiles, and the floor would be invisible.
+    //
+    // Tiles that nothing decorated get their variant while the meshes are built (SharedDice).
     [HarmonyPatch(typeof(TileGrid), "InitLayerVertices")]
     internal static class TerrainSyncPatch
     {
+        // A layer's own tile set name is mostly empty, which stands for the floor's. The property never says so,
+        // and a layer with a name counts as touched for good, on one side only if the name was filled in.
+        private static readonly AccessTools.FieldRef<TileLayerData, string?> OwnTileSet =
+            AccessTools.FieldRefAccess<TileLayerData, string?>("_tileSetName");
+
         [HarmonyPrefix]
         static void Prefix(TileGrid __instance)
         {
-            if (!NetManager.IsConnected) return;
+            // Single rooms build their own small grids with the same call.
+            if (!ReferenceEquals(__instance, Level.tileGrid)) return;
 
             if (NetManager.IsHost && SpawnSync.HostGenActive)
             {
-                byte[] data = SerializeTerrain(__instance);
-                // F4 step 3 (WorldReplay): retain the exact bytes being
-                // broadcast so a later mid-level join/rejoin can replay THIS
-                // floor's final terrain byte-identically. (Justified boundary
-                // extension: this is the ONLY TerrainData serialization site —
-                // without it the join-replay bundle cannot exist.)
-                WorldReplay.RetainTerrain(data);
+                var floor = ReadFloor(__instance);
+                byte[] data = floor.Write();
+                WorldReplay.RetainTerrain(data); // the same bytes for a later joiner
                 NetManager.SendMsg(MsgType.TerrainData, data);
-                Plugin.Log.LogInfo($"[TerrainSync] TerrainData sent: {data.Length} bytes (pre-vertices)");
+                Plugin.Log.LogInfo($"[TerrainSync] TerrainData sent: {floor.Rows}x{floor.Cols} tiles, " +
+                    $"{floor.Looks.Count} different, {data.Length} bytes");
             }
-            else if (!NetManager.IsHost && NetManager.PendingTerrainData != null)
+            else if (SpawnSync.ClientGenActive && NetManager.PendingTerrainData != null)
             {
-                byte[] data = NetManager.ConsumePendingTerrainData();
-                ApplyTerrain(__instance, data);
-            }
-        }
-
-        // RLE encoding: [rows:4][cols:4] then runs of [value:1][runLength:4].
-        // value 0 = null tile, otherwise terrainType + 1.
-        static byte[] SerializeTerrain(TileGrid grid)
-        {
-            using (var ms = new MemoryStream())
-            using (var w = new BinaryWriter(ms))
-            {
-                int rows = grid.RowCount, cols = grid.ColCount;
-                w.Write(rows);
-                w.Write(cols);
-
-                byte runValue = 0;
-                int runLength = 0;
-                for (int r = 0; r < rows; r++)
-                {
-                    for (int c = 0; c < cols; c++)
-                    {
-                        var tile = grid[r, c];
-                        byte v = tile == null ? (byte)0 : (byte)((int)tile.terrain + 1);
-                        if (v == runValue) { runLength++; continue; }
-                        if (runLength > 0) { w.Write(runValue); w.Write(runLength); }
-                        runValue = v;
-                        runLength = 1;
-                    }
-                }
-                if (runLength > 0) { w.Write(runValue); w.Write(runLength); }
-                w.Flush();
-                return ms.ToArray();
+                Apply(__instance, FloorTiles.Read(NetManager.ConsumePendingTerrainData()));
             }
         }
 
-        static void ApplyTerrain(TileGrid grid, byte[] data)
+        private static FloorTiles ReadFloor(TileGrid grid)
         {
-            using (var ms = new MemoryStream(data))
-            using (var r = new BinaryReader(ms))
-            {
-                int rows = r.ReadInt32();
-                int cols = r.ReadInt32();
-                if (rows != grid.RowCount || cols != grid.ColCount)
+            var floor = new FloorTiles(grid.RowCount, grid.ColCount);
+            var look = new TileLook();
+            for (int row = 0; row < floor.Rows; row++)
+                for (int col = 0; col < floor.Cols; col++)
                 {
-                    Plugin.Log.LogWarning($"[TerrainSync] Grid size mismatch: host {rows}x{cols} " +
-                        $"vs local {grid.RowCount}x{grid.ColCount} — skipping");
-                    return;
+                    ReadTile(grid[row, col], look);
+                    floor.Add(look);
                 }
+            return floor;
+        }
 
-                int changed = 0, structureMismatch = 0;
-                int row = 0, col = 0;
-                while (ms.Position < ms.Length)
+        private static void ReadTile(Tile tile, TileLook look)
+        {
+            look.Clear();
+            if (tile == null) return;
+            look.Terrain = (byte)((int)tile.terrain + 1);
+            look.Overlay = (byte)tile.overlay;
+            look.Path = (sbyte)tile.path;
+            look.PitOverride = (sbyte)tile.pitOverrideType;
+            look.Obstacle = tile.obstacle;
+            look.PathTileSet = tile.pathTileSetID ?? "";
+            foreach (var kv in tile.layers)
+            {
+                var layer = kv.Value;
+                if (layer.IsDefault()) continue;
+                look.Layers.Add(new LayerLook
                 {
-                    if (row >= rows)
+                    Layer = (byte)Array.IndexOf(Tile.tileLayerNames, kv.Key),
+                    TileSet = OwnTileSet(layer) ?? "",
+                    Picture = layer.tileSetID,
+                    Flags = (byte)((layer.flipX ? LayerLook.FlipX : 0) | (layer.flipY ? LayerLook.FlipY : 0)
+                                   | (layer.hasDoodad ? LayerLook.HasDoodad : 0))
+                });
+            }
+        }
+
+        private static void Apply(TileGrid grid, FloorTiles floor)
+        {
+            if (floor.Rows != grid.RowCount || floor.Cols != grid.ColCount)
+            {
+                Plugin.Log.LogWarning($"[TerrainSync] Grid size mismatch: host {floor.Rows}x{floor.Cols} " +
+                    $"vs local {grid.RowCount}x{grid.ColCount}, skipping");
+                return;
+            }
+
+            int terrain = 0, pictures = 0, structure = 0, at = 0;
+            var mine = new TileLook();
+            foreach (var run in floor.Runs)
+            {
+                var look = floor.Looks[run.Look];
+                for (int i = 0; i < run.Count; i++, at++)
+                {
+                    Tile tile = grid[at / floor.Cols, at % floor.Cols];
+                    // The layout is synced, so a tile on one side only is a fault of its own.
+                    if (tile == null || look.Terrain == 0)
                     {
-                        // Run stream claims more cells than the grid — corrupt or
-                        // hostile payload. Stop at the grid end instead of indexing
-                        // out of range mid-level-generation.
-                        Plugin.Log.LogWarning("[TerrainSync] Trailing run data beyond grid — payload truncated/corrupt?");
-                        break;
+                        if (tile != null || look.Terrain != 0) structure++;
+                        continue;
                     }
-                    byte v = r.ReadByte();
-                    int run = r.ReadInt32();
-                    if (run < 0) throw new System.IO.InvalidDataException($"Negative run length: {run}");
-                    for (int i = 0; i < run; i++)
-                    {
-                        var tile = grid[row, col];
-                        if (v == 0)
-                        {
-                            // Host has no tile here. Layout is synced, so a local tile
-                            // here means structural divergence — log, don't touch.
-                            if (tile != null) structureMismatch++;
-                        }
-                        else
-                        {
-                            var terrain = (Tile.TerrainType)(v - 1);
-                            if (tile == null)
-                            {
-                                structureMismatch++;
-                            }
-                            else if (tile.terrain != terrain)
-                            {
-                                tile.terrain = terrain;
-                                changed++;
-                            }
-                        }
-                        col++;
-                        if (col >= cols) { col = 0; row++; }
-                    }
+                    ReadTile(tile, mine);
+                    if (mine.Equals(look)) continue;
+                    if (mine.Terrain != look.Terrain) terrain++;
+                    else pictures++;
+                    WriteTile(tile, look);
                 }
-                Plugin.Log.LogInfo($"[TerrainSync] Applied: {changed} tiles corrected, " +
-                    $"{structureMismatch} structural mismatches");
+            }
+            Plugin.Log.LogInfo($"[TerrainSync] Applied: {terrain} tiles had another terrain, {pictures} another look, " +
+                $"{structure} structural mismatches");
+        }
+
+        private static void WriteTile(Tile tile, TileLook look)
+        {
+            tile.terrain = (Tile.TerrainType)(look.Terrain - 1);
+            tile.overlay = (Tile.OverlayType)look.Overlay;
+            tile.path = (Tile.FloorType)look.Path;
+            tile.pitOverrideType = (Tile.FloorType)look.PitOverride;
+            tile.obstacle = look.Obstacle;
+            tile.pathTileSetID = look.PathTileSet;
+            tile.InitLayersDict(true);
+            foreach (var from in look.Layers)
+            {
+                var layer = tile.layers[Tile.tileLayerNames[from.Layer]];
+                layer.tileSetName = from.TileSet;
+                layer.tileSetID = from.Picture;
+                layer.flipX = (from.Flags & LayerLook.FlipX) != 0;
+                layer.flipY = (from.Flags & LayerLook.FlipY) != 0;
+                layer.hasDoodad = (from.Flags & LayerLook.HasDoodad) != 0;
             }
         }
     }

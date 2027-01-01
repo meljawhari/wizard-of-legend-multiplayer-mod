@@ -1,0 +1,195 @@
+# Whatever hunts somebody by itself, or strikes for a while by a clock of its own, and is no enemy: helpers, orbs, seekers and things that wizards, enemies and rooms set down.
+# The host's word often only starts it. Can its beginning or its end lie elsewhere on a guest, when that word is late, or a blow or a push comes first?
+# kind <TAB> answer <TAB> where or why
+#   told     the host says the place; the third field names where in the mod
+#   follows  it has no place of its own
+#   moment   it can begin a step beside, and is over before a word would help
+#   unused   no player comes across it
+#   base     others are made of it, or it strikes nobody
+# tools/PatchCheck/HelperPlaces.cs finds the kinds in the game and fails until each has a row. Never write an answer that nobody checked.
+AeroRing	follows	has no place of its own: it goes with its wizard or its target, and that one is held at the host's place
+AirBossVortex	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+AirChannel	moment	begins where the wizard, the shot or the target is on each screen, and is over within some 0.6 s: a word would come when half of it is over
+AirSentry	told	SetDowns.cs: the host says where it began, and a guest's goes there
+AirSlideTrap	told	SetDowns.cs: the host says where it began, and a guest's goes there
+AirSpinner	follows	has no place of its own: it goes with its wizard or its target, and that one is held at the host's place
+AirTrail	unused	no code of the game ever creates what makes it
+AirVolleyArrow	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+AquaBlitzBall	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+AquaBubble	unused	no code of the game ever creates what makes it
+AquaDragon	told	DragonFlights.cs
+AquaFrost	unused	no code of the game ever creates what makes it
+AquaPrisonProjectile	told	TargetCaughtSync.cs: whom it caught, and where
+AquaVortex	moment	begins where the wizard, the shot or the target is on each screen, and is over within some 0.6 s: a word would come when half of it is over
+Arrow	told	ReboundSync.cs: where it turns to the next target or comes back
+ArrowShower	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+AttackOrb	follows	has no place of its own: it goes with the enemy that it turns around
+BabylonScales	moment	one blow around the wizard as it begins
+BallLightning	told	TargetCaughtSync.cs: whom it caught, and where
+BasicMinion	base	what others are made of; each of those has a row of its own
+BlazingComboProjectile	moment	begins where the wizard, the shot or the target is on each screen, and is over within some 0.6 s: a word would come when half of it is over
+Blizzard	told	SetDowns.cs: the host says where it began, and a guest's goes there (since HELPERPLACES)
+BoltRush	unused	no code of the game ever creates what makes it
+BoulderDrop	moment	begins where the wizard, the shot or the target is on each screen, and is over within some 0.6 s: a word would come when half of it is over
+BoulderShield	told	GripSync.cs: around whom; the shield goes round its wizard
+ChaosBall	told	a shot: whom it touches is the host's word (ArcanaMeets.cs, ShotsMeet.cs, ShotStops.cs, GrabSync.cs), and its way is that of the press
+ChaosCircle	moment	comes to be where a ward, a shot or a wave ends, and those ends are told (WardShots.cs, LateBursts.cs, WavePieces.cs)
+ChaosCluster	told	SetDowns.cs: the host says where it began, and a guest's goes there (since HELPERPLACES)
+ChaosEraser	told	TargetCaughtSync.cs: whom it caught, and where
+ChaosExplosion	moment	comes to be where a ward, a shot or a wave ends, and those ends are told (WardShots.cs, LateBursts.cs, WavePieces.cs)
+ChaosLungeClone	moment	begins where the wizard, the shot or the target is on each screen, and is over within some 0.6 s: a word would come when half of it is over
+ChaosMinion	told	MinionLasers.cs: the laser; the body follows the stream of enemies
+ChaosNullifier	unused	no code of the game ever creates what makes it
+ChaosPillar	moment	comes to be where a ward, a shot or a wave ends, and those ends are told (WardShots.cs, LateBursts.cs, WavePieces.cs)
+ChaosSwordProjectile	told	ShotPlaceSync.cs: where it comes down, goes off or bursts
+ChaosSwordSummon	moment	the sword as it forms beside its wizard, before it flies (ShotPlaceSync.cs)
+ChaosWard	told	SetDowns.cs its place, WardShots.cs where it throws
+ChaosWeapon	told	a shot: whom it touches is the host's word (ArcanaMeets.cs, ShotsMeet.cs, ShotStops.cs, GrabSync.cs), and its way is that of the press
+ChargeFamiliar	told	WizardHelpers.cs: the way of its charge
+ChessPiece	told	SetDowns.cs: the host says where it began, and a guest's goes there (since HELPERPLACES)
+CircleBurner	told	SetDowns.cs: the host says where it began, and a guest's goes there (since HELPERPLACES)
+CreepingTendril	follows	has no place of its own: it goes with its wizard or its target, and that one is held at the host's place
+DecoyDash	unused	no code of the game ever creates what makes it
+DragonBreath	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+EarthAxe	told	AxeLanding.cs
+EarthClap	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+EarthDrill	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+EarthExplosion	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+EarthFloorSpike	moment	begins where the wizard, the shot or the target is on each screen, and is over within some 0.6 s: a word would come when half of it is over
+EarthLance	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+EarthMinion	told	the body follows the stream of enemies, and it strikes with that (WizardHelpers.cs, SlashAims.cs)
+EarthPillar	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+EarthRebound	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+EarthSeeker	told	SeekerSync.cs: where it goes off and leaps
+EarthWard	told	SetDowns.cs: the host says where it began, and a guest's goes there
+EarthWheel	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+Earthquake	unused	no code of the game ever creates what makes it
+ElectricAura	follows	has no place of its own: it goes with whom it is around
+Entity	base	what others are made of; each of those has a row of its own
+ExplosionShield	follows	an enemy strikes with it from where it stands, and it stands where the host's does (Network/EnemyStateSync.cs)
+FinalBossRoomEventHandler	base	strikes nobody: loot (FloorLootSync.cs), the ghost of a fallen wizard, the room of the last boss
+FireAura	follows	has no place of its own: it goes with whom it is around
+FireBomb	follows	has no place of its own: it goes with whom it sticks to
+FireBounce	moment	begins where the wizard, the shot or the target is on each screen, and is over within some 0.6 s: a word would come when half of it is over
+FireMinion	told	MinionStrikes.cs: from where each strike goes and which way; the body follows the stream of enemies
+FirePillar	moment	where a leap lands or whom a blow held (AimReadSync.cs, HeldTarget.cs), and those are the host's; that of enemies GroundAims.cs
+FireWard	told	SetDowns.cs: the host says where it began, and a guest's goes there
+FireZone	follows	an enemy strikes with it from where it stands, and it stands where the host's does (Network/EnemyStateSync.cs)
+FlakField	moment	begins where the wizard, the shot or the target is on each screen, and is over within 0.85 s (seven measured, 95 % within 0.69 s): a word would come when a third of it is over
+FlameLeap	moment	begins where the wizard, the shot or the target is on each screen, and is over within some 0.6 s: a word would come when half of it is over
+FlamePunch	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+FlameSeeker	told	SeekerSync.cs: where it goes off and leaps
+FlameShield	follows	has no place of its own: it goes with whom it is around
+FlameSwirl	follows	has no place of its own: it goes with its wizard or its target, and that one is held at the host's place
+FlameTrap	told	SetDowns.cs: the host says where it began, and a guest's goes there
+FloorSpike	told	GrabSync.cs and ContactTraps.cs: whom it catches; it lies where a wave or the floor put it
+FreezingLungeFist	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+FrostField	follows	has no place of its own: it goes with whom it is around
+FrostPunchCube	unused	no code of the game ever creates what makes it
+FrostStab	follows	an enemy strikes with it from where it stands, and it stands where the host's does (Network/EnemyStateSync.cs)
+FrostSwing	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+Ghost	base	strikes nobody: loot (FloorLootSync.cs), the ghost of a fallen wizard, the room of the last boss
+GraspingEarth	told	GripSync.cs: around whom; the shield goes round its wizard
+GraspingEarthWave	told	GripSync.cs: around whom; the shield goes round its wizard
+HealthPowerup	base	strikes nobody: loot (FloorLootSync.cs), the ghost of a fallen wizard, the room of the last boss
+HomingMissile	told	ShotTargetSync.cs: whom, and of one made up for where it is by now; MissilesPast.cs: what it touches first
+IceChakram	follows	has no place of its own: it goes with its wizard or its target, and that one is held at the host's place
+IceDecoy	told	SetDowns.cs: the host says where it began, and a guest's goes there
+IceField	follows	an enemy strikes with it from where it stands, and it stands where the host's does (Network/EnemyStateSync.cs)
+IceFist	unused	no code of the game ever creates what makes it
+IceLance	told	a shot: whom it touches is the host's word (ArcanaMeets.cs, ShotsMeet.cs, ShotStops.cs, GrabSync.cs), and its way is that of the press
+IceSeeker	told	SeekerSync.cs: where it goes off and leaps
+IceTrap	told	ContactTraps.cs, AttackTouchSync.cs, OtherTargets.cs: whom it meets or aims at
+IonSpike	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+LanceStab	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+Laser	told	ContactTraps.cs, AttackTouchSync.cs, OtherTargets.cs: whom it meets or aims at
+LaserBeam	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+LightningChain	follows	an enemy strikes with it from where it stands, and it stands where the host's does (Network/EnemyStateSync.cs)
+LightningComboProjectile	unused	no code of the game ever creates what makes it
+LightningFist	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+LightningMinion	told	MinionStrikes.cs: from where each strike goes and which way; the body follows the stream of enemies
+LightningShadow	moment	begins where the wizard, the shot or the target is on each screen, and is over within some 0.6 s: a word would come when half of it is over
+LightningStream	moment	a stroke of 0.1 s; that of a minion MinionStrikes.cs, that of a seeker SeekerSync.cs
+LightningSwordSummon	follows	turns around its target, lets go of it to strike once at where that one stands, and is gone
+LightningWard	told	SetDowns.cs: the host says where it began, and a guest's goes there
+MagmaBomb	told	HunterSync.cs: where it bursts
+MetalOrb	follows	an enemy strikes with it from where it stands, and it stands where the host's does (Network/EnemyStateSync.cs)
+MeteorStrike	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+MobiusIgnitionMarker	unused	no code of the game ever creates what makes it
+MortalCoil	told	WallReach.cs: how far; that of the last boss AimAhead.cs
+MortalCoilProjectile	told	a shot: whom it touches is the host's word (ArcanaMeets.cs, ShotsMeet.cs, ShotStops.cs, GrabSync.cs), and its way is that of the press
+Movement	base	what others are made of; each of those has a row of its own
+NpcWizard	unused	no code of the game ever creates what makes it
+PhantomArcher	told	PhantomTargetSync.cs: whom, and from where or to where
+PhantomKnight	told	KnightRuns.cs: where each run ends, and which way the last one goes
+PhantomLancer	told	PhantomTargetSync.cs: whom, and from where or to where
+PhantomMage	told	PhantomMages.cs
+PhantomOrb	told	PhantomTargetSync.cs: whom, and from where or to where
+PhantomRogue	told	a shot: whom it touches is the host's word (ArcanaMeets.cs, ShotsMeet.cs, ShotStops.cs, GrabSync.cs), and its way is that of the press
+PhantomSummoner	told	PhantomTargetSync.cs: whom, and from where or to where
+PickupItem	base	strikes nobody: loot (FloorLootSync.cs), the ghost of a fallen wizard, the room of the last boss
+PiercingShock	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+PlantBarrage	told	SetDowns.cs: the host says where it began, and a guest's goes there; the small one circles it
+PoisonBolasProjectile	told	a shot: whom it touches is the host's word (ArcanaMeets.cs, ShotsMeet.cs, ShotStops.cs, GrabSync.cs), and its way is that of the press
+PoisonBomb	told	SetDowns.cs: the host says where it began, and a guest's goes there; that of enemies GroundAims.cs and BossAimPlaces.cs
+Projectile	base	what others are made of; each of those has a row of its own
+ProjectileFamiliar	unused	no code of the game ever creates what makes it
+RockBarrage	unused	no code of the game ever creates what makes it
+SandBlast	unused	no code of the game ever creates what makes it
+Seeker	base	what others are made of; each of those has a row of its own
+Shark	told	it comes up where its bait lands, and SetDowns.cs says where that began
+ShatterStone	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+ShieldCharge	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+ShockBurstOrb	told	the places that a boss picks (Network/EnemyStateSync.cs, AimAhead.cs, GroundAims.cs)
+ShockDart	told	ReboundSync.cs: where it turns to the next target or comes back
+ShockDragon	told	ShotPlaceSync.cs: where it comes down, goes off or bursts
+ShockNova	told	SetDowns.cs: the host says where it began, and a guest's goes there (since HELPERPLACES)
+ShockSpear	told	ReboundSync.cs: where it turns to the next target or comes back
+SlicingBarrageField	told	SetDowns.cs: the host says where it began, and a guest's goes there (since HELPERPLACES)
+Snowman	unused	no code of the game ever creates what makes it
+StoneWall	unused	no code of the game ever creates what makes it
+StunBurst	moment	begins where the wizard, the shot or the target is on each screen, and is over within some 0.6 s: a word would come when half of it is over
+Surfboard	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+SwordStorm	told	a shot: whom it touches is the host's word (ArcanaMeets.cs, ShotsMeet.cs, ShotStops.cs, GrabSync.cs), and its way is that of the press
+ThrownBoulder	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+ThrownCaltrop	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+ThrownCoffinBlock	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+ThrownMiniBlob	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+ThunderAnchor	told	SetDowns.cs: the host says where it began, and a guest's goes there (since HELPERPLACES); ThrowLanding.cs: and where it comes down
+ThunderBoom	follows	an enemy strikes with it from where it stands, and it stands where the host's does (Network/EnemyStateSync.cs)
+ThunderJavelin	told	the places that a boss picks (Network/EnemyStateSync.cs, AimAhead.cs, GroundAims.cs)
+ThunderOrbProjectile	told	ReboundSync.cs: where it turns to the next target or comes back
+ThunderSeeker	told	SeekerSync.cs: where it goes off and leaps
+Tornado	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+TornadoKick	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+TornadoKickBase	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+TumbleFist	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+Turret	unused	no code of the game ever creates what makes it
+UnstableGround	moment	where a leap lands or whom a blow held (AimReadSync.cs, HeldTarget.cs), and those are the host's; that of enemies GroundAims.cs
+VacuumExplosion	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+VacuumFlame	told	a shot: whom it touches is the host's word (ArcanaMeets.cs, ShotsMeet.cs, ShotStops.cs, GrabSync.cs), and its way is that of the press
+VacuumShot	told	a shot: whom it touches is the host's word (ArcanaMeets.cs, ShotsMeet.cs, ShotStops.cs, GrabSync.cs), and its way is that of the press
+VineJumpWhip	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+VineMinion	unused	no code of the game ever creates what makes it
+VinePullProjectile	unused	no code of the game ever creates what makes it
+VineTrap	told	ArcanaMeets.cs: which one closes, and around whom; GrabSync.cs: where that one is; it lies where a wave or the floor put it
+VoidShift	told	SetDowns.cs: the host says where it began, and a guest's goes there (since HELPERPLACES)
+VoltSplinterProjectile	told	ReboundSync.cs: where it turns to the next target or comes back
+VortexOrbital	told	circles its wizard; OrbitalFlights.cs: where it flies off and where it comes to rest
+VortexTrap	told	ContactTraps.cs, AttackTouchSync.cs, OtherTargets.cs: whom it meets or aims at
+Ward	base	what others are made of; each of those has a row of its own
+WaterBarrage	told	ShotPlaceSync.cs: where it comes down, goes off or bursts
+WaterBlast	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+WaterBomb	told	coverage/aims.tsv, at the state that makes it: the place that an enemy picks is the host's, and of an arcana the way
+WaterBounceProjectile	told	ReboundSync.cs: where it turns to the next target or comes back
+WaterMinion	told	MinionStrikes.cs: from where each strike goes and which way; the body follows the stream of enemies
+WaterWard	told	SetDowns.cs: the host says where it began, and a guest's goes there
+Wave	base	what others are made of; each of those has a row of its own
+WhirlingAxe	told	AxeSticks.cs: thrown from one unit behind its wizard, it stops at walls: where one holds it and where it comes down. As it circles it goes with its wizard
+WindFalcon	told	FalconTurns.cs
+WindLance	told	ShotPlaceSync.cs: where it comes down, goes off or bursts
+WindMinion	told	the body follows the stream of enemies, and it strikes with that (WizardHelpers.cs, SlashAims.cs); from where its spin begins: MinionStrikes.cs
+WindSeeker	told	SeekerSync.cs: where it goes off and leaps
+WindSlam	follows	part of a blow of a wizard or an enemy: it is where the body is and goes its way, and those are the host's (Network/PlayerStateSync.cs, WallReach.cs, SlashAims.cs)
+WindWall	unused	no code of the game ever creates what makes it
+WindWard	told	SetDowns.cs: the host says where it began, and a guest's goes there

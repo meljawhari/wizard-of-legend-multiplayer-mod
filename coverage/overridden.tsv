@@ -1,0 +1,86 @@
+# Methods of the game that override one which the mod patches and never call it, so that the patch does not run for them: why that is right. Read by tools/PatchCheck (Overridden.cs),
+# which fails for one that is neither here nor patched itself by the same class, and for a line whose classes have changed.
+# override<TAB>classes of the mod whose patches do not run for it<TAB>why
+AirDart::ResetProjectile	StoredShots	never in a store: the patch is for the shots of the bosses that are used again
+AirSpinner::FixedUpdate	ShotStops	goes round its wizard and is driven by that: it has no flight that could be held back
+AirSpinner::ResetProjectile	StoredShots	never in a store: the patch is for the shots of the bosses that are used again
+Blockcade::OnTriggerEnter2D	PropSync	nothing breaks it by a touch: a wizard near it only puts it among what can be aimed at (touch.tsv)
+BoltRail::Start	RefusedSounds	of a basic arcana, which is never taken back once it was cast
+Boss+BossDeadState::Update	KnightRuns	empty: the body of a boss does not go, so there is nothing to keep for a phantom knight
+Boss+BossSkillState::UpdateTargetVector	OtherTargets	BossAimPlaces.cs tells the aims of the bosses
+BroomNpc::OnTriggerStay2D	NpcCompany, NpcOwnershipPatch, TutorialSync	empty: nobody can talk to it
+Candle::OnTriggerEnter2D	PropSync	empty: nothing breaks it by a touch
+ChaosEraser::ResetProjectile	StoredShots	never in a store: the patch is for the shots of the bosses that are used again
+ChaosSwordProjectile::ResetProjectile	StoredShots	never in a store: the patch is for the shots of the bosses that are used again
+FinalBoss+FinalBossSuperBeamState::UpdateTargetVector	BossAimPlaces	aims through FinalBoss.GetTrackingVector, which AimAhead.cs patches
+FinalBoss+FinalBossSuperCoilState::UpdateTargetVector	BossAimPlaces	aims through FinalBoss.GetTrackingVector, which AimAhead.cs patches
+FinalBoss+FinalBossSuperEraserState::UpdateTargetVector	BossAimPlaces	aims through FinalBoss.GetTrackingVector, which AimAhead.cs patches
+FinalBoss+FinalBossSuperSpearState::UpdateTargetVector	BossAimPlaces	aims through FinalBoss.GetTrackingVector, which AimAhead.cs patches
+FireMinionProjectile::ResetProjectile	StoredShots	never in a store: the patch is for the shots of the bosses that are used again
+Fireball::ResetProjectile	StoredShots	never in a store: the patch is for the shots of the bosses that are used again
+FlameBuster::ResetProjectile	StoredShots	never in a store: the patch is for the shots of the bosses that are used again
+IceBeam::Start	RefusedSounds	empty: nothing sounds there
+LaserOrb::ApplyGlobalStats	EnemyScaling	empty: the game gives it no share of the modifiers for all enemies, so it has the same health for any number of players and on every screen
+LoadoutNpc::OnTriggerStay2D	NpcCompany, TutorialSync	turns to nobody; that only its own player speaks to it is patched there itself (NpcOwnershipPatch); stands in no tutorial
+MimicNpc::OnTriggerStay2D	NpcCompany, TutorialSync	turns to nobody; that only its own player speaks to it is patched there itself (NpcOwnershipPatch); stands in no tutorial
+MobiusIgnition::Start	RefusedSounds	makes an explosion and plays nothing itself; RefusedThings.cs names it among what makes a thing
+MultiShotArrow::ResetProjectile	StoredShots	never in a store: the patch is for the shots of the bosses that are used again
+OutfitStoreItem::Buy	FriendSounds	bought with platinum on the screen of its buyer alone, so no friend hears it by this way
+PhantomArcher::Update	EnemySyncPatch	a friend of its wizard: only an enemy is driven by the host
+PhantomLancer::Update	EnemySyncPatch	a friend of its wizard: only an enemy is driven by the host
+PhantomMage::Update	EnemySyncPatch	a friend of its wizard: only an enemy is driven by the host
+PhantomOrb::Start	RefusedSounds	made by a phantom long after its cast was granted
+PhantomOrb::Update	EnemySyncPatch	a friend of its wizard: only an enemy is driven by the host
+PhantomRogue::Update	EnemySyncPatch	a friend of its wizard: only an enemy is driven by the host
+PhantomSummoner::Update	EnemySyncPatch	a friend of its wizard: only an enemy is driven by the host
+Pinata+PinataDeadState::EnemyDropLoot	EnemyPuppets, EnemySyncPatch	FloorLootSync.cs stops what it calls on a guest (SpawnGoldValue, DropSkill): only its confetti is left
+Player+AirDartBasic::ExecuteAttack	LateShots	makes its thing in a method of its own, which CastThings.cs names
+Player+AirSpinBasic::ExecuteAttack	LateShots	makes its thing in a method of its own, which CastThings.cs names
+Player+AquaCrestBasic::ExecuteAttack	LateShots	makes its thing in a method of its own, which CastThings.cs names
+Player+BaseDashState::Update	CutCasts, HoldTells	it goes by clocks of its own, and CutCasts makes up only for a cast that waits for its picture alone; only an arcana that is held is watched, and this is none
+Player+BaseJumpState::Update	CutCasts, HoldTells	it goes by clocks of its own, and CutCasts makes up only for a cast that waits for its picture alone; only an arcana that is held is watched, and this is none
+Player+EarthSpikeBasic::ExecuteAttack	LateShots	makes its thing in a method of its own, which CastThings.cs names
+Player+FireBounceBasic::ExecuteAttack	LateShots	makes its thing in a method of its own, which CastThings.cs names
+Player+FlameCrossBasic::ExecuteAttack	LateShots	makes its thing in a method of its own, which CastThings.cs names
+Player+FreezingLungeState::HandleHoldButton	HeldWays, HoldTells	lets go by its own clock and asks no button (button-clocks.tsv)
+Player+MeleeAttackState::Update	HoldTells	a swing is no arcana that is held; whether it is charged is told by ChargedSwings.cs
+Player+NegMeleeState::HandleHoldButton	HeldWays, HoldTells	lets go by its own clock and asks no button (button-clocks.tsv)
+Player+ProjectileChainAttackState::HandleHoldButton	HeldWays, HoldTells	lets go by its own clock and asks no button (button-clocks.tsv)
+Player+TeleStrikeState::Update	CutCasts, HoldTells	it goes by clocks of its own, and CutCasts makes up only for a cast that waits for its picture alone; only an arcana that is held is watched, and this is none
+Player+ThunderOrbBasic::ExecuteAttack	LateShots	makes its thing in a method of its own, which CastThings.cs names
+Player+UseAirStreakBasic::ExecuteAttack	LateShots	makes its thing in a method of its own, which CastThings.cs names
+Player+UseBaseBeam::StartAttack	VolleyShots	calls it in a method beside it (BaseStartAttack)
+Player+UseBlazingBlitz::Update	CutCasts, HoldTells	it goes by clocks of its own, and CutCasts makes up only for a cast that waits for its picture alone; only an arcana that is held is watched, and this is none
+Player+UseChaosBasic::ExecuteAttack	LateShots	makes its thing in a method of its own, which CastThings.cs names
+Player+UseFireOrbBasic::ExecuteAttack	LateShots	makes its thing in a method of its own, which CastThings.cs names
+Player+UseFlameSwirl::Update	CutCasts, HoldTells	it goes by a clock that is due in its first picture, and CutCasts asks for it by name; only an arcana that is held is watched, and this is none
+Player+UseFlameWolf::Update	CutCasts, HoldTells	it goes by clocks of its own, and CutCasts makes up only for a cast that waits for its picture alone; only an arcana that is held is watched, and this is none
+Player+UseFrostBlock::HandleHoldButton	HeldWays, HoldTells	lets go by its own clock and asks no button (button-clocks.tsv)
+Player+UseFrostSurf::OnExit	CutCasts, LandingsOwed, LeapLayer, StepShots	its work is a ride: a cut ends it, and nothing is owed; it has no strike at its end; puts its wizard back among the others by itself; it does not work in steps
+Player+UseGraspingEarth::HandleHoldButton	HeldWays	asks for no aim while it is held
+Player+UseHeroicLeap::Update	CutCasts, HoldTells	it goes by clocks of its own, and CutCasts makes up only for a cast that waits for its picture alone; only an arcana that is held is watched, and this is none
+Player+UseLightningFist::HandleHoldButton	HeldWays, HoldTells	lets go by its own clock and asks no button (button-clocks.tsv)
+Player+UseMortalCoil::Update	CutCasts, HoldTells	it goes by clocks of its own, and CutCasts makes up only for a cast that waits for its picture alone; only an arcana that is held is watched, and this is none
+Player+UseRockThrowBasic::ExecuteAttack	LateShots	makes its thing in a method of its own, which CastThings.cs names
+Player+UseShatterStone::Update	CutCasts, HoldTells	it goes by clocks of its own, and CutCasts makes up only for a cast that waits for its picture alone; only an arcana that is held is watched, and this is none
+Player+UseShockNova::HandleHoldButton	HeldWays	asks for no aim while it is held
+Player+UseThrowBoulder::Update	CutCasts, HoldTells	it goes by clocks of its own, and CutCasts makes up only for a cast that waits for its picture alone; only an arcana that is held is watched, and this is none
+Player+UseTornadoKick::Update	CutCasts, HoldTells	it goes by clocks of its own, and CutCasts makes up only for a cast that waits for its picture alone; only an arcana that is held is watched, and this is none
+Player+UseWhirlwind::Update	CutCasts, HoldTells	it goes by clocks of its own, and CutCasts makes up only for a cast that waits for its picture alone; only an arcana that is held is watched, and this is none
+Player+WaterArcBasic::ExecuteAttack	LateShots	makes its thing in a method of its own, which CastThings.cs names
+PvpStageLoader::LoadNextLevel	ClientSceneLockPatch	calls GameController.LoadLevel, which only the host may (ClientLoadGatePatch)
+ShockDart::HandleCollision	ShotPlaceSync	the patch is for the orbs of the ice boss alone (WaterBarrage)
+SpellBookNpc::OnTriggerStay2D	NpcCompany, TutorialSync	turns to nobody; that only its own player speaks to it is patched there itself (NpcOwnershipPatch); stands in no tutorial
+Summoner+SummonerMinionState::SummonEnemy	GuestSummonBlock, SummonedHealth	EntitySpawnSyncHooks.cs patches it with the same rule, and tells of what it makes itself, with its health (EntitySpawn)
+Summoner+SummonerSeekerState::SummonEnemy	GuestSummonBlock, SummonedHealth	EntitySpawnSyncHooks.cs patches it with the same rule, and tells of what it makes itself, with its health (EntitySpawn)
+ThrownBoulder::Start	RefusedSounds	plays no sound
+ThunderOrbProjectile::HandleCollision	ShotPlaceSync	the patch is for the orbs of the ice boss alone (WaterBarrage)
+ThunderOrbProjectile::ResetProjectile	StoredShots	never in a store: the patch is for the shots of the bosses that are used again
+TreasureChest::OnTriggerEnter2D	PropSync	empty: nothing breaks it by a touch
+TreasureChestParty::Start	PropSync, RefusedSounds	is found by the scan of the floor, or where it stands; no cast makes a chest
+VacuumFlame::ResetProjectile	StoredShots	never in a store: the patch is for the shots of the bosses that are used again
+VoltSplinterProjectile::HandleCollision	ShotPlaceSync	the patch is for the orbs of the ice boss alone (WaterBarrage)
+WardrobeNpc::OnTriggerStay2D	NpcCompany, TutorialSync	turns to nobody; that only its own player speaks to it is patched there itself (NpcOwnershipPatch); stands in no tutorial
+WaterArcProjectile::ResetProjectile	StoredShots	never in a store: the patch is for the shots of the bosses that are used again
+WaterBounceProjectile::HandleCollision	ShotPlaceSync	the patch is for the orbs of the ice boss alone (WaterBarrage)
+WindBall::ResetProjectile	StoredShots	never in a store: the patch is for the shots of the bosses that are used again

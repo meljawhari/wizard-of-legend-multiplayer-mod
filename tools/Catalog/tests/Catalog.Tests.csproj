@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Run: dotnet run, with this folder as the project. Exit code 1 when a test fails. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <UseAppHost>false</UseAppHost>
+    <StartupObject>SyncCompare.Tests.TestRunner</StartupObject>
+  </PropertyGroup>
+
+  <!-- The made-up session and the runner are those of SyncCompare's own tests. -->
+  <ItemGroup>
+    <Compile Include="..\Coverage.cs;..\ModParts.cs;..\ShownBy.cs;..\Dice.cs;..\Makers.cs;..\TwoPlayers.cs;..\CodeAnswers.cs;..\OwnChoices.cs;..\RunReader.cs;..\RunCache.cs" Link="tool\%(Filename)%(Extension)" />
+    <Compile Include="..\..\SyncCompare\*.cs" Exclude="..\..\SyncCompare\Program.cs" Link="compare\%(Filename)%(Extension)" />
+    <Compile Include="..\..\..\WolMultiplayer\Network\OwnFall.cs" Link="mod\OwnFall.cs" />
+    <Compile Include="..\..\SyncCompare\tests\Session.cs;..\..\SyncCompare\tests\TestRunner.cs" Link="session\%(Filename)%(Extension)" />
+    <Compile Include="..\..\..\WolMultiplayer.Tests\Workers.cs" Link="session\Workers.cs" />
+    <Compile Include="..\..\..\WolMultiplayer.Tests\Silence.cs" Link="session\Silence.cs" />
+    <None Include="..\..\SyncCompare\rules.default.json" Link="rules.default.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

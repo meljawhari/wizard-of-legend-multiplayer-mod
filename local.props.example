@@ -9,6 +9,10 @@
          instances for multi-instance testing (see BUILDING.md). Semicolon-separated. -->
     <!-- <ExtraDeployDirs>D:\WoL-P2;D:\WoL-P3;D:\WoL-P4</ExtraDeployDirs> -->
 
+    <!-- Optional: where the test harness keeps its game copies (scripts/setup-lane.ps1).
+         Must be outside the game folder. Default C:\WoL-Lanes. -->
+    <!-- <LaneRoot>D:\WoL-Lanes</LaneRoot> -->
+
     <!-- Optional: set to false to stop Debug builds from deploying into the game. -->
     <!-- <DeployOnBuild>false</DeployOnBuild> -->
   </PropertyGroup>

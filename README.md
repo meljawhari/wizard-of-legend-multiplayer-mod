@@ -1,28 +1,37 @@
 # Wizard of Legend Online Multiplayer
 
-Play **Wizard of Legend online with up to 4 players** - co-op runs through the dungeon, or
-free-for-all versus matches. The base game only supports two players on one screen; this mod
-lets friends join over the internet or your local network, each on their own computer.
+Play **Wizard of Legend online with up to 4 players**: co-op runs through the dungeon, or
+free-for-all versus matches. The base game only supports two players on one screen. With this
+mod, each friend plays on their own computer, over the internet or your local network.
 
-## Features
+## What it does
 
-- **Online co-op for 2-4 players** - explore the hub, change your loadout, run the dungeon,
-  share gold, relics and shop purchases, fight enemies together.
-- **Online versus for 2-4 players** - free-for-all rounds, last wizard standing wins, with win
-  counters for every player and a rematch option.
-- **Your own wizard** - every player keeps their own outfit and arcana from their own save.
-- **Join mid-game** - friends can join (or rejoin after a disconnect) while a session is running.
-- **Connection display** - your ping and signal strength are shown in the top-right corner.
+- **Co-op for 2-4 players:** tutorial, hub, dungeon floors and bosses together. Gold is shared.
+- **Versus for 2-4 players:** free-for-all rounds, last wizard standing wins.
+- **Your own wizard and your own save:** your outfit, arcana and relic come from your save, and a
+  friend's loadout is never written into it.
+- **Join by address or by Steam invite** (invites are new and not yet tried with real Steam).
+- **A lobby** that shows who is in, their ping and who is ready.
+- **Join late or come back:** friends can join a running game, and a friend whose connection
+  drops reconnects to the same wizard.
+- **The same loot for everyone:** coins, orbs, relics and arcana lie on every screen.
+- **Ghosts:** fallen wizards follow their friends and collect souls to get back up.
+- **See each other:** names, arrows to friends out of sight, their health, pings and emotes.
+- **The same display for everyone,** in co-op and versus: your own health, relics and arcana are on
+  the left, and a list at the top right shows the health and signature charge of all the others.
+- **In-game settings:** including an optional password and tougher enemies for 3-4 players.
 
 What's new in each version: see the [changelog](CHANGELOG.md).
 
 ## Before you start
 
 - **Every player needs their own copy of Wizard of Legend** and must install this mod.
-- **Everyone must use the same version of the mod.** If versions differ, the game tells you
-  and refuses the connection.
-- **Back up your save first** (recommended). The mod adjusts save data to make room for 4
-  players. Save locations:
+- **Everyone needs the same version of the mod.** Otherwise the join is refused, and the guest reads which version the
+  host has.
+- **Your save:** before an online session the mod copies your save files into a `wol-mp-backup-...`
+  folder next to your save folder. The copy from before your first online session stays; of the later ones
+  (`wol-mp-backup-session-...`, made when the save has changed) the newest five. A copy of your own never hurts either.
+  Save locations:
   - Windows: `%USERPROFILE%\AppData\LocalLow\Contingent99\Wizard of Legend`
   - macOS: `~/Library/Application Support/Contingent99/Wizard of Legend`
   - Linux / Steam Deck (Proton): `steamapps/compatdata/445980/pfx/drive_c/users/steamuser/AppData/LocalLow/Contingent99/Wizard of Legend`
@@ -31,7 +40,7 @@ What's new in each version: see the [changelog](CHANGELOG.md).
 
 | Platform | Status |
 |---|---|
-| Windows | Supported and tested |
+| Windows | Supported |
 | Linux / Steam Deck (via Proton) | Should work (uses the Windows version of the game) - not yet tested |
 | macOS | Untested - may work, see the macOS notes below |
 
@@ -67,88 +76,162 @@ Download **BepInEx 5.4.x** (5.4.23 is tested) from the
 ### Step 2 - Install the mod
 
 1. Download `WolMultiplayer-vX.Y.Z.zip` from the
-   [Releases page](https://github.com/SlightlyEpic/wizard-of-legend-multiplayer-mod/releases).
+   [Releases page](../../releases).
    The same zip works on every platform.
 2. Extract it into `BepInEx/plugins/` inside your game folder, so that folder contains:
    - `WolMultiplayer.dll`
    - `LiteNetLib.dll`
    - `System.Runtime.Serialization.dll`
    - the `WolHud` folder (connection signal icons)
+   - `WolMultiplayer-LICENSE.txt` and `WolMultiplayer-THIRD-PARTY-NOTICES.md` (the licences; the mod runs without them)
 3. Start the game. You should see a new **Online Multiplayer** option on the title screen.
 
 ## How to play
 
 ### Connecting
 
-1. Everyone starts the game and picks **Online Multiplayer** on the title screen.
-2. **The host** picks **Host Game**. The screen shows "Hosting on port 7890...".
-3. **Everyone else** picks **Join Game**, types the host's IP address and presses Enter.
-   The IP is remembered for next time.
-4. Once connected you'll see "Connected!". Leave the menu - **only the host chooses what to
-   play**. Everyone else waits on the title screen and is brought along automatically.
+**Host**
+1. Pick **Online Multiplayer** on the title screen, then **Host Game**. The lobby opens.
+2. Bring your friends in: pick **Invite Friends**, or give them your address. The lobby shows it: "At home" for friends in the same
+   house, "By VPN" for friends in the same virtual LAN tool. The port is 7890.
+3. When they are in, pick **Start Adventure** or **Start Versus**.
+
+**Friends**
+1. Pick **Online Multiplayer**, then **Join Game**, type the host's address (four numbers, such
+   as `192.168.1.20`) and press Enter. The address is remembered. With a controller, a small keyboard opens on the screen.
+2. In the lobby, pick **Ready** when you want to start. The host can start without it.
+3. If the host is already playing, you are brought into the game.
+
+**Steam invites** are new: they have only been tested with a stand-in, not with real Steam yet.
+- **Invite Friends** is shown to the host when Steam is running. It opens Steam's invite window,
+  which needs the Steam Overlay. Joining by address keeps working beside it.
+- A friend accepts the invite in Steam. If they are in a run, they join once they are back on the
+  title screen.
+
+**Password (optional):** the host and friends enter the same one in **Multiplayer Settings**
+before hosting and joining. Friends who come through a Steam invite don't need it. It keeps strangers out. It is not
+encrypted, so don't use a password you use anywhere else.
+It does not apply to anyone in the host's Steam lobby, and everyone in the lobby can invite their own friends.
+
+**Leaving:** in the lobby, pick **Leave**. During a game, go back to the title screen from the
+pause menu. The host picks **Close Lobby** or quits the game; the others then read "The host left
+the game." If the host only goes back to the title screen, everyone returns to the lobby.
 
 ### Co-op
 
-1. The host picks **Two Players** on the title screen.
-2. The host joins with their wizard as usual. The other players appear next to them
-   automatically, with their own outfits and arcana.
-3. Play as normal: visit the hub NPCs, enter the dungeon, fight, loot and shop together.
+1. The host picks **Start Adventure** in the lobby.
+2. The host's wizard joins as usual. The others appear next to it.
+3. Play as normal: visit the hub, enter the dungeon, fight, loot and shop.
 
-Tip: if the host has never finished the tutorial, **Two Players** starts the tutorial
-instead. The host should complete the tutorial in single player first.
+Everyone enters a new level together. If another computer is still loading, you read
+"Waiting for the others..." for a moment.
+
+If the host has not finished the tutorial, it starts first, and you play it together.
+
+After a run, the host chooses where to go next. The others read "Waiting for the host" on the
+summary and can leave with Cancel.
 
 ### Versus
 
-1. The host picks **Versus** on the title screen.
-2. Everyone fights in free-for-all rounds - the last wizard standing wins the round.
+1. The host picks **Start Versus** in the lobby.
+2. Fight free-for-all rounds. The last wizard standing wins the round.
 3. When the match ends, the winner chooses rematch or exit.
+
+### When you fall (co-op)
+
+The game's own rules apply, also with 3 or 4 players:
+
+- While someone is alive, a fallen wizard becomes a ghost. Slain enemies leave souls; when your
+  bar is full, confirm to get back up.
+- Press **Interact** as a ghost to follow a different player.
+- Whoever is still down gets up on the next floor with a little health.
+- The run is over when nobody is alive and nobody has an item that brings them back.
+
+### Pings and emotes
+
+- **Middle mouse button, T or a left stick click:** a short press marks a spot. Hold it to choose
+  an expression from a small wheel.
+- **Keys 1-4:** send an expression directly.
+- An input you have bound to a game action stays with the game.
 
 ### Good to know
 
-- **Pausing only opens your own menu.** The game keeps running for everyone, so your wizard can
-  still be hit while you're in the menu.
-- **Each player's camera follows their own wizard.**
-- **Joining late:** players can join while the host is already playing. They're brought to the
-  host's current floor (occasionally on the next floor change).
-- **Leaving:** if a guest leaves, everyone else keeps playing. If the host leaves or the
-  connection drops, everyone returns to the title screen.
+- **Pausing:** your menu stops only you; your friends see "Paused" above your wizard and can keep
+  playing. In co-op the world stops when everyone has the menu open. Versus never stops.
+- **Finding each other:** names over the other wizards, an arrow at the screen edge for those
+  out of sight, and their health. Arrows and health can be turned off.
+- **Names:** the others see your Steam name, unless you enter a different one under **Your Name**
+  in the settings.
+- **Purchases and rewards:** gold is shared by the group. Platinum is your own: what you buy with
+  platinum in the hub is paid from, and unlocked in, your own save.
+- **Joining late:** friends can join while you are already playing. They are brought to your
+  current floor with the group's gold. In versus they play from the next round.
+- **A new player joining in the hub** skips the tutorial: their save marks it as done.
+- **Losing the connection:** the others keep playing. In co-op the wizard waits, unharmed, for
+  the **Rejoin Time** (60 seconds unless the host changes it). The game reconnects by itself and
+  shows the time left; **Stop Trying** ends it. You get your wizard back with its arcana and
+  relics. Don't close the game, or you lose the wizard. In versus, a player who leaves is out of
+  the round. With a Rejoin Time of 0 there are no attempts.
+
+- **"Waiting for ...":** that friend's game stands still, for example because they drag its window. Their wizard stops, and in co-op it
+  cannot be hurt. If it is the host's game, everything stands. After a minute the game counts as lost.
 
 ## Playing over the internet
 
-The host's IP address is what other players type into **Join Game**.
+The host's address is what the others type into **Join Game**.
 
-- **Same house / local network:** use the host's local IP address (for example `192.168.1.20`).
-- **Over the internet**, either:
-  - **Use a virtual LAN tool** (easiest) such as Tailscale, ZeroTier or Radmin VPN. Everyone
+- **Same house / local network:** use the host's local address (for example `192.168.1.20`).
+- **Over the internet,** either:
+  - **Use a virtual LAN tool** (easiest), such as Tailscale, ZeroTier or Radmin VPN. Everyone
     joins the same virtual network and uses the host's address from that tool. No router setup.
   - **Or forward a port:** the host forwards **UDP port 7890** on their router to their computer
-    and gives friends their public IP address.
-- Only the host needs an open port. Guests don't.
+    and gives friends their public address. Set a password if you do this.
+- Only the host needs an open port.
+- Addresses are IPv4 only. If the host's connection has only IPv6, or shares its IPv4 address with others (common with mobile and some
+  cable providers), port forwarding cannot work: use a virtual LAN tool or a Steam invite.
 - If a firewall prompt appears when hosting, allow the game.
 
-The host plays with no delay; guests feel their connection's ping. The game plays best with
-low ping (nearby players or a local network).
+Your own moves and hits show at once, also as a guest. What the host decides (damage, health,
+pickups) arrives with your ping, shown in the top-right corner. The game plays best with low ping.
 
 ## Settings
 
-Settings are in `BepInEx/config/dev.wol.multiplayer.cfg`, created the first time you start the
-game with the mod. Edit it while the game is closed.
+Change them in the game under **Multiplayer Settings**: in the **Online Multiplayer** menu on the
+title screen or in the lobby, or under **Multiplayer** in the pause menu during a session. They are saved in
+`BepInEx/config/dev.wol.multiplayer.cfg`; if you edit that file, do it while the game is closed.
 
-| Setting | Default | What it does |
-|---|---|---|
-| `HostIP` | `127.0.0.1` | The last IP you joined (set automatically by Join Game). |
-| `UseUDP` | `true` | Network mode. Leave it on. **All players must have the same value.** |
-| `MaxPlayers` | `4` | Maximum players in the host's session (2-4). Only the host's value matters. |
-| `OwnSnapThreshold` | `1.5` | How far your own wizard may drift from the host's version before it is corrected. Higher = smoother movement on laggy connections, but corrections are bigger when they happen. |
-| `InputDelayEqualization` | `false` | Experimental fairness option: delays other players' inputs to even out the host's latency advantage in versus. |
+The host's options count for everyone. **Fast Connection** must be the same for all players.
+The others see your Steam name unless you set **Your Name**.
+
+| Option | Default | Who sets it | What it does | Takes effect | Config file key |
+|---|---|---|---|---|---|
+| Max Players | 4 | Host | How many wizards can play together, counting you. | Next time you host or join | `Network/MaxPlayers` |
+| Password | None | Host | Host and friends enter the same one here. Steam invites need none. Don't reuse a private password. | Next time you host or join | `Network/Password` |
+| Fast Connection | On | Each player | Leave this on. If joining never works, everyone can try turning it off. | Next time you host or join | `Network/UseUDP` |
+| Host Address | 127.0.0.1 | Each player | The address Join Game suggests. It remembers the last one you used. | Next time you host or join | `Network/HostIP` |
+| Movement Smoothing | 1.5 | Each player | For laggy games you join. Higher: your wizard jumps back less often, but further. | At once | `Fairness/OwnSnapThreshold` |
+| Even Out Delay | Off | Host | Experimental: friends' movement updates at a steady, slightly slower pace. | At once | `Fairness/InputDelayEqualization` |
+| Problem Recorder | Off | Each player | Remembers the last 30 seconds so you can report something that felt wrong. | At once | `Diagnostics/FeelRecorder` |
+| Rejoin Time (seconds) | 60 | Host | How long a friend who drops out can come back to the same wizard. 0 turns this off. | At once | `Session/RejoinGraceSeconds` |
+| Save Problem Key | F8 | Each player | Press when something felt wrong (needs Problem Recorder). Pads: bind it in Steam. | At once | `Diagnostics/SaveProblemKey` |
+| Your Name | None | Each player | The name your friends see. Leave it empty to use your Steam name. | At once | `Players/Name` |
+| Friend Arrows | On | Each player | An arrow at the screen edge points to anyone who is out of sight. | At once | `Players/OffscreenArrows` |
+| Friend Health | On | Each player | A small health bar under the name of each of the others. | At once | `Players/FriendHealth` |
+| Connection Display | On | Each player | Shows your delay to the host in the top right corner. The host sees the number of players. | At once | `Network/ConnectionDisplay` |
+| Pings and Emotes | On | Each player | Middle click, T or left stick click marks a spot; hold it or press 1-4 to emote. | At once | `Social/PingAndEmotes` |
+| Tougher Enemies | Off | Host | Enemies have 1.5 times the health with three wizards, twice the health with four. | In the next level | `Session/TougherEnemies` |
 
 ## Known limitations
 
-- Guests play with their connection's delay; the host does not. Best with low ping.
-- Some co-op details are still being polished: a few enemy animations and effects may look
-  slightly different on guests' screens, and summoned minions can behave a little differently
-  between screens.
-- The end-of-match winner text may show "P1"/"P2"-style names for players 3 and 4.
+- The host decides damage, health and pickups, so with high ping guests see them late, and an
+  enemy or friend may be a step away from where the host has it.
+- Enemy attacks, animations and summoned minions can look or behave a little differently on a
+  guest's screen. Most attacks with a random spread land at the same places; some can still differ.
+- Steam invites have not been tried with real Steam yet.
+- If the host leaves, the session ends.
+- The host checks what a guest with a changed game can claim: upgrades, relics and purchases have to come from the
+  host's game. It cannot check which arcana, outfit, starting relic and platinum somebody really has in their own save,
+  nor notice an ordinary arcana or outfit that is swapped during a run or a match. Play with people you trust.
 - Maximum 4 players.
 
 ## Troubleshooting
@@ -159,21 +242,39 @@ game with the mod. Edit it while the game is closed.
   are directly inside `BepInEx/plugins/`.
 - Linux / Steam Deck: check the launch option from the installation steps.
 
-**Can't connect**
-- Double-check the host's IP address.
-- Make sure the host chose **Host Game** before you pressed Enter.
+**Can't connect ("No answer")**
+- Check the host's address. It can change when the host's computer changes from cable to Wi-Fi or restarts; the lobby shows the present one.
+- Make sure the host chose **Host Game** before you joined.
+- No **Invite Friends** line: Steam must be running. Join by address instead.
 - Internet play: the host must forward **UDP 7890**, or everyone must be on the same virtual
   LAN (see above). Allow the game through the host's firewall.
-- Everyone needs the same mod version and the same `UseUDP` setting.
+- Everyone needs the same mod version and the same **Fast Connection** setting.
 
-**"Lobby full" or version mismatch message**
-- The session already has the maximum number of players, or someone has a different mod
-  version. Everyone should install the same release.
+**"Could not join: ..." messages**
+- *mod version mismatch:* everyone installs the same release.
+- *the game is full:* the host's **Max Players** is reached. A player who just dropped out still
+  holds a place for the Rejoin Time.
+- *password:* enter the host's password in **Multiplayer Settings** and join again. After five wrong ones
+  the message says how many seconds to wait.
+
+**"Could not host. Another copy of the game or another program uses port 7890"**
+- Close the other copy of the game (look in the Task Manager), or restart the computer.
+
+**"... has another version of the game"**
+- You can play, but rooms and enemies may differ. Update the game on both computers (Steam: check the files; other shops may be behind).
+
+**"Online play is off: your save could not be protected"**
+- The mod could not protect your save with this version of the game, so it does not connect.
+  Please report it.
 
 **Reporting a bug**
-Open an issue on the
-[Issues page](https://github.com/SlightlyEpic/wizard-of-legend-multiplayer-mod/issues).
-Please include `BepInEx/LogOutput.log` from every player involved, and describe what happened.
+- Tell whoever gave you this version, or open an issue on the
+  [Issues page](../../issues), and say
+  what happened. Attach `BepInEx/LogOutput.log` from every player involved. The logs can contain
+  IP addresses, so remove those before you post them.
+- For something that "felt wrong": turn on **Problem Recorder** in the settings (all players),
+  and press **F8** right after it happens. Everyone with the recorder on saves the last 30 seconds
+  into `BepInEx/wol-recordings`. Attach those files too.
 
 ## Source code and license
 

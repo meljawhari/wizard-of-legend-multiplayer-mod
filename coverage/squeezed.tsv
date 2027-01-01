@@ -1,0 +1,22 @@
+# A number that goes out in fewer bytes than the game keeps it in is cut at the largest that fits. WireFit.cs says so in a test build, and the run fails. The lines here hold a number in a range
+# without it, each with the reason why nothing is lost. SqueezedTests.cs fails for such a line that is neither here nor goes through WireFit, and for one here that is gone.
+# file<TAB>words of the line<TAB>why
+AttackBeats.cs	beats._count.Changes);	255 says that many or more: EnemyStream.cs then goes by the beats alone
+AttackBeats.cs	1 + beats._count.Beats);	255 says that many or more: the copy's attack goes on without a limit (hostSteps == byte.MaxValue)
+Diagnostics/EffectLook.cs	ColourSteps	part of a colour, 0 to 1, for the recording only
+HitNumbers.cs	(scaleVal - 1f) * 2f	OverheadNumber.Activate holds the size between 1 and 1.5 itself
+WaveWays.cs	place.Step * StepMs	not sent: worked out by the guest from the number of the piece; a wave is over within seconds
+Network/AimWait.cs	units - 2	not sent: read out of a length that arrived
+Network/EnemyStateSync.cs	netId.StateSinceReal	255 says at least that long ago (EnemyWire.OldState)
+Network/EnemyStateSync.cs	ushort InMs(	65535 says at least that long: only standing and walking last longer, and a guest waits for the end of neither
+Network/EnemyWire.cs	(ushort)LongMs	the whole time follows
+Network/MissileEnd.cs	1 + (int)System.Math.Round(left	a homing missile flies for 0.5 s once it has set off, and 0.635 s fit
+Network/InputState.cs	MouseDistance * 32f	MeleeAttackState.MovementCheck asks only whether the pointer is nearer than minDistForMove, which is far under the 8 units that fit
+Network/InputState.cs	begins ? 1 : 0	that many or more casts since the press (MostWithIt)
+Network/InputState.cs	PlainDash	that many or more casts since the press (MostWithIt)
+Network/NetManager.cs	InputState.MostCasts	that many or more casts since the press
+Network/ReleaseCounts.cs	_begun[up]	not a range: no more casts than had begun
+Network/RunOut.cs	* 127f	part of a direction, which is 1 long
+Network/SharedRun.cs	GlideStep	KnightRuns.cs says it itself when a glide is longer ("knight-glide")
+Network/StunRecoverWire.cs	LongestStandMs	that long or more; the reason is beside LongestStandMs
+Network/ToldHands.cs	MostSteps	that many steps or more

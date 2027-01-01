@@ -1,0 +1,79 @@
+# Every place where the game makes an attack stronger while it goes on (Attack.ChangeAttackInfoLevel): who decides that it does? Read by tools/PatchCheck (Stronger.cs), which fails for a place
+# that is not here. Each screen that decides by itself shows a bigger swing than hurts, or a smaller one. The damage is always the host's.
+# method<TAB>kind<TAB>why
+# kind:  told    a player's own screen or the host says so; the third column begins with the file
+#        age     by the age of the thing itself or by its form: a screen can be a frame early or late, and none comes to another end
+#        form    no decision of its own
+#        enemy   an enemy's
+#        unused  no player comes across it
+# What the button decides: button-clocks.tsv. Never write an answer that nobody checked.
+AirVolleyArrow::FixedUpdate	age	its last strike of a fixed number, by its own clock
+AquaDragon::Start	age	given as it is made, by the form of the arcana, which the loadout says
+AquaFrost::FixedUpdate	age	a step that each one comes to, so long after its beginning
+AquaPrisonProjectile::Start	age	given as it is made, by the form of the arcana, which the loadout says
+Attack::SetAttackInfo	age	given as it is made, by the form of the arcana, which the loadout says
+BallLightning::SetReleaseVars	told	BallNeedles.cs: the screen of the player counts the charges
+BoltRush::CreateBurst	unused	no code of the game creates its arcana
+BoulderDrop::ActivateAttack	age	a step that each one comes to, so long after its beginning
+ChaosBasic::FixedUpdate	age	as small as it gets by its own clock; whether it ends in a wall then each screen asks for the same shot at the same age
+ChaosBeam::PlayOnReadyEffect	told	ArcanaMeets.cs: stronger once it has met somebody, and whom it met the host says. Only the damage is another, and that is the host's
+ChaosCircle::FixedUpdate	told	ArcanaMeets.cs: stronger once it has met somebody, and whom it met the host says. Only the damage is another, and that is the host's
+ChaosPillar::FixedUpdate	told	ArcanaMeets.cs: stronger once it has met somebody, and whom it met the host says. Only the damage is another, and that is the host's
+ChaosSwordSummon::FixedUpdate	age	a step that each one comes to, so long after its beginning
+ChessPiece/JumpState::OnEnter	enemy	a state of an enemy or a boss, which the host streams
+CircleBurner::FixedUpdate	age	its last strike of a fixed number, by its own clock
+Contestant/AttackState::Update	enemy	a state of an enemy or a boss, which the host streams
+DragonBreath::Blast	age	a step that each one comes to, so long after its beginning
+DragonBreath::SetVacuumStatus	age	a step that each one comes to, so long after its beginning
+EarthAxeBasic::EndAttack	age	a step that each one comes to, so long after its beginning
+EarthAxeBasic::InitThrow	age	a step that each one comes to, so long after its beginning
+EarthBoomerang::FixedUpdate	age	a step that each one comes to, so long after its beginning
+EarthBoomerang::ReturnBoomerang	told	ReboundSync.cs: it turns, or goes on to the next one, where the host's does
+EarthBoss/EarthBossDrillAttackState::Update	enemy	a state of an enemy or a boss, which the host streams
+EarthClap::PelletExplosion	age	a step that each one comes to, so long after its beginning
+EarthDrillProjectile::ResetProjectile	told	DrillSync.cs: the drill of the signature bores and bursts where the host's does
+EarthRebound::Detonate	told	ArcanaMeets.cs: the host says whom a rock has met, and which one, so as many burst at the landing
+FinalBoss/FinalBossSuperScytheState::ExecuteSkill	enemy	a state of an enemy or a boss, which the host streams
+FlameBuster::DoubleBuster	age	a step that each one comes to, so long after its beginning
+FlameReturner::FixedUpdate	told	ReboundSync.cs: it turns, or goes on to the next one, where the host's does
+GraspingEarth::Start	age	given as it is made, by the form of the arcana, which the loadout says
+IceBoomerang::Update	told	ReboundSync.cs: it turns, or goes on to the next one, where the host's does
+LightningComboProjectile::Start	age	given as it is made, by the form of the arcana, which the loadout says
+LightningFistBasic::EndAttack	told	ChargedSwings.cs: the screen of the player says whether the swing was charged
+LightningSwordSummon::FixedUpdate	age	a step that each one comes to, so long after its beginning
+MeleeAttackObject::ChangeAttackLevel	form	nothing but the call by which the others above change it
+MobiusIgnitionMarker::TargetHit	unused	no code of the game creates its arcana
+PhantomRogue::Update	age	a step that each one comes to, so long after its beginning
+Player/UseBlazingBlitz::SetHitTarget	told	ArcanaMeets.cs: at its touch, and whom it met the host says
+Player/UseBlazingBlitz::Update	age	a step that each one comes to, so long after its beginning
+Player/UseBlazingCombo::ThrowCombo	age	a step that each one comes to, so long after its beginning
+Player/UseChaosScytheBasic::ExecuteAttack	told	ChargedSwings.cs: the screen of the player says whether the swing was charged
+Player/UseChaosScytheBasic::FixedUpdate	age	a step that each one comes to, so long after its beginning
+Player/UseFrostSurf::StartDash	age	a step that each one comes to, so long after its beginning
+Player/UseHeroicLeap::FinalHitEnemy	told	ArcanaMeets.cs: at its touch, and whom it met the host says
+Player/UseRisingDragon::Update	age	a step that each one comes to, so long after its beginning
+Player/WaterDash::OnExit	told	HeldShots.cs: the ball that a Water Dash lets go
+Shark::ChompBiteEffect	age	a step that each one comes to, so long after its beginning
+ShatterStone::Shatter	age	a step that each one comes to, so long after its beginning
+ShockBoomerang::SetReboundVars	told	ReboundSync.cs: it turns, or goes on to the next one, where the host's does
+ShockDragon::CreateDropBurst	age	a step that each one comes to, so long after its beginning
+ShockDragon::FixedUpdate	age	a step that each one comes to, so long after its beginning
+ShockLine::FixedUpdate	told	DashLine.cs: a long frame at the end of a dash does not make its line grow
+ShockNova::Detonate	told	BallNeedles.cs: the screen of the player counts the charges
+ShockSpear::HandleEntityCollision	told	ReboundSync.cs: it turns, or goes on to the next one, where the host's does
+SwordThrowProjectile::Update	told	ReboundSync.cs: it turns, or goes on to the next one, where the host's does
+ThunderFanBall::Start	age	given as it is made, by the form of the arcana, which the loadout says
+ThunderFanProjectile::ResetProjectile	told	FanLightning.cs: the host says which bolts sent lightning back; those of the ball: FanShots.cs
+Tornado::FixedUpdate	age	its last strike of a fixed number, by its own clock
+Tornado::Start	age	given as it is made, by the form of the arcana, which the loadout says
+TornadoKick::Update	age	its last strike of a fixed number, by its own clock
+VacuumExplosion::Update	age	a step that each one comes to, so long after its beginning
+VacuumFlame::FixedUpdate	told	ArcanaMeets.cs: stronger once it has met somebody, and whom it met the host says. Only the damage is another, and that is the host's
+VacuumFlame::OnTargetHit	told	ArcanaMeets.cs: at its touch, and whom it met the host says
+VineJumpWhip::FixedUpdate	told	ArcanaMeets.cs: at its touch, and whom it met the host says
+VoidShift::CreateExitVS	age	a step that each one comes to, so long after its beginning
+VortexOrbital::FixedUpdate	age	its last strike of a fixed number, by its own clock
+WaterBallProjectile::ResetProjectile	told	BallNeedles.cs: the screen of the player counts the charges
+WaterBlast::Blast	age	a step that each one comes to, so long after its beginning
+WindArcherChargedArrow::FixedUpdate	told	ArcanaMeets.cs: at its touch, and whom it met the host says
+WindBall::OnTargetHit	told	ArcanaMeets.cs: at its touch, and whom it met the host says

@@ -1,0 +1,754 @@
+# What shows that a part of the mod works: what in which scenario would fail without it. Read by tools/Catalog (ShownBy.cs, where
+# the proofs are explained) and by the unit tests. A feature without a line here still counts as soon as a test names it.
+# One per line: kind, id, scenario, proof (check, record, tag, test), what, what happens without it - separated by tabs.
+feature	AimAhead	last-boss-3,boss-sync-last3	record	atk ^- FinalBossSuperCluster 	each screen aims ahead of its own picture of the wizard, and the attacks lie apart
+feature	AimAhead	-	test	HeadingTests.KeepsTheDirectionAtAnySpeed	a heading that changes on the way makes the screens aim differently
+feature	ArcanaMeets	arcana-meets*	check	guest-misses-*	a guest does not see what an arcana does after it has met somebody on the host's screen only, and cooldowns differ
+feature	ArcanaMeets	shots-apart,shots-apart-versus	check	storm-stone-*	the swords of a Sword Storm that broke at a stone on the host circle on on the guest until their time is over
+feature	ArcanaMeets	arcana-meets-*	check	guest-meets-other-*	a Blazing Blitz, Heroic Leap, Tornado Kick or Earth Rebound that met another of two enemies on the guest holds that one to its end
+feature	ArcanaMeets	arcana-meets*	check	host-leaves-behind-*	a Heroic Leap takes somebody along through the air on the guest's screen who stood still on the host's
+feature	ArcanaMeets	arcana-meets*	check	host-misses-ShockWhip-*	a Shock Whip that caught somebody on the guest's screen only slams and strikes three times there
+feature	ArcanaMeets	arcana-meets*	check	host-misses-ChaosPillar-*	a pillar that met somebody on the guest's screen only burns on there and ends with a strong blow
+feature	ArcanaMeets	arcana-meets*	check	guest-misses-ChaosBeam-*	a beam that met somebody on the host only goes out on the guest while it still burns there
+feature	ArcanaMeets	arcana-meets*	check	guest-misses-Vine-*	a Vine Jump that met somebody on the host only stays where it is on the guest
+feature	ArcanaMeets	arcana-meets*	check	host-misses-*-guest*	the own wizard that stopped at somebody whom the host's missed stands there a quarter of a second longer
+feature	BoomSteering	step-ways,step-ways-versus	check	ways-UseSonicBoom-*	the host's Sonic Booms fly on straight while their player turns them, up to 48 degrees apart, or leave their wizard 90 degrees beside the player's
+feature	InputCapture	step-ways,step-ways-versus	check	ways-UseSonicBoom-*	above 60 pictures a second a friend's Sonic Booms turn up to 25 ms later than their player's
+feature	BoomSteering	step-ways,step-ways-versus	check	ways-UseSonicBoom-*	after a long frame the picture of a friend's throw points to an aim that its player had only later
+feature	BoomSteering	-	test	AimTrailTests.ALateCopySteersAsItsPlayerDid	a copy that casts late steers its first booms by an aim that its player had not yet, and they end 1 unit and more aside
+feature	BoomSteering	-	test	AimTrailTests.ACopyTurnsInTheFrameInWhichItsPlayerDid	a copy steers its booms 1.5 frames after its player, and they fly a quarter of a unit further aside
+feature	BoomSteering	-	test	BoomTurnTests.EveryFrameRateTurnsTheBoomsAsFar	at 144 frames a second Sonic Booms turn more than twice as fast as at 60, and the screens let them fly different ways
+feature	HeldWays	step-ways,step-ways-versus,step-ways-3p,step-ways-versus-3p	check	ways-ThrowIceLance-*	a tapped lance flies where the host's wizard aims a moment later than its player
+feature	HeldWays	step-ways,step-ways-versus	check	ways-ShootBallLightning-*	the same for an arcana that charges and says its beats in the same byte
+feature	ChargedSwings	steps-cut-2,steps-cut-2-versus	check	charged-UseIceChargeSwordBasic	a guest's ice swords burst on its own screen, and the host's copy makes a plain swing
+feature	ChargedSwings	steps-cut-2,steps-cut-2-versus	check	charged-friend-UseIceChargeSwordBasic	the same for the host's wizard on a guest
+feature	ChargedSwings	steps-cut-2,steps-cut-2-versus	check	plain-UseIceChargeSwordBasic	the button went up too early, and the host's swords burst all the same
+feature	SecondPresses	held-casts,held-casts-versus	check	second-press-*	a player sets a claymore off with a second press, and on the other screens it lies there until its time is over
+feature	BallNeedles	held-casts,held-casts-versus	check	every-charge-UseShockNova	a guest's Shock Nova strikes more often on its own screen than on the host's
+feature	BallNeedles	held-casts,held-casts-versus	check	last-charge-*	a guest's ball that got its last charge as it was let go is one charge weaker on the host
+feature	MinionFall	helpers*	check	earth-minion-above-ground	the rock of an earth minion is under the ground for the first step of its fall, and its rubble too if it ends then
+feature	PropSync	crate-shot	check	lance-alone-*	an ice lance breaks at a boss on the guest's screen and flies on on the host's
+feature	ArcanaMeets	arcana-meets*	check	guest-misses-BlazingCombo-*	a Blazing Combo that met one it cannot carry on the host only runs on on the guest, and its fists fly on
+feature	ArcanaMeets	arcana-meets*	check	guest-misses-FreezingLunge-*	a lunge of the signature of Freezing Lunge runs on through whom the host's stopped at
+feature	ArcanaMeets	arcana-meets*	check	host-misses-FlamePunch-*	once a Flame Punch has met somebody, all its later leaps back are longer on the screen that saw it
+feature	ArcanaMeets	arcana-meets*	check	guest-hears-late-Vine-*	a Vine Jump whose vine was back before the host's word stays where it is, and the wizard is drawn to the place later
+feature	PropSync	crate-shot	check	lance-*	an ice lance that broke at a boss on the host flies on to the wall on the guest's screen
+feature	ArcanaMeets	arcana-meets*	check	guest-misses-FlamePunch-*	a Flame Punch that met somebody on the host only runs on through that one on the guest
+feature	ArcanaMeets	arcana-meets*	check	guest-hears-at-end-number-*	of two circles, beams or pillars that stand together the wrong one takes the word
+feature	ArcanaMeets	arcana-meets*	check	guest-misses-ChaosCircle-*	the same for a circle of chaos
+feature	LateBursts	arcana-meets*	check	guest-hears-at-end-ChaosBeam-*	a beam that had ended on the guest as the word came burns on on the host only
+feature	ArcanaMeets	arcana-meets*	check	host-misses-WindBall-*	a ball that met somebody on the guest's screen only stops and goes off there, while the host's flies on
+feature	ArcanaMeets	arcana-meets*	check	host-misses-ExplosiveCharge-*	a bomb, a whirl or a pool stays at somebody whom only the guest's touched
+feature	ArcanaMeets	arcana-meets*	check	host-misses-Lunge-*	the marks of a Chaos Lunge spark on somebody whom only the guest's touched
+feature	ArcanaMeets	arcana-meets*	check	guest-told-of-other-*	the swords and the burst of a Lightning Sword that touches two wizards at once come around another one than on the host
+feature	ArcanaMeets	arcana-meets*	check	guest-misses-LightningSword-*	the burst and the four swords of a Lightning Sword never come on the guest
+feature	LateMeets	arcana-meets*	check	guest-hears-late-*	blows that hurt are not shown on a guest whose cast was over before the host's word came
+feature	LateMeets	arcana-meets*	check	guest-hears-before-burst-ShieldCharge-*	the shield of a Shield Charge that ran past whom the host's met bursts a unit beside the host's
+feature	LateMeets	arcana-meets*	check	guest-misses-ReboundRock-*	a rock of Earth Rebound that had crumbled before the word came does not burst as its wizard lands
+feature	ArcanaMeets	arcana-meets*	check	enemy-twisters-each	of several twisters around one wizard the wrong one goes out, and another flies on through the room and hurts nobody
+feature	ArcanaMeets	arcana-meets*	check	enemy-twister-meets	a wind mage's twister stays at a wizard on the host and flies on on the guest
+feature	ArcanaMeets	arcana-meets*	check	host-misses-Rogue-host	a friend's Phantom Rogue that touched somebody on one screen only leaps on behind them and strikes once more there
+feature	ArcanaMeets	arcana-meets*	check	guest-misses-EarthWheel-*	a wheel that met somebody on the host rolls on through them on the guest
+feature	ArcanaMeets	arcana-meets*	check	host-misses-FlameTrap-*	a trap goes off at somebody whom only the guest's touched, and is gone
+feature	ArcanaMeets	arcana-meets*	check	guest-word-first-*	a guest sees twice what an arcana does once for each one it meets
+feature	ArcanaMeets	arcana-meets*	check	guest-nobody-first-*	a friend's Tele Strike or Blazing Blitz whose picture runs behind strikes on at somebody whom the host's has gone past
+feature	LateBursts	arcana-meets*	check	guest-hears-at-end-*	what a flying arcana does after a touch is not shown on a guest whose copy had just ended
+feature	WardHealth	ward-blows,ward-blows-versus	check	host-hurts-*	the bar over a ward says another health on a guest
+feature	WardHealth	ward-blows,ward-blows-versus	check	guest-hits-*	a ward falls on a guest alone
+feature	WardHealth	ward-blows,ward-blows-versus	check	host-breaks-*	a ward that fell on the host goes on pulsing on a guest
+feature	IceDecoys	ice-decoy,ice-decoy-versus	check	host-breaks-*	a likeness of ice that a blow broke on the host stands on a guest until its time is up
+feature	IceDecoys	ice-decoy,ice-decoy-versus	check	guest-hits-*	a likeness of ice breaks on a guest alone
+feature	ThingHits	ward-blows,ward-blows-versus,ice-decoy,ice-decoy-versus	check	guest-hits-*	a number stands over a ward or a likeness of ice that lost nothing
+feature	ThingHits	ward-blows,ward-blows-versus,ice-decoy,ice-decoy-versus	check	host-breaks-*	the number of a blow at a ward or a likeness of ice is another one on the guest, or none
+feature	ArcherAim	enemies-people-1,enemies-wind	record	atk ^Archer 	the guest's archer turns its bow by itself, and the arrows lie apart
+feature	ArrowEnds	attack-meets*	check	AirBoss-gale-ends	an arrow that a wizard's blow ended strikes once more or once less on the guest
+feature	ArrowEnds	attack-meets*	check	AirBoss-gale-walls	an arrow of the fan goes out just before the wall on the guest, without its spark
+feature	ShotsMeet	attack-meets*	check	AirBoss-gale-thrown-back	an arrow of the air boss that a shield threw back on the host flies on at the wizards on the guest
+feature	ArrowEnds	attack-meets*	check	AirBoss-gale-thrown-back	an arrow of the air boss that a shield threw back vanishes on a guest whose blade had met it
+feature	AttackMemory	playthrough*	check	attacks-forgotten	every attack of the run and who struck stays in memory
+feature	AttackTouchSync	boss-sync-last3	record	prj ^FinalBoss ChaosEraser	the eraser stops at a wizard on one screen and flies on on the other
+feature	AttackTouchSync	playthrough*	record	atk ^- AirBossGaleBlast	the arrow touches a wizard and bursts on one screen only
+feature	AttackTouchSync	attack-meets*	check	BlobRoller-BlobRollState-*	a rolling blob that touched a wizard goes on rolling, or lies stunned, where the host's bounced off
+feature	AttackTouchSync	attack-meets*	check	ThunderKnight-ThunderKnightThunderChargeState-host	the knight's burst of lightning comes only on the screen on which its charge met somebody
+feature	AttackTouchSync	attack-meets*	check	FinalBoss-storm-touched	the last boss's storm burns on for half a second on the guest after the host's has gone out
+feature	AttackTouchSync	attack-meets*	check	FinalBoss-first-beam-touched	the last boss's beam burns on on the guest after the host's has gone out
+feature	AttackTouchSync	attack-meets*	check	FinalBoss-erasers-touched	another eraser of the last boss's row takes hold of the wizard on the guest, and the one that did on the host flies on
+feature	AttackTouchSync	attack-meets*	check	FinalBoss-swords-touched	a sword that the last boss threw sticks in another wizard on the guest than on the host, and goes off on one who never saw it
+feature	AttackTouchSync	attack-meets*	check	FinalBoss-hunter-touches-two	a small chaos ball touches two wizards, and on the guest another one ends with it, which the host's wizards still have to dodge
+feature	AttackTouchSync	attack-meets*	check	FinalBoss-hunter-beside-another	another small chaos ball ends on the guest than on the host
+feature	AttackTouchSync	attack-meets*	check	FinalBoss-cluster-touched	his pillars go out on the guest while the host's still hurt
+feature	QuietEnds	arcana-meets*	check	host-misses-LightningSword-*	twenty swords that are taken back go off at once with twenty bursts of lightning
+feature	GhostEmotes	fallen-press	check	heart-without-its-ghost	an emote of a ghost shows on some screens only, as the wizard lies down or gets up
+feature	GhostEmotes	fallen-press	check	dance-of-a-late-ghost	a friend's ghost stands still while its player sees it dance
+feature	GhostEmotes	fallen-press	check	dance-of-a-friends-late-ghost	the ghost of the host's wizard stands still on a guest's screen while it dances on the host's
+feature	FallDust	fallen-press,fallen-press-versus	check	dust-of-the-fall	a wizard that falls on a guest's screen raises the dust of its knees and its body while it still stands
+feature	ShotTakeBack	attack-meets*	check	FlameArcher-arrow-unmade	a blast shows on the guest beside a flame archer that was stopped before it drew its bow
+feature	AttackTouchSync	attack-meets*	check	FinalBoss-balls-touched	the small chaos balls fly off another way on the guest
+feature	AttackTouchSync	attack-meets*	check	FinalBoss-small-ball-touched	a big chaos ball ends on the guest while the host's flies on
+feature	AttackTouchSync	attack-meets*	check	FinalBoss-ball-touched-later	chaos balls that the host's boss has let go of never fly on the guest
+feature	BossAimPlaces	attack-meets*	check	AirBoss-rail-line	the line along which the air boss will shoot lies 2 units beside the host's
+feature	BossAimPlaces	attack-meets*	check	AirBoss-twister-begins	the air boss's twisters leave earlier on a guest, up to 3 units beside the host's
+feature	BossAimPlaces	attack-meets*	check	AirBoss-gale-place	the air boss's fan of arrows comes out of him 2 units behind the host's
+feature	EnemyStateSync	attack-meets*	check	AirBoss-gale-hop	the air boss stands a few steps out of reach as his gale begins, and no guest sees the puff of air
+feature	BossAimPlaces	attack-meets*	check	FinalBoss-stones-aim	the rows of stones of a boss who stands close to a wizard go another way on the guest
+feature	AimsAnew	attack-meets*	check	EarthBoss-pillars-word-late	a row of pillars of the earth boss goes another way on a guest whose line lost the word of its aim
+feature	AimsAnew	attack-meets*	check	FinalBoss-balls-word-late	the same for the balls of the last boss
+feature	AimsAnew	attack-meets*	check	FinalBoss-beam-word-late	the same for his beams
+feature	AimsAnew	attack-meets*	check	FinalBoss-coils-word-late	the same for his coils
+feature	AimsAnew	attack-meets*	check	AirBoss-twister-word-late	the same for the twisters of the air boss's slide
+feature	AimsAnew	attack-meets*	check	LightningBoss-drum-word-late	the same for the lightning boss's drum
+feature	AimsAnew	attack-meets*	check	LightningBoss-orbs-word-late	the same for his orbs
+feature	AimsAnew	attack-meets*	check	LightningBoss-strike-word-late	his partner lets an orb go off on its way on a guest who got the word late
+feature	AimsAnew	attack-meets*	check	FinalBoss-beam-no-word	a boss whose word never comes does not go on with his attack on the guest, or does not wait at all
+feature	WaveWays (trails)	own-kicks	check	trail-FireBoss-*	the fire that the fire boss lays as he dashes begins up to 4 units from the host's on a guest whose copy is late, and hurts where nothing is seen
+feature	WaveWays	attack-meets*	check	EarthMage-wave-way	a wave that turns towards a wizard comes back another way on the guest, up to 4 units from the host's
+feature	WaveWays (straight waves of wizards)	ice-wave-wall*	check	passes-it-too	an Ice Wave of a copy that cast beside the host's meets a wall that the host's passed by, and one wave more comes back
+feature	WaveWays	-	test	DragonFlightTests.AWaveThatTurnedRoundLaterGoesAsFastAsTheHosts	a wave that turned round a piece later than the host's goes on in longer steps
+feature	WaveWays	-	test	DragonFlightTests.TheRocksOfAnEarthMageComeUpWhereTheHostsDo	the same, reckoned
+feature	IceDashEnd	attack-meets*	check	IceBoss-dash-ends	the last ice of the ice boss's dash comes up beside the host's
+feature	ClapPlace	playthrough*	record	atk ^- EarthBossEarthClap 	the earth boss's crater and the circle of his stones lie where his hand was in the frame before
+feature	AxeLanding	rebound*	check	axe-guest-blocked-*	the second blow of an earth axe comes down short of the host's where something still stands on the guest
+feature	AxeLanding (Share)	rebound*	check	axe-word-at-once-*	an earth axe is far beside its way for a moment when the word comes in the frame of its leap
+feature	AxeLanding	-	test	LeapTurnTests.ItGoesOnFromWhereItIsAndArrivesAtTheNewPlace	an axe that is told in flight jumps
+feature	AxeSticks	throws-land,throws-land-versus	check	axe-host-held-*	a whirling axe that sticks at a wall behind the host's wizard flies on for guests, returns, and is ready while the host's is not
+feature	AxeSticks	throws-land,throws-land-versus	check	axe-guest-held-*	a whirling axe that flies on the host sticks at a wall on the guest
+feature	CaltropLanding	ground-aims	check	lands-*-EarthRogue-caltrops	a caltrop that something stopped on one screen lies up to 5 units away on the other
+feature	CaltropLanding	-	test	ShopWireTests.AWordFitsOnlyItsOwnCaltrop	a caltrop is put where one of another volley lies
+feature	ThrowLanding	throws-land*	check	lands-*	a thrown anchor, bomb, caltrop or fireball that something stopped on one screen lies units away on the other
+feature	AnchorBeats	throws-land	check	anchor-rises	an anchor whose wizard gets up as it lands strikes for everybody but its own player
+feature	ThrowLanding	attack-meets*	check	LightningBoss-strike-in-flight	an orb that is struck while it still flies on one screen goes off up to 1.8 units beside the other
+feature	BoulderRing	throws-land*	check	lands-caltrops-*	where a boulder bursts at a wall, one screen has caltrops that the other has not, and those after them lie in each other's places
+feature	RailBursts	rail-bursts*	check	elsewhere-*	where two stand close together, the last blow of Bolt Rail bursts at another one than on the host
+feature	RailBursts	-	test	RailWordTests.TheWordIsRead	a word about where a Bolt Rail burst is refused or read as the end of a flight
+feature	WhipLashes	whip-lashes*	check	second-later-*	one whom a Shock Whip meets just after its first lash is lashed once more on a guest's screen than on the host's
+feature	WallGaps	shots-apart,shots-apart-versus	check	gap-*	at a wall one screen has an orb of a Chaos Beam, a shot of a Vacuum Shot or a chess piece more than the other, and those after it have the dice of their neighbour
+feature	StormPace	shots-apart,shots-apart-versus	check	storm-stutters-*	the Chaos Sword Storm of a game that stutters is 0.8 s behind the others after 3 s
+feature	LostTimeSync (storm)	shots-apart,shots-apart-versus	check	storm-host-stands-*,storm-guest-stands-*	after a standstill of one game its Chaos Sword Storm is 0.9 s behind the others
+feature	ThrowLanding	-	test	FlightLogTests.ReboundsAreChecked	a word about where a throw stops is refused or read as a turn
+feature	LateTurns	ground-aims*	check	wizard-turns-with-its-picture	a wizard that turns, or dies lying to the left, shows its old picture to the other side for one picture
+feature	LateTurns	ground-aims*	check	hosts-own-turns-at-once	a wizard that a leap strikes lies to the other side for one picture on the host
+feature	LateTurns	ground-aims	check	turned-with-its-picture	an enemy whom a blow turned shows its attack to the other side for one picture
+feature	FamiliarCharge	helpers*	check	helper-*	a relic's familiar charges late or not at all on a guest, or splashes somebody as it flies back
+feature	ArcanaMemory	stun-edge,stun-edge-versus	check	next-cast-*	after a cast that never began on a guest its next charged ball is full at once there, and the blades of a signature go to the other side
+feature	ArcanaRest	run-restore	check	arcana-rest	arcana that were cast before the line dropped look ready to who comes back, and the host refuses them
+feature	LostTimeSync	moments-*	check	moment-*.after.stall*	after a game stood still for 1.5 s its cooldowns, buffs and relics are more than a second behind the others for good
+feature	BlobSplitSync	enemies-super-2,enemies-creatures-1	record	est ^BlobMini 	the guest makes its own parts, which the host does not have
+feature	BlobSplitSync	attack-meets*	check	blob-parts	each part begins at another free place around the one that split
+feature	BossFightJoin	boss-sync*	check	back-in-fight	who joins in a boss fight stays outside it
+feature	BossRoomGathering	ground-aims	check	called-in-flight	a friend's wizard that still flies back from a pit comes down units beside the host's and glides there
+feature	BossRoomGathering	last-boss*,playthrough*	check	ending	the ending starts on every screen by itself, and twice
+feature	BossRoomSlots	boss-duel-3p	check	duel-started	the third wizard has no place in the boss room
+feature	EveryoneSummary	boss-duel,boss-duel-3p,boss-duel-4p	check	summary-rows-*	in a wide window the bonus row of the level summary lies on the row above it
+feature	CardShuffleSync	card-shuffler	check	shuffled	every screen shuffles its own cards
+feature	CursedRelicSale	plat-store	check	bought-3	a cursed relic is sold to everybody or nobody
+feature	EnemyPuppets	enemies-*	check	states	the guest's enemies take steps of their own
+feature	EnemyPuppets	target-gone,target-gone-versus	check	*State*	an enemy that goes for something that is gone on the guest (a chess piece, a decoy, a wall) breaks off its attack there as it begins
+feature	SlashAims	attack-meets*	check	Rogue-aim	a rogue's or a lancer's slash is turned to where the wizard stands on the guest's own screen
+feature	SlashAims	attack-meets*	check	PoisonPlant-aim	a poison plant shoots another way on the guest than on the host
+feature	SlashAims	attack-meets*	check	OrbChargeFamiliar-aim	a summoner's orb shows its line, and flies, another way on the guest than on the host
+feature	SlashAims	attack-meets*	check	OrbShootFamiliar-aim	a summoner's orb shoots its fireball another way on the guest than on the host
+feature	SlashAims	attack-meets*	check	*Minion-aim	a summoner's minion shoots or dashes another way on the guest than on the host
+feature	SlashAims	attack-meets*	check	LightningMinion-aim	a lightning minion strikes without a mark on the floor and without its lightning on a guest that has the wizard a little elsewhere
+feature	EnemySwings	attack-meets*	check	Knight-aim	a knight swings to another side on the guest than on the host
+feature	EnemySwings	last-shots-*	check	*-swing-sound*	the sound of a swing that a blow or a death ends is missing on the guest
+feature	EnemyPictures	attack-meets*	check	AirBoss-rail-sides	the air boss dashes and points to another side on the guest than on the host
+feature	EnemyPictures.Slides	attack-meets*	check	FinalBoss-line-slides	the last boss slides to the other side on the guest for up to 0.3 s
+feature	PictureSides (a turn of its own)	attack-meets*	check	FireBoss-line-slides-first	the fire boss and the last boss slide mirrored on the guest for up to 0.3 s
+feature	PictureSides (the word in the frame of the turn)	own-kicks	check	turns-at-the-word-FireBoss-FireBossFlareFadeState	a boss whose copy sets off as the host's has just turned back dashes with its back to the front on the guest
+feature	PictureSides (a turn taken back)	own-kicks	check	turns-FireBoss-FireBossFlareFadeState	a boss whose copy is late dashes with its back to the front on the guest for 0.15 s
+feature	EnemyRecovers	last-shots-*	check	up-*	an enemy that is hit or killed as it gets up from its stun shows no sign of that on the guest
+feature	EnemyRecovers	last-shots-*	check	ice-*	the ice of an enemy that is hit or killed as it freezes does not break on the guest, or breaks around one that stood in none
+feature	EnemyRecovers	last-shots-*	check	stars-stay	the stars over a stunned enemy go out and begin anew on the guest when the next blow comes at their end
+feature	EnemyStatusSync	spells-fire	record	num ^(?!w\d )\S.* sts\.Burn\w*\.\w+ 1	an enemy burns only on the host's screen
+feature	ExitPortalSync	coop-floors-3p,playthrough*,floor-places,drop-credits	tag	feature.ExitPortalSync	the guest never goes into the portal that the host's wizards took
+feature	GoldBalance	floor-places	check	debt	the shared purse stays apart after a debt
+feature	GrassSync	chest-sync	check	same-as-host-Earth	the grass that was cut still stands on the other screen
+feature	GuestSummonBlock	enemies-frost	check	count	the guest's summoners call enemies of their own
+feature	BossFightJoin	boss-speech-behind	check	behind-sees-intro	a guest that is behind sees no intro, or stands still for seconds while the boss hits it
+feature	DashToPlace	attack-meets*	check	LightningBoss-drum-dash	the lightning boss strikes once more on the guest before he dashes to his drum, and later from the wrong side; the statue as which he dashes does not break there
+feature	EnemyPuppets	attack-meets*	check	FinalBoss-rise-place	the last boss slides to the middle as he lies there, and leaves from there on the guests' screens
+feature	AttackBeats	attack-meets*	check	*-falls-at-once	a boss that dies in an attack falls up to a sixth of a second late on the guests' screens, and the slow motion with him
+feature	EnemyPuppets	attack-meets*	check	LightningBoss-drum-nobody	while all wizards lie there and one can still get up, a boss goes on attacking a fallen one on the guests' screens
+feature	EnemyPuppets	attack-meets*	check	FinalBoss-dash-stunned	a boss that is stunned in a dash stops a body's width short on the guests' screens, with his stars there
+feature	LastBossPuppet	attack-meets*	check	FinalBoss-evade-place	as the last boss evades out of a stun he slides to the middle on the guests' screens, and both portals open there
+feature	LastBossPuppet	attack-meets*	check	FinalBoss-glow-stays	the last boss falls right after taking his stance, and glows on one screen and is dark on the other until he has got up
+feature	LastBossPuppet	attack-meets*	check	FinalBoss-glow-goes-out	the same the other way round
+feature	EnemyPuppets	attack-meets*	check	FireBoss-dash-killed	a boss that dies in a dash does so a body's width short on the guests' screens, and can stay up to a unit beside
+feature	EnemyThrows	attack-meets*	check	BlobSpitter-volley-*	a blob spitter that is hit or killed spits once more or once less on the guest
+feature	HitEffects	spells-fire	record	hit ^(?!w\d ).* w1$	the guest's own blows show nothing until the host answers
+feature	HostSettingsSync	host-counts	check	setting-reaches-guest	the guest goes by its own setting
+feature	JoinWorldState	join-state	check	same-as-host-*	who joins sees the floor as it was at the start
+feature	LastBossLamps	last-boss-3	check	last-boss	a guest whose save never beat the last boss sees no lamps
+feature	LoadLevelSafetyPatch	guards	check	load-begins	a wizard that is not finished stops the next floor
+feature	LoadLevelSafetyPatch	guards	check	floor-loaded	a map that fails stops the next floor
+feature	MageVolley	last-shots-*	check	SkeletonMage-*	a mage that is stopped has fired a different number of fireballs on the guest
+feature	CoffinBlocks	coffin-blocks	check	row-*-blocked*,row-other-way*	a super coffin's row of blocks goes on on one screen where it has ended on the other, or goes the other way
+feature	GroundAims	ground-aims	check	places-*	blasts, pillars and bombs come down at different places
+feature	RoamWays	ground-aims	check	no-way-*	a laser orb that is stuck in a wall shows another picture on the guest than on the host
+feature	RoamWays	ground-aims	check	finds-way-*	a guest's copy slides along in its old picture if its own look finds no way
+feature	OtherTargets	enemies-thunder	record	atk ^- ThunderMage(ThunderWave|IonSpread) 	the mage strikes in another direction on the guest
+feature	PhantomTargetSync	spells-chaos	record	atk ^w\d UsePhantom(Archers|Lancers|Summoners) 	the phantoms go for other enemies on the guest
+feature	MimicShake	chest-sync,rooms-earth-1	record	pic ^MimicEnemy(Large)? Shake 	a mimic that waits as a chest shakes at other times on each screen
+feature	MimicShake	chest-sync	check	mimic-first-shakes-told	the first shake of a large mimic, made before it has its number, is lost on guests
+feature	ArrivesStanding	pause-alone	check	*-return-at-once	who comes back into a paused world sees it run on for a second before it stands
+feature	ChestsAtRest	pause-alone-floor	check	floor-return-chests	for who comes into a paused world the chests hang in the air until the pause ends, and glitter then
+feature	TrapsUnderWay	pause-alone-floor	check	floor-return-Hazard*	for who joins a level a trap looks quiet that is striking on the host, and hurts all the same
+feature	ExitsAtRest	pause-alone-floor	check	*-return-exit	who joins after the guardian or the boss is beaten sees it won once more, and in a paused world has no way out until the pause ends
+feature	PinataSync	floor-places	check	pinata-taunts	the pinata gets up at another time or not at all
+feature	PlayerNotices	guest-leaves-3p	check	goodbye-told	nobody is told that a player left
+feature	PvpResetRelay	versus-result,versus-match*	check	rematch	the guest never begins the rematch
+feature	RandomBuildSync	run-people	check	first-floor	a wizard has another build on every screen
+feature	StandingStill	freeze-guest,freeze-host,freeze-guest-versus,freeze-host-versus	check	stops-*	a wizard whose game stands still walks on, and nobody is told whom they wait for
+feature	GameVersionNotice	-	test	HandshakeTests.AnotherGameIsOnlyWarnedAboutIfBothAreKnown	nobody knows why rooms and enemies differ
+feature	WizardFacing	refused-sweep-water,refused-sweep-earth	record	pic ^w\d Hurt(Up|Down|Right)	a stunned wizard lies to another side on the guest than on the host
+feature	WizardFacing	run-slide,run-slide-versus	check	slides-as-the-host	a wizard slides to a stop with its back to the player on the guest and to the side on the host
+feature	WizardFacing	versus-result	record	pic ^w\d Idle(Up|Down|Right)	all wizards of a new versus round stand sideways at first on the guest
+feature	WizardFacing	diagonal-looks,diagonal-looks-versus	check	looks-sideways-*	a wizard that strikes on an exact diagonal looks up on one screen and to the side on another, by chance
+feature	PressFacing	whirl-behind,whirl-behind-versus	check	whirl-behind-*	a friend's Whirlwind that is a moment behind turns round and goes back, by the look of its player's next arcana
+feature	PressFacing	step-ways,step-ways-versus	check	ways-UseSonicBoomFlicked-*	a short push of the stick turns a wizard in the middle of its Sonic Boom on its player's screen only
+feature	PressFacing	step-ways,step-ways-versus	check	look-after-a-tap-guest	a touch of the stick turns the own wizard of a guest, and a moment later it turns back by itself
+feature	PressFacing	step-ways,step-ways-versus	check	look-after-a-tap-host	after a touch of the stick the host's wizard looks another way on the guests' screens for 0.1 to 0.2 s
+feature	PressFacing	step-ways-3p,step-ways-versus-3p	check	look-after-a-tap-friend	the same for the wizard of one guest on another guest's screen
+feature	WizardHitSync	join-state	check	last-blow	a friend's wizard strikes with the other hand on the host, and its Fire Arc flies another way, after a guest came back
+feature	WizardHitSync	parry-relic,parry-relic-versus	check	stones-and-sound	the stones and the sound of the relic that parries are missing on the guest
+feature	WizardHitSync	parry,parry-versus	check	bursts-at-the-hosts-place	the burst of a relic for parries comes from where the guest's screen has the wizard, beside what it struck
+feature	ShortBonuses	relic-chance	check	bonus-goes-with-*	a bonus of a few seconds stays for good on the screens where the relic went before its end
+feature	RelicChance	relic-chance	check	same-on-both-screens	a relic of chance gives something else on every screen
+feature	SaveBackup	-	test	SaveCopyTests.TheSaveIsCopiedOnceAndStaysAsItWas	the save is not kept before the first session
+feature	MinionStrikes	helpers*	check	pushed-*	a minion that is carried along as it winds up strikes from up to 5 units beside on the guests
+feature	MinionStrikes	helpers*	check	late-word-*	the shots of a water or fire minion fly some degrees beside those that hurt when the word of the strike comes late
+feature	SeekerSync	helpers*	check	helper-UseEarthSeekers-*	a seeker goes off elsewhere on the guest
+feature	SeekerSync	helpers*	check	helper-UseFlameSeekers-*	a seeker goes off elsewhere on the guest
+feature	SeekerSync	helpers*	check	strong-UseFlameSeekers-*	an upgraded flame seeker bursts once on the guest and twice on the host
+feature	SeekerSync	helpers*	check	strong-SummonIceSeekers-*	the wave of an upgraded ice seeker goes another way on the guest
+feature	SeekerSync	helpers*	check	strong-UseThunderSeekers-*	an upgraded thunder seeker leaps on the host only
+feature	RogueTurns	arcana-meets-1,arcana-meets-2,arcana-meets-3,arcana-meets-versus-1,arcana-meets-versus-2,arcana-meets-versus-3	check	guest-aims-aside-*	a phantom rogue strikes another way than on the host's screen
+feature	SeekerSync	helpers*	check	hunts-only-*	a seeker rolls at a quarter of the host's pace on the guest, or four times as fast
+feature	SeekerSync	spells-versus-lightning-guest	check	seeker-strikes	in versus a thunder seeker strikes on the host only
+feature	SeekerSync	helpers*	check	pace-UseFlameSeekers-*	a guest's seeker that sees nobody itself rolls at a quarter of the pace of the host's, and one that sees somebody alone four times too fast
+feature	SeekerSync	helpers*	record	pic ^h\d+ Roll	a seeker that has seen its target stands with a picture four times as fast on the guest until it rolls
+feature	OrbitalFlights	helpers*	check	set-down-UseVortexOrbital-*	a Vortex Orbital that has flown off lies elsewhere on a guest's screen, and strikes there on one screen only
+feature	SetDowns	helpers*	check	set-down-*	a mine, a ward or a trap of a wizard in motion stands up to 1.2 units beside where it goes off
+feature	StruckSync	chest-sync	check	elemental-chest-here	a blow that only one screen saw counts there alone: a guest's chest asks for another element than the host's
+feature	StruckSync	chest-sync	check	a-guests-blows-here-third	the third screen does not see what the first guest's blows changed
+feature	PropSync	shots-meet	check	ball-flies-on-*	a ball of wind of the air boss that touches a wizard on its way stands still there on the guest's screen and bursts at another place
+feature	PropSync	crate-shot	check	heavy-by-both	what a guest's wizard breaks in the frame in which a copy hits it too stands on on that guest's screen, and a barrel never goes off there
+feature	PropSync	crate-shot	check	ball-*	a ball of lightning that breaks an icicle is gone at once on the other screen, and hangs there for 0.9 s on its caster's
+feature	PropSync	crate-shot	check	blow-and-*	two hits break an icicle in one moment, and guests hear only the last one, or none if that one makes no sound
+feature	BroomSync	hub-places	check	brooms	each screen's brooms sweep when and where they like
+feature	FloorLootSync	departure	check	dealt-with-the-newcomer	who takes the place of a player who left for good loses an arcana to the doctor for nothing
+feature	RunNumbersSync	floor-places	check	drop-and-return	the portal at the start leads who came back to another place than the others
+feature	FloorLootSync	both-at-once	check	orb-*	two wizards reach a healing orb together: on the screen of the one who came second the glow stays on the wrong wizard
+feature	PropSync	both-at-once	check	chest-*	two wizards open a chest in the same moment, and its loot comes out twice
+feature	PropSync	both-at-once	check	crate-*	two wizards break a crate or a barrel in the same moment, and it stands on on one screen or goes off elsewhere
+feature	PropSync	chest-sync	check	barrel-slides-as-the-hosts-*	a broken barrel slides another way on the guest's screen and goes off beside where its blast hurts
+feature	PropSync	chest-sync	check	barrel-goes-off-there-third	a barrel that one guest knocks away goes off where it stood on the third screen
+feature	PropSync	chest-sync	check	props-*	a guest's game looks for seconds for a thing that broke in rooms which the host's game threw away as it built the floor
+feature	StruckSync	crate-shot	check	blow-*	a friend's spell knocks at an icicle that it missed on the host, or hits it without a sound
+feature	StruckSync	crate-shot	check	leaves-*	leaves fall from a tree at a blow that only one screen saw, or twice at a guest's own
+feature	StruckSync	chest-sync	check	same-as-host-*	the same for candles, on later floors and for one who joins
+feature	SharedDice	chest-sync	check	same-as-host-*	props look different or stand elsewhere on the guest
+feature	SignatureZone	signature-zone	check	wizard-2-zone	the third wizard is not charged by the zone
+feature	SignatureZone	signature-zone	check	wizard-3-zone	the fourth wizard is not charged by the zone
+feature	SignatureZone	ground-aims-versus	check	zone-as-the-host-says	a wizard that touches the zone on a guest's screen alone chimes there
+feature	LaserOrbs	boss-sync-last3	check	orbs-charge	the lasers of the last boss's ultimate come and go on guests a quarter of a second before they hurt
+feature	SummonerOrbs	enemies-super-2	record	est ^SuperSummoner SuperSummonerOrb	the guest's super summoner begins its wave at another time
+feature	SuperArcherStrafe	enemies-super-1	record	prj ^SuperArcher BaseArrow	it strafes to the other side on the guest, and its arrows lie apart
+feature	SuperArcherStrafe	attack-meets*	check	SuperArcher-aim	the way of its strafe is not told once its aim has been
+feature	SuperArcherStrafe	attack-meets*	check	SuperArcher-leap-straight	it backs off from a wizard straight below it, and leaps backwards on one screen and forwards on the other
+feature	WizardCopies	smooth,smooth-versus	check	evenly-host	the other players' wizards step back again and again on a guest while they walk and dash
+feature	OwnActionPrediction	smooth	check	led-not-put	the guest's own wizard jumps 2 to 10 times in half a minute among enemies without it
+feature	OwnActionPrediction	landing-press	check	lands-beside-a-friend	the guest's own wizard flies back to the pit, 17 units away, and jumps from there
+feature	FallenBodies	dead-bodies	check	host-pushed	a body that something moves after its death lies where it fell on every guest, and what hunted it runs there
+feature	FallenBodies	dead-bodies	check	guest-pushed	a dead body that a guest's own screen takes along lies units beside the host's
+feature	FallenBodies	dead-bodies	check	minion-leaps	a minion that dies in its leap bursts units beside the host's
+feature	ShopSounds	store-stock	check	keeper-laughs	a shopkeeper is not seen laughing on guests when the shelf is filled again at once
+feature	WizardCopies	slam-lands,slam-lands-versus	check	lands-host	the slams of a friend's Wind Slam signature lie up to four units beside the host's
+feature	WizardFlights	slam-lands,slam-lands-versus	check	lands-*	a wizard in a slam comes down one to four units short of where the host's does
+feature	BossDuel	boss-duel,boss-duel-3p	check	duel-bell	a player whose game stuttered as the duel after a boss began stands still for 0.7 s longer than the others
+feature	BossDuel	boss-duel-3p	check	duel-bell-hosts	in the duel after a boss a friend is free before the host's wizard is
+feature	VersusRound	round-bell	check	*-host-long	after a long picture of the host the bell of a round rings half a second or more earlier for the friends than for the host
+feature	LeapPlaces	slam-lands,slam-lands-versus	check	pushed-*	a leap that began beside the host's, after a blow or a stutter, flies and strikes there all the way
+feature	LeapPlaces	slam-lands,slam-lands-versus	check	edge-*	a leap that comes down at the edge of a pit strikes on one screen and falls on the other
+feature	LeapPlaces	no-aim,no-aim-versus	check	late-*	a friend's leap that a guest hears of late begins where the friend's wizard had got to, and what it leaves lies up to 5 units off
+feature	OwnActionPrediction	slam-lands,slam-lands-versus	check	late-signature	a signature whose full meter and press reach a guest in one frame is cast there as the ordinary arcana
+feature	OwnActionPrediction	slam-lands,slam-lands-versus	check	early-signature	a signature whose press comes before any news of the full meter is cast there as the ordinary arcana
+feature	WizardCopies	swap-press,swap-press-versus	check	slams-lie-alike	an ordinary Wind Slam comes down up to five units short on a guest's screen
+feature	WizardCopies	no-aim,no-aim-versus	check	refused-UseChaosLunge-host	a friend's copy that casts a moment later goes up to 1.5 units further in its lunge than the friend
+feature	TrainingDummies	swap-press	check	dummies-freeze	other practice dummies freeze on each screen
+feature	TrainingDummies	swap-press	check	dummies-lie-alike	a dummy that was thrown on one screen stands at its place on the other
+feature	TrainingDummies	swap-press	check	dummies-go-home	a dummy goes home at another moment on each screen, or not at all, with another number
+feature	TrainingDummies	swap-press	check	dummies-jump-home	a dummy that is hit in the moment it goes home slides the whole way on a guest's screen
+feature	OwnActionPrediction	moved-aside,moved-aside-versus	check	put-in-flight	a guest's own wizard that is moved during its flight out of a pit lands at the old place and glides back
+feature	PitReturn	moved-aside,moved-aside-versus	check	portal-where-it-landed	a wizard is moved as its flight back from a pit ends on the host: its portal opens at the end of the flight on the guest too
+feature	WizardCopies	moved-aside,moved-aside-versus	check	portal-where-it-landed	a wizard is moved as its flight back from a pit ends on the host: its portal opens at the end of the flight on the guest too
+feature	BodyShoves	slam-lands,slam-lands-versus	check	rammed-*	a boss dashes into the host's wizard in the middle of a cast, and on guests' screens the cast strikes two units behind
+feature	BodyShoves	moved-aside	check	blow-beside	a guest's own wizard, or a friend's, is thrown aside by an enemy that a blow throws, and put back
+feature	BodyOverlaps	moved-aside	check	lunge-at-an-enemy	a friend's wizard flies through an enemy that stops the host's
+feature	BodyOverlaps	moved-aside,moved-aside-versus	check	past-a-friend	a guest's own wizard holds up or takes along a friend's that is being brought back
+feature	RisingPillars	moved-aside,moved-aside-versus	check	in-a-ring	a guest's own wizard is thrown out of the ring of pillars around the earth boss, put back and thrown out again
+feature	RisingPillars	moved-aside,moved-aside-versus	check	against-a-ring	a friend's wizard runs into the ring of pillars around the earth boss and is put back, again and again
+feature	RisingPillars	moved-aside,moved-aside-versus	check	in-a-notch	a wizard that runs between two of those pillars shakes there on a guest, up to 0.3 units beside the host's
+feature	BodyOverlaps	moved-aside	check	run-at-an-enemy	a friend's wizard runs on into a boss that came down on it and is put back, again and again
+feature	PlayerConfigSync	swap-press,swap-press-versus	check	swapped-guest	an arcana used right after it was swapped for the spare one is the old one on the other screens
+feature	PlayerConfigSync	swap-press,swap-press-versus	check	late-guest	a press that comes before the news of a swapped arcana casts the old one on the other screens
+feature	PlayerConfigSync	swap-press,swap-press-versus	check	struck-guest	an arcana swapped in the frame in which it is cast is the new one on the other screens
+feature	PlayerStateSync	swap-press,swap-press-versus	check	held-guest	an arcana swapped in while the last one is cast with the button still down goes off on its player's screen only
+feature	OwnActionPrediction	swap-press	check	meter-waits	a blow on a thing of a room fills a nearly full signature meter on a guest alone: it glows ready for half a second and runs out
+feature	MeterFills	swap-press,swap-press-versus	check	relics-wait	a relic that fills the signature meter counts twice on a guest: a nearly full one glows ready for half a second and runs out
+feature	MeterFills	swap-press,swap-press-versus	check	relics-arrive	what such a relic fills never comes to a guest's meter
+feature	WizardCopies	late-dash,late-dash-versus	check	ends-with-the-host	after a long frame another player's wizard dashes farther than it did
+feature	WizardCopies	late-dash,late-dash-versus	check	begins-where-it-stood	after a long frame another player's wizard begins its dash where the host's already is, and goes too far
+feature	OwnActionPrediction	own-dash,own-dash-versus	check	never-back	after a slow picture the own wizard jumps ahead out of a dash and back
+feature	PositionHistory	run-stall,run-stall-versus	check	put-right	after the host's game stood still a guest's running wizard stays units beside the host's for more than a second
+feature	CutBefore	cast-back-seekers,cast-back-seekers-versus,cast-back-minions,cast-back-minions-versus	check	taken-back	seekers or minions stand on the guests' screens for two seconds though a blow stopped the host's cast
+feature	CutBefore	cast-back-storm,cast-back-storm-versus	check	taken-back	a storm of chaos swords goes on falling on the guest alone though a blow stopped the host's cast
+feature	WizardCopies	wall-rises,wall-rises-versus	check	stays-in-place	a wizard that a wall throws out of its place on one screen only stands wrong there
+feature	CastHands	cast-hands,cast-hands-versus	check	every-cast-with-the-same-hand	a wizard of another player strikes with the other hand, and its Fire Arc bends to the other side
+feature	CastHands	cast-hands,cast-hands-versus	check	every-cast-with-the-same-hand-on-the-guest	the same for the host's wizard on a guest
+feature	CastHands	cast-hands,cast-hands-versus	check	no-swing-its-player-never-made	a wizard of another player strikes once more than its player did, and on the host that hurts
+feature	CastHands	-	test	ToldHandsTests.ACastHasTheHandThatItsPlayerSaw	the hand that was told is not found again
+feature	SwingWays	swing-turn,swing-turn-versus	check	every-swing-the-same-way	a swing goes where the player aims a moment later, so it is seen on one side and hurts on the other
+feature	SwingWays	swing-turn,swing-turn-versus	check	every-cast-the-same-way	the second cast of a held arcana goes where the player aims a moment later
+feature	SwingWays	swing-turn,swing-turn-versus	check	every-swing-the-same-way-on-the-guest	the same for the host's wizard on a guest
+feature	SwingWays	-	test	CopyFacingTests.ASwingBesideADiagonalShowsTheSameSideToAll	a swing aimed almost exactly along a diagonal shows the wizard from the front on one screen and from the side on another
+feature	SwingWays	-	test	ToldSwingsTests.ASwingGoesTheWayItsPlayerSaw	the direction that was told is not found again
+feature	WizardHitSync	swing-turn,swing-turn-versus	check	every-swing-after-a-lost-blow	after a short break in the line a friend's swings go one way on one screen and hurt the other way on another, until the next stun
+feature	SwingWays	swing-turn,swing-turn-versus	check	every-swing-after-a-hitch	a player's screen stands still for a tenth of a second, and its wizard strikes the wrong way on the others, which are a swing ahead
+feature	SwingWays	late-release-stall,late-release-stall-versus	check	no-swing-too-many	a player lets go while his game stands still, and his wizard goes on striking on the others and hurts
+feature	SwingWays	-	test	ToldSwingsTests.ACopyThatIsAheadWaitsForTheWayOfItsSwing	the same
+feature	SwingWays	swing-turn,swing-turn-versus	check	every-dash-the-same-way	a dash from a held button goes where the player steers a moment later
+feature	SwingWays	swing-turn,swing-turn-versus	check	every-first-shot-the-same-way	the first shot of a volley from a held button goes where the player aims a moment later
+feature	SwingWays	-	test	ShotAimsTests.AVolleyFromAHeldButtonAfterAnother	the first shot of such a volley takes the word of the volley before
+feature	SwingWays	steps-cut-2,steps-cut-2-versus	check	stalled-UseIceChargeSwordBasic	a blow after a long frame of the host comes before the swing that was due in it
+feature	SwingWays	swing-turn,swing-turn-versus	check	every-UseBlazingBlitz-the-same-way	an arcana that begins by itself, pressed in another cast and held, goes where its player aimed at the press
+feature	SwingWays	swing-turn,swing-turn-versus	check	every-UseMortalCoil-the-same-way	an arcana that begins by itself, pressed in another cast and held, goes where its player aimed at the press
+feature	SwingWays	swing-turn,swing-turn-versus	check	every-UseWindSlam-the-same-way	an arcana that begins by itself, pressed in another cast and held, goes where its player aimed at the press
+feature	SwingWays	swing-turn,swing-turn-versus	check	every-UseThunderDrop-the-same-way	an arcana that begins by itself, pressed in another cast and held, goes where its player aimed at the press
+feature	HeldCasts	tap-edge,tap-edge-versus	check	no-swing-of-a-button-let-go	the host casts with a button that its player let go before their own wizard could cast
+feature	HeldCasts	swap-press,swap-press-versus	check	let-go-*,through-*	a copy casts an arcana that was swapped in, or one held through another cast, though its player let the button go before that
+feature	HeldCasts	tap-edge,tap-edge-versus	check	no-whole-tail-of-a-cut-cast*	a copy plays the whole rest of a cast that its player cut short, and the next arcana comes 0.37 s late, or not at all
+feature	HeldCasts	tap-edge,tap-edge-versus	check	no-swing-lost-after-a-combo	a copy still in the last swing of its combo misses the next one
+feature	HeldCasts	no-aim,no-aim-versus	check	late-dash-host	a friend's dash from a held button, heard of late, begins where the host's already is and goes up to 5 units too far
+feature	HeldCasts	-	test	OrdersTests.ACooldownThatEndsInTheTail	a held arcana whose cooldown lasts a frame longer here is missing
+feature	HeldCasts	-	test	HeldCastTests.ItWaitsForTheWordButNotForLong	a held cast waits for ever, or not at all
+feature	LostTimeSync	tap-edge,tap-edge-versus	check	cooldown-after-a-standstill	the host refuses casts that a guest sees ready after its game stood still
+feature	LastingThings	stood-clocks,stood-clocks-versus	check	cooldown-UseWhirlingAxe*	after a game stood still an axe is gone, and its arcana ready again, over a second before or after the others'
+feature	LastingThings	stood-clocks,stood-clocks-versus	check	cooldown-UseVoidShift*	the same with an open Void Shift
+feature	LastingThings	stood-clocks,stood-clocks-versus	check	cooldown-UseVortexOrbital*	the same with orbitals
+feature	LostTimeSync	stood-clocks,stood-clocks-versus	check	cooldown-*-at-the-end	what should have ended while a guest's game stood still leaves its arcana cooling down over a second too long
+feature	ArcanaRest	stood-clocks,stood-clocks-versus	check	cooldown-*-told-early	the host says how long an arcana rests while what it made is still out on the guest: the game begins the whole cooldown over it, a second too long
+feature	LostTimeSync	stood-clocks,stood-clocks-versus	check	cooldown-UseSonicBoom-guest	an arcana whose cooldown begins as its cast ends rests over a second too long after a standstill in that cast
+feature	OwnActionPrediction	landing-press,landing-press-versus	check	casts-on-the-way-back	the host casts with a press that a guest made on its way back from a pit, and its player never sees it
+feature	OwnActionPrediction	tap-edge,tap-edge-versus	check	every-late-tap-on-both	the host's wizard casts with a press and its player never sees it
+feature	OwnActionPrediction	tap-edge,tap-edge-versus	check	every-dash-out-of-a-root-on-both	the host's wizard dashes as its root ends and its player's own stands still and is pulled after it
+feature	OwnActionPrediction	tap-edge,tap-edge-versus	check	no-way-before-a-dash-that-waits	a wizard whose dash comes a moment later than the host's is dragged along first and then dashes up to two units too far
+feature	OwnActionPrediction	tap-edge,tap-edge-versus	check	every-refused-arcana-on-both	the host's wizard casts an arcana whose last orbitals are still about on its player's own screen, where nothing comes of the press
+feature	CutBefore	cast-back-dragon,cast-back-anchor	check	taken-back	what an arcana made on a guest stays, though the host's wizard was hit before it made any
+feature	HeldShots	cast-back-water,cast-back-water-versus	check	ends-as-there	a ball of water that the host's wizard dropped from its hand goes out without drops and sound for a guest who had thrown it
+feature	LateShots	cast-back-hammer,cast-back-hammer-versus	check	no-burst	a hammer that the host's wizard never made bursts in the guest's hand and strikes there
+feature	LateShots	cast-back-swords,cast-back-swords-versus	check	no-burst	the ice swords of a strike that a blow stopped go on and burst on the guest's screen
+feature	LateShots	cast-back-spinner,cast-back-spinner-versus	check	taken-back	an air spinner whose cast the host never began, because the blow came before the press, goes round the guest's wizard
+feature	CutBefore	cast-back-whirl,cast-back-whirl-versus	check	taken-back	the whirl of a Tornado Kick stands on the guests' screens though a blow stopped the host's cast before it made one
+feature	HeldShots	cast-back-nova,cast-back-nova-versus	check	taken-back	a Shock Nova that a blow stopped while it charged strikes on for a guest whose copy had set it off
+feature	HeldShots	cast-back-combo,cast-back-combo-versus	check	taken-back	a fist of Blazing Combo that the host's wizard still held flies on for a guest who had thrown it
+feature	HeldShots	cast-back-ball,cast-back-lance	check	taken-back	a shot that the host's wizard dropped from its hand as it was hit flies on for the guest who had thrown it
+feature	ShotTakeBack	cast-back-ball-bent-versus	check	taken-back	a fire ball that the host's wizard never threw flies on for the guests once a magnetic sphere has taken it from that wizard
+feature	StepShots	steps-cut,steps-cut-versus	check	behind-*	the later shots of an arcana that is cut in the middle never fly on a guest, though the host's struck
+feature	StepShots	steps-cut,steps-cut-versus	check	press-*	the same at a dash: the player saw one more than the host's wizard made
+feature	HeldShots	steps-cut,steps-cut-versus	check	ahead-ThrowIceLance	lances that never left the host's hand fly on for the guest who had thrown them
+feature	LateShots	stun-edge,stun-edge-versus	check	basic-twice-touch	a Shock Touch that two blows in one moment cut is gone at once on the other screens, and stands for its second on the host
+feature	LateShots	steps-cut,steps-cut-versus	check	flown-MultiShot	arrows that had shot off for a guest as the host's broke in the hand just vanish, without their puff
+feature	UnthrownBalls	steps-cut,steps-cut-versus	check	ahead-UseAquaBlitz	balls of Aqua Blitz that the host's wizard had not thrown fly on the guest's screen
+feature	StepShots	steps-cut-2,steps-cut-2-versus	check	ahead-UseFireBeam	a beam of Fire Beam that the host's wizard had not sent stays on the guest's screen
+feature	StepShots	steps-cut-2,steps-cut-2-versus	check	late-*	a copy whose picture has not come far enough makes none of the waves that the host's made
+feature	StepShots	steps-cut-2,steps-cut-2-versus	check	fall-*	the same at a fall, which no blow tells of
+feature	StepShots	steps-cut-2,steps-cut-2-versus	check	held-UseFrostSwing	a dash held until the next swing cuts the cast after fewer swings on the host than its player saw, or comes there only after the last
+feature	DragonGrades	steps-cut-2	check	*-UseDragonGrade	the Dragon Grade of a friend, and that of a guest on the host, sends its first dragon only
+feature	CutCasts	steps-cut-2,steps-cut-2-versus	check	early-*	a swing, or a cast that was let go, that its player cuts a frame before it strikes: the host's strikes and the player's own does not
+feature	CutCasts	steps-cut-2,steps-cut-2-versus	check	overdue-UseTwister	a blow after a long frame of the host comes before the cast that was due in it
+feature	VolleyShots	steps-cut-2,steps-cut-2-versus	check	iced-UseWindBall	ice meets the host's wizard in the frame in which a cast does its work for the next press: the ball flies on the host alone
+feature	DragonGrades	run-restore	check	dragons-returned	a guest that comes back has a Dragon Grade that has taken in nothing
+feature	PlayerConfigSync	run-restore	check	dragon-left-plain-*	an arcana that leaves a wizard keeps on the other screens what a relic had given it
+feature	LateShots	swing-back,swing-back-versus	check	relic-shots-taken-back	what a relic adds to a strike that the host's wizard never made flies on
+feature	LateShots	pull-cast,pull-cast-versus	check	no-shot-too-many	a wizard that a locking room pulls in fires more shots on the guest than on the host
+feature	LateShots	last-cast,last-cast-versus	check	spinner-that-never-was	an air spinner that the host's wizard never made goes round the dead wizard on guests and strikes others
+feature	HeldShots	last-cast,last-cast-versus	check	dart-that-never-was	an air dart that the host's wizard, dead by then, never threw flies on for the guest
+feature	HeldShots	last-cast,last-cast-versus	check	ball-after-*	the ball of a Water Dash that was cut short on the host flies on for a guest
+feature	HeldShots	last-cast,last-cast-versus	check	burst-after-a-stun	an upgraded Fire Dash that was cut short on the host ends with its burst for a guest
+feature	HeldShots	last-cast,last-cast-versus	check	arrows-after-a-stun	the arrows of a Multi Shot that a blow took on the host before they shot off fly on for a guest
+feature	LateShots	last-cast,last-cast-versus	check	spinner-of-the-last-moment	what a wizard made right before it died is not seen on guests
+feature	LateStrikes	landing-cut,landing-cut-versus	check	strikes-*	the blow of a leap that hurt on the host is not seen on a guest when its wizard is hit right after it
+feature	LandingsOwed	landing-cut,landing-cut-versus	check	next-*	the landing of a leap is missing on another screen when its wizard casts a signature right after it
+feature	LateStrikes	landing-cut,landing-cut-versus	check	ahead-*	the storm of a Mortal Coil stands on a guest's screen although the host's wizard was stopped before it
+feature	WizardHitSync	last-cast,last-cast-versus	check	poison-ticks	the tick of poison that kills is silent on guests
+feature	WizardCopies	-	test	CopyPathTests.OneThatRanPastACornerIsPutThereSoon	another player's wizard runs beside its place for a second after the corner of a wall
+feature	LateShots	swing-back,swing-back-versus	check	swing-taken-back	a swing that the host's wizard never made goes on, with its lightning, and hurts nobody
+feature	WizardHitSync	last-shots-*	check	shock-and-ice	a blow that freezes and shocks a wizard only freezes it on guests
+feature	WizardHitSync	swing-cut,swing-cut-versus	check	cut-swing-still-strikes	a swing that hurt on the host is not seen on a guest
+feature	WizardHitSync	swing-cut-next,swing-cut-next-versus	check	swing-before-the-cut-strikes	a swing that hurt on the host just before the next one was cut is not seen on a guest
+feature	FrostWings	shard-hangs,shard-hangs-versus	check	copy-leaves-its-dash	a friend stands in the picture of a Frost Wing Dash for good
+feature	SwordTouchSync	spells-chaos	record	atk ^w\d UseChaos(SwordSummon|Cluster) 	a sword sticks to something else on the guest and goes off elsewhere
+feature	SwordTouchSync	caught	check	swords-past-end-*	a sword that is over and waits touches somebody whom the host's never reached
+feature	TrainingDummies	coop-move-smoke	check	run-speed-*	a wizard is held up by a dummy that the other screen does not have there
+feature	ContactTraps	contact-traps,contact-traps-versus	check	host-steps	a trap that somebody steps on goes off on one screen only
+feature	HazardRoomSync	trap-rounds	check	after-the-turn	a wall of fire comes on the guest a round before the host's
+feature	TrapClockSync	chest-sync	check	traps-in-step-*	the traps go up and down at other times on the guest
+feature	VortexSync	attack-meets*	check	AirBoss-AirBossVortexState*	the vortex becomes a tornado on one screen only, or the first one of a fight stays a vortex on a guest that is behind
+feature	PullEnds	grabs	check	pull-ends-way	a gravity field that ends leaves the wizard gliding its own way on its own screen
+feature	EarthWaves	attack-meets*	check	EarthMage-wave-hunts	an earth wave hunts another wizard on the guest when two are about equally near
+feature	EarthWaves	attack-meets*	check	EarthBoss-waves-hunt	the same for the waves of the earth boss's strongest leap
+feature	EnemyStrikes	attack-meets*	check	*-late*	an enemy that was killed or hit before it struck strikes on the guest all the same: waves, a bomb, lances, a trap, a blast, the last boss's orbs
+feature	EnemyStrikes	attack-meets*	check	Coffin-landing-*	a coffin that was killed in its leap comes down on the guest all the same, with dust, a crack in the floor and a thud
+feature	WindShurikens	attack-meets*	check	WindRogue-shurikens	a wind rogue's shuriken ends on the guest at a wizard whom the host's passed, or comes back after the host's had hit
+feature	OtherTargets	attack-meets*	check	*-aim	an enemy aims at another place on the guest when its wizard has just moved on
+feature	FanLightning	lightning-rest,lightning-rest-versus	check	fan-back-*	a bolt of the enhanced Thunder Fan sends lightning back to its wizard on one screen only
+feature	FanShots	shots-apart,shots-apart-versus	check	fan-*	the ball of Thunder Fan shoots 14 bolts or 10 on the guest, 11 on the host
+feature	FanShots (in doubt)	lightning-rest,lightning-rest-versus	check	fan-doubt-*	a bolt of Thunder Fan beside a corner of a wall sends lightning back on the guest only, or too late
+feature	DashLine	lightning-rest,lightning-rest-versus	check	dash-line-*	the line of a Lightning Dash grows to its full strength in a long frame
+feature	LungeWays	landing-cut,landing-cut-versus	check	long-picture-*	the last daggers of a great Freezing Lunge set out behind the wizard when a guest's game stands still right before the stroke
+feature	InReach (rows)	lightning-rest,lightning-rest-versus	check	strike-rows-*	the rows of the Tele Strike signature swap targets and sides on the guest
+feature	ShotPlaceSync	shots-apart,shots-apart-versus	check	aura-host	the lightning of Electric Aura goes 20 degrees another way on the guest
+feature	ShotPlaceSync	shots-apart,shots-apart-versus	check	aura-guest	the lightning of the own Electric Aura is missing on the guest when only the host's has somebody in reach
+feature	ShotPlaceSync	shots-apart,shots-apart-versus	check	aura-alone-*	the lightning of Electric Aura strikes on the guest though the host's had nobody in reach
+feature	ArcanaMeets (let go)	shots-apart,shots-apart-versus	check	storm-*	a sword of the enhanced Sword Storm that flies off already shatters in the middle of its way on the guest
+feature	InReach	reach-edge	check	guest-more-*	a strike, spikes, a vine or a rock comes on the guest for somebody whom the host's had not in reach
+feature	InReach (nobody here)	reach-edge	check	guest-less-*	the guest finds nobody at the edge of the reach and shows nothing of what the host's does; its Tele Strike is over
+feature	InReach (nobody near)	reach-edge	check	guest-far-*	the guest finds nobody near either, its Tele Strike is over, and the host's strikes never show
+feature	InReach (late rows)	reach-edge,reach-edge-versus	check	guest-rows-*	the late strikes of several rows go from one row's target to the other's on the guest
+feature	ReboundSync (broken arrow)	reach-edge,reach-edge-versus	check	guest-late-*	an own arrow of the signature breaks with nobody in reach here, and stays broken though the host's flies on to somebody
+feature	KnightRuns	shots-apart,shots-apart-versus	check	knights-*	the phantom knights strike from up to 5 units apart on the two screens
+feature	KnightRuns (pace)	shots-apart,shots-apart-versus	check	knights-stutter-*	after a standstill of a guest's game its phantom knights strike as much later than on every other screen, until they are gone
+feature	KnightRuns (glide)	shots-apart,shots-apart-versus	check	knights-glide-*	a phantom knight that has slowed down on one screen only begins its next dash up to 1.8 units from the host's
+feature	KnightRuns (far glide)	shots-apart,shots-apart-versus	check	knights-far-*	the knight of the signature that strikes six times sets out 1 unit behind the host's
+feature	KnightRuns (way after the last strike)	shots-apart,shots-apart-versus	check	knights-last-*	a phantom knight whose enemy is a little behind on the guest runs off another way after its last strike and vanishes 5 units from the host's
+feature	KnightRuns (words that come before their knight)	shots-apart,shots-apart-versus	check	knights-early-*	a phantom knight stands before its target for a quarter of a second at its first strike, on a guest only
+feature	KnightRuns (target thrown away)	shots-apart,shots-apart-versus	check	knights-thrown-*	a guest's phantom knight strikes at a target that is thrown away just then, where the host's has to go after it
+feature	KnightRuns (ahead of the host's)	shots-apart,shots-apart-versus	check	knights-ahead-*	a guest's phantom knight that is ahead dashes up to a quarter of a second before the host's after every run
+feature	EnemyDeath (speed)	shots-apart	check	knights-dead-*	a dead enemy slides to another place, and the phantom knights that still go for it strike elsewhere
+feature	PhantomTargetSync	shots-apart,shots-apart-versus	check	archers-*	a phantom archer shoots at once on the guest while the host's dashes nearer first, or the other way round
+feature	PhantomTargetSync (place)	shots-apart,shots-apart-versus	check	orbs-*	the phantom orbs dash on from another place on the guest and burst up to 5.6 units elsewhere
+feature	PhantomTargetSync (lancers)	shots-apart,shots-apart-versus	check	lancers-*	a phantom lancer whose target was thrown about comes down beside the place where the host's does
+feature	PhantomTargetSync (a jump that something stops)	shots-apart,shots-apart-versus	check	lancers-stopped-*	a phantom lancer that something stops on one screen only comes down up to 3 units from the host's place
+feature	PhantomTargetSync (archers)	shots-apart,shots-apart-versus	check	archers-stand-*	a phantom archer stands and shoots beside the host's
+feature	PhantomTargetSync (nobody)	shots-apart,shots-apart-versus	check	orbs-alone-*	a guest's own phantom orb that finds nobody bursts at once, and the host's dashes on for 2 s
+feature	PhantomTargetSync (where it ends)	shots-apart,shots-apart-versus	check	orbs-nobody-*	a phantom orb that finds nobody bursts on the guest where it is there, and not where the host's does
+feature	CloneDashes	spells-chaos	record	cos .*ChaosPortal 	a clone that dashes close to its goal goes another way on each screen, and vanishes up to 4 units from the host's
+feature	FrostWings	spells-water	record	cos .*IcicleBreakEffect 	the shards of a Frost Wing Dash fly off from where the wizard was a frame before, and end beside the host's
+feature	PhantomMages	shots-apart,shots-apart-versus	check	mages-*	the two phantom mages stand and shoot aside of the host's
+feature	HunterSync	shots-apart,shots-apart-versus	check	bomb-*	the bomb of Magma Bomb Dash flies to another enemy on the guest, or to none
+feature	HunterSync	shots-apart,shots-apart-versus	check	bomb-early-*	a friend's Magma Bomb bursts before the host's, units away from it
+feature	HunterSync	shots-apart,shots-apart-versus	check	bomb-unformed-*	a Magma Bomb bursts at the host's word without its orb having formed: no smoke, no sound
+feature	HunterSync	shots-apart,shots-apart-versus	check	dragon-*	a dragon hunts another enemy on the guest, or none
+feature	DragonFlights	shots-apart,shots-apart-versus	check	dragon-wanders-*	a dragon that finds nobody bursts up to 8 units elsewhere on the guest
+feature	DragonFlights	shots-apart,shots-apart-versus	check	dragon-bursts-*	a dragon that turned just before its end bursts 2 to 3 units elsewhere on the guest
+feature	DragonFlights	shots-apart,shots-apart-versus	check	dragon-past-its-end-*	a guest's dragon that waits for the host's end touches somebody whom the host's never reached
+feature	DragonFlights	shots-apart,shots-apart-versus	check	dragon-last-cry-*	the cry of the host's dragon at a touch in its last steps is not heard on the guest
+feature	ShotsMeet	shots-apart,shots-apart-versus	check	weapon-*	a chaos weapon that burst at somebody on the host flies by on the guest and bursts 10 units further on
+feature	LastWalls	rebound*	check	over-before-its-wall-*	a boulder that is over just before its wall falls apart there without spark and sound on the guest
+feature	RoomForStroke	rebound*	check	room-guest-wall-*	a chaos shot that stands beside a wall on the guest only does not strike there, though the host's does
+feature	EvadeDice	evade-dice,evade-dice-versus	check	orb-*	the own Thunder Orb bursts at one who evaded the host's, and once more where that ended
+feature	EvadeDice	evade-dice,evade-dice-versus	check	shot-*	a shot ends at one who evaded the host's, or flies through one whom the host's hit
+feature	EvadeDice	evade-dice,evade-dice-versus	check	blow-*	a blow of the hand meets one who evaded the host's, or is shown only at the host's word
+feature	RoomForStroke	stopped-ball,stopped-ball-versus	check	ends-*	a chaos ball beside a wall goes off again for its player alone, a blow that hurts nobody
+feature	RoomForStroke	stopped-ball,stopped-ball-versus	check	goes-off-*	a chaos ball that ends at a wall on this screen goes off on the host's and hurts somebody who sees none
+feature	RoomForStroke	stopped-ball,stopped-ball-versus	check	late-*	a chaos ball whose word comes late ends at a wall of its own screen, or goes off though the host's has ended
+feature	RoomForStroke	stopped-ball,stopped-ball-versus	check	met-*	a chaos ball that another shot has ended while it shrinks goes off on the guests' screens all the same
+feature	WallContacts	guards	check	shot-ends-once	a shot in a corner bursts twice on one screen
+feature	FalconTurns	helpers*	check	shots-UseWindFalcon-*	a guest's falcon that is put aside turns elsewhere than the host's
+feature	FalconTurns	crate-shot	check	falcon-silent-*	while the host's game stands still a guest's falcon turns alone, 4 units beside the host's
+feature	HandBursts	far-ends	check	in-hand-*	a hammer that a blow takes out of the hand bursts on another side of the wizard than on the host
+feature	HandBursts	far-ends	check	no-hammer-yet-*	the burst of such a hammer is not seen by a guest whose copy had none yet
+feature	WardShots	helpers*	check	shots-UseChaosWard-*	the ward throws at another enemy on the guest
+feature	WardShots	ward-blows,ward-blows-versus	check	outlives-its-wizard	a Chaos Ward from an earlier round throws on the host's screen alone
+stat	Outfit.levelModStat	outfit-levels	check	only-the-own-defeats-count	the outfit of the other wizard grows too
+stat	StoreItem.costStat	plat-store	check	bought-*	the buyer pays another price than the shelf says
+stat	Boss._baseHurtDurationMultiplier	playthrough-hard,run-people	record	run ^bossStagger 94$	a boss staggers longer on one screen than on the other in a harder run
+feature	ArrowBalls	shots-meet	check	ball-*	a ball of wind of the air boss bursts into arrows on a guest's screen and ended quietly on the host, or the other way round
+feature	ShotsMeet	shots-meet	check	goes-on-past-arrow-*	a friend's shot ends at an arrow of the air boss's fan on one screen only
+feature	ShotsMeet	shots-meet	check	own-goes-on-*,own-ends-*,own-thrown-back-*	a shot of the guest's own wizard is gone at an arrow or a shield that the host's flew past, or flies through one that ended it there
+feature	OwnTakes	shots-meet	check	own-blade-misses-*,own-shield-misses-*	a shot that the own blade or shield took on a guest is gone there though the host's missed it and its shot flies on
+feature	ShotsMeet	shots-meet	check	ends-*	a shot that met another one on the host only flies on on the guest's screen
+feature	ShotsMeet	shurikens-apart	check	taken-*,own-misses-*	a wind rogue's shuriken that a friend struck away flies on on the guest's screen, or is gone at the own blade though the host's flew on
+feature	FriendShots	shurikens-apart	check	waits-*	a flame rogue's shuriken that stood still for the host's word flies on in another direction than the host's
+feature	ShotsMeet	shots-meet	check	thrown-back-*	a shot that a shield threw back on the host only flies on on the guest's screen
+feature	WavesMeet	waves-meet	check	hits-*	a wave of rocks that hit somebody on the host only runs on on the guest's screen, or stops there only
+feature	WavesMeet	waves-meet	check	taken-*	a wave that a shield took away on the host only runs on on the guest's screen, or ends there only
+feature	WavesMeet	waves-meet	check	loses-*	a wave that met a stronger one on the host only runs on on the guest's screen, or ends there only
+feature	WavesMeet	waves-meet	check	put-out-*	a wall of fire that a stronger wave put out on the host only burns on on the guest's screen, or goes out there only
+feature	WavesMeet	waves-meet	check	dash-*	more flames of a Fire Dash that a blow cut off stay on the guest's screen
+feature	WavesMeet	waves-meet	check	seekers-*	the wave of an upgraded ice seeker has no number, and ends by each screen's own touch
+feature	LateBlows	ward-blows,ward-blows-versus	check	one-spark-*	a blow that a guest's own copy lands late in slow motion shows a second spark, sound and flash
+feature	ShotStarts	crate-shot	check	beside-its-copy-*	a friend's shots fly beside the host's all along and hit other enemies, with blasts up to eleven units elsewhere
+feature	FriendShots	crate-shot	check	evaded-versus	a shot that the own wizard evaded goes off at it all the same, on its own screen only
+feature	FriendShots	shots-meet	check	own-goes-on-to-somebody-*	an own shot that met another one on this screen flies through the wizard or enemy whom the host's strikes, and bursts units behind
+feature	FriendShots	crate-shot	check	wizard-alone-versus	a friend's shot that grazed the own wizard on its own screen only is gone there, and the host's bursts units further on
+feature	FriendShots	crate-shot	check	landed-versus	a fireball at a wizard that just came out of a pit goes off up to two units from the host's place
+feature	FriendShots	crate-shot	check	enemy-alone-*	a friend's fireball ends with its blast at an enemy that only the guest's screen saw it touch, and flies on on the host's
+feature	SentryShots	crate-shot	check	sentry-silent-*	while the host's game stands still a guest's Air Sentry flies on alone, and then lets go of all arrows that it holds at once and at nobody
+feature	FriendShots	crate-shot	check	host-silent-*	a friend's shot flies through the enemy that it touched while the host's game stands still, and bursts at the wall behind
+feature	FriendShots	crate-shot	check	helper-*	a friend's fireball (in co-op an enemy's) ends at a minion that only one screen saw it touch, and flies on on the others
+feature	FriendShots	crate-shot	check	sisters-*	each further shard of a friend's Frost Wing Dash stands in the air for a moment at an enemy that the host's fly through
+feature	FriendShots	crate-shot	check	bubble-alone-*	a friend's bubble that touched an enemy on the guest's screen only stays there and never flies on
+feature	CarriedByFists	far-ends	check	carried-*	the guest's own Blazing Combo bursts at the knight that it has just carried along, short of the host's, and once more where the host's does
+feature	PropSync	crate-shot	check	enemy-*	a shot that hit an enemy on the host only flies on to the wall on the guest's screen
+feature	ShieldCount	shots-meet	check	*-shield-*	a shield breaks on a guest's screen by the shots seen there
+feature	SignatureBonusSync	host-counts	check	refused-dash-goes	a dash that the host refused stays counted for the relic on the guest
+feature	HoldTells	join-held	check	held-*	who joins while a friend holds an arcana sees that friend stand still until the next press
+feature	RelicCounts	host-counts	check	relic-counts-*	what a relic has collected on the guest alone, or on the host alone, stays so for the rest of the run
+feature	RunRestore	host-counts	check	relic-lost-here-only	a relic that went on the guest's screen alone stays away until the next floor
+feature	GhostEmotes	fallen-press	check	friends-dance-told-again	who joins in the middle of a ghost's dance sees it stand
+feature	GhostEmotes	fallen-press	check	tapped-dance	a dance that a ghost's player only taps is seen by that player alone
+feature	MuseumSync	join-credits	check	epilogue	the museum shows a friend who joined in the credits no winner
+feature	MuseumSync	join-epilogue	check	friend-joins	the museum shows a friend who joined there no winner
+feature	HitCountSync	hit-count	check	breaks-free	a boss breaks out of its stun, with the burst of a signature, on a guest's screen only
+feature	HitCountSync	hit-count	check	count-*	a guest sees no number of blows on a stunned boss, or another than the host
+feature	IdlePoses	hit-count	check	poses-*Npc-*	the spell book, the wardrobe and the relic chest of the own room strike another pose on every screen, at other moments
+feature	RoomKeepers	menus-room	check	menu.WardrobeUI	a friend uses the wardrobe, the spell book or the loadout stand, and it does not move on the other screen
+feature	RoomKeepers	hub-places	check	mirror-*	a friend speaks to the mirror, and it hangs there empty on the other screen
+feature	RoomKeepers	hub-places	check	jukebox-*	the jukebox stands still while a friend chooses an album
+feature	RoomKeepers	talk-sweep	check	ending-talk	the bosses at the ending strike no pose for a friend who speaks to them
+feature	NpcCompany	hub-places	check	looks-*	people turn to the own wizard only, and a friend speaks to their back
+feature	AttackDice	hit-count	check	poses-*Boss-*	the fire and the earth boss strike another pose on every screen while they can be hurt
+feature	PitReturn	landing-press,landing-press-versus	check	hit-as-it-lands-*	a wizard that is hit as it comes back from a fall appears without its portal on the guest
+feature	PitReturn	landing-press,landing-press-versus	check	struck-in-flight-*	a wizard that a blow strikes at the end of its way back from a pit opens a portal on the guests that the host never saw
+feature	PitReturn	landing-press,landing-press-versus	check	pushed-over-the-pit	a guest's own wizard that stands beside a pit falls into it on its own screen only, stands up again and falls once more
+feature	PitReturn	landing-press,landing-press-versus	check	killed-as-it-falls-*	a wizard that is killed in its fall is gone from a guest's screen for a second, or flies out of the pit before it lies dead
+feature	PitReturn	landing-press	check	lands-where-the-host-does	a guest's own wizard comes back from a fall beside the host's place and glides there
+feature	PitReturn	landing-press	check	lands-beside-a-friend-who-falls	two fall within 0.1 s: a guest's wizard flies back beside another friend than on the host, 10 units away
+feature	PitReturn (where a copy falls)	fall-cast,fall-cast-versus	check	falls-where-the-host-fell	a friend's wizard began its fall a few units past the place where the host's fell, after a slow picture
+feature	LoopSounds	shop-sounds	check	own-source	a spin or another sound that goes on stays silent while its source plays something else
+feature	FriendSounds	shop-sounds	check	far-and-near	a friend's heal, coin or emote at the far end of the floor is as loud as the own
+feature	MusicSync	shop-sounds	check	music	who joins in the middle of a round or a fight keeps the music that the scene begins with
+feature	MusicSync	-	test	MusicFollowerTests.WhoComesLaterFollowsTheHost	the same, or the guest changes the track while its own game still would
+feature	FreePurchase	shop-sounds	check	free	a guest whose relic pays for a purchase sees no confetti and hears nothing
+feature	PotionBack	store-stock	record	cos ^SparkleAura 	a potion that a relic puts up again comes without its sparkles on guests
+cue	TrapPhase	chest-sync	check	traps-in-step-*	a player sees a trap at rest that hurts
+cue	PowerUpEffect	*	record	cos ^PowerupEffect 	the glow before a strong attack is missing on the guest
+cue	EmoteEmitter	*	record	cos ^(Heart|Hmm|OMG|Woo|No|Wrong|Correct|Laugh|EvilLaugh|Hum|AwwYis|Aaahh) 	nobody sees the expression of another one
+cue	AlertEmote	*	record	cos ^Alert 	no sign shows that an enemy has seen somebody
+feature	ChestSyncPatch	chest-sync	check	same-as-host-*	a guest's chest hangs in the air above its place
+cue	Chest	chest-sync	check	chest-opens	a chest that is open here is shut there
+cue	ExitPortal	coop-floors-3p	check	portal-used	the portal looks shut to a guest
+cue	Gate	rooms-*	check	gates-*	a gate is shut on one screen and open on the other
+cue	TrapGroup	chest-sync	check	trap-switches	traps that a switch turned off still move on the other screen
+cue	MiniBossCircle	coop-floors-3p	check	circle-prompt	a guest does not see that the circle can be used
+cue	SignatureZone	signature-zone	check	wizard-*-zone	the zone does nothing for some wizards
+cue	LastBossLamps	last-boss-3	check	last-boss	a guest sees no lamps
+cue	Destructible	chest-sync	check	props-*	something broken still stands on the other screen
+cue	Decorations	rooms-*	check	floor-*	a statue is another one on the other screen, a railing faces the other way
+cue	Grass	chest-sync	check	same-as-host-*	cut grass still stands on the other screen
+cue	Shelf	store-stock	check	same-shelves-sold	a shelf shows something that is sold, or its price tag no "x"
+cue	Shelf	store-stock	check	same-shelves-stocked	a guest sees another picture, size, place or price of the goods
+cue	SlowMotion	*	record	slow ^- 1	the game slows down on one screen only
+cue	BossIntro	boss-speech	check	whole-intro	a guest does not see the entrance of the boss
+cue	BossBar	boss-sync*	check	bar-gone	the bar of a dead boss stays
+cue	OwnBars	own-hud*	check	own-bar-health	a player looks at the bar of another one
+cue	OthersBars	own-hud*	check	friends-health-and-charge	a player does not see how the others are
+cue	Gold	coop-loot-pickup	check	wallets-agree	two players see different gold
+cue	Names	names-hud*	check	friend-names	nobody knows who is who
+cue	Arrows	names-hud*	check	arrow-drawn	a friend out of sight is not to be found
+cue	Expressions	ping-emote*	check	emotes-from-*	the others do not see it
+cue	ConnectionSign	guards	check	connection-display	a bad connection is not shown
+cue	PauseSign	pause-sync*	check	label-drawn	the game stands still and nobody knows why
+cue	Notices	guest-leaves-3p	check	goodbye-told	nobody is told that a player left
+cue	Spectator	spectate-*	check	ghost-shown	a fallen wizard sees nothing
+cue	OwnPrompts	coop-move-smoke	check	own-prompts	a player sees the buttons of another one
+cue	Unlock	save-isolation	check	own-pickup-unlocked	a player is told of what another one unlocked
+cue	EnemyCounter	*	record	run ^defeated [1-9]	the two screens count different enemies
+cue	Minimap	*	record	run ^mapOpen [1-9]	the small map shows what nobody has seen yet, or lacks rooms
+cue	KnockWall	attack-meets*	check	EarthBoss-walls	a wall stands on one screen only, or flies on another way after it glanced off something
+cue	WinnerTitle	versus-match*	check	match	the screen names the wrong winner
+cue	OutfitWardrobe-host	outfits	record	way ^w0 OutfitWardrobe 	a robe that a player puts on is another one on the other screen
+cue	OutfitWardrobe-guest	outfits	record	way ^w[1-3] OutfitWardrobe 	a robe that a player puts on is another one on the other screen
+cue	OutfitTailor-host	room-npcs	record	way ^w0 OutfitTailor 	the robe of a wizard that was at the tailor looks different per screen
+cue	OutfitTailor-guest	room-npcs	record	way ^w[1-3] OutfitTailor 	the robe of a wizard that was at the tailor looks different per screen
+cue	OutfitMerchant-host	run-people	record	way ^w0 OutfitMerchant 	the altered robe looks different per screen
+cue	OutfitMerchant-guest	run-people	record	way ^w[1-3] OutfitMerchant 	the altered robe looks different per screen
+cue	OutfitRandomBuild-host	run-people	record	way ^w0 OutfitRandomBuild 	every screen draws another build
+cue	OutfitRandomBuild-guest	run-people	record	way ^w[1-3] OutfitRandomBuild 	every screen draws another build
+cue	OutfitMirror-host	run-people*	record	way ^w0 OutfitMirror 	a wizard keeps its old robe there on one screen
+cue	OutfitMirror-guest	run-people*	record	way ^w[1-3] OutfitMirror 	a wizard keeps its old robe there on one screen
+cue	OutfitLevel-host	outfit-levels	record	way ^w0 OutfitLevel 	the robe that grew looks different per screen
+cue	OutfitLevel-guest	outfit-levels	record	way ^w[1-3] OutfitLevel 	the robe that grew looks different per screen
+cue	OutfitJoin-host	join-state,join-quick-host	record	way ^w0 OutfitJoin 	who joins late sees the robe from before
+cue	OutfitJoin-guest	join-state,join-quick-host	record	way ^w[1-3] OutfitJoin 	who joins late sees the robe from before
+cue	OutfitReturn-host	run-people	record	way ^w0 OutfitReturn 	who comes back sees another robe than the others
+cue	OutfitReturn-guest	run-people	record	way ^w[1-3] OutfitReturn 	who comes back sees another robe than the others
+cue	OutfitRevival-host	spectate-2p,spectate-3p	record	way ^w0 OutfitRevival 	a revived wizard looks different per screen
+cue	OutfitRevival-guest	spectate-2p,spectate-3p	record	way ^w[1-3] OutfitRevival 	a revived wizard looks different per screen
+cue	OutfitRound-host	versus-match*	record	way ^w0 OutfitRound 	a wizard begins the next round in another robe
+cue	OutfitRound-guest	versus-match*	record	way ^w[1-3] OutfitRound 	a wizard begins the next round in another robe
+feature	RefusedAttacks	refused-sweep-fire,refused-sweep-water,refused-sweep-air,refused-sweep-lightning,refused-sweep-earth,refused-sweep-chaos	check	refused-*	what a refused arcana made that strikes stays on a guest
+feature	RefusedThings	stun-edge,stun-edge-versus	check	dash-beside	the wind of a friend who dashes beside the own wizard goes out with the own refused dash
+feature	RefusedThings	stun-edge,stun-edge-versus	check	refused-dash-*	the channel of air of a dash that the host refused bursts again on the guest
+feature	CastMakers	stun-edge,stun-edge-versus	check	not-held-*	a wizard whose refused cast is stopped stands in the cast until something hits it
+feature	MeterHeal	stun-edge,stun-edge-versus	check	heal-in-stun	a heal with a full meter in a stun is neither heard nor seen on a friend's screen
+feature	EnemyRecovers	stun-edge,stun-edge-versus	check	stars-stay	the stars over a stunned wizard go out before its stun is over, on one screen only
+feature	StunnedInput	stun-edge,stun-edge-versus	check	signature-*	a signature used out of a stun strikes on the host only
+feature	StunnedInput	-	test	OrdersTests.TwoButtonsAtOnceAndABlow	of two buttons pressed at once the one that cast is taken back on the guests as a blow comes
+feature	UnthrownBalls	stun-edge,stun-edge-versus	check	balls-go-quietly	the balls of a refused Aqua Blitz burst on the guest, with a sound in the corner of the room
+feature	RefusedThings	refused-sweep-fire,refused-sweep-water,refused-sweep-air,refused-sweep-lightning,refused-sweep-earth,refused-sweep-chaos	check	refused-*	what a refused arcana made stays on a guest
+feature	RefusedSounds	refused-sweep-fire,refused-sweep-water,refused-sweep-air,refused-sweep-lightning,refused-sweep-earth,refused-sweep-chaos	check	refused-*	the sound of a refused arcana goes on to its end
+feature	RefusedSounds	cast-back-lancers,cast-back-lancers-versus	check	roar-ends	the roar of Phantom Lancers goes on for a guest though the host's wizard was hit before it called them
+feature	RefusedLooks	cast-back-lancers,cast-back-lancers-versus	check	looks-end	portals and bursts of lightning stand there with nobody in them after the lancers were taken back
+feature	RefusedLooks	cast-back-cooling,cast-back-cooling-versus	check	looks-end	the water of an Aqua Cooling that a blow stopped on the host pours over the wizard on a guest's screen
+feature	RefusedCasts	cast-back-cooling,cast-back-cooling-versus	check	cooldowns-back	after an upgraded Aqua Cooling that a blow stopped on the host all arcana seem ready 1.75 s too soon, and the host refuses the press
+feature	RefusedLooks	cast-back-arc	check	no-splash	an arc of water is taken back, and a tenth of a second later its splash comes all the same
+feature	RefusedLooks	refused-cold,refused-cold-versus	check	cold-dash-flames	a burst of fire of a dash that the host never had comes on the guest's screen after the dash was taken back
+feature	RefusedLooks	refused-cold,refused-cold-versus,refused-cold-3p,refused-cold-versus-3p	check	refused-dash-portal	the portal of a dash that the host never had stays on the guest's and on a friend's screen
+feature	RefusedLooks	cast-back-arrows,cast-back-arrows-versus,cast-back-ball,cast-back-rock,cast-back-rock-versus	check	looks-end	arrows, a fire ball or a boulder that the host's wizard never let go are taken back, and the trail or the burst of the throw stays
+feature	AimReadSync	spells-earth,spells-versus-earth-host,spells-versus-earth-guest	record	prj ^w\d EarthDrillProjectile 	an arcana that takes the aim again goes another way on a guest
+feature	BodyOverlaps	attack-meets*	check	FinalBoss-barrier-other-side	the own wizard stays on the wrong side of the last boss's barrier
+feature	HitLooks	last-shots*	check	Knight-hit-and-taken	a blow on an enemy that is taken away right after it, as a dove that flies off, has neither spark nor sound on a guest
+feature	HitLooks	helpers*	check	killed-*	the blow that kills a seeker has neither spark nor sound on a guest that hears of the death first
+feature	HitLooks	attack-meets*	check	LightningBoss-partner-struck	a blow of the host's on the lightning boss's partner is not seen on the guest
+feature	HitNumbers	attack-meets*	check	LightningBoss-partner-struck	the number over the lightning boss's partner is another one on the guest, or none
+feature	HitNumbers	helpers*	check	killed-*	the number of the blow that kills a seeker is missing on a guest that hears of the death first
+feature	AimReadSync	swing-turn,swing-turn-versus	check	aim-drill-guest	the second dash of an empowered Earth Drill goes another way on a guest
+feature	AimReadSync	swing-turn,swing-turn-versus	check	aim-leaps-guest	a leap of Earth Jump goes elsewhere, or the wizard looks another way than it leaps, on a guest
+feature	RefusedCasts	refused-sweep-fire,refused-sweep-water,refused-sweep-air,refused-sweep-lightning,refused-sweep-earth,refused-sweep-chaos	check	refused-*	after a refused cast the next press does nothing on the guests' screens
+feature	CastCosts	refused-sweep-fire,refused-sweep-water,refused-sweep-air,refused-sweep-lightning,refused-sweep-earth,refused-sweep-chaos	check	refused-*	a refused signature ends the cooldown of the cast before it on the guest's screen, and the host refuses its next press
+feature	ColdDashes	refused-cold,refused-cold-versus	check	cold-dash-host	a guest sees a full dash that the host never had, and the arcana rests its whole time once more there
+feature	ColdDashes	refused-cold,refused-cold-versus	check	cold-dash-guest	a dash that is plain for its player is a full one on the host's screen
+feature	ColdDashes	refused-cold,refused-cold-versus	check	cold-dash-held	a dash that begins later than its press is plain for its player and a full one on the host's screen
+feature	ColdDashes	refused-cold,refused-cold-versus	check	cold-dash-again	a guest sees a second full dash from the held button that the host never had, and the arcana rests its whole time once more there
+feature	ColdDashes	refused-cold-3p,refused-cold-versus-3p	check	cold-dash-friend	a friend's dash is a plain one on the third player's screen and a full one everywhere else
+feature	RefusedThings	refused-sweep-fire,refused-sweep-water,refused-sweep-air,refused-sweep-lightning,refused-sweep-earth,refused-sweep-chaos	check	pooled-kinds	a thing of the game's pool is destroyed
+feature	RefusedThings	refused-cold,refused-cold-versus	check	refused-doves	two doves of a relic stand on the guest's screen until the end of the floor
+feature	RelicChance	signature-glow	check	stays-charged-alike	a signature that WaveDamageUp leaves charged is spent on another screen, and charges again with sound and burst
+feature	HurtRelics	hurt-relics,hurt-relics-versus	check	goes-off-*	a relic that answers a blow goes off on one screen only, and an enemy's shots that it takes away fly on for guests
+feature	WizardHitSync	signature-glow-versus	check	unseen-blow-hides-none	a blow of the guest's that showed nothing hides the sound, spark and flash of the next one
+feature	WizardHitSync	signature-glow-versus	check	heavy-of-placebo	the guest does not hear the heavy sound of its own critical blow with DoctorPlacebo
+feature	CircleVortex	late-release-arcana	check	extra-struck-once	a second vortex after letting go hurts on the host and takes a charge
+feature	HealthReturns	health-returns,health-returns-versus	check	health-returns-sounds	a guest counts from the health before the blow and has two of the fourteen sounds
+feature	OldAxes	refused-sweep-earth	record	snd ^EarthPebble	after a refused signature of Whirling Axe the axe that the host's wizard still has is gone on guests
+feature	SignatureGivenBack	moments-4	record	cos ^OverdriveEffects	a signature that the host never used comes back on the guests with the sparks and the sound of one that has just been earned
+feature	SignatureGivenBack	-	test	SpentMeterTests.ASignatureThatTheHostNeverUsedIsGivenBack	a signature that was used on the host and is full again would come without its sound, or one that never was used with it
+feature	SignatureGivenBack	signature-glow,signature-glow-versus	check	greets-one-filled-anew	a signature that ran out and is full anew at once comes without its flash and sound on guests
+feature	SignatureSlowMo	refused-sweep-air	record	slow ^- 1	a guest's game stays slow for up to 0.9 s after a signature that the host did not allow
+feature	EnemyShots	-	test	EnemyDeathTests.AShotIsCountedInTheStateInWhichItWasMade	a shot made right before a blow counts for the wrong state, and the guest takes away one that flies on
+feature	EnemyStateSync	last-moments	check	rogue-hides-at-once	a super rogue that hides somewhere else glides there on the guest
+feature	EnemyStateSync	last-moments	check	orbs-called-at-once	the orbs that a super summoner calls to itself glide there on the guest
+feature	LastBossPuppet	boss-sync-last2	check	armor-gone-quietly	the last boss's armor, long gone, breaks once more before a guest that comes back
+feature	AttackDice	shots-apart*	check	boulders-*	the boulders of a Boulder Shield give their puff of dust elsewhere on each screen
+feature	AttackDice	shots-apart	check	vine-order-*,wave-order-*	vines and the waves of the signature go for the enemies in another order on the guest, and for others if there are many
+feature	CardShuffleSync	room-npcs	check	npc.shuffler-*-talks	a player who is still talking when a friend's cards begin stands in a talk that answers nothing
+feature	ChestSyncPatch	last-moments	check	chests-side-by-side	of two chests side by side the guest gives one what is in the other
+feature	EnemyStatusSync	arcana-meets*	check	host-misses-Tendril-*	the hold of a Creeping Tendril that touched somebody on the guest's screen only, or of a refused cast, stays there for 2.6 s
+feature	EnemyStatusSync	arcana-meets*	check	guest-misses-Tendril-*	the hold of a Creeping Tendril that touched somebody on the host's screen only is not on the guest's
+feature	EnemyStatusSync	last-moments	check	burn-before-its-enemy	an enemy that burnt as it came does not burn on the guest
+feature	HitNumbers	last-moments	check	burn-before-its-enemy	the number of a blow on an enemy that has just come is missing on the guest
+feature	OwnActionPrediction	moved-aside,moved-aside-versus	check	put-and-pushed	a guest's own wizard ends 2.4 units beside its place when a portal put several on one spot
+feature	OwnActionPrediction	stun-edge,stun-edge-versus	check	short-stun-slow	in slow pictures the own wizard stands two units beside the host's after a short blow
+feature	OwnActionPrediction	stun-edge,stun-edge-versus	check	short-stun-signature	a signature out of a stun begins one to two units beside the host's
+feature	WizardCopies	stun-edge,stun-edge-versus	check	short-stun	a friend's wizard is half a unit beside the host's for a quarter of a second after each short blow
+feature	OwnActionPrediction	stun-edge,stun-edge-versus	check	home-*	a wizard whose dash or lunge the host refused slides on far away for a quarter of a second
+feature	WizardFlights	stun-edge,stun-edge-versus	check	dash-signature*	a guest that casts its signature out of a dash that a blow cut stands two units beside its place for nearly a second
+feature	OwnActionPrediction	stun-edge,stun-edge-versus	check	pair-signature-in-stun	a dash and the signature pressed right after it as a stun ends: its player sees the signature alone, in another place
+feature	OtherTargets	attack-meets*	check	FrostMage-two-looks	a frost mage's shards fly some degrees beside the host's when its wizard is thrown past it
+feature	OtherTargets	attack-meets*	check	ThunderMage-decoy-aim	an enemy that goes for a decoy or a stone wall strikes another way on the guest
+feature	ClapPlace	attack-meets*	check	EarthBoss-clap-long-frame	the crater of the earth boss's hand lies beside the stones after a long frame
+feature	StepWays	step-ways,step-ways-versus	check	ways-SummonTornado-*	the great tornadoes go where the player aims a moment later, up to 12 units from where the host's hurt
+feature	StepWays	step-ways,step-ways-versus,step-ways-3p,step-ways-versus-3p	check	ways-ShootFireball-*	the same for the second ball of the great Fireball, and the wizard looks the way that it throws
+feature	StepWays	step-ways,step-ways-versus	check	ways-UseEarthCascade-*	the same for the rows of the great Earth Cascade
+feature	StepWays	step-ways,step-ways-versus	check	ways-UseHammerThrow-*	the hammer is thrown where the player aims a moment later
+feature	StepWays	step-ways,step-ways-versus,step-ways-3p,step-ways-versus-3p	check	each-step-told	every step on this screen had its player's word: without it a throw waits 0.15 s and goes this screen's way
+feature	StepWays	step-ways,step-ways-versus	check	ways-UseChaosWeapons-*	a chaos weapon goes where the player aims a moment after the blow that lets it go
+feature	StepWays (carried)	shots-apart,shots-apart-versus	check	ring-*	the chaos weapons around a wizard that is pushed along stand beside it on the guest, and go off there
+feature	WeaponsBack	weapons-back,weapons-back-versus,weapons-back-last	check	came-back	a Chaos Weapon that a guest's cast let go flies off on its own screen alone when the host's wizard was hit before its cast worked, and the guest has one fewer from then on
+feature	SpeedPerRest	speed-per-rest,speed-per-rest-versus	check	as-before,none-left	the own wizard runs faster for 2.5 s after a strike that the host's wizard never began
+feature	CastRestSync	cast-rest,cast-rest-versus	check	ready-again,spent,next-rests	the relic for the first arcana after a rest was spent on one screen and ready on the other after a cast that only one of them had
+feature	WeaponsBack (a cast that never was)	weapons-back-unbegun,weapons-back-unbegun-versus	check	came-back,rock-went-out	a Chaos Weapon and a rock of Earth Enhance that a basic cast let go fly on the guest's own screen alone when the host's wizard was hit before it met the press
+feature	RefusedCounts	refused-counts,refused-counts-versus	check	held-one-name,held-no-more	after a strike that the host refused, its wizard strikes once more than its player's, and the dash comes late or never
+feature	WeaponsGo	shots-apart,shots-apart-versus	check	weapon-over-*	chaos weapons whose time is up fly another way on the guest when their wizard turns or comes to rest just then, up to 28 units from the host's; those that a cast lets go fly 0.3 to 0.7 units beside the host's and meet what those pass (weapon-beside-*)
+feature	StepWays	-	test	ShotAimsTests.EachStepOfASignatureGoesTheWayItsPlayerSaw	a step takes the word of another one
+feature	WallPlaces	wall-places,wall-places-versus	check	places-SummonMeteorStrike-*	beside a wall the great meteor storm has a cloud of 18 meteors more on one screen, and all its strikes are others
+feature	MeteorPool	wall-places,wall-places-versus	check	places-SummonMeteorStrike-*	a meteor of the great storm bursts 5 units aside or not at all, on one screen or both, and its damage is lost
+feature	WallReach	wall-places,wall-places-versus	check	reach-UseShatterStone-*	beside a wall a Shatter Stone rises back to the place where only this screen had it
+feature	WallPlaces	wall-places,wall-places-versus	check	places-UseFlameTrap-*	beside a wall a trap lies under its wizard on one screen and units away on the other
+feature	WallPlaces	wall-places,wall-places-versus	check	places-UseThrowBoulder-*	beside a wall a boulder rises in another place on one screen
+feature	WallPlaces	-	test	StormOrderTests.ACloudThatIsMissingChangesNoOther	one cloud more changes the place and moment of all the others
+feature	StepWays	-	test	PressQueueTests.AReleaseHasTheAimOfItsOwnMoment	a held arcana goes where the player aims a moment after letting go
+feature	WizardHitSync	-	test	WizardHitWireTests.ABlowMeetsTheShieldThatItMetOnTheHost	a blow in the moment of a signature sounds on the guest as if the shield had taken it, though it hurt
+feature	OutfitUpgrade	room-npcs	check	npc.tailor-guest-first	the host gets a better outfit for nothing when a friend has just spent the gold
+feature	Spectate	last-moments	check	both-fall-with-rings	a guest sees a portal at a wizard that gets up where it lies
+feature	OwnAchievements	achievements	check	fight-of-two	a friend's scratch takes the achievement for an unhurt fight from everybody
+feature	OwnAchievements	achievements	check	row-of-*	fifty blows of the group give everybody the achievement of one
+feature	OwnAchievements	-	test	DeedOwnerTests.AFriendsDeedGivesNothing	an achievement for a friend's deed goes to the own account
+feature	LetOffNews	own-kicks	check	stands-*	a copy that dashes or slashes lets off up to 1.2 units beside the place of the host's
+feature	GreeterSync	-	test	GreetersTests.WhoComesOutOnAGuestsScreenComesOutOnTheHostsAndTheOtherGuests	Tomi, Mimi or Ward stands in the hub on one screen only when a wizard stops at the edge of the area
+feature	OwnKicks	own-kicks	check	stands-*	what a dash, a step into a blow or a recoil leaves behind begins up to 2 units beside the host's on a guest, in slow motion or after a long picture
+feature	BossAimPlaces (end of a dash)	own-kicks	check	dash-ends-*	the burst and the flares at the end of the fire boss's dashes begin up to 1.4 units beside the host's on a guest, in slow motion or after a long picture
+feature	OwnKicks	helpers*	check	late-shot-*	a minion that its shot throws back shoots from there on a guest
+feature	UncastBasics	stun-edge,stun-edge-versus	check	basic-*	darts of a basic arcana that the host's wizard never threw, as a blow met it first, fly on on their player's screen
+feature	PictureTwice	last-shots-*	check	Mimic-killed-as-it-bites	a mimic that is killed in the last frame before its bite bites twice on the guest's screen
+feature	PictureTwice	last-shots-*	check	Lancer-killed-as-it-winds-up	the wind-up of a lancer that is killed in the last frame before it sounds a third time on the guest's screen
+feature	MimicBite	last-shots-*	check	Mimic-bite*	a mimic that is hit or killed right after its bite has bitten on the host's screen only
+feature	ShotsMeet	shots-meet	check	ends-at-shield-*	a shield that throws a shot back in the moment in which another shot ends it does not flash on the guest's screen
+feature	ShotsMeet	shots-meet	check	ends-in-dash-*	the ball of a friend's Water Dash that a blade took on the host rides on to the end of the dash on a guest's screen, strikes once more and leaves a whirl
+feature	ShotsMeet	shots-meet	check	ended-at-birth-*	the wind of an Air Trap Dash that a blade took on the host as it came out flies on on the guest's screen
+feature	ShotsMeet	shots-meet	check	*spinner-goes-on-*	the spinner of an Air Spin that met another shot on one screen only is gone there, also the own one
+feature	ShotsMeet	shots-meet	check	ring-at-shield-*	a shield that takes shots away shows no ring of ice on the guest's screen when the host's word is there before the shot
+feature	ShotsMeet	shots-meet	check	ring-boomerang-*	the same for a boomerang, which only turned there, without a spark, a sound or the ring
+feature	ShotsMeet	boomerang-home,boomerang-home-versus	check	home-*	a boomerang that a shield took on its way out turns the ordinary way on a guest's screen
+feature	ShotsMeet	boomerang-home,boomerang-home-versus	check	turned-first-*	a copy that had turned by itself before the word came stays out
+feature	ShotsMeet	boomerang-home,boomerang-home-versus	check	ended-out-*	a copy that had turned beyond the place where the host's was over hangs there and ends only on its way back
+feature	WizardHelpers	helpers*	check	last-enemy-*	a familiar's charge that begins in the frame in which its last enemy falls is missing on a guest
+feature	FamiliarCharge	helpers*	check	helper-*ChargeFamiliarItem-*	a familiar whose place the dice moved towards the camera charges further on a guest
+feature	FamiliarCharge	cut-charge	check	no-line-*	a familiar that goes as it winds up shows the line of a charge that never comes, on a guest only
+feature	FamiliarCharge	cut-charge	check	line-*	a familiar that goes as the line of its charge is up shows that line on the host only
+feature	FamiliarCharge	cut-charge	check	no-start-*	a familiar that goes before it was close enough winds up on a guest only
+feature	BoltLines	attack-meets*	check	ThunderArcher-bolt-*	the lightning of a bolt goes on to a friend whom the host's did not strike, or leaves one out whom it did
+feature	AttackTouchSync	attack-meets*	check	WindArcher-traps	the shot of a wind archer's trap flies another way on each screen
+feature	ArcherVolley	last-shots-*	check	*-turns-inside	a guest does not hear an archer draw its bow when it changes its mind in that moment
+feature	AttackBeats	attack-meets-*	check	Cyclops-beam-killed-before	a cyclops that has just died fires its beam on the guest's screen
+feature	AttackBeats	last-shots-*	check	SuperArcher-fan-killed	a super archer that is killed as its fan leaves shoots no arrows on the guest's screen
+feature	AttackBeats	helpers*	check	cut-short-*	a wind minion that a new cast ends as it begins to spin shows no spin on the guests
+feature	LeapLayer	moments-3,moments-versus	record	sign ^w\d Layer\.UI 	a wizard whose Earth Rebound, Flame Punch or Vine Jump a blow ends is drawn above everything until its next leap
+feature	DashEndPlace	-	test	WizardHitWireTests.OnlyABlowThatCutACastShortSaysHowFarThatWas	what a dash leaves where a blow ends it stands elsewhere on a guest
+feature	DashEndPlace	cut-place,cut-place-versus	check	leaves-*	the icicles of a Frost Wing Dash, or what a lunge holds, fly off from another place on a guest when a blow or a fall ends it
+feature	BeginPlaces	cut-cast,cut-cast-versus	check	flies-from-where-the-host-stood	a wizard that a room pulls in begins its flight elsewhere on a guest, with its sound and effect
+feature	BeginPlaces	cut-cast,cut-cast-versus	check	freezes-where-the-host-stood	a wizard that is frozen out of a dash stands in ice elsewhere on a guest
+feature	BeginPlaces	cut-cast,cut-cast-versus	check	comes-back-from-where-it-fell	a wizard flies back out of a pit from another place on a guest
+feature	Spectate	-	test	FallenStateTests.AGhostIsToldOfAtOnce	a friend's ghost flies three units behind its place
+feature	Spectate	-	test	FallenStateTests.TheFirstMessageAboutAGhostNamesWhomItFollows	a new ghost follows a friend, nobody and a friend again
+feature	Spectate	-	test	FallenStateTests.AGhostWithEnoughSoulsLeavesThemToAnother	a ghost that is full takes the souls of another
+feature	EnemyRecovers	-	test	StunRecoverTests.TheIceOfTheNextFreezeStays	an enemy frozen again at once stands there without ice on the guest
+feature	StepShots	cut-place,cut-place-versus	check	leaves-BubbleDash	a Bubble Dash that a blow ends has two or three bubbles more on a guest
+feature	AttackDice	cut-place,cut-place-versus	check	leaves-BubbleDash	the bubbles that a cut Bubble Dash leaves have other numbers on each screen, and the host's word ends another one
+feature	LostTimeSync	stood-clocks,stood-clocks-versus	check	status-told-*	a status whose word is read after a standstill in the same frame ends over a second too early or too late
+feature	LostTimeSync	stood-clocks,stood-clocks-versus	check	press-after-a-long-frame	a stutter of the host's game at the end of a guest's cast costs the next one
+feature	LostTimeSync	stood-clocks,stood-clocks-versus	check	relic-told-host	a relic that rests after a blow is ready a third of a second later on the guests
+feature	LastingThings	stood-clocks,stood-clocks-versus	check	box-stood-*	after a game stood still the closing box of the lightning boss strikes over a second later or sooner on that screen
+feature	LastingThings	stood-clocks,stood-clocks-versus	check	quick-look	after a game stood still for a moment it does not stand still a second time while the mod looks for clocks
+feature	ReboundSync (end of a water shot)	rebound-1,rebound-2,rebound-3	check	ends-aside-*	the last splash of a friend's water shot shows beside the place of its burst
+feature	ReboundSync	rebound*	check	guest-own-over-UseShockVolley-*	the own dart of Shock Volley is gone when the host says that it touched somebody at the last moment
+feature	PressFacing	no-aim,no-aim-versus	check	tap-*	Thunder Drop, Chaos Drop, Earth Jump and Lightning Sword without an aim leap up to 5.5 units on every screen but their player's
+feature	SwingWays	spike-turned,spike-turned-versus	check	turned-*	a friend's Earth Spike that is turned in its middle goes off with the picture and the burst of the direction from before
+feature	SwingWays	no-aim,no-aim-versus	check	held-*	the wizard of a Thunder Drop or Chaos Drop from a held button without an aim is seen from another side on every screen but its player's
+feature	PressFacing	no-aim,no-aim-versus	check	tap-EarthSpikeBasic-*	a basic arcana without an aim steps up to 1.8 units forward on every screen but its player's, and the own wizard is led there
+feature	PressFacing	no-aim,no-aim-versus	check	near-*	Thunder Drop, Chaos Drop, Earth Jump and Lightning Sword with the pointer close to the wizard leap up to 5.5 units on the other screens when the pointer moves away right after the press
+feature	ArcanaMeets	arcana-meets*	check	guest-rocks-late-*	one or two of the three rocks of a friend's Earth Rebound do not burst as the wizard lands
+feature	ArcanaMeets	arcana-meets*	check	guest-misses-there-Falcon-*	the five falcons of the Wind Falcon's signature never come on the guest, and in versus they strike its wizard unseen
+feature	ArcanaMeets	arcana-meets*	check	guest-held-dies-*	a Blazing Blitz that holds a dead enemy on a guest's screen ends there, and the small balls of a Chaos Ball fly straight on, while the host's go for a living one
+feature	ArcanaMeets	arcana-meets*	check	guest-last-blow-*	a Blazing Blitz on a guest's screen strikes its last blow at an enemy that somebody else has just killed, the host's does not
+feature	WizardHitSync	ground-aims,ground-aims-versus	check	press-as-the-ice-breaks	an arcana pressed as a hit breaks the ice is cast on the host's screen and not on the player's own
+feature	WizardHitSync	ground-aims,ground-aims-versus	check	ice-without-a-stun	a wizard that cold freezes without a stun looks another way in the ice than on the host
+feature	WizardFlights	slam-lands,slam-lands-versus	check	shoved-*	a wizard that a body pushed aside as it came down stands up to a unit beside the host's for half a second
+feature	PressFacing	no-aim,no-aim-versus	check	let-go-*	Thunder Drop and Lightning Sword from a held button stay on the spot on the other screens when the player lets go of the stick right after the cast began
+feature	PressFacing	no-aim,no-aim-versus	check	aims-late-*	Thunder Drop and Lightning Sword from a held button without an aim leap on the other screens when the player aims right after the cast began
+feature	ArcanaMeets	arcana-meets*	check	host-misses-EarthRebound-*	an Earth Rebound whose last rock met somebody on the guest's screen only leaps four units back there, and the wizard is pulled back to its place
+feature	DashGlow	last-shots-*	check	WindRogue-dash-stunned	a wind rogue that is hit right after its Blast Dash keeps its lit outline, on the host's screen and on the guest's
+feature	MissilesPast	missile-cloud,missile-cloud-versus	check	circles-on-*,ends-with-the-hosts-*,waits-for-the-end-*,touched-elsewhere-*,touches-nobody-more-*	a homing missile sets off on a guest's screen alone and bursts at a wall units and seconds from where the host's did
+feature	PickupSyncPatch	clone-coin	check	coin-*	a coin that a clone of Chaos Clone Dash takes on the host is missing in the sum of the floor on every guest
+feature	PickupSyncPatch	clone-coin	check	gem-*	platinum that a clone takes on the host never reaches the save of any guest
+feature	Spectate	-	test	FallenStateTests.TwoGhostsAtOneSoulDoNotMakeAnother	two ghosts that take one soul together make guests show a second soul that there never was
+feature	AnchorBeats	last-shots-*	check	ThunderArcher-anchors-*	the lightning between the anchors of a thunder archer that has just died hurts on the host, and a guest does not see it
+feature	WindShield	wind-shield	check	stands-through-the-dash,breaks-*	a wind knight's air shield breaks on the guest up to 0.4 s before the host's, and own blows are shown as hits; or it stands there for 4 s though the host's has broken
+feature	OwnActionPrediction	stun-edge,stun-edge-versus	check	tapped-signature	a signature tapped in a dash is cast on every screen but its player's
+feature	HeldCasts	-	test	OrdersTests.ASignatureTappedInADash	a friend's copy casts a signature alone, whose tap in a dash was over
+feature	EnemyArmor	last-moments	check	armor-breaks-again	the armor of a super summoner breaks once more as his last minion falls, and a guest does not see it
+feature	TrapsUnderWay	pause-alone-floor	check	floor-return-warning	who joins sees the warning circle of an ice trap less or more drawn than the host
+feature	AsksDistance	attack-meets*	check	ThunderRogue-stabs-as-the-hosts	a thunder rogue stabs and hurts on the host, and the guest sees no lightning
+feature	LateMeets	cut-strikes	check	met-UseFlameWolf-*	the burst of a friend's Flame Wolf is missing when ice or a blow stops its wizard in the moment in which it meets somebody

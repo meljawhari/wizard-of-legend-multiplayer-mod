@@ -1,0 +1,56 @@
+# Every number, name or time that the mod sends in one or two bytes, or adds up to a sum, and then compares with another: why no two are taken for one another. A Freezing Lunge and a second Water
+# Dash 31 s older had one name in 13 bits, and the guest's copy dashed in its player's place (O939). ShortNamesTests finds a new one. Checked by reading the code on 31 Dec 2026, unless the row says how else.
+# way: whole = holds every value that there can be | round = goes round, and what is kept or waits is gone, or told apart by something else, long before it comes again | sum = a sum of several things | open = an item stands for it
+# file <TAB> names <TAB> way <TAB> why, how long it lives and what a player would see
+ArcanaMemory.cs	hash	whole	The bits of an enumeration are masked, nothing is added up.
+AttackDice.cs	hash	whole	The game's own number of an object, only for a dictionary on this screen.
+Network/AimReadWire.cs	Nth	whole	Which jump of one cast: three at most.
+Network/ArcanaRestWire.cs	Cast	round	The two bytes of HunterNumbers.cs, compared at once with the cast that is there now.
+Network/AttackRolls.cs	hash	sum	32 bits, the start of the dice. Two alike roll alike, nothing is taken for another.
+Network/AttackTouchWire.cs	Number Arrow State	round	Number: RepeatedNews tells the last 64 apart, each is said three times within 0.1 s; else a small count. Arrow: one of a fan. State: 256 states of an enemy, compared with the one it is in now.
+Network/CardShuffleWire.cs	Picks	whole	Cards taken from one table, four at most.
+Network/CastRest.cs	Press Number	round	Press: the inputs go round after 18 minutes, the word is about the last cast. Number: 255 casts of one press.
+Network/DeadBodyWire.cs	Id	round	The number of an enemy, given out from EnemyStateSync.DynamicBase to IdLimit before it begins again.
+Network/DragonFlight.cs	Caster Cast Number AgeMs	round	Cast: the two bytes of HunterNumbers.cs, longer than a dragon lives. Caster is a place, Number the how manieth of a cast, AgeMs an age and no name.
+Network/EnemyDeath.cs	Id LastState Pieces Attack AttackMs AttackSteps	round	Attack: the number of the state in which it died, compared with the last one that the copy showed. The others are a kind, counts and an age.
+Network/EnemyStatusWire.cs	Ticks	whole	How often a burn has hurt, no name.
+Network/EnemyWire.cs	tick Id TargetId StateSeq lasted LastedMs GoalNumber id	round	tick: ms, round after 65 s, compared as a difference with the newest. StateSeq: 256 states of one enemy, compared as a difference of less than half. GoalNumber: picks within one state. Lasted: an age.
+Network/EvadePushWire.cs	EnemyId	round	The number of an enemy, see DeadBodyWire.
+Network/EventWire.cs	Id SummonerId Number Blow	round	Number: pulls of one wizard into a survival room, one a room; the last is compared with the last (PullsMet). Blow: 65535 blows.
+Network/FallenState.cs	Number	round	Of the message: 65535, only whether it is newer. Of a soul: its place in the game's pool.
+Network/FloorLootWire.cs	Id	round	65535 things on the floor of one session, and those of the floor before are gone.
+Network/FloorTilesWire.cs	hash	whole	Only for a dictionary, which asks Equals after it.
+Network/HazardRoomWire.cs	Index	whole	The place of a trap in its room.
+Network/HitCountWire.cs	Blows	whole	The combo that the screen shows, no name.
+Network/HitNumbersWire.cs	number	round	RepeatedNews tells the last 64 apart; a number is seen for half a second.
+Network/HunterNumbers.cs	hash	round	Two bytes, press + number: of one button it comes again after 65536 inputs (18 minutes). What is kept by it is a cloud, a sword, a dragon or a knight, gone after seconds. It had one byte, 4.3 s (O944).
+Network/InputState.cs	Seq	round	65536 inputs, 18 minutes; compared as a difference of less than half, and what is kept is moved along (Numbers.KeptNear).
+Network/InputStreams.cs	life itsLife Seq Pressed Casts Blow	round	life: one more each time that a player comes back, compared with the last. Seq: see InputState. Pressed, Casts: bits and a count of one input.
+Network/KnockWallWire.cs	Number	round	Which one of a wave of walls, and the age of the wave has to fit too (WallStory.CanBeOf).
+Network/LobbyWire.cs	state	whole	Whether the host plays already: 0 or 1, anything else is refused.
+Network/OwnTouch.cs	EnemyId Press Number	round	See CastRest and DeadBodyWire; the word is about a touch of this moment.
+Network/PictureSides.cs	State hash	round	State: a word is kept for 3 s. hash: the name of a picture in 8 bits, asked only after enemy, state and number of the picture agree. Two alike there: a picture is turned to the wrong side once.
+Network/PlaceSeed.cs	hash	sum	32 bits, the start of the dice. Two alike roll alike, nothing is taken for another.
+Network/PlayerConfigCodec.cs	Number	round	255 changes of one player's things; only the last one told is compared.
+Network/PlayerStateWire.cs	met Number Press Applied Met	round	Inputs and blows of this moment, compared with the newest as a difference; see InputState and CastRest.
+Network/PropBrokenWire.cs	hash Blow	sum	16 bits of a class name: the 27 kinds of props of the game all differ (computed 31 Dec). Of prefab and room: asked only between props of one kind in one place.
+Network/ReboundWire.cs	Nth EnemyId	whole	Which turn of one flight, and the number of an enemy.
+Network/RunNumbersWire.cs	pieces	whole	How many pieces the map has: an amount and no name.
+Network/RunOut.cs	Press Number	round	See CastRest: the last cast of the wizard.
+Network/ShotMetWire.cs	Step EnemyId	whole	Which step of one flight, and the number of an enemy.
+Network/ShotPlaceWire.cs	Number State	round	Number: which one of a volley, or the number of a cast beside its press. State: of this moment.
+Network/ShotTargetWire.cs	Caster Index Cast Round EnemyId AtLast	round	Cast: the two bytes of HunterNumbers.cs. Index and Round count within a cast, AtLast within a cloud.
+Network/StandingThingsWire.cs	Summon Rounds	whole	A yes or no, and an amount.
+Network/StrikeHold.cs	State At	round	State: 256 states of an enemy; At, the host's time in ms, tells an old one from a new one of the same number.
+Network/StruckWire.cs	State	whole	How many elements of a chest are solved, or a kind.
+Network/StunRecoverWire.cs	State StoodMs	round	State: compared with the state that the copy is in now. StoodMs: an age.
+Network/SwordTouchWire.cs	Caster Index Cast EnemyId	round	Cast: the two bytes of HunterNumbers.cs.
+Network/TargetCaughtWire.cs	Caster EnemyId Press Number	round	See CastRest: the whole press. RestOf, the casts that began the cooldowns: the two bytes of HunterNumbers.cs, longer than any cooldown.
+Network/UncastBasics.cs	hash	round	Counts of basic casts, compared as a difference; more than four apart counts as lost.
+Network/VersusNews.cs	Round LastState	round	Round: of one match. LastState: the number of a message, only whether it is newer.
+Network/WaveNumbers.cs	hash	sum	32 bits of a cast and the number of a wave.
+Network/WaveWayWire.cs	Step	whole	Which piece of one wave.
+Network/WizardHitWire.cs	Number EnemyId Met Cast Press	round	Number: 65535 blows. Met, Press: inputs, see InputState. Cast: the number of a cast beside its whole press.
+PvpModePatch.cs	hash	whole	The game's number of the scene, compared with the one before on this screen.
+Settings.cs	id	whole	The number of an option, given by hand and never twice.
+VolleyShots.cs	hash	whole	Only for a test: a mark of the ways of a volley.

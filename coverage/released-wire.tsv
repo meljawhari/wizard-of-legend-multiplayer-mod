@@ -1,0 +1,4 @@
+# What went over the wire in each release: ReleasedWireTests refuses other messages under a protocol number that a release has. The first change after a release needs a higher Handshake.Protocol.
+# version <TAB> protocol <TAB> SHA-256 of that protocol's entry in WolMultiplayer.Tests/WireFormats.cs, or - if there was no entry yet. The row is written together with the version's number.
+1.1.0	7	-
+1.9.0	8	e75f9b96bbb4aed3608e4661b971894e435e6b367148ca507db66e44fe44d248

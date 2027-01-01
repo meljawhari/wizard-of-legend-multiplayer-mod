@@ -3,6 +3,7 @@ using System.Text;
 using HarmonyLib;
 using Rewired;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer.AutoTest
@@ -63,7 +64,6 @@ namespace WolMultiplayer.AutoTest
         // load on an empty player list (client relay-load LoadLevel phase-2 NRE
         // race — KNOWN BUG routed F4/F8; see PROGRESS.md).
         private const float P1SpawnDelaySec = 10f;
-        private const float RelayRetrySec = 8f;
 
         // Rendezvous: each ready client taps Confirm every HeartbeatSec and
         // KEEPS TAPPING until the host's DriveGo broadcast arrives. The HOST
@@ -105,8 +105,8 @@ namespace WolMultiplayer.AutoTest
         // apart; legitimately distinct spawn points never get this close.
         private const float MinSeparationUnits = 0.75f;
 
-        // Client copies are hard-corrected onto the stream every frame; one
-        // frame of wizard motion (~0.15u) plus jitter fits well inside this.
+        // Client copies walk by their inputs and are compared with the stream
+        // while they stand; what is off then is gone within half a second.
         private const float RemoteStreamTolerance = 0.35f;
 
         // Local prediction may legally diverge up to the snap threshold before
@@ -123,7 +123,6 @@ namespace WolMultiplayer.AutoTest
         private float _nextRetry;
         private bool _gameStarted;
         private float _setupT0;
-        private bool _relayRetried;
 
         // Rendezvous state. Clients: keep tapping until the fallback. Host:
         // one latched flag per client slot — a deterministic gate, never
@@ -228,7 +227,7 @@ namespace WolMultiplayer.AutoTest
                 }
             }
             float t = _driveStart >= 0f ? Time.unscaledTime - _driveStart : -1f;
-            return _timeline.Poll(t, Time.unscaledDeltaTime);
+            return _timeline.Poll(t);
         }
 
         public void Tick(float now)
@@ -296,9 +295,10 @@ namespace WolMultiplayer.AutoTest
 
             if (ReadyGatePasses())
             {
+                if (ScenarioGates.PollHub(_host, now) != Gate.Open) return;
                 CoverageProbe.Hit("F2.scenario.ready-gate");
                 _host.Pass("slotted-ready", $"{TotalPlayers}/{TotalPlayers} wizards present in " +
-                                            $"{Application.loadedLevelName} (own slot {OwnSlotOrZero()})");
+                                            $"{SceneManager.GetActiveScene().name} (own slot {OwnSlotOrZero()})");
                 EnterPhase(Phase.Rendezvous, now);
                 return;
             }
@@ -316,26 +316,14 @@ namespace WolMultiplayer.AutoTest
         {
             if (!_gameStarted)
             {
-                var ts = Object.FindObjectOfType<TitleScreen>();
+                var ts = SceneThings.One<TitleScreen>();
                 if (ts == null) return;
                 GameController.coopOn = true;              // exactly what "Two Players" does...
                 ts.StartGame(loadPvP: false);              // ...minus the local-controller gate
                 _gameStarted = true;
                 _setupT0 = now;
-                _host.Pass("game-start-triggered", "TitleScreen.StartGame + coopOn");
+                _host.Note("game-start-triggered", "TitleScreen.StartGame + coopOn");
                 return;
-            }
-
-            if (!_relayRetried && now - _setupT0 >= RelayRetrySec)
-            {
-                _relayRetried = true;
-                string scene = Application.loadedLevelName;
-                if (NetManager.IsConnected && scene != "InitialLoad" && scene != "TitleScreen")
-                {
-                    NetManager.SendMsg(MsgType.RoomTransition,
-                        System.Text.Encoding.UTF8.GetBytes(scene));
-                    _host.Pass("relay-rebroadcast", $"re-sent RoomTransition({scene}) as backstop");
-                }
             }
 
             if (now - _setupT0 < P1SpawnDelaySec) return;  // client clean-load window
@@ -349,27 +337,23 @@ namespace WolMultiplayer.AutoTest
                 var rewired = ReInput.players.GetPlayer(0); // backing only — queries intercepted
                 if (rewired == null) return;
                 var dev = new ChaosInputDevice(rewired);
-                dev.playerID = 0;
                 if (ReInput.controllers.Keyboard != null)
                     dev.SetPrimaryController(ReInput.controllers.Keyboard);
                 AccessTools.Field(typeof(PlayerCharacterSelectUI), "playerInputDev").SetValue(ui, dev);
                 ui.SpawnPlayer();                           // real vanilla join path
                 ui.Disable(false);
-                var spawned = GameController.playerScripts;
-                if (spawned != null && spawned.Length > 0 && spawned[0] != null)
-                    dev.SetPlayer(spawned[0]);
-                _host.Pass("host-wizard-spawned", "P1 panel SpawnPlayer executed (real join path)");
+                _host.Note("host-wizard-spawned", "P1 panel SpawnPlayer executed (real join path)");
             }
             catch (System.Exception e)
             {
-                _host.Fail("host-wizard-spawned", $"panel join threw: {e.Message}");
+                _host.Fail("host-wizard-spawned", $"panel join threw: {Thrown.Short(e)}");
                 _host.Finish();
             }
         }
 
         private bool ReadyGatePasses()
         {
-            string scene = Application.loadedLevelName;
+            string scene = SceneManager.GetActiveScene().name;
             if (scene == "InitialLoad" || scene == "TitleScreen") return false;
             if (LoadingScreen.loading) return false;
             var scripts = GameController.playerScripts;
@@ -385,7 +369,7 @@ namespace WolMultiplayer.AutoTest
         {
             var scripts = GameController.playerScripts;
             var sb = new StringBuilder("wizards missing after timeout: ");
-            sb.Append("scene=").Append(Application.loadedLevelName);
+            sb.Append("scene=").Append(SceneManager.GetActiveScene().name);
             sb.Append(", scripts=").Append(scripts == null ? "null" : scripts.Length.ToString());
             for (int i = 0; i < TotalPlayers; i++)
                 sb.Append(", s").Append(i).Append('=')
@@ -503,7 +487,7 @@ namespace WolMultiplayer.AutoTest
             CheckPairwiseSeparation(scripts, atBaseline: true);
             _driveStart = now;
             CoverageProbe.Hit("F2.scenario.drive-start");
-            _host.Pass("drive-start", $"{DriveSec}s scripted MoveVector=(+1,0) on all {_clients + 1} roles");
+            _host.Note("drive-start", $"{DriveSec}s scripted MoveVector=(+1,0) on all {_clients + 1} roles");
             EnterPhase(Phase.Drive, now);
         }
 
@@ -552,10 +536,18 @@ namespace WolMultiplayer.AutoTest
         // TakeDamage -> host FSM -> PlayerStateSync -> client apply.
         private void TickDamage(float now)
         {
+            // Judged. The guests finish against a live session; whoever is done leaves on purpose, and
+            // then the host removes that wizard at once.
+            if (_finishAt >= 0f)
+            {
+                if (now >= _finishAt) _host.Finish();
+                return;
+            }
+
             var scripts = GameController.playerScripts;
             if (scripts == null || scripts.Length <= VictimSlot || scripts[VictimSlot] == null)
             {
-                _host.Fail("hp-death-sync", $"victim slot {VictimSlot} vanished before damage phase");
+                _host.Fail("hp-death-sync", $"victim slot {VictimSlot} is gone before anyone saw it die");
                 _host.Finish();
                 return;
             }
@@ -570,44 +562,26 @@ namespace WolMultiplayer.AutoTest
                 var atk = new AttackInfo();
                 atk.skillID = DamageSkillId;
                 atk.damage = LethalDamage;
+                atk.showDamageEffect = false; // the blow exists on the host only
                 victim.health.TakeDamage(atk);
                 CoverageProbe.Hit("F2.hpdeath.damage-dealt");
-                _host.Pass("damage-dealt", $"slot {VictimSlot} took {LethalDamage} via Health.TakeDamage ({DamageSkillId})");
+                _host.Note("damage-dealt", $"slot {VictimSlot} took {LethalDamage} via Health.TakeDamage ({DamageSkillId})");
             }
 
             bool dead = victim.fsm != null && victim.fsm.currentStateName == DeadStateName;
             // Convergence requires a REAL health component reporting <= 0: a
             // zombie entry (health == null) must NOT satisfy the clause, it
             // times out into an honest FAIL instead.
-            bool converged = dead && victim.health != null && victim.health.CurrentHealthValue <= 0;
-            if (converged)
+            if (dead && victim.health != null && victim.health.CurrentHealthValue <= 0)
             {
-                // Host finish grace: the host is always first to converge (it
-                // dealt the damage). Hold its transport open for a bounded
-                // window so slower peers finish their own convergence + asserts
-                // against a LIVE session — the wave-R2 runs died exactly here
-                // (host quit mid-peers => RemoteConnectionClose cascade).
-                if (_host.IsHostRole && _finishAt < 0f)
-                {
-                    _finishAt = now + HostFinishGraceSec;
-                    return;
-                }
-                if (!_host.IsHostRole || now >= _finishAt)
-                {
-                    CoverageProbe.Hit("F2.hpdeath.check");
-                    string survivors = DescribeSurvivors(scripts);
-                    if (survivors == null)
-                    {
-                        _host.Pass("hp-death-sync", $"slot {VictimSlot} dead everywhere: fsm=Dead hp={victim.health.CurrentHealthValue}");
-                        _host.Fail("survivor-alive", "a non-victim slot is also Dead:" + SurvivorsDeadList(scripts));
-                    }
-                    else
-                    {
-                        _host.Pass("hp-death-sync", $"slot {VictimSlot} dead everywhere: fsm=Dead hp={victim.health.CurrentHealthValue}");
-                        _host.Pass("survivor-alive", survivors);
-                    }
-                    _host.Finish();
-                }
+                CoverageProbe.Hit("F2.hpdeath.check");
+                _host.Pass("hp-death-sync", $"slot {VictimSlot} dead here: fsm=Dead hp={victim.health.CurrentHealthValue}");
+                string? survivors = DescribeSurvivors(scripts);
+                if (survivors == null) _host.Fail("survivor-alive", "a non-victim slot is also Dead:" + SurvivorsDeadList(scripts));
+                else _host.Pass("survivor-alive", survivors);
+                // The host is always first (it dealt the damage) and must not end the session for the others.
+                if (_host.IsHostRole) _finishAt = now + HostFinishGraceSec;
+                else _host.Finish();
                 return;
             }
 
@@ -623,7 +597,7 @@ namespace WolMultiplayer.AutoTest
         }
 
         // null => at least one survivor is Dead; else a compact table.
-        private string DescribeSurvivors(Player[] scripts)
+        private string? DescribeSurvivors(Player[] scripts)
         {
             var sb = new StringBuilder($"{TotalPlayers - 1} survivors alive:");
             for (int i = 0; i < TotalPlayers; i++)
@@ -779,7 +753,7 @@ namespace WolMultiplayer.AutoTest
         }
 
         // CLIENT ONLY: every copy sits on the host-authoritative stream value.
-        // Remote slots are hard-corrected (tight tolerance); the local slot may
+        // Remote slots stand where the host's do (tight tolerance); the local slot may
         // predict up to the snap threshold before the echo snaps it back.
         private void CheckStreamConsistency(Player[] scripts)
         {

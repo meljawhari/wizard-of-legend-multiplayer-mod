@@ -1,0 +1,45 @@
+# The game's methods that throw something (ThrownItem) and have no line in AttackDice.Table: why no guest needs a word about where it comes down. Read by tools/PatchCheck (Throwing.cs).
+# Of a thing that stops at what is in its way (useLineCastPosition, set in its prefab or by the method) ThrowLanding tells the place, by the number that a line in the table gives it.
+# method<TAB>kind<TAB>why
+# kind:  free  it stops at nothing: the mark is off in its prefab, or the reason says why; leap  a body that leaps by itself: the news of that body has its place; told  another word has its place; numbered  a line of the table for who calls it gives the number
+AoEStatusEffects::OnDoTEvent	free	poison bombs
+Blob+BlobDeadState::SpawnBlob	leap	small blobs are enemies with news of their own (BlobSplitSync.cs)
+ChaosCluster::CreateSecondaryCluster	numbered	ChaosCluster: OnLanding
+ChaosCluster::FixedUpdate	free	it drops straight down from where it hangs: nothing can be in its way
+ChessPiece+JumpState::OnEnter	leap	WizardHelpers.cs
+EarthAxe::OnLanding	told	AxeLanding.cs
+EarthBoss+EarthBossLeapAttackState::StartLeap	leap	the boss himself
+EarthRogue+EarthRogueEarthCaltropState::CreateCaltrop	told	CaltropLanding.cs
+EarthSeeker+EarthSeekerIdleState::HandleMovement	leap	SeekerSync.cs
+FinalBoss+FinalBossLightningBossState::CreateShockNetOrb	free	orbs of a shock net
+FireBoss+FireBossHeelDropState::StartJump	leap	the boss himself
+FireBoss::Start	leap	the boss himself; it only sets the mark
+FireBounce::ThrowToNextPosition	free	it bounces on by its own steps
+FlameSeeker::HandleCollision	leap	SeekerSync.cs
+FlameZoneEnemy+FlameZoneAttackState::CreateThrownFireball	numbered	FlameZoneEnemy/FlameZoneAttackState: ExecuteAttack
+Lancer+LancerLeapAttackState::Update	leap	the lancer itself; GroundAims.cs says where to
+MetalOrb::ActivateNet	free	orbs of a shock net
+PhantomLancer::Update	leap	PhantomTargetSync.cs says at whom, and where the jump ends if something stands in its way on the host
+Player+BaseJumpState::OnEnter	leap	the wizard himself
+Player+UseEarthRebound::InitJump	leap	the wizard himself
+Player+UseFlamePunch::InitJump	leap	the wizard himself
+Player+UseHeroicLeap::InitJump	leap	the wizard himself
+Player+UseHeroicLeap::Update	leap	the wizard himself
+Player+UseThunderDrop::InitThunderDrop	leap	the wizard himself
+Player+UseVineJump::ExecuteSkill	leap	the wizard himself
+Player+UseWaterSlam::ThrowWaterBomb	free	water bombs
+Player+UseWaterSlam::Update	leap	the wizard himself
+Player+UseWindSlam::SetOnEnterVars	leap	the wizard himself
+Player+UseWindSlam::Update	leap	the wizard himself
+Seeker::SetThrowPosition	leap	SeekerSync.cs
+ShockBurstOrb::FrisbeeThrow	numbered	from a store; ThrowLanding.cs gives it the next number of the attack that takes it
+ShockBurstOrb::ThrowUpdate	numbered	from a store; ThrowLanding.cs gives it the next number of the attack that takes it
+SuperCoffin+SuperCoffinBlockBounceState::CreateBouncingBlock	numbered	SuperCoffin/SuperCoffinBlockBounceState: ExecuteSkill
+SuperCoffin::CreateCoffinBlock	numbered	the three attacks that call it
+SuperLancer+SuperLancerRainLanceState::Update	leap	the lancer itself
+ThrownBoulder::Update	numbered	EarthMage/EarthMageThrowBoulderState: CreateBoulder
+ThrownCoffinBlock::Update	told	CoffinBlocks.cs, hop by hop
+ThunderJavelin::InitJavelin	free	a javelin
+ThunderLancer+ThunderLancerThunderJavelinState::CreateLanceStrike	free	a javelin
+WindLancer+WindLancerWindSlamState::Update	leap	the lancer itself
+Player+UseWhirlpool::LateUpdate	leap	the wizard himself, with its ball in his hand

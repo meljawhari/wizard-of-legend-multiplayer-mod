@@ -1,0 +1,125 @@
+# Every field of an arcana's state that a cast reads before it has set it: what of the cast before is in it, and why do the screens agree? Read by tools/PatchCheck (KeptFromBefore.cs),
+# which finds them in the game's code and fails for one that is not here. A cast that the host's wizard never made leaves it on one screen only, and whoever joins has none of it.
+# field<TAB>kind<TAB>why
+# kind:  kept    it does live on, and the mod keeps it right; the third column begins with the file
+#        told    it lives on, and a word of the host or of the player puts it right; begins with the file
+#        set     each cast sets it before anything goes by it: PatchCheck sees a way through the code that the game never takes
+#        look    only a picture on this screen goes by it
+AirChannelDash.hitCompleted	set	OnEnter sets it with the dash; if the dash was still on cooldown it makes no arrows, and only the end of the last one is in it
+AirChannelDash.perpendVec	set	OnEnter sets it with the dash; if the dash was still on cooldown it makes no arrows, and only the end of the last one is in it
+AirChannelDash.spawnCount	set	OnEnter sets it with the dash; if the dash was still on cooldown it makes no arrows, and only the end of the last one is in it
+AirDartBasic.dartCounter	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+AirDartBasic.spawnOffset	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+AirDartBasic.spawnPosition	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+BaseDashState.prevCDWasReady	set	read only when a dash runs on into the same dash; the first of the two has set it
+BaseJumpState.collidersEnabled	set	false as each leap begins; only read once it is under way
+BaseJumpState.hasLanded	set	false as each leap begins; only read once it is under way
+BaseJumpState.jumpBalance	set	a leap sets it before it is thrown: Penta Vortex in SetJumpVars, Wind Slam in SetOnEnterVars; for the others it never changes
+BaseJumpState.jumpHeight	set	a leap sets it before it is thrown: Penta Vortex in SetJumpVars, Wind Slam in SetOnEnterVars; for the others it never changes
+BaseJumpState.jumpRange	kept	ArcanaMemory.cs: Flame Punch leaps back farther for good once it has gripped somebody. Penta Vortex and Wind Slam set theirs before each leap
+BaseJumpState.jumpTime	set	a leap sets it before it is thrown: Penta Vortex in SetJumpVars, Wind Slam in SetOnEnterVars; for the others it never changes
+BaseJumpState.landingDelay	set	a leap sets it before it is thrown: Penta Vortex in SetJumpVars, Wind Slam in SetOnEnterVars; for the others it never changes
+ChainedDash.lastPosition	set	each dash that makes an orb sets it as it begins, and the first orb, which comes before that, does not read it
+ChargeState.skillIsActive	set	false at the end of each cast, so the next one never finds more than that
+MeleeAttackState.calcScaleVector	set	the strike sets it as it begins or strikes (HandleComboCount, HandleSelfTransition, MovementCheck, PlayAnimation), before anything goes by it
+MeleeAttackState.comboCounter	told	SwingWays.cs: which blow of the row a strike is comes with the strike (PlayerStateSync), so a row that differs is right again with the next one
+MeleeAttackState.flipObjectForBackhand	look	a spike of the earth strikes that was cut before it came out leaves the next one mirrored about its own way; the host decides whom it hits
+MeleeAttackState.movementApplied	set	the strike sets it as it begins or strikes (HandleComboCount, HandleSelfTransition, MovementCheck, PlayAnimation), before anything goes by it
+MeleeAttackState.movementVector	set	the strike sets it as it begins or strikes (HandleComboCount, HandleSelfTransition, MovementCheck, PlayAnimation), before anything goes by it
+MeleeAttackState.scaleValue	set	the strike sets it as it begins or strikes (HandleComboCount, HandleSelfTransition, MovementCheck, PlayAnimation), before anything goes by it
+ProjectileChargeAttackState.calcChargeTime	kept	ArcanaMemory.cs: a cast that the host never made is taken out of it, and whoever joins gets it with the run
+ShootFireball.ultCounter	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+SkillState.allowSelfTransition	set	the strike sets it as it begins or strikes (HandleComboCount, HandleSelfTransition, MovementCheck, PlayAnimation), before anything goes by it
+SkillState.animStartTime	kept	ArcanaMemory.cs: Fire Beam begins its picture where the last one meant to; Earth Drill plays its own again at once with the right value
+SkillState.cdStarted	set	BaseOnEnter sets it to false for each cast
+SkillState.disableStartCooldown	set	false at the end of each cast, so the next one never finds more than that
+SkillState.exitThreshold	set	the strike sets it as it begins or strikes (HandleComboCount, HandleSelfTransition, MovementCheck, PlayAnimation), before anything goes by it
+SkillState.holdReleased	set	SkillState.OnEnter or the state's own beginning sets it to false; it is about the button of this cast
+SkillState.holdStarted	set	SkillState.OnEnter or the state's own beginning sets it to false; it is about the button of this cast
+SkillState.inputVector	kept	ArcanaMemory.cs: the way of the last strike of a basic arcana, which the rock of Earth Enhance flies (O543); every other arcana sets its own way as it begins
+SkillState.isUltimate	set	no cast of its own decides it. Only the signature of Earth Leap takes it off for its leaps, and its OnExit puts it back
+SkillState.runThreshold	set	the strike sets it as it begins or strikes (HandleComboCount, HandleSelfTransition, MovementCheck, PlayAnimation), before anything goes by it
+SummonLightningStormState.instanceExists	set	goes with the storm that is there: without one the next cast makes one, whatever it says
+SummonTornadoState.ultInProgress	set	false at the end of each cast, so the next one never finds more than that
+SwordThrowState.positiveArc	kept	ArcanaMemory.cs: a cast that the host never made is taken out of it, and whoever joins gets it with the run
+SwordThrowState.ultCounter	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+TeleStrikeState.atkStartPos	look	where the line of lightning in the picture begins; the strike sets it before it goes by it; a strike that never came has no place yet and draws no line (InReach.StrikesEnd)
+TeleStrikeState.playerMarkerStatus	look	whether the ring under the wizard was shown before the strike; the ring is shown again at its end
+ThrowIceLance.ultCounter	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+UseAirStreakBasic.atkSpreadValue	set	InitStreakVars sets it for each strike before the first streak flies
+UseAirStreakBasic.baseOffsetValue	set	InitStreakVars sets it for each strike before the first streak flies
+UseAirStreakBasic.leftAtkVec	set	InitStreakVars sets it for each strike before the first streak flies
+UseAirStreakBasic.leftQuat	set	InitStreakVars sets it for each strike before the first streak flies
+UseAirStreakBasic.leftSpawn	set	InitStreakVars sets it for each strike before the first streak flies
+UseAirStreakBasic.rightAtkVec	set	InitStreakVars sets it for each strike before the first streak flies
+UseAirStreakBasic.rightQuat	set	InitStreakVars sets it for each strike before the first streak flies
+UseAirStreakBasic.rightSpawn	set	InitStreakVars sets it for each strike before the first streak flies
+UseAirStreakBasic.spawnScale	set	InitStreakVars sets it for each strike before the first streak flies
+UseAirStreakBasic.useNegate	set	asked of the wizard's relics at each strike, before its streaks are made
+UseAquaBlitz.empStarted	set	only an enhanced cast reads it, and that one sets it as it begins; the shield itself is the host's
+UseAquaBlitz.shieldOriginalValue	set	only an enhanced cast reads it, and that one sets it as it begins; the shield itself is the host's
+UseAquaBlitz.shieldValueReset	set	only an enhanced cast reads it, and that one sets it as it begins; the shield itself is the host's
+UseBaseMinion.currentCount	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+UseBlazingBlitz.comboFinishDelay	set	the grip sets it (SetHitTarget, SetComboValues) before the first blow
+UseBlazingBlitz.exitDelay	set	the grip sets it (SetHitTarget, SetComboValues) before the first blow
+UseBlazingBlitz.hitDelay	set	the grip sets it (SetHitTarget, SetComboValues) before the first blow
+UseBlazingBlitz.targetOffset	set	the grip sets it (SetHitTarget, SetComboValues) before the first blow
+UseChaosBall.chargedStarted	set	read as it begins only if the ball is full at once, which goes by calcChargeTime (ArcanaMemory); then false for each cast
+UseChaosBall.delayCompleted	set	read as it begins only if the ball is full at once, which goes by calcChargeTime (ArcanaMemory); then false for each cast
+UseChaosBall.delayStarted	set	read as it begins only if the ball is full at once, which goes by calcChargeTime (ArcanaMemory); then false for each cast
+UseDragonGrade.airUnlocked	told	DragonGrades.cs: which dragons a wizard has is told, and whoever joins gets it with the run
+UseDragonGrade.atkCounter	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+UseDragonGrade.atkPos	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+UseDragonGrade.atkQuat	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+UseDragonGrade.atkVec	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+UseDragonGrade.checkSkills	told	DragonGrades.cs: which dragons a wizard has is told, and whoever joins gets it with the run
+UseDragonGrade.currPos	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+UseDragonGrade.earthUnlocked	told	DragonGrades.cs: which dragons a wizard has is told, and whoever joins gets it with the run
+UseDragonGrade.fireUnlocked	told	DragonGrades.cs: which dragons a wizard has is told, and whoever joins gets it with the run
+UseDragonGrade.perpendVec	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+UseDragonGrade.thunderUnlocked	told	DragonGrades.cs: which dragons a wizard has is told, and whoever joins gets it with the run
+UseDragonGrade.waterUnlocked	told	DragonGrades.cs: which dragons a wizard has is told, and whoever joins gets it with the run
+UseEarthAxe.ultOffset	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+UseEarthDrill.dashCompleted	set	OnEnterVars sets it for each drill, the signature's after its delay, before the dash goes by it
+UseEarthDrill.dashInitialized	set	OnEnterVars sets it for each drill, the signature's after its delay, before the dash goes by it
+UseEarthDrill.drillVector	set	OnEnterVars sets it for each drill, the signature's after its delay, before the dash goes by it
+UseEarthDrill.targetHit	set	OnEnterVars sets it for each drill, the signature's after its delay, before the dash goes by it
+UseEarthJump.jumpIndex	set	false at the end of each cast, so the next one never finds more than that
+UseEarthJump.useUlt	set	false at the end of each cast, so the next one never finds more than that
+UseFireBombard.perpendVec	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+UseFireBombard.posArc	kept	ArcanaMemory.cs: a cast that the host never made is taken out of it, and whoever joins gets it with the run
+UseFireBombard.roteVector	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+UseFireBombard.spawnPosition	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+UseFlameReturner.arcValue	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+UseFlameReturner.perpendVec	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+UseFlameReturner.rotationVec	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+UseFlameReturner.shotCounter	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+UseFlameSlash.ultCounter	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+UseFrostSwing.atkCount	set	the first act of the cast sets it, and the swings go by it only after that
+UseFrostSwing.camStartPos	look	where the camera of the player stood; it is set as the camera is held, and read as it is let go
+UseFrostSwing.isFirst	set	the first act of the cast sets it, and the swings go by it only after that
+UseFrostSwing.moveCompleted	set	the first act of the cast sets it, and the swings go by it only after that
+UseHammerThrow.currentRoteVal	set	the hammer sets it as it is made (CreateHammer), and it turns only after that
+UseHammerThrow.endRoteVec	set	the hammer sets it as it is made (CreateHammer), and it turns only after that
+UseHammerThrow.startRoteVec	set	the hammer sets it as it is made (CreateHammer), and it turns only after that
+UseHammerThrow.throwVector	set	the hammer sets it as it is made (CreateHammer), and it turns only after that
+UseRockThrowBasic.secondaryFired	set	read only by a double shot, which sets it to false as it begins
+UseShockWhip.startPos	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+UseShockWhip.targetHit	kept	ArcanaMemory.cs: a Shock Whip is over sooner if the one before has hit
+UseSlicingBarrage.atkCounter	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+UseSlicingBarrage.atkMaxCount	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+UseSlicingBarrage.perpendVec	set	the cast sets it by its own way and place as it begins to act, before the first shot goes by it
+UseTornadoKick.dashForceStart	set	the kick sets it with its attack (CreateDashAttack), before the dash goes by it
+UseWaterBlast.maxIndex	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+UseWaterBlast.minIndex	set	the first shot of the signature or volley sets it to its beginning, and the others count on from there
+UseWhirlingAxe.atkMaxCount	set	1 as each cast begins; read after that
+UseWindSlam.calcDelay	set	the signature sets its way and places before the first slam, and the delay before each further one
+UseWindSlam.camStartPos	look	where the camera of the player stood; it is set as the camera is held, and read as it is let go
+UseWindSlam.empCompleted	kept	ArcanaMemory.cs: a cast that the host never made is taken out of it, and whoever joins gets it with the run
+UseWindSlam.empCounter	kept	ArcanaMemory.cs: a cast that the host never made is taken out of it, and whoever joins gets it with the run
+UseWindSlam.ultCounter	set	false at the end of each cast, so the next one never finds more than that
+UseWindSlam.ultEndPos	set	the signature sets its way and places before the first slam, and the delay before each further one
+UseWindSlam.ultInProgress	kept	ArcanaMemory.cs: a cast that the host never made is taken out of it, and whoever joins gets it with the run
+UseWindSlam.ultStartPos	set	the signature sets its way and places before the first slam, and the delay before each further one
+WaterDash.shieldIncrease	told	Network/PlayerStateSync.cs: a dash that ends without having begun its shield goes by the last numbers, the game's own; the shield itself is told by the host
+WaterDash.shieldOriginalValue	told	Network/PlayerStateSync.cs: a dash that ends without having begun its shield goes by the last numbers, the game's own; the shield itself is told by the host

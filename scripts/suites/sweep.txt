@@ -1,0 +1,216 @@
+# Every arcana cast by both wizards, normal, empowered and as the ultimate, and every outfit worn
+# (AutoTest/SpellSweepProof.cs). The lines do not depend on each other: run them on several lanes.
+# <scenario> [instances] [tcp] [profiles=a,b] [chaos=file] [exclusive] [timeout=seconds] [window=shape]
+# The long lines say their window: each group of them has all three shapes (SuiteTests).
+
+# Every arcana pressed by a guest and refused by the host: nothing of it stays (AutoTest/RefusedSweepProof.cs).
+# The comparison leaves out what the refused cast itself showed until the host's word (tools/SyncCompare/Refused.cs), and judges the rest.
+refused-sweep-fire           3 timeout=900
+refused-sweep-water          3 timeout=900
+refused-sweep-air            3 timeout=900
+refused-sweep-lightning      3 timeout=900
+refused-sweep-earth          3 timeout=900
+refused-sweep-chaos          3 timeout=900
+refused-after-stand          3 nocompare=attacks-on-one-screen-only timeout=300
+
+spells-fire                    timeout=900
+spells-water                   timeout=900
+spells-air                     timeout=900
+spells-lightning               timeout=900
+spells-earth                   timeout=900
+spells-chaos                   timeout=900
+spells-versus-fire-host        timeout=900
+spells-versus-fire-guest       timeout=900
+spells-versus-water-host       timeout=900
+spells-versus-water-guest      timeout=900
+spells-versus-air-host         timeout=900
+spells-versus-air-guest        timeout=900
+spells-versus-lightning-host   timeout=900
+spells-versus-lightning-guest  timeout=900
+spells-versus-earth-host       timeout=900
+spells-versus-earth-guest      timeout=900
+spells-versus-chaos-host       timeout=900
+spells-versus-chaos-guest      timeout=900
+outfits                        timeout=420
+
+# Minions, turrets, seekers, snowmen and familiars: the same on both screens (AutoTest/HelpersProof.cs).
+helpers-1                      timeout=1800
+helpers-2                      timeout=1800
+helpers-3                      timeout=1800
+helpers-4                      timeout=1800
+helpers-5                      timeout=1800
+# With four wizards the table is short: this one line plays all of it.
+helpers-1                    4 timeout=1080
+
+# Arcana that stay on whom they touch, made to miss on one screen (AutoTest/CaughtProof.cs). The attacks differ on purpose.
+caught                         nocompare=attacks-on-one-screen-only timeout=1200
+# Arcana that go on in another way once they have met somebody (AutoTest/ArcanaMeetsProof.cs).
+at-rest-1                      timeout=420
+at-rest-2                      timeout=420
+at-rest-3                      timeout=420
+at-rest-4                      timeout=420
+at-rest-5                      timeout=420
+at-rest-6                      timeout=420
+at-rest-7                      timeout=420
+at-rest-8                      timeout=420
+at-rest-9                      timeout=420
+at-rest-10                     timeout=420
+at-rest-11                     timeout=420
+at-rest-1-versus               timeout=420
+at-rest-2-versus               timeout=420
+at-rest-3-versus               timeout=420
+at-rest-4-versus               timeout=420
+at-rest-5-versus               timeout=420
+at-rest-6-versus               timeout=420
+at-rest-7-versus               timeout=420
+at-rest-8-versus               timeout=420
+at-rest-9-versus               timeout=420
+at-rest-10-versus              timeout=420
+at-rest-11-versus              timeout=420
+arcana-meets-1                 nocompare=attacks-on-one-screen-only timeout=1200
+arcana-meets-2                 nocompare=attacks-on-one-screen-only timeout=1200
+arcana-meets-3                 nocompare=attacks-on-one-screen-only timeout=1200
+arcana-meets-versus-1          nocompare=attacks-on-one-screen-only timeout=1200
+arcana-meets-versus-2          nocompare=attacks-on-one-screen-only timeout=1200
+arcana-meets-versus-3          nocompare=attacks-on-one-screen-only timeout=1200
+# The likeness that Ice Dash leaves behind, broken on one screen (AutoTest/IceDecoyProof.cs).
+ice-decoy                      nocompare=attacks-on-one-screen-only timeout=420
+ice-decoy-versus               nocompare=attacks-on-one-screen-only timeout=420
+# Blows on a ward on one screen only (AutoTest/WardBlowsProof.cs).
+ward-blows                     nocompare=attacks-on-one-screen-only timeout=420
+ward-blows-versus              nocompare=attacks-on-one-screen-only timeout=420
+# Tele Strike, Ice Wave and Vine Pull Dash with somebody in reach on one screen only (AutoTest/ReachEdgeProof.cs).
+reach-edge                     nocompare=attacks-on-one-screen-only timeout=480
+reach-edge-versus              nocompare=attacks-on-one-screen-only timeout=360
+rebound-1                      nocompare=attacks-on-one-screen-only timeout=1400
+rebound-2                      nocompare=attacks-on-one-screen-only timeout=1400
+rebound-3                      nocompare=attacks-on-one-screen-only timeout=1400
+# Shots that burst as their flight ends, and met somebody on one screen only (AutoTest/FarEndsProof.cs).
+far-ends                       nocompare=attacks-on-one-screen-only timeout=900
+crate-shot                     nocompare=attacks-on-one-screen-only timeout=780
+# Two players reach for the same crate, chest, orb, coin, relic, card or shelf at the same moment (AutoTest/BothAtOnceProof.cs). Over a long line a guest has it on its
+# own screen well before the host says who got it.
+both-at-once                 3 timeout=900
+both-at-once                 3 latency=200 timeout=900
+both-at-once-versus          3 timeout=400
+both-at-once-versus          3 latency=200 timeout=400
+# A shot that meets another one or a shield on one screen only, and shields that break (AutoTest/ShotsMeetProof.cs).
+shurikens-apart                nocompare=attacks-on-one-screen-only timeout=300
+shots-meet                     nocompare=attacks-on-one-screen-only timeout=600
+# A wave of rocks that hits somebody, a shield or a stronger wave on one screen only (AutoTest/WavesMeetProof.cs).
+waves-meet                     nocompare=attacks-on-one-screen-only timeout=900
+
+# Something that breaks stands in the way of a wizard's wave on one screen only (AutoTest/WaveGapsProof.cs).
+wave-gaps                      nocompare=attacks-on-one-screen-only timeout=600
+# A Tele Strike is ended before its strikes come (AutoTest/CutStrikesProof.cs).
+cut-strikes                    nocompare=attacks-on-one-screen-only timeout=300
+
+# Every enemy kind: it attacks in each way it has, then dies (AutoTest/EnemyKindsProof.cs).
+enemies-frost                3 timeout=600
+enemies-earth                3 timeout=600
+enemies-flame                3 timeout=600
+enemies-wind                 3 timeout=600
+enemies-thunder              3 timeout=600
+enemies-people-1             3 timeout=600
+enemies-people-2             3 timeout=600
+enemies-creatures-1          3 timeout=600
+enemies-creatures-2          3 timeout=600
+enemies-super-1              3 timeout=600
+enemies-super-2              3 timeout=600
+
+# Every room of the game: built the same on both screens, and what it has of its own set off (AutoTest/RoomSweepProof.cs).
+rooms-ice-1           timeout=1800 window=16:9
+rooms-ice-2           timeout=1800 window=21:9
+rooms-earth-1         timeout=1800 window=4:3
+rooms-earth-2         timeout=1800 window=16:9
+rooms-fire-1          timeout=1800 window=21:9
+rooms-fire-2          timeout=1800 window=4:3
+rooms-air-1           timeout=1800 window=16:9
+rooms-air-2           timeout=1800 window=21:9
+rooms-lightning-1     timeout=1800 window=4:3
+rooms-lightning-2     timeout=1800 window=16:9
+
+# Every relic, once for each wizard (AutoTest/RelicSweepProof.cs).
+relics-1 timeout=600
+relics-2 timeout=600
+relics-3 timeout=600
+relics-4 timeout=600
+relics-5 timeout=600
+relics-6 timeout=600
+relics-7 timeout=600
+relics-8 timeout=600
+relics-9 timeout=600
+relics-10 timeout=600
+relics-11 timeout=600
+relics-12 timeout=600
+relics-13 timeout=600
+relics-14 timeout=600
+relics-15 timeout=600
+relics-16 timeout=600
+relics-floors-1 timeout=900
+relics-floors-2 timeout=900
+# Each relic with an arcana of the kind that it asks for, once with each wizard (AutoTest/RelicKindsPlan.cs).
+relic-kinds-1 timeout=1500
+relic-kinds-2 timeout=1500
+relic-kinds-3 timeout=1500
+
+# A whole run from the hub to the credits and into the next one; each line starts in another area (AutoTest/PlaythroughProof.cs).
+playthrough             3 profiles=cleared,advanced,fresh timeout=3060 window=16:9
+playthrough-earth       3 timeout=3060 window=21:9
+playthrough-fire        3 timeout=3060 window=4:3
+playthrough-air         3 timeout=3060 window=16:9
+playthrough-lightning   3 timeout=3060 window=21:9
+playthrough-rush        3 timeout=3060 window=4:3
+playthrough-hard        3 timeout=3060 window=21:9
+playthrough-loop        3 timeout=5460 window=4:3
+
+# Whole versus matches with a rematch, together in every arena (AutoTest/VersusMatchProof.cs).
+versus-match            4 timeout=2760 window=16:9
+versus-match-air        4 timeout=2760 window=21:9
+versus-match-chaos      4 timeout=2760 window=4:3
+versus-match-lightning  4 timeout=2760 window=21:9
+
+# Every relic in a duel after a boss, and that the arena takes them away (AutoTest/RelicSweepProof.cs).
+relics-duel-1 timeout=600
+relics-duel-2 timeout=600
+relics-duel-3 timeout=600
+relics-duel-4 timeout=600
+relics-duel-5 timeout=600
+relics-duel-6 timeout=600
+relics-duel-7 timeout=600
+relics-duel-8 timeout=600
+relics-duel-9 timeout=600
+relics-duel-10 timeout=600
+relics-duel-11 timeout=600
+relics-duel-12 timeout=600
+relics-duel-13 timeout=600
+relics-duel-14 timeout=600
+relics-duel-15 timeout=600
+relics-duel-16 timeout=600
+relics-arena timeout=300
+
+# The doctor, banker, tailor and collector in their rooms, dealing with a guest and with the host (AutoTest/RoomNpcsProof.cs).
+room-npcs timeout=1600
+
+# The people who change the run for everybody (AutoTest/RunPeopleProof.cs).
+run-people          3 timeout=840
+run-people-locked   2 timeout=840
+floor-places        3 timeout=1060
+hub-places          2 timeout=930
+talk-sweep          2 timeout=2520 window=4:3
+talk-sweep-versus   2 timeout=720 window=21:9
+
+# Every menu a player can open in a session, used by host and guest (AutoTest/MenuSweepProof.cs, TitleMenusProof.cs).
+menus-room timeout=1500 window=21:9
+menus-game timeout=1500 window=16:9
+menus-game lang=English,Japanese timeout=1500 window=4:3
+menus-load timeout=1500 window=21:9
+menus-drop timeout=1800 window=4:3
+menus-versus timeout=1500 window=21:9
+menus-title timeout=700 window=4:3
+
+# The ids that only the running game knows, for update-coverage.ps1, which takes the newest (AutoTest/CatalogDump.cs). In every
+# round, or the gate goes by the ids of an older version and does not miss what they lack.
+catalog-dump 1 timeout=240
+# The sale of the cursed relic on a slow line: a fault of 5 s needed lateness.
+plat-store                   3 latency=200 profiles=advanced,advanced,advanced timeout=600

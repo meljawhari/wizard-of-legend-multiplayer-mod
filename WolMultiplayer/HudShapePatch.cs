@@ -2,16 +2,15 @@ using HarmonyLib;
 
 namespace WolMultiplayer
 {
-    // ── F3/F8: duo-shaped HUD leaves slots 2+ without lowerHUD/hud parts ────
+    // -- In a session only the own wizard has a lowerHUD (OwnHud) ----
     //
     // Vanilla Player.Hide()/Show() dereference lowerHUD as their FIRST line;
-    // slots 2+ wizards legitimately have it null (duo-shaped UI, see the
+    // the wizards of the others legitimately have it null (see the
     // hub-4 camera-soundness clause which deliberately does not require it).
     // Any scene transition calls these through LoadLevel ->
     // DisplayLoadingScreen(Hide) and Update-consume(ResetPlayer -> Show):
-    // each NREs on slot 2+ and aborts mid-load, so queuedLevelName is
-    // consumed while Application.LoadLevel never runs — scene stuck forever
-    // (run 2026-08-25_23-35-03 stack traces).
+    // each NREs on such a wizard and aborts mid-load, so queuedLevelName is
+    // consumed while Application.LoadLevel never runs — scene stuck forever.
     //
     // Fix at the right abstraction level: for HUD-less wizards run the
     // null-safe subset and SKIP the original; every other wizard takes the
@@ -34,6 +33,7 @@ namespace WolMultiplayer
             if (__instance.overdriveEffects != null) __instance.overdriveEffects.ToggleAura(enable: false);
             var trail = AccessTools.Field(typeof(Player), "spriteTrail").GetValue(__instance) as SpriteTrail;
             if (trail != null) trail.Toggle(enableTrails: false);
+            Player.playerHideEventHandlers?.Invoke(__instance); // relics that show something around their wizard
             Plugin.Log.LogInfo($"[HudShape] safe Hide for slot {__instance.playerID} (no lowerHUD)");
             return false;
         }
@@ -51,15 +51,20 @@ namespace WolMultiplayer
             }
             var light = __instance.playerLight; if (light != null) light.enabled = true;
             if (__instance.playerMarker != null) __instance.playerMarker.Activate();
-            if (__instance.OverdriveProgress >= 100f && __instance.overdriveEffects != null)
-            {
-                __instance.overdriveEffects.ToggleAura();
-                var trail2 = AccessTools.Field(typeof(Player), "spriteTrail").GetValue(__instance) as SpriteTrail;
-                if (trail2 != null) trail2.Toggle();
-            }
+            Player.playerShowEventHandlers?.Invoke(__instance);
             Plugin.Log.LogInfo($"[HudShape] safe Show for slot {__instance.playerID} (no lowerHUD)");
             return false;
         }
+
+        // The game lets a wizard glow again only if its signature is exactly full. A ready one runs down from there, so after a
+        // portal or a Chaos Dash it was ready without the glow, and on one screen only if it was hidden
+        // there alone (relics-floors-1 2026-12-28_02-01-40, 56.0 s). Outside of a session the game's rule stays.
+        internal static void ShowPostfix(Player __instance)
+        {
+            if (!Network.NetManager.IsConnected || __instance.overdriveEffects == null || !OwnActionPrediction.HasSignature(__instance)) return;
+            __instance.overdriveEffects.ToggleAura();
+            var trail = AccessTools.Field(typeof(Player), "spriteTrail").GetValue(__instance) as SpriteTrail;
+            if (trail != null) trail.Toggle();
+        }
     }
 }
-

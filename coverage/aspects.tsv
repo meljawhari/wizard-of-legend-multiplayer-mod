@@ -1,0 +1,90 @@
+# Every kind of record of the recorder, and every side of the thing it stands for. A comparison that asks for two sides and forgets a third passes a fault
+# for months: every match had a portal in the wrong place, and only its name and its moment were compared (package LANDS2).
+# A cell is one of
+#   rule X     compared by the method X of tools/SyncCompare; a difference is a mismatch
+#   told X     looked at by the method X; a difference is only a warning, until runs have shown what is usual
+#   no @word   not compared, and a player loses nothing by it: the reasons are below
+#   gap ...    not compared, and a player could notice: what
+# AspectsTests.cs fails for a kind that has no line, for an empty cell, and for a method that is not there.
+# A new kind of record: a line here, and a rule for each side that can differ.
+#
+@prefab	made from the same prefab on every screen, and nothing changes it afterwards
+@kind	its name says it: another one would have another name, and that is compared
+@body	follows from the body it hangs on, which is compared (wiz, ene)
+@after	follows from the next record of this kind, whose moment is compared
+@mute	makes no sound itself: a sound that goes with it is a snd record
+@unseen	is not a thing in the picture: it has no place, size or colour
+@moment	a moment and nothing that lasts
+@state	the state that the enemy or wizard is in (wst, est), which is compared, decides it
+@own	every player chooses it for themself, on purpose
+@count	the number itself is what is compared: there is only one of it
+
+kind	whether	how many	when	how long	where	which way	how large	colour	how loud and high	in front of what	whose	how it ends
+scene	rule Sequence	no @count	rule Sequence	no @after	no @unseen	no @unseen	no @unseen	no @unseen	no @mute	no @unseen	no @count	rule Sequence
+room	rule Sequence	no @count	rule Sequence	no @after	rule Positions	no @unseen	no @unseen	no @unseen	no @mute	no @unseen	no @count	rule Sequence
+til	rule Compare	rule Compare	rule Compare	no @moment	rule Compare	rule Compare	no @prefab	rule Compare	no @mute	rule Compare	no @count	no @moment
+wiz	rule Positions	rule Positions	rule Positions	rule Positions	rule Positions	rule Facing	rule Numbers	rule Numbers	no @mute	rule Numbers	rule Positions	rule Positions
+ene	rule Positions	rule Positions	rule Positions	rule Positions	rule Positions	rule Facing	rule Numbers	rule Numbers	no @mute	rule Numbers	rule Positions	rule Deaths
+move	rule Moves	rule Moves	rule Moves	no @moment	rule Positions	rule Facing	no @body	no @body	no @mute	no @body	rule Moves	no @moment
+wst	rule WizardStates	rule WizardStates	rule WizardStates	rule WizardStates	rule Positions	rule Facing	no @body	no @body	no @mute	no @body	rule WizardStates	rule WizardStates
+est	rule EnemyStates	rule EnemyStates	rule EnemyStates	rule EnemyStates	rule Positions	rule Facing	no @body	no @body	no @mute	no @body	rule EnemyStates	rule EnemyStates
+pic	rule ClipTimesOf	rule ClipTimesOf	rule ClipTimesOf	rule ClipTimesOf	rule Positions	rule Sides	rule Numbers	rule Numbers	no @mute	rule Numbers	rule ClipTimesOf	rule ClipTimesOf
+esp	rule Spawns	rule Spawns	rule Spawns	no @moment	rule Positions	rule Facing	rule Numbers	rule Numbers	no @mute	rule Numbers	rule Spawns	rule Deaths
+edie	rule Deaths	no @count	rule Deaths	no @moment	rule Positions	no @moment	no @body	no @body	no @mute	no @body	rule Deaths	no @moment
+rest	no @body	no @count	no @after	no @after	rule Bodies	no @after	no @body	no @body	no @mute	no @body	no @after	no @after
+dead	rule Deaths	no @count	rule Deaths	no @after	rule Positions	no @moment	no @body	no @body	no @mute	no @body	rule Deaths	no @after
+min	rule Appearances	rule Appearances	rule Appearances	rule ThingsThatLasted	rule Places	rule Sides	rule Numbers	rule Numbers	no @mute	no @prefab	rule Appearances	rule ThingsThatLasted
+prj	rule Appearances	rule Appearances	rule Appearances	rule ThingsThatLasted	rule Places	rule AttackPlaces	rule AttackPlaces	rule ThingsThatLasted	no @mute	rule ThingsThatLasted	rule Appearances	rule ThingsThatLasted
+atk	rule AttacksMissing	rule AttacksMissing	rule AttacksMissing	rule ThingsThatLasted	rule AttackPlaces	rule AttackPlaces	rule AttackPlaces	no @prefab	no @mute	no @prefab	rule AttackPlaces	rule ThingsThatLasted
+again	rule WavePieces	rule WavePieces	rule WavePieces	no @moment	rule WavePieces	no @after	no @prefab	no @prefab	no @mute	no @prefab	rule WavePieces	no @moment
+warn	rule AttacksMissing	rule AttacksMissing	rule AttacksMissing	rule ThingsThatLasted	rule AttackPlaces	rule AttackPlaces	rule AttackPlaces	no @prefab	no @mute	no @prefab	rule AttackPlaces	rule ThingsThatLasted
+turn	rule AttackPlaces	no @count	rule AttackPlaces	no @moment	rule AttackPlaces	rule AttackPlaces	rule AttackPlaces	no @prefab	no @mute	no @prefab	rule AttackPlaces	no @moment
+cos	rule Effects	rule HowMany	rule Effects	no @moment	rule Places	rule EffectLooks	rule EffectLooks	rule EffectLooks	no @mute	rule EffectLooks	rule Places	rule EffectsThatGoOn
+cos (big texts)	rule Effects	rule HowMany	rule Effects	rule HowLongTextsStood	no @kind	no @unseen	no @kind	no @kind	no @mute	no @kind	no @kind	rule HowLongTextsStood
+lit	rule EffectsThatGoOn	rule EffectsThatGoOn	rule EffectsThatGoOn	rule EffectsThatGoOn	rule Places	rule EffectLooks	rule EffectLooks	rule EffectLooks	no @mute	rule EffectLooks	rule EffectsThatGoOn	rule EffectsThatGoOn
+snd	rule Sounds	rule HowMany	rule Sounds	no @kind	rule Places	no @unseen	no @unseen	no @unseen	rule HowTheySounded	no @unseen	rule Places	rule SoundsThatStay
+stay	rule SoundsThatStay	rule SoundsThatStay	rule SoundsThatStay	rule SoundsThatStay	no @unseen	no @unseen	no @unseen	no @unseen	no @kind	no @unseen	no @kind	rule SoundsThatStay
+mus	rule Music	no @count	rule Music	rule Music	no @unseen	no @unseen	no @unseen	no @unseen	no @own	no @unseen	no @count	rule Music
+sign	rule Numbers	rule Numbers	rule Numbers	rule Numbers	no @body	no @body	rule Numbers	rule Numbers	no @mute	rule Numbers	rule Numbers	rule Numbers
+hp	rule Health	no @count	rule Health	rule Health	no @body	no @unseen	no @unseen	no @unseen	no @mute	no @unseen	rule Health	rule Health
+dmg	rule HitNumbers	rule HitNumbers	rule HitNumbers	no @prefab	no @body	no @prefab	rule HitNumbers	rule HitNumbers	no @mute	no @prefab	rule HitNumbers	no @prefab
+hit	rule HitsOfTheGuest	rule HitsOfTheGuest	rule HitsOfTheGuest	no @moment	no @body	no @unseen	no @unseen	no @unseen	no @mute	no @unseen	rule HitsOfTheGuest	no @moment
+blow	no @state	no @state	no @state	no @state	no @state	no @state	no @state	no @mute	no @state	no @state	no @state	no @state
+num	rule Numbers	rule Numbers	rule Numbers	rule Numbers	no @unseen	no @unseen	no @unseen	no @unseen	no @mute	no @unseen	rule Numbers	rule Numbers
+chg	rule Charges	rule Charges	rule Charges	rule Charges	no @unseen	no @unseen	no @unseen	no @unseen	no @mute	no @unseen	rule Charges	rule Charges
+item	rule Items	rule Items	rule Items	rule Items	no @unseen	no @unseen	no @unseen	no @unseen	no @mute	no @unseen	rule Items	rule Items
+gold	rule Balance	no @count	rule Balance	rule Balance	no @unseen	no @unseen	no @unseen	no @unseen	no @mute	no @unseen	rule Balance	rule Balance
+run	rule RunNumbers	no @count	rule RunNumbers	rule RunNumbers	no @unseen	no @unseen	no @unseen	no @unseen	no @mute	no @unseen	no @count	rule RunNumbers
+loot	rule Loot	rule Loot	rule Loot	rule Loot	rule Loot	no @prefab	no @prefab	no @kind	no @mute	no @prefab	no @kind	rule Loot
+lgon	rule Loot	no @count	rule Loot	no @moment	rule Loot	no @moment	no @moment	no @moment	no @mute	no @moment	rule Loot	no @moment
+slow	rule SlowMotion	rule SlowMotion	rule SlowMotion	rule SlowMotion	no @unseen	no @unseen	no @unseen	no @unseen	no @mute	no @unseen	no @count	rule SlowMotion
+
+# Records that show nothing by themselves: they say when, or explain another record.
+hdr	nothing shown	who recorded, which version and scenario
+clk	nothing shown	the clock of the recording
+end	nothing shown	the last line of a whole recording
+apart	nothing shown	a test says what it sets apart on purpose
+feel	nothing shown	the pace of one game, judged for each game by itself (Paces)
+hid	nothing shown	the recorder left an effect out because one of its name was close by: where it was (Places). The effects are cos
+veil	nothing shown	when the loading screen covers everything: says what need not be judged
+hst	nothing shown	the states of a helper: its pictures are compared (pic), and a row about one says them
+held	nothing shown	a test kept this state of an enemy back on purpose: the state itself is est
+back	nothing shown	the mod took a shot back: the shot itself is prj
+gone	nothing shown	the mod took a strike or a thing back: the thing itself is atk or prj
+went	nothing shown	the end of a prj, atk, min or big text, compared with those (ThingsThatLasted)
+xtra	nothing shown	the mod ended a cast that came once too often: the cast is wst
+over	nothing shown	a stroke of a shot was ended by the host's late word: the stroke is atk
+wipe	nothing shown	a picture was taken back with the thing that showed it: the picture is cos
+late	nothing shown	the host's word which way a strike goes came too late: the strike is atk, its way turn
+only	nothing shown	a strike at somebody whom only this screen's met: the strike is atk
+hush	nothing shown	a sound of a refused cast was cut off: the sound is snd
+stick	nothing shown	what a player held: input, nothing shown
+wake	nothing shown	the game woke an enemy: only a reason for its first picture (pic)
+way	nothing shown	by which way an outfit came: only read by a scenario
+bend	nothing shown	an atk in flight that turned: its new place goes into that atk (Bend)
+aims	nothing shown	at whom an arrow of an Air Sentry flies, and where that one was: read with its prj (AimsAtTheEnemyAsShownHere)
+knt	nothing shown	where a phantom knight sets out, strikes and ends its run, and whom it goes for: read by a person when a strike lies elsewhere than the host's. Its strikes are atk
+inv	nothing shown	a rule within one game that broke: the harness fails the run
+pick	nothing shown	what lay on the floor of each screen: the host's things are loot
+orb	nothing shown	the lightning boss's metal orbs, read by a scenario: as enemies they are est and ene
+wear	nothing shown	outfit and hand by name, told beside a difference (Builds): how the wizard looks and its numbers are wiz and num

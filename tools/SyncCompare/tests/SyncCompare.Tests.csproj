@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Run: dotnet run, with this folder as the project. Exit code 1 when a test fails. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <UseAppHost>false</UseAppHost>
+    <!-- One test at a time in each process (Workers.cs): no thread of its own to collect garbage. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <Optimize>true</Optimize>
+    <StartupObject>SyncCompare.Tests.TestRunner</StartupObject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Each made-up recording is a text of 0.8 MB that is over at once. As a large object it was only freed by a collection of everything: one for each comparison. -->
+    <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="33554432" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\..\WolMultiplayer\Network\OwnFall.cs" Link="mod\OwnFall.cs" />
+    <Compile Include="..\*.cs" Link="tool\%(Filename)%(Extension)" />
+    <Compile Include="..\..\..\WolMultiplayer.Tests\Workers.cs" Link="runner\Workers.cs" />
+    <Compile Include="..\..\..\WolMultiplayer.Tests\Silence.cs" Link="runner\Silence.cs" />
+    <None Include="..\rules.default.json" Link="rules.default.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

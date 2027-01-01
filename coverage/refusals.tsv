@@ -1,0 +1,19 @@
+# What an arcana asks for before it can be cast, besides a button. Read by tools/PatchCheck (Refusals.cs), which compares the second column with the game.
+# Such a thing can end a moment later on one screen than on the other. Then the host's wizard casts with a press and its player's own does not, or the other way round:
+# a cast that only the player's own screen made is taken back at the host's word (UnansweredPress, RefusedPresses).
+# arcana<TAB>what its IsReady reads<TAB>what becomes of a press that is refused on the player's own screen only
+SkillState	IsOverdriveReady(), allowRepeating, allowSelfTransition, cooldownRef, get_MovementEnabled(), get_Ready(), isMovementSkill, isUltimate, parent, repeatLock	the root: kept (OwnPresses.MetRefusal): cast here too as soon as this has ended, if the host's wizard casts with that press. Its cooldown: the same, and the host waits 0.1 s (PressQueue.WaitsForCooldown). Its meter: SignatureStart. The same arcana again (repeatLock): MetAnotherCast
+BaseDashState	IsOverdriveReady(), allowRepeating, allowSelfTransition, get_MovementEnabled(), isUltimate, parent, repeatLock	the root: kept (OwnPresses.MetRefusal): cast here too as soon as this has ended, if the host's wizard casts with that press
+UseAirTrailState	IsOverdriveReady(), allowRepeating, allowSelfTransition, cooldownRef, get_MovementEnabled(), get_Ready(), isMovementSkill, isUltimate, parent, repeatLock	as SkillState
+ShootBoltClaymore	IsReady(), currentBC	the own claymore is still about, and the press sets it off here; kept (OwnPresses.MetRefusal): cast here too as soon as this has ended, if the host's wizard casts with that press
+ShootGravityVortex	IsReady(), currentGV	the own vortex is still about, and the press ends it here; kept (OwnPresses.MetRefusal): cast here too as soon as this has ended, if the host's wizard casts with that press
+UseVinePullProjectile	IsReady(), currentProj	the own vine still flies; kept (OwnPresses.MetRefusal): cast here too as soon as this has ended, if the host's wizard casts with that press
+UseSeekers	IsReady(), RemoveNullValues(), checkStopwatch, get_IsRunning(), get_SeekersActive(), seekerList, set_IsRunning()	the own seekers are still about; kept (OwnPresses.MetRefusal): cast here too as soon as this has ended, if the host's wizard casts with that press
+UseWhirlingAxe	IsReady(), isReady, primaryWA	the own axe is on its way; kept (OwnPresses.MetRefusal): cast here too as soon as this has ended, if the host's wizard casts with that press
+UseVortexOrbital	IsReady(), skillReady	the own orbitals still circle; kept (OwnPresses.MetRefusal): cast here too as soon as this has ended, if the host's wizard casts with that press
+UseBuffSkill	IsReady(), buffIsActive	the buff lasts; kept (OwnPresses.MetRefusal): cast here too as soon as this has ended, if the host's wizard casts with that press
+ShootArrowState	IsReady(), chargeCount, cooldownRef	three charges, and ColdRest says 0 with the first of them; kept (OwnPresses.MetRefusal): cast here too as soon as this has ended, if the host's wizard casts with that press
+UseShockVolley	IsReady(), chargeCount, cooldownRef	as ShootArrowState
+UseBaseBeam	IsReady(), chargeCount, cooldownRef, minReadyCount	so many charges; as ShootArrowState
+HealState	IsReady(), get_CurrentValue(), get_ModifiedValue(), health, healthStat, parent	full health here, for the news of a blow comes later; kept (OwnPresses.MetRefusal): cast here too as soon as this has ended, if the host's wizard casts with that press
+SummonLightningStormState	SetAnimSpeed(), isSignature, isUltimate, overdriveReady, overdriveStatus, overdriveStatusCache, parent, stormInstance	only the meter: a signature says itself where it begins (SignatureStart); the storm that is still about only looks different

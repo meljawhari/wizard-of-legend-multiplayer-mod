@@ -1,0 +1,19 @@
+# Patches from which the code leads back to the method that they are on, and what ends that. Without an end the stack is full and the game is gone without a word (ISSUES O205).
+#   patched method <TAB> patch <TAB> kind <TAB> File.cs: why
+# mark:  a mark is set BEFORE the call and asked first
+# other: it is another object's method that is called there
+# once:  the second time comes with something else, or later, and goes no further
+# "File.cs: Debug only: ...": the test build must have it, and the players' build must not.
+# tools/PatchCheck finds them (LeadsBack.cs, which says what it cannot follow) and fails for one that is not here.
+ChaosBeam.StopBeam	LateBursts.BeamEnds	once	LateBursts.cs: only noted here; it burns on at a later word of the host, and a beam that has met somebody is not noted
+EarthAxe.ThrowToTargetVector	AxeLanding.MayLeap	mark	AxeLanding.cs: _goal and _alone are set around the call and asked first
+FSM.ChangeState	SceneEnemySync.ChangeStatePrefix	other	EnemyStateSync.cs: only an ice lance gets there, which breaks itself as it goes out: its own states, and it is off the enemy's list (Made) before that
+FSM.ChangeState	StepShots.MakesWay	mark	StepShots.cs: _makingFor is set before the cast makes its step, asked first here, and keeps the buttons up
+Ghost/MoveOnState.OnEnter	Spectate.MoveOnPrefix	other	SpectatePatch.cs: the ghost goes to Idle, whose beginning changes no state
+KnockbackWall.WallStruck	KnockWallSync.SentOff	mark	KnockWallSync.cs: Punched is set before Follow, and each word of the host is taken off the list before it is shown
+Player/SkillState.OnExit	CutCasts.Ends	mark	CutCasts.cs: EarlyWork runs once and is asked first, and MayLeave lets nobody dash out meanwhile; the 23 arcana that change the wizard's state there do it by a dash only, and a Whirling Axe changes its own
+StageTitleUI.Announce	PvpWinnerTextPatch.Prefix	once	PvpRoundSyncPatch.cs: comes back with the text of a victory, which is no wrong draw
+ThunderFanBall.ResetProjectile	FanShots.Ends	mark	FanShots.cs: Count.Ends comes first, and one that is over is left alone; what goes out are bolts
+ThunderFanBall.Start	FanShots.Started	other	FanShots.cs: what goes out are bolts of a ball, no new ball of a fan begins
+FSM.ChangeState	CastHands.Entered	mark	CastHands.cs: Cast.Entered and Cast.Settled are set before the word of a plain dash is taken, and asked first; what a dash leaves behind is taken back once
+DoTManager.AddDot	WizardHitSync.MayAdd	once	EnemyStatusSync.cs: the status that ends had its clock stopped just before, so it goes without another hit, and is off the list then

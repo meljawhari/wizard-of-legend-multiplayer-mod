@@ -61,7 +61,13 @@ Write-Host "Created: steam_appid.txt ($AppId)"
 
 # Symlink WizardOfLegend_Data -> original (avoids copying ~2GB of game data)
 $dataLink = "$P2Dir\WizardOfLegend_Data"
-if (Test-Path $dataLink) { Remove-Item $dataLink -Recurse -Force }
+if (Test-Path $dataLink) {
+    # Remove only the link. A recursive delete could follow it into the real game files.
+    if (-not ((Get-Item $dataLink -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        Write-Error "$dataLink is a real folder, not a link. Move it away first."; exit 1
+    }
+    [IO.Directory]::Delete($dataLink, $false)
+}
 New-Item -ItemType Junction -Path $dataLink -Target "$GameDir\WizardOfLegend_Data" | Out-Null
 Write-Host "Linked:  WizardOfLegend_Data -> $GameDir\WizardOfLegend_Data"
 
@@ -76,4 +82,4 @@ foreach ($item in @("winhttp.dll", "doorstop_config.ini", ".doorstop_version", "
 
 Write-Host ""
 Write-Host "P2 folder ready at: $P2Dir"
-Write-Host "Run .\scripts\launch-second-instance.ps1 to start both instances."
+Write-Host "Run .\scripts\launch-second-instance.ps1 to start the second copy."

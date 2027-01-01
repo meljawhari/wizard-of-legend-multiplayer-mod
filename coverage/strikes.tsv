@@ -1,0 +1,19 @@
+# What hurts without having got its data by Attack.SetAttackInfo right then, each with its answer. The recording writes a strike down ("atk") as it gets its data. A thing that strikes
+# later or elsewhere was in no recording: the pieces of every wave. tools/Catalog (OwnChoices.cs) fails until a method, or a field with several attacks, has an answer.
+# Everything else that hurts is written down with the place where it began ("atk") and, if it is no enemy's body, where it was last ("went", Diagnostics/EndRecorder.cs).
+# method, or type for all its methods <TAB> answer <TAB> where or why
+#   handled   the recording has it; the third field begins with the file
+#   harmless  nothing is missing without it
+#   unused    no player comes across it
+# Never write an answer that nobody checked: leave the method out, and the tool names it.
+Wave	handled	Diagnostics/RecorderHooks.cs: each piece as it comes up, with its number ("again")
+AirSpinner::Start	handled	Diagnostics/RecorderHooks.cs: EnableForOneFrame is written down ("again")
+FireAura::FixedUpdate	handled	Diagnostics/RecorderHooks.cs: EnableForOneFrame is written down ("again")
+FireBomb::FixedUpdate	handled	Diagnostics/RecorderHooks.cs: EnableForOneFrame is written down ("again")
+FrostNova::Activate	handled	Diagnostics/RecorderHooks.cs: EnableForOneFrame is written down ("again")
+Player+UsePentaVortex::ExecuteAirAttack	handled	Diagnostics/RecorderHooks.cs: EnableForOneFrame is written down ("again")
+Player+UseRisingDragon::Update	handled	Diagnostics/RecorderHooks.cs: EnableForOneFrame is written down ("again")
+WhirlingAxe+AttackState::FixedUpdate	handled	Diagnostics/RecorderHooks.cs: the throw and the way back, AxeAfter ("again")
+WhirlingAxe+AttackState::OnExit	harmless	the axe goes out, and its collider with it
+WhirlingAxe+IdleState::OnEnter	harmless	the axes circle around their wizard, whose place is compared; each is an "atk" as it is made
+FloorSpike::Start	handled	ContactTraps.cs: spikes that a step sets off come out as the host says; those that move by themselves come out once, 2.1 s after they appeared (TrapClockSync.cs). They never leave their place

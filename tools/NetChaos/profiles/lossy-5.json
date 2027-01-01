@@ -1,0 +1,4 @@
+{
+  "seed": 5,
+  "base": { "delayMs": 25, "jitterMs": 5, "lossPct": 5, "dupPct": 1, "reorderPct": 2 }
+}

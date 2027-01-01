@@ -1,0 +1,170 @@
+# What the game or the mod shows to tell a player something, beside the effects that the game keeps in its store (tools/Catalog reads
+# those from the game itself: kind "cue", source "code"). A line for each thing that a player sees, not for each picture.
+# One per line: name, what one sees - separated by a tab. How a test shows it:
+#   on a body, for as long as it lasts     a "sign" record of this name (Diagnostics/BodySigns.cs)
+#   before an attack                       a "warn" record of this name (Diagnostics/RecorderHooks.cs)
+#   an effect                              a "cos" record of this name
+#   everything else                        a line in shown-by.tsv, or in not-synced.tsv why nobody needs to
+#
+# Warnings before an attack
+CastingCircle	the area on the floor that an attack will hit
+AimLine	the line along which an archer, an orb or a boss will shoot
+LaserLine	the line of a laser before it burns
+LightningWarning	the mark where lightning will strike
+BoulderDrop	a boulder that has risen and will fall
+UnstableGround	ground that is about to break up
+ExplosiveBarrel	a barrel that will go off
+TrapPhase	spikes, fire and the like, before and while they hurt
+EmpoweredShot	an empowered arcana looks stronger
+# Signs on a body
+Charged	the glow around a wizard whose signature is ready
+Trail	the afterimages that come with it
+OverdriveEffects	the burst when it is ready and when it is cast
+OverdriveCard	the card over a wizard that casts its signature
+Hidden	a wizard or an enemy that is not drawn
+Outline	the outline of an enemy that is about to attack, cannot be stunned or hides
+Flash	a body in one colour for a moment: just hit
+OneColour	a body that stays in one colour: in hiding
+Colours	the colours of an element, a boss or an outfit, by their number
+ColourSet	the set of colours that this number is taken from
+Size	how large a body is drawn
+SeeThrough	a body that one sees through, in quarters
+Tint	a body in another colour than its own
+Layer	what a body is in front of: on the ground, in the air
+Ice	the ice around somebody frozen
+Stars	the stars over somebody stunned
+BossAura	the aura of a guard of the council
+BurnDoTEffect	flames
+PoisonDotEffect	poison
+ShockDotEffect	sparks
+SlowDotEffect	the cold of being slowed
+RootDotEffect	vines that hold
+ChaosDotEffect	the mark of chaos
+CreepingTendrilDotEffect	the tendril that holds
+ElementalWeaknessDotEffect	the sign of being weak to an element
+MindControlCloudDotEffect	the hearts of somebody enchanted
+ShieldBar	the shield part of a wizard's health bar
+PoisonField	a relic's ring of poison
+FireAura	a relic's ring of fire
+FrostField	a relic's ring of cold
+LightningStorm	a relic's storm
+WindField	a relic's wind
+NevesAura	the aura of a won duel and of the seven colours
+ProjectileNegateShield	a relic's shield that stops shots
+Headgear	the hat that comes with a relic
+ReflectShield	a shield that throws shots back
+ExplosionShield	the earth knight's shield that goes off
+FlameShield	a shield of fire
+BoulderShield	boulders around a wizard
+BabylonScalesEffect	the scales around a wizard
+ChaosBarrier	the barrier around the last boss
+LowHealthBars	bars over the enemies near a wizard with the relic EnemyHPBars
+# The ways to come by a robe: a "way" record (AutoTest/OutfitWays.cs)
+OutfitWardrobe-host	a robe from the wardrobe, the host's wizard
+OutfitWardrobe-guest	a robe from the wardrobe, a guest's wizard
+OutfitTailor-host	a robe that the tailor made stronger, the host's wizard
+OutfitTailor-guest	a robe that the tailor made stronger, a guest's wizard
+OutfitMerchant-host	a robe that the merchant in the hub altered, the host's wizard
+OutfitMerchant-guest	a robe that the merchant in the hub altered, a guest's wizard
+OutfitRandomBuild-host	the robe of a random build, the host's wizard
+OutfitRandomBuild-guest	the robe of a random build, a guest's wizard
+OutfitMirror-host	the robe of the beginning, behind the mirror, the host's wizard
+OutfitMirror-guest	the robe of the beginning, behind the mirror, a guest's wizard
+OutfitLevel-host	a robe that has levelled up, the host's wizard
+OutfitLevel-guest	a robe that has levelled up, a guest's wizard
+OutfitJoin-host	what a wizard wears for somebody who joins late, the host's wizard
+OutfitJoin-guest	what a wizard wears for somebody who joins late, a guest's wizard
+OutfitReturn-host	what a wizard wears for somebody who was gone for a while, the host's wizard
+OutfitReturn-guest	what a wizard wears for somebody who was gone for a while, a guest's wizard
+OutfitRevival-host	the robe of a wizard that was a ghost, the host's wizard
+OutfitRevival-guest	the robe of a wizard that was a ghost, a guest's wizard
+OutfitRound-host	the robe in a new round, the host's wizard
+OutfitRound-guest	the robe in a new round, a guest's wizard
+# In somebody's likeness: with the colours that it has
+ChaosClone	a clone of chaos
+ChaosDropClone	a clone that drops from above
+LightningShadow	a shadow of lightning
+DecoyDash	a decoy
+IceDecoy	a wizard of ice that stays behind
+PhantomArcher	a phantom
+PhantomKnight	a phantom
+PhantomLancer	a phantom
+PhantomMage	a phantom
+PhantomOrb	a phantom
+PhantomRogue	a phantom
+PhantomSummoner	a phantom
+Snowman	a snowman
+Turret	a turret
+ChaosMinion	a minion of chaos, small or large
+ChargeFamiliar	a familiar, in the colour of its element
+ProjectileFamiliar	a familiar that shoots
+ItemFamiliar	a relic that flies beside its wizard
+Ghost	the ghost of a fallen wizard
+# Effects that are not in the store
+PowerupEffect	the glow before a strong attack
+Heart	the expressions of wizards and people
+Hmm	an expression
+OMG	an expression
+Woo	an expression
+Wrong	an expression
+Correct	an expression
+Laugh	an expression
+EvilLaugh	an expression
+Hum	an expression
+AwwYis	an expression
+Aaahh	an expression
+Alert	the sign that an enemy has seen somebody
+AfterEffectEmitter	sparks that stay behind
+BerserkEffect	rage
+ExplosionEmitter	an explosion
+FireBurst	a burst of fire
+FireSecondaryBlast	the second blast
+IceEmitter	flakes of ice
+RingEmitter	a ring
+SpawnPortal	the portal of a wizard who arrives
+UltEffect	the beginning of a signature
+WarmUpEmitter	an attack that is being charged
+WaterAuraEffect	water around a wizard
+# The world
+Chest	a chest that is shut, open or of an element
+ExitPortal	the portal at the end of a floor
+Gate	the gates of a room with a fight
+TrapGroup	traps that a switch turned off
+MiniBossCircle	the circle that calls a guard of the council
+SignatureZone	the zone of the arena that charges the signature
+LastBossLamps	the lamps on the way to the last boss
+Destructible	crates, pots and barrels, whole or broken
+Grass	grass, cut or not
+Decorations	figures, railings, colours and pictures of what only stands there
+Shelf	what a shelf holds, its price, sold
+KnockWall	the walls that the earth boss sends out
+# The whole screen
+SlowMotion	slow motion and the short stop of a heavy blow
+BossIntro	the entrance of a boss
+StageTitle	the name of the place, across the screen
+RoundTitle	the number of the round, and that it is about to begin
+FightTitle	that the fight begins
+VictoryTitle	that it is won, or a draw
+WinnerTitle	the winner of a match by name
+HitCount	how many blows hit a stunned boss in a row
+Fog	fog that drifts through a room
+CameraShake	the picture shakes
+CameraHurt	a red edge around the screen
+# Bars, map and words
+OwnBars	health, signature and arcana of the own wizard
+OthersBars	the bars of the others
+BossBar	the bar of a boss
+EnemyCounter	how many enemies are left
+Gold	gold and gems
+Minimap	the small map
+OwnPrompts	the button over something to use, and what it is
+Unlock	"unlocked"
+CooldownReady	an arcana can be cast again
+# What the mod draws
+Names	the names over the wizards
+Arrows	arrows to friends out of sight
+Expressions	pings and expressions
+ConnectionSign	the sign for the connection
+PauseSign	the world stands still because somebody paused
+Notices	who came and who left
+Spectator	what a fallen wizard sees while it waits

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
+using UnityEngine;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer.AutoTest
@@ -75,7 +76,12 @@ namespace WolMultiplayer.AutoTest
         private static void BroadcastPostfix(string givenMsg, float givenTime)
         {
             MonitorEnter();
-            try { Messages.Add(givenMsg ?? ""); }
+            try
+            {
+                // In a boss rush the game shows the run's clock twice a second, and it stands still once somebody is dead.
+                if (Messages.Count > 0 && Messages[Messages.Count - 1] == (givenMsg ?? "")) return;
+                Messages.Add(givenMsg ?? "");
+            }
             finally { MonitorExit(); }
             Plugin.Log.LogInfo($"[AUTOTEST] notice captured: \"{givenMsg}\" (t={givenTime:F1}s)");
         }
@@ -135,13 +141,11 @@ namespace WolMultiplayer.AutoTest
             Plugin.Log.LogInfo($"[AUTOTEST] reject spy: connId={connId} reason={reason} delivery={delivery}");
         }
 
-        internal static bool SawReason(byte reason)
+        internal static bool SawReason(byte reason) => CountOf(reason) > 0;
+
+        internal static int CountOf(byte reason)
         {
-            lock (Gate)
-            {
-                for (int i = 0; i < Reasons.Count; i++) if (Reasons[i] == reason) return true;
-                return false;
-            }
+            lock (Gate) return Reasons.FindAll(r => r == reason).Count;
         }
 
         internal static int Count
@@ -280,6 +284,81 @@ namespace WolMultiplayer.AutoTest
         }
     }
 
+    // Host: puts an enemy somewhere else at once, and says so in the recording. The guests are told of no such move: their copies glide there within a few frames, which
+    // tools/SyncCompare else takes for a copy that moves unevenly (moved-aside 2026-12-29_02-11-02: a knight put 6 units on, 129 % beside 93).
+    internal static class EnemyPlaces
+    {
+        private const float Tells = 0.5f; // units; an enemy that is held in its place is put there in every frame
+
+        internal static void Put(Entity enemy, Vector2 at)
+        {
+            Vector3 stood = enemy.transform.position;
+            enemy.transform.position = new Vector3(at.x, at.y, stood.z);
+            var body = enemy.rigidbody2D != null ? enemy.rigidbody2D : enemy.GetComponent<Rigidbody2D>();
+            if (body != null)
+            {
+                body.position = at;
+                body.velocity = Vector2.zero;
+            }
+            if (NetManager.IsHost && Vector2.Distance(stood, at) > Tells && enemy.fsm != null && EnemyStateSync.IdOf(enemy.fsm) is EnemyNetId its)
+                Diagnostics.SyncRecorder.EnemyPut(its.Id);
+        }
+    }
+
+    // Puts wizards somewhere, for scenarios whose screens are compared. The host does it and counts it as the game's own moves
+    // are (WizardMoves): the guest that the wizard belongs to follows at once. Without the count it follows 0.25 s later, and
+    // the comparison allows 0.3 s.
+    internal static class HostPlaces
+    {
+        private const float Reach = 0.2f; // the place in front of a shelf is 0.5 wide
+
+        /// <summary>Host: any wizard. A guest may only put its own one somewhere, once the host has.</summary>
+        /// <returns>Where it was put: the nearest place with floor (Ground), unless the step wants a pit or a wall.</returns>
+        internal static Vector2 Put(Player wizard, Vector2 at, Under under = Under.Floor)
+        {
+            at = Ground.For(wizard, at, under);
+            if (NetManager.IsHost) Diagnostics.SyncRecorder.WizardPut(wizard.playerID, wizard.transform.position, at);
+            // It falls then and is carried back, 1.5 s in which nothing can touch or push it. A step of attack-meets measured that way back for weeks.
+            if (NetManager.IsHost && Physics2D.OverlapPoint(at, ChaosCollisions.layerPit) != null)
+                Plugin.Log.LogInfo($"[AUTOTEST] note over-a-pit wizard {wizard.playerID} is put over a pit at {at}");
+            PlayerStateSync.Place(wizard, at);
+            if (NetManager.IsHost) WizardMoves.Count(wizard.playerID);
+            return at;
+        }
+
+        /// <summary>The same, without a word in the recording or to the count of moves.</summary>
+        internal static Vector2 PutQuietly(Player wizard, Vector2 at, Under under = Under.Floor)
+        {
+            at = Ground.For(wizard, at, under);
+            PlayerStateSync.Place(wizard, at);
+            return at;
+        }
+
+        /// <summary>Keeps it there. Called on every screen, but only the host moves the wizard: a screen that placed another player's
+        /// showed it elsewhere than the host whenever it was late (plat-store 2026-12-27_19-13-02, 38.7 s).</summary>
+        internal static void Keep(Player? wizard, Vector2? at)
+        {
+            var body = wizard?.GetComponent<Rigidbody2D>();
+            if (body == null) return;
+            body.WakeUp(); // a sleeping one does not notice a shelf that opens around it
+            if (at == null || !NetManager.IsHost || Vector2.Distance(body.position, at.Value) <= Reach) return;
+            if (Ground.Near(at.Value) is Vector2 floor && Vector2.Distance(body.position, floor) <= Reach) return; // it stands as near as there is floor
+            Put(wizard!, at.Value);
+        }
+
+        /// <summary>From a relic's shelf to the middle of the place where a wizard is served: a strip below it that does not reach the shelf.
+        /// For a test that puts the wizards there before the shelf.</summary>
+        internal static Vector2 FromShelf => ItemStoreItem.Prefab.GetComponentInChildren<BoxCollider2D>(true).offset;
+
+        /// <summary>The place in front of a shelf or card, or null while it is closed: then the middle of its trigger is the thing itself.</summary>
+        internal static Vector2? Before(StoreItem goods)
+        {
+            if (goods.promptTrigger == null) return null;
+            Bounds area = goods.promptTrigger.bounds;
+            return area.size.x > 0f ? (Vector2)area.center : (Vector2?)null;
+        }
+    }
+
     // Shared join predicate: host counts slotted peers; clients need their own
     // Welcome slot plus a validated link (identical to every proven scenario).
     internal static class F4Mesh
@@ -323,7 +402,7 @@ namespace WolMultiplayer.AutoTest
     // ── Host bootstrap shared by drop / reconnect / late-join families ──────
     // Verbatim semantics of the twice-proven coop-move-smoke/CoopHubProof
     // setup: TitleScreen.StartGame(coopOn) → P1SpawnDelaySec clean-load window
-    // → real P1 panel SpawnPlayer → relay re-broadcast backstop. Slots 1..N
+    // → real P1 panel SpawnPlayer. Slots 1..N
     // materialize exclusively through the REAL P2JoinPatch paths once remote
     // clients have joined — never spawned by test code.
     internal sealed class F4HostBootstrapper
@@ -331,7 +410,6 @@ namespace WolMultiplayer.AutoTest
         public enum Status { Idle, Started, WizardSpawned, Failed }
 
         private const float P1SpawnDelaySec = 10f; // client clean-load window
-        private const float RelayRetrySec = 8f;    // lost-relay backstop
         private const float SpawnRetrySec = 1f;
 
         private readonly int _menuIndex;
@@ -341,22 +419,25 @@ namespace WolMultiplayer.AutoTest
 
         private bool _gameStarted;
         private float _setupT0;
-        private bool _relayRetried;
         private float _nextSpawnRetry;
         private Status _status = Status.Idle;
 
+        // Presses Confirm at the panel with a simulated device, instead of joining by a call (StepRun by hand).
+        internal System.Action? PressConfirm;
+
         // menuIndex >= 0 confirms that real title-menu entry (1 = Two Players, 2 = Versus),
         // which starts the level BEFORE it sets coopOn. The default sets the flag first.
-        public F4HostBootstrapper(IScenarioHost host, string checkName, int menuIndex = -1)
+        // alone: this instance plays without a session, whatever its role is.
+        public F4HostBootstrapper(IScenarioHost host, string checkName, int menuIndex = -1, bool alone = false)
         {
             _menuIndex = menuIndex;
             _host = host;
-            _hostRole = host.IsHostRole;
+            _hostRole = host.IsHostRole || alone;
             _checkName = checkName;
         }
 
-        // Drive once per tick from the owning scenario. Non-host roles are a
-        // no-op (their wizards arrive via the authoritative PlayerState stream).
+        // Drive once per tick from the owning scenario. Guests have nothing to do:
+        // their wizards arrive via the authoritative PlayerState stream.
         public Status Pump(float now)
         {
             if (!_hostRole || _status == Status.WizardSpawned || _status == Status.Failed)
@@ -364,7 +445,7 @@ namespace WolMultiplayer.AutoTest
 
             if (!_gameStarted)
             {
-                var ts = UnityEngine.Object.FindObjectOfType<TitleScreen>();
+                var ts = SceneThings.One<TitleScreen>();
                 if (ts == null) return _status;
                 if (_menuIndex >= 0)
                 {
@@ -379,11 +460,10 @@ namespace WolMultiplayer.AutoTest
                 }
                 _gameStarted = true;
                 _setupT0 = now;
-                _host.Pass(_checkName, "TitleScreen.StartGame + coopOn (real title-menu action)");
+                _host.Note("game-start-triggered", "TitleScreen.StartGame + coopOn (real title-menu action)");
                 return _status = Status.Started;
             }
 
-            BackstopRelay(now);
 
             if (now - _setupT0 < P1SpawnDelaySec) return _status; // client clean-load window
             if (GameController.p1Joined || now < _nextSpawnRetry) return _status;
@@ -392,51 +472,59 @@ namespace WolMultiplayer.AutoTest
             var ui = CharacterSelectUI.P1CharacterSelectUI;
             if (ui == null || !ui.activated) return _status;
 
-            try
+            if (PressConfirm != null)
             {
-                SpawnViaP1Panel(ui);
-                _status = Status.WizardSpawned;
+                PressConfirm();
+                return _status; // again in a second if the wizard is not there by then
             }
-            catch (System.Exception e)
-            {
-                _host.Fail(_checkName, $"panel join threw: {e.Message}");
-                _status = Status.Failed;
-            }
+            _status = TrySpawn(ui) ? Status.WizardSpawned : Status.Failed;
             return _status;
         }
 
-        private void BackstopRelay(float now)
+        // PvP's ResetStage destroys every wizard and re-arms the join panels between rounds.
+        // Guests are re-spawned by P2JoinPatch, the host has to join again like a human does.
+        // False if that failed (already reported).
+        public bool PumpRejoin(float now)
         {
-            if (_relayRetried || now - _setupT0 < RelayRetrySec) return;
-            _relayRetried = true;
-            string scene = UnityEngine.Application.loadedLevelName;
-            if (NetManager.IsConnected && scene != "InitialLoad" && scene != "TitleScreen")
+            if (!_hostRole || GameController.p1Joined || now < _nextSpawnRetry) return true;
+            var ui = CharacterSelectUI.P1CharacterSelectUI;
+            if (ui == null || !ui.activated) return true;
+            _nextSpawnRetry = now + SpawnRetrySec;
+            if (PressConfirm == null) return TrySpawn(ui);
+            PressConfirm();
+            return true;
+        }
+
+        private bool TrySpawn(PlayerCharacterSelectUI ui)
+        {
+            try
             {
-                NetManager.SendMsg(MsgType.RoomTransition,
-                    System.Text.Encoding.UTF8.GetBytes(scene));
-                Plugin.Log.LogInfo($"[AUTOTEST] relay backstop: re-sent RoomTransition({scene})");
+                if (SpawnViaP1Panel(ui)) return true;
+                _host.Fail(_checkName, "panel join impossible: Rewired player 0 is missing");
             }
+            catch (System.Exception e)
+            {
+                _host.Fail(_checkName, $"panel join threw: {Thrown.Short(e)}");
+            }
+            return false;
         }
 
         // Same device-binding choreography as the proven scenarios: backing
         // Rewired player → ChaosInputDevice(slot 0) → panel field → SpawnPlayer
         // (vanilla AssignPlayerID/UpdateActivePlayers/TeleportToPartner chain)
-        // → bind device to the spawned body (unbound device NREs GetAimVector).
-        private void SpawnViaP1Panel(PlayerCharacterSelectUI ui)
+        // The device gets no number here: the game gives it none either, so the mod has to (InputInjector.NumberDevice).
+        private bool SpawnViaP1Panel(PlayerCharacterSelectUI ui)
         {
             var rewired = Rewired.ReInput.players.GetPlayer(0); // backing only — queries intercepted
-            if (rewired == null) return;
+            if (rewired == null) return false;
             var dev = new ChaosInputDevice(rewired);
-            dev.playerID = 0;
             if (Rewired.ReInput.controllers.Keyboard != null)
                 dev.SetPrimaryController(Rewired.ReInput.controllers.Keyboard);
             AccessTools.Field(typeof(PlayerCharacterSelectUI), "playerInputDev").SetValue(ui, dev);
             ui.SpawnPlayer();
             ui.Disable(false);
-            var spawned = GameController.playerScripts;
-            if (spawned != null && spawned.Length > 0 && spawned[0] != null)
-                dev.SetPlayer(spawned[0]);
-            _host.Pass(_checkName, "P1 panel SpawnPlayer executed (real join path)");
+            _host.Note("host-wizard-spawned", "P1 panel SpawnPlayer executed (real join path)");
+            return true;
         }
     }
 }

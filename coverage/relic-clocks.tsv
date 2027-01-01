@@ -1,0 +1,40 @@
+# Relics that count time by themselves: every screen runs them for every wizard, each by its own clock. Whose word holds as the time is over? Read by tools/PatchCheck (RelicClocks.cs), which fails for a
+# relic of the game with a clock, a wait or a routine that is not here. What they collect is in relic-counts.tsv.
+# relic, or the class it is made from<TAB>kind<TAB>why
+# kind:  told  the host, or the wizard's own player, says when it goes off; host  it only changes damage, health or dice, which are the host's; derived  worked out anew from something that has its own word;
+#        look  only a picture; apart  a guest's is off by the news or a frame, and here is what a player sees of it
+AltElementLowersCD	told	the player's own computer says whether the next arcana came in time (RelicChance)
+AoEStatusEffects	told	the host rolls, and says where it bursts (RelicStrikes)
+ArmorUpWithGold	derived	a moment after the last change of the purse, whose sum the host says again
+BaseJumpSkillDamageUp	host	leaps in a row for more damage
+BasicCancelIncreasesCrit	host	critical hits, for one cast
+BurstOnDotItem	told	the host's blow says whether it burst (HurtRelics); what sets a wizard on fire without a blow goes by each clock
+CritAfterEvade	host	critical hits; the evade is the host's word
+DamageOnStageLoad	apart	damage is the host's; the mark goes out later on a screen that was slower to load
+DamageUpWhenHurt	host	more damage for a while
+DamageUpWithGold	derived	a moment after the last change of the purse, whose sum the host says again
+DamageUpWithMapReveal	derived	two seconds after the last part of the map, whose sum is told again (RelicMemory)
+DashInvulnerability	host	fills the signature meter, which only the host's does (MeterFills)
+DeathProofCrown	told	the host says whom it saved (RelicChance)
+DefenseUpOnTakeDamage	host	less damage for a while
+DestroyEnemyProjectilesOnHit	told	HurtRelics
+DoubleAttackChance	host	each blow of a basic arcana strikes once more a moment later; blows are the host's
+EvadeUpOnHurt	host	evades are the host's dice
+ExplosionOnKill	told	RelicStrikes
+FreeCooldownsAtLowHealth	told	HurtRelics
+FreeDashChargesOnKillChance	told	RelicChance
+IgnoreDeathChance	told	the host says whom it saved (RelicChance)
+IncreaseWaveSize	host	critical hits of the next signature
+InvulnerableOnMultiHurt	told	HurtRelics
+LaserSightItem	look	the line of the own aim
+LimitedGuard	told	the end is the host's (LastGuard)
+LoseArcanaRelicOnHurtChance	told	only the host rolls (RelicChance)
+MaxHPDownRegenAtLowHP	apart	two points each second; health, number and sound are the host's (HitNumbers), but a guest's own beat gives the points for a moment until the host's next state
+MaxHealthUpRegen	apart	three points each 0.75 s; the same
+MoveSpeedUpPerCD	apart	faster for a moment after a cast; the wizard's own player is ahead by the way of its press, with the cast as well
+OutOfCombatCrit	told	the host says of each cast whether the relic went off with it (CastRestSync)
+RandomDisasters	told	RelicStrikes
+RetributionHeal	host	a moment in which blows give health back; health is the host's
+RootShield	told	HurtRelics
+ShockShield	told	HurtRelics
+StunShield	told	HurtRelics

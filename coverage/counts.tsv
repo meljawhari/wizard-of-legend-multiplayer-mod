@@ -1,0 +1,180 @@
+# Every count of the mod, and what names it on the other screen. Read by tools/PatchCheck (Counting.cs), which fails for one that is not here.
+# A count is a field that goes up or down by one somewhere and that the mod reads. A number of the host's that belongs to an earlier look, cast or life
+# goes wrong without a sound: a guest's Air Sentry always seemed to have shot enough, and a ball of lightning took the word about another cast's.
+# count<TAB>word, name or here<TAB>what it counts and what names it<TAB>of a word: before=...; after=...
+#   word: it is held against a number of the host's or of another player's screen. before: that comes before the thing begins here. after: once the next one has.
+#   name: it is itself (a part of) the name that a word carries. It must begin anew alike on every screen, or be the sender's alone.
+#   here: it is held against nothing of another screen.
+# "Debug only: ...": the test build must have it, and the players' build must not.
+# Not found by the check: a count that is the length of a list, and a total that is only taken over (gold, the bonus of a relic: SignatureBonusSync).
+Anchor.Beats	word	how often an anchor of a thunder archer has sent lightning, against the number in the news of that archer's death (AnchorBeats)	before=kept until the archer is gone, and an anchor that lands here later begins at 0; after=nothing comes after its death, and a throw before the last one is over by then: the next is seconds later
+Aimed._count	word	which aim of a state of an ordinary enemy; ShotPlace names enemy, state and aim (AimWait)	before=kept in AimWait until that aim, for KeepSec; after=the state has another number
+EvadeRolls._struck	name	strikes of one blow at one target that may evade; with the blow (shot, cast, or the enemy's state) and the target it is what the dice of the evade hang on. Begins at 0 with every blow, on every screen alike. Of an attack that strikes several times, a strike that one screen misses puts the later ones off there, as all were before
+FleeingTarget._count	here	places of its target that this screen has kept: where the next one goes in the ring
+PropSync.BallCharge	here	the game's own count of the strikes that a ball of lightning still makes (BallLightning.currentCharge); CatchAt takes off the one of its touch, as the game does, and no word carries it
+FewAtATime._left	here	how many attacks of this screen are still to be gone through for names of what is destroyed
+ArrivalGate.Load	word	number of a load; Ready and Go carry it	before=a Ready of a load to come is not counted for this one; after=an old number is left out
+ArrivalGate._missed	word	loads in a row that a guest missed; its answer with the number of the load ends the row	before=only for the load that waits; after=an old number is left out
+PressCasts._all	word	casts since the press (RefusedCounts holds one for each arcana of a wizard), and one that the host never began gives its number to the next; CastId carries both and is the name of a cast in every word; held against the casts of the player's own screen (CastsOwed), which name the press too	before=the casts of a press that has not come here count as none (CastsOwed); after=another press: the count begins anew
+AttackParts._begun	word	parts of an attack that is the same state again; the host says of each entry whether it is a later part	before=each part is an entry of its own, in their order; after=a first part sets it to 0
+AttackTouchSync._ballsMade	word	which big ball of the last boss since his attack began: its number in the word about a touch, which also says how many he had let go	before=waits until as many are let go here (HasLetGo), for 1 s; after=the numbers begin anew: he winds up again before he lets the next one go, and by then a touch of the attack before is shown or given up
+BeatCount.Beats	word	beats of a boss's attack; the number of the host's comes with the entry of the state after it, which names the attack by its number	before=the entry is in the track until the copy leaves the state with the number before it; after=each state has a BeatCount of its own (AttackBeats)
+BeatCount.Changes	word	notes that changed in a boss's attack, as BeatCount.Beats	before=as BeatCount.Beats; after=as BeatCount.Beats
+BossFightJoin._speeches	word	speeches of the boss of this scene that are over; the word carries the form and the number since the scene began	before=the guest's speech goes on until the host's number is higher or its player has read it; after=set to 0 with every scene; who joins takes the host's number
+ChaosTimeValues.intervalsRemaining	here	the steps that the game's clock of a cast has still to go; StepShots takes one off for each step that it makes at once, and asks for the number of the cut cast's steps elsewhere (VolleyCount, ShotsOfCast)
+Cooldown.chargeCount	word	the game's charges, against those of PlayerState (SkillCharges); the state names the newest input the host had met	before=what the host had at the beginning is asked for (AtCastStart); after=a difference counts only once no cast is on its way any more (SettleSec)
+Ended.Heard	word	words about the last cast of an arcana whose cast is over here; ArcanaMeets compares the CastId before	before=waits until that cast begins here (FollowCast says false); after=another CastId is not followed
+EnemyNetId.Picks	word	which aim of a state; the words name enemy, state and aim (BossAims, GroundAims._told)	before=kept until that aim is made; after=another number of the state: not found
+EnemyNetId.VolleySteps	word	steps of a mage's or archer's volley, against HostSteps of the entry that follows the number of the running state (EnemyStateSync.HostsSteps)	before=found only with the state before it, so not before the copy is in that; after=the entry after another state is another entry; the count begins anew as the state does
+FanCount.Here	word	bolts of a Thunder Fan ball; the word names the caster and the cast (FanCount.Meant)	before=kept for 1 s until the ball is made (FanShots._early); after=the ball of that cast is looked for, for 4 s after its end; no other takes it
+FanLightning._next	name	which bolt of a cast of Thunder Fan is made: 0 to 7 of the first fan, 8 on of the second. It begins anew with each fan (FanCount.FirstOf); the word carries it with the caster and the cast
+FanShots.Index	word	the game's number of the ball's last bolt, goes on as bolts are made up for: see FanCount.Here	before=as FanCount.Here; after=as FanCount.Here
+FlightLog.WentBack	here	whether this copy has left the way of the host's; asked once the host's has met a wall
+GoneSweep._next	here	which list is looked through next; it says only when a destroyed thing leaves memory on this screen
+GroundAims.CaltropsOut	word	the game's number of the caltrops thrown, as Rest.Out	before=as Rest.Out; after=begins anew with each attack
+HealStoreItem.healBuyCount	word	potions bought; the host's total is taken over as it is (RunNumbersSync)	before=a total stands by itself; after=a total stands by itself, and a new run begins with the host's 0
+LashBook.Made	word	the lashes of one cast of a Shock Whip; the word about whom it met says how many the host's had made by then, and has the cast too	before=waits until that cast begins here (ArcanaMeets.FollowCast); after=not for this cast any more, and dropped after WaitSec
+Level.enemiesDefeatedCount	word	the enemy counter of the floor; the host's total is taken over as it is (RunNumbersSync)	before=a total stands by itself; after=only on a floor, with its number of enemies
+OwnTrade._number	word	the trade with the banker; the answer carries the number (BankerTrade)	before=cannot: it is an answer; after=an answer with another number is left out
+Phantom.Picks	word	which pick of a phantom; the word names caster, cast, phantom and pick	before=kept until that pick (ShotTargetWire.Due above 0); after=below 0: too old, left out
+ReboundSync.Count	word	the game's bounces of a shot; the word names the flight by its seed and the turn by its number (FlightLog)	before=kept in the book of its flight until that turn; after=a flight that is over takes no turn
+ReflectShield.availableReflectCount	word	the game's count of what a shield throws back; a guest's never runs out, and the host says that it breaks (by its owner)	before=kept for 1.5 s until the shield is there; no new one rises within that time; after=the shield is broken or over by then: nobody takes it
+Rest.Out	word	caltrops that a rogue has thrown of an attack that is over; the word names rogue, state and which one	before=kept in CaltropLanding until it is thrown; after=the rest has the number of its own state
+Ring.Next	name	which of the thirteen places of a boulder's ring; the number of its caltrop is made of it (BoulderRing). It goes up for a place left empty as well, alike on every screen
+Cast.Next	name	which place of the row of one cast; the number of the place is made of it (WallGaps). It goes up for a place left empty as well, alike on every screen
+RunRestore._floor	word	which floor the run was told for; RunStateTaken answers with that number	before=cannot: it is an answer; after=another floor: a newer one is on its way
+ShotTargetSync._next	word	missiles of a cloud, held against CloudMade and CloudOver, which name the cast that began the cloud and the last one that made it last (CloudCount); as the number of a knight or missile its name, with the cast	before=a missile more is made up for by the next word; a target is kept for its missile (_early); after=another cloud: left out (CloudCount.InOwn says null)
+ShotsOfCast._made	word	shots of the cast with this CastId, against Made of a cut, which names the cast	before=MadeBy says 0 for a cast that has not fired; after=another CastId: 0
+SteamLobby._call	word	calls to Steam; the answer belongs to the call with that number	before=cannot: it is an answer; after=an old call's answer is left out
+SurvivalRoomSync._pulls	word	pulls of a wizard into a locked room; the word has the number, the guest says which was the last it met	before=the number is that of the pull, whether it can fly here or not; after=the last number counts
+ToldBeats._beats	word	beats of a held arcana, held against the word of its player's screen; which cast: that word begins with no beat, and those beginnings are counted (ToldBeats.Count)	before=the number of beginnings is one more than at the last cast here: the word is of this one; after=the word is unchanged and no cast has begun since: it is of the last one, and the own clock goes on
+ToldBeats._due	word	beats that were due by the own clock, against the same word as ToldBeats._beats	before=as there; after=as there: begins anew with each cast
+UncastBasics._begun	word	how often a wizard's basic arcana has begun; WizardHit.Basics carries the host's with each blow	before=the input of the host's (Met) does not know that press yet: it counts; after=only the difference since the last blow counts, and a fall or a floor begins anew
+VolleyCount._cutFired	word	those of the volley that a press of this frame cut	before=not told before that press; after=counts in that frame only (_cutFrame)
+VolleyCount._fired	word	shots of a volley that runs; a cut names cast and shots (LateShots)	before=a word for a cast that is not here is kept with its CastId; after=begins anew with each volley
+ArrowCount._last	name	which arrow of an archer's state; the key has enemy, state and this
+Asked.Count	name	ReachBook: which question of a cast or thing; the answer has its seed and this number, and it begins anew after 3 s without one
+Attack.Made	name	WaveNumbers: which wave of an attack; its number is mixed from maker, attack and this
+AttackRolls._rolled	name	which roll of a cast or thing: every screen rolls the same ones in the same order from its seed
+AttackTouchSync._fan	name	which arrow of the air boss's fan. A fan takes longer to come again than a touch waits; arrows of the fan before are forgotten as one begins
+BroomSync._seed	name	dice of the next way of a broom; the word brings them along
+Cast.Asked	name	WallPlaces: which place of the cast; the word has the CastId and one bit for each place
+Cast.Struck	name	which strike of the storm: dice by seed and this number (StormOrder)
+CastCount._count	name	which cast since the press or blow; the name is made of the three (ToldHands)
+EnemyNetId.StateSeq	name	the number of an enemy's state, in every word about it
+EnemyStateSync._nextId	name	the id of an enemy, never used again in a session
+EnemyStateSync._tick	name	the number of a message of the enemy stream; an older one is left out
+FloorLootSync._lastId	name	the id of a drop, in every word about it
+GuestFloor._floor	name	which floor this is, for what a coroutine still does after it
+GuestFloor._run	name	which attempt to build the floor, for what a coroutine of the one before still does
+HunterNumbers._next	name	which bomb or dragon of the cast; begins anew with each cast, and the word has cast and number
+Outbox.Life	name	which connection of a player: what was sent to the one before does not count
+OwnBeats._beats	name	beats of the own held arcana, said with every input; the others tell the casts apart by the beginnings (ToldBeats)
+PhantomMages._index	name	which mage of the dash; the word has the cast too
+PhantomTargetSync._archers	name	which archer of the cast; the word has the cast too
+PhantomTargetSync._lancers	name	which lancer of the cast; the word has the cast too
+PhantomTargetSync._summoned	name	which summoner of the cast; its orbs are named by it, and the word has the cast too
+PictureSides._number	name	which picture of an enemy's state; the word has enemy, state and the picture's name too
+RelicStrikes._gusts	name	which gust of the relic on the host since the session began; the word brings it along
+Roll.Things	name	which thing a cast made: part of the seed that names it
+ShotPlace.Heading	name	which one of the things that one cast sets down (SetDowns): counted from 0 among those of the same wizard, press, cast and button, which are all in the word; of orbitals (OrbitalFlights) the place in the game's own list, and 8 more once they rest
+ShotPlaceSync._nextOrb	name	which orb of the ice boss's barrage. The word has no more than that: a barrage winds up for 1.5 s before its first orb goes, a word that nobody took is gone after 2 s, and an old place is replaced by the word about the orb itself
+ShotPlaceSync._nextSword	name	which spear of the throw; the word has the number of the boss's state too
+ShotPlaceSync._ofGrade	name	which of the two dragons of Dragon Grade; the word has press and cast too
+SteamTransport._nextConnId	name	the id of a connection
+StepWays._rows	name	which row of Earth Cascade; words of steps are older than 0.5 s when the next cast comes (ToldShots.Of)
+Cast.Thrown	name	which throw of the Sonic Booms; words of steps are older than 0.5 s when the next cast comes (ToldShots.Of)
+AimTrail._count	here	places in its own ring of aims, emptied as each cast begins
+StrikeSides._told	name	a side + 1 for each strike that a knight has left; the word has cast, knight and strike
+SwingCount._count	name	which swing since the press or blow; the name is made of the three (ToldSwings)
+SwordTouchSync._next	name	which sword of the cast, all made in one call; the word has the cast too
+AimsOut._state	here	the host only: a state + 1, to send few messages for one that aims in every frame
+AttackBeats._toKnow	here	the host only: shots that wait to be announced; a list says which
+AttackTouchSync._count	here	for the log
+AttackTouchSync._lost	here	for the log
+BlowsOfEach._blows	here	the host only: how many blows of a row each wizard gave; the word brings the total
+Clock.Rounds	here	rounds that a clock of a standing thing still has, as they pass while the word is on its way
+CopiedCast._castMet	here	an input number + 1, 0 is never; it is the newest that the host had met in that arcana
+CopyPath._count	here	steps kept in a ring
+Ways._count	here	places of the own wizard and the host's kept in a ring (HangWatch); each is told by its input
+StrikeHold._count	here	words of the host kept in a row; each names state and part itself
+EnemyPictures.Turned	here	for the log and scenarios
+EnemyStream._sent	here	the host only: how often an entry was sent since it changed
+Entry.Wrong	here	the host only: wrong passwords of an address
+EveryoneSummary._refits	here	frames in which the window is still fitted
+Fan.Index	here	the place in the circle for bolts that are made up for, see FanCount.Here
+FaultLog.Suppressed	here	for the log
+FlinchRow._flinches	here	flinches within 4 s; the word about the row brings its own number, and this only says whether so many can have been
+InputRelayStats._frames	here	Debug only: for the log
+InputRelayStats._sent	here	for the log
+InputRelayStats._sentWithEdges	here	Debug only: for the log
+InputStreams.Dropped	here	for the log
+InputStreams.Recovered	here	for the log
+LateStrikes.Struck	here	Debug only: strikes of each wizard, for the tests
+LeftBehind._ticks	here	ticks of the host that have arrived; an enemy is held against the tick in which it was last named
+MotionMeter.BackSteps	here	for the measurements
+MotionMeter.Restarts	here	for the measurements
+NetManager._callbacksHere	here	how deep this thread is in callbacks
+PurchaseDepth.Calls	here	how deep a purchase is in another one
+NumberRows._shown	here	numbers over one target in this frame
+PatchQueue.Frames	here	for the log
+PatchQueue.Parts	here	for the log
+PatchQueue._done	here	parts patched so far, once for each start of the game
+Pending.Repeats	here	how often a message was sent again
+PickupSyncPatch._appliedByKind	here	for the log and tests
+PickupSyncPatch._sentByKind	here	for the log and tests
+PressQueue._spacings	here	distances between inputs, kept in a ring
+EvenRun._steps	here	steps of the physics since the last picture of this screen
+Remote.Attempts	here	tries to dress a wizard as its player said; a new outfit begins anew
+RollCall._more	here	the host only: ticks in which it still speaks
+Run.Count	here	equal tiles in a row in one message
+SetDowns._piece	name	the place of a chess piece in its row of four (SetDowns), sent as ShotPlace.Heading: from 0 with each cast, and counted also where a wall takes the piece away
+SettingsMenu._firstLine	here	the first line shown of a long menu
+ShotAims._inputs	here	inputs that arrived, kept in a ring with their numbers
+ShotHolds._gaveUp	here	for the log
+ShotHolds._held	here	for the log
+ShotHolds._who	here	for the log
+Standstill.Answers	here	Debug only: answers to pings while the game stood still
+StartGeneratorSyncPatch._attempts	here	the host only: tries to build a floor
+StreamClock._heard	here	messages heard so far, for the average
+TitleScreenPatch._netIndex	here	the line of the title menu
+ToldHands._heard	here	words kept in a ring, found by their names
+ToldSwings._heard	here	words kept in a ring, found by their names
+TutorialSync.Requests	here	Debug only: the host only: a guest has asked, once or again
+UdpTransport._proofs	here	how often the host asked this guest for a proof of its address; after some it gives up
+VersusRound._score	here	the wins as the host said them, a whole row each time; a rematch empties it
+WaitedFrames._seen	here	the frames of this screen in which the end of a cast has waited for that cast
+WavePieces._inside	here	how deep a call is in another one
+Window.Shown	here	for the log
+Window.Suppressed	here	for the log
+UnthrownBalls.PutBack	here	Debug only: balls of Aqua Blitz that went back to their wizard, for steps-cut
+WizardCopies.Stopped	here	Debug only: leaps that ended because the host's wizard is held, for landing-cut
+WizardFacing.TakenBack	here	for the log and scenarios
+WizardFacing.Turned	here	for the log and scenarios
+WizardHitSync.Stuns	here	for the log and tests
+WizardHitSync._count	here	for the log
+WizardMoves._puts	here	for the recorder: steps that say nothing about even movement
+ToldAgain._round	here	the looks at all values: one that a look did not find is gone
+Value.Changes	here	how often this value has changed here: only that it did counts (ToldAgain, RelicCount.cs)
+PlainDash._begun	here	where in a ring of four the last dash is kept; the dash itself is named by its press and number
+PlainDash._heard	here	where in a ring of four the last word about a dash is kept
+GoneThings.Rounds	here	how often this screen has let go of what went with a wizard
+GoneThings._forgetNext	here	which feature lets go in this frame
+WorkShare.Steps	here	the steps of one picture
+RoomForStroke.Corrected	here	Debug only: balls of each wizard for which the host's word was another than this screen's own answer
+Spectate._taken	word	souls taken in this session, each once; FallenState carries it, and a guest keeps the one of the state it showed last	before=only the difference between two states counts; after=an overtaken state is left out (StreamOrder)
+TrapsUnderWay._levels	here	levels that this guest has loaded in this session: the host's word for who joins is about the first
+ReadAhead.Asked	here	how many things this screen has asked its own bundle for, each once for as long as the game runs; no other screen hears of it
+OneLook.Looks	here	how often one shared look through the scene was made, for the log
+OneLook._depth	here	how deep Together stands in itself; back to 0 as the last one ends, also after an error
+SceneLook._searches	here	Debug only: how often the scene was gone through, for departure (told-at-one-look)
+LateShots._withAPuff	here	Debug only: shots that went out with their puff, for steps-cut
+PictureOnce._made	here	how many of a sound or look the mod has made for a copy in place of its picture, against what that picture comes to on the same screen (PictureTwice)
+StageParts._kinds	here	kinds of things that a look at the scene met for the first time; only for the log
+NewsAfterCall._calls	here	how many calls that make enemies stand in one another, on the host; back to 0 as the last one ends, also after an error and when the last guest drops out in between
+ToldDances._owes	here	looks of this screen's ghost that a dance just begun is still to be there for; no word carries it, and every beginning sets it anew
+WaveGaps.Up	name	which piece of the wave; with the number of the wave it names the word about that piece. The game counts it up for a piece that is left out as well, alike on every screen
+CodeSearch.Looked	here	for the log and the harness of this screen only: how many of the game's methods were read or taken apart while the patches went in. Nothing is sent or matched by it
+CodeSearch.Opened	here	for the log and the harness of this screen only: how many of the game's methods were read or taken apart while the patches went in. Nothing is sent or matched by it
+CodeSearch.Unread	here	for the log and the harness of this screen only: how many of the game's methods were read or taken apart while the patches went in. Nothing is sent or matched by it
+Plugin._sinceGuest	here	pictures of the host's own screen since a guest came into the lobby; it only says when the next patches go in. Nothing is sent or matched by it

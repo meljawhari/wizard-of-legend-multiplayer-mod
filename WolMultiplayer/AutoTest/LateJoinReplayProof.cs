@@ -1,5 +1,6 @@
 #if DEBUG
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer.AutoTest
@@ -49,6 +50,7 @@ namespace WolMultiplayer.AutoTest
     //   late-slot-granted  : host registry refills slot 2
     //   biome-received     : late peer got the current biome order
     //   snapshots-seen     : Layout/Spawn/TerrainData observed inbound (bar)
+    //   floor loot         : a relic dropped while the late peer was away lies there
     //   wizards-present    : slots 0..2 live on the late peer in-game (bar)
     //   stream-consistent  : bodies sit on authoritative stream values (bar)
     //   terminal-consistency: fully-in OR cleanly-out — never Connecting-limbo
@@ -76,6 +78,8 @@ namespace WolMultiplayer.AutoTest
         private const float SurvivorSoakSec = 20f;
 
         private const int LateSlot = 2;
+        private static readonly Vector2 RelicAt = new Vector2(-17f, 1f); // in the hub's west wing, where nobody goes
+        private static readonly string RelicId = DoctorVial.staticID;
         private const int StayerSlot = 1;
 
         // Same tolerance model as the proven coop-hub proof.
@@ -240,7 +244,8 @@ namespace WolMultiplayer.AutoTest
                 var st = _bootstrap.Pump(now);
                 if (HostHubReady())
                 {
-                    _host.Pass("established", $"hub live in {Application.loadedLevelName} ({NetManager.PeerSlotCount}/{_clients} peers)");
+                    if (ScenarioGates.PollHub(_host, now, FinishRun) != Gate.Open) return;
+                    _host.Pass("established", $"hub live in {SceneManager.GetActiveScene().name} ({NetManager.PeerSlotCount}/{_clients} peers)");
                     // Host parks here: the registry moving to {_clients}-1 and
                     // back is the late arc's clock from this side.
                     Enter(Phase.LateWait, now);
@@ -249,7 +254,7 @@ namespace WolMultiplayer.AutoTest
                 if (st == F4HostBootstrapper.Status.Failed ||
                     now - _phaseStart > SetupTimeoutSec + ConnectTimeoutSec)
                 {
-                    _host.Fail("established", $"bootstrap incomplete: scene={Application.loadedLevelName} status={st}");
+                    _host.Fail("established", $"bootstrap incomplete: scene={SceneManager.GetActiveScene().name} status={st}");
                     FinishRun();
                 }
                 return;
@@ -273,12 +278,13 @@ namespace WolMultiplayer.AutoTest
             // continuously through the departure window (survivor clause).
             if (ClientOwnWizardReady())
             {
+                if (ScenarioGates.PollHub(_host, now, FinishRun) != Gate.Open) return;
                 // Labeled visual evidence for THIS instance: the final window
                 // sweep races the post-RESULT quit, and without a labeled
                 // capture the harness can only grade the run INCOMPLETE
                 // (run 2026-08-25_22-42-38) even with every check green.
                 EmitCaptureMarker("stayer-live");
-                _host.Pass("established", $"stayer wizard live in {Application.loadedLevelName} (slot {NetManager.OwnSlot})");
+                _host.Pass("established", $"stayer wizard live in {SceneManager.GetActiveScene().name} (slot {NetManager.OwnSlot})");
                 Enter(Phase.FinalSoak, now);
                 return;
             }
@@ -286,7 +292,7 @@ namespace WolMultiplayer.AutoTest
             {
                 var scripts = GameController.playerScripts;
                 _host.Fail("established",
-                    $"stayer wizard missing: scene={Application.loadedLevelName}" +
+                    $"stayer wizard missing: scene={SceneManager.GetActiveScene().name}" +
                     $", scripts={(scripts == null ? "null" : scripts.Length.ToString())}" +
                     $", slot={NetManager.OwnSlot}");
                 FinishRun();
@@ -317,6 +323,7 @@ namespace WolMultiplayer.AutoTest
                     }
                     CoverageProbe.Hit("F4.late.survivor-unaffected");
                     _host.Pass("survivor-unaffected", $"stayer holds slot {StayerSlot} through the absence window");
+                    FoundRelic.Drop(ItemSpawner.PoolType.ItemDrop, RelicAt, RelicId, flies: false);
                     Enter(Phase.LateDial, now);
                     return;
                 }
@@ -435,18 +442,19 @@ namespace WolMultiplayer.AutoTest
             bool wizardsOk = sceneOk && scripts != null && scripts.Length >= 3
                              && scripts[0] != null && scripts[1] != null && scripts[2] != null;
             bool streamOk = StreamConsistent(scripts);
+            int relics = sceneOk ? RelicsLying() : 0;
 
             if (biomeOk) CoverageProbe.Hit("F4.late.biome-received");
             if (snapshotsOk) CoverageProbe.Hit("F4.late.snapshots-seen");
             if (wizardsOk) CoverageProbe.Hit("F4.late.wizards-present");
             if (streamOk) CoverageProbe.Hit("F4.late.stream-consistent");
 
-            if (biomeOk && snapshotsOk && wizardsOk && streamOk)
+            if (biomeOk && snapshotsOk && wizardsOk && streamOk && relics == 1)
             {
                 CoverageProbe.Hit("F4.late.terminal-consistency");
                 EmitCaptureMarker("late-joined");
                 _host.Pass("late-join-replayed",
-                    $"scene={Application.loadedLevelName}, wizards[0..2] live, biome+snapshots replayed, stream consistent");
+                    $"scene={SceneManager.GetActiveScene().name}, wizards[0..2] live, biome+snapshots replayed, stream consistent, the relic lies on the floor");
                 Enter(Phase.FinalSoak, now);
                 return;
             }
@@ -459,8 +467,9 @@ namespace WolMultiplayer.AutoTest
                     "replay incomplete after " + ReplayWindowSec.ToString("F0") + "s -> "
                     + "biome=" + (biomeOk ? "ok" : "MISSING")
                     + ", snapshots=" + snapshotsDiag
-                    + ", scene=" + Application.loadedLevelName + (sceneOk ? "" : "(STILL-MENU)")
+                    + ", scene=" + SceneManager.GetActiveScene().name + (sceneOk ? "" : "(STILL-MENU)")
                     + ", wizards=" + DescribeWizards(scripts)
+                    + ", relics on the floor=" + relics + " of 1"
                     + ", stream=" + (streamOk ? "consistent" : "DIVERGED")
                     + ", notices: " + F4Notices.Describe());
                 FinishRun();
@@ -525,14 +534,8 @@ namespace WolMultiplayer.AutoTest
             _sawSceneRelay = false;
             for (int i = 0; i < PlayerStateSync.HasStreamPos.Length; i++)
                 PlayerStateSync.HasStreamPos[i] = false;
-            // D3: counters are zeroed INSIDE the Welcome handler (ordered
-            // stream => race-free); this scenario-side zeroing is belt+braces
-            // for the pre-Welcome window between StartClient and Welcome.
-            NetManager.DebugBiomeArrivals = 0;
-            NetManager.DebugLayoutArrivals = 0;
-            NetManager.DebugSpawnArrivals = 0;
-            NetManager.DebugTerrainArrivals = 0;
-            NetManager.DebugRoomTransitionArrivals = 0;
+            // The arrival counters are zeroed by the Welcome handler itself. Not here: the host's
+            // replay follows its Welcome so closely that it may already have arrived.
             Plugin.Log.LogInfo("[AUTOTEST] replay evidence re-armed: awaiting POST-rejoin wire traffic only");
         }
 
@@ -578,9 +581,17 @@ namespace WolMultiplayer.AutoTest
             return s + "]";
         }
 
+        private static int RelicsLying()
+        {
+            int count = 0;
+            foreach (var drop in SceneThings.All<ItemDrop>())
+                if (drop.itemID == RelicId && Vector2.Distance(drop.transform.position, RelicAt) < 0.5f) count++;
+            return count;
+        }
+
         private static bool InGameScene()
         {
-            string s = Application.loadedLevelName;
+            string s = SceneManager.GetActiveScene().name;
             return s != "TitleScreen" && s != "InitialLoad" && !LoadingScreen.loading;
         }
 
@@ -594,7 +605,7 @@ namespace WolMultiplayer.AutoTest
 
         private static bool HostHubReady()
         {
-            string scene = Application.loadedLevelName;
+            string scene = SceneManager.GetActiveScene().name;
             if (scene == "TitleScreen" || scene == "InitialLoad" || LoadingScreen.loading) return false;
             var scripts = GameController.playerScripts;
             return scripts != null && scripts.Length >= 2 && scripts[0] != null && scripts[1] != null;

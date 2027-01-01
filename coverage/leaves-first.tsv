@@ -1,0 +1,44 @@
+# States of enemies and helpers that can leave by themselves before they come to something that is heard or seen, as an archer with nobody left to aim at: what does a guest's copy do
+# that left too soon, if the host's had come to it? Read by tools/PatchCheck (LeavesFirst.cs), which fails for one that is not here.
+# state<TAB>kind<TAB>why
+#   made  EnemyStateSync.MakesUp or BurstsAsItEnds: the copy makes it as it goes on to the next state
+#   no    nothing is missing without it, or another word tells of it
+AirBoss/AirBossIdleState	no	a rest ends as the boss chooses his next attack, which is the host's word; the sound of his gesture is its picture's (SoundsOfThePicture)
+Archer/ArcherAttackSkillState	made	with nobody left to aim at it leaves before its bow is heard: the host says whether its bow was (EnemyStateEntry.BowHeard)
+Archer/NeutralArcherAttackState	made	with nobody left to aim at it leaves before its bow is heard: the host says whether its bow was (EnemyStateEntry.BowHeard)
+Archer/NeutralArcherDoubleState	made	with nobody left to aim at it leaves before its bow is heard: the host says whether its bow was (EnemyStateEntry.BowHeard)
+BasicMinion/FollowParentState	no	only its steps sound, by a clock of their own, and the next state in which it walks sounds the same
+ChaosMinion/ChaosMinionIdleState	no	it comes to its beams and to following on two ways, and which beams it fires is the host's word (MinionLasers)
+ChargeFamiliar/AttackState	no	the host's word of its charge comes in the same attack, and a copy that hears of it winds up at once, however far its target is (FamiliarCharge.MayCharge)
+EarthArcher/EarthArcherPoisonArrowState	made	with nobody left to aim at it leaves before its bow is heard: the host says whether its bow was (EnemyStateEntry.BowHeard)
+EarthBoss/EarthBossEarthClapState	no	it leaves only if it finds nobody as its skill begins, and a copy takes the aim that the host tells, also when nobody is left (EnemyStateSync.HostAim)
+EarthBoss/EarthBossIdleState	no	a rest ends as the boss chooses his next attack, which is the host's word; its gestures are pictures
+EarthBoss/EarthBossLeapAttackState	no	as his clap: the aim of the leap is the host's, also when nobody is left (EnemyStateSync.HostAim)
+EarthBoss/EarthBossPoisonBombState	no	as his clap: the aim of the throw is the host's, also when nobody is left (EnemyStateSync.HostAim)
+EarthLancer/EarthLancerTremorLanceState	no	the lance is asked for as the skill is let off and is there in the same Update; its own end comes by a clock that begins then
+EarthMage/EarthMageShootRockState	no	it leaves when its rock is gone; that the host's had thrown it is told with the next state (RockThrown)
+EarthMinion/EarthMinionAttackState	no	it leaves at the end of its clock, long after it has formed and landed, and its parts are counted (AttackBeats)
+EnemyTurret/TurretAttackState	no	it goes on at the last one it aimed at, whose body stays there after a death; its shots are counted
+FinalBoss/FinalBossReadyState	no	sparks around him that come again and again until he begins, and when he begins is the host's word
+FireBoss/FireBossIdleState	no	a rest ends as the boss chooses his next attack, which is the host's word; its gestures are pictures
+FlameArcher/FlameArcherFireArrowState	made	with nobody left to aim at it leaves before its bow is heard: the host says whether its bow was (EnemyStateEntry.BowHeard)
+FlameRogue/FlameRogueFlameRushState	made	it bursts in the very call in which it leaves, so a copy that is put into the next state just before that bursts first (EnemyStateSync.BurstsAsItEnds)
+FrostArcher/FrostArcherAttackState	made	with nobody left to aim at it leaves before its bow is heard: the host says whether its bow was (EnemyStateEntry.BowHeard)
+FrostKnight/FrostKnightIceBashState	no	it leaves only once its lunge is over, and what it shows comes before the lunge
+FrostLancer/FrostLancerIceBeamState	no	its own end is that of every skill, long after the beam came out in its second Update
+FrostLancer/FrostLancerIceWaveState	no	it leaves once it has landed, and what it shows comes as it jumps
+IceBoss/IceBossReadyState	no	the snowflake breaks early in a picture that is far longer, and when it is over is the host's word
+LightningBoss/LightningBossChainSpinState	no	its own end is that of every skill, after the pull; when he pulls is a clock of the attack
+LightningBoss/LightningBossReadyState	no	the end of his flair comes at a part of the same clock at whose end he leaves, and what he begins then is the host's word
+SuperArcher/SuperArcherAttackState	made	with nobody left to aim at it leaves before its bow is heard: the host says whether its bow was (EnemyStateEntry.BowHeard)
+SuperArcher/SuperArcherSpreadShotState	made	the fan sounds a quarter into its draw: the length of the host's attack says whether it had
+SuperArcher/SuperArcherStrafeState	no	its own end comes by a clock that begins as its skill is let off, and its arrows are counted
+SuperArcher/SuperArcherSummonState	no	its own end is that of every skill; the slam comes in the middle of its picture
+SuperKnight/SuperKnightAttackState	no	an ordinary swing: it leaves at the end of its picture, after the sound, and SoundOfTheSwing makes one that was cut short
+SuperKnight/SuperKnightLungeState	no	its own end is that of the lunge; the dust in its steps belongs to the way
+SuperLancer/SuperLancerAttackState	no	an ordinary swing: it leaves at the end of its picture, after the sound, and SoundOfTheSwing makes one that was cut short
+SuperRogue/SuperRogueAttackState	no	an ordinary swing: it leaves at the end of its picture, after the sound, and SoundOfTheSwing makes one that was cut short
+SuperSummoner/SuperSummonerSummonState	no	it leaves at once if it cannot call anybody, before it shows anything, and whom it calls is the host's word
+ThunderArcher/ThunderArcherShockArrowState	made	with nobody left to aim at it leaves before its bow is heard: the host says whether its bow was (EnemyStateEntry.BowHeard)
+Turret/AttackState	no	it goes on at the last one it aimed at; its shots are counted, and one that is owed is waited for
+WindArcher/WindArcherChargedArrowState	made	with nobody left to aim at it leaves before its bow is heard: the host says whether its bow was (EnemyStateEntry.BowHeard)

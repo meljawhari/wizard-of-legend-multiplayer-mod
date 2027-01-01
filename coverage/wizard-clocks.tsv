@@ -1,0 +1,26 @@
+# Clocks of a wizard that go on after its cast and are not of the one kind that relics use, each with who moves it after a long frame, or why nobody needs to. Read by tools/PatchCheck/WizardClocks.cs.
+# kind.clock<TAB>reason
+Cooldown.delayStopwatchID	LostTimeSync.Of: the pause between two charges
+Cooldown.remainingTimeStopwatchID	LostTimeSync.Of; that of a guest on the host: GiveWay
+Health.invulnerabilityStopwatchID	LostTimeSync.OfTheRest
+NegMeleeState.chargeStopwatchID	only the running cast has it: a getter tells how far it is charged
+Player.degenStopwatch	the beat in which health is lost; health is the host's
+Player.emoteStopwatch	how long a gesture is shown
+Player.odPauseStopwatch	the pause before the meter falls; the host tells of the meter all the time
+Player.regenStopwatchID	the beat in which health comes back; health is the host's
+Player.stuckInWallTimer	how often the game looks whether the wizard stands in a wall; places are the host's
+ShootGravityVortex.delayStopwatch	0.125 s in which a press does not yet set the vortex off
+SummonDecoyDash.stealthStopwatchID	LostTimeSync.Of, by RefusedCasts.HiddenClock
+SummonHomingMissilesState.durationStopwatch	the host says how many missiles there were as its cloud ends (ShotTargetSync)
+SummonHomingMissilesState.intervalStopwatch	the same
+UseAeroRing.durationStopwatch	LostTimeSync.Of, by RefusedCasts.BuffClock
+UseAquaBeam.ultStopwatch	only the running cast has it: the way of the beam asks for it
+UseBuffSkill.durationStopwatch	LostTimeSync.Of, by RefusedCasts.BuffClock
+UseBuffSkill.whileStopwatch	a beat of 0.25 s in the routine of the buff, which ends by durationStopwatch
+UseChaosStasis.stasisTimer	no code of the game creates its arcana
+UseChaosSwordStorm.audioStopwatch	0.1 s between two sounds of a storm
+UseChaosSwordStorm.randStopwatchID	the same
+UseChaosSwordStorm.waveStopwatchID	LostTimeSync.SetOnStorm, by StormPace.ClocksOf: the swords to come, and with them those that hang in the air
+UseFrostSurf.dashTimer	only the running cast has it: its own touch ends the dash
+UseSeekers.checkStopwatch	how often the arcana looks whether its seekers are gone; they go by the host's word (SeekerSync)
+UseTornadoKick.postStopwatch	only the running cast has it: its own touch begins the end of the kick

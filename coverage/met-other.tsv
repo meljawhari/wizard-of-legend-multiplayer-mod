@@ -1,0 +1,73 @@
+# The screens disagree on whom an arcana met: two enemies stand side by side, or one stands at the edge of its reach. That the host says whom its own met is not enough: what follows has to be put right too.
+# One row for each arcana that does something at a touch (touch.tsv, before its enemies) and each that ArcanaMeets follows. Read by tools/PatchCheck (MetOther.cs), which reads the game for whether it
+# keeps in mind whom it met, and the mod for the answers.
+# method<TAB>the host's met somebody else<TAB>only this screen's met anybody<TAB>why
+#   second: over:<Class.Method> = goes over to whom the host's met; nobody = the game keeps nobody in mind, whoever it was; noted = it does, and nothing goes by it; open = a known gap: the reason names its item (O...)
+#   third:  back = taken back; waits = a guest's does nothing before the host's word; owner = the touch of its player's screen counts on the host (OwnTouchWire.Counts);
+#           short = it stays so, and what stays is over in the same moment or with the dash; host = what follows is the host's anyway
+#           (such a one either has copiesWait or moves in ArcanaMeets.FillTable: a friend's copy waits, or it stops its wizard)
+Player+TeleStrikeState::OnTargetHit	nobody	back	its strikes come around the place where it met somebody, and that is the host's (ArcanaMeets.StrikeFrom). What only this screen's met: it slides on (SlidesOn)
+Player+UseBlazingBlitz::SetHitTarget	over:HeldTarget.GoOver	back	it strikes the one that it met again and again. One that is dead ends it, so that waits for the word (ArcanaMeets.WaitsAtTheDead). What only this screen's met: it slides on (ArcanaMeets.SlidesOn)
+Player+UseEarthDrill::OnTargetHit	nobody	back	it bores where it stands; ended when the host's wizard is free (ArcanaMeets.TakeBack)
+Player+UseEarthRebound::OnTargetHit	nobody	back	whoever it was, it leaps back the way it came. What only this screen's met: ArcanaMeets.StaysThere
+Player+UseExplosiveCharge::OnTargetHit	nobody	back	a bomb at each one that it met, and each is told for itself (TouchUndo.PutOut)
+Player+UseFlameWolf::OnTargetHit	nobody	short	it bursts at the end of its dash too, so only the rest of a dash lies between the two screens, and the place is the host's
+Player+UseFrostSurf::OnTargetHit	nobody	owner	whoever it was, the ride is over. It rode on for up to 1.5 s where nobody was met, so the touch of its player's screen counts (OwnTouchWire); the copies wait for the word
+Player+UseHeroicLeap::SetHitTarget	over:HeldTarget.GoOver	back	it takes the one that it met along through the air; let go if the host's met nobody (HeldTarget.LetGo)
+Player+UseMindControlCloud::OnTargetHit	noted	back	charms each one for itself, and each is told; the note is only asked whether this is the same one again
+Player+UsePiercingShock::OnTargetHit	nobody	short	one bolt more for each one that it met, and each is told; the bolts are out in the moment of the touch. A friend's copy waits for the word (copiesWait)
+Player+UseShieldCharge::OnTargetHit	nobody	short	it stops there, and bursts when the time of its dash is over, touch or not; the place is the host's
+Player+UseShockWhip::OnTargetHit	noted	back	each one that it met is told for itself and has a place in the list; TakeBack takes out whom the host's never met
+Player+UseTornadoKick::OnTargetHit	over:HeldTarget.GoOver	back	the whirl that it makes there goes over (TornadoKickBase), and is put out if the host's met nobody (TouchUndo.PutOut)
+Player+UseBlazingCombo::OnTargetHit	nobody	back	it stops there, whoever it was; its fists fly on if the host's met nobody (ArcanaMeets.TakeBack)
+Player+UseFlamePunch::OnTargetHit	nobody	short	it stops there and leaps back at once; where the leap lands is the host's (LeapPlaces)
+Player+FreezingLungeState::OnTargetHit	nobody	short	one lunge stops there, a part of a dash earlier than it would by itself; the place is the host's
+BabylonScales::OnTargetHit	nobody	back	whom it helps or slows is told for each one (ArcanaMeets.FollowScales, EndScales)
+ChaosBall::OnTargetHit	over:HeldTarget.GoOver	short	the small balls fly to whom it met, for 0.75 s at most; those that let go of a dead one home again. A friend's copy waits for the word (copiesWait)
+ChaosLunge::OnTargetEntHit	nobody	back	a mark at each one that it met, and each is told (LungeMarks.TakeBack)
+ChaosPillar::OnTargetHit	nobody	back	it burns on where it stands, whoever it was (ArcanaMeets.TakeBack gives it its old clock)
+ChaosBeam::OnTargetHit	nobody	back	as the pillar
+ChaosCircle::OnTargetHit	nobody	back	as the pillar
+CurrentBurst::OnTargetHit	over:HeldTarget.GoOver	back	it springs back and sends its lightning at whom it met: another one on one guest for half a second (playthrough-earth 2026-12-30_14-49-56, 502.9 and 612.2 s)
+EarthRebound::OnTargetHit	over:HeldTarget.GoOver	back	the rock sticks to whom it met until the wizard lands; it crumbles if the host's met nobody (TouchUndo.PutOut)
+ExplodingBoulder::OnTargetHit	nobody	back	it flies on more slowly; as fast as before if the host's met nobody (TouchUndo.GoOn)
+LightningSword::OnEntityHit	over:TouchUndo.SwordsGoFor	back	the swords that it calls circle around whom it met (TouchUndo.PutOut). A friend's copy does nothing before the word (copiesWait)
+PhantomRogue::OnTargetHit	over:HeldTarget.GoOver	short	it strikes at whom it met, twice, and is gone. A friend's copy waits for the word (copiesWait)
+PoisonBolasProjectile::OnTargetHit	over:HeldTarget.GoOver	short	it glides to the first one that it met and strikes there once; the signature's pools are taken back (TouchUndo.PutOut). A friend's copy does nothing before the word (copiesWait)
+Twister::OnTargetHit	nobody	waits	an enemy's: a guest's counts the touches of the host's
+VacuumFlame::OnTargetHit	nobody	back	it stops there and opens; it flies on if the host's met nobody (TouchUndo.GoOn)
+WaterBallProjectile::OnTargetHit	nobody	back	it flies on more slowly; as fast as before if the host's met nobody (TouchUndo.GoOn)
+WindArcherChargedArrow::OnTargetHit	nobody	back	it stops there and strikes; it flies on if the host's met nobody (TouchUndo.GoOn). A friend's copy waits for the word (copiesWait)
+WindBall::OnTargetHit	nobody	back	it stops there and blows; it flies on if the host's met nobody (TouchUndo.GoOn)
+IonSpike::OnTargetHit	noted	back	three spikes around each one that it met, and each is told; the list is only asked who had them already (TouchUndo.PutOut)
+WindFalcon::OnTargetHit	over:TouchUndo.FalconsGoFor	back	it dives at whom it met, again and again (TouchUndo.GoOn, PutOut)
+CreepingTendril::OnTargetColHit	over:TouchUndo.GrowsAgain	back	the next one grows from whom it met (ArcanaMeets.TurnNext, TouchUndo.PutOut)
+DragonStomp::OnTargetHit	nobody	back	it slows down there, whoever it was (TouchUndo.SpeedsUp)
+EarthWheel::EntityHit	nobody	back	it grinds on there, and the place is the host's; it rolls on if the host's met nobody (TouchUndo.RollsOn). A friend's copy waits for the word (copiesWait)
+BoltClaymore::OnInitialImpact	nobody	short	it goes off where it is, once, and the place is the host's. A friend's copy waits for the word (copiesWait)
+FlameTrap::OnTargetHit	nobody	waits	it goes off where it lies, at the host's word
+AirSlideTrap::Detonate	nobody	waits	it goes off where it lies, at the host's word
+SwordStorm::IncrementHitCounter	nobody	waits	it only counts its strikes; the last one is the host's to say
+VineJumpWhip::OnTargetHit	nobody	short	the wizard leaps to whom it touched last, and each touch is told; where the leap lands is the host's (LeapPlaces). A friend's copy waits for the word
+CreepingTendril::OnTargetEntHit	nobody	host	it only gives a status, and only the host's does (EnemyStatusSync)
+TornadoKickBase::OnTargetHit	over:HeldTarget.GoOver	back	the whirl goes where the one goes that it met; whom it carries along only the host moves (GrabSync)
+TornadoKick::HitEntity	noted	host	whom it carries along: only the host moves them (GrabSync)
+IceLance::GrabTargetOnContact	noted	host	whom it carries along: only the host moves them (GrabSync), and it breaks where the host says (PropSync)
+VacuumShot::GrabTargetOnContact	noted	host	whom it carries along: only the host moves them (GrabSync), and which shot holds him the host says (VacuumLanes)
+MortalCoilProjectile::OnTargetHit	noted	host	whom it carries along: only the host moves them (GrabSync)
+VoidShift::OnTargetHit	nobody	host	whom it carries along: only the host moves them (GrabSync)
+VineTrap::EntityEventHandler	noted	waits	it closes where it stands, at the host's word. Whom it holds only the host moves (GrabSync), and the status is the host's (EnemyStatusSync)
+BlazingComboProjectile::OnTargetHit	noted	host	whom it carries along: only the host moves them (GrabSync)
+Player+WaterDash::OnHitTarget	noted	host	whom it carries along: only the host moves them (GrabSync)
+AquaPrisonProjectile::OnTargetHit	over:TargetCaughtSync.Show	waits	a guest's stands at whom it touched until the word, which says whom the host's caught
+BallLightning::OnTargetHit	over:TargetCaughtSync.Show	waits	as the prison
+ChaosEraser::OnTargetHit	over:TargetCaughtSync.Show	waits	as the prison
+ChaosSwordProjectile::OnTargetHit	over:SwordTouchSync.Show	waits	it sticks to whom the host's stuck to
+EarthDrillProjectile::OnTargetHit	nobody	host	it bores on where the host's does (DrillSync)
+FlameReturner::OnTargetHit	nobody	host	it turns where the host's does (ReboundSync)
+IceBoomerang::OnTargetHit	nobody	host	it turns where the host's does (ReboundSync)
+ShockSpear::HandleEntityCollision	over:ReboundSync.Show	host	its next lightning is drawn from whom it touched last; a touch that the host's never had is taken back (ReboundSync.GoesBack)
+HomingMissile::OnTargetHit	nobody	host	it goes for whom the host's goes for (ShotTargetSync), and flies on the way the host's does (MissilesPast)
+WindShuriken::OnTargetHit	nobody	waits	it touches at the host's word (WindShurikens)
+KnockbackWall::OnImpact	nobody	waits	it breaks at the host's word (KnockWallSync)
+AquaDragon+AttackState::OnTargetHit	nobody	host	a dragon goes for whom the host's goes for (HunterSync)

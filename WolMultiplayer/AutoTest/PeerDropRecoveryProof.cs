@@ -1,5 +1,5 @@
 #if DEBUG
-using UnityEngine;
+using UnityEngine.SceneManagement;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer.AutoTest
@@ -22,6 +22,11 @@ namespace WolMultiplayer.AutoTest
     //                         watchdog 5s; LiteNetLib timeout 8s backstop)
     //   host-survived       : State==Hosting after loss — never wedged
     //   host-wizard-intact  : the world kept its body ("others play on")
+    //   host-goes-freely    : while the friend's wizard waits beside it, the host may go anywhere and has
+    //                         the camera to itself. Without the fix ("IsConnected" for "SessionActive" in
+    //                         CameraUntetherPatch and CameraFocusPatch) it is held within 25 units of it
+    //   waiting-friend-named: the name of the friend, or the arrow to it, is still drawn while nobody is
+    //                         connected. Without "Departures.AnyWaiting" in OffscreenIndicators none is
     //   drop-noticed-client : TCP only — own RST surfaces through the
     //                         production unexpected-drop path (notice + title).
     //                         Declared residue: under UDP the dropping END is
@@ -59,6 +64,10 @@ namespace WolMultiplayer.AutoTest
         private float _phaseStart;
         private float _nextRetry;
         private bool _redialResetDone;
+        private bool _lookedAtCamera;
+        private const float AloneSec = 0.5f; // the camera has moved by then, and nobody can be back so soon
+        private const float SettledSec = 0.15f; // the frame in which the line was found cut may still have drawn it
+        private int _namedBefore = -1;
         private int _clientSlotAtJoin = -1;   // client view of its first slot
         private int _hostSeenSlot = -1;       // host view of the peer's first slot
         private string _dropMechanism = "";
@@ -160,14 +169,15 @@ namespace WolMultiplayer.AutoTest
                 bool wizardLive = HostWizardAlive();
                 if (wizardLive)
                 {
+                    if (ScenarioGates.PollHub(_host, now, FinishRun) != Gate.Open) return;
                     _hostSeenSlot = FirstHeldSlot();
-                    _host.Pass("established", $"host wizard live in {Application.loadedLevelName}, peer holds slot {_hostSeenSlot}");
+                    _host.Pass("established", $"host wizard live in {SceneManager.GetActiveScene().name}, peer holds slot {_hostSeenSlot}");
                     Enter(Phase.AwaitLoss, now);
                 }
                 else if (st == F4HostBootstrapper.Status.Failed ||
                          now - _phaseStart > SetupTimeoutSec + ConnectTimeoutSec)
                 {
-                    _host.Fail("established", $"host bootstrap incomplete: scene={Application.loadedLevelName} status={st}");
+                    _host.Fail("established", $"host bootstrap incomplete: scene={SceneManager.GetActiveScene().name} status={st}");
                     FinishRun();
                 }
                 return;
@@ -179,7 +189,8 @@ namespace WolMultiplayer.AutoTest
             // link during the host's bootstrap window instead of mid-session.
             if (ClientOwnWizardReady() && now - _phaseStart >= ArmSettleSec)
             {
-                _host.Pass("established", $"own wizard live in {Application.loadedLevelName} (slot {NetManager.OwnSlot})");
+                if (ScenarioGates.PollHub(_host, now, FinishRun) != Gate.Open) return;
+                _host.Pass("established", $"own wizard live in {SceneManager.GetActiveScene().name} (slot {NetManager.OwnSlot})");
                 Enter(Phase.ClientArm, now);
                 return;
             }
@@ -187,7 +198,7 @@ namespace WolMultiplayer.AutoTest
             {
                 var scripts = GameController.playerScripts;
                 _host.Fail("established",
-                    $"client never observed a live world: scene={Application.loadedLevelName}" +
+                    $"client never observed a live world: scene={SceneManager.GetActiveScene().name}" +
                     $", scripts={(scripts == null ? "null" : scripts.Length.ToString())}" +
                     $", slot={NetManager.OwnSlot}");
                 FinishRun();
@@ -249,11 +260,11 @@ namespace WolMultiplayer.AutoTest
             // is the FULL production signature — notice AND title landing —
             // so a half-notice race cannot silently skip the clause.
             bool noticed = F4Notices.ContainsSub(ConnectionLostNeedle);
-            bool landedTitle = Application.loadedLevelName == "TitleScreen";
+            bool landedTitle = SceneManager.GetActiveScene().name == "TitleScreen";
             if (noticed && landedTitle)
             {
                 CoverageProbe.Hit("F4.drop.client-noticed");
-                _host.Pass("drop-noticed-client", $"{F4Notices.Describe()}; scene={Application.loadedLevelName}");
+                _host.Pass("drop-noticed-client", $"{F4Notices.Describe()}; scene={SceneManager.GetActiveScene().name}");
                 Enter(Phase.RejoinDial, now);
                 return;
             }
@@ -269,6 +280,12 @@ namespace WolMultiplayer.AutoTest
         {
             if (_isHost)
             {
+                if (_namedBefore < 0 && now - _phaseStart >= SettledSec) _namedBefore = Named;
+                if (!_lookedAtCamera && _namedBefore >= 0 && now - _phaseStart >= AloneSec)
+                {
+                    LookAtCamera();
+                    LookForTheName();
+                }
                 if (NetManager.IsSlotConnected(_hostSeenSlot))
                 {
                     _host.Pass("slot-recovered-host", $"slot {_hostSeenSlot} live again (freed-slot reuse)");
@@ -330,6 +347,35 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
+        private static int Named => OffscreenIndicators.DrawnTags + OffscreenIndicators.DrawnArrows;
+
+        private void LookForTheName()
+        {
+            var waiting = GameController.playerScripts[_hostSeenSlot];
+            bool alone = NetManager.PeerSlotCount == 0 && !NetManager.IsConnected && waiting != null;
+            bool covered = OffscreenIndicators.Covered(GameController.playerScripts[0]);
+            int drawn = Named - _namedBefore;
+            string seen = $"alone beside a waiting wizard: {alone}, a menu or a scene over it: {covered}; its name or arrow was drawn {drawn} times";
+            if (alone && !covered && drawn > 0) _host.Pass("waiting-friend-named", seen);
+            else _host.Fail("waiting-friend-named", alone && !covered ? seen : "nothing was tested: " + seen);
+        }
+
+        private void LookAtCamera()
+        {
+            _lookedAtCamera = true;
+            var own = GameController.playerScripts[0];
+            var waiting = GameController.playerScripts[_hostSeenSlot];
+            var camera = GameController.cameraController;
+            bool alone = NetManager.PeerSlotCount == 0 && waiting != null;
+            bool free = camera.maxHorizontalDistBetweenPlayers == float.MaxValue && camera.maxVerticalDistBetweenPlayers == float.MaxValue
+                && camera.teleportToOtherPlayerRange == float.MaxValue;
+            float off = UnityEngine.Vector2.Distance(GameController.GetPlayerPositionAverage(), own.transform.position);
+            float apart = waiting != null ? UnityEngine.Vector2.Distance(waiting.transform.position, own.transform.position) : 0f;
+            string seen = $"alone beside a waiting wizard: {alone}, {apart:F1} apart; held within {camera.maxHorizontalDistBetweenPlayers} and {camera.maxVerticalDistBetweenPlayers}; the camera is {off:F1} from the own wizard";
+            if (alone && free && off < 0.5f) _host.Pass("host-goes-freely", seen);
+            else _host.Fail("host-goes-freely", seen);
+        }
+
         private void TickSoak(float now)
         {
             bool stable = _isHost
@@ -353,15 +399,15 @@ namespace WolMultiplayer.AutoTest
         {
             var scripts = GameController.playerScripts;
             return scripts != null && scripts.Length > 0 && scripts[0] != null
-                   && Application.loadedLevelName != "TitleScreen"
-                   && Application.loadedLevelName != "InitialLoad";
+                   && SceneManager.GetActiveScene().name != "TitleScreen"
+                   && SceneManager.GetActiveScene().name != "InitialLoad";
         }
 
         // CLIENT-side liveness of the world: own puppet from the stream, in a
         // real scene, loading finished.
         private static bool ClientOwnWizardReady()
         {
-            string scene = Application.loadedLevelName;
+            string scene = SceneManager.GetActiveScene().name;
             if (scene == "TitleScreen" || scene == "InitialLoad" || LoadingScreen.loading) return false;
             var scripts = GameController.playerScripts;
             int own = NetManager.OwnSlot;

@@ -1,0 +1,59 @@
+# The methods of the game's enemies that work out by themselves which way their target lies: they read where it is and make a way of that. Each screen does it at its own moment and by
+# whom it knows there. Read by tools/PatchCheck (OwnWays.cs), which finds them and fails for one without a row. aims.tsv has every enemy that goes by where a wizard stands; this is about the way.
+# method<TAB>kind<TAB>where or why
+# kind:  told    the host tells the way, or the place that it comes from: the reason begins with the mod's patch, Class.Patch, and " at Type::Method" if it is on another method. PatchCheck looks whether it is there
+#        picked  a boss's own pick, which has the host's place
+#        body    nothing but its own body goes that way. Name whatever else flies or is thrown by it, and give that its answer
+#        look    nothing is struck by it
+# That a thing comes down where the host's does is no answer about its way: a super coffin's blocks did, and hopped on the wrong way (CoffinBlocks.cs).
+AirBoss+AirBossPressureWaveState::CreatePressureWave	picked	it begins opposite the place that the boss picks (EnemyPuppets.BossTargetPostfix); whom it hunts afterwards is in EarthWaves.cs
+AirBoss+AirBossTwisterSlideState::OnEnter	told	BossAimPlaces.BeginAsHost
+AirBoss+AirBossWindArrowBallState::ExecuteSkill	told	BossAimPlaces.Throws
+Archer+ArcherAttackSkillState::AimTowardsTarget	told	ArcherAim.TakeHostsAim at Archer+ArcherAttackSkillState::Update
+Blob+BlobAttackState::OnEnter	body	only its own body goes or looks that way, and its place is the host's (Network/EnemyStateSync.cs)
+Boss+BossSkillState::UpdateTargetVector	told	BossAimPlaces.SameWay
+Coffin+CoffinAttackState::Update	body	only its own body goes or looks that way, and its place is the host's (Network/EnemyStateSync.cs)
+EarthLancer+EarthLancerSpearSpikeState::ExitTransition	told	GroundAims.AtPlace at EarthLancer+EarthLancerSpearSpikeState::CreateSpearSpike, each spike
+EarthRogue+EarthRogueBurrowAttackState::Update	told	GroundAims.AtTarget at EarthRogue+EarthRogueBurrowAttackState::OnEnter, the target's place is the host's for the whole attack
+EarthRogue+EarthRogueEarthCaltropState::UpdateTargetVars	told	GroundAims.AtTarget, the target's place is the host's for the whole attack
+Enemy+AttackStateRotational::OnEnter	told	SlashAims.AsksHost
+Enemy+BlizzardState::OnEnter	told	GroundAims.AtTarget, the target's place is the host's for the whole attack
+Enemy+DiagonalDashState::OnEnter	body	only its own body goes or looks that way, and its place is the host's (Network/EnemyStateSync.cs)
+Enemy+FleeState::OnEnter	body	only its own body goes or looks that way, and its place is the host's (Network/EnemyStateSync.cs)
+Enemy+RepositionState::OnEnter	body	only its own body goes or looks that way, and its place is the host's (Network/EnemyStateSync.cs)
+Enemy+SkillState::UpdateTargetVector	told	OtherTargets.SameAim
+Enemy+SurroundState::Update	body	only its own body goes or looks that way, and its place is the host's (Network/EnemyStateSync.cs)
+Enemy::GetSurroundPoint	body	only its own body goes or looks that way, and its place is the host's (Network/EnemyStateSync.cs)
+EnemyTurret+TurretAttackState::Update	told	ShotPlaceSync.TurretShoots at EnemyTurret+TurretAttackState::CreateProjectile
+EnemyTurret+TurretIdleState::Update	look	only its eye turns
+FinalBoss+FinalBossChaosBeamState::ExecuteSkill	told	BossAimPlaces.AskHost
+FinalBoss+FinalBossChaosGrabState::ExecuteSkill	told	BossAimPlaces.SameWay at Boss+BossSkillState::UpdateTargetVector, and the orbs beside it by the same way
+FinalBoss+FinalBossChaosWaveState::ExecuteSkill	picked	from the place that the boss picks, which is where the host's boss picked it (EnemyPuppets.BossTargetPostfix)
+FinalBoss+FinalBossSuperClusterState::OnEnter	told	AimAhead.AskHost
+FinalBoss::GetTrackingVector	told	AimAhead.AskHost
+FireBoss+FireBossDragonLineState::OnEnter	picked	from the place that the boss picks, which is where the host's boss picked it (EnemyPuppets.BossTargetPostfix)
+FireBoss+FireBossFlareFadeState::ExecuteSkill	told	BossAimPlaces.FlaresFromHosts
+FireBoss+FireBossFlareFadeState::OnEnter	picked	from the place that the boss picks, which is where the host's boss picked it (EnemyPuppets.BossTargetPostfix)
+FlameArcher+FlameArcherThrowFlameState::OnEnter	told	GroundAims.AtTarget, the target's place is the host's for the whole attack
+FlameLancer+FlameLancerThrownFireballState::OnEnter	told	GroundAims.AtTarget, the target's place is the host's for the whole attack
+FrostLancer+FrostLancerIceLanceState::OnEnter	told	OtherTargets.SameLance at FrostLancer+FrostLancerIceLanceState::CreateIceLance
+FrostLancer+FrostLancerIceWaveState::OnEnter	told	GroundAims.AtTarget at Lancer+LancerLeapAttackState::OnEnter, the target's place is the host's for the whole attack
+IceBoss+IceBossAquaBeamState::ExecuteSkill	picked	from the place that the boss picks, which is where the host's boss picked it (EnemyPuppets.BossTargetPostfix)
+IceBoss+IceBossBlizzardState::OnEnter	picked	from the place that the boss picks, which is where the host's boss picked it (EnemyPuppets.BossTargetPostfix)
+IceBoss+IceBossIceLanceState::RetargetLances	told	BossAimPlaces.AskHost
+LightningBoss+LightningBossTeleStrikeState::GetOverShootPosition	body	where the boss himself flies to; the orbs lie by OrbPlace (Network/EnemyStateSync.cs)
+LightningBoss+LightningBossThunderDrumState::ExecuteSkill	picked	from the place that the boss picks, which is where the host's boss picked it (EnemyPuppets.BossTargetPostfix)
+LightningBoss::GetTrackingPosition	told	AimAhead.AskHost
+MimicEnemy+MimicAttackState::OnEnter	body	only its own body goes or looks that way, and its place is the host's (Network/EnemyStateSync.cs)
+OrbChargeFamiliar+OrbChargeAttackState::OnEnter	told	SlashAims.TakesHostsWay
+OrbMetalFamiliar+SpinAttackState::OnEnter	body	only its own body goes or looks that way, and its place is the host's (Network/EnemyStateSync.cs)
+OrbShootFamiliar+OrbShootAttackState::OnEnter	told	SlashAims.AsksHost
+PoisonPlant+PoisonPlantAttackState::OnEnter	told	SlashAims.AsksHost
+Rogue+RogueAttackState::OnEnter	told	SlashAims.AsksHost
+SuperArcher+SuperArcherAttackState::AimTowardsTarget	told	ArcherAim.TakeHostsAim at SuperArcher+SuperArcherAttackState::Update
+SuperArcher+SuperArcherSpreadShotState::AimTowardsTarget	told	ArcherAim.TakeHostsAim at SuperArcher+SuperArcherSpreadShotState::Update
+SuperCoffin+SuperCoffinBlockBounceState::ExecuteSkill	told	CoffinBlocks.Thrown at SuperCoffin+SuperCoffinBlockBounceState::CreateBouncingBlock, each block with the way of all its hops
+SuperCoffin+SuperCoffinJumpAttackState::ExecuteSkill	body	it jumps there itself, and its place is the host's; the ring of blocks goes by dice (CreateBlockRing)
+SuperLancer+SuperLancerHundredLanceState::OnEnter	told	SlashAims.AsksHost
+ThunderLancer+ThunderLancerThunderJavelinState::OnEnter	told	GroundAims.AtTarget at Lancer+LancerLeapAttackState::OnEnter, the target's place is the host's for the whole attack
+ThunderRogue+ThunderRogueShockBombState::ExecuteSkill	told	GroundAims.AtTarget, the target's place is the host's for the whole attack

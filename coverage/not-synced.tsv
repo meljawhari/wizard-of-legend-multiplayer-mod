@@ -1,0 +1,177 @@
+# Things of the game that are deliberately not synced between players, or that the game itself never uses. Read by tools/Catalog (coverage).
+# One per line: kind, id, reason - separated by tabs. Kind and id as in autotest-runs/catalog/catalog.tsv.
+scene	InitialLoad	the game's start-up screen, before any connection
+scene	TitleScreen	each player's own title screen
+ui-class	TitleScreen	each player's own title screen
+ui-class	OptionsMenu	each player's own settings
+ui-class	ConfigMenu	each player's own key bindings
+ui-class	ControllerLayoutUI	each player's own controller picture
+ui-class	GamepadTemplateUI	part of the controller library's demo, not a screen of the game
+ui-class	DebugMenu	the developers' menu; no code of the game opens it
+ui-class	StoreUI	part of the old shop of StoreNPC, which no code of the game creates
+ui-class	SkillStoreUI	part of the old shop of StoreNPC, which no code of the game creates
+ui-class	CurrentGoldUI	part of the old shop of StoreNPC, which no code of the game creates
+ui-class	ElementEntryUI	part of the old shop of StoreNPC, which no code of the game creates
+ui-class	ElementSelectionUI	part of the old shop of StoreNPC, which no code of the game creates
+ui-class	EquipWindowUI	part of the old shop of StoreNPC, which no code of the game creates
+ui-class	OptionsWindowUI	part of the old shop of StoreNPC, which no code of the game creates
+ui-class	SkillEntryUI	part of the old shop of StoreNPC, which no code of the game creates
+ui-class	SkillInfoWindowUI	part of the old shop of StoreNPC, which no code of the game creates
+ui-class	SkillSelectionUI	part of the old shop of StoreNPC, which no code of the game creates
+enemy	Contestant	the prefab exists, but no code, room or scene of the game creates it
+enemy	Eagle	the prefab exists, but no code, room or scene of the game creates it
+enemy	Rat	the prefab exists, but no code, room or scene of the game creates it
+enemy	Spider	the prefab exists, but no code, room or scene of the game creates it
+enemy	SpikeSpider	the prefab exists, but no code, room or scene of the game creates it
+enemy	SuperMovingStatue	the prefab exists, but no code, room or scene of the game creates it
+enemy	Boss	only the base class of other enemies; no enemy of the game has its name
+enemy	MiniBoss	only the base class of other enemies; no enemy of the game has its name
+enemy	Mage	only the base class of other enemies; no enemy of the game has its name
+enemy	OrbFamiliar	only the base class of other enemies; no enemy of the game has its name
+enemy	ZoneEnemy	only the base class of other enemies; no enemy of the game has its name
+option	fullScreen	each player's own screen or sound
+option	brightness	each player's own screen or sound
+option	bgmVolume	each player's own screen or sound
+option	sfxVolume	each player's own screen or sound
+option	cameraShakeIntensity	each player's own screen or sound
+option	miniMapSize	each player's own screen or sound
+option	vSync	each player's own screen or sound
+option	systemCursor	each player's own screen or sound
+option	numbers	whether this screen shows damage numbers
+option	gamepadType	which pictures of buttons this screen shows
+option	inputSettings	each player's own key bindings
+option	chaosLang	each player's own language
+# attack-place: only the place of the attack may differ. The same names are in the rule "atk" of tools/SyncCompare/rules.default.json.
+attack-place	UseChaosDrop	the moments at which its clones strike differ per screen
+interaction	BroomNpc	the brooms that sweep the own room; the game lets nobody talk to them
+interaction	SlotsNpc	the slot machine: the prefab exists, but no code, room or scene of the game creates it
+# scenario: in no file of scripts/suites, so nothing starts it by itself. Checked by the unit tests (SuiteTests.cs).
+scenario	chest-diag	a tool: it collects chest results for a person to read
+scenario	coop-clear-3p	experimental: clearing a whole floor through its portals is not reliable yet; playthrough does it
+scenario	moments-shorten	a tool: scripts/run-moments.ps1 starts it with a stretch that failed
+scenario	soak-coop-3p-night	8 hours, started by hand
+scenario	moments	all co-op cells in one lane, and the one to repeat single cells with; the suite moments plays the same cells as moments-1 to moments-4
+run-state	GameController::curSkipLevelLoadFrame	how far this screen's loading is
+run-state	GameController::skipLevelLoadFrames	how far this screen's loading is
+run-state	GameController::queuedLevelName	how far this screen's loading is; the scene record has the result
+run-state	GameController::prevLevelName	the scene records have it
+run-state	GameController::currentLevelName	the scene record has it
+run-state	GameController::lastTierName	only for the wizard who offers the first area, whose choice the host sends (RunChoiceSync.cs)
+run-state	GameController::inGameScene	follows from the scene
+run-state	GameController::timeSinceLastTimeSave	play time of each player's own save
+run-state	GameController::lastTotalTime	the run's time as it was when the scene changed; the record runTime has that
+run-state	GameController::levelPlat	what this player got on the floor; each has their own platinum
+run-state	GameController::totalPlat	what this player got in the run; each has their own platinum
+run-state	GameController::hideUI	the developers' menu
+run-state	GameController::pausePressed	each player's own pause button; what all agree on is PauseSyncPatch.cs
+run-state	GameController::pauseQueued	each player's own pause button; what all agree on is PauseSyncPatch.cs
+run-state	GameController::loadingPauseQueued	each player's own pause button; what all agree on is PauseSyncPatch.cs
+run-state	GameController::resetGameDataQueued	each player's own save, deleted in the options
+run-state	GameController::p1Joined	only that a wizard stands here; the wiz records have who does
+run-state	GameController::p2Joined	only that a second wizard stands here; the wiz records have who does
+run-state	GameController::coreDependenciesLoaded	how far this screen's loading is
+run-state	GameController::secondaryDependenciesLoaded	how far this screen's loading is
+run-state	GameController::effectsPoolsLoaded	how far this screen's loading is
+run-state	GameController::resetHubVars	says that the hub begins afresh; the records of what was agreed there have the result
+run-state	Level::exitFound	set together with the place on the map, which the record places has
+run-state	Level::itemStoreFound	set together with the place on the map, which the record places has
+run-state	Level::skillStoreFound	set together with the place on the map, which the record places has
+run-state	Level::miscRoomFound	set together with the place on the map, which the record places has
+run-state	Level::resetUsedRooms	only while the host builds a floor
+run-state	Level::compassTriggered	only while a relic that shows places is asked; the record places has the result
+run-state	Level::tileSetName	comes with the host's terrain (TerrainSyncPatch.cs); the til records have it
+run-state	LootManager::nonCompensatedGoldVal	only the host drops loot
+run-state	LootManager::lowesthealthPercentage	only the host drops loot
+run-state	RunData::runStarted	only whether floor times are noted; guests take over the host's (RunNumbersSync.cs)
+run-state	RunData::runCompleted	only whether floor times are noted; guests take over the host's (RunNumbersSync.cs)
+run-state	EnemyDecorator::useRandomElementalEnemies	only while the host creates enemies; theirs come with them (SpawnSyncPatch.cs, EnemyStateSync.cs)
+run-state	HubEventHandler::playCutSceneOverride	set by the museum of the tutorial, where every screen has been
+run-state	DifficultyNpc::difficultySet	the host decides (RunChoiceSync.cs); the record difficulty has the result
+run-state	ItemStoreItem::lastUsedCursedHubItemID	only while the host fills the shelves (StoreStockSyncPatch.cs)
+run-state	ItemStoreItem::audioPlayed	a sound at the own shelf
+run-state	SkillStoreItem::audioPlayed	a sound at the own shelf
+run-state	SkillStoreItem::empoweredBuyCount	the game sets it to 0 and never reads it
+run-state	SkillStoreItem::shufflerHasChaos	only while the host fills the shelves
+run-state	ExitRoomEventHandler::miniBossSelectedIndex	only while the host chooses the guardians; the esp records have them
+run-state	ExitRoomEventHandler::miniBossGroupCount	only while the host chooses the guardians; the esp records have them
+run-state	PvpController::selectedRoomName	the host sends it with the mode (PvpModePatch.cs)
+run-state	TimeScaleController::easeOut	how one slow motion ends; the slow records have when
+run-state	TimeScaleController::realTimeDelay	how long one slow motion lasts; the slow records have when it ends
+run-state	TimeScaleController::baseRealTimeDelay	how long one slow motion lasts; the slow records have when it ends
+run-state	TimeScaleController::originalTimeScale	the engine's setting at the start
+run-state	TimeScaleController::originalFixedDeltaTime	the engine's setting at the start
+run-state	TimeScaleController::timeScaleAtPause	what the own pause goes back to
+run-state	TimeScaleController::paused	each player's own pause; what all agree on is PauseSyncPatch.cs
+run-state	Minimap::minimapSizePercentage	each player's own size of the map
+run-state	GameController::totalGold	only added up; the game never shows or uses it
+run-state	SkillStoreItem::tomiSpawned	hub-places shows that Tomi appears on both screens; what they offer is the own save
+run-state	ItemStoreItem::mimiSpawned	hub-places shows that Mimi appears on both screens; what they offer is the own save
+run-state	OutfitStoreItem::wardSpawned	hub-places shows that Ward appears on both screens; what they offer is the own save
+run-state	ItemStoreItem::brdtSpawned	whether the relic of the boss rush is on a shelf already; guests get the shelves of the host (StoreStockSyncPatch.cs)
+feature	LandingLog	only in test builds (the whole file is inside #if DEBUG): it writes into the log what is solid around a wizard that slides on after a leap, and no player has it
+feature	LineHops	only in test builds (the whole file is inside #if DEBUG): it tells the recordings of a test at which hop the line was silent, and no player has it
+feature	SendAndLogTimes	only in test builds (the whole file is inside #if DEBUG): it tells the recordings of a test how long sending and the log held the game up, and no player has it
+feature	LineThreads	it only sets the priority of the network library's two threads; each game writes in its log whether it got it, and what it does shows in the silences of the line, not on a screen
+feature	FrameCauses	only in test builds (the whole file is inside #if DEBUG): it tells the recordings of a test why a frame was long, and no player has it
+scene	DevHub	the developers' hub: only its name is in the code, the scene is not among those that the game was built with
+stat	Player._fallDamage	25 from beginning to end: the game only reads it, in PlayerFallState.TakeFallDamage
+stat	FireAuraItem.dmgVarStat	the relic's own reference to its damage number; it only sets the damage of the aura's blows, which the host decides (relic.FireAuraItem)
+status	SkillLockDotEffect	only Chaos Nullifier gives it (ChaosNullifier.OnTargetHit, made by Player.UseChaosNullifier alone), and no code of the game ever creates that arcana, so no wizard can have it
+sound	MenuMove	moving in a menu; menus are each player's own
+sound	MenuError	a "no" in a menu, for the one who pressed. A shop's and a person's in the hub is heard by the others too, by distance: shop-sounds, plat-store and run-people check that
+sound	MenuBuy	a choice for the run is heard by the buyer only, the others see it and read a line; a purchase is checked by shop-sounds (gold) and plat-store (platinum)
+sound	Equip	confirming in a menu; menus are each player's own
+sound	PaperFlap	turning a page of the own spell book
+sound	CardSelect	the own spell book; the shuffler's cards use it too, and card-shuffler compares what they give
+sound	Dialog	the text of a talk, on the screen of the one who talks
+sound	CameraShutter	saving a loadout in the own menu
+sound	LostArcana	the own notice of something new
+sound	LostRelic	the own notice of something new
+sound	UnlockNotifierIntro	the notice of something unlocked in the own save
+sound	UnlockNotifierOutro	the notice of something unlocked in the own save
+sound	RelicChestOpen	the own menu of the relic chest
+sound	RelicChestOpenFull	the own menu of the relic chest
+sound	WoodPickUp	the own menu of the relic chest
+sound	HealthLow	the own health is low; the bar of another wizard says nothing
+sound	ItemActivate	an icon under the own health bar; nobody has the icons of another
+sound	ItemReady	an icon under the own health bar; nobody has the icons of another
+sound	ItemDeactivate	an icon under the own health bar; nobody has the icons of another
+sound	Banker	the voice of somebody who is talked to, on the screen of the one who talks
+sound	BossRush	the voice of somebody who is talked to, on the screen of the one who talks
+sound	Collector	the voice of somebody who is talked to, on the screen of the one who talks
+sound	Doctor	the voice of somebody who is talked to, on the screen of the one who talks
+sound	Jeweler	the voice of somebody who is talked to, on the screen of the one who talks
+sound	Looper	the voice of somebody who is talked to, on the screen of the one who talks
+sound	OldWizard	the voice of somebody who is talked to, on the screen of the one who talks
+sound	Shuffler	the voice of somebody who is talked to, on the screen of the one who talks
+sound	Tailor	the voice of somebody who is talked to, on the screen of the one who talks
+sound	CharmShort	the voice of an expression that the game itself has behind right Ctrl and a number key, seen and heard only on the screen of whoever presses it; the mod's own expressions are tested by ping-emote
+sound	MagicianDove	the game asks for it without a place (MagicianSet.SpawnEffect), and then PlayAudioWithDistance plays nothing
+sound	ChaosSword	no code of the game plays it, and no prefab or scene names it (effects of the same name exist)
+sound	WaterBlast	no code of the game plays it, and no prefab or scene names it (an arcana of the same name exists)
+sound	BounceEarth	no code of the game plays it, and no prefab or scene names it
+sound	ChaosFormFlutter	no code of the game plays it, and no prefab or scene names it
+sound	ColdWind	no code of the game plays it, and no prefab or scene names it
+sound	EnemyCastLong	no code of the game plays it, and no prefab or scene names it
+sound	IceBossLaughAlt	no code of the game plays it, and no prefab or scene names it
+sound	MediumFootstep	no code of the game plays it, and no prefab or scene names it
+sound	RockThrowShort	no code of the game plays it, and no prefab or scene names it
+sound	RoomVictory	no code of the game plays it, and no prefab or scene names it
+sound	StandardChargeup	no code of the game plays it, and no prefab or scene names it
+cue	AttackGeneric	no picture: the box with which an attack strikes
+cue	EmpoweredShot	only the look of a stronger blow. Whose shot it is, which one and what it does are compared (prj, atk, dmg)
+cue	LowHealthBars	which enemies have a bar goes by who stands near that wizard on each screen. What the bar says is compared (hp), the relic too (relic.EnemyHPBars)
+cue	HealthBar	the bar of the relic EnemyHPBars: see LowHealthBars
+cue	Fog	a decoration that drifts at random on every screen (coverage/dice.tsv)
+cue	CameraShake	for the player concerned only: each screen shakes for what happens near its own wizard
+cue	CameraHurt	for the player concerned only: the red edge says that the own wizard was hurt (OwnHud.cs)
+cue	CooldownReady	for the player concerned only: it is about the own arcana. What the others have left is compared (chg)
+cue	DecoyDash	only Player.SummonDecoyDash makes one, and no code of the game creates that arcana
+cue	Snowman	only Player.SummonSnowman makes one, and no code of the game creates that arcana
+cue	Turret	only Player.SummonTurretState makes one, and no code of the game creates that arcana (an enemy's turret is EnemyTurret)
+cue	ItemFamiliar	no code of the game uses the class or asks for its prefab
+cue	ProjectileFamiliar	no code of the game uses the class or asks for its prefab
+cue	ElementalWeaknessDotEffect	the game has no picture for it: nothing ever fills the field with its prefab. The effect itself is a status, and tested as one
+cue	OverdriveCard	no code of the game ever fills Player.overdriveCard, and no recording of a signature has one
+sound	SummonSnowman	only a Snowman plays it, and none is ever made
+sound	EarthChargeUp	only SuperMovingStatue plays it, and none is ever made

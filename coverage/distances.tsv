@@ -1,0 +1,62 @@
+# Every state of the game (but a wizard's) that asks how far something is away, or whether it has arrived at whom it runs to, and why every screen finds the same. A guest's copy
+# begins an attack up to 0.11 s after the host's and by then stands where that has gone; an own wizard is ahead of the host's. A line that is missing fails PatchCheck (Distances.cs).
+# method <TAB> kind <TAB> why
+#   told     the host's word decides, or the copy asks from where the host's stood
+#   next     it only chooses the next state, and that is always the host's
+#   length   the distance is a length, or is cut at a limit where both ways give the same: no copy does something else by it
+#   body     only where the body goes, and that is where the host's goes
+#   none     no player comes across it
+AirBoss/AirBossGaleBlastState::FixedUpdate	told	the host says where he stood as he began, and his first step is taken there (EnemyStateSync.ShowsInItsFirstStep)
+AirBoss/AirBossTwisterSlideState::OnEnter	told	BossAimPlaces.StoodAt: by where the host's stood
+AirBoss/AirBossWindArrowBallState::ExecuteSkill	length	how long the ball flies, by a twentieth of the difference; where he throws it is in BossAimPlaces.cs
+AquaDragon/IdleState::FixedUpdate	body	only how it circles its wizard; that it attacks, and whom, is in HunterSync.cs
+BasicMinion/FollowParentState::Update	body	a minion follows the host's (WizardHelpers)
+BasicMinion/MinionIdleState::Update	next	only which state comes next: a minion follows the host's (WizardHelpers)
+BasicMinion/MoveToEnemyState::Update	body	a minion follows the host's (WizardHelpers), and its attack is a state
+ChargeFamiliar/AttackState::Update	told	FamiliarCharge.cs: when it charges, and which way, is the host's word
+ChargeFamiliar/FollowState::Update	body	it only flies after its wizard; that it attacks is a state, and whom is the host's word (WizardHelpers)
+Coffin/CoffinAttackState::Update	length	a leap is cut at its reach: at the limit both ways end in the same place, and the body follows the host's. That it has landed is in AttackBeats.cs
+Contestant/ContestantChaseState::Update	none	nothing of the game creates a Contestant (not-synced.tsv)
+Contestant/ContestantGoBackState::Update	none	nothing of the game creates a Contestant (not-synced.tsv)
+Dove/DoveFlyState::Update	body	a bird in the scenery: it strikes nobody
+EarthBoss/EarthBossEarthClapState::ExecuteSkill	length	how long he dashes; the clap comes at the hands of the host's (ClapPlace.cs)
+EarthBoss/EarthBossEarthPillarState::OnEnter	length	how far the two outer rows stand apart, by a thirtieth of the difference; he stands still before
+EarthLancer/EarthLancerDrillChargeState::ExitTransition	length	its own speed, for how hard it pushes: blows are the host's
+EarthRogue/EarthRogueEarthCaltropState::UpdateTargetVars	length	how far it throws; where each comes down is the host's (CaltropLanding.cs)
+EarthSeeker/EarthSeekerIdleState::HandleMovement	told	SeekerSync.cs: where and when it goes off is the host's word; the copy may only leap a moment sooner or later, and its body goes with the host's
+Enemy/BlizzardState::OnEnter	length	the place is cut at its reach, and the wizard's place is the host's (GroundAims.AtTarget)
+Enemy/ChaseState::IsAtTarget	next	only whether it goes on running or attacks: a guest's copy changes its state with the host's
+Enemy/DashState::GetDestinationVector	told	where the dash goes comes with the state (EnemyStateSync, DashGoal)
+Enemy/DashState::OnEnter	told	it begins where the host's stood, and goes to where the host's goes (EnemyStateSync.ReckonsFromHere, Goal)
+Enemy/DiagonalDashState::OnEnter	told	it begins where the host's stood (EnemyStateSync.ReckonsFromHere)
+Enemy/RoamState::OnEnter	told	RoamWays.cs: whether it found a place to go to is the host's word, and its body goes where the host's does
+Enemy/RushState::Rushing	length	its trail ends when it is in reach or its next state begins, whichever is first: the copy's body is the host's, so it is a frame or two
+Enemy/SurroundState::Update	next	only which state comes next, and the body goes where the host's does
+FinalBoss/FinalBossDashState::get_UseDash	told	he begins where the host's stood (EnemyStateSync.ReckonsFromHere)
+FireBoss/FireBossFireComboState::FixedUpdate	told	as the air boss's Gale Blast (EnemyStateSync.ShowsInItsFirstStep)
+FireBoss/FireBossHeelDropState::StartJump	length	how far he leaps, never less than nothing; where he comes down is the host's (LeapStrike.cs)
+FrostLancer/FrostLancerIceWaveState::OnEnter	length	nearer than 2.5 units it leaps where it stands, further away to 2.5 units before the wizard: at the limit that is the same place
+IceDecoy/DeadState::OnEnter	told	IceDecoys.cs: from where it was struck is the host's word
+Mage/BaseAttackCheckState::Update	next	only which state comes next
+OrbFamiliar/OrbRoamState::FixedUpdate	body	only where it floats: its body goes where the host's does, and nothing is let off as it arrives
+Pinata/PinataIdleState::Update	next	only which state comes next: it asks how far it is from its own place
+Rogue/RogueHurtState::OnEnter	next	it hides and goes elsewhere if that skill is ready, which it never is on a guest (EnemyPuppets.SkillReadyPrefix); the host's then begins that state at once
+Seeker/SeekerIdleState::HandleMovement	body	nothing goes by whether it has arrived; the picture goes with the way it rolls (SeekerSync.cs)
+Seeker/SeekerIdleState::Update	body	it rolls where the host's does and goes off at whom that hunts (SeekerSync.cs)
+Spider/ChaseState::Update	none	nothing of the game creates a Spider (not-synced.tsv)
+SuperArcher/SuperArcherStrafeState::GetStrafeVector	told	SuperArcherStrafe.cs: which way it goes, and whether sideways, is the host's word
+SuperCoffin/SuperCoffinJumpAttackState::ExecuteSkill	length	nearer than 1.2 units it leaps where it stands, else to one unit before the wizard: 0.2 units at the limit, and the body follows the host's
+SuperKnight/SuperKnightLungeState::OnLungeComplete	next	whether it lunges again is the host's next state, there within two frames. The armor seems to break either way as a lunge ends, and it is off when the host's is (EnemyArmor.cs)
+SuperLancer/SuperLancerHundredLanceState::ExecuteSkill	length	it runs four units ahead; nothing asks whether it has arrived
+SuperLancer/SuperLancerHundredLanceState::OnEnter	length	it runs to a place reckoned from its own, which is the host's as it begins (EnemyStateSync.PrepareMove); nothing asks whether it has arrived
+SuperRogue/SuperRogueHurtState::OnEnter	next	as the rogue's: the skill is never ready on a guest
+ThunderLancer/ThunderLancerGroundShockState::CreateGroundShock	length	how far apart its strokes are, between two places that are the host's (GroundAims.cs)
+ThunderLancer/ThunderLancerPiercingShockState::FixedUpdate	length	its own speed, for how hard it pushes: blows are the host's
+ThunderLancer/ThunderLancerThunderJavelinState::OnEnter	length	nearer than 2.5 units it leaps where it stands, further away to 2.5 units before the wizard: at the limit that is the same place
+ThunderRogue/ThunderRogueTeleStrikeState::AttackTarget	told	AsksDistance.ToStab: the host says of each stab that it struck or was left out
+WhirlingAxe/AttackState::FixedUpdate	body	the end of its way back to its wizard, who stands elsewhere on another screen: it only begins to circle, and AxeStand holds that by the host's
+WhirlingAxe/IdleState::FixedUpdate	body	whether it circles its wizard yet: AxeStand holds it by the host's, and AxeSticks says when it may be thrown
+ZoneEnemy/ZoneRepositionState::FixedUpdate	next	as it has arrived it attacks, and that state is the host's
+NpcWizard/RunToTargetState::FixedUpdate	none	no code of the game ever creates such a wizard (helper-places.tsv)
+ProjectileFamiliar/AttackState::Update	none	no code of the game uses this familiar or asks for its prefab (not-synced.tsv, helper-places.tsv)
+ProjectileFamiliar/FollowState::Update	none	no code of the game uses this familiar or asks for its prefab (not-synced.tsv, helper-places.tsv)

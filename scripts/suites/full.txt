@@ -1,0 +1,43 @@
+# Full suite: everything that has to be green. Long; run it before a milestone, not on every push.
+# <scenario> [instances] [tcp] [profiles=a,b] [chaos=file] [exclusive] [timeout=seconds]
+#
+# A line that stands in two of the files runs once (run-suite.ps1). A new scenario goes into one of
+# these files, or it is never run.
+# Not here:
+#   feel.txt, scaling.txt   they measure, and every line needs the PC for itself
+#   soak.txt                half an hour a run, start it on its own
+#   moments-random.txt      the random player with fixed seeds, 5 to 8 minutes a line, start it on its own
+#   sweep.txt               every arcana and every outfit, start it on its own
+#   coop-clear-3p           experimental: clearing a whole floor through its portals is not reliable yet
+#   chest-diag, soak-coop-3p-night   tools for a person, not tests with a verdict of their own
+
+include default.txt
+include polish.txt
+include security.txt
+include faults.txt
+
+# The other player counts and variants of what default.txt runs.
+udp-validate          nocompare=too-short
+boss-sync-last1       timeout=600
+boss-sync-last2       timeout=600
+boss-sync-last3       timeout=600
+last-boss           3 timeout=900 window=21:9
+last-boss-3         3 timeout=900 window=4:3
+boss-duel             timeout=600
+boss-duel-4p        4 timeout=600
+boss-duel-leave       timeout=600
+boss-duel-leave-early timeout=600
+boss-duel-alone-3p  3 timeout=600
+pause-sync            timeout=420
+tutorial-path         profiles=fresh,fresh timeout=600
+tutorial-path-host    profiles=fresh,cleared timeout=600
+tutorial-leave        profiles=fresh,cleared timeout=600
+tutorial-behind       profiles=fresh,cleared timeout=600
+tutorial-far          profiles=fresh,cleared timeout=600
+tutorial-path-3p    3 profiles=fresh,cleared,cleared timeout=600
+mirror-probe-early-join
+coop-hub-3          3 timeout=420
+versus-2p
+versus-3p           3 timeout=420 window=4:3
+versus-duel           timeout=420
+versus-duel-3p      3 timeout=600 window=21:9

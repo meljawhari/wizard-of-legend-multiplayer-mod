@@ -1,0 +1,18 @@
+# Things that cross each other and belong to no one list: the step that has them together, or what is missing. A row stays when it is
+# tested and names its step. Relic with arcana: relic-kinds.tsv. Relics on shared things: shared.tsv. Pairs left out: left-out.tsv.
+# what<TAB>scenario/step, or a unit test (XTests.Method), or none: why it cannot differ, or open: what is missing
+the cursed relic sale on a slow line	plat-store/* (sweep.txt, latency=200)
+two at one person: doctor, banker, tailor, card shuffler	room-npcs/doctor-both, banker-both, tailor-both, shuffler-both
+two at the jeweler	run-people/gold
+two press the exit portal	both-at-once/exit-*
+the buyer falls as it pays with health while another presses	last-moments/buyer-falls-*
+two fall in one blow, both with a ring	last-moments/both-fall-with-rings
+two at one person on a slow line	none: the host settles each deal in the order of arrival and answers it, with no time limit in any of them; a slow line only brings the answer later. BankerTradeTests.TheTraderGivesBackWhatWasTooMuch
+an orb or a coin taken as its taker falls	none: only the host says who takes it, and what the guest's own wizard took too early comes back (FloorLootSync); the purse is shared and health is the host's
+the signature zone relic: two carriers, a slow line, a fall in between	none: the zone charges on the host alone, each wizard by itself; the relic's count is kept per wizard and the host's wins (SignatureBonusTests)
+a connection cut while a guest waits for the answer to a change of the run	WholeSessionTests.ACutLineSendsAGuestToTheTitleScreen
+a pickup held for a wizard that is not there within 5 s	none: a guest's own wizard is always there but while a level loads, which is not counted; only a friend's picture can be missing, whose numbers are the host's, and a purchase counts all the same. LootHoldTests.AnEventWaitsForItsWizardAndAPurchaseIsNeverLost
+relic with a status effect, one of each group (about 5 cases)	none: only the host rolls for burning, ice, poison and the rest, with the relics of its own copy of the wizard, and tells the kind and level (EnemyStatusSync, WizardHitSync); every relics-* step compares the numbers that such a relic changes
+relics that recolour the outfit, with a change of outfit and a rejoin (4 to 6 cases)	none: not the last relic wins but the one the game ranks first, by priority and then by the higher number of its colour, and no two have the same; the colour of the outfit is only the base below
+a random build (relics, outfit, hand from the seed) in moments-random and a playthrough where the bots are hurt	moments-random-fight/quiet-points
+two relics on one wizard that read each other (about 40 pairs)	none: what counts cursed relics reads only their number, and each arcana's numbers are worked out anew at every use, so the order does not matter; which relic saves from death and which is lost or picked is the host's. The one pair that did differ, a relic that replaces others, is relic-chance/guest-picks-no-relic
