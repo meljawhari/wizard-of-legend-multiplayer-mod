@@ -16,6 +16,10 @@
   <a href="CHANGELOG.md">What's new</a>
 </p>
 
+<p align="center">
+  <img src="docs/gameplay.gif" width="640" alt="Short scenes of online play: four wizards on a floor, against a boss and in versus, and a duel of two">
+</p>
+
 Wizard of Legend itself only has local co-op for two players on one screen. With this mod, each friend plays on their own
 computer, over the internet or your local network: co-op runs through the dungeon, or free-for-all versus matches.
 
