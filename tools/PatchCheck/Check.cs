@@ -124,6 +124,7 @@ namespace WolMultiplayer.PatchCheck
             faults.AddRange(Pressing.Faults(managed));
             faults.AddRange(Named.Faults(mod, managed));
             faults.AddRange(Meters.Faults(mod, managed));
+            faults.AddRange(Scenes.Faults(mod, dll, managed));
             faults.AddRange(StunStars.Faults(dll, managed));
             faults.AddRange(Setters.Faults(dll, managed));
             faults.AddRange(Touching.Faults(mod, managed));
@@ -214,6 +215,8 @@ namespace WolMultiplayer.PatchCheck
             faults.AddRange(Unheard.Faults(dll, managed));
             faults.AddRange(LeavesFirst.Faults(dll, managed));
             faults.AddRange(Leaving.Faults(mod, managed));
+            faults.AddRange(Disclosed.Faults(dll));
+            faults.AddRange(LoadsNothing.Faults(Opened.Of(dll)));
             faults.AddRange(Results.Faults(harmony.GetPatchedMethods(), mod, dll));
             faults.AddRange(Skipped.Faults(harmony.GetPatchedMethods(), dll, managed, Builds.IsForTests(mod)));
             OwnWay(mod, queue, harmony, faults);
@@ -365,6 +368,8 @@ namespace WolMultiplayer.PatchCheck
             if (Applies(() => harmony.Patch(AccessTools.Method(typeof(Sample), "Gone"), prefix: Own(nameof(Right))))) return "a method that is not there";
             if (Reassigned.Taken(typeof(Reassigned.Sample).GetMethod("Keeps", All)!, typeof(Reassigned.Sample).GetMethod("AsksBoth", All)!).Count != 2) return "an argument that the method changes";
             if (Results.Read(typeof(Results.Sample).Module.FullyQualifiedName, Results.Sample.Methods).Count != 2) return "a result that is easy to misread";
+            if (LoadsNothing.Faults(Opened.Of(typeof(Check).Module.FullyQualifiedName)).Count != 2) return "a program that loads assemblies by itself, as this one does in two ways";
+            if (Disclosed.Faults(typeof(Check).Module.FullyQualifiedName).Count() != 2) return "a DLL that does not say that it was written with AI";
             var rows = new Dictionary<string, string[]>();
             if (Relics.Compare(new[] { "A", "B" }, new[] { "B", "C" }).Count != 2) return "a new relic, and one that is gone";
             var pair = new[] { "A", "dash", "relics", "Dash", "words enough" };

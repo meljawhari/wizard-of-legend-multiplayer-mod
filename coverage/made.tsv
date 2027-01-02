@@ -64,7 +64,7 @@ MeteorPool.MakeRoom	GameObject	under	one more meteor for the pool of the game, u
 MeteorPool.Next	MeteorStrike	itself	a meteor of the pool: it puts itself away after its strike
 MeterHeal.Show	GameObject	game HealthPowerup::OnTriggerEnter2D	the heal effect of the game, made as there: under the wizard, and over by itself
 SetDownBeside.Beside	Player.SpawnAllyPortal	itself SpawnPortal	the swirl out of which a wizard comes; it closes by itself
-SignatureZone.HostSays	GameObject	game OverdriveRegenZone::OnTriggerEnter2D	the glow of the game, made as there: under the wizard, and over by itself
+SignatureZone.ManaGlow	GameObject	game OverdriveRegenZone::OnTriggerEnter2D	the glow of the game, made as there: under the wizard, and over by itself
 NpcOwnershipPatch.ApplyStoreBuy	ParticleEffect	itself	a puff of the pool: it plays once and puts itself away
 OnScreenKeyboard.Build	GameObject	screen	a part of a menu or window: built once for a title screen, shown and hidden, and gone with that scene
 PotionBack.Show	ParticleEffect	itself	a puff of the pool: it plays once and puts itself away

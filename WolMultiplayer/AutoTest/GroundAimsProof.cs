@@ -65,6 +65,8 @@ namespace WolMultiplayer.AutoTest
     //                      back at once. Without the fix (WizardHitSync.Show, without StruckAsItFell): HurtRight in that frame
     //   struck-in-its-fall  the host's wizard is struck from the left and falls; on its way down three more blows turn it up, to the left and up. It keeps the picture with which it fell
     //                      on both screens, and that never begins again. Without the fix (WizardHitSync.Show, without stunnedThere): the guest begins it three times
+    //   blow-that-was-overtaken  two blows of one frame on the host's wizard, from the left and then from above. The guest is shown the second first, as when the first copy of the other is lost.
+    //                      It never looks to the left there. Without the fix (HitNews.StillTurns: return true): it does, until CopyFacing turns it back
     //   called-in-flight   the host's wizard falls, and right after its flight back both are put over the strip of the boss room. On the guest its own wizard crosses it first, while the
     //                      copy still flies: the game calls the copy to a place that this screen picks. The flight ends right then, and must end where the host's wizard is.
     //                      Without the fix (BossRoomGathering.PutBack, without the line with _flewTo): two to five units beside it
@@ -267,6 +269,7 @@ namespace WolMultiplayer.AutoTest
             if (Versus) yield return Only(ZoneStep, ZoneAsTheHostSays);
             yield return Only(FallsStep, StruckAsItFalls);
             yield return Only(InFallStep, StruckInItsFall);
+            yield return Only(OvertakenStep, BlowThatWasOvertaken);
             yield return Only(TurnsStep, TurnsAsItStands);
             yield return Only(OwnStep, HostsOwnTurnsAtOnce);
             yield return Only(HeldStep, HeldShotsFlyOn);
@@ -312,7 +315,7 @@ namespace WolMultiplayer.AutoTest
 
         private Func<IEnumerable<string>> OtherSteps => () =>
         {
-            var both = new[] { TwoBlows, "ice-then-blow", "ice-and-blow", "ice-then-scratch", "ice-and-scratch", "ice-scratch-blow", UntilTheHosts, "ice-turns", IceStandsStep, ColdStep, FallsStep, InFallStep, TurnsStep, OwnStep, HeldStep };
+            var both = new[] { TwoBlows, "ice-then-blow", "ice-and-blow", "ice-then-scratch", "ice-and-scratch", "ice-scratch-blow", UntilTheHosts, "ice-turns", IceStandsStep, ColdStep, FallsStep, InFallStep, OvertakenStep, TurnsStep, OwnStep, HeldStep };
             return Versus ? both.Concat(new[] { ZoneStep }) : both.Concat(new[] { TurnedStep }).Concat(Aimed().Select(one => NameOfPlaces(one.Key, one.Value))).Concat(new[] { CalledStep, RushStep, LancesStep, RingStep, AgainStep, OrbStep, ArcsStep }).Concat(Walks.Select(WalkStep));
         };
 
@@ -1114,6 +1117,71 @@ namespace WolMultiplayer.AutoTest
             yield return Within(StandSec, () => IsFree(wizard));
         }
 
+        private const string OvertakenStep = "blow-that-was-overtaken", Overtaken = "overtaken";
+        private bool _keepsTwo, _watchesSides; // guest: until both blows are here; then until its stun is over
+        private string _sides = "";            // guest: where the copy looked from the second blow on
+
+        private IEnumerator BlowThatWasOvertaken()
+        {
+            var wizard = Wizard(0);
+            yield return Within(StandSec, () => IsFree(wizard) && IsFree(Wizard(Guest)));
+            Order("arm", Overtaken);
+            yield return Until("guest-keeps-blows-back", LimitSec, () => GuestSays() == Ready);
+            void Strike(Vector2 from)
+            {
+                wizard.health.invulnerable = false;
+                wizard.health.TakeDamage(new AttackInfo
+                {
+                    entity = Wizard(Guest), skillID = "GroundAimsTest", damage = 1, canHitStun = true, showDamageEffect = true, hitStunDurationModifier = LongStun,
+                    attackerPosition = (Vector2)wizard.transform.position + from
+                }, Wizard(Guest), true);
+            }
+            Strike(Vector2.left);
+            string first = wizard.facingDirection.ToString();
+            Strike(Vector2.up);
+            string here = wizard.facingDirection.ToString();
+            yield return Within(5f, () => GuestSays() != Ready && GuestSays() != "");
+            Check(OvertakenStep, first == "Left" && here == "Up" && GuestSays() == "Up",
+                $"{(first == "Left" && here == "Up" ? "" : "nothing was tested: ")}on the host it looked {first}, then {here}; on the guest, shown the second blow first, it looked {GuestSays()}");
+            yield return Within(StandSec, () => IsFree(wizard));
+        }
+
+        // Guest: every frame.
+        private void KeepTheTwo(string[] order, bool isNew)
+        {
+            if (isNew)
+            {
+                Diagnostics.SyncRecorder.StepApart("the word of the first blow comes after that of the second");
+                _sides = "";
+                _watchesSides = false;
+                _keepsTwo = true;
+                WizardHitSync.OnePerFrame = false;
+                WizardHitSync.HoldUntil = int.MaxValue;
+                Answer(order, Ready);
+            }
+            else if (_keepsTwo && WizardHitSync.KeptBack >= 2)
+            {
+                _keepsTwo = false;
+                _watchesSides = true;
+                WizardHitSync.ShowHeldNewestFirst();
+            }
+            else if (_watchesSides && !WizardHitSync.HoldsHits && _sides != "" && IsFree(Wizard(0)))
+            {
+                _watchesSides = false;
+                Answer(order, _sides);
+            }
+        }
+
+        // Behind all that the mod does in this frame.
+        private void LookAtTheSides()
+        {
+            if (!_watchesSides) return; // asked first: this runs from the first picture on, when there are no wizards yet
+            var copy = Wizard(0);
+            if (copy == null || copy.fsm == null || copy.fsm.currentStateName != "Hurt") return;
+            string side = copy.facingDirection.ToString();
+            if (!_sides.Split('+').Contains(side)) _sides += (_sides == "" ? "" : "+") + side;
+        }
+
         private const string InFallStep = "struck-in-its-fall", InFall = "in-its-fall";
         private const int BlowsInFall = 3;
         private const float BetweenBlowsSec = 0.15f; // a fall lasts 1.4 s
@@ -1843,6 +1911,16 @@ namespace WolMultiplayer.AutoTest
                 WizardHitSync.HoldUntil = 0;
                 _awaitsFall = false;
             }
+            if (_keepsTwo && order[2] != Overtaken) // the same
+            {
+                WizardHitSync.HoldUntil = 0;
+                _keepsTwo = false;
+            }
+            if (order[2] == Overtaken)
+            {
+                KeepTheTwo(order, isNew);
+                return;
+            }
             if (order[2] == Arcs)
             {
                 if (isNew && order[1] == "arm")
@@ -2041,6 +2119,7 @@ namespace WolMultiplayer.AutoTest
         private void LookAtTheBlow()
         {
             LookAtTheFall();
+            LookAtTheSides();
             KeepFlying();
             if (_stands && _wasHurt && _drawn == "" && Own != null) _drawn = Own.transform.localScale.x < 0f ? "Left" : "Right";
         }

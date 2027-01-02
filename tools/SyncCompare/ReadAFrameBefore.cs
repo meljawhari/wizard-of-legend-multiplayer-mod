@@ -11,14 +11,19 @@ namespace SyncCompare
         // Only if the press went out in the frame in which it was made, and only if the host had it as soon as the line allows: one that lay there is a fault.
         private bool ReadAFrameBefore(long press, long blow, int framesMs)
         {
-            // Written as the frame of the cast ends: the press was answered in the frame in which it came. So it is this cast's, unless the wizard did something else before it.
-            var answered = _guest.InOrder("feel").Find(r => r.T >= press && r.F[0] == "inputDelayMs");
-            if (answered == null || answered.Num(1) != 0 || _guest.InOrder("wst", _guest.Slot).Exists(r => r.T > press && r.T <= answered.T)) return false;
-            var sent = _guest.InOrder("stick", _guest.Slot).Find(r => r.T >= press && _guest.SameFrame(r.T, answered.T));
+            if ((AnsweredInItsFrame(press) ?? CutInItsFrame(press)) is not long end) return false;
+            var sent = _guest.InOrder("stick", _guest.Slot).Find(r => r.T >= press && _guest.SameFrame(r.T, end));
             if (sent == null) return false;
             long latest = sent.T + (long)(RoundTrip(press) / 2) + framesMs;
             var read = Between(_host.InOrder("stick", _guest.Slot), sent.T - framesMs, latest).FirstOrDefault(r => r.F[2] == sent.F[2]);
             return read != null && (blow <= read.T || _host.AtMostAFrame(read.T, blow));
+        }
+
+        // Written as the frame of the cast ends: the press was answered in the frame in which it came. So it is this cast's, unless the wizard did something else before it.
+        private long? AnsweredInItsFrame(long press)
+        {
+            var answered = _guest.InOrder("feel").Find(r => r.T >= press && r.F[0] == "inputDelayMs");
+            return answered == null || answered.Num(1) != 0 || _guest.InOrder("wst", _guest.Slot).Exists(r => r.T > press && r.T <= answered.T) ? null : answered.T;
         }
     }
 }

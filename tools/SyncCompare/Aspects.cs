@@ -274,11 +274,15 @@ namespace SyncCompare
                         if (h.F[field] == g.F[field] || h.F[field] == "-" || g.F[field] == "-") return;
                         double a = h.Num(field), b = g.Num(field);
                         if (a >= 0 && b >= 0 && Math.Abs(a - b) <= part * Math.Max(a, b)) return;
-                        if (By(h, name == "CrowdCheer", "LoudAsTheOwnPictureStands")) return; // EndingRoomEventHandler: by the height of each screen's own camera
+                        if (By(h, IsTheSoundOfTheOneBefore(h, g, host)) || By(h, name == "CrowdCheer", "LoudAsTheOwnPictureStands")) return; // EndingRoomEventHandler: by the height of each screen's own camera
                         Report("snd", h.T, $"sound {name} had the {what} {h.F[field]} on the host and {g.F[field]} on the guest");
                     }
                 }
         }
+
+        // As IsOfTheOneBefore of the effects: another one of the host's is nearer in time to the guest's only one, so that is its partner. A sound says too little of its place to go by that.
+        private static bool IsTheSoundOfTheOneBefore(Rec h, Rec g, List<Rec> host) =>
+            Between(host, g.T - NoOtherMs, g.T + NoOtherMs).Any(o => o != h && Math.Abs(o.T - g.T) < Math.Abs(h.T - g.T));
 
         // One effect or sound on the guest is enough for all of the host's within two seconds, so a guest that shows one five times over, or one of five, is found here.
         // What counts is a moment that a player notices: several of a name at one place within a tenth of a second are one. An enemy that is struck three

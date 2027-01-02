@@ -53,8 +53,14 @@ namespace WolMultiplayer
         {
             if (wizard == null || NetManager.IsHost) return;
             FriendSounds.Play("Powerup", wizard);
+            ManaGlow(wizard);
+        }
+
+        /// <summary>What the game shows on a wizard whose meter the zone or a mana orb fills. It ends by itself.</summary>
+        internal static GameObject ManaGlow(Player wizard)
+        {
             LoadGlow();
-            UnityEngine.Object.Instantiate(Glow(), wizard.transform.position, Quaternion.identity, wizard.transform);
+            return (GameObject)UnityEngine.Object.Instantiate((UnityEngine.Object)Glow(), wizard.transform.position, Quaternion.identity, wizard.transform);
         }
 
         private static bool HostCharges() => !NetManager.IsConnected || NetManager.IsHost;

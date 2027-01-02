@@ -37,6 +37,7 @@ namespace WolMultiplayer.Tests
                 {
                     var message = Message(Coin(), Card(),
                         new FloorDrop { Id = 1, Kind = FloorDropKind.Health }, new FloorDrop { Id = 3, Kind = FloorDropKind.Platinum },
+                        new FloorDrop { Id = 4, Kind = FloorDropKind.Mana, X = -4.5f, Y = -3.5f, RestX = -4.5f, RestY = -3.5f },
                         new FloorDrop { Id = ushort.MaxValue, Kind = FloorDropKind.Relic, Name = new string('x', FloorLootWire.MaxName) });
                     message.Reset = reset;
                     message.AlreadyLying = lying;
@@ -85,7 +86,6 @@ namespace WolMultiplayer.Tests
                 spoil(coin);
                 Refused(Message(coin), what);
             }
-            Spoilt(d => d.Kind = (FloorDropKind)2, "mana");
             Spoilt(d => d.Kind = (FloorDropKind)4, "soul");
             Spoilt(d => d.Kind = (FloorDropKind)7, "unknown kind");
             Spoilt(d => d.Kind = (FloorDropKind)0x40, "unknown flag");

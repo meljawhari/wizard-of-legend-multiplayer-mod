@@ -194,7 +194,7 @@ ItemDrop	handled	FloorLootSync.cs: who takes it the host says; what a guest's wi
 SkillDrop	handled	FloorLootSync.cs: who takes it the host says; what a guest's wizard took too early comes back
 SoulPowerup	handled	SpectatePatch.cs: the soul goes to the ghost at the host's word
 RelicWell	handled	FloorLootSync.cs: a relic lies where the host says, so it is in the well on both or on none; only the host's well gives gold, and the relic is gone at the host's word
-ManaPowerup	unused	the game never drops one
+ManaPowerup	handled	FloorLootSync.cs: the orb that lies in the own room, the hub and the tutorial goes to whom the host says
 Npc	handled	NpcOwnershipPatch.cs: who talks to whom; the prompt is for the own wizard
 BroomNpc	harmless	its touch is empty
 Candle	harmless	its touch is empty

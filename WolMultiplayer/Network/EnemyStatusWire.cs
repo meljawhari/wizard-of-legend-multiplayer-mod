@@ -27,6 +27,15 @@ namespace WolMultiplayer.Network
         /// <summary>Nothing is heard of it: on the host's screen it burnt before.</summary>
         public bool IsNoBeginning => Again || Runs;
 
+        /// <summary>The kinds that the game plays a sound for as they begin or are made longer: PatchCheck (Statuses.cs) compares them with the game's code.</summary>
+        internal static bool IsHeard(StatusKind kind) => kind == StatusKind.Burn || kind == StatusKind.Slow || kind == StatusKind.Poison || kind == StatusKind.Chaos;
+
+        /// <summary>
+        /// Whether the host heard it now. A burn and a slow are heard as they begin, poison each time it is made longer as well, and chaos only then: as it begins, its
+        /// InitDotVars runs before its Init has noted where it is, and plays nothing (rehearsal of dying-status 2027-01-02_10-49-44).
+        /// </summary>
+        internal bool SoundsNow => !Runs && (Kind == StatusKind.Poison || (Again ? Kind == StatusKind.Chaos : Kind == StatusKind.Burn || Kind == StatusKind.Slow));
+
         /// <summary>Whether the host tells of what a blow just brought. Not if something stronger of the same kind runs on: the game changes nothing then.</summary>
         internal static bool Counts(int running, int brought) => running <= brought;
 

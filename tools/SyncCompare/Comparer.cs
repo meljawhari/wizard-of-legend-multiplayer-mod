@@ -4045,7 +4045,7 @@ namespace SyncCompare
                 Report(kind, h.T, $"{what(h.T)} on the host, on the guest " + (late == null
                     ? $"not within {Words.Sec(tol)}" : $"{Words.Lag(late.T - h.T)} (limit {Words.Sec(tol)})"));
             }
-            foreach (var x in onlyGuest.Where(Judged).Where(x => kind != "prj" || !By(x, ShotOfTheTest(x, x.F[0]))))
+            foreach (var x in onlyGuest.Where(Judged).Where(x => kind != "prj" || !By(x, ShotOfTheTest(x, x.F[0])) && !By(x, ShotBehindTheLoadingScreen(x))))
                 Report(kind, x.T, $"{what(x.T)} on the guest, on the host not within {Words.Sec(tol)}");
             return pairs;
         }
@@ -4632,6 +4632,7 @@ namespace SyncCompare
             if (!onHost && By(attack, OfADrillMadeOnceMore("atk", attack))) return true;
             if (!onHost && By(attack, OwnOrbAtOneThatWasGone(attack))) return true;
             if (!onHost && By(attack, LastBlowBeforeTheDeath(attack))) return true;
+            if (!onHost && By(attack, OwnLeapIntoAStun(attack))) return true;
             if (attack.F[0].StartsWith('w') && (By(attack, Interrupted(attack, shown, other))
                 || !onHost && (By(attack, LastOfASeriesThatTheBlowMet(attack)) || By(attack, LandedBeforeTheWordOfItsFall(attack)) || attack.F[0] == "w" + _guest.Slot && By(attack, CastIntoAStun(attack.T))))) return true;
             if (onHost && attack.Kind == "atk" && By(attack, OfASwingAsItsPlayersGameStood(attack))) return true;

@@ -914,6 +914,44 @@ namespace WolMultiplayer.Tests
             Session.Clear();
         }
 
+        // Every version in coverage/released-wire.tsv, as a guest here and as a host. One with this protocol is refused by its version, all others by the number.
+        // 1.1.0 (protocol 7) neither reads nor says a version: its guest and ours read that the versions differ.
+        [Test]
+        private static void EveryReleasedVersionAndThisOneRefuseEachOther()
+        {
+            string? root = SuiteTests.Root();
+            if (root == null) { T.Skip("needs the repository"); return; }
+            var released = System.IO.File.ReadAllLines(System.IO.Path.Combine(root, "coverage/released-wire.tsv")).Where(l => l.Length > 0 && l[0] != '#')
+                .Select(l => l.Split('\t')).Select(r => (Version: r[0], Protocol: ushort.Parse(r[1]))).ToList();
+            T.Check(released.Any(r => r.Version == "1.9.2" && r.Protocol == 9), "1.9.2 with protocol 9 is among them");
+            foreach (var (version, protocol) in released)
+            {
+                byte reason = protocol == Handshake.Protocol ? Handshake.RejectOtherMod : Handshake.RejectVersion;
+                Session.Clear();
+                int port = Session.Host();
+                using (var guest = Peer.Dialing(port))
+                {
+                    guest.Send(MsgType.Hello, new HelloMsg { ModVersion = version, SessionToken = 71 }.Serialize(protocol));
+                    Session.Until(() => guest.Count(MsgType.Reject) + guest.Count(MsgType.Welcome) == 1, "the answer to a guest with " + version);
+                    T.Equal(0, guest.Count(MsgType.Welcome), "let in with " + version);
+                    if (protocol >= 8) T.Equal($"The host has 9.9.9, you have {version}. Everybody needs the same version.", Handshake.RefusalText(guest[MsgType.Reject], false, version), "what a guest with " + version + " reads");
+                    T.Equal(reason, guest[MsgType.Reject][0], "the reason for " + version);
+                }
+                Session.Clear();
+                using (var host = Peer.Hosting(out port))
+                {
+                    NetManager.StartClient(JoinTarget.Direct("127.0.0.1", port));
+                    Session.Until(() => host.Count(MsgType.Hello) == 1, "the request to join " + version);
+                    ushort asks = HelloMsg.ReadProtocol(host[MsgType.Hello]);
+                    T.Equal(Handshake.Protocol, asks, "the protocol that a host with " + version + " looks at first");
+                    host.Send(MsgType.Reject, protocol >= 8 ? Handshake.VersionRefusal(reason, version) : new[] { reason });
+                    Session.Until(() => NetManager.State == ConnectionState.Idle, "the end at " + version);
+                    T.Equal((protocol >= 8 ? $"The host has {version}, you have 9.9.9." : "Could not join: mod version mismatch.") + " Everybody needs the same version.", LobbyScreen.Message, "what a guest of today reads at a host with " + version);
+                }
+            }
+            Session.Clear();
+        }
+
         // The other way round: a host with 1.9.0, which has protocol 8.
         [Test]
         private static void AGuestReadsTheVersionOfAHostWithAnOlderProtocol()

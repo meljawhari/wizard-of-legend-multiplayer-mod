@@ -263,7 +263,7 @@ namespace WolMultiplayer.Tests
         private static readonly Dictionary<string, string> Allowed = new Dictionary<string, string>
         {
             ["Diagnostics/PatchMarks.cs"] = "as the test ends", ["Diagnostics/SyncRecorder.cs"] = "on the threads of WrittenBehind and BackgroundSave",
-            ["ConnectionHud.cs"] = "four small pictures, once", ["Plugin.cs"] = "as the game starts", ["SaveCopy.cs"] = "as the game starts",
+            ["ConnectionHud.cs"] = "four small pictures, once", ["SaveCopy.cs"] = "as the game starts",
             ["AutoTest/CastAfterStunProof.cs"] = "the game stands still there on purpose", ["AutoTest/LobbyProof.cs"] = "the game stands still there on purpose",
             ["AutoTest/CatalogDump.cs"] = "no play", ["AutoTest/ChestProof.cs"] = "deletes as the test begins", ["AutoTest/JoinStateProof.cs"] = "deletes as the test begins",
             ["AutoTest/StoreStockProof.cs"] = "deletes as the test begins", ["AutoTest/GuardsProof.cs"] = "reads a recording of its own once",

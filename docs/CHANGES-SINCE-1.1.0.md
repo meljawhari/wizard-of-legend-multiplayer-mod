@@ -5,7 +5,7 @@
 This page compares today's mod with [the original 1.1.0](https://github.com/SlightlyEpic/wizard-of-legend-multiplayer-mod) by SlightlyEpic. That version
 brought online play for up to four players, and this one is built on it. For the changes of each version, see the [changelog](../CHANGELOG.md).
 
-*Brought up to date on 2 January 2027, after version 1.9.2.*
+*Brought up to date on 2 January 2027, after version 1.9.3.*
 
 ## What is new, in ten lines
 
@@ -58,7 +58,7 @@ We found **489 faults** that 1.1.0 has. **477 are repaired** and 12 are left on 
 - Some of these faults are the original game's own, and only show more often online.
 - The sentences say how it was in 1.1.0. Times in them come from our own test versions that still had the fault. "Guest" is a player who joined, "host" the one who hosts.
 
-**Not counted as improvements:** 2,731 more faults came in during our own work and were found there; 2,711 of them are repaired. For another 211 we could not tell whether 1.1.0 has them,
+**Not counted as improvements:** 2,743 more faults came in during our own work and were found there; 2,723 of them are repaired. For another 211 we could not tell whether 1.1.0 has them,
 and 144 belong to neither version: faults of the original game or of our tests, and things that had never been measured or tested.
 
 ### Controls and your own wizard (24)

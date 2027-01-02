@@ -30,6 +30,7 @@ namespace WolMultiplayer
     // The body of a dead enemy that glides to where the host's lies pushes no wizard at all, from its first step on: the host's was past
     // them or never came there. A lancer that died in its leap took the guest's own wizard along for three units, five times
     // of five (leap-strike 2026-12-27_21-55-51): in the leap it is not solid, but a death ends the leap's state and makes it so again.
+    // So does a living one that a blow or ice stopped in a leap or a dash, until it is where the host's was stopped (EnemyStateSync.BehindItsBlow).
     [ModFeature]
     internal static class BodyOverlaps
     {
@@ -215,7 +216,7 @@ namespace WolMultiplayer
             Count++;
 #endif
             ThrottledLog.Info("body-overlap", $"[Overlap] Wizard {wizard.playerID} and {puppet.Entity.GetType().Name} {puppet.Id} "
-                + $"{(puppet.Glides ? "that died" : IsLed(wizard) ? "stand in each other's way" : "are in the same place")}, at {(Vector2)wizard.transform.position}: they pass");
+                + $"{(puppet.Glides ? puppet.HostDead ? "that died" : "that was stopped" : IsLed(wizard) ? "stand in each other's way" : "are in the same place")}, at {(Vector2)wizard.transform.position}: they pass");
         }
 
         /// <summary>The body of an enemy is so near one of these two places of the own wizard that it can have held or pushed it there.</summary>

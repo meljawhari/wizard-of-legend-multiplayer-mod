@@ -1,5 +1,6 @@
 #if DEBUG
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;
@@ -18,7 +19,8 @@ namespace WolMultiplayer.AutoTest
     //                                lead to the room there: a newcomer finds the places in the order of their kinds, and the room is the last kind.
     //                                Later slot 2 is dead when the guest walks in: it stays where it fell, and the others go
     //   the pinata                   hit by a guest without the token it falls over, gets up unhurt and says something, and
-    //                                nobody is held. With the token it bursts at the first blow, and the token is gone
+    //                                nobody is held. Without EnemyScaling.AfterGettingUp it stands there hurt with three or four wizards, whose enemies have more health
+    //                                than the game gives them. With the token it bursts at the first blow, and the token is gone
     //   the debt                     of the loan relic: coins that the host picks up pay it off, and what is left over goes into the
     //                                purse, by the same amounts on every screen
     //   the last boss's hall         five arcana for sale, the same on every screen. A guest buys one and the host another.
@@ -37,6 +39,12 @@ namespace WolMultiplayer.AutoTest
         private static readonly int[] Coins = { 0, 40, 50 }, PurseThen = { Gold, Gold, Gold + 30 }, DebtThen = { 60, 20, 0 };
         private const float ShownSec = 2f, SeenSec = 0.5f; // each amount stays longer than the news of it takes
         private const string LastBossName = "FinalBoss"; // without him beaten nobody starts the run over
+        // The one step that can be played alone: it needs only a floor with the pinata.
+        private const string GetsUp = "pinata-taunts";
+        private static readonly string[] Alone = { "join", "start", "first-floor", "pinata-token", "pinata-room", "pinata-no-token", GetsUp, "leave" };
+        public override Func<IEnumerable<string>> StepNames => () => new[] { GetsUp };
+        public override string WhyNotOften => "its steps follow each other on the floors of one run";
+
         private const string CursedToken = "TokenCursed", PinataToken = "TokenPinata";
 
         private static readonly System.Reflection.FieldInfo LoanAmount = AccessTools.Field(typeof(BankLoan), "loanAmount");
@@ -69,7 +77,7 @@ namespace WolMultiplayer.AutoTest
                 new Step("pinata-token", 20f, now => Token(CursedToken, PinataToken, now)),
                 new Step("pinata-room", 200f, now => FloorWith(ThePinata() != null, now) && SameFloor("", now)),
                 new Step("pinata-no-token", 20f, now => Token(PinataToken, "", now)),
-                new Step("pinata-taunts", 40f, Taunts, needed: false),
+                new Step(GetsUp, 40f, Taunts, needed: false),
                 new Step("pinata-token-again", 20f, now => Token("", PinataToken, now)),
                 new Step("pinata-bursts", 40f, Bursts, needed: false),
                 new Step("debt", 40f, PayDebt, needed: false),
@@ -79,6 +87,8 @@ namespace WolMultiplayer.AutoTest
                 new Step("start-over", 90f, StartOver, needed: false),
                 new Step("leave", 25f, Leave),
             };
+            // On every screen alike, as they go through the steps together.
+            if (Test.OnlySome && Test.StepsAreThere(StepNames()) && Test.Wants(GetsUp)) Steps = Steps.Where(step => Alone.Contains(step.Name)).ToArray();
         }
 
         protected override bool MayBeOffline => base.MayBeOffline || StepName == "drop-and-return";

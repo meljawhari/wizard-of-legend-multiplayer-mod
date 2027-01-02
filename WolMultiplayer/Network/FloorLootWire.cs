@@ -4,9 +4,9 @@ using System.Text;
 
 namespace WolMultiplayer.Network
 {
-    // The game's ItemSpawner.PoolType values. ManaPowerup (2) is never dropped; souls (4) are part of
-    // FallenState.
-    internal enum FloorDropKind : byte { Gold = 0, Health = 1, Skill = 3, Relic = 5, Platinum = 6 }
+    // The game's ItemSpawner.PoolType values. Souls (4) are part of FallenState. Mana: no code of the game drops
+    // one, but the own room, the hub and the tutorial each have a place that lays one (ItemRespawner).
+    internal enum FloorDropKind : byte { Gold = 0, Health = 1, Mana = 2, Skill = 3, Relic = 5, Platinum = 6 }
 
     internal sealed class FloorDrop
     {
@@ -170,7 +170,7 @@ namespace WolMultiplayer.Network
         internal static bool IsNamed(FloorDropKind kind) => kind == FloorDropKind.Skill || kind == FloorDropKind.Relic;
 
         private static bool IsKnown(FloorDropKind kind) =>
-            kind == FloorDropKind.Gold || kind == FloorDropKind.Health || kind == FloorDropKind.Platinum || IsNamed(kind);
+            kind == FloorDropKind.Gold || kind == FloorDropKind.Health || kind == FloorDropKind.Mana || kind == FloorDropKind.Platinum || IsNamed(kind);
 
         private static string ReadName(BinaryReader r)
         {

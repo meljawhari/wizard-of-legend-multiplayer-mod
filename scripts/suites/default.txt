@@ -267,15 +267,18 @@ attack-meets-4        timeout=900
 leap-strike           timeout=900
 dead-bodies           timeout=420
 dead-bodies-versus    timeout=300
+dying-status          timeout=300
+dying-status-versus   timeout=300
 moved-aside           timeout=420
 moved-aside-versus    timeout=420
+mana-orb              timeout=420
 contact-traps         timeout=420
 contact-traps-versus  timeout=420
 trap-rounds           timeout=300
 smooth                timeout=600
 smooth-versus         timeout=420
-ground-aims           timeout=810
-ground-aims-versus    timeout=810
+ground-aims           timeout=870
+ground-aims-versus    timeout=870
 coffin-blocks         timeout=420 nocompare=something-in-the-way-on-one-screen-only
 enemy-gone            timeout=420 nocompare=an-enemy-is-lost-on-purpose
 knight-ice            timeout=300

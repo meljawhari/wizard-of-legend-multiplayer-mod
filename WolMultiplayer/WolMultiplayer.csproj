@@ -10,9 +10,16 @@
     <AssemblyName>WolMultiplayer</AssemblyName>
     <RootNamespace>WolMultiplayer</RootNamespace>
     <Nullable>enable</Nullable>
-    <Version>1.9.2</Version>
+    <Version>1.9.3</Version>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
+
+  <!-- Thunderstore asks that a mod written with AI says so here and in the package's README (thunderstore/README.md). .NET 3.5 has no such attribute:
+       AssemblyMetadataAttribute.cs is our own. PatchCheck (Disclosed.cs) and make-release.ps1 look for both in the DLL. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="AI_Assisted_Creation" Value="Most of this assembly was written with generative AI (Claude Code), directed by meljawhari." />
+    <AssemblyMetadata Include="AI_Model_Vendor" Value="Claude Code" />
+  </ItemGroup>
 
   <!-- Where the game is installed. Defaults to the standard Steam location per OS. -->
   <PropertyGroup>

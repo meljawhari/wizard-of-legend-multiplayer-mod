@@ -17,6 +17,17 @@ namespace WolMultiplayer
         {
             h.Patch(AccessTools.Method(typeof(Enemy), "ApplyGlobalStats"),
                 postfix: new HarmonyMethod(typeof(EnemyScaling), nameof(AfterGlobalStats)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Pinata), "Reset"),
+                postfix: new HarmonyMethod(typeof(EnemyScaling), nameof(AfterGettingUp)));
+        }
+
+        // The game gives a pinata that gets up again the health that it began with, as a number of its own, and not its maximum: with more health than the game's
+        // it stood there hurt (375 of 438, floor-places 2027-01-02_10-33-34). The only enemy for which the game keeps such a number, beside the practice dummies, which get no factor.
+        private static void AfterGettingUp(Pinata __instance)
+        {
+            if (NetManager.IsConnected && !NetManager.IsHost) return; // its health comes with every message
+            var health = __instance.health.healthStat;
+            if (health.modifiers.Any(mod => mod.ID == ModId)) health.CurrentValue = health.ModifiedValue;
         }
 
         /// <summary>Host: guests cannot know the health of this new enemy. It has it now, and not only as it starts; that changes nothing then, as each mod is there once.</summary>

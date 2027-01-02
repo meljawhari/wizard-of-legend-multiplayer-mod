@@ -33,7 +33,10 @@ namespace WolMultiplayer.AutoTest
             _firstTarget = 0;
             _notes.Clear();
             _onTheWay.Clear();
-            _throws = how == Thrown;
+            _throws = how == Thrown || how == JustHit;
+            _asItIsHit = how == JustHit;
+            _isHit = false;
+            _putAsHit = 0;
             _cuts = how == CutRun;
             KnightRuns.Fled.Clear();
             _targetStoodAt = 0f;
@@ -235,6 +238,14 @@ namespace WolMultiplayer.AutoTest
         private static float _targetStoodAt;
         private static Dictionary<Rigidbody2D, RigidbodyConstraints2D>? _heldForThrow; // co-op, host: the enemy would walk to the caster meanwhile
         private static readonly HashSet<int> _inReach = new HashSet<int>();
+        // -- knights-hit: the same, but the guest's stand in reach in the first step after the blow, before their target has moved at all. An enemy on a guest's screen is not told of the push: versus only.
+        private static bool _asItIsHit, _isHit;
+        private static int _putAsHit;
+
+        private static void TargetIsHit(Entity __instance, bool __result)
+        {
+            if (__result && _asItIsHit && !NetManager.IsHost && __instance is Player && ReferenceEquals(__instance, ArchersAim())) _isHit = true;
+        }
 
         private static void ComesAsItFlies(PhantomKnight knight, Entity target)
         {
@@ -246,11 +257,12 @@ namespace WolMultiplayer.AutoTest
                 _targetStood = its;
                 _targetStoodAt = Time.time;
             }
-            bool flies = Vector2.Distance(its, _targetStood) >= Flown;
+            bool flies = _asItIsHit ? _isHit : Vector2.Distance(its, _targetStood) >= Flown;
             if (flies) _inReach.Add(number);
             // One that sets out later goes its own way.
             if (flies && !_waitsOutside.Remove(number)) return;
             if (!flies) _waitsOutside.Add(number);
+            else if (_asItIsHit) _putAsHit++;
             Diagnostics.SyncRecorder.StepApart("the phantom knight is in reach as its target is thrown away");
             // Straight beside, above or below it: near a diagonal a knight waits for the host's side anyway, and so did the arena's without the repair (2026-12-31, 18:27).
             Vector2 straight = Mathf.Abs(_throwWay.x) > Mathf.Abs(_throwWay.y) ? new Vector2(Mathf.Sign(_throwWay.x), 0f) : new Vector2(0f, Mathf.Sign(_throwWay.y));

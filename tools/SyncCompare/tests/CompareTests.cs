@@ -3891,6 +3891,55 @@ namespace SyncCompare.Tests
             }
         }
 
+        // relics-duel-3 2027-01-02_10-58-21, 26.7 s: two wizards dashed at each other. The guest's dash began a frame of 74 ms, and the word of the host's blow was there before that frame, and with
+        // it the input, had left. So the wizard was struck in the frame of its own dash, and no row says how late the press was answered here. The times are those of the recording.
+        [Test]
+        private static void OwnDashWhoseInputLeftAfterTheBlowMayBeRefused()
+        {
+            // the blow on the host, its input there and that input's number (the guest's is 958), the blow on the guest, the frame of the dash, the host's answer and how long it took, what
+            // stopped both, how long the wizard had been free
+            foreach (var (what, slot, blow, read, number, here, frame, answer, took, stop, free, clean) in new[]
+            {
+                ("as it was", "1", 69, 79, "958", 68, 74, 104, 91, "Hurt", 395, true),
+                ("a parry", "1", 69, 79, "958", 68, 74, 104, 91, "PlayerParry", 395, true),
+                ("a pit", "1", 69, 79, "958", 68, 74, 104, 91, "Fall", 395, true),
+                ("the host never had it", "1", 69, 0, "958", 68, 74, 104, 91, "Hurt", 395, false),
+                ("another input", "1", 69, 79, "959", 68, 74, 104, 91, "Hurt", 395, false),
+                ("the host let it lie", "1", 69, 130, "958", 68, 74, 104, 91, "Hurt", 395, false),
+                ("the host had it long before the blow", "1", 69, 20, "958", 68, 74, 104, 91, "Hurt", 395, false),
+                ("no blow on the host", "1", 0, 79, "958", 68, 74, 104, 91, "Hurt", 395, false),
+                ("the guest's frame was none", "1", 69, 79, "958", 68, 9, 104, 91, "Hurt", 395, false),
+                ("the long frame began after the dash", "1", 69, 79, "958", 68, 66, 104, 91, "Hurt", 395, false),
+                ("pressed in an earlier frame", "1", 69, 79, "958", 68, 74, 104, 130, "Hurt", 395, false),
+                ("nobody knows when it was pressed", "1", 69, 79, "958", 68, 74, 0, 0, "Hurt", 395, false),
+                ("it had only just got free", "1", 69, 79, "958", 68, 74, 104, 91, "Hurt", 10, false),
+                ("a friend's wizard", "0", 69, 79, "958", 68, 74, 104, 91, "Hurt", 395, false),
+            })
+            {
+                var s = new Session { TripMs = 13 };
+                long t = Find(s.Host, "wst", slot, 50, "Idle").T + 400;
+                Ev Row(long at, string kind, string key, params string[] f) => new Ev { T = at, Kind = kind, Key = key, F = f };
+                Find(s.Guest, "wst", slot, 50, "Idle").T = t - free;
+                s.Guest.Add(Row(t, "wst", slot, "Dash", "Dash"));
+                s.Guest.Add(Row(t + here, "wst", slot, stop, "-"));
+                s.Guest.Add(Row(t + here, "stick", slot, "1.00", "0.00", "958"));
+                // the frame after it, which tells of it once the game has done its part
+                s.Guest.Add(Row(t + 74, "hit", "w0", "16", "0", "w1"));
+                s.Guest.Add(Row(t + 76, "snd", "68", "ImpactAir", "-0.27", "-0.65", "1", "0", "0", "-1.00", "0.91"));
+                s.Guest.RemoveAll(r => r.Kind == "feel" && r.F[0] == "frameMs" && Math.Abs(r.T - t) < 1000); // it ran at 120
+                s.Guest.RemoveAll(r => r.Kind == "ene" && r.T > t && r.T < t + 78); // nothing is written in the middle of a frame that stands
+                foreach (int at in new[] { -180, -73, 112, 219 }) s.Guest.Add(Row(t + at, "feel", "-", "frameMs", "8.60"));
+                s.Guest.Add(Row(t + 78, "feel", "-", frame > 50 ? "hitchMs" : "frameMs", frame + ".00"));
+                if (answer > 0) s.Guest.Add(Row(t + answer, "feel", "-", "hostDelayMs", took + ".00"));
+                if (read > 0) s.Host.Add(Row(t + read, "stick", slot, "1.00", "0.00", number));
+                if (blow > 0) s.Host.Add(Row(t + blow, "wst", slot, stop, "-"));
+                s.Host.ByTime();
+                s.Guest.ByTime();
+                var found = Compare(s).Mismatches.FirstOrDefault(m => m.Kind == "wst" && m.Text.Contains("Dash"));
+                T.Check((found == null) == clean, $"{what}: clean should be {clean} {found?.Text}");
+            }
+        }
+
         // relics-duel-1 2026-12-28_14-49-41, 123.6 s: the press reached the host while its game stood in a frame of 61 ms, and the blow was decided in the
         // frame that ended it. The burst of the guest's dash is out by then.
         [Test]

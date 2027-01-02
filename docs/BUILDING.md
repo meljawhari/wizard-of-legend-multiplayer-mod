@@ -255,10 +255,10 @@ The mod's own options in a lane (name, rejoin time and so on) go back to their d
 `.\scripts\run-autotest.ps1 -Scenario arcana-meets-1 -Cells "guest-misses-ChaosBeam-*,host-misses-ChaosBeam-*"`. Two minutes instead of ten. `-Times 5` plays each chosen step five times in that run, so that chance shows: a step that passes four of five is not repaired. The host's log ends with one line a step
 (`[AUTOTEST-STEP] late-FlameMage passed 4 of 5`), also in `steps.txt` of the run folder. The screens are compared as always.
 In a suite line it is `cells=late-FlameMage+rush-IceBoss times=5` (`steps=` is the same word; `+` or a comma between the names). No suite in `scripts/suites/` has such a line, a unit test sees to it: it would never count for its test.
-- Can: `moments*` with cells, `arcana-meets-*`, `attack-meets-*`, `waves-meet`, `shots-meet`, `caught`, `rebound-*`, `helpers-*`, `boss-stars`, `boss-entrance`, `last-shots-*`, `relic-kinds-*`, `ground-aims`, `steps-cut*`, `stood-clocks`, `landing-cut`, `cut-place`, `ward-blows`, `coffin-blocks`,
-  `crossing`, `step-ways`, `wall-places`, `throws-land`, `stopped-ball`, `knight-ice`, `whirl-behind`, `evade-dice`, `boomerang-home`, `shots-apart`, `crate-shot`, `fresh-drill`, `no-aim`, `own-kicks`, `swap-press*` (`swapped-`, `late-`, `struck-` and `held-`), `dead-bodies`, `both-at-once` (not its exits), `refused-sweep-*`, `rooms-*`, `spells-*` (`spell-<id>-<slot>`), each with its `-versus` form if it has one. It is `StepNames` in the scenario's class that says so.
+- Can: `floor-places` (only `pinata-taunts`), `moments*` with cells, `arcana-meets-*`, `attack-meets-*`, `waves-meet`, `shots-meet`, `caught`, `rebound-*`, `helpers-*`, `boss-stars`, `boss-entrance`, `last-shots-*`, `relic-kinds-*`, `ground-aims`, `steps-cut*`, `stood-clocks`, `landing-cut`, `cut-place`, `ward-blows`, `coffin-blocks`,
+  `crossing`, `step-ways`, `wall-places`, `throws-land`, `stopped-ball`, `knight-ice`, `dying-status*`, `whirl-behind`, `evade-dice`, `boomerang-home`, `shots-apart`, `crate-shot`, `fresh-drill`, `no-aim`, `own-kicks`, `swap-press*` (`swapped-`, `late-`, `struck-` and `held-`), `dead-bodies`, `both-at-once` (not its exits), `refused-sweep-*`, `rooms-*`, `spells-*` (`spell-<id>-<slot>`), each with its `-versus` form if it has one. It is `StepNames` in the scenario's class that says so.
 - Not with `-Times`: `moments*` (each cell runs ten times anyway), `last-shots-*` (its steps try again by themselves), `rooms-*` (a room is loaded once).
-- Cannot: tests of one scene or one table without names: `hit-count`, `moved-aside`, `tap-edge*`, `stun-edge*`, `moment-edge*`, `swing-turn*`, `landing-press*`, `fallen-press*`, `cut-cast*`, `held-casts*`, `slam-lands*`, `leap-strike`, `host-counts*`,
+- Cannot: tests of one scene or one table without names: `hit-count`, `moved-aside`, `tap-edge*`, `stun-edge*`, `moment-edge*`, `swing-turn*`, `landing-press*`, `fallen-press*`, `cut-cast*`, `held-casts*`, `slam-lands*`, `host-counts*`,
   `join-state`, `relics-*`, `enemies-*`, `outfits`, `moments-random*`, playthroughs, soaks, menus and everything of the network. Most of them are short, or one step needs the one before it.
 
 For a test in parts any part will do, the names are looked for in the whole table. Not every line is a step: the summary lines (`all-met`, `few-replays`) are always there.
@@ -410,6 +410,9 @@ page, manifest and icon are in `thunderstore/` (the icon is drawn by `scripts/dr
 
 - **Uploading goes by itself:** attach the file to the release under exactly this name, and name its SHA-256 in the text of the release. As the release is
   published, `.github/workflows/thunderstore.yml` checks the package once more and uploads it. A release without that file uploads nothing.
+- **Made with AI:** the rules of Thunderstore ask that the page and the DLL say so. The section "Made with AI" of `thunderstore/README.md` and the lines `AssemblyMetadata` in
+  `WolMultiplayer.csproj` do; `make-release.ps1`, `thunderstore.py`, `ReadmeTests` and PatchCheck (`Disclosed.cs`) refuse a package without them. If the game's community there ever gets a
+  category "AI Generated", the upload takes it by itself; the last line of the run says what became of it.
 - **Needed once** in the repository: Actions switched on, the secret `THUNDERSTORE_TOKEN` (the key of a service account of the team on Thunderstore) and
   `THUNDERSTORE_TEAM` (the team's name), as a variable or as a secret too; a secret stands as `***` in the log. The key is never printed.
 - **It went wrong?** The last line of the run says why and what to do. A version on Thunderstore can never be changed: a mistake needs the next number.

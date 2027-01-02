@@ -50,7 +50,7 @@ mod, and what to do if it does not work.
   the left, and a list at the top right shows the health and signature charge of all the others.
 - **In-game settings:** including an optional password and tougher enemies for 3-4 players.
 
-What's new in each version: see the [changelog](CHANGELOG.md).
+What's new in each version: see the [changelog](CHANGELOG.md). How the mod is tested: see [what is tested, and what is not](docs/TESTING.md).
 
 ## Questions and answers
 

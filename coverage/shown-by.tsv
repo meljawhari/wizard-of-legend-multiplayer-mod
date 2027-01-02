@@ -247,6 +247,7 @@ feature	BroomSync	hub-places	check	brooms	each screen's brooms sweep when and wh
 feature	FloorLootSync	departure	check	dealt-with-the-newcomer	who takes the place of a player who left for good loses an arcana to the doctor for nothing
 feature	RunNumbersSync	floor-places	check	drop-and-return	the portal at the start leads who came back to another place than the others
 feature	FloorLootSync	both-at-once	check	orb-*	two wizards reach a healing orb together: on the screen of the one who came second the glow stays on the wrong wizard
+feature	FloorLootSync	mana-orb	check	orb-*	the orb of the own room that fills the signature is neither seen nor heard by guests
 feature	PropSync	both-at-once	check	chest-*	two wizards open a chest in the same moment, and its loot comes out twice
 feature	PropSync	both-at-once	check	crate-*	two wizards break a crate or a barrel in the same moment, and it stands on on one screen or goes off elsewhere
 feature	PropSync	chest-sync	check	barrel-slides-as-the-hosts-*	a broken barrel slides another way on the guest's screen and goes off beside where its blast hurts
@@ -268,6 +269,7 @@ feature	WizardCopies	smooth,smooth-versus	check	evenly-host	the other players' w
 feature	OwnActionPrediction	smooth	check	led-not-put	the guest's own wizard jumps 2 to 10 times in half a minute among enemies without it
 feature	OwnActionPrediction	landing-press	check	lands-beside-a-friend	the guest's own wizard flies back to the pit, 17 units away, and jumps from there
 feature	DeathPictures	helpers*	check	bursts-UseWaterMinion-*	a water minion that dies as its shot throws it back bursts about a unit beside the host's on the guests
+feature	EnemyStatusSync	dying-status	check	slow-no-health	an enemy that the next blow kills is slowed, lit, poisoned or struck by chaos in silence on a guest
 feature	FallenBodies	dead-bodies	check	host-pushed	a body that something moves after its death lies where it fell on every guest, and what hunted it runs there
 feature	FallenBodies	dead-bodies	check	guest-pushed	a dead body that a guest's own screen takes along lies units beside the host's
 feature	FallenBodies	dead-bodies	check	minion-leaps	a minion that dies in its leap bursts units beside the host's
@@ -444,6 +446,7 @@ feature	KnightRuns (way after the last strike)	shots-apart,shots-apart-versus	ch
 feature	KnightRuns (last run cut short)	shots-apart,shots-apart-versus	check	knights-cut-*	a phantom knight whose target's body is gone in its last run vanishes at once on the host, and runs on for some units on the guest's screen
 feature	KnightRuns (words that come before their knight)	shots-apart,shots-apart-versus	check	knights-early-*	a phantom knight stands before its target for a quarter of a second at its first strike, on a guest only
 feature	KnightRuns (target thrown away)	shots-apart,shots-apart-versus	check	knights-thrown-*	a guest's phantom knight strikes at a target that is thrown away just then, where the host's has to go after it
+feature	KnightRuns (target just hit)	shots-apart-versus	check	knights-hit-*	a guest's phantom knight that has its target in reach strikes in the moment after the blow that throws it away, and the host's has to go after it
 feature	KnightRuns (ahead of the host's)	shots-apart,shots-apart-versus	check	knights-ahead-*	a guest's phantom knight that is ahead dashes up to a quarter of a second before the host's after every run
 feature	EnemyDeath (speed)	shots-apart	check	knights-dead-*	a dead enemy slides to another place, and the phantom knights that still go for it strike elsewhere
 feature	PhantomTargetSync	shots-apart,shots-apart-versus	check	archers-*	a phantom archer shoots at once on the guest while the host's dashes nearer first, or the other way round
@@ -644,6 +647,7 @@ feature	HitLooks	last-shots*	check	Knight-hit-and-taken	a blow on an enemy that 
 feature	HitLooks	helpers*	check	killed-*	the blow that kills a seeker has neither spark nor sound on a guest that hears of the death first
 feature	HitLooks	attack-meets*	check	LightningBoss-partner-struck	a blow of the host's on the lightning boss's partner is not seen on the guest
 feature	HitNumbers	attack-meets*	check	LightningBoss-partner-struck	the number over the lightning boss's partner is another one on the guest, or none
+feature	HitNumbers	attack-meets*	check	LightningBoss-partner-comes	the number of the first blow on the lightning boss's partner is missing on a guest whose statue bursts later
 feature	HitNumbers	helpers*	check	killed-*	the number of the blow that kills a seeker is missing on a guest that hears of the death first
 feature	StepWays	swing-turn,swing-turn-versus	check	aim-drill-guest	the second dash of an empowered Earth Drill is turned on its player's own screen
 feature	AimReadSync	swing-turn,swing-turn-versus	check	aim-leaps-guest	a leap of Earth Jump goes elsewhere, or the wizard looks another way than it leaps, on a guest

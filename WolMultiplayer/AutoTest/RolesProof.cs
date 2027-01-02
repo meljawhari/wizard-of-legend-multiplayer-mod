@@ -224,7 +224,7 @@ namespace WolMultiplayer.AutoTest
             GameController.PauseAllPlayers(false); // nobody came through a portal, which would end the pause
             for (int slot = 0; slot < 2; slot++) Wizard(slot)!.health.deathProof.AddMod(_survive);
 
-            Entity? foe = SoakSession.LivingEnemies().OrderBy(one => Vector2.Distance(one.transform.position, Wizard(0)!.transform.position)).FirstOrDefault();
+            Entity? foe = SoakSession.Fighters(Wizard(0)!.transform.position).FirstOrDefault();
             if (foe == null) throw new StepScript.Failed("nothing was tested: no enemy on the floor");
             for (int slot = 0; slot < 2; slot++) HostPlaces.Put(Wizard(slot)!, foe.transform.position + (slot == 0 ? 1.2f : -1.2f) * Vector3.left);
             int attacks = _bot.Attacks;

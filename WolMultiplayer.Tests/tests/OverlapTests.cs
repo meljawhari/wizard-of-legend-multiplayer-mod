@@ -268,6 +268,41 @@ namespace WolMultiplayer.Tests
             T.Check(Overlap.Passes(true, -0.1f), "it has come to rest on the wizard");
         }
 
+        // leap-strike 2027-01-02_10-25-52, 46.0 s: a blow met a lancer in its leap. The host's had passed the wizards, the copy was three units behind it and solid at once.
+        [Test]
+        private static void OneThatABlowStoppedIsBehindUntilItsBodyIsThere()
+        {
+            const float Frame = 1f / 120f, Fast = 19f;
+            const int Hit = 30, Every = 6; // a message each 0.05 s
+            foreach (float late in new[] { 0f, 0.15f })
+                for (int phase = 0; phase < Every; phase++)
+                {
+                    EnemyTrack? track = null;
+                    ushort tick = 0;
+                    float there = 0f, freeAt = -1f;
+                    bool was = true;
+                    for (int i = 0; i < 90; i++)
+                    {
+                        float now = i * Frame, host = System.Math.Min(i, Hit) * Frame * Fast;
+                        if ((i + phase) % Every == 0)
+                        {
+                            var entry = new EnemyStateEntry { Id = 1, State = i >= Hit ? "Hurt" : "Leap", StateSeq = (byte)(i >= Hit ? 8 : 7), X = host, Hp = 1, MaxHp = 1 };
+                            if (track == null) track = new EnemyTrack(tick++, entry, now);
+                            else track.Receive(tick++, entry, now);
+                        }
+                        there = System.Math.Max(there, host);
+                        if (track == null || i < Hit) continue; // the word of the blow is here at once, before a message knows of it
+                        bool behind = track.IsBefore(8, now - late);
+                        track.PositionAt(now - late, out float x, out _);
+                        T.Check(behind || there - x < 0.01f, $"{late} late, phase {phase}, {i}: {there - x} short of it and solid");
+                        T.Check(was || !behind, "once there it stays so");
+                        if (was && !behind) freeAt = now - Hit * Frame;
+                        was = behind;
+                    }
+                    T.Check(!was && freeAt >= late && freeAt <= late + 2 * EnemyTrack.SendInterval + 2 * Frame, $"{late} late, phase {phase}: solid again after {freeAt}");
+                }
+        }
+
         // moved-aside 2026-12-29_21-07-13, 137.3 s: the host's had slid 0.24 aside before the copy struck.
         [Test]
         private static void ACopyThatCastsLateSlidesNoFurtherThanTheHosts()

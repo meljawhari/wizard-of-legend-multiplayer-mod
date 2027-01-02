@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -69,18 +70,10 @@ namespace WolMultiplayer
 #endif
             NetManager.BindMainThread();
 
-            // Belt-and-suspenders: resolve the bundled LiteNetLib.dll from our own
-            // plugin folder if the runtime can't find it (BepInEx usually does, but
-            // this removes any doubt). Then force an early load so the log says
-            // unambiguously whether the UDP transport's dependency is available.
-            AppDomain.CurrentDomain.AssemblyResolve += ResolveBundledDependency;
-            try
-            {
-                var t = Type.GetType("LiteNetLib.NetManager, LiteNetLib");
-                if (t != null) Log.LogInfo($"[Net] LiteNetLib loaded: v{t.Assembly.GetName().Version}");
-                else Log.LogWarning("[Net] LiteNetLib type not found (UDP transport will be unavailable)");
-            }
-            catch (Exception e) { Log.LogError($"[Net] LiteNetLib load FAILED: {e.Message}"); }
+            // BepInEx finds the two DLLs beside ours by itself when they are needed (its LocalResolve looks through plugins and the folders below).
+            // Said now, so that the log tells at once whether the UDP transport can work.
+            try { Log.LogInfo($"[Net] LiteNetLib loaded: v{LiteNetLibVersion()}"); }
+            catch (Exception e) { Log.LogError($"[Net] LiteNetLib load FAILED (UDP will not work): {e.Message}"); }
 
             HostIP = Config.Bind("Network", "HostIP", "127.0.0.1",
                 "Host IP address to connect to when joining an online game.");
@@ -194,21 +187,9 @@ namespace WolMultiplayer
             PatchMemory.Release(); // of patches that came later, or from another mod
         }
 
-        // Resolve bundled dependency DLLs (LiteNetLib, our System.Runtime.Serialization
-        // net35 stub) from the plugin folder when runtime probing misses them.
-        private static Assembly? ResolveBundledDependency(object sender, ResolveEventArgs args)
-        {
-            string simpleName = new AssemblyName(args.Name).Name;
-            if (simpleName != "LiteNetLib" && simpleName != "System.Runtime.Serialization") return null;
-            try
-            {
-                string dir = Path.GetDirectoryName(typeof(Plugin).Assembly.Location);
-                string path = Path.Combine(dir, simpleName + ".dll");
-                if (File.Exists(path)) return Assembly.LoadFrom(path);
-            }
-            catch (Exception e) { Log.LogWarning($"[Net] Dependency resolve for {simpleName} failed: {e.Message}"); }
-            return null;
-        }
+        // A method of its own: if the file is missing, the call fails, inside the try of Awake, and not Awake itself.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Version LiteNetLibVersion() => typeof(LiteNetLib.NetManager).Assembly.GetName().Version;
 
         // Fires at the very end of LevelGenerator.Generate — layout, decorations
         // and enemy placement are all final at this point.
@@ -579,6 +560,6 @@ namespace WolMultiplayer
     {
         public const string GUID = "dev.wol.multiplayer";
         public const string Name = "Wol Multiplayer";
-        public const string Version = "1.9.2";
+        public const string Version = "1.9.3";
     }
 }

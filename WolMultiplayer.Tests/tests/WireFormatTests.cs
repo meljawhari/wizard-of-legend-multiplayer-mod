@@ -473,14 +473,27 @@ namespace WolMultiplayer.Tests
         // here. Once it is released, the entry stays, and the change needs a new Handshake.Protocol with an entry of its own:
         // ReleasedWireTests says so, by the checksum that the release left in coverage/released-wire.tsv.
         internal static string? Entry(ushort protocol) => Formats.TryGetValue(protocol, out string? known) ? known : null;
-        private static readonly Dictionary<ushort, string> Formats = new Dictionary<ushort, string> { { 8, WireFormats.Protocol8 }, { 9, WireFormats.Protocol9 } };
+        private static readonly Dictionary<ushort, string> Formats = new Dictionary<ushort, string>
+        {
+            { 8, WireFormats.Protocol8 },
+            { 9, WireFormats.Protocol9 },
+            { 10, WireFormats.Protocol10 },
+        };
 
         private static string FormatsNow()
         {
             var lines = Enum.GetValues(typeof(MsgType)).Cast<MsgType>().OrderBy(t => (byte)t).Select(t => $"{(byte)t:X2} {t}")
-                .Concat(Examples().Select(e => $"{e.Name}: {BitConverter.ToString(e.Data).Replace("-", "")}"));
+                .Concat(Examples().Select(e => $"{e.Name}: {BitConverter.ToString(e.Data).Replace("-", "")}"))
+                .Concat(Kinds());
             return string.Join("\n", lines);
         }
+
+        // A new value of such an enum is a change of the wire too, and no example shows it: the mana orb (FloorDropKind 2) came after 1.9.2, and its guests would
+        // have refused the message. Some of these enums never leave the game; a number too many harms nobody.
+        private static IEnumerable<string> Kinds() => typeof(MsgType).Assembly.GetTypes()
+            .Where(t => t.IsEnum && t != typeof(MsgType) && Enum.GetUnderlyingType(t) == typeof(byte) && t.Namespace == typeof(MsgType).Namespace)
+            .OrderBy(t => t.FullName, StringComparer.Ordinal)
+            .Select(t => "values of " + t.FullName!.Substring(t.Namespace!.Length + 1) + ": " + string.Join(" ", Enum.GetValues(t).Cast<object>().Select(v => $"{v}={(byte)v}")));
 
         [Test]
         private static void FormatsBelongToTheProtocolNumber()

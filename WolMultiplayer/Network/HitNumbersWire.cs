@@ -37,6 +37,13 @@ namespace WolMultiplayer.Network
         internal static bool StillBelongs(float sinceItsDeath) => sinceItsDeath >= 0f && sinceItsDeath <= SeenSec;
 
         /// <summary>
+        /// Guest: whether the one over whom a hit is shown stands here. The partner of the lightning boss is made only as his statue bursts, on each screen by its own
+        /// clock, so the word of the first blow on her can be here before she is: it waits for her.
+        /// </summary>
+        internal static Arrival ArrivalOver(Arrival enemy, bool onPartner, bool partnerIsHere) =>
+            enemy == Arrival.Here && onPartner && !partnerIsHere ? Arrival.ToCome : enemy;
+
+        /// <summary>
         /// The game shows one number for each target and frame (OverheadNumberPool.SumAllNumbers): those of the first
         /// one's color are added up, the others are not shown. A heal after a blow stays for its sound: the friends heard none
         /// (moments-2 2026-12-28_13-30-48, shot.strike.heal.guest).

@@ -23,9 +23,9 @@ the stream (own wizard predicted locally, snapped only on gross divergence).
 - **Open source (MIT).** The repository is `meljawhari/wizard-of-legend-online-multiplayer` (source, docs, releases). It began as
   a fork of `SlightlyEpic/wizard-of-legend-multiplayer-mod` 1.1.0 and has stood by itself since 2 January 2027: nothing is pushed there.
   Commit hashes quoted in PROGRESS.md may refer to an archived private repository.
-- **Version** is in `WolMultiplayer.csproj <Version>` + `Plugin.Version`. Released: 1.1.0, and 1.9.0
-  as a playtest version (1 January 2027), protocol **8**. Changes since then stand in
-  CHANGELOG `[Unreleased]`; they have protocol **9**, which is unreleased.
+- **Version** is in `WolMultiplayer.csproj <Version>` + `Plugin.Version`. Released: 1.1.0, and as
+  playtest versions 1.9.0 (1 January 2027, protocol 8) and 1.9.2 (2 January 2027, protocol **9**). Changes since then stand in
+  CHANGELOG `[Unreleased]`, never under a version that is out; they have protocol **10**, which is unreleased.
 - **Target framework `net35`** - the game runs the legacy **.NET 3.5 Mono** backend (mscorlib
   2.0.0.0). net4.x/netstandard assemblies will NOT load. Hard constraint.
 - C# (`LangVersion=latest`, `Nullable=enable`) compiled to net35.
@@ -241,8 +241,8 @@ CI builds are not possible: compiling needs the game's own DLLs, which can't be 
   Compare it with where it was at the input that the host names (`OwnActionPrediction.cs`, `WizardCopies.cs`). Host-owned
   state must be corrected in BOTH directions.
 - **Death state is exactly `"Dead"`** - never `Contains("Dead")`.
-- **Protocol:** 8 went out with 1.9.0. 9 is unreleased: further wire changes go into it, with its entry in `WireFormats.cs`. Once it is released, the next
-  change bumps `Handshake.Protocol` (`NetManager.ProtocolVersion`) to 10 (`coverage/released-wire.tsv` guards it).
+- **Protocol:** 8 went out with 1.9.0, 9 with 1.9.2. 10 is unreleased: further wire changes go into it, with its entry in `WireFormats.cs`, which also lists
+  the values of the byte enums in `Network/`. Once it is released, the next change bumps `Handshake.Protocol` (`NetManager.ProtocolVersion`) to 11 (`coverage/released-wire.tsv` guards it).
 - **Deterministic gates (flags) over frame-timing guards** for cross-instance coordination.
 - **0 is "none"** for every number of an input, a blow or a cast: count with `Network/Numbers.cs`, which leaves it out as the number starts
   over, and keep an old one with `KeptNear`. A unit test looks for numbers counted by hand.
@@ -350,7 +350,7 @@ WolMultiplayer/
   GuestClaims.cs             host: what a guest says it has must be possible (Network/LoadoutClaim.cs, BankerTrade.cs)
   OwnOutfit.cs               every wizard wears its own copy of an outfit, for the one that levels up, with the powers that its player's save gives it (Network/OutfitPowers.cs)
   RunNumbersSync.cs          clocks (they stand together), potions, enemy counter, map, shops found and merchants met are the host's (Network/RunNumbersWire.cs, RunDeeds.cs)
-  FloorLootSync.cs, RunRestore.cs, RelicMemory.cs (Network/NumberPair.cs), PlayerNotices.cs   floor loot, run for joiners
+  FloorLootSync.cs (also the mana orb of the own room and the hub; test: AutoTest/ManaOrbProof.cs), RunRestore.cs, RelicMemory.cs (Network/NumberPair.cs), PlayerNotices.cs   floor loot, run for joiners
   TileSetsAhead.cs           the decorations of all kinds of floor are built behind the loading screen, not as a friend puts on a relic that asks for them
   RelicSteps.cs              the log names each relic of a friend that takes over 30 ms to put on or take off
   HeadgearAhead.cs           masks and caps of relics are read behind the loading screen, not as a friend puts one on (Network/ReadAhead.cs)
@@ -715,7 +715,7 @@ tools/PatchCheck/            every patch of the mod against the game's code, wit
                              every static list of the mod is emptied somewhere (Growing.cs), and soon enough if it holds things
                              of the game (Scratch.cs), patches leave no memory behind (Memory.cs),
                              what the mod changes for good is put back (Borrowed.cs), searches of the whole scene are rare (Searching.cs),
-                             whoever has the game pick a random relic or arcana is known (Asking.cs), whoever asks for a wizard's buttons by itself is behind the pause menu (Pressing.cs), every maker of a wave is known (Waves.cs), and whatever changes the signature meter (Meters.cs),
+                             whoever has the game pick a random relic or arcana is known (Asking.cs), whoever asks for a wizard's buttons by itself is behind the pause menu (Pressing.cs), every maker of a wave is known (Waves.cs), and whatever changes the signature meter (Meters.cs), nothing that a list calls unused lies in a scene of the game, and what a scene lays down is told to guests (Scenes.cs),
                              an attack that shows, sounds or hurts before the game's own mark for it tells so with a blow, and one
                              that is no SkillState says at a death how far it was (SettingOff.cs),
                              a clock of an attack that stands once it has touched somebody does not count for how far it was (Touched.cs),
@@ -732,6 +732,8 @@ tools/PatchCheck/            every patch of the mod against the game's code, wit
                              nothing asks a room that is no generated floor for its container (Ungenerated.cs),
                              every stun of the game that shows stars by a clock of its own is in BossStars (StunStars.cs),
                              nothing that changes outlives a session unnamed (Outliving.cs), or is written again after it (Afterwards.cs)
+                             the DLL says that the mod was made with AI, as Thunderstore asks (Disclosed.cs; the attribute for net35: AssemblyMetadataAttribute.cs),
+                             the mod loads no code by itself, starts no program, downloads nothing and leaves the registry alone (LoadsNothing.cs)
 tools/PatchMarks/            marks in every test build what each patch does; after a round, "list" names those that never did anything
 tools/GifMaker/              makes docs/gameplay.gif from the pictures of the scenarios gameplay-* (BUILDING.md)
 tools/UnitCoverage/          what of the unit-tested files no test goes through, or notices when changed
@@ -809,6 +811,7 @@ scripts/
 docs/
   BUILDING.md, PROGRESS.md, WORKING-METHOD.md
   CHANGES-SINCE-1.1.0.md     for players: everything against 1.1.0, in numbers and sentences; made anew at each release, never edited by hand (ChangesSinceTests)
+  TESTING.md                 what is tested and what is not, for players; the package's page on Thunderstore links it. Each "over N" in it is counted by TestingPageTests
   INSTALL.md                 the one installation guide, for people who are not technical; guard: ReadmeTests
 thunderstore/                page, manifest and icon of the package for mod managers
 .github/                     workflows/thunderstore.yml uploads that package when a release has it; scripts/thunderstore.py does the work

@@ -43,7 +43,8 @@ namespace WolMultiplayer
         private static bool _arriving;   // the floor begins: some relics heal then
         private static readonly List<HitNumber> _onArrival = new List<HitNumber>(); // guest: for when its floor is there too
         private const int MostOnArrival = 32;
-        // Guest: over an enemy that does not stand here yet, though not for its card's sake (CardOpening).
+        // Guest: over an enemy that does not stand here yet, though not for its card's sake (CardOpening), or over the lightning boss's partner before she is made:
+        // his statue burst up to 74 ms after the word was here, and the first number was lost (fault-jitter-50 2027-01-02_12-14-29, 67.3 s).
         private static readonly EarlyNews<HitNumber> _early = new EarlyNews<HitNumber>(HitNumber.SeenSec);
         private static readonly NumberRows _rows = new NumberRows();
         private const float RowHeight = 0.8f, ColumnWidth = 1.5f; // units; a digit is about 0.5 wide
@@ -69,7 +70,7 @@ namespace WolMultiplayer
 #endif
                 if (Loads) _early.Clear();
                 if (_early.Count > 0)
-                    foreach (var hit in _early.Take(Time.unscaledTime, hit => ArrivalOf(hit.Target))) Show(hit);
+                    foreach (var hit in _early.Take(Time.unscaledTime, ArrivalOf)) Show(hit);
                 if (_onArrival.Count == 0 || Loads) return;
                 foreach (var heal in _onArrival) Show(heal);
                 _onArrival.Clear();
@@ -251,6 +252,8 @@ namespace WolMultiplayer
         internal static int EnemyHealed, EnemyDoubled, EnemyHealth;
         /// <summary>For attack-meets: the numbers over the lightning boss's partner on this screen.</summary>
         internal static readonly List<string> OverPartner = new List<string>();
+        /// <summary>Guest, for attack-meets: words of a number over the partner that came while she was not here.</summary>
+        internal static int BeforePartner;
         private static string Told(HitNumber hit) => (hit.Guard ? "Guard" : hit.Damage.ToString()) + (hit.Critical ? "!" : "") + hit.Color;
         /// <summary>Guest, for the tests: the most over one target in one frame.</summary>
         internal static int MostAtOnce;
@@ -270,6 +273,12 @@ namespace WolMultiplayer
         private static Arrival ArrivalOf(int enemy) =>
             EnemyStateSync.EntityOrFallen(enemy) is Entity there ? EnemyStateSync.ArrivalOf(there) : EnemyStateSync.ArrivalOf(enemy);
 
+        private static Arrival ArrivalOf(HitNumber hit)
+        {
+            var enemy = ArrivalOf(hit.Target);
+            return HitNumber.ArrivalOver(enemy, hit.Partner, hit.Partner && enemy == Arrival.Here && EnemyStateSync.EntityOrFallen(hit.Target) is Entity boss && HitLooks.PartnerOf(boss) != null);
+        }
+
         // Straight to the screen: the game's queue would add up two frames of the host that arrive together.
         private static void Show(HitNumber hit)
         {
@@ -277,7 +286,10 @@ namespace WolMultiplayer
             var wizards = GameController.playerScripts;
             int slot = hit.Target - HitNumber.Wizards;
             var entity = !hit.IsWizard ? EnemyStateSync.EntityOrFallen(hit.Target) : wizards != null && slot < wizards.Length ? wizards[slot] : null;
-            if (!hit.IsWizard && ArrivalOf(hit.Target) == Arrival.ToCome)
+#if DEBUG
+            if (hit.Partner && entity != null && HitLooks.PartnerOf(entity) == null) BeforePartner++;
+#endif
+            if (!hit.IsWizard && ArrivalOf(hit) == Arrival.ToCome)
             {
                 _early.Add(hit, Time.unscaledTime);
                 return;
@@ -351,7 +363,9 @@ namespace WolMultiplayer
         {
 #if DEBUG
             OverPartner.Clear();
+            BeforePartner = 0;
 #endif
+            _early.Clear();
             _onArrival.Clear();
             _news.Clear();
             _frame.Clear();

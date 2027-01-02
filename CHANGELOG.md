@@ -5,6 +5,18 @@ Every player in a session needs the same version of the mod.
 
 ## [Unreleased]
 
+## [1.9.3] - 2027-01-02
+
+### Fixed
+- When enemies have more health because you play with three or four, or by the host's options, the pinata now gets up again with all of it, and not hurt.
+- Guests now see the orb in the starting room and on the plaza that fills the signature and lets all arcana be cast again. Before, only the host saw it: a guest
+  who walked over that place had a full signature at once, without the orb, its sound or its glow, and waited on for its arcana.
+- When a blow stopped an enemy in the middle of a leap or a dash, its body could take your wizard along for a step on a guest's screen, before the wizard slid back. It now passes, as it did on the host's.
+- When one blow burned, slowed or poisoned an enemy and the next killed it at once, a guest could miss the sound of the first. It is now heard by everybody.
+- When two blows hit a wizard at once on a poor connection, it could lie to the wrong side for a moment on a guest's screen. It now lies as on the host's.
+- In versus, a phantom knight could strike on a guest's screen in the moment in which a blow threw its target away, though the host's missed and went after it. It now goes after it on every screen.
+- As the fight with the lightning boss began, the number and the spark of the first blow on his partner could be missing on a guest's screen. They now come with her.
+
 ## [1.9.2] - 2027-01-02
 
 Everyone in a session needs this version; it refuses to connect to 1.9.0 and older.

@@ -91,6 +91,21 @@ namespace WolMultiplayer.Network
             return true;
         }
 
+        private readonly Dictionary<int, ushort> _turned = new Dictionary<int, ushort>(); // guest: the newest hit that said where the wizard looks
+
+        /// <summary>
+        /// Guest: a hit as it came is about to be shown: whether the wizard looks where it says. False when a later one, or the pull of a room, has said it already: the first copy of this one was
+        /// lost. Its stun was left out then (StillHolds), but it still turned the wizard, which lay to the wrong side for 0.12 s, until CopyFacing turned it back
+        /// (fault-lossy-5-versus 2027-01-02_12-14-43, 65.2 s: two blows of one frame, the first of them 30 ms after the second).
+        /// </summary>
+        internal bool StillTurns(WizardHit hit)
+        {
+            if (!Stops(hit) && !WizardHit.TurnsWhomItHits(hit.Flags)) return true; // it turns nobody
+            if (IsAfter(_turned, hit) || _pulled.TryGetValue(hit.Slot, out ushort before) && (short)(hit.Number - before) <= 0) return false;
+            _turned[hit.Slot] = hit.Number;
+            return true;
+        }
+
         private readonly Dictionary<int, ushort> _pulled = new Dictionary<int, ushort>(); // guest: the last blow before the host's wizard flew off
 
         /// <summary>
@@ -118,6 +133,7 @@ namespace WolMultiplayer.Network
             _untold.Clear();
             _thawed.Clear();
             _pulled.Clear();
+            _turned.Clear();
         }
     }
 }

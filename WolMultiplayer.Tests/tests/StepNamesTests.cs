@@ -25,6 +25,7 @@ namespace WolMultiplayer.Tests
             ["AttackMeetsProof.cs: Falling[i].Name"] = "AllNames has all of Falling",
             ["AttackMeetsProof.cs: StormCases[i].Name"] = "AllNames has all of StormCases",
             ["AttackMeetsProof.cs: one.Name"] = "of MinionsAim or ShootsAt; AllNames has all of both",
+            ["LeapStrikeProof.cs: one.Name"] = "of _landings, as there",
             ["CaughtProof.cs: name"] = "PastEndStep of both casters, in co-op and in versus: all four in StepNames",
             ["CrateShotProof.cs: beside"] = "beside-its-copy-<co-op|versus>, both in Alone",
             ["CrossingProof.cs: one[0] + \"-\" + one[1]"] = "<enemy>-<attack> of Attacks, as there",

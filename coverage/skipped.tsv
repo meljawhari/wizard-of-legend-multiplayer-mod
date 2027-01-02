@@ -207,6 +207,7 @@ Item::UpdateItemBar	OwnStatusBar.HasIcons	own	OwnStatusBar.cs: only wizards with
 ItemDrop::OnInteract	FloorLootSync.InteractPrefix	later	FloorLootSync.cs: the host says who has it, then it goes, with ring and sound
 ItemDrop::OnTriggerStay2D	FloorLootSync.RelicStayPrefix	later	FloorLootSync.cs: a touch is told to the host; one that asks for a button shows its button as always
 ItemRespawner::Update	FloorLootSync.NotOnGuest	host	FloorLootSync.cs: what the host drops is shown by the news of floor loot; of souls also the ghost's sign, SpectatePatch.cs, ShowDropped
+ManaPowerup::OnTriggerStay2D	FloorLootSync.ManaPrefix	host	FloorLootSync.cs: sound, glow, no cooldowns and the orb gone when the own wizard touches it or the host says who took it; the meter comes with the wizard's state
 ItemSpawner::SpawnGoldValue	FloorLootSync.NotOnGuest	host	FloorLootSync.cs: what the host drops is shown by the news of floor loot; of souls also the ghost's sign, SpectatePatch.cs, ShowDropped
 ItemSpawner::SpawnItem	FloorLootSync.SpawnItemPrefix	host	FloorLootSync.cs: things on the floor come from the host's news
 ItemSpawner::SpawnItem	PvpSkillDropRelayPatch.SpawnItemPrefix	host	PvpRoundSyncPatch.cs: the arcana of the arena come from the host's news

@@ -463,10 +463,8 @@ namespace WolMultiplayer.AutoTest
         // The last boss waits in his room from the start.
         private static List<Entity> Enemies() => SoakSession.LivingEnemies().Where(e => !(e is Boss)).ToList();
 
-        // By the game's own criteria: a dove or a rat takes itself off the list of enemies as it appears, and a pinata,
-        // which stays on it to be hit, is left out by type as the game does itself (HealOnCrit). None of them attacks,
-        // and no exit waits for them: they may be left on a floor that has no fights, as in the game alone.
-        private static bool Fights(Entity e) => !(e is Pinata) && GameController.enemies.Contains(e.gameObject);
+        // No exit waits for the others: they may be left on a floor that has no fights, as in the game alone.
+        private static bool Fights(Entity e) => SoakSession.IsFighter(e);
 
         private static List<SurvivalRoom> LockableRooms() => SceneThings.All<SurvivalRoom>().Where(room => !room.roomCleared).ToList();
 

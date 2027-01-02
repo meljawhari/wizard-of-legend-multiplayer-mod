@@ -73,6 +73,7 @@ HeldCasts.MadeUp	moment	proof that the tap fell on the edge; the cast itself is 
 HitCountSync.LastRow	thing	the number with which the game itself announces the end of a row
 HitCountSync.RowsEnded	thing	counted as the game itself announces the end of a row
 HitLooks.OverNobody	thing	counted in the call that shows the blow; its spark is compared as well (cos)
+HitNumbers.BeforePartner	looked	only says that the moment came, the word before the partner; what then rises from her the step sees itself (OverheadNumber.Activate), and the number is compared as well (dmg)
 HitNumbers.EnemyDoubled	compared	health and numbers of enemies are in the recording (hp, dmg)
 HitNumbers.EnemyHealed	compared	health and numbers of enemies are in the recording (hp, dmg)
 HitNumbers.EnemyHealth	compared	health and numbers of enemies are in the recording (hp, dmg)

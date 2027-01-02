@@ -893,6 +893,15 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
+        /// <summary>Does it attack anybody? By the game's own criteria: a dove or a rat takes itself off the list of enemies as it appears, and a pinata, which stays on
+        /// it to be hit, is left out by type as the game does itself (HealOnCrit). Whoever waits for an enemy to do something asks this: the nearest of LivingEnemies
+        /// was a dove, which flew off (menus-game 2027-01-02_10-33-45).</summary>
+        internal static bool IsFighter(Entity e) => !(e is Pinata) && GameController.enemies.Contains(e.gameObject);
+
+        /// <summary>Those who attack, the nearest first.</summary>
+        internal static List<Entity> Fighters(Vector2 from) =>
+            LivingEnemies().Where(IsFighter).OrderBy(e => Vector2.Distance(e.transform.position, from)).ToList();
+
         // One lap of a co-op run: a floor, some fights, a purchase, a death, a boss, everybody dies,
         // back in the hub.
         protected IEnumerator CoopLap(int lap)
@@ -961,13 +970,7 @@ namespace WolMultiplayer.AutoTest
         // The bots get some seconds with the enemy nearest to the host; then it is over for that enemy.
         protected IEnumerator FightNearest(float sec)
         {
-            Entity? enemy = null;
-            float best = float.MaxValue;
-            foreach (var e in LivingEnemies())
-            {
-                float d = Vector2.Distance(e.transform.position, GameController.playerScripts[0].transform.position);
-                if (d < best) { best = d; enemy = e; }
-            }
+            Entity? enemy = Fighters(GameController.playerScripts[0].transform.position).FirstOrDefault();
             if (enemy == null)
             {
                 DoesNotCount("fight", "no enemy lives on this floor");

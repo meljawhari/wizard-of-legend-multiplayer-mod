@@ -591,6 +591,9 @@ namespace WolMultiplayer.AutoTest
             yield return Settle(Screens(), slot, "equipment");
         }
 
+        private const int EnemiesAsked = 3;
+        private const float EnemySec = 12f; // the slowest of five had struck after 6.7 s
+
         // The full map is no menu: with it open the wizard walks on, and an enemy can hit it, on both screens. The
         // comparison of the screens judges where everybody stood.
         private IEnumerator MapInFight(int slot)
@@ -602,13 +605,24 @@ namespace WolMultiplayer.AutoTest
             foreach (var pair in Screens().Select((facts, screen) => new { facts, screen }))
                 if (Number(pair.facts, "path" + slot) < GetsOn) Wrong($"under the map its wizard only walked {pair.facts["path" + slot]} on P{pair.screen}'s screen");
             var wizard = Wizard(slot)!;
-            var enemy = LivingEnemies().OrderBy(e => Vector2.Distance(e.transform.position, wizard.transform.position)).FirstOrDefault();
-            if (enemy == null) Wrong("no enemy on this floor");
+            var enemies = Fighters(wizard.transform.position).Take(EnemiesAsked).ToList();
+            if (enemies.Count == 0) Wrong("no enemy that attacks on this floor");
             else
             {
+                // One after the other: a place beside an enemy can lie behind a wall from it (Ground.cs).
                 float health = wizard.health.CurrentHealthValue;
-                PlaceEverywhere(wizard, (Vector2)enemy.transform.position + Vector2.right);
-                yield return WaitFor("hit by an enemy with the map open", 25f, () => wizard.health.CurrentHealthValue < health);
+                bool Struck() => wizard.health.CurrentHealthValue < health;
+                string asked = "";
+                foreach (var enemy in enemies)
+                {
+                    if (Struck()) break;
+                    if (enemy == null || enemy.health.CurrentHealthValue <= 0) continue;
+                    asked += $" {enemy.name} at {(Vector2)enemy.transform.position}";
+                    PlaceEverywhere(wizard, (Vector2)enemy.transform.position + Vector2.right);
+                    float until = Time.unscaledTime + EnemySec;
+                    yield return Until("hit-with-the-map-open", EnemySec + 5f, () => Struck() || Time.unscaledTime > until);
+                }
+                if (!Struck()) Wrong($"not hit by an enemy with the map open:{asked}, {EnemySec:F0} s each");
                 if (!Screens()[slot]["open"].Split(' ').Contains("map")) Wrong("the map did not stay open in the fight");
                 foreach (var near in LivingEnemies().Where(e => Vector2.Distance(e.transform.position, wizard.transform.position) < 15f).ToList())
                     near.health.TakeDamage(new AttackInfo { skillID = "MenuSweep", damage = 9999 });

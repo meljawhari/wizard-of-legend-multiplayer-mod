@@ -44,7 +44,9 @@ namespace WolMultiplayer.AutoTest
     //   second-blow-goes-on   two blows 0.08 s apart throw a lancer: the guest's copy goes on through the second as the host's does, and does not stand still in the middle of its way.
     //                    Without the fix (StrikeHold.FliesOn: only inTheAir): it jumps ahead in one picture and stands for one to three, in every try
     //   pushes-nobody    a lancer that is cut in its leap takes no wizard along on the guest's screen. It comes down between them, and the
-    //                    dead body's last way led through the guest's own (3.2 units, 2026-12-27_21-55-51)
+    //                    dead body's last way led through the guest's own (3.2 units, 2026-12-27_21-55-51). One that lives did so too after a blow, 0.1 to 1.04 units:
+    //                    how deep the first step took it into the wizard was chance (2027-01-02_10-25-52). The limit was 1 and hid that. The result names each try.
+    //                    It can be played alone: then it is the five blows of cut-by-blow. Without the fix: in EnemyStateSync.ClientDrive remove   BehindItsBlow(netId, b, now);
     //
     // Without the fix for pushes-nobody: in EnemyStateSync.Die remove   netId.Glides = true;   For the pictures of 0.1 s: in EnemyStream.cs,
     // CatchUp = 1e9f. Then glides fails.
@@ -56,6 +58,14 @@ namespace WolMultiplayer.AutoTest
     [Scenario("leap-strike")]
     internal sealed class LeapStrikeProof : SweepSession, IAutoTestScenario
     {
+        private const string PushesNobody = "pushes-nobody", PushedByTheBlow = "cut-by-blow", StrikesThere = "strikes-there", LongLanding = "lands-in-a-long-frame", SecondBlow = "second-blow-goes-on";
+
+        // The checks that have tries of their own. The others are asked of what all of these showed, in the whole test only.
+        public override System.Func<IEnumerable<string>> StepNames => () => _landings.Select(one => one.Name).Concat(new[] { PushesNobody, LongLanding, SecondBlow, StrikesThere });
+        public override string WhyNotOften => "each step has its tries already";
+
+        private bool Plays(Landing one) => Test.Wants(one.Name) || one.Name == PushedByTheBlow && Test.Wants(PushesNobody);
+
         protected override string OwnTries => "only leaps that struck on both screens are counted, and a fixed number is asked for";
 
         private const string Scene = "IceBossLevel", Prefab = "Lancer", Leap = "NeutralLancerLeapAttack";
@@ -106,12 +116,13 @@ namespace WolMultiplayer.AutoTest
         private static int _shownIn = -1; // the frame of that
         private static int _waves;
         private static ThrownItem? _leaper; // guest: watched
-        private const float NapSec = 0.1f, NapAfterSec = 0.2f, MostPushed = 1f;
+        private const float NapSec = 0.1f, NapAfterSec = 0.2f, MostPushed = 0.1f;
         private static float _napAt = float.PositiveInfinity, _pushed;
         private static readonly Vector2[] _stood = new Vector2[2]; // guest: the wizards as the leaper took off
         private static readonly bool[] _struckDown = new bool[2];  // guest: and who was struck since. The ice wave of a frost lancer throws both on every screen, 5.05 units (2026-12-30_07-02-23)
         private float _mostPushed;
         private int _pushTries;
+        private readonly List<string> _pushes = new List<string>();
         private static float _speed, _watchUntil, _drawnTime, _tooFar;
         private static Vector2? _drawn;
         private static string _farthestAt = "", _furthestAt = "";
@@ -302,7 +313,11 @@ namespace WolMultiplayer.AutoTest
 
         private static void IsLate(Enemy.SkillState __instance)
         {
-            if (_bodyLate > 0f && EnemyStateSync.PuppetOf(__instance.parent) is EnemyNetId copy) copy.Late = copy.ShownLate = _bodyLate;
+            if (!(_bodyLate > 0f && EnemyStateSync.PuppetOf(__instance.parent) is EnemyNetId copy)) return;
+            copy.Late = _bodyLate;
+            // At once it goes back by 0.6 units as its wind-up begins, and ten leaps in 15 s were 40 steps back a minute for the comparison (rehearsal 2027-01-02_10-46-24). A lancer
+            // winds up for 0.6 s, in which the mod itself lets it fall behind (EnemyStateSync.LateChange). The others take off sooner.
+            if (__instance.parent.GetType() != typeof(Lancer)) copy.ShownLate = _bodyLate;
         }
 
         // A frost lancer's landing calls that of all lancers, and by then the mod has put the body right: that place counted, and "shows nothing" was said of tries in which the copy was
@@ -505,15 +520,16 @@ namespace WolMultiplayer.AutoTest
             _waves = 0;
         }
 
-        private IEnumerator NotePictures(bool cut = false)
+        private IEnumerator NotePictures(string cut = "")
         {
             Order("drawn");
             yield return Until("guest-counts-pictures", LimitSec, () => GuestSays() != "");
             string[] says = GuestSays().Split(',');
             if (says.Length != 4 || Number(says[0]) < 1f) yield break;
-            if (cut)
+            if (cut != "")
             {
                 _pushTries++;
+                _pushes.Add($"{cut} {says[2]}");
                 _mostPushed = Mathf.Max(_mostPushed, Number(says[2]));
             }
             _allPictures += (int)Number(says[0]);
@@ -533,7 +549,7 @@ namespace WolMultiplayer.AutoTest
                 _missing.Add($"no free ground around {_home}");
                 yield break;
             }
-            for (int i = 0; i < MostTries && _off.Count < Tries; i++)
+            for (int i = 0; i < MostTries && _off.Count < Tries && Test.Wants(StrikesThere); i++)
             {
                 yield return Until("wizards-free", LimitSec, () => IsFree(Wizard(0)) && IsFree(Wizard(Guest)));
                 for (int slot = 0; slot <= Guests; slot++) Wizard(slot).health.CurrentHealthValue = (int)Wizard(slot).health.healthStat.ModifiedValue;
@@ -572,12 +588,12 @@ namespace WolMultiplayer.AutoTest
                 yield return Wait(SettleSec);
             }
             foreach (var one in _landings)
-                if (one.Room == "")
+                if (one.Room == "" && Plays(one))
                     for (int i = 0; i < 2 * LandingTries && one.Off.Count < LandingTries; i++) yield return TryLancer(one);
-            for (int i = 0; i < 2 * LongLandings && _longOnes < LongLandings; i++) yield return TryLongLanding();
-            for (int i = 0; i < 2 * ThrowTries && _thrownTries < ThrowTries; i++) yield return TryThrow();
+            for (int i = 0; i < 2 * LongLandings && _longOnes < LongLandings && Test.Wants(LongLanding); i++) yield return TryLongLanding();
+            for (int i = 0; i < 2 * ThrowTries && _thrownTries < ThrowTries && Test.Wants(SecondBlow); i++) yield return TryThrow();
             foreach (var one in _landings)
-                if (one.Room != "") yield return TryBoss(one);
+                if (one.Room != "" && Plays(one)) yield return TryBoss(one);
         }
 
         private IEnumerator TryLancer(Landing one)
@@ -681,7 +697,7 @@ namespace WolMultiplayer.AutoTest
             yield return Until("guest-answers", LimitSec, () => GuestSays() != "");
             string says = GuestSays();
             if (one.Kill && !one.BeforeSlam) yield return NoteBodies(one);
-            yield return NotePictures(one.Cut && !one.BeforeSlam);
+            yield return NotePictures(one.Cut && !one.BeforeSlam ? one.Name : "");
             float[] here = Numbers(own), there = Numbers(says);
             if (here.Length != 8 || there.Length != 8)
             {
@@ -708,7 +724,18 @@ namespace WolMultiplayer.AutoTest
         protected override void Judge(bool isHost)
         {
             if (!isHost) return; // the host asks the guest
-            foreach (var one in _landings) JudgeLanding(one);
+            foreach (var one in _landings)
+                if (Test.Wants(one.Name)) JudgeLanding(one);
+            if (Test.Wants(PushesNobody)) JudgePushes();
+            if (Test.Wants(LongLanding)) JudgeLongLandings();
+            if (Test.Wants(SecondBlow)) JudgeThrows();
+            if (Test.Wants(StrikesThere)) JudgeStrikes();
+            if (!Test.OnlySome) JudgeAll();
+        }
+
+        // Of all leaps together.
+        private void JudgeAll()
+        {
             string lie = string.Format(CultureInfo.InvariantCulture, "{0} died in their leap; the host's flew on by {1}; apart by {2}", _apart.Count, List(_flew), List(_apart));
             int flown = _flew.Count(far => far >= FliesOn);
             if (flown >= LandingTries && _apart.All(far => far <= LieTogether)) Test.Pass("flies-on", lie);
@@ -716,25 +743,41 @@ namespace WolMultiplayer.AutoTest
             string held = $"{_heldLeaps} copies waited in the air, {_ranOn} pictures ran on: {string.Join(", ", _held.ToArray())}";
             if (_heldLeaps > 0 && _ranOn == 0) Test.Pass("leap-held", held);
             else Test.Fail("leap-held", held + (_heldLeaps > 0 ? "" : "nothing was tested"));
-            string longOnes = $"{_longOnes} landed in a long frame in which the copy waited, {_setBack} pictures went back to their beginning; how far they were: {string.Join(", ", _longLandings.ToArray())}";
-            if (_longOnes == LongLandings && _setBack == 0) Test.Pass("lands-in-a-long-frame", longOnes);
-            else Test.Fail("lands-in-a-long-frame", longOnes);
             string pictures = string.Format(CultureInfo.InvariantCulture, "{0} pictures, at most {1:F2} units more than the speed allows (up to {2}): {3}", _allPictures, _furthest, Slack, _furthestAt);
             if (_allPictures > 0 && _furthest <= Slack) Test.Pass("glides", pictures);
             else Test.Fail("glides", pictures);
+        }
+
+        private void JudgeLongLandings()
+        {
+            string longOnes = $"{_longOnes} landed in a long frame in which the copy waited, {_setBack} pictures went back to their beginning; how far they were: {string.Join(", ", _longLandings.ToArray())}";
+            if (_longOnes == LongLandings && _setBack == 0) Test.Pass(LongLanding, longOnes);
+            else Test.Fail(LongLanding, longOnes);
+        }
+
+        private void JudgeThrows()
+        {
             string thrown = $"{_thrownTries} lancers struck again as they were thrown, {_stoodStill} stood still in between on the guest's screen (up to {MostStood}); blows, pictures, furthest step: {string.Join("; ", _throws.ToArray())}";
-            if (_thrownTries == ThrowTries && _stoodStill <= MostStood) Test.Pass("second-blow-goes-on", thrown);
-            else Test.Fail("second-blow-goes-on", thrown);
-            string pushed = string.Format(CultureInfo.InvariantCulture, "{0} leaps cut, at most {1:F2} units (up to {2})", _pushTries, _mostPushed, MostPushed);
-            if (_pushTries >= 2 * LandingTries && _mostPushed <= MostPushed) Test.Pass("pushes-nobody", pushed);
-            else Test.Fail("pushes-nobody", pushed);
+            if (_thrownTries == ThrowTries && _stoodStill <= MostStood) Test.Pass(SecondBlow, thrown);
+            else Test.Fail(SecondBlow, thrown);
+        }
+
+        private void JudgePushes()
+        {
+            string pushed = string.Format(CultureInfo.InvariantCulture, "{0} leaps cut, at most {1:F2} units (up to {2}): {3}", _pushTries, _mostPushed, MostPushed, string.Join(", ", _pushes.ToArray()));
+            if (_pushTries >= (Test.OnlySome ? 1 : 2) * LandingTries && _mostPushed <= MostPushed) Test.Pass(PushesNobody, pushed);
+            else Test.Fail(PushesNobody, pushed);
+        }
+
+        private void JudgeStrikes()
+        {
             if (_missing.Count == 0 && _off.Count == Tries) Test.Pass("leaps", $"{Tries} lancers struck on both screens");
             else Test.Fail("leaps", $"{_off.Count} of {Tries}; " + string.Join("; ", _missing.Concat(_useless).ToArray()));
             if (_off.Count == 0) return;
             float middle = _off.OrderBy(x => x).ElementAt(_off.Count / 2);
             string all = string.Join(", ", _off.Select(x => x.ToString("F2", CultureInfo.InvariantCulture)).ToArray());
-            if (middle <= Farthest) Test.Pass("strikes-there", $"apart by {all}");
-            else Test.Fail("strikes-there", $"apart by {all}, more than {Farthest} in the middle");
+            if (middle <= Farthest) Test.Pass(StrikesThere, $"apart by {all}");
+            else Test.Fail(StrikesThere, $"apart by {all}, more than {Farthest} in the middle");
         }
 
         private static string List(List<float> all) => string.Join(", ", all.Select(x => x.ToString("F2", CultureInfo.InvariantCulture)).ToArray());

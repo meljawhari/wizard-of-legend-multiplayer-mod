@@ -58,6 +58,12 @@ namespace SyncCompare
                     var there = Near(guest, h);
                     if (there.Count != 1 || there[0].F.Length <= LayerField || Near(host, h).Count != 1 || Hidden(hosts, h) || Hidden(guests, h)) continue;
                     var g = there[0];
+                    if (IsOfTheOneBefore(h, g, host))
+                    {
+                        By(h, true, "IsOfTheOneBefore");
+                        if (OwnOfItInSlowMotion(h, guest) is not { } own) continue;
+                        g = own;
+                    }
                     for (int i = 0; i < _looks.Length; i++)
                     {
                         string a = h.F[3 + i], b = g.F[3 + i];
@@ -69,6 +75,25 @@ namespace SyncCompare
                     }
                 }
             }
+
+            // The guest's one lies where another one of the host's was, and nearer to that in time too, so it is not this one's. The air boss let two arrows go, 0.77 s and 4.5 units apart, and both burst at a wizard.
+            // The second killed it, and the slow motion of that held the guest's arrow on its way for 0.63 s. 0.6 s around the host's second burst there was only the guest's first, 3.2 units aside and 597 ms
+            // before, turned 148 degrees and not 172 (fault-wan-200 at 120, 2027-01-02_12-22-05, 95.8 s).
+            bool IsOfTheOneBefore(Rec h, Rec g, List<Rec> host)
+            {
+                double spot = _rules["cos"].Distance;
+                return OffBy(h, g) > spot && Between(host, g.T - NoOtherMs, g.T + NoOtherMs).Any(o => o != h && OffBy(o, g) <= spot && Math.Abs(o.T - g.T) < Math.Abs(h.T - g.T));
+            }
+
+            // Its own one then, if slow motion put that off and there is but one: its look is judged as ever.
+            Rec? OwnOfItInSlowMotion(Rec h, List<Rec> guest)
+            {
+                var own = Between(guest, h.T - LongestSlowMs, h.T + LongestSlowMs)
+                    .Where(x => x.F.Length > LayerField && OffBy(h, x) <= _rules["cos"].Distance && PutOffBySlowMotion(h.T, x.T)).ToList();
+                return own.Count == 1 ? own[0] : null;
+            }
+
+            static double OffBy(Rec a, Rec b) => Math.Sqrt(Math.Pow(a.Num(1) - b.Num(1), 2) + Math.Pow(a.Num(2) - b.Num(2), 2));
 
             // Two bodies struck in one moment at one place: a recorder without the kind "also" writes the first spark only, red on a wizard and white on an enemy, and each screen had another one first
             // (moments-random 2026-12-31_14-49-19, 340.4 s).

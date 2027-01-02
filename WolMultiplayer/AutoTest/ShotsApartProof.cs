@@ -39,6 +39,7 @@ namespace WolMultiplayer.AutoTest
     //                           AsksForSide (false) the first strikes go to another side
     //   knights-thrown-<caster> the guest's knights are ahead, and an enemy's blow throws their target away as they come: at their first strike they strike where the host's do. Without
     //                           flees in StrikeSides.Waits they strike sooner, where it still was
+    //   knights-hit-<caster>    the same, with the guest's first two in reach in the step after the blow, before their target has moved (versus only). Without KnightRuns.IsThrown they strike there
     //   knights-last-<caster>   for its last strike each knight of the guest stands a quarter turn round its target: it runs on the same way as the host's all the same,
     //                           and so vanishes near it. Without the way in KnightRuns (FaceToStrike and HostsSide without RunsOn) it runs off 90 degrees beside.
     //                           The word comes 0.1 s after that strike: without GoesOver there only the rest of the run is turned
@@ -216,7 +217,7 @@ namespace WolMultiplayer.AutoTest
 
         private static readonly Dictionary<int, Vector2> _lastFrom = new Dictionary<int, Vector2>(), _lastWays = new Dictionary<int, Vector2>(); // knight -> where it struck last, how far it ran on from there
         private static readonly HashSet<int> _turned = new HashSet<int>(); // guest: knights that were put round their target
-        private const string LastRun = "knights-last", CutRun = "knights-cut", EarlyWords = "knights-early", Ahead = "knights-ahead", Thrown = "knights-thrown";
+        private const string LastRun = "knights-last", CutRun = "knights-cut", EarlyWords = "knights-early", Ahead = "knights-ahead", Thrown = "knights-thrown", JustHit = "knights-hit";
         private const float FarBehindSec = 0.3f; // knights-early: longer than the host's first strikes take from its cast (0.11 to 0.4 s)
         private const float WayDegrees = 25f, LeastRun = 0.5f;
         private static readonly Dictionary<int, string> _sides = new Dictionary<int, string>(); // as _strikes: to which side, and to which it would by itself; "?": without the host's word
@@ -327,6 +328,7 @@ namespace WolMultiplayer.AutoTest
             h.Patch(AccessTools.DeclaredMethod(typeof(KnightRuns), nameof(KnightRuns.HostsSide)), prefix: Own(nameof(HostStruck)));
             h.Patch(AccessTools.DeclaredMethod(typeof(KnightRuns), nameof(KnightRuns.HostsSide)), prefix: Own(nameof(HoldsSide)));
             h.Patch(ShowsWord, prefix: Own(nameof(HoldsWord)));
+            h.Patch(AccessTools.Method(typeof(Entity), "ApplyKnockback"), postfix: Own(nameof(TargetIsHit)));
             h.Patch(AccessTools.DeclaredMethod(typeof(PhantomTargetSync), "Show"), prefix: Own(nameof(HoldsArchersWord)));
             // Before PhantomTargetSync looks how far it is.
             h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), "Update"), prefix: Own(nameof(PutArcher), Priority.First));
@@ -1177,7 +1179,7 @@ namespace WolMultiplayer.AutoTest
 
         private static string BodyText() => _bodyAt is Vector2 at ? $"body={Text(at.x)}/{Text(at.y)}" : "body=?";
         private static string StrikesText() => string.Join(";", _strikes.OrderBy(s => s.Key)
-            .Select(s => $"{s.Key}:{Text(s.Value.x)}:{Text(s.Value.y)}").ToArray()) + $";gathered:{GatheredText()};fled:{KnightRuns.Fled.Count(key => key % 10 == Strikes)};glides={GlidesText()};hidden:{_hidden.Count};walled:{_walled};sides:{SidesText()};{BodyText()};turned:{_turned.Count};before:{_beforeKnights};ways:{LastWaysText()};alive={AliveText()};{FellText()};outs:{OutsText()};late:{Text(_wasLate)}:{Text(_lastLate)}:{_lastOnes}:{Text(_longestSince)}:{Text(_overLimit)}:{_forgotten}:{_limitSaid.Replace(':', ',').Replace(' ', '_')};{_struck}";
+            .Select(s => $"{s.Key}:{Text(s.Value.x)}:{Text(s.Value.y)}").ToArray()) + $";gathered:{GatheredText()};fled:{(_asItIsHit ? _putAsHit : KnightRuns.Fled.Count(key => key % 10 == Strikes))};glides={GlidesText()};hidden:{_hidden.Count};walled:{_walled};sides:{SidesText()};{BodyText()};turned:{_turned.Count};before:{_beforeKnights};ways:{LastWaysText()};alive={AliveText()};{FellText()};outs:{OutsText()};late:{Text(_wasLate)}:{Text(_lastLate)}:{_lastOnes}:{Text(_longestSince)}:{Text(_overLimit)}:{_forgotten}:{_limitSaid.Replace(':', ',').Replace(' ', '_')};{_struck}";
 
         // -- Host --------------------------------------------------------------------------------
 
@@ -1228,6 +1230,7 @@ namespace WolMultiplayer.AutoTest
         public override Func<IEnumerable<string>> StepNames => () => new[] { 0, Guest }.SelectMany(caster =>
             new[] { "fan-surplus", "fan-missing", "fan-late", Streams, StreamsLate, Knights, Quick, Ahead, Anew, Gone, Waits, Side, Thrown, LastRun, CutRun, EarlyWords, Wall, Stutter, Glide, Far, Nearer, Shoot, Weapon, Ring, RingPushed, Bomb, Dragon, Orbs, OrbsAlone, OrbsNobody, Mages, Lancers, LancersStopped, Stands, Boulders, Storm, StormStone, StormAgain, Stutters, HostStands, GuestStands, GapBeam, GapVacuum, GapChess, GapDrop, Aura, AuraAlone }
                 .Concat(new[] { LateArchers })
+                .Concat(Versus ? new[] { JustHit } : new string[0])
                 .Concat(new[] { PastEnd, LastCry, MidCry })
                 .Concat(new[] { BombEarly, BombUnformed, Versus ? BombLate : Dead }).Concat(Versus ? new string[0] : new[] { TargetFell }).Concat(caster == 0 && !Versus ? new[] { Vines } : new string[0])
                 .Select(how => $"{how}-{NameOf(caster)}")
@@ -1272,6 +1275,9 @@ namespace WolMultiplayer.AutoTest
                 {
                     yield return Only($"{how}-{NameOf(caster)}", () => UntilTested($"{how}-{NameOf(caster)}", enemy, middle + 1.5f * way, attempt => PhantomKnights(attempt, how, caster, middle, way)));
                 }
+            if (Versus)
+                foreach (int caster in new[] { 0, Guest })
+                    yield return Only($"{JustHit}-{NameOf(caster)}", () => UntilTested($"{JustHit}-{NameOf(caster)}", enemy, middle + 1.5f * way, attempt => PhantomKnights(attempt, JustHit, caster, middle, way)));
             if (enemy != null)
                 foreach (int caster in new[] { 0, Guest })
                 {
@@ -1443,8 +1449,8 @@ namespace WolMultiplayer.AutoTest
                 yield return PhantomKnights(attempt, how, caster, middle, way, true);
                 yield break;
             }
-            if (how == Thrown) Throws(caster, way);
-            if (how == Quick || how == Ahead || how == Side || how == Thrown) yield return Wait(how == Thrown ? ThrownAheadSec : KnightsAheadSec);
+            if (how == Thrown || how == JustHit) Throws(caster, way);
+            if (how == Quick || how == Ahead || how == Side || how == Thrown || how == JustHit) yield return Wait(how == Thrown || how == JustHit ? ThrownAheadSec : KnightsAheadSec);
             float behind = Time.unscaledTime - ordered, longest = 0f, untilAllStruck = 0f; // the second: until each of the host's has struck once
             HoldsBoth();
             // The host's own knights stand where they stand: only the guest's are put on the other side.
@@ -1455,7 +1461,7 @@ namespace WolMultiplayer.AutoTest
             yield return Within(StrikesSec, () =>
             {
                 longest = Mathf.Max(longest, Time.unscaledDeltaTime);
-                if (how == Thrown && !allStruck) // also the picture that ended with the last of these strikes
+                if ((how == Thrown || how == JustHit) && !allStruck) // also the picture that ended with the last of these strikes
                 {
                     untilAllStruck = longest;
                     allStruck = AllStruckOnce();
@@ -1498,7 +1504,7 @@ namespace WolMultiplayer.AutoTest
                     $"{same} of {wanted} strikes to the host's side, {other} would have gone to another by themselves; knight and strikes left = side and own choice: {sides} on the host, {sidesThere} on the guest");
                 yield break;
             }
-            if (how == Thrown)
+            if (how == Thrown || how == JustHit)
             {
                 JudgesThrown($"{how}-{NameOf(caster)}", attempt, said, here, there, way, untilAllStruck);
                 yield break;
@@ -2213,7 +2219,7 @@ namespace WolMultiplayer.AutoTest
                 case GapChess:
                 case GapDrop:
                     if (isNew) WaitsForKnights(order[6] == EarlyWords);
-                    if (isNew) _castAt = Time.time + (order[1] == Fan ? FanBehindSec : order[1] == StormPaced || IsGap(order[1]) || order[6] == Quick || order[6] == Ahead || order[6] == Side || order[6] == Thrown || order[1] == Archers || order[1] == Orbs || order[1] == Mages || order[1] == Lancers || order[1] == Stands || order[1] == Bomb || order[1] == Dragon || order[1] == Vines || order[1] == Waves ? 0f : order[6] == EarlyWords ? FarBehindSec : KnightsBehindSec);
+                    if (isNew) _castAt = Time.time + (order[1] == Fan ? FanBehindSec : order[1] == StormPaced || IsGap(order[1]) || order[6] == Quick || order[6] == Ahead || order[6] == Side || order[6] == Thrown || order[6] == JustHit || order[1] == Archers || order[1] == Orbs || order[1] == Mages || order[1] == Lancers || order[1] == Stands || order[1] == Bomb || order[1] == Dragon || order[1] == Vines || order[1] == Waves ? 0f : order[6] == EarlyWords ? FarBehindSec : KnightsBehindSec);
                     if (_castAt < 0f || Time.time < _castAt) return;
                     _castAt = -1f;
                     _waitsForKnights = false;

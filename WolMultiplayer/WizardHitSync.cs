@@ -475,6 +475,13 @@ namespace WolMultiplayer
         internal static bool HoldsHits => HoldUntil > 0 || _together.Count > 0;
         internal static int KeptBack => _together.Count;
 
+        /// <summary>For the test: what is kept back is shown from the next frame on, one in each and the newest first, as if the first copies of the others were lost.</summary>
+        internal static void ShowHeldNewestFirst()
+        {
+            _together.Reverse();
+            HoldUntil = 0;
+        }
+
         private static void LetOneGo()
         {
             _held.Add(_together[0], Time.unscaledTime);
@@ -528,7 +535,7 @@ namespace WolMultiplayer
             bool stunned = (hit.Flags & HitFlags.Stunned) != 0;
             bool holds = stunned || (hit.Effects & HitOutcome.Freeze) != 0;
             bool outlasted = false;
-            bool isNewest = _news.StillHolds(hit);
+            bool isNewest = _news.StillHolds(hit), turns = _news.StillTurns(hit); // both before its flags change
             int uncast = holds && hit.Slot == NetManager.OwnSlot ? LateShots.UncastBasicsAt(hit) : 0; // each blow, also one that holds nobody here any more
             if (!isNewest)
             {
@@ -574,12 +581,13 @@ namespace WolMultiplayer
                 && (hit.Effects & HitOutcome.Freeze) == 0 && CastBeganAfter(wizard, hit);
             var looked = wizard.facingDirection;
             bool lookedRight = wizard.isFacingRight;
+            if (!turns) hit.Faces = (byte)looked; // all that follows, and a stun that is made up for later, goes by this
             if ((hit.Flags & HitFlags.Stunned) != 0) Diagnostics.SyncRecorder.BlowTold(hit.Slot, hit.Number, "stuns");
-            Show(wizard, hit, stunned);
+            Show(wizard, hit, stunned && isNewest);
             BlowBursts.Told(wizard.health, hit.Burst, Time.unscaledTime);
             if (outlasted) OwnActionPrediction.PushInCast(wizard, InfoOf(hit));
             else if ((hit.Flags & HitFlags.Stunned) != 0) OwnActionPrediction.Thrown(wizard);
-            if (castTurnsAfter)
+            if (castTurnsAfter || !turns)
             {
                 wizard.facingDirection = looked;
                 wizard.isFacingRight = lookedRight;

@@ -108,6 +108,9 @@ function Get-DllFaults([byte[]]$bytes, [string]$version) {
         if ($plugins.Count -ne 1) { "WolMultiplayer.dll has $($plugins.Count) plugins, not one: $($plugins -join ', ')" }
         $said = [string]@($plugin[0].CustomAttributes | Where-Object { $_.AttributeType.Name -eq "BepInPlugin" })[0].ConstructorArguments[2].Value
         if ($version -and $said -cne $version) { "WolMultiplayer.dll says it is $said, not $version" }
+        # Thunderstore's rule (WolMultiplayer.csproj)
+        $about = @($module.Assembly.CustomAttributes | Where-Object { $_.AttributeType.Name -eq "AssemblyMetadataAttribute" } | ForEach-Object { "$($_.ConstructorArguments[0].Value)=$($_.ConstructorArguments[1].Value)" })
+        if (-not ($about -like "AI_Assisted_Creation=*generative AI*") -or -not ($about -like "AI_Model_Vendor=*Claude Code*")) { "WolMultiplayer.dll does not say that it was made with AI" }
         $assembly = $module.Assembly.Name.Version.ToString(3)
         if ($assembly -ne $said) { "WolMultiplayer.dll is $assembly to Windows and $said to BepInEx" }
     }
@@ -118,6 +121,7 @@ function Get-DllFaults([byte[]]$bytes, [string]$version) {
 
 $PackageName = "for-Thunderstore-only.zip"   # says to whoever looks at the release that it is not theirs. thunderstore.py asks for this name
 $PackageTexts = "manifest.json", "README.md"
+$MadeWithAi = "texts were written with Claude Code"   # thunderstore.py asks for the same words
 
 function Get-Repository([string]$given) {
     if (-not $given) { $given = [string]@(& git -C $RepoRoot remote get-url origin 2>$null)[0] }
@@ -166,6 +170,7 @@ function Get-PackageTextFaults([string]$name, [byte[]]$bytes, [string]$version) 
     if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB) { "$name begins with a BOM" }
     if ($text -cmatch '<[A-Z]+>') { "$name has a place that was not filled in: $($Matches[0])" }
     if ($name -eq "README.md") {
+        if (-not $text.Contains($MadeWithAi)) { "README.md does not say that the mod was made with AI, as Thunderstore asks: '$MadeWithAi'" }
         foreach ($link in [regex]::Matches($text, '\]\(([^)]*)\)')) { if (-not $link.Groups[1].Value.StartsWith("https://")) { "README.md has a link that is dead in the shop: $($link.Groups[1].Value)" } }
         return
     }
@@ -306,12 +311,12 @@ function Invoke-SelfTest([string]$dir) {
     foreach ($spoiled in @(
             @("manifest.json", $json.Replace("Online_Multiplayer", "Online-Multiplayer"), "*a new package"), @("manifest.json", $json.Replace('"description": "', '"description": "' + ("x" * 250)), "*1 to 250 characters"),
             @("manifest.json", $json.Replace("BepInExPack_of_Legend", "Other"), "*must depend on*"), @("manifest.json", $json.Replace("https://github.com/somebody/some-mod", "<REPOSITORY>"), "*not filled in*links no repository*"),
-            @("manifest.json", "{", "manifest.json cannot be read"), @("README.md", "$page [x](docs/INSTALL.md)", "*dead in the shop: docs/INSTALL.md"), @("README.md", "$page <VERSION>", "*not filled in: <VERSION>"))) {
+            @("manifest.json", "{", "manifest.json cannot be read"), @("README.md", "$page [x](docs/INSTALL.md)", "*dead in the shop: docs/INSTALL.md"), @("README.md", "$page <VERSION>", "*not filled in: <VERSION>"), @("README.md", $page.Replace("Claude Code", "care"), "*does not say that the mod was made with AI*"))) {
         Test-That "$($spoiled[0]): $($spoiled[2])" $spoiled[2] (Get-PackageTextFaults $spoiled[0] ([System.Text.Encoding]::UTF8.GetBytes($spoiled[1])) $version)
     }
     Test-That "a link into this version" "" (Get-DeadLinks "[a](https://github.com/a/b/blob/v1.2.0/README.md#how-to-play) [b](https://github.com/a/b/releases/tag/v1.2.0)")
     Test-That "a link to a file that is not there" "it links docs/GONE.md,*" (Get-DeadLinks "[a](https://github.com/a/b/blob/v1.2.0/docs/GONE.md)")
-    Test-That "a BOM" "README.md begins with a BOM" (Get-PackageTextFaults "README.md" ([byte[]](0xEF, 0xBB, 0xBF, 65)) $version)
+    Test-That "a BOM" "README.md begins with a BOM*" (Get-PackageTextFaults "README.md" ([byte[]](0xEF, 0xBB, 0xBF, 65)) $version)
     Test-That "no picture" "icon.png is no PNG of 256x256" (Get-PackageTextFaults "icon.png" ([byte[]](1..30)) $version)
     Test-That "a repository" "" $(if ((Get-Repository "https://github.com/a/b.git") -cne "https://github.com/a/b" -or (Get-Repository "C:/x")) { "is not read" })
     Write-Host ("SELF-TEST: " + $(if ($script:bad -eq 0) { "PASS" } else { "FAIL ($($script:bad) wrong)" }))

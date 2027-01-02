@@ -59,6 +59,7 @@ FlightLog.AfterItsLast	value	whom the host's touched once this flight was over; 
 HitNews._held	slot	one entry for each wizard, always the newest
 HitNews._thawed	slot	one entry for each wizard, always the newest
 HitNews._pulled	slot	one entry for each wizard, always the newest
+HitNews._turned	slot	one entry for each wizard, always the newest
 LastSteps._seen	unity	Unity's number of a shot; what is older than 600 pictures goes, and an old wait never holds a shot
 LeftBehind._heard	id	the enemy's number, given once on a floor
 NetManager._peerSlot	id	the number of a connection, which goes as it ends

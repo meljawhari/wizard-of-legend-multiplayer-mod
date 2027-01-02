@@ -120,7 +120,7 @@ namespace WolMultiplayer.Tests
             foreach (bool shop in new[] { false, true })
             {
                 string? read(string file) => File.Exists(Path.Combine(root, file)) ? Shown(Read(root, file), shop) : null;
-                T.Equal("", string.Join("; ", new[] { "README.md", "CHANGELOG.md", Guide }.SelectMany(f => Dead(f, read))), "links that lead nowhere" + (shop ? ", once the package is there" : ""));
+                T.Equal("", string.Join("; ", new[] { "README.md", "CHANGELOG.md", "docs/TESTING.md", Guide }.SelectMany(f => Dead(f, read))), "links that lead nowhere" + (shop ? ", once the package is there" : ""));
             }
         }
 
@@ -136,6 +136,34 @@ namespace WolMultiplayer.Tests
             T.Check(manifest.Contains("\"version_number\": \"<VERSION>\"") && manifest.Contains("\"website_url\": \"<REPOSITORY>\""), "version and page are filled in, not typed");
             byte[] icon = File.ReadAllBytes(Path.Combine(root, "thunderstore/icon.png"));
             T.Equal("0,0,1,0,0,0,1,0", string.Join(",", icon.Skip(16).Take(8)), "the icon has 256x256");
+        }
+
+        // Thunderstore takes down a mod made with AI that does not say so. What the built DLL says: tools/PatchCheck/Disclosed.cs.
+        private const string MadeWithAi = "Most of this mod's code, tests and texts were written with Claude Code, directed by meljawhari.";
+
+        /// <summary>What is missing of what the package's page and the project say about AI.</summary>
+        private static IEnumerable<string> NotSaid(string page, string project)
+        {
+            if (!page.Contains("\n## Made with AI\n\n" + MadeWithAi + "\n")) yield return "the page in the shop";
+            project = Regex.Replace(project, "<!--.*?-->", "", RegexOptions.Singleline);
+            foreach (string line in new[] { "\"AI_Assisted_Creation\" Value=\"[^\"]*generative AI", "\"AI_Model_Vendor\" Value=\"[^\"]*Claude Code" })
+                if (!Regex.IsMatch(project, "<AssemblyMetadata Include=" + line)) yield return line.Split('"')[1];
+        }
+
+        [Test]
+        private static void ThatItWasMadeWithAiIsSaid()
+        {
+            string? root = SuiteTests.Root();
+            if (root == null) { T.Skip("needs the repository"); return; }
+            string page = Read(root, "thunderstore/README.md"), project = Read(root, "WolMultiplayer/WolMultiplayer.csproj");
+            T.Equal("", string.Join("; ", NotSaid(page, project)), "what Thunderstore asks for");
+            T.Equal("the page in the shop; AI_Assisted_Creation; AI_Model_Vendor", string.Join("; ", NotSaid(page.Replace("Claude Code", "care"), project.Replace("<AssemblyMetadata", "<!-- <AssemblyMetadata").Replace("/>", "/> -->"))), "and it is noticed");
+            T.Check(page.Contains("\nOriginally based on a mod by [SlightlyEpic]("), "whose mod it was still stands there");
+            foreach (string file in new[] { "scripts/make-release.ps1", ".github/scripts/thunderstore.py" })
+            {
+                string words = Regex.Match(Read(root, file), "(?:MadeWithAi|MADE_WITH_AI) = [\"']([^\"']+)[\"']").Groups[1].Value;
+                T.Check(words.Length > 20 && page.Contains(words), "the words that " + file + " looks for: " + words);
+            }
         }
 
         [Test]

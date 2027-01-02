@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace WolMultiplayer
 {
-    // Loot on the floor: coins, platinum, health orbs, relics and arcana. Only the host drops
+    // Loot on the floor: coins, platinum, health orbs, the mana orbs of the hub, relics and arcana. Only the host drops
     // any and decides who gets it. It gives each drop an id and sends once where it lies or lands,
     // and once that it is gone and who took it (MsgType.FloorLoot). Where a coin is in between is
     // each screen's own business: it hops and flies to a wizard by the game's own code.
@@ -52,7 +52,7 @@ namespace WolMultiplayer
             public float PredictedOnClock;  // for the recording: slow motion and long frames are not in it
             public Vector2 LayAt;           // where it was then
             public bool Refused;            // the host did not confirm a pickup: leave it to the host
-            public GameObject? Glow;        // on the wizard that an orb healed
+            public GameObject? Glow;        // on the wizard that took an orb
         }
 
         private static readonly FieldInfo GoldCollected = AccessTools.Field(typeof(Gold), "isCollected");
@@ -172,6 +172,7 @@ namespace WolMultiplayer
                 h.Patch(AccessTools.Method(typeof(Gold), "OnTriggerStay2D"), prefix: Own(nameof(CoinPrefix)));
                 h.Patch(AccessTools.Method(typeof(Platinum), "OnTriggerStay2D"), prefix: Own(nameof(CoinPrefix)));
                 h.Patch(AccessTools.Method(typeof(HealthPowerup), "OnTriggerEnter2D"), prefix: Own(nameof(OrbPrefix)));
+                h.Patch(AccessTools.Method(typeof(ManaPowerup), "OnTriggerStay2D"), prefix: Own(nameof(ManaPrefix)), postfix: Own(nameof(ManaPostfix)));
             };
             yield return () =>
             {
@@ -291,6 +292,7 @@ namespace WolMultiplayer
             if (item is Gold) return true;
             if (item is Platinum) kind = FloorDropKind.Platinum;
             else if (item is HealthPowerup) kind = FloorDropKind.Health;
+            else if (item is ManaPowerup) kind = FloorDropKind.Mana;
             else if (item is ItemDrop) kind = FloorDropKind.Relic;
             else if (item is SkillDrop && !GameController.pvpOn) kind = FloorDropKind.Skill;
             else return false;
@@ -565,6 +567,7 @@ namespace WolMultiplayer
             Player? wizard = Wizard(slot);
             if (wizard == null) return false;
             if (mirror.Drop.Kind == FloorDropKind.Health) Glow(mirror, wizard);
+            else if (mirror.Drop.Kind == FloorDropKind.Mana) Refresh(mirror, wizard);
             else if (mirror.Drop.Kind == FloorDropKind.Gold || mirror.Drop.Kind == FloorDropKind.Platinum)
             {
                 if (mirror.Item == null || !mirror.Item.gameObject.activeSelf) return false;
@@ -575,6 +578,13 @@ namespace WolMultiplayer
 
         private static void Glow(Mirror mirror, Player wizard) =>
             mirror.Glow = (GameObject)Object.Instantiate((Object)HealthPowerup.EffectPrefab, wizard.transform.position, Quaternion.identity, wizard.transform);
+
+        // The full meter comes with the wizard's state. That its arcana have no cooldown left each screen does by itself, as the host's game does.
+        private static void Refresh(Mirror mirror, Player wizard)
+        {
+            mirror.Glow = SignatureZone.ManaGlow(wizard);
+            wizard.ResetPlayerCooldowns(true);
+        }
 
         private static void Restore(Mirror mirror)
         {
@@ -628,6 +638,10 @@ namespace WolMultiplayer
                     StatOrbsTaken++;
 #endif
                     break;
+                case FloorDropKind.Mana:
+                    FriendSounds.Play("Powerup", wizard);
+                    Refresh(mirror, wizard);
+                    break;
             }
             item.Disable();
             return true;
@@ -662,6 +676,21 @@ namespace WolMultiplayer
             if (wizard != null && (wizard.health.HealthPercentage < 1f || wizard.health.allowOverheal.CurrentValue))
                 Touched(__instance, wizard.playerID);
             return false;
+        }
+
+        // __state: it lay there before this touch. The game gives it to whatever wizard touches it, but not to a clone.
+        private static bool ManaPrefix(ManaPowerup __instance, Collider2D __0, out bool __state)
+        {
+            __state = __instance.gameObject.activeSelf;
+            if (!IsGuest) return true;
+            Player? wizard = __0.gameObject.CompareTag("Player") && __0.transform.parent != null ? __0.transform.parent.GetComponent<Player>() : null;
+            if (wizard != null) Touched(__instance, wizard.playerID);
+            return false;
+        }
+
+        private static void ManaPostfix(ManaPowerup __instance, Collider2D __0, bool __state)
+        {
+            if (Hosting && __state && !__instance.gameObject.activeSelf) Taken(__instance, __0.transform.parent.GetComponent<Player>());
         }
 
         // A relic that has to be picked up with a button only shows its prompt here.

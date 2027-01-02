@@ -37,6 +37,7 @@ namespace WolMultiplayer
     // (shots-apart 2026-12-30_18-51-38 and _18-57-00, knights-last). So it is put over to the host's way, also while it vanishes already.
     // One whose target is thrown away just then may still reach it where the host's, a moment later, does not and goes after it: it struck 0.15 s sooner, 2.6 units away, and its last run
     // ended as far off (moments-random-versus 2026-12-31_17-06-40, 83.2 s). So it does not strike at one that flees that fast before the host's has; it goes on after it (FleeingTarget).
+    // Its places show that two frames after the blow only, and one struck in between (moments-random-versus 2027-01-02_11-02-09, 78.5 s). So the blow says it too (IsThrown).
     // The last run ends by itself, and nothing was said of it. But the game also ends it in the frame in which the target's body is gone: three of the host's knights vanished so at once, and a guest's,
     // whose body stayed for another knight, ran on and vanished 2.8 units away (spells-chaos 2027-01-02_04-40-00, 82.8 s). So the host tells that too (SharedRun.EndsEarly).
     // One that is ahead of the host's waits at the end of each run until the host's has gathered too (CatchUp.IsEarly).
@@ -113,6 +114,14 @@ namespace WolMultiplayer
             h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), "FixedUpdate"), prefix: Own(nameof(Step)), transpiler: Own(nameof(StrikesTo)));
             h.Patch(Vanish, prefix: Own(nameof(IsGone)));
             h.Patch(AccessTools.DeclaredMethod(typeof(Enemy.EnemyDeadState), "Update"), prefix: Own(nameof(BodyEnds)));
+            h.Patch(AccessTools.Method(typeof(Entity), "ApplyKnockback"), postfix: Own(nameof(IsThrown)));
+        }
+
+        // Guest: the blow that the host told throws this wizard. Not an enemy: the word of its stun has no push, and the game takes that of the last blow here.
+        private static void IsThrown(Entity __instance, AttackInfo __0, bool __result)
+        {
+            if (!__result || _paths.Count == 0 || NetManager.IsHost || !(__instance is Player)) return;
+            _targets.Thrown(Number(__instance), Time.time, __0.knockbackVector.x, __0.knockbackVector.y);
         }
 
         private static readonly AccessTools.FieldRef<Enemy.EnemyDeadState, Enemy> Dead = AccessTools.FieldRefAccess<Enemy.EnemyDeadState, Enemy>("parent");

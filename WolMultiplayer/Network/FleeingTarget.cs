@@ -17,6 +17,13 @@ namespace WolMultiplayer.Network
             its.Sees(now, x, y);
         }
 
+        /// <summary>A blow throws it at this speed.</summary>
+        internal void Thrown(int whom, float now, float speedX, float speedY)
+        {
+            if (!_all.TryGetValue(whom, out var its)) _all[whom] = its = new FleeingTarget();
+            its.Thrown(now, speedX, speedY);
+        }
+
         /// <param name="fromX">Where the knight stands.</param>
         internal bool Flees(int whom, float fromX, float fromY) => _all.TryGetValue(whom, out var its) && its.Flees(fromX, fromY);
 
@@ -25,7 +32,8 @@ namespace WolMultiplayer.Network
 
     /// <summary>
     /// How fast the target of a guest's phantom knight goes away from it, by where it stood in the last steps. The speed of a copy's body says nothing: the
-    /// stream places it.
+    /// stream places it. The places need two frames until they show a throw. A knight that had its target in reach struck 15 ms after the blow, 3.1 units and 0.18 s from the host's
+    /// (moments-random-versus 2027-01-02_11-02-09, 78.5 s), so until then the blow itself says how fast it throws.
     /// </summary>
     internal sealed class FleeingTarget
     {
@@ -36,10 +44,20 @@ namespace WolMultiplayer.Network
         internal const float Fast = 8f;
 
         private const float LeastSec = 0.03f, MostSec = 0.12f; // over so long: a throw shows two frames after it began
+        private const float ShowsSec = 2f * LeastSec; // after a blow, until the places show its throw
         private const int Kept = 16;
 
         private readonly float[] _at = new float[Kept], _x = new float[Kept], _y = new float[Kept];
         private int _count;
+        private float? _thrownAt;
+        private float _speedX, _speedY; // by the last blow
+
+        internal void Thrown(float now, float speedX, float speedY)
+        {
+            _thrownAt = now;
+            _speedX = speedX;
+            _speedY = speedY;
+        }
 
         internal void Sees(float now, float x, float y)
         {
@@ -55,6 +73,11 @@ namespace WolMultiplayer.Network
         {
             if (_count == 0) return false;
             int last = (_count - 1) % Kept;
+            if (_thrownAt is float thrown && _at[last] - thrown < ShowsSec)
+            {
+                float toX = _x[last] - fromX, toY = _y[last] - fromY;
+                if (_speedX * toX + _speedY * toY >= Fast * (float)Math.Sqrt(toX * toX + toY * toY)) return true;
+            }
             for (int back = 1; back < Math.Min(_count, Kept); back++)
             {
                 int then = (_count - 1 - back) % Kept;

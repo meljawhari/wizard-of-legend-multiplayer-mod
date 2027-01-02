@@ -30,7 +30,7 @@ namespace WolMultiplayer.Tests
         {
             // Gold and Platinum::OnTriggerStay2D ask only for the tag "Player". HealthPowerup, ItemDrop and SkillDrop ask for the wizard itself.
             var forAll = new[] { FloorDropKind.Gold, FloorDropKind.Platinum };
-            var itself = new[] { FloorDropKind.Health, FloorDropKind.Skill, FloorDropKind.Relic };
+            var itself = new[] { FloorDropKind.Health, FloorDropKind.Mana, FloorDropKind.Skill, FloorDropKind.Relic };
             foreach (var kind in Kinds)
             {
                 T.Check(forAll.Contains(kind) != itself.Contains(kind), $"{kind} is new: read in the game's code whether anything but a wizard can take it");

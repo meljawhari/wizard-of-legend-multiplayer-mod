@@ -71,6 +71,22 @@ namespace WolMultiplayer.Tests
             T.Check(!Target(0f, 18f, 0, 3).Flees(0f, 0f), "it comes nearer");
             T.Check(!Target(18f, 0f, 9, 3).Flees(0f, 0f), "it flies past");
             T.Check(!Target(0f, -18f, 0, 1).Flees(0f, 0f) && !new FleeingTarget().Flees(0f, 0f), "seen once, or never");
+            // Struck 15 ms after the blow: no place shows the throw yet (moments-random-versus 2027-01-02_11-02-09, 78.5 s).
+            bool FleesAfterABlow(float speedX, float speedY, float after, float? nextX = null)
+            {
+                var it = new FleeingTargets();
+                it.Sees(3, 1f, 22.49f, -16.87f);
+                it.Thrown(3, 1f, speedX, speedY);
+                if (nextX is float x) it.Thrown(3, 1f, x, 0f);
+                it.Sees(3, 1f + after, 22.49f, -16.87f);
+                return it.Flees(3, 22.71f, -14.54f);
+            }
+            T.Check(FleesAfterABlow(-7f, -16f, 0.015f), "a blow has just thrown it away");
+            T.Check(!FleesAfterABlow(0f, -6f, 0.015f), "a small push");
+            T.Check(!FleesAfterABlow(0f, 18f, 0.015f), "towards the knight");
+            T.Check(!FleesAfterABlow(18f, 0f, 0.015f), "past it");
+            T.Check(!FleesAfterABlow(-7f, -16f, 0.1f), "long ago, and it has not moved: something held it");
+            T.Check(!FleesAfterABlow(-7f, -16f, 0.015f, 1f), "the next blow stopped it");
             // Three knights of a cast watch the same one, each once a step; a fourth asks as it sets out.
             var all = new FleeingTargets();
             for (int i = 0; i < 8; i++)

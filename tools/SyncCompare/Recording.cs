@@ -334,6 +334,17 @@ namespace SyncCompare
             return _times[i];
         }
 
+        /// <summary>Since when the game wrote on without a break until then: what was written first in that frame (DrewBetween). The moment itself if nobody measured how long a frame was.</summary>
+        internal long WroteOnSince(long until)
+        {
+            double usual = UsualPicture(until, until);
+            if (_times == null) Array.Sort(_times = Records.Select(r => r.T).ToArray());
+            int i = Array.BinarySearch(_times, until);
+            if (i < 0) return until;
+            while (i > 0 && 2 * (_times[i] - _times[i - 1]) < usual) i--;
+            return _times[i];
+        }
+
         private long[]? _times;
 
         /// <summary>Whether anything at all was written down between two moments, neither of them included.</summary>

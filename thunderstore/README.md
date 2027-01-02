@@ -69,6 +69,12 @@ This is new and has not been tried with real Steam yet. Do it again after you ha
 
 Uninstall it in your mod manager, and empty the box **Launch Options** in Steam if you have pasted the line there. Your save stays as it is.
 
+## Made with AI
+
+Most of this mod's code, tests and texts were written with Claude Code, directed by meljawhari.
+
+It is tested thoroughly: over 2,600 checks without the game, and over 600 tests in which copies of the real game play by themselves, most of them at both 60 and 120 pictures a second, which makes over 1,200 runs in a full round. In over 500 of these tests a program compares what every player sees and hears. [How it is tested](<REPOSITORY>/blob/v<VERSION>/docs/TESTING.md)
+
 ---
 
 Unofficial fan project, not made or endorsed by the makers of Wizard of Legend. Open source, MIT license: [source code](<REPOSITORY>).

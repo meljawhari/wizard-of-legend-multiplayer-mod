@@ -12,6 +12,10 @@ namespace WolMultiplayer.AutoTest
     internal sealed partial class AttackMeetsProof
     {
         private const string PartnerCase = "LightningBoss-partner-struck", PartnerArm = "partner-arm", PartnerStrike = "partner-strike", NoPartner = "no partner";
+        private const string PartnerComes = "LightningBoss-partner-comes", PartnerAway = "partner-away", PartnerBack = "partner-back";
+        private const float AwaySec = 0.15f, NoWordSec = 2f; // how long she is not here after the word, and at most without one
+        private static float _noWordAt, _backAt;
+        private static int _shownEarly;
         private static bool _hearsPartner, _seesPartner;
         private static int _ownNumbers, _ownHeavy, _looksBefore, _partnerLooks; // guest, of its own blow on the partner
         private static float _answerAt;
@@ -77,6 +81,55 @@ namespace WolMultiplayer.AutoTest
             string seen = RisesOverPartner(), here = string.Join(",", HitNumbers.OverPartner.ToArray()), there = GuestSays();
             Tell(PartnerCase, struck && HitNumbers.OverPartner.Count == 2 && _overPartner.Count == 2 && there == here + " own 0 heavy 0 looks 1 seen " + seen && _fault == "",
                 $"numbers over the partner: on the host {here} seen {seen}, the guest says: {(ready ? there : NoPartner)} {_fault}");
+        }
+
+        private IEnumerator TryPartnerComes()
+        {
+            yield return MeetBoss(PartnerComes, "LightningBossLevel");
+            if (_boss == null) yield break;
+            Order(PartnerAway);
+            yield return Until(LimitSec, () => GuestSays() != "");
+            bool ready = GuestSays() == Ready;
+            HitNumbers.OverPartner.Clear();
+            WatchPartner();
+            bool struck = ready && StrikePartner(30, false);
+            Order(PartnerBack);
+            yield return Until(LimitSec, () => GuestSays() != "");
+            string seen = RisesOverPartner(), here = string.Join(",", HitNumbers.OverPartner.ToArray()), there = GuestSays();
+            Tell(PartnerComes, struck && HitNumbers.OverPartner.Count == 1 && _overPartner.Count == 1 && there == here + " early 0 looks 1 seen " + seen && _fault == "",
+                $"a number over the partner before the guest has her: on the host {here} seen {seen}, the guest says: {(ready ? there : NoPartner)} {_fault}");
+        }
+
+        private void ObeyPartnerComes(string[] order, bool isNew)
+        {
+            float now = Time.unscaledTime;
+            if (order[1] == PartnerAway)
+            {
+                if (!isNew) return;
+                bool stands = FightingBoss() is Boss boss && HitLooks.PartnerOf(boss) != null;
+                HitNumbers.OverPartner.Clear();
+                WatchPartner();
+                HitNumbers.BeforePartner = 0;
+                _looksBefore = HitLooks.ShownForHost;
+                _backAt = _answerAt = 0f;
+                Diagnostics.SyncRecorder.StepApart("the lightning boss's partner counts as not made yet on this screen only, until the word of a blow on her is here");
+                HitLooks.PartnerToCome = stands;
+                Answer(order, stands ? Ready : NoPartner);
+                return;
+            }
+            if (isNew) _noWordAt = now + NoWordSec;
+            if (HitLooks.PartnerToCome)
+            {
+                if (_backAt == 0f && HitNumbers.BeforePartner > 0) _backAt = now + AwaySec;
+                if (now < (_backAt > 0f ? _backAt : _noWordAt)) return;
+                _shownEarly = HitNumbers.OverPartner.Count;
+                HitLooks.PartnerToCome = false;
+                _answerAt = now + 1f;
+            }
+            if (_answerAt == 0f || now < _answerAt) return;
+            _answerAt = 0f;
+            Answer(order, HitNumbers.BeforePartner == 0 ? "no word came while she was away"
+                : $"{string.Join(",", HitNumbers.OverPartner.ToArray())} early {_shownEarly} looks {HitLooks.ShownForHost - _looksBefore} seen {RisesOverPartner()}");
         }
 
         private void ObeyPartner(string[] order, bool isNew)

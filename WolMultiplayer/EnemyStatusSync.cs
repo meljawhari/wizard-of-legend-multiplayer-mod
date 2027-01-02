@@ -360,9 +360,9 @@ namespace WolMultiplayer
             if (!CanHave(on))
             {
                 // The guest's own wizard breaks a prop at once, and of two blows in one frame the first set the host's on fire (helpers-2 2026-12-29_17-27-24, 247.6 s): the flame
-                // is not to be seen any more, but is heard as on the host. As in BurnDoTEffect.Init.
-                if (status.OnProp && status.Kind == StatusKind.Burn && !status.IsOver && !status.IsNoBeginning && PropSync.BrokeAt(new Vector2(status.PropX, status.PropY)))
-                    SoundManager.PlayAudioWithDistance("FlameLight", new Vector2(status.PropX, status.PropY), null, 24f, -1f, 1f, false);
+                // is not to be seen any more, but is heard as on the host. The same for an enemy that the next blow killed: here its health is gone, or it has died, before this
+                // word is acted on (relics-4 2027-01-02_10-22-45, 103.9 s: a slow; clear-view-4p 2027-01-02_03-03-03, 81.4 s: the first of two fire blows lit it, the second killed it).
+                if (status.SoundsNow && PlaceOfTheGone(status) is Vector2 place) Sound(status.Kind, place);
                 return;
             }
             if (status.IsOver)
@@ -374,17 +374,42 @@ namespace WolMultiplayer
             // The host tells of one only if nothing stronger ran there. Here it can run a moment longer, and the game would then leave this one out (StrongerStatus).
             // Not of what a joiner is told on a wizard: a stronger one there can be from a blow since.
             if (!(status.Runs && status.OnWizard) && RunningOn(on!.dotManager).TryGetValue(added.ID, out var before) && before.skillLevel > added.skillLevel) EndFirst(on.dotManager, before);
-            // These three have a sound for their beginning (PatchCheck). That of poison and chaos is heard each time they are made longer as well, on the host too.
-            if (status.IsNoBeginning && status.Kind == StatusKind.Burn || status.Runs && (status.Kind == StatusKind.Poison || status.Kind == StatusKind.Chaos)) PropSync.Quietly(() => on!.dotManager.AddDot(added));
+            if (EnemyStatus.IsHeard(status.Kind) && !status.SoundsNow) PropSync.Quietly(() => on!.dotManager.AddDot(added));
             else on!.dotManager.AddDot(added);
             if (status.Runs) SetClock(on!, added, status);
             if (!RunningOn(on!.dotManager).TryGetValue(added.ID, out var runs)) return;
             LostTimeSync.Began(ClockOf(runs), status.HeardMs);
         }
 
-        private static Arrival ArrivalOf(EnemyStatus status) =>
-            status.OnProp ? Arrival.Here // one that is not there has broken
-            : !status.OnWizard ? EnemyStateSync.ArrivalOf(status.Enemy) : WizardOf(status.Enemy) != null ? Arrival.Here : Arrival.ToCome;
+        private static Arrival ArrivalOf(EnemyStatus status)
+        {
+            if (status.OnProp) return Arrival.Here; // one that is not there has broken
+            if (status.OnWizard) return WizardOf(status.Enemy) != null ? Arrival.Here : Arrival.ToCome;
+            var arrival = EnemyStateSync.ArrivalOf(status.Enemy);
+            return arrival == Arrival.Gone && EnemyStateSync.FellJustNow(status.Enemy, out _) ? Arrival.Here : arrival; // it is still heard
+        }
+
+        // Where something was that cannot have a status any more.
+        private static Vector2? PlaceOfTheGone(EnemyStatus status)
+        {
+            if (status.OnProp)
+            {
+                var home = new Vector2(status.PropX, status.PropY);
+                return PropSync.BrokeAt(home) ? home : (Vector2?)null;
+            }
+            if (status.OnWizard) return null;
+            bool fell = EnemyStateSync.FellJustNow(status.Enemy, out var place);
+            var enemy = EnemyStateSync.EntityOf(status.Enemy) ?? (fell ? EnemyStateSync.EntityOrFallen(status.Enemy) : null);
+            return enemy != null ? (Vector2)enemy.transform.position : fell ? (Vector2)place : (Vector2?)null;
+        }
+
+        // As in BurnDoTEffect.Init, SlowDotEffect.PlayAudio, and InitDotVars of the other two.
+        private static void Sound(StatusKind kind, Vector2 at)
+        {
+            if (kind == StatusKind.Chaos) SoundManager.PlayWithDistAndSPR("ChaosLightningCrackle", at, 1f);
+            else if (kind == StatusKind.Poison) SoundManager.PlayAudioWithDistance("ImpactPoison", at, null, 24f, -1f, SoundManager.StandardPitchRange, false);
+            else SoundManager.PlayAudioWithDistance(kind == StatusKind.Burn ? "FlameLight" : "SlowEffect", at, null, 24f, -1f, 1f, false);
+        }
 
         private static Player? WizardOf(int slot)
         {

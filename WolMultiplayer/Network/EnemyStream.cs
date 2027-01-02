@@ -950,6 +950,15 @@ namespace WolMultiplayer.Network
             y = stop.Y + (first.Y - stop.Y) * u;
         }
 
+        /// <summary>The body is not yet shown where the first message of this state had it: a blow shows at once, and the body comes after.</summary>
+        /// <param name="now">As for PositionAt.</param>
+        internal bool IsBefore(byte state, float now)
+        {
+            for (int i = _firsts.Count - 1; i >= 0; i--)
+                if (_firsts[i].State == state) return now - SendInterval < _firsts[i].Time;
+            return (sbyte)(byte)(state - Entry.StateSeq) > 0; // no message knows of it yet
+        }
+
         /// <summary>For how long before that time of the host's the way is drawn straight to a place after it: since the message before.</summary>
         internal float DrawnBefore(double hostSec)
         {

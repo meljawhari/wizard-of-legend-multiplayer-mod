@@ -219,6 +219,31 @@ namespace WolMultiplayer.Tests
             T.Check(guest.StillHolds(Hit(5, 0, HitFlags.Stunned)), "another session");
         }
 
+        // fault-lossy-5-versus 2027-01-02_12-14-43, 65.2 s: blows 134 and 135 of one frame, the repeat of 134 came 30 ms after 135 and turned the wizard to the other side.
+        [Test]
+        private static void ABlowThatWasOvertakenTurnsNobody()
+        {
+            const HitFlags Plain = HitFlags.CanStun | HitFlags.ShowEffect;
+            var guest = new HitNews();
+            WizardHit Hit(int number, int slot, HitFlags flags, HitOutcome effects = HitOutcome.None) =>
+                new WizardHit { Number = (ushort)number, Slot = (byte)slot, Flags = flags, Effects = effects };
+            T.Check(guest.StillTurns(Hit(135, 1, Plain | HitFlags.Stunned)), "the second blow, which came first");
+            T.Check(!guest.StillTurns(Hit(134, 1, Plain | HitFlags.Stunned)), "the first blow");
+            T.Check(!guest.StillTurns(Hit(133, 1, Plain)), "one that stunned nobody");
+            T.Check(guest.StillTurns(Hit(133, 0, Plain | HitFlags.Stunned)), "another wizard");
+            T.Check(guest.StillTurns(Hit(132, 1, HitFlags.FromStatus)), "a burn turns nobody, and is as before");
+            T.Check(guest.StillTurns(Hit(136, 1, Plain)), "a later one that stuns nobody");
+            T.Check(!guest.StillTurns(Hit(135, 1, Plain | HitFlags.Stunned)), "the one before it");
+            T.Check(guest.StillTurns(Hit(138, 1, HitFlags.None, HitOutcome.Freeze)), "ice says where it looks, too");
+            T.Check(!guest.StillTurns(Hit(137, 1, Plain | HitFlags.Stunned)), "a blow from before the ice");
+            guest.PulledAfter(1, 140);
+            T.Check(!guest.StillTurns(Hit(140, 1, Plain | HitFlags.Stunned)), "the last one before a room pulled it: the pull has said where it looks");
+            T.Check(guest.StillTurns(Hit(141, 1, Plain | HitFlags.Stunned)), "one after the pull");
+            T.Check(guest.StillTurns(Hit(65535, 2, Plain)) && guest.StillTurns(Hit(1, 2, Plain)) && !guest.StillTurns(Hit(65534, 2, Plain)), "past the end of the numbers");
+            guest.Clear();
+            T.Check(guest.StillTurns(Hit(5, 1, Plain)), "another session");
+        }
+
         [Test]
         private static void AHitThatBreaksTheIceHasItsPlaceAmongThem()
         {

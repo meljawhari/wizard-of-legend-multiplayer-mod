@@ -15,7 +15,7 @@ namespace WolMultiplayer.PatchCheck
         {
             { "Health: HandleOverdriveProgress", "blows: OwnActionPrediction.AfterFilling" },
             { "OverdriveRegenZone: OnTriggerStay2D", "the arena's zone: SignatureZone.HostCharges" },
-            { "ManaPowerup: OnTriggerStay2D", "the game never drops one (coverage/touch.tsv), and ItemRespawner is the host's (FloorLootSync)" },
+            { "ManaPowerup: OnTriggerStay2D", "the orb of the own room and the hub: on a guest FloorLootSync.ManaPrefix keeps it from filling anything" },
             { "BossRoomEventHandler+<StartPvP>c__Iterator2: MoveNext", "empties it for a duel, on every screen" },
             { "Player: ForceOverdriveExpire", "empties it: with its use, or when ApplyCharge takes one back" },
             { "Player: HandleOverdrive", "its use and its running out: OwnActionPrediction.BeforeSignature, and the host's number after that" },

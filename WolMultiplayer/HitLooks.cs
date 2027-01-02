@@ -44,6 +44,8 @@ namespace WolMultiplayer
 #if DEBUG
         /// <summary>Guest, for the tests: those shown where somebody was whose object is gone.</summary>
         internal static int OverNobody;
+        /// <summary>Guest, for attack-meets: as before the lightning boss's statue has burst, when his partner is not made yet.</summary>
+        internal static bool PartnerToCome;
 #endif
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(651, "looks of hits", Tick); // after the news (604) and the deaths (620)
@@ -58,6 +60,9 @@ namespace WolMultiplayer
         {
             Clear();
             ShownForHost = 0;
+#if DEBUG
+            PartnerToCome = false;
+#endif
         }
 
         private static void Clear()
@@ -143,7 +148,13 @@ namespace WolMultiplayer
             float now = Time.unscaledTime;
             if (next.Puppet != null && EnemyStateSync.ArrivalOf(next.Puppet.Entity) == Arrival.ToCome) return false;
             var health = next.Puppet != null && next.Puppet.Entity != null && next.Puppet.gameObject.activeInHierarchy ? next.Puppet.Entity.health : null;
-            if (next.Look.Partner && (health == null || (health = PartnerOf(next.Puppet!.Entity!)) == null)) return true;
+            if (next.Look.Partner)
+            {
+                if (health == null) return true;
+                health = PartnerOf(next.Puppet!.Entity!);
+                // Not made yet: it waits for her as long as its number does.
+                if (health == null) return HitNumber.ArrivalOver(Arrival.Here, true, false) != Arrival.ToCome || now - next.Since > HitNumber.SeenSec;
+            }
             if (health == null)
             {
                 // A seeker's object goes as it dies. The blow that killed it still has its spark and its sound; there is no body to flash.
@@ -216,6 +227,9 @@ namespace WolMultiplayer
 
         // Not through the property, which makes one.
         internal static Health? PartnerOf(Entity boss) =>
+#if DEBUG
+            PartnerToCome ? null :
+#endif
             boss is LightningBoss its && Girl(its) != null && Girl(its).gameObject.activeInHierarchy ? Girl(its).health : null;
 
         /// <summary>Where what a hit shows belongs.</summary>

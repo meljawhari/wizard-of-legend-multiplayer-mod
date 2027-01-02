@@ -243,6 +243,21 @@ namespace WolMultiplayer.Tests
             T.Equal(90, shown, "shown, with a line that lets nothing through for a quarter of a second");
         }
 
+        // As in fault-jitter-50 2027-01-02_12-14-29: the word was here up to 74 ms before the guest's partner of the lightning boss was made, and she came then.
+        [Test]
+        private static void ANumberWaitsForThePartnerThatIsNotMadeYet()
+        {
+            T.Equal(Arrival.ToCome, HitNumber.ArrivalOver(Arrival.Here, true, false), "the boss stands here, his partner does not");
+            T.Equal(Arrival.Here, HitNumber.ArrivalOver(Arrival.Here, true, true), "both stand here");
+            T.Equal(Arrival.Here, HitNumber.ArrivalOver(Arrival.Here, false, false), "over the boss himself");
+            T.Equal(Arrival.Gone, HitNumber.ArrivalOver(Arrival.Gone, true, false), "the boss is gone: nobody comes any more");
+            T.Equal(Arrival.ToCome, HitNumber.ArrivalOver(Arrival.ToCome, true, false), "the boss is to come");
+            var early = new EarlyNews<HitNumber>(HitNumber.SeenSec);
+            early.Add(new HitNumber { Target = 16439, Partner = true, Damage = 18 }, 67.34f);
+            T.Equal(0, early.Take(67.39f, hit => HitNumber.ArrivalOver(Arrival.Here, hit.Partner, false)).Count, "before the statue bursts");
+            T.Equal(1, early.Take(67.404f, hit => HitNumber.ArrivalOver(Arrival.Here, hit.Partner, true)).Count, "as it bursts");
+        }
+
         // The blow that killed a seeker: its number mostly comes in the frame of the death's news or the next, and at the latest with the last repeat.
         [Test]
         private static void TheNumberOfABlowStillBelongsToADeathOfJustNow()

@@ -1058,6 +1058,15 @@ namespace WolMultiplayer.Tests
             T.Check(longer.IsNoBeginning, "nothing is heard of a burn that is made longer");
             T.Check(new EnemyStatus { Runs = true, Ticks = 3 }.IsNoBeginning, "nor of one that somebody who joins finds");
             T.Check(!new EnemyStatus { Kind = StatusKind.Burn }.IsNoBeginning, "a new one flares up");
+            // relics-4 2027-01-02_10-22-45, 103.9 s: a slow that began as its enemy died.
+            foreach (var kind in new[] { StatusKind.Burn, StatusKind.Slow, StatusKind.Poison, StatusKind.Chaos })
+            {
+                T.Equal(kind != StatusKind.Chaos, new EnemyStatus { Kind = kind }.SoundsNow, kind + " as it begins: of chaos the game plays nothing then");
+                T.Equal(kind == StatusKind.Poison || kind == StatusKind.Chaos, new EnemyStatus { Kind = kind, Again = true }.SoundsNow, kind + " that is made longer");
+                T.Check(!new EnemyStatus { Kind = kind, Runs = true, Ticks = 3, Sec = 1f }.SoundsNow, kind + " that somebody who joins finds");
+                T.Check(!new EnemyStatus { Kind = kind, Runs = true }.SoundsNow, kind + " that is over");
+            }
+            T.Check(!new EnemyStatus { Kind = StatusKind.Shock }.SoundsNow && !new EnemyStatus { Kind = StatusKind.Root }.SoundsNow, "the game has no sound for a shock or a root");
             T.Check(EnemyStatus.Counts(2, 2) && EnemyStatus.Counts(1, 2) && !EnemyStatus.Counts(3, 2), "a weaker one changes nothing, and nobody is told");
             burn.Runs = true;
             burn.Ticks = 2;

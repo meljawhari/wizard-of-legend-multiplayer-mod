@@ -72,6 +72,7 @@ CaughtProof.SetCardSpeed	Animator.set_speed	said	CaughtProof.cs: ObeyLateCard sa
 ChestProof.OthersBlowSpares	VarStat`1.set_CurrentValue mod:SyncRecorder.On	alone	ChestProof.cs: the recording is off for the length of that blow, and the prop is put back
 CrateShotProof.AtEarly	Transform.set_position	said	CrateShotProof.cs: StepApart says as it is armed that the barrel lies a little aside on this screen
 CrateShotProof.BeginsOff	MethodBase.Invoke Projectile.flagForReset	said	CrateShotProof.cs: MakeAside says that the copy makes a shot of its own
+DyingStatusProof.MayLook	both:Health.set_CurrentHealthValue	look	DyingStatusProof.cs: only where the death of a dead enemy is held back for a moment, the lost health before it, as an earlier word brings it
 EndingRun.ChangeArcana	Player.AssignSkillSlot	own	EndingRun.cs: a guest changes its arcana in the hub, and every screen has to show it
 EnemyKindsProof.SeeOnlyThePrey	patch	host	EnemyKindsProof.cs: whom the host's enemies see, and it tells the guests whom they hunt
 F4HelloCorruptor.SendHelloPrefix	patch	alone	F4HarnessSupport.cs: a guest that is refused, so there is no session to compare

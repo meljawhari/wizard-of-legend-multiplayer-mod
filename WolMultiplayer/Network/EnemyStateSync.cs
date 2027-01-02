@@ -19,7 +19,8 @@ namespace WolMultiplayer.Network
         internal Rigidbody2D? Body;
         internal Transform? AimPlace; // guest: stands in for a target that is gone here, see EnemyTarget.StandIn
         internal Collider2D[]? Bodies; // what other bodies push against, see BodyOverlaps
-        internal bool Glides;      // guest: dead, and on its last way (LastWay)
+        internal bool Glides;      // guest: wizards pass through it: dead, and on its last way (LastWay), or cut in a leap or a dash and not yet where the host's was (BehindItsBlow)
+        internal bool PassedAll;   // guest: in the last picture its state let wizards through, as leaps and dashes do
         internal bool HadIce;      // guest: the copy was frozen since the host's ice last broke (EnemyRecovers)
         internal float ShieldOverAt = float.NegativeInfinity; // guest: when the host's shield broke before the copy had raised its own (WindShield, Time.time)
         internal float IceSince;   // host: when its last ice came (Time.time), and in which frame
@@ -2093,7 +2094,23 @@ namespace WolMultiplayer.Network
 #endif
             EnemyArmor.Follow(netId, b.Entry, now);
             if (enemy is FrostKnight knight && b.Entry.Ultimate && netId.AppliedSeq == b.Entry.StateSeq) KnightBarrier.Raise(knight);
+            BehindItsBlow(netId, b, now);
         }
+
+        // A leap or a dash lets wizards through, and is solid again as soon as it ends. A blow ends it here at once, before the body is due where the host's was hit: that one had passed the
+        // wizards already, and the copy went the rest of its way as a solid body and took the own wizard along, 1.04 units (leap-strike 2027-01-02_10-25-52 at 120 pictures, 46.0 s).
+        // So it lets them through until it is where the host's was in that state. One that dies on its way does so too (Die).
+        private static void BehindItsBlow(EnemyNetId netId, EnemyTrack b, float now)
+        {
+            bool passes = LetsWizardsThrough(netId.Entity);
+            netId.Glides = !passes && (netId.PassedAll || netId.Glides) && netId.AppliedSeq >= 0 && EnemyTrack.Interrupts(netId.Entity.fsm.currentStateName)
+                && b.IsBefore((byte)netId.AppliedSeq, now - netId.ShownLate);
+            netId.PassedAll = passes;
+        }
+
+        // By the feet, whatever the state does to them: a leap takes them away, a dash puts them on a layer that meets no wizard.
+        private static bool LetsWizardsThrough(Entity enemy) =>
+            enemy.floorContact != null && (!enemy.floorContact.activeInHierarchy || Physics2D.GetIgnoreLayerCollision(LayerMask.NameToLayer("AllyFloorContact"), enemy.floorContact.layer));
 
         private static void ShowBody(EnemyNetId netId, EnemyTrack b, float now)
         {
@@ -3287,6 +3304,7 @@ namespace WolMultiplayer.Network
             }
             if (death.ArmorFell && !quiet) EnemyArmor.FallsBeforeDeath(entity);
             netId.HostDead = true;
+            netId.Glides = false; // alive; as a dead one it begins anew below
             var from = (Vector2)entity.transform.position;
             bool teleports = Teleports(entity.fsm!.currentState);
             if (entity.health != null && (death.Killed || health != null)) entity.health.CurrentHealthValue = death.Killed ? 0 : health!.Value;

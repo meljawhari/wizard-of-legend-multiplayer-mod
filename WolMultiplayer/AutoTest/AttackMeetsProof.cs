@@ -106,6 +106,8 @@ namespace WolMultiplayer.AutoTest
     //   LightningBoss-partner-struck  the host alone strikes the partner of the lightning boss, then both do, critically: the guest shows the host's numbers
     //                               over it, none of its own, and the look of the blow it did not strike. Without the fix (HitNumbers.IsShared: without the
     //                               HealthProxy): its own number, none of the host's. HitEffects.MayBeHeard without BossOf: the second sound of its own blow
+    //   LightningBoss-partner-comes  the word of a blow on her is on the guest before she is made there: number and look come as she does. Without the fix
+    //                               (HitNumber.ArrivalOver: return enemy): neither ever
     //   FinalBoss-barrier-other-side  the last boss's barrier is up, and the guest's own wizard is on the other side of it than on the host: it goes to the host's
     //                               place through the barrier. Without the fix (LastBossPuppet.BodyOfBarrier: return null): it stays on the wrong side
     //   LightningBoss-orb-burst-at-death  a metal orb begins to burst and the boss dies 0.2 s later: heard on both screens. Not known to fail
@@ -792,7 +794,7 @@ namespace WolMultiplayer.AutoTest
             foreach (var one in InParts)
                 if ((one.Room != null) != StepParts.InRoomOfBoss(one.Name)) throw new InvalidOperationException(one.Name + ": a step in a boss's room begins with his class, and no other");
             // Two orders of one name: the guest obeyed only the first, and counted nothing of the attacks in parts (2026-12-27_22-59-44_L1).
-            var orders = new[] { Arm, Touch, Count, Parts, PartsArm, PartsSay, MinionArm, Landings, WallsArm, WallsSay, LeaveArm, LeaveSay, Aims, Gale, OneAim, OneShot, Shurikens, Traps, Hunts, Way, Orbs, Storms, Back, Bolt, PartnerArm, PartnerStrike, Lone, BarrierArm, BarrierGo, FallsArm, FallsSay, GlowArm, GlowSay };
+            var orders = new[] { Arm, Touch, Count, Parts, PartsArm, PartsSay, MinionArm, Landings, WallsArm, WallsSay, LeaveArm, LeaveSay, Aims, Gale, OneAim, OneShot, Shurikens, Traps, Hunts, Way, Orbs, Storms, Back, Bolt, PartnerArm, PartnerStrike, PartnerAway, PartnerBack, Lone, BarrierArm, BarrierGo, FallsArm, FallsSay, GlowArm, GlowSay };
             if (orders.Distinct().Count() != orders.Length) throw new InvalidOperationException("two orders have the same name");
             _quiet = false;
             _throws = null;
@@ -3616,6 +3618,7 @@ namespace WolMultiplayer.AutoTest
             for (int i = 0; i < StormCases.Length; i++) yield return Guarded(StormCases[i].Name, TryStorm(i));
             yield return Guarded(TurnCase, TryTurns());
             yield return Guarded(PartnerCase, TryPartner());
+            yield return Guarded(PartnerComes, TryPartnerComes());
             for (int i = 0; i < BossesAim.Length; i++)
                 if (BossesAim[i].Room == "LightningBossLevel") yield return Guarded(BossesAim[i].Name, TryAims(i));
             yield return Guarded(DrumCase, TryLeave(DrumCase, "LightningBossLevel", DrumTwice,
@@ -4631,6 +4634,11 @@ namespace WolMultiplayer.AutoTest
             _quiet = true;
             if (isNew) TellWhatStands();
             if (isNew) Diagnostics.SyncRecorder.StepOver(StrikeHeld);
+            if (order[1] == PartnerAway || order[1] == PartnerBack)
+            {
+                if (!Test.IsHostRole) ObeyPartnerComes(order, isNew);
+                return;
+            }
             if (order[1] == PartnerArm || order[1] == PartnerStrike)
             {
                 if (!Test.IsHostRole) ObeyPartner(order, isNew);
@@ -5039,7 +5047,7 @@ namespace WolMultiplayer.AutoTest
                     if (hostTouches || !Cases[i].OnlyHost) yield return NameOf(i, hostTouches);
         }
 
-        public override Func<IEnumerable<string>> StepNames => () => AllNames().Concat(new[] { OrbsCase, TurnCase, PartnerCase, BarrierCase });
+        public override Func<IEnumerable<string>> StepNames => () => AllNames().Concat(new[] { OrbsCase, TurnCase, PartnerCase, PartnerComes, BarrierCase });
 
         // A boss's room is loaded anew only from another one, and a step can leave its enemy there: from the first room on again.
         protected override bool AllAgain => true;

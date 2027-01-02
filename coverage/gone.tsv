@@ -29,7 +29,9 @@ EnemyPuppets.BossTargetPostfix	body	goes on	EnemySyncPatch.cs: an enemy that wen
 EnemyPuppets.LastBossTargetPrefix	body	goes on	EnemySyncPatch.cs: an enemy that went for it goes for the place where it fell (EnemyTarget.NoWizard, Fell)
 EnemyPuppets.TargetPrefix	body	goes on	EnemySyncPatch.cs: an enemy that went for it goes for the place where it fell (EnemyTarget.NoWizard, Fell)
 EnemyRecovers.Show	body	goes on	EnemyRecovers.cs: the ice breaks on the body too; without a body there is nothing in it
-EnemyStatusSync.Show	living	nothing left	EnemyStatusSync.cs: nobody burns or is poisoned after its death; a lethal one is heard all the same
+EnemyStatusSync.ArrivalOf	body	goes on	EnemyStatusSync.cs: the word of a status that began right before the death is not dropped, for its sound
+EnemyStatusSync.PlaceOfTheGone	body	goes on	EnemyStatusSync.cs: that status is heard where the enemy fell (dying-status)
+EnemyStatusSync.Show	living	nothing left	EnemyStatusSync.cs: nobody burns or is poisoned after its death; it is heard all the same (PlaceOfTheGone)
 EnemyTarget.Refresh	body	goes on	EnemySyncPatch.cs: an enemy that went for it goes for the place where it fell (EnemyTarget.NoWizard, Fell)
 EntitySpawnSync.ClientSpawn	body	goes on	EntitySpawnSyncPatch.cs: the minion of a summoner that has just died comes all the same. Not for who joined after its death: there it stays unseen, and the log says so
 EvadePushSync.GuestReceive	living	nothing left	EvadePushSync.cs: a push moves somebody who evades, and a body evades nothing

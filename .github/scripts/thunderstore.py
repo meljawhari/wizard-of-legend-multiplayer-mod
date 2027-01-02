@@ -17,6 +17,8 @@ GITHUB = 'https://api.github.com'
 MOST = 20 * 1024 * 1024
 ROOT = {'manifest.json', 'README.md', 'icon.png'}
 MOD = {'plugins/' + n for n in ('WolMultiplayer.dll', 'LiteNetLib.dll', 'System.Runtime.Serialization.dll', 'WolMultiplayer-LICENSE.txt', 'WolMultiplayer-THIRD-PARTY-NOTICES.md')}
+MADE_WITH_AI = 'texts were written with Claude Code'   # the shop's rule; make-release.ps1 asks for the same words
+AI = 'ai-generated'   # the shop's category for it, in the communities that have one
 PICTURE = re.compile(r'plugins/WolHud/\w+\.png')
 
 
@@ -75,6 +77,7 @@ def faults(data, tag, repository, said):
     try: page = text['README.md'].decode('utf-8')
     except UnicodeDecodeError: return out + ['README.md is not UTF-8']
     if page.startswith('\ufeff'): out.append('README.md begins with a BOM')
+    if MADE_WITH_AI not in page: out.append('README.md does not say that the mod was made with AI, which the rules of Thunderstore ask for')
     if re.search(r'<[A-Z]+>', page): out.append('README.md has a place that was not filled in')
     return out
 
@@ -113,7 +116,23 @@ def words(data):
     return ' '.join(data.decode('utf-8', 'replace').split())[:400]
 
 
-def upload(data, tag, team, token, shop=SHOP):
+def ai_category(shop=SHOP):
+    """(categories for the package, a sentence for the summary). Our community had none on 2 January 2027. Never a reason not to upload."""
+    first = url = '%s/api/experimental/community/%s/category/' % (shop, COMMUNITY); without = 'Uploaded without the category "AI Generated": %s. The README says it.'
+    try:
+        for _ in range(20):   # pages
+            status, _, data = ask(url)
+            if status != 200: return [], without % ('Thunderstore did not say which ones there are (answer %d)' % status)
+            answer = json.loads(data)
+            if any(c['slug'] == AI for c in answer['results']): return [AI], 'With the category "AI Generated".'
+            url = (answer.get('pagination') or answer).get('next_link')
+            if not url: return [], without % 'this community has none'
+            if not url.startswith(first): break
+    except (Wrong, ValueError, KeyError, TypeError, AttributeError): pass
+    return [], without % 'Thunderstore did not say which ones there are'
+
+
+def upload(data, tag, team, token, categories=(), shop=SHOP):
     """The address of the package's page."""
     if not token: raise Wrong('Nothing was uploaded: the secret THUNDERSTORE_TOKEN is missing. Settings, "Secrets and variables", "Actions", tab "Secrets", "New repository secret".')
     if not team: raise Wrong('Nothing was uploaded: THUNDERSTORE_TEAM is missing, both as a variable and as a secret. Settings, "Secrets and variables", "Actions", tab "Variables", "New repository variable": the name of the team on Thunderstore.')
@@ -144,7 +163,7 @@ def upload(data, tag, team, token, shop=SHOP):
             raise Wrong('The file did not arrive at Thunderstore (answer %d). Nothing is published. Choose "Re-run jobs".' % status)
         parts.append({'ETag': headers['ETag'], 'PartNumber': p['part_number']})
     step('the end of the upload', 'usermedia/%s/finish-upload/' % uuid, {'parts': parts})
-    done = step('the package', 'submission/submit/', {'author_name': team, 'communities': [COMMUNITY], 'categories': [], 'community_categories': {}, 'has_nsfw_content': False, 'upload_uuid': uuid})
+    done = step('the package', 'submission/submit/', {'author_name': team, 'communities': [COMMUNITY], 'categories': [], 'community_categories': {COMMUNITY: list(categories)} if categories else {}, 'has_nsfw_content': False, 'upload_uuid': uuid})
     if done.get('package_version', {}).get('version_number') != version: raise Wrong('Thunderstore took the package, but does not name version %s. Look at the page.' % version)
     return '%s/c/%s/p/%s/%s/' % (shop, COMMUNITY, team, NAME)
 
@@ -170,8 +189,9 @@ def main(a):
         else:
             with open(file, 'rb') as f:
                 if f.read() != data: raise Wrong('The package at the release was exchanged while this ran. Choose "Re-run jobs".')
-            page = upload(data, tag, os.environ.get('THUNDERSTORE_TEAM', '').strip(), os.environ.get('THUNDERSTORE_TOKEN', '').strip())
-            line = 'Uploaded version %s. Its page: %s (if *** stands in the address, that is the name of your team, which GitHub hides). All mods of the game: %s/c/%s/' % (tag[1:], page, SHOP, COMMUNITY)
+            categories, about = ai_category()
+            page = upload(data, tag, os.environ.get('THUNDERSTORE_TEAM', '').strip(), os.environ.get('THUNDERSTORE_TOKEN', '').strip(), categories)
+            line = 'Uploaded version %s. Its page: %s (if *** stands in the address, that is the name of your team, which GitHub hides). All mods of the game: %s/c/%s/' % (tag[1:], page, SHOP, COMMUNITY) + ' ' + about
         print('::notice::' + line); tell('GITHUB_STEP_SUMMARY', line); return 0
     except Wrong as e:
         line = ' '.join(str(e).split()); print('::error::' + line); tell('GITHUB_STEP_SUMMARY', line); return 1

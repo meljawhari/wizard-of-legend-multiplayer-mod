@@ -42,6 +42,7 @@ Comparer.cs	WrittenWithIt	FrameMs	16	no pause	the longest such row; the rows the
 Comparer.cs	OfAnUnmadeShotUntilItWentOut	WrittenMs	5	one call	smoke that comes after the shot went out is not its own, not even in the same long frame
 Comparer.cs	HealthBeforeItsOutfit	SameMs	20	two screens	health here, the outfit on the host
 Comparer.cs	WentWithItsThing	SameMs	20	rounding	when it came is reckoned from how long it was seen, written with two digits
+CutInItsFrame.cs	InThatLongFrame	OneCallMs	2	the helper	what Recording.OneCallMs is there: the recorder reads its clock for each entry, and a frame's beginning is reckoned back from its end
 LateWords.cs	DeedOfALancerTakenBack	SameMs	20	rounding	when it came is reckoned from how long it was seen, written with two digits
 Comparer.cs	OfAStrikeTakenBack	SameMomentMs	10	rounding	when it was made is reckoned from an age written with two digits
 Comparer.cs	OfASwordThatTouched	TogetherMs	20	long frame	how far a sword turned in a frame that is looked up

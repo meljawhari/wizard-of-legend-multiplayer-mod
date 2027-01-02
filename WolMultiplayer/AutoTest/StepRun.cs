@@ -17,7 +17,7 @@ namespace WolMultiplayer.AutoTest
     // Two kinds of failure, and both make the run a FAIL: Wrong writes it down and the run goes on, so that one
     // run tells as much as possible; Fail ends the run, for what the steps to come cannot do without. A step
     // that takes too long ends the run too, unless it is marked as not needed.
-    internal abstract class StepRun : IAutoTestScenario
+    internal abstract class StepRun : IAutoTestScenario, IStepTable
     {
         protected sealed class Step
         {
@@ -145,6 +145,11 @@ namespace WolMultiplayer.AutoTest
         }
 
         // -- What a scenario may add ------------------------------------------------------------
+
+        /// <summary>Those that can be played alone (run-autotest.ps1 -Cells). Null: none. The scenario then leaves the others out of Steps, on every screen alike.</summary>
+        public virtual System.Func<System.Collections.Generic.IEnumerable<string>>? StepNames => null;
+        public virtual string WhyNotOften => "";
+        protected IScenarioHost Test => _host; // the name that it has in SoakSession
 
         protected string StepName => Steps[_at].Name;
         // This step answers its dialogues by itself.
