@@ -27,6 +27,21 @@ namespace WolMultiplayer.Tests
             T.Check(worst < 0.001f, "no error while the host agrees");
         }
 
+        // So old was a cast on the host as its wizard had met that input, also over a slow picture here (moments-1 2027-01-01_23-47-40, 65.3 s).
+        [Test]
+        private static void HowOldACastWasAtAnInput()
+        {
+            var history = new PositionHistory();
+            T.Check(!history.TryGetAge(3, 5, out _), "nothing is known yet");
+            for (int seq = 1; seq <= 5; seq++) history.Record((ushort)seq, new Vector2(0f, 0f), sec: seq / 60f);
+            history.Record(6, new Vector2(0f, 0f), sec: 5 / 60f + 0.1f, late: 0.01f);
+            T.Check(history.TryGetAge(3, 5, out float sec) && Near(sec, 2 / 60f), "two inputs: " + sec);
+            T.Check(history.TryGetAge(5, 6, out sec) && Near(sec, 0.11f), "a slow picture: " + sec);
+            T.Check(history.TryGetAge(5, 4, out sec) && sec == 0f, "a blow in the picture of the press");
+            T.Check(!history.TryGetAge(0, 5, out _) && !history.TryGetAge(3, 0, out _), "0 is none");
+            T.Check(!history.TryGetAge(3, 7, out _), "not sent yet");
+        }
+
         // The wizard came to rest 0.13 u beside the host's: at a step of 1/60 s nobody sees it go there, and it ends in the same place.
         [Test]
         private static void OneThatStandsGoesTheLastBitToo()

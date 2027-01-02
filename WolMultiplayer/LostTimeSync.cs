@@ -186,7 +186,7 @@ namespace WolMultiplayer
                 if (wizard == null || wizard.playerID == NetManager.OwnSlot) continue;
                 foreach (var arcana in PlayerStateSync.ArcanaOf(wizard))
                 {
-                    if (arcana == null || arcana.cooldownRef == null || arcana.isUltimate) continue;
+                    if (arcana == null || arcana.cooldownRef == null) continue;
                     int clock = arcana.cooldownRef.remainingTimeStopwatchID;
                     if (!Clocks().TryGetValue(clock, out var values) || !_fresh.CameSinceTheLook(values) || !_begun.ContainsKey(values)) continue;
                     float sooner = LostTime.SoonerFor(_begun[values].Frame);
@@ -256,7 +256,7 @@ namespace WolMultiplayer
         // The arcana that this wizard is casting, if the clock that comes of it has not begun.
         private static void OweCast(Player wizard, float lost, bool hosts)
         {
-            if (wizard.fsm == null || !(wizard.fsm.currentState is Player.SkillState arcana) || arcana.cooldownRef == null || arcana.isUltimate) return;
+            if (wizard.fsm == null || !(wizard.fsm.currentState is Player.SkillState arcana) || arcana.cooldownRef == null) return;
             if (Runs(FirstClock(arcana)) || IsTold(arcana) || LastingThings.CooldownComesIn(arcana) != null) return;
             float sec = LostTime.OfACooldown(hosts, lost, AttackDice.CastAgo(arcana), null, arcana.isHoldSkill && (hosts || !arcana.holdReleased));
             if (sec != 0f) _owed.Add(new Owed { Arcana = arcana, Sec = sec, Until = Time.time + OwedSec, Cast = AttackDice.CastNumber(arcana) });
@@ -428,7 +428,7 @@ namespace WolMultiplayer
         private static IEnumerable<int> Of(Player.SkillState? arcana)
         {
             if (arcana == null) yield break;
-            if (arcana.cooldownRef != null && !arcana.isUltimate) yield return arcana.cooldownRef.remainingTimeStopwatchID;
+            if (arcana.cooldownRef != null) yield return arcana.cooldownRef.remainingTimeStopwatchID;
             if (arcana.cooldownRef != null && arcana.isChargeSkill) yield return arcana.cooldownRef.delayStopwatchID; // the pause between two charges
             if (RefusedCasts.BuffClock(arcana) is int buff) yield return buff;
             if (arcana is Player.SummonDecoyDash decoy) yield return RefusedCasts.HiddenClock(decoy); // nobody sees the wizard for so long

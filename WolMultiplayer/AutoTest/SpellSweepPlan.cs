@@ -46,6 +46,60 @@ namespace WolMultiplayer.AutoTest
             _ => null,
         };
 
+        // Arcana, and the thing of it that goes with its wizard by a clock of its own, longer than the cast. Found in the game's code: whatever an arcana makes that takes its place
+        // from the wizard in every frame and is not let go as the cast ends. Chaos Weapons too, but the next step waits for the end of that buff (EndsBuffs).
+        // The same for what goes with whom the arcana hit: the step puts that one back too, and in versus it is the other wizard.
+        // WentAlong finds one that is missing here.
+        private static readonly string[][] Followers =
+        {
+            new[] { "UseMagSphere", "MagSphere" }, // spells-versus-lightning-guest 2027-01-01_13-44-51, 154.1 s: its glass broke 4.5 units apart
+            new[] { "UseVoltSplinter", "VoltSplinterProjectile" }, // ten seconds (spells-lightning 2026-12-30_10-44-02, 165.3 s)
+            new[] { "UseElectricAura", "ElectricAura" },
+            new[] { "UseAeroRing", "AeroRing" },
+            new[] { "UseVortexOrbital", "VortexOrbital" },
+            new[] { "SummonBoulderShield", "BoulderShield" },
+            new[] { "UseIceChakram", "IceChakram" },
+            new[] { "UseWhirlingAxe", "WhirlingAxe" },
+            new[] { "UseFrostSurf", "Surfboard" }, // bursts as the cast ends, and is gone a second later
+            new[] { "UseExplosiveCharge", "FireBomb" }, // on whom it hit, its fuse burns 0.75 s on (spells-versus-fire-host 2027-01-02_08-07-50, 123.7 s)
+            new[] { "UseIonSpike", "IonSpike" }, // the spike that a hit calls goes with whom was hit until it has struck
+            new[] { "FlameShieldDash", "FlameShield" },
+            new[] { "UseAquaDragon", "AquaDragon" },
+            new[] { "UseAquaBlitz", "WaterBlast" }, // the shield of the upgraded one dissolves for a second after the cast (spells-versus-water-host 2027-01-01_21-29-39)
+            new[] { "UseDragonGrade", "AquaDragon" },
+        };
+        private const float LongestPressSec = 4f; // and the longest burning
+        internal const float LongestFollowerSec = 14f;
+
+        // What looks for somebody by itself and then flies at him. The targets are put back too, 10 units in one frame, and the guest sees that up to 0.1 s later: a missile that set off in
+        // between flew at the old place there and at the new one on the host (spells-fire 2027-01-01_18-56-58, 112.4, 112.7 and 260.2 s). All kinds of the game, with the reason for each that
+        // is not here: coverage/put-back.tsv.
+        internal static readonly string[] Hunters =
+        {
+            "HomingMissile", "MagmaBomb", "ShockDragon", "WindFalcon", "AirSentry",
+            "FlameSeeker", "IceSeeker", "EarthSeeker", "ThunderSeeker", "WindSeeker",
+            "PhantomArcher", "PhantomKnight", "PhantomLancer", "PhantomOrb", "PhantomRogue",
+            "Arrow", "ShockDart", "ShockSpear", "ThunderOrbProjectile", "WaterBounceProjectile", // on to the next one
+            "AquaPrisonProjectile", "BallLightning", "ChaosEraser", // they hold whom they caught
+        };
+
+        /// <summary>The cloud of a poison whose last blow has come: it goes with whom it was on for 1.5 s more (spells-versus-chaos-host 2027-01-01_21-31-57, 137.8 s).</summary>
+        internal const string FadingPoison = "PoisonEffect";
+
+        /// <summary>
+        /// All kinds that a step looks for while it rests. They are noted at the title screen (SceneThings): a search for each took 60 to 220 ms in all, ten times a second, just as the wizards were free
+        /// again, and the guest let go of its stick in that one long picture (29.6, 31.4 and 34.6 s of spells-versus-water-host 2027-01-01_21-29-39).
+        /// </summary>
+        internal static string[] LookedFor => Hunters.Concat(Followers.Select(f => f[1])).Concat(new[] { FadingPoison }).Distinct().ToArray();
+
+        /// <summary>The kinds that this test looks for all the time.</summary>
+        internal static string[] LookedForBy(string scenario) => scenario.StartsWith("spells-", System.StringComparison.Ordinal) ? LookedFor : new string[0];
+
+        internal static string[] FollowsItsWizard(string id) => Followers.Where(f => f[0] == id).Select(f => f[1]).ToArray();
+
+        /// <summary>How long a step waits at most until everything of its casts is over.</summary>
+        internal static float RestSec(params string[] ids) => ids.Any(id => FollowsItsWizard(id).Length > 0) ? LongestFollowerSec : LongestPressSec;
+
         /// <summary>
         /// Its blow comes where the dash began, after the wizard has gone. In versus the other wizard goes there, not after the caster: from 1 s on it ran away from the likeness of
         /// ice, which bursts after 1.5 s, and was hit by nobody (spells-versus-water-host 2026-12-29_16-01-59, 65.4 s). The upgraded dash leaves a second likeness where it ends.

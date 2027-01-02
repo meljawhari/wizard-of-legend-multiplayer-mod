@@ -26,7 +26,7 @@
 #        .\scripts\run-suite.ps1 -Lanes 3 -DryRun        (prints the queue only)
 #        .\scripts\run-suite.ps1 -Calibrate              (how many lanes can this PC run?)
 #
-# Do not play the game while a suite runs: playing changes the real save, which the suite reports.
+# The owner may play their own game (GameDir, ExtraDeployDirs) while a suite runs: a save that it changed is a note, no fault.
 # Keep this file PURE ASCII: PowerShell 5.1 reads BOM-less scripts as ANSI.
 
 param(
@@ -404,8 +404,9 @@ try {
 
     $suiteDir = Join-Path $RunsRoot ("suite-" + (Get-Date -Format "yyyy-MM-dd_HH-mm-ss"))
     New-Item -ItemType Directory -Path $suiteDir -Force | Out-Null
+    $saveSince = [DateTime]::UtcNow
     $saveBefore = Get-RealSaveHashes
-    $saveCopy = Copy-RealSave $saveBefore (Join-Path $suiteDir "real-save-copy")
+    $saveCopy = Copy-RealSaveForRun $saveBefore (Join-Path $suiteDir "real-save-copy")
     if ($saveBefore.Count -eq 0) { Write-Step "WARNING: no real save found in $RealSaveRoot; nothing to guard." }
 
     $settings = Enter-GameSettings $LaneRoot   # held for the whole suite: put back once, at its end
@@ -416,7 +417,10 @@ try {
     $bad = @($results | Where-Object { $_.verdict -ne "PASS" }).Count
     if (-not $Calibrate) { $closing = "SUITE: $(if ($bad) { 'FAIL' } else { 'PASS' }) ($($results.Count - $bad) of $($results.Count) runs passed)" }
     $changed = @(Compare-SaveHashes $saveBefore (Get-RealSaveHashes))
-    if ($changed.Count -gt 0) { $closing = "SUITE: FAIL real-save-changed ($($changed -join ', ')); copy from before the suite: $saveCopy; $closing" }
+    # Each run has judged its own games' sandboxes by itself (Assert-SaveSafe ends the suite).
+    $judged = Get-SaveJudgement $changed (Test-OwnerPlayed $saveSince)
+    if ($judged.Fault) { $closing = "SUITE: FAIL $($judged.Fault); copy from before the suite: $saveCopy; $closing" }
+    if ($judged.Note) { Write-Step $judged.Note }
     Save-Summary $closing
     Write-Host ""
     Get-Content -LiteralPath "$suiteDir\summary.txt" | Write-Host

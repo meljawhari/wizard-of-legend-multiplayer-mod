@@ -194,6 +194,27 @@ namespace WolMultiplayer.Tests
             int dies = code.IndexOf("if (told) PutBody(netId, diedAt);", StringComparison.Ordinal);
             T.Check(dies > 0 && code.IndexOf("Apply(netId, DeadStateName);", dies, StringComparison.Ordinal) < code.IndexOf("PutBody(netId, from);", dies, StringComparison.Ordinal),
                 "a death shows where the host's was, and the body glides there from where it is");
+            int ends = code.IndexOf("WizardHelpers.End(entity);", dies, StringComparison.Ordinal);
+            T.Check(ends > 0 && ends < code.IndexOf("Apply(netId, DeadStateName);", dies, StringComparison.Ordinal), "and a fire, earth or wind minion, which bursts as it is told to go, does so there too");
+        }
+
+        // States and deaths of enemies are shown in stage 620, and messages handed out at 650. The word of where one died came after its death, if both came in one frame
+        // (spells-versus-water-host 2027-01-01_22-33-27, 211.7 s).
+        [Test]
+        private static void WhatTheStatesOfEnemiesAskForIsThereBeforeThem()
+        {
+            if (!(SuiteTests.Root() is string root)) return;
+            var later = new System.Collections.Generic.Dictionary<string, string> { { "BodyLiesAt", "about a body whose death must have been shown" } };
+            int ahead = 0;
+            foreach (string file in Directory.GetFiles(Path.Combine(root, "WolMultiplayer"), "*.cs", SearchOption.AllDirectories))
+                foreach (string line in File.ReadAllLines(file))
+                {
+                    if (!line.Contains("NetManager.Handle") || !line.Contains("=> EnemyStateSync.")) continue;
+                    string method = line.Substring(line.IndexOf("=> EnemyStateSync.", StringComparison.Ordinal) + 18).Split('(')[0];
+                    if (line.Contains("HandleAhead(")) ahead++;
+                    else T.Check(later.ContainsKey(method), $"{Path.GetFileName(file)}: {method} hears of it only after the states and deaths of that frame. HandleAhead, or say why here");
+                }
+            T.Check(ahead > 0, "the word of LetOff is there first");
         }
 
         // The last boss dashes with 40 units a second and is hit on his way: the copy hears of it at once, and its body is a message or more behind (playthrough-rush 2026-12-29_02-10-51,
@@ -418,6 +439,20 @@ namespace WolMultiplayer.Tests
             T.Check(sent.IsOnTheWay(2.5f, 0f), "it has just come to rest: a guest draws it on its way still");
             sent.Told(2.5f, 0f);
             T.Check(!sent.IsOnTheWay(2.5f, 0f), "and now no more");
+        }
+
+        // helpers-1 2027-01-02_00-49-44: a minion carried against a wall died 0.32 units from its last message but one, and burst that far beside.
+        [Test]
+        private static void TheBurstOfAMinionIsToldFromANearerPlace()
+        {
+            var sent = new SentPlaces();
+            sent.Told(0f, 0f);
+            sent.Told(0.2f, 0f);
+            T.Check(!sent.IsOnTheWay(0.32f, 0f), "no fast way: a blow or another state has nothing to tell");
+            T.Check(sent.IsOnTheWay(0.32f, 0f, SentPlaces.FarForABurst), "but a burst would be seen beside");
+            T.Check(!sent.IsOnTheWay(0.15f, 0f, SentPlaces.FarForABurst), "one that all but stands tells nothing");
+            if (!(SuiteTests.Root() is string root)) return;
+            T.Check(File.ReadAllText(Path.Combine(root, "WolMultiplayer", "Network", "EnemyStateSync.cs")).Contains("next?.name == DeadStateName && netId.Entity is BasicMinion ? SentPlaces.FarForABurst : SentPlaces.Far"), "only the death of a minion");
         }
 
         // The same with a body that is about to be moved off: a long frame of the host lies before that, and the straight way sets off with the message before it.

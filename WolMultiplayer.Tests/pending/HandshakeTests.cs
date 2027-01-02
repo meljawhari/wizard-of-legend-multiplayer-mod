@@ -10,7 +10,7 @@ namespace WolMultiplayer.Tests
 {
     internal static class HandshakeTests
     {
-        private const ushort Proto = 8;
+        private const ushort Proto = Handshake.Protocol;
 
         private static HelloMsg Hello(string version, string password, string secret) => new HelloMsg
         {

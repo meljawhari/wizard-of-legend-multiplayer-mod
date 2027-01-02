@@ -13,6 +13,7 @@ CopiedCast.RefusedSec	it begins as the news comes, after the standstill, and a s
 CopiedCast.SteadySec	no wait: how long a silence may be; a standstill is one, and then nothing is judged
 DragonEnd.NearSec	no wait: how close to its own end a dragon counts as ending
 DragonEnd.LastSec	no wait: how long before its own end a dragon strikes nobody any more
+DragonEnd.CryAfterSec	no wait: nothing stands or flies on for it. How much older than the host's at its cry a dragon here has to be before that cry counts as missing; after a standstill it is heard at once, up to CryFreshSec
 DragonEnd.CryToldSec	no wait: how long before the end a cry of the host's is told with it
 EvenRun.PictureSec	no wait: how long a picture is at 60 a second
 OwnPresses.OwnCastSec	no wait: how long ago a cast may be for the host's to be the same one

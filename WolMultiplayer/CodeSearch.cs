@@ -25,6 +25,13 @@ namespace WolMultiplayer
 
         internal CodeSearch(Func<MethodBase, bool> wanted) { _wanted = wanted; }
 
+        /// <summary>Whether it calls something that is wanted. Nothing is taken apart. True also if its bytes could not be read.</summary>
+        internal bool Calls(MethodInfo method)
+        {
+            var code = method.GetMethodBody()?.GetILAsByteArray();
+            return code != null && MayCall(method, code);
+        }
+
         /// <summary>Its instructions, or null if it calls nothing that is wanted.</summary>
         internal List<CodeInstruction>? Open(MethodInfo method)
         {

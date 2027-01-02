@@ -15,8 +15,9 @@ namespace WolMultiplayer.AutoTest
         internal const string Flame = "UseFlameSeekers", Ice = "SummonIceSeekers", Strong = "strong", Thunder = "UseThunderSeekers", EarthMinion = "UseEarthMinion";
         internal const string Slain = "killed", LastEnemy = "last-enemy", Volleys = "shots", ByArcana = "arcana", ByRelic = "relic", SetsDown = "set-down", Pushed = "pushed", LateWord = "late-word", SetsOff = "sets-off", CutShort = "cut-short", Unheard = "unheard", NotYetNamed = "not-yet-named", Pace = "pace", Floor = "familiars-next-floor";
         internal const string Ends = "ends"; // HelperEndsStep.cs
+        internal const string Bursts = "bursts"; // BurstStep.cs
         internal const string OnlyHostHunts = "hunts-only-host", OnlyGuestHunts = "hunts-only-guest";
-        internal const string Cactus = "UsePlantBarrage", Orbitals = "UseVortexOrbital"; // set down like the others, but these steps came later
+        internal const string Cactus = "UsePlantBarrage", Orbitals = "UseVortexOrbital", Breath = "UseDragonBreath"; // set down like the others, but these steps came later
 
         internal sealed class Row
         {
@@ -63,7 +64,7 @@ namespace WolMultiplayer.AutoTest
                     Add(CutShort, Wind, slot, 12);
                 }
                 foreach (bool versus in new[] { false, true })
-                    foreach (string id in setDowns.Where(id => id != Cactus && id != Orbitals))
+                    foreach (string id in setDowns.Where(id => id != Cactus && id != Orbitals && id != Breath))
                         rows.Add(new Row { Name = $"{SetsDown}-{id}-{(versus ? "versus" : "co-op")}", Kind = SetsDown, Id = id, Slot = 1, Sec = 2, Versus = versus });
                 foreach (bool versus in new[] { false, true })
                     rows.Add(new Row { Name = $"{AtNameless}-{(versus ? "versus" : "co-op")}", Kind = AtNameless, Slot = 1, Sec = 8, Versus = versus });
@@ -109,6 +110,14 @@ namespace WolMultiplayer.AutoTest
                 // The host's wizard calls it: a guest's own minion walks by itself before it has its number, and never begins with an attack.
                 foreach (bool versus in new[] { false, true })
                     rows.Add(new Row { Name = $"{SetsOff}-{Fire}-{(versus ? "versus" : "co-op")}", Kind = SetsOff, Id = Fire, Slot = 0, Sec = 10, Versus = versus });
+                // As the cactus: at the end, so that no other step changes its part.
+                foreach (string id in setDowns.Where(id => id == Breath))
+                    foreach (bool versus in new[] { false, true })
+                        rows.Add(new Row { Name = $"{SetsDown}-{id}-{(versus ? "versus" : "co-op")}", Kind = SetsDown, Id = id, Slot = 1, Sec = 2, Versus = versus });
+                foreach (bool versus in new[] { false, true })
+                    foreach (string id in new[] { Water, Fire })
+                        foreach (int slot in new[] { 0, 1 })
+                            if (id == Water || slot == (versus ? 1 : 0)) rows.Add(new Row { Name = Named(Bursts, id, nameOf(slot)) + (versus ? "-versus" : ""), Kind = Bursts, Id = id, Slot = slot, Sec = 9, Versus = versus });
 
                 void AddNameless(string kind, string id, int slot, bool versus) => rows.Add(new Row
                 {

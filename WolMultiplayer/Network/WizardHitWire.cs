@@ -68,6 +68,7 @@ namespace WolMultiplayer.Network
         public float IceX, IceY;           // with Ices: where the wizard stood on the host, see BeginPlaces
         public bool IceFlies;              // with Ices: it was in the middle of a leap there, which goes on in the ice
         public float ParryX, ParryY;       // with Parried: where the wizard's relics let their answer burst
+        public BlowBurst Burst;            // the fire that a Fire Arc or a fire orb made at it, see BlowBursts
         public string Category = "", Skill = "";
 
         /// <summary>Ice comes of it in the wizard's next picture.</summary>
@@ -100,12 +101,13 @@ namespace WolMultiplayer.Network
 
     // Wire format of WizardHit. Uses no Unity type.
     //   [u16 number][u8 slot][u8 attacker][u16 enemyId][u16 met][u16 begun][u8 basics][u8 cut]([u8 made][u8 held][u8 cast][u16 press][f32 cutX, cutY]([f32 heldX, heldY], if any was held), unless cut is 0xFF)[u16 flags][u8 effects][u8 without][u8 setOff][u8 element][u8 subElement]
-    //   [u8 effectLevel][u8 skillLevel][u8 faces][i32 damage]
-    //   [f32 fromX, fromY, pushX, pushY, push, stun, rootSec, freezeSec]([f32 parryX, parryY], only if Parried)([f32 iceX, iceY], only if Ices)[str category][str skill]
+    //   [u8 effectLevel][u8 skillLevel][u8 bits 0-5 faces, 6-7 its burst (BlowBurst.Kind)][i32 damage]
+    //   [f32 fromX, fromY, pushX, pushY, push, stun, rootSec, freezeSec]([f32 parryX, parryY], only if Parried)([f32 iceX, iceY], only if Ices)([s8 x][s8 y][s32 shot][u8 nth] of its burst, if any)[str category][str skill]
     internal static class WizardHitWire
     {
         internal const int MaxName = 96; // bytes
-        private const int MaxMessage = 291;
+        private const int MaxMessage = 299;
+        private const int BurstShift = 6;
         private const byte ElementCount = 10;
 
         internal static byte[] Write(WizardHit hit)
@@ -143,7 +145,7 @@ namespace WolMultiplayer.Network
                 w.Write(hit.SubElement);
                 w.Write(hit.EffectLevel);
                 w.Write(hit.SkillLevel);
-                w.Write(hit.Faces);
+                w.Write((byte)(hit.Faces | hit.Burst.Kind << BurstShift));
                 w.Write(hit.Damage);
                 foreach (float value in new[] { hit.FromX, hit.FromY, hit.PushX, hit.PushY, hit.Push,
                                                 hit.Stun, hit.RootSec, hit.FreezeSec })
@@ -159,6 +161,7 @@ namespace WolMultiplayer.Network
                     w.Write(hit.IceY);
                     w.Write(hit.IceFlies);
                 }
+                if (hit.Burst.Kind != BlowBurst.None) hit.Burst.Write(w);
                 w.Write(hit.Category);
                 w.Write(hit.Skill);
                 return ms.ToArray();
@@ -205,7 +208,8 @@ namespace WolMultiplayer.Network
                 hit.SubElement = r.ReadByte();
                 hit.EffectLevel = r.ReadByte();
                 hit.SkillLevel = r.ReadByte();
-                hit.Faces = r.ReadByte();
+                int faces = r.ReadByte(), burst = faces >> BurstShift;
+                hit.Faces = (byte)(faces & ((1 << BurstShift) - 1));
                 hit.Damage = r.ReadInt32();
                 hit.FromX = Finite(r);
                 hit.FromY = Finite(r);
@@ -226,6 +230,7 @@ namespace WolMultiplayer.Network
                     hit.IceY = Finite(r);
                     hit.IceFlies = r.ReadBoolean();
                 }
+                if (burst != BlowBurst.None) hit.Burst = BlowBurst.Read(r, burst);
                 hit.Category = Name(r);
                 hit.Skill = Name(r);
                 if (hit.Flags > HitFlags.All || (hit.Without & ~hit.Effects) != 0 || hit.SetOff > SetOffRelics.All

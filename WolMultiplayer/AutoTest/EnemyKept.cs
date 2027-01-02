@@ -69,6 +69,7 @@ namespace WolMultiplayer.AutoTest
                 Plugin.Log.LogWarning($"[AUTOTEST] {enemy.name} is in {enemy.fsm.currentStateName} and is not kept still");
                 return false;
             }
+            if (enemy == null) { _kept.Remove(enemy!); return true; } // it fell into a pit meanwhile, and its body is gone
             enemy.enabled = !begins;
             _kept.Remove(enemy);
             if (begins) _kept.Add(enemy);

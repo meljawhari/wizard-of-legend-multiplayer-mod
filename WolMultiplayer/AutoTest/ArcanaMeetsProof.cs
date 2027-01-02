@@ -37,6 +37,9 @@ namespace WolMultiplayer.AutoTest
     //   guest-hears-at-end-<what>-<caster>  Water Ball as the signature, Boulder, Charged Arrow, Chaos Ball, Chaos Pillar, Chaos Beam, Chaos Circle and Chaos Lunge: the guest's has met nobody and
     //                                 has just ended when the word comes. What follows a touch must still come there. Without
     //                                 LateBursts.Show (return -1) they fail. Water Ball also without IsOver in FollowThing: the ball that bursts on at the wall takes the word
+    //   guest-hears-at-end-Falcon-<caster>  and -signature: a Wind Falcon reaches the wall 0.5 s after its cast. As many as on the host must dive at the target then, from where the host's met it: itself, or the
+    //                                 signature's five. Those that it calls at the wall dive at nobody. -timed-...-signature: its time is over in the air, before the wall, and it calls none
+    //                                 by itself. Without FalconSpent in LateBursts all three fail
     //   guest-hears-at-end-beside-ChaosPillar-<caster>  the same, and another pillar 0.8 units away has met the same one on the guest. Without
     //                                 Closest.Reach in FollowThing (beside = kind.Beside) that one takes the word and nothing follows
     //   guest-hears-at-end-number-<what>-<caster>  Chaos Pillar, Chaos Beam, Chaos Circle: the same, and that other one stands at the very place: only
@@ -53,6 +56,8 @@ namespace WolMultiplayer.AutoTest
     //                                 as long as the host's. Without FliesAsLong in ArcanaMeets.FollowThing 0.15 s less
     //   guest-rocks-late-ReboundRock-<caster>  on the guest the cast of Earth Rebound stands for 0.2 s, so the host's word about each of its rocks is here before that rock. As many
     //                                 must burst there as the wizard lands as on the host. Without ReboundRock in MeetingBook.HasOwnNumber the first rock takes the words of the others
+    //   guest-rocks-at-once-ReboundRock-<caster>  as guest-rocks-late, and no rock touches anybody by itself on the guest, and the scene is searched right before each is thrown: each must do as the word says at most three pictures after it has appeared.
+    //                                 Without ArcanaMeets.ThingIsHere 0.1 s later, and the wizard leaps and lands so much too late
     //   guest-misses-at-part-ChaosBall-<caster>  as guest-misses, and one of the five small balls around the guest's is nearer to the host's
     //                                 place than the ball itself. Without "begun" in its line of the table the stage of ArcanaMeets fails.
     //   guest-misses-there-Falcon-<caster>  the signature's Wind Falcon: as guest-misses, and the host's word is read when the guest's falcon is where the host's touched and has touched nobody yet. It must
@@ -101,6 +106,8 @@ namespace WolMultiplayer.AutoTest
     //                                 The host's makes no last blow then, and the guest's must not. Without AwaitsTheDeath in ArcanaMeets it does
     //   guest-meets-pot-<what>-<caster>  Wind Ball, Vacuum Flame and Water Ball, co-op only: an icicle stops the guest's, and there is none on the host. It is taken back and flies on.
     //                                 Without the ball in MeetsWhom.TellsOfPots nobody is told and it stays there
+    //   guest-meets-pot-VacuumFlame-guest  in versus too: the guest's own flame ends at the icicle, its report ends the host's there, and so it must not fly on. Without EndedForItsPlayer in
+    //                                 ArcanaMeets it is taken back and opens a second time
     //   host-meets-pot-WaterBall-<caster>  co-op only: the icicle stands on the host only. The guest's ball has to be over when the host's is. Without the ball in
     //                                 MeetsWhom.TellsOfPots the host tells nobody
     //   host-leaves-behind-first-HeroicLeap-<caster>  the same, and the host's words are here before the guest's own touch. Without StaysBehind in ArcanaMeets.FollowCast it carries it on
@@ -114,6 +121,9 @@ namespace WolMultiplayer.AutoTest
     //                          the line of WindMageSummonTwister in AttackDice.Table: none has a number (playthrough-rush 2026-12-28_17-59-04, 320.7 s)
     //   enemy-bolas-meets      the same for an earth knight's Poison Bolas, which glides to whom it met, and for the ball of a frost summoner, which bursts on at him.
     //   enemy-ball-meets       enemy-arrow-meets: a wind archer's charged arrow, which stays and spins at him. All three in arcana-meets-versus-1 too. Without ArcanaMeets.IsOfAnEnemy there is no word about them, and the guest's met whom its own touched, or nobody (enemies-earth 2026-12-30_22-45-11, 38.1 s)
+    //   enemy-arrow-at-once    the host's word about that arrow is here while the guest's is still on the bow, and the guest has just searched the scene: the arrow must do as the word says within
+    //                          three pictures after it is let go, as a short flight is over soon. Without ArcanaMeets.LookAtOnce only 0.1 s later
+    //   enemy-arrow-at-end     the word comes when the guest's arrow is over: its whirls of air must come there all the same. Without ArcanaMeets.CasterOf in LateBursts.CasterOf none
     //   enemy-twister-misses   the host's meets nobody (Blind); the guest's must not stay at anybody by itself
     // Three parts of each: every arcana, with all its steps, is in one of them (StepParts.Deal). A new line of the table falls into one by itself.
     [Scenario("arcana-meets-1", 1)]
@@ -137,6 +147,7 @@ namespace WolMultiplayer.AutoTest
             public bool Signature;    // in that step
             public bool Trades;       // only guest-trades-places
             public bool There;        // only guest-misses-there
+            public string? Only;      // only this step
             public bool Stays;        // a thing that strikes on for a while where it met somebody
             public bool Parts;        // smaller ones of the same type fly with it
             public bool FliesOn;      // one that only the guest's met goes on as if it had met nobody
@@ -219,19 +230,44 @@ namespace WolMultiplayer.AutoTest
             new Arcana { By = Catcher.CurrentBurst, Id = "UseCurrentBurst", Trades = true, Signature = true, AllSignature = true },
             new Arcana { By = Catcher.VineTrap, Id = "UseVineWave", Away = 1.4f, ByWord = true, Waits = true }, // the first two vines come up beside it
             new Arcana { By = Catcher.Falcon, Id = "UseWindFalcon", There = true, Signature = true, AllSignature = true },
+            new Arcana { By = Catcher.Falcon, Id = "UseWindFalcon", Only = HearsAtEnd },
+            new Arcana { By = Catcher.Falcon, Id = "UseWindFalcon", Only = HearsAtEnd, Signature = true },
+            new Arcana { By = Catcher.Falcon, Id = "UseWindFalcon", Only = EndTimed, Signature = true },
         };
 
         private const string RoomScene = "IceBossLevel"; // a wide, empty room
-        private const string TwisterMeets = "enemy-twister-meets", TwisterMisses = "enemy-twister-misses", TwistersEach = "enemy-twisters-each", BolasMeets = "enemy-bolas-meets", BallMeets = "enemy-ball-meets", ArrowMeets = "enemy-arrow-meets";
-        private static readonly string[] TwisterSteps = { TwisterMeets, TwisterMisses, TwistersEach, BolasMeets, BallMeets, ArrowMeets };
+        private const string TwisterMeets = "enemy-twister-meets", TwisterMisses = "enemy-twister-misses", TwistersEach = "enemy-twisters-each", BolasMeets = "enemy-bolas-meets", BallMeets = "enemy-ball-meets", ArrowMeets = "enemy-arrow-meets",
+            ArrowAtOnce = "enemy-arrow-at-once", ArrowAtEnd = "enemy-arrow-at-end";
+        private static readonly string[] TwisterSteps = { TwisterMeets, TwisterMisses, TwistersEach, BolasMeets, BallMeets, ArrowAtOnce, ArrowAtEnd, ArrowMeets };
         private Type _thrown = typeof(Twister); // what the enemy of this step throws
         private Catcher Thrown => _thrown == typeof(PoisonBolasProjectile) ? Catcher.Bolas : _thrown == typeof(WaterBallProjectile) ? Catcher.WaterBall : _thrown == typeof(WindArcherChargedArrow) ? Catcher.ChargedArrow : Catcher.Twister;
-        private static Type ThrownIn(string who) => who == BolasMeets ? typeof(PoisonBolasProjectile) : who == BallMeets ? typeof(WaterBallProjectile) : who == ArrowMeets ? typeof(WindArcherChargedArrow) : typeof(Twister);
+        private static Type ThrownIn(string who) => who == BolasMeets ? typeof(PoisonBolasProjectile) : who == BallMeets ? typeof(WaterBallProjectile) : IsArrow(who) ? typeof(WindArcherChargedArrow) : typeof(Twister);
+        private static bool IsArrow(string who) => who == ArrowMeets || who == ArrowAtOnce || who == ArrowAtEnd;
+
+        // enemy-arrow-at-once, on the guest: whether the host's word was here as the arrow left the bow, and how many pictures later the arrow did as the word says.
+        private const int AtOncePictures = 3;
+        private static bool _looksBefore, _wordWasHere;
+        private static int _leftBowIn = -1, _followedAfter = -1;
+
+        // The worst moment: the scene was searched right before the arrow could be found.
+        private static void LeavesBow()
+        {
+            if (!_looksBefore || _leftBowIn >= 0) return;
+            _wordWasHere = ArcanaMeets.WordIsHere(Catcher.ChargedArrow, TargetCaught.Enemy);
+            _leftBowIn = Time.frameCount;
+            ArcanaMeets.HasLooked(Catcher.ChargedArrow);
+        }
+
+        private static void Whirls()
+        {
+            if (_leftBowIn >= 0 && _followedAfter < 0) _followedAfter = Time.frameCount - _leftBowIn;
+        }
+
         private static readonly AccessTools.FieldRef<Twister, int> TwisterHits = AccessTools.FieldRefAccess<Twister, int>("hitCount");
         private readonly SortedDictionary<int, int> _hitsOfEach = new SortedDictionary<int, int>(); // by the twister's number, the most seen
         private const float GoneSec = 8f;
         private const float SummonSec = 4f;   // the mage's windup and the flight
-        private const string LeavesBehind = "host-leaves-behind", LeavesFirst = "host-leaves-behind-first", GuestMisses = "guest-misses", BeforeBurst = "guest-hears-before-burst", TradesPlaces = "guest-trades-places", HostMisses = "host-misses", NobodyFirst = "guest-nobody-first", GuestLate = "guest-hears-late", LateUpgraded = "guest-hears-late-upgraded", LateBusy = "guest-hears-late-busy", HearsAtEnd = "guest-hears-at-end", EndBeside = "guest-hears-at-end-beside", EndThere = "guest-hears-at-end-number", WordFirst = "guest-word-first", MeetsOther = "guest-meets-other", HeldDies = "guest-held-dies", LastBlow = "guest-last-blow", ToldFirst = "guest-told-of-other", Elsewhere = "guest-elsewhere", TargetGone = "guest-target-gone", TargetDies = "target-dies", DeadThere = "target-is-dead-there", PotHere = "guest-meets-pot", AtPart = "guest-misses-at-part", RocksLate = "guest-rocks-late", TouchCounts = "guest-touch-counts", TouchRefused = "guest-touch-refused", CastSeen = "cast", RestsAnew = "guest-rests-anew", RestedAnew = "guest-rested-anew";
+        private const string LeavesBehind = "host-leaves-behind", LeavesFirst = "host-leaves-behind-first", GuestMisses = "guest-misses", BeforeBurst = "guest-hears-before-burst", TradesPlaces = "guest-trades-places", HostMisses = "host-misses", NobodyFirst = "guest-nobody-first", GuestLate = "guest-hears-late", LateUpgraded = "guest-hears-late-upgraded", LateBusy = "guest-hears-late-busy", HearsAtEnd = "guest-hears-at-end", EndBeside = "guest-hears-at-end-beside", EndThere = "guest-hears-at-end-number", EndTimed = "guest-hears-at-end-timed", WordFirst = "guest-word-first", MeetsOther = "guest-meets-other", HeldDies = "guest-held-dies", LastBlow = "guest-last-blow", ToldFirst = "guest-told-of-other", Elsewhere = "guest-elsewhere", TargetGone = "guest-target-gone", TargetDies = "target-dies", DeadThere = "target-is-dead-there", PotHere = "guest-meets-pot", AtPart = "guest-misses-at-part", RocksLate = "guest-rocks-late", RocksAtOnce = "guest-rocks-at-once", TouchCounts = "guest-touch-counts", TouchRefused = "guest-touch-refused", CastSeen = "cast", RestsAnew = "guest-rests-anew", RestedAnew = "guest-rested-anew";
         private const float ReadySec = 10f, AppearSec = 8f, FlightSec = 2.5f, KnightThereSec = 0.1f, DeadThereSec = 0.4f, StandsSec = 0.2f, RetrySec = 1f, AnswerSec = 0.1f, LateSec = 2f, BesideBy = 3f, PillarBeside = 0.8f;
         private const float SameSec = 0.7f, TooShortSec = 0.5f; // of a cooldown
 
@@ -265,11 +301,23 @@ namespace WolMultiplayer.AutoTest
             GuestClaims.BelieveAll = true;
             _late = -1;
             _bursts.Clear();
+            ForgetRocks();
             // The game's rocks burst by the first one, those that LateMeets makes up for by the second.
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthBurst), "CreateBurst", new[] { typeof(Vector3), typeof(AttackInfo), typeof(float) }), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockHasBurst)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthBurst), "CreateBurst", new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float) }), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockHasBurst)));
             if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthRebound), "Update"), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(CastStands)));
+            if (!test.IsHostRole)
+            {
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthRebound), "CreateEarthRebound"), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockComes)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthRebound), "Start"), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockAppears)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthRebound), "OnTargetHit"), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockSticks)));
+            }
             F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), "SpawnNewTeleStrike"), prefix: new HarmonyLib.HarmonyMethod(typeof(ArcanaMeetsProof), nameof(Slashes)));
+            if (!test.IsHostRole)
+            {
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(WindArcherChargedArrow), "Release"), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(LeavesBow)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), "CreateSpinEffect"), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(Whirls)));
+            }
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Attack), "CheckCollision"), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(VineStrikes)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VineTrap), "EntityEventHandler"), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(VineTouches)) { priority = Priority.First }, postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(VineTouched)));
             ArcanaMeets.MostStrikes.SetValue(null, 1); // one enemy alone is not struck seven times by one sword
@@ -283,14 +331,15 @@ namespace WolMultiplayer.AutoTest
         }
 
         private bool HasTwisters => Test.OnlySome || _part == 1;
-        private static readonly string[] InVersus = { BolasMeets, BallMeets, ArrowMeets };
+        private static readonly string[] InVersus = { BolasMeets, BallMeets, ArrowAtOnce, ArrowAtEnd, ArrowMeets };
         private string[] EnemySteps => _atWizard ? InVersus : TwisterSteps;
 
-        private static string NameOfStep(string who, Arcana arcana, int caster) => $"{who}-{arcana.By}-{NameOf(caster)}{(arcana.OnlyBack ? "-signature" : "")}";
+        private static string NameOfStep(string who, Arcana arcana, int caster) => $"{who}-{arcana.By}-{NameOf(caster)}{(arcana.OnlyBack || arcana.Only != null && arcana.Signature ? "-signature" : "")}";
 
         // A friend's sword or bolas does nothing at its own touch. The word comes later than that touch and names another one.
         // A list of its own: a step that asked the mod which copies wait would pass without the wait.
         private static readonly Catcher[] CopiesThatWait = { Catcher.FrostSurf, Catcher.Bolas, Catcher.LightningSword, Catcher.Vine, Catcher.PiercingShock, Catcher.ChargedArrow, Catcher.ChaosBall, Catcher.Rogue,
+            Catcher.WindBall, Catcher.VacuumFlame,
             Catcher.EarthWheel, Catcher.Claymore };
         private static bool CopyMustWait(Catcher by) => Array.IndexOf(CopiesThatWait, by) >= 0;
         private static bool IsCopyThatWaits(string who, Arcana arcana, int caster) => who == MeetsOther && caster == 0 && CopyMustWait(arcana.By);
@@ -350,7 +399,7 @@ namespace WolMultiplayer.AutoTest
             var mages = new List<Enemy>(); // for "each" three close together, whose twisters fly at one wizard at the same time
             for (int i = 0; i < (who == TwistersEach ? 3 : 1); i++)
             {
-                var one = Enemy.Spawn(who == BolasMeets ? "EarthKnight" : who == BallMeets ? "FrostSummoner" : who == ArrowMeets ? "WindArcher" : "WindMage", middle + 2f * Vector2.right + 0.5f * i * Vector2.up, Level.levelContainer, false, true, false, true, false);
+                var one = Enemy.Spawn(who == BolasMeets ? "EarthKnight" : who == BallMeets ? "FrostSummoner" : IsArrow(who) ? "WindArcher" : "WindMage", middle + 2f * Vector2.right + 0.5f * i * Vector2.up, Level.levelContainer, false, true, false, true, false);
                 HarmlessEnemy.Make(one); // only when it is told to
                 one.health.deathProof.AddMod(_survive);
                 mages.Add(one);
@@ -364,7 +413,7 @@ namespace WolMultiplayer.AutoTest
             foreach (var mage in mages)
             {
                 string state = AttackMeetsProof.StateOf(mage, who == BolasMeets ? typeof(EarthKnight.EarthKnightPoisonBolasState)
-                    : who == BallMeets ? typeof(FrostSummoner.FrostSummonerAttackState) : who == ArrowMeets ? typeof(WindArcher.WindArcherChargedArrowState) : typeof(WindMage.WindMageSummonTwister));
+                    : who == BallMeets ? typeof(FrostSummoner.FrostSummonerAttackState) : IsArrow(who) ? typeof(WindArcher.WindArcherChargedArrowState) : typeof(WindMage.WindMageSummonTwister));
                 if (state == "" || mage.UpdateTargetInfo(-1f, false) == null) problems.Add("the enemy has no such attack or no target");
                 else mage.fsm.ChangeState(state, true);
             }
@@ -381,11 +430,17 @@ namespace WolMultiplayer.AutoTest
             {
                 bool struck = Wizard(0).health.CurrentHealthValue + Wizard(Guest).health.CurrentHealthValue < healthBefore;
                 if (met == "") problems.Add(struck ? "no word came: the host's struck a wizard and told nobody of it" : "the host's met nobody, so nothing is tested");
+                else if (who == ArrowAtEnd)
+                {
+                    // Its copy flew on and was over; the whirls come all the same, as many as the word brings.
+                    string late = there.Split(' ').FirstOrDefault(e => e.StartsWith("late:" + met.Split(':')[1] + ":", StringComparison.Ordinal)) ?? "";
+                    if (late == "" || late.EndsWith(":0", StringComparison.Ordinal)) problems.Add("no whirl of air came on the guest, whose arrow was over as the word came");
+                }
                 else if (!there.Contains(met.Replace("touch:", "word:"))) problems.Add("the guest's did not follow the host's");
                 if (there.Contains("touch:")) problems.Add("the guest's met somebody by itself");
                 // It goes out after so many touches, so the guest's must count the host's.
                 int Count(string report, string how) => report.Split(' ').Count(e => e.StartsWith(how, StringComparison.Ordinal));
-                if (Count(here, "touch:") != Count(there, "word:")) problems.Add("not as many touches as on the host");
+                if (Count(here, "touch:") != Count(there, who == ArrowAtEnd ? "late:" : "word:")) problems.Add("not as many touches as on the host");
             }
             else if (who == TwistersEach)
             {
@@ -396,6 +451,13 @@ namespace WolMultiplayer.AutoTest
             }
             else if (met != "" || there != CastSeen) problems.Add("it met somebody");
             if (_twisters == 0) problems.Add("nothing was thrown on the host");
+            if (who == ArrowAtOnce)
+            {
+                string[] took = (there.Split(' ').FirstOrDefault(e => e.StartsWith("took:", StringComparison.Ordinal)) ?? "took:none:-1").Split(':');
+                int pictures = int.Parse(took[2], CultureInfo.InvariantCulture);
+                if (took[1] != "here") problems.Add("the word was not here before the guest's arrow left the bow, so nothing is tested");
+                else if (pictures < 0 || pictures > AtOncePictures) problems.Add($"the guest's arrow did as the word says {pictures} pictures after it left the bow, at most {AtOncePictures}");
+            }
             string detail = $"{_twisters} on the host; host {here}; guest {there}";
             if (problems.Count == 0) Test.Pass(who, detail);
             else Test.Fail(who, $"{string.Join("; ", problems.ToArray())} ({detail})");
@@ -405,7 +467,7 @@ namespace WolMultiplayer.AutoTest
             foreach (var mage in mages)
             {
                 mage.health.deathProof.RemoveMod(_survive);
-                mage.health.TakeDamage(new AttackInfo { skillID = "ArcanaMeetsTest", damage = 99999 });
+                if (mage != null) mage.health.TakeDamage(new AttackInfo { skillID = "ArcanaMeetsTest", damage = 99999 });
             }
             yield return Wait(1f);
         }
@@ -423,7 +485,8 @@ namespace WolMultiplayer.AutoTest
         }
 
         private string TwisterReport() => (CastSeen + " " + string.Join(" ", (ArcanaMeets.Log ?? new List<ArcanaMeets.Entry>())
-            .Where(e => e.By == Thrown).Select(e => $"{e.How}:{e.Target}:{e.Marked}").Take(12).ToArray())).TrimEnd();
+            .Where(e => e.By == Thrown).Select(e => $"{e.How}:{e.Target}:{e.Marked}").Take(12).ToArray())
+            + (_looksBefore ? $" took:{(_leftBowIn < 0 ? "none" : _wordWasHere ? "here" : "later")}:{_followedAfter}" : "")).TrimEnd();
 
         // The orders of TwisterStep.
         private void ObeyTwister(string[] order, bool isNew)
@@ -438,11 +501,16 @@ namespace WolMultiplayer.AutoTest
                 _doingTwister = true;
                 ArcanaMeets.Log = new List<ArcanaMeets.Entry>();
                 ArcanaMeets.Blind = Test.IsHostRole && order[2] == TwisterMisses ? TargetCaught.Enemy : -1;
+                ArcanaMeets.WordAtEnd = !Test.IsHostRole && order[2] == ArrowAtEnd;
+                if (ArcanaMeets.WordAtEnd) Diagnostics.SyncRecorder.StepApart("the word about the arrow waits on this screen only, until the arrow is over");
+                _looksBefore = !Test.IsHostRole && order[2] == ArrowAtOnce;
+                _wordWasHere = false;
+                _leftBowIn = _followedAfter = -1;
             }
             else if (order[1] == "go") Answer(order, order[2] == TwistersEach ? EachReport() : TwisterReport());
             else
             {
-                _doingTwister = false;
+                _doingTwister = _looksBefore = ArcanaMeets.WordAtEnd = false;
                 ArcanaMeets.Blind = -1;
             }
         }
@@ -450,7 +518,7 @@ namespace WolMultiplayer.AutoTest
         private string[] StepsOf(Arcana arcana) => StepsOf(arcana, _atWizard);
 
         // In versus there are two wizards: the one that casts, and the one that it meets.
-        private static string[] StepsOf(Arcana arcana, bool atWizard) => arcana.OnlyBack ? new[] { HostMisses } : arcana.Counts ? new[] { TouchCounts } : arcana.Lies ? new[] { TouchRefused } : arcana.Trades ? new[] { TradesPlaces } : arcana.There ? new[] { MissesThere } : new[] { GuestMisses, HostMisses }
+        private static string[] StepsOf(Arcana arcana, bool atWizard) => arcana.Only != null ? new[] { arcana.Only } : arcana.OnlyBack ? new[] { HostMisses } : arcana.Counts ? new[] { TouchCounts } : arcana.Lies ? new[] { TouchRefused } : arcana.Trades ? new[] { TradesPlaces } : arcana.There ? new[] { MissesThere } : new[] { GuestMisses, HostMisses }
             .Concat(arcana.Late ? new[] { GuestLate, LateUpgraded } : new string[0])
             .Concat(arcana.By == Catcher.TeleStrike ? new[] { LateBusy } : new string[0])
             .Concat(arcana.AtEnd ? new[] { HearsAtEnd } : new string[0])
@@ -458,7 +526,7 @@ namespace WolMultiplayer.AutoTest
             .Concat(arcana.By == Catcher.ChaosPillar || arcana.By == Catcher.ChaosBeam || arcana.By == Catcher.ChaosCircle ? new[] { EndThere } : new string[0])
             .Concat(arcana.By == Catcher.VineTrap ? new[] { TwoInReach } : new string[0])
             .Concat(arcana.By == Catcher.ShieldCharge ? new[] { BeforeBurst } : new string[0])
-            .Concat(arcana.By == Catcher.ReboundRock ? new[] { RocksLate } : new string[0])
+            .Concat(arcana.By == Catcher.ReboundRock ? new[] { RocksLate, RocksAtOnce } : new string[0])
             .Concat(arcana.By == Catcher.HeroicLeap ? new[] { LeavesBehind, LeavesFirst } : new string[0])
             .Concat(arcana.Many ? new[] { WordFirst } : new string[0])
             .Concat(arcana.By == Catcher.ScalesHelp ? new[] { RestsAnew, RestedAnew } : new string[0])
@@ -473,7 +541,7 @@ namespace WolMultiplayer.AutoTest
             .Concat(!atWizard && Array.IndexOf(AtTheGone, arcana.By) >= 0 ? new[] { TargetGone } : new string[0])
             .Concat(!atWizard && Array.IndexOf(AtTheDead, arcana.By) >= 0 ? new[] { TargetDies } : new string[0])
             .Concat(!atWizard && Array.IndexOf(PastTheDead, arcana.By) >= 0 ? new[] { DeadThere } : new string[0])
-            .Concat(!atWizard && Array.IndexOf(AtPots, arcana.By) >= 0 ? new[] { PotHere } : new string[0])
+            .Concat(!atWizard && Array.IndexOf(AtPots, arcana.By) >= 0 || arcana.By == Catcher.VacuumFlame ? new[] { PotHere } : new string[0])
             .Concat(arcana.By == Catcher.WaterBall ? new[] { FliesAsLong } : new string[0])
             .Concat(!atWizard && arcana.By == Catcher.WaterBall ? new[] { HostPot } : new string[0])
             .ToArray();
@@ -481,8 +549,12 @@ namespace WolMultiplayer.AutoTest
         private static readonly Catcher[] AtTheGone = { Catcher.ChaosPillar, Catcher.ChaosBeam, Catcher.ChaosCircle, Catcher.WindBall }, AtPots = { Catcher.WindBall, Catcher.VacuumFlame, Catcher.WaterBall },
             AtTheDead = { Catcher.Rogue, Catcher.FreezingLunge }, PastTheDead = { Catcher.EarthDrill, Catcher.BlazingBlitz, Catcher.HeroicLeap, Catcher.WindBall };
         private GameObject? _pot;
+        private bool _atPot; // in versus the other wizard stands aside then
 
-        private static bool IsAtEnd(string who) => who == HearsAtEnd || who == EndBeside || who == EndThere;
+        // The touch of this one ball marks it as used up, so the guest's report of the icicle ends the host's too.
+        private static bool EndsTheHosts(Arcana arcana, int caster) => arcana.By == Catcher.VacuumFlame && caster == Guest;
+
+        private static bool IsAtEnd(string who) => who == HearsAtEnd || who == EndBeside || who == EndThere || who == EndTimed;
 
         private static bool Leaves(string who) => who == LeavesBehind || who == LeavesFirst;
 
@@ -503,7 +575,7 @@ namespace WolMultiplayer.AutoTest
 
         private RigidbodyConstraints2D? _fast;
         private Vector2 StartOf(int slot, int caster, Arcana arcana) =>
-            slot == caster ? Middle + Vector2.left : _atWizard ? TargetPlace(arcana) : Middle + 6f * Vector2.left;
+            slot == caster ? Middle + Vector2.left : _atWizard && !_atPot ? TargetPlace(arcana) : Middle + 6f * Vector2.left;
         private bool AtStart(int caster, Arcana arcana) =>
             new[] { 0, Guest }.All(slot => Vector2.Distance(Wizard(slot).transform.position, StartOf(slot, caster, arcana)) < 0.2f);
 
@@ -512,6 +584,7 @@ namespace WolMultiplayer.AutoTest
         {
             _again = false;
             _armed = false;
+            _atPot = who == PotHere;
             PlaceEverywhere(Wizard(caster), StartOf(caster, caster, arcana));
             PlaceEverywhere(Wizard(1 - caster), StartOf(1 - caster, caster, arcana));
             // The knight comes only when the wizards stand at their places on both screens. In arcana-meets 2026-12-28_10-32-38 the guest's copy was
@@ -545,7 +618,7 @@ namespace WolMultiplayer.AutoTest
                 }
                 // Wherever the guest's own has to meet it, too: a guest's knight that walks is a little behind. In host-misses the Cupid arrow was gone
                 // before it reached it, ended where the host's had hit (arcana-meets 2026-12-28_14-24-58, twice in a row).
-                if (who != Elsewhere && who != MissesThere && who != HostMisses && who != NobodyFirst && who != WordFirst && who != MeetsOther && who != HeldDies && who != LastBlow && who != ToldFirst && who != AimsAside && !Leaves(who) && who != BeforeBurst && who != RocksLate && who != TouchCounts && who != TouchRefused && who != TradesPlaces && !IsAtEnd(who) && !arcana.Waits) body.constraints = free;
+                if (who != Elsewhere && who != MissesThere && who != HostMisses && who != NobodyFirst && who != WordFirst && who != MeetsOther && who != HeldDies && who != LastBlow && who != ToldFirst && who != AimsAside && !Leaves(who) && who != BeforeBurst && who != RocksLate && who != RocksAtOnce && who != TouchCounts && who != TouchRefused && who != TradesPlaces && !IsAtEnd(who) && !arcana.Waits) body.constraints = free;
                 target = MeetingBook.KeyOf(TargetCaught.Enemy, (ushort)knight.GetComponent<EnemyNetId>().Id);
             }
             if ((who == MeetsOther && arcana.Holds && !IsCopyThatWaits(who, arcana, caster) || who == HeldDies) && !_atWizard)
@@ -603,6 +676,15 @@ namespace WolMultiplayer.AutoTest
                 else if (told) problems.Add("the guest's had not ended, so nothing is tested");
                 else if (!Has(there, "late", target)) problems.Add("the guest did nothing at the word");
                 else if (there.Split(' ').Any(e => e.StartsWith($"late:{target}:0", StringComparison.Ordinal))) problems.Add("nothing followed on the guest");
+                if (arcana.By == Catcher.Falcon)
+                {
+                    int due = arcana.Signature ? Five : 1;
+                    float hosts = Along(here, Falcons) ?? 0f, guests = Along(there, Falcons) ?? 0f;
+                    if (hosts != due) problems.Add($"{hosts} falcons dived on the host and not {due}, so nothing is tested");
+                    else if (guests != due) problems.Add($"{guests} of {due} falcons dived at the target on the guest");
+                    else if (!(Along(here, DiveFrom) is float from) || !(Along(there, DiveFrom) is float its)) problems.Add("nobody saw where the falcons began, so nothing is tested");
+                    else if (Mathf.Abs(from - its) > SameDive) problems.Add($"the falcons began to dive at x {Text(its)} on the guest, on the host at {Text(from)}");
+                }
             }
             else if (who == RestsAnew || who == RestedAnew)
             {
@@ -719,6 +801,12 @@ namespace WolMultiplayer.AutoTest
                 else if (guestMet) problems.Add("the guest's met one that it knew to be dead on the host");
                 else if (!Has(there, "fallen", target)) problems.Add("the guest's touched nobody, so nothing is tested");
             }
+            else if (who == PotHere && EndsTheHosts(arcana, caster))
+            {
+                if (!guestMet) problems.Add("the guest's met no pot, so nothing is tested");
+                else if (!Has(here, "ended", target)) problems.Add("the host's did not end at its player's word, so nothing is tested");
+                else if (Has(there, "back", target) || Has(there, "on", target)) problems.Add("it was taken back and opened a second time");
+            }
             else if (who == PotHere)
             {
                 if (hostMet || told) problems.Add("the host's met something, so nothing is tested");
@@ -749,6 +837,14 @@ namespace WolMultiplayer.AutoTest
                 if (hosts < LeastRocks) problems.Add($"{hosts} rocks burst on the host, at least {LeastRocks} must, so nothing is tested");
                 else if (!there.Contains(StoodStill)) problems.Add("the guest's cast did not stand, so nothing is tested");
                 else if (guests != hosts) problems.Add($"{guests} of {hosts} rocks burst on the guest as the wizard landed");
+            }
+            else if (who == RocksAtOnce)
+            {
+                float hosts = Along(here, Bursts) ?? 0f, stuck = Along(there, Stuck) ?? 0f, slowest = Along(there, SlowestRock) ?? 0f;
+                if (hosts < LeastRocks) problems.Add($"{hosts} rocks burst on the host, at least {LeastRocks} must, so nothing is tested");
+                else if (!there.Contains(StoodStill)) problems.Add("the guest's cast did not stand, so nothing is tested");
+                else if (stuck < hosts) problems.Add($"{stuck} rocks on the guest did as the word says, {hosts} on the host");
+                else if (slowest > MostRockFrames) problems.Add($"a rock on the guest did as the word says only {slowest} pictures after it had appeared, at most {MostRockFrames}");
             }
             else if (who == FliesAsLong)
             {
@@ -933,7 +1029,8 @@ namespace WolMultiplayer.AutoTest
                 + (_closed.Count > 0 ? $" {Closed}{string.Join(",", _closed.OrderBy(place => place, StringComparer.Ordinal).ToArray())}" : "") + (_touchedAbove > 0 ? $" {Touched}{_touchedAbove}" : "")
                 + (LateMeets.RocksMadeUpFor > 0 ? $" {Rocks}{LateMeets.RocksMadeUpFor}" : "")
                 + (_bursts.Count > 0 ? $" {Bursts}{_bursts.Count}" : "") + (_stoodFrames > 0 ? $" {StoodStill}{_stoodFrames}" : "")
-                + (_heldKey.HasValue ? " " + HoldsIt + _heldKey : "") + (_rode >= 0f ? $" {Rode}{Text(_rode)}" : "") + (_lied ? " " + Lied : "") + (_there ? $" {Falcons}{_falcons}" : "") + (_bolts > 0 ? $" {Bolts}{_bolts}" : "")
+                + (_rocksStuck > 0 ? $" {Stuck}{_rocksStuck} {SlowestRock}{_slowestRock}" : "")
+                + (_heldKey.HasValue ? " " + HoldsIt + _heldKey : "") + (_rode >= 0f ? $" {Rode}{Text(_rode)}" : "") + (_lied ? " " + Lied : "") + (_there || _dives ? $" {Falcons}{_falcons}" : "") + (_diveFrom is float dive ? $" {DiveFrom}{Text(dive)}" : "") + (_bolts > 0 ? $" {Bolts}{_bolts}" : "")
                  + (RogueTurns.Struck.Count > 0 ? $" {Strikes}{string.Join(",", RogueTurns.Struck.Select(Text).ToArray())} {Asides}{RogueTurns.Asides} {Written}{Diagnostics.TurnRecorder.WordsWritten}" : "") + (QuietEnds.Count > 0 ? $" {Quietly}{QuietEnds.Count}" : "")
                 + (_strikesFrom is Vector2 from ? $" {StrikesAt}{Text(from.x)} {StrikesAtY}{Text(from.y)}" : "")
                 + (_burstAt is float burst ? $" {Burst}{Text(burst)}" : "") + (LeapPlaces.Lands[caster] is Vector2 lands ? $" {Lands}{Text(lands.x)}" : "") + (_backBy >= 0f ? $" {Back}{Text(_backBy)} {WentOn}{Text(_backBy - _backAtWord)}" : "") + (places ? PlacesOf(arcana, caster) : "") + (_sides != "" ? " " + Sides + _sides : "");
@@ -949,6 +1046,30 @@ namespace WolMultiplayer.AutoTest
         private bool _there;  // this step is that one
         private static bool IsCalledNow(WindFalcon falcon) => falcon.gameObject.activeInHierarchy && IsCalled(falcon);
         private int _falcons; // called on this screen, the most at a time
+        // guest-hears-at-end, and -timed: those that dive, and where they were when they were first seen. At 36 units a second two pictures at 30 a second are 2.4 units; the wall is 11 from the target.
+        private const string DiveFrom = "dive-from:";
+        private const float SameDive = 3f, TimedSec = 0.3f; // by then it is 7 units on and past the target
+        private bool _dives, _timed;
+        private float? _diveFrom;
+        private static readonly AccessTools.FieldRef<WindFalcon, bool> HasTarget = AccessTools.FieldRefAccess<WindFalcon, bool>("targetHit");
+
+        private void WatchDives()
+        {
+            var all = SceneThings.All<WindFalcon>();
+            if (_timed)
+                foreach (var falcon in all)
+                {
+                    if (IsCalled(falcon) || falcon.flyTime == TimedSec) continue;
+                    Diagnostics.SyncRecorder.StepApart("the first falcon flies for a shorter time on this screen only");
+                    falcon.flyTime = TimedSec;
+                    falcon.RefreshFlightTime(false);
+                }
+            var diving = all.Where(falcon => falcon.gameObject.activeInHierarchy && HasTarget(falcon)).ToList();
+            if (diving.Count == 0) return;
+            _falcons = Mathf.Max(_falcons, diving.Count);
+            if (_diveFrom == null) _diveFrom = diving.Average(falcon => falcon.transform.position.x);
+        }
+
 
         private static bool FalconWordWaits(TargetCaught word)
         {
@@ -1016,6 +1137,36 @@ namespace WolMultiplayer.AutoTest
         private static int _late = -1;     // guest: the wizard whose cast stands
         private static float _standsUntil; // 0: it has not begun
         private static int _stoodFrames;
+
+        // guest-rocks-at-once. A rock is found in the picture in which it begins or in the next one, and takes the word in the one after that.
+        private const int MostRockFrames = 3;
+        private const string Stuck = "stuck:", SlowestRock = "slowest-rock:";
+        private static readonly Dictionary<int, int> _rockSince = new Dictionary<int, int>(); // guest: in which frame each rock of the step appeared
+        private static int _rocksStuck, _slowestRock;
+
+        private static void ForgetRocks()
+        {
+            _rockSince.Clear();
+            _rocksStuck = _slowestRock = 0;
+        }
+
+        // By chance a look by the clock fell right after the rock, and the step passed without the repair (rehearsal of REBOUNDAHEADOFF, 2027-01-02, one of four).
+        private static void RockComes()
+        {
+            if (_late >= 0) ArcanaMeets.LooksNow(Catcher.ReboundRock);
+        }
+
+        private static void RockAppears(EarthRebound __instance) => _rockSince[__instance.GetInstanceID()] = Time.frameCount;
+
+        // Also after a touch that ArcanaMeets has held back: that one leaves the rock as it was.
+        private static void RockSticks(EarthRebound __instance, bool ___targetHit)
+        {
+            int id = __instance.GetInstanceID();
+            if (!___targetHit || !_rockSince.TryGetValue(id, out int since)) return;
+            _rockSince.Remove(id);
+            _rocksStuck++;
+            _slowestRock = Mathf.Max(_slowestRock, Time.frameCount - since);
+        }
 
         private static void RockHasBurst(EarthBurst __result)
         {
@@ -1160,7 +1311,8 @@ namespace WolMultiplayer.AutoTest
             if (_armed) WatchLastBlow();
             if (_armed) WatchRest();
             if (_armed && _there) _falcons = Mathf.Max(_falcons, SceneThings.All<WindFalcon>().Count(IsCalledNow));
-            if (_there && !Test.IsHostRole && _falcons > 0 && ArcanaMeets.Blind >= 0) // the five end at their last touch, as the host's do
+            if (_armed && _dives) WatchDives();
+            if ((_there || _dives) && !Test.IsHostRole && _falcons > 0 && ArcanaMeets.Blind >= 0) // the five end at their last touch, as the host's do
             {
                 ArcanaMeets.Blind = -1;
                 Diagnostics.SyncRecorder.StepApart("the falcons of this screen touch by themselves again");
@@ -1255,7 +1407,7 @@ namespace WolMultiplayer.AutoTest
                 _late = -1;
                 ArcanaMeets.IsBusy = false;
                 ArcanaMeets.HoldsWord = null;
-                _there = false;
+                _there = _dives = _timed = false;
                 DeathsLate(false);
                 DeadGoOn(false);
                 _toDie = null;
@@ -1267,6 +1419,7 @@ namespace WolMultiplayer.AutoTest
                 {
                     _cast = false;
                     _armed = false;
+                    _atPot = who == PotHere;
                     _standsSince = now;
                     QuietEnds.Count = 0;
                     _halves = who == TwoInReach;
@@ -1279,10 +1432,15 @@ namespace WolMultiplayer.AutoTest
                     _there = who == MissesThere;
                     _wordRead = false;
                     _falcons = 0;
+                    _diveFrom = null;
+                    _dives = arcana.By == Catcher.Falcon && IsAtEnd(who);
+                    _timed = !Test.IsHostRole && who == EndTimed;
+                    if (_dives && !Test.IsHostRole) Diagnostics.SyncRecorder.StepApart("the first falcon touches nobody by itself on this screen only, and ends beyond its target");
                     ArcanaMeets.HoldsWord = _there && !Test.IsHostRole ? FalconWordWaits : (Func<TargetCaught, bool>?)null;
                     if (ArcanaMeets.HoldsWord != null) Diagnostics.SyncRecorder.StepApart("the first falcon touches nobody by itself on this screen only");
                     _bursts.Clear();
-                    _late = !Test.IsHostRole && who == RocksLate ? caster : -1;
+                    ForgetRocks();
+                    _late = !Test.IsHostRole && (who == RocksLate || who == RocksAtOnce) ? caster : -1;
                     _standsUntil = 0f;
                     _stoodFrames = 0;
                     ArcanaMeets.IsBusy = !Test.IsHostRole && who == LateBusy;

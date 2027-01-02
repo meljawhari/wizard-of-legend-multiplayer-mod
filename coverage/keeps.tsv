@@ -6,7 +6,7 @@ AquaBlitzBall.startPosition	still	of a wizard's arcana that asks no wall for its
 BoulderDrop.currentPosition	set	WallReach.MoveWhole: what is noted at the old place goes along; else dust, boom and crater stay behind
 CameraController.spawnPos	still	stands in the level or hangs in the scene; nobody in the mod moves it
 ChaosLunge.currentPosition	looks	the sound of its end comes from where it began, on every screen
-DragonBreath.startPosition	still	of a wizard's arcana that asks no wall for its place, and nobody in the mod moves it once it stands
+DragonBreath.startPosition	set	SetDowns.Move
 DragonGrade.currentPosition	still	of a wizard's arcana that asks no wall for its place, and nobody in the mod moves it once it stands
 EarthAxeBasic.tempPosition	still	noted as it lands or strikes, where it is then
 EarthBoomerang.ultPos	still	noted as it lands or strikes, where it is then

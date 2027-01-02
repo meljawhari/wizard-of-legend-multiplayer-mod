@@ -20,12 +20,12 @@ to *Wizard of Legend* (vanilla = local 2-player only). **Host-authoritative**: t
 and streams authoritative state; clients run input-driven local sims of puppets, corrected by
 the stream (own wizard predicted locally, snapped only on gross divergence).
 
-- **Open source (MIT).** Upstream is `SlightlyEpic/wizard-of-legend-multiplayer-mod` (source, docs,
-  releases, issues). If `git remote -v` shows another `origin`, you are in a fork: work on a branch
-  there and open the pull request against upstream `main`. Commit hashes quoted in PROGRESS.md may
-  refer to the archived private repository.
-- **Version** is in `WolMultiplayer.csproj <Version>` + `Plugin.Version`. Released: 1.1.0.
-  The source holds unreleased work (see CHANGELOG `[Unreleased]`), protocol **8**.
+- **Open source (MIT).** The repository is `meljawhari/wizard-of-legend-online-multiplayer` (source, docs, releases). It began as
+  a fork of `SlightlyEpic/wizard-of-legend-multiplayer-mod` 1.1.0 and has stood by itself since 2 January 2027: nothing is pushed there.
+  Commit hashes quoted in PROGRESS.md may refer to an archived private repository.
+- **Version** is in `WolMultiplayer.csproj <Version>` + `Plugin.Version`. Released: 1.1.0, and 1.9.0
+  as a playtest version (1 January 2027), protocol **8**. Changes since then stand in
+  CHANGELOG `[Unreleased]`; they have protocol **9**, which is unreleased.
 - **Target framework `net35`** - the game runs the legacy **.NET 3.5 Mono** backend (mscorlib
   2.0.0.0). net4.x/netstandard assemblies will NOT load. Hard constraint.
 - C# (`LangVersion=latest`, `Nullable=enable`) compiled to net35.
@@ -95,7 +95,8 @@ the stream (own wizard predicted locally, snapped only on gross divergence).
   together with the game's code, without the game, if `local.props` names a game folder. Tools under `tools/` carry
   their own tests (`dotnet run --project tools/<name>/tests` or `Tests`).
 - **Automated harness** (starts the game - only with the owner's go-ahead, Steam running):
-  - One-time per lane: `.\scripts\setup-lane.ps1 -Lane 0`.
+  - One-time per lane: `.\scripts\setup-lane.ps1 -Lane 0`. A loader (`winhttp.dll`) that does not fit the BepInEx beside it starts the game
+    without the mod, on the real save: lanes take it from `LoaderDir` (local.props), and the scripts refuse a pair that does not fit.
   - One scenario: `.\scripts\run-autotest.ps1 -Scenario <name> [-Instances 1..4] [-Lane n]
     [-UseTcp] [-Chaos <profile>] [-LatencyMs 200] [-TargetFps 144,60] [-Languages English,Japanese] [-Window 21:9]`.
     Some steps of a long test: `-Cells "guest-misses-ChaosBeam-*" [-Times 5]`. Verdict PARTIAL (exit 5 = good): it never counts for the test. First the
@@ -110,11 +111,14 @@ the stream (own wizard predicted locally, snapped only on gross divergence).
   - Test games run on a Windows desktop of their own (`scripts/test-desktop.ps1`), so they never take the keyboard,
     and are muted in the volume mixer (`scripts/mute-games.ps1`; never mute inside the game: sounds are compared). Their
     windows are not on the screen: look at the pictures in the run's folder.
+  - A test game never signs in to Steam by itself (`AutoTest/SteamAway.cs`; check `steam-away` in every run). Steam must run all the same, and shows the
+    game as running: the exe speaks to Steam before the mod runs. Never touch that wrapper.
   - A lane is a set of game copies with its own folders, ports and lock. The harness stops only
     games it started.
   - **Save safety:** test builds with a scenario set use a sandbox save folder, and the harness
     checks that the real save is unchanged. A Debug build with an empty `Scenario` is normal play
-    on the real save: never start a lane's exe by hand. Do not play while a suite runs.
+    on the real save: never start a lane's exe by hand. Playing your own game beside
+    a suite: docs/BUILDING.md says what that needs.
   - **Window:** a game starts at 1280x720, or as `window=4:3|21:9` in the suite says, never as the last one ended. The window
     settings in the registry are the real game's too: the harness puts them back (`put-back-settings.ps1`).
   - A test takes nothing from the PC: mouse, keys, controllers and region are shut out in one place (`AutoTest/OwnWorld.cs`).
@@ -131,10 +135,11 @@ the stream (own wizard predicted locally, snapped only on gross divergence).
    one of the three files names another version, and looks into the zip: nothing missing, nothing too many, both licence files, no test code,
    forward slashes in the names. It prints the SHA-256. Never zip by hand, never ship Debug.
    Before that, at any time: `-Trial` does the same with unreleased work.
+   Beside it lies `for-Thunderstore-only.zip`, the package for mod managers (`-Repository` where there is no git): BUILDING, "Publishing for mod managers".
 3. `.\scripts\measure-baseline.ps1 -Zip <that zip>` unpacks it into clean copies of the game and plays a session of two with it
    (starts games: only with the owner's go-ahead). Only publish what ended with `ZIP: PASS`.
-4. `gh release create vX.Y.Z WolMultiplayer-vX.Y.Z.zip --title vX.Y.Z --notes-file <notes>`
-   (include the SHA-256 in the notes). Binaries live only in GitHub Releases, never in the repo.
+4. `gh release create vX.Y.Z WolMultiplayer-vX.Y.Z.zip for-Thunderstore-only.zip --title vX.Y.Z --notes-file <notes>`
+   (the second file is what `.github/workflows/thunderstore.yml` uploads to Thunderstore: leave it out and nothing is uploaded; include the SHA-256 of both in the notes, and an absolute link to docs/INSTALL.md at this tag: the steps stand only there, and a relative link is dead on a release page). Binaries live only in GitHub Releases, never in the repo.
 CI builds are not possible: compiling needs the game's own DLLs, which can't be uploaded.
 
 ---
@@ -153,7 +158,7 @@ CI builds are not possible: compiling needs the game's own DLLs, which can't be 
   reconnecting and messages (`LobbyScreen.cs`). Other features add lines through its `Extras`.
 - **Steam invites:** a private lobby only says where the game is; lobby members may connect. The
   host serves address and Steam guests at once (`HostTransports`). Scenarios and unit tests use
-  `LoopbackSteam`: they make no Steam call. Never tried against real Steam.
+  `LoopbackSteam`: they make no Steam call. With real Steam the owner has tried it once: see "Open items".
 - **Transport seam (`Network/ITransport.cs`):** multi-peer, per-connection `connId`.
   `UdpTransport` (LiteNetLib, **default**) and `TcpTransport` (fallback). The join target is a
   `JoinTarget`, not a bare address. `NetManager` owns everything above the seam: state, slots,
@@ -197,7 +202,8 @@ CI builds are not possible: compiling needs the game's own DLLs, which can't be 
   PROGRESS "Certification state" says what is proven.
 - Enemy animation parity on guests: needs GREENx2 and a human look before the README limitation
   goes.
-- Steam invites: not tried against real Steam; a person must test them before a release.
+- Steam invites with real Steam: joining by one worked, and so did accepting one in Steam's friends window (the owner, 2027-01-01). Not tried there: our own
+  window on the title screen, and an invite to a closed game.
 - The game has a slot machine prefab but never creates one, so the mod has no code for it.
 - Whole runs from the first floor to the ending are tested by the `playthrough*` scenarios (suite `sweep`).
   None has been green twice on one version yet.
@@ -235,8 +241,8 @@ CI builds are not possible: compiling needs the game's own DLLs, which can't be 
   Compare it with where it was at the input that the host names (`OwnActionPrediction.cs`, `WizardCopies.cs`). Host-owned
   state must be corrected in BOTH directions.
 - **Death state is exactly `"Dead"`** - never `Contains("Dead")`.
-- **Protocol:** 8 is unreleased, so additions go into it. Once it is released, bump
-  `NetManager.ProtocolVersion` on ANY wire change.
+- **Protocol:** 8 went out with 1.9.0. 9 is unreleased: further wire changes go into it, with its entry in `WireFormats.cs`. Once it is released, the next
+  change bumps `Handshake.Protocol` (`NetManager.ProtocolVersion`) to 10 (`coverage/released-wire.tsv` guards it).
 - **Deterministic gates (flags) over frame-timing guards** for cross-instance coordination.
 - **0 is "none"** for every number of an input, a blow or a cast: count with `Network/Numbers.cs`, which leaves it out as the number starts
   over, and keep an old one with `KeptNear`. A unit test looks for numbers counted by hand.
@@ -286,9 +292,10 @@ CI builds are not possible: compiling needs the game's own DLLs, which can't be 
 WolMultiplayer/
   Plugin.cs, PluginPump.cs, Pump.cs, ModFeature.cs   entry, config, per-frame stages, features
   Settings.cs, SettingsMenu.cs, PauseMenuSettingsPatch.cs, HostSettingsSync.cs   options
-  TitleScreenPatch.cs        Online Multiplayer menu
+  TitleScreenPatch.cs        "Online" in the title menu, below Versus
   LobbyScreen.cs, Lobby.cs, ReconnectFlow.cs, HostLeftNotice.cs, RunOverWait.cs,
   SteamInvites.cs                                    lobby, reconnect, leaving, invites
+  SteamStart.cs              copies a mod manager's loader arguments for Steam's launch options, so that an invite starts the mod too (Network/LaunchLine.cs)
   OwnActionPrediction.cs, HitEffects.cs, WizardHitSync.cs     guest feel and hits
   HitNumbers.cs              every number over a hit or a healed wizard is the host's (Network/HitNumbersWire.cs); those of one frame go above each other (NumberRows.cs)
   CardOpening.cs             a guest's card opens at the latest when its enemy is hit or up on the host (Network/CardWait.cs)
@@ -297,7 +304,7 @@ WolMultiplayer/
   GrabSync.cs, EvadePushSync.cs, MenuStance.cs       grabs, evades and pushes, menu stance (Network/MenuWord.cs)
   PullEnds.cs                the speed that a vortex or gravity field leaves a wizard with is the host's (Network/PullWord.cs)
   BodyShoves.cs              a wizard, own or a friend's, glides along when a boss that dashes takes it with him on the host (Network/Shove.cs)
-  BodyOverlaps.cs            guest: the own wizard and an enemy on top of each other pass through each other, and so do a wizard and a dead body on its last way (Network/Overlap.cs); also while the own one is led back; two wizards while one of them is
+  BodyOverlaps.cs            guest: the own wizard and an enemy on top of each other pass through each other, and so do a wizard and a dead body on its last way, or one that lies there while the wizard is stunned or led back (Network/Overlap.cs), and, while it goes with the host's, through every solid thing that moves (coverage/solids.tsv); also while the own one is led back; two wizards while one of them is
   RisingPillars.cs           guest: a wizard passes through the pillars that rise by it; the host says where it goes (Network/Overlap.cs)
   RefusedThings.cs           what a cast that the host refused left on a guest goes: dashes, and arcana things that no field names
   CastMakers.cs              what a sentry, minion, ward, clone or ball makes is of that thing's cast
@@ -305,9 +312,11 @@ WolMultiplayer/
   RogueTurns.cs              the phantom rogues of a wizard strike the way that the host's do (HeldTarget.cs: whom an arcana holds; Network/RogueWays.cs)
   LateShots.cs               shots of a wizard that had already fallen, or whose cast a hit or a pit ended, on the host go out (Network/UnfiredShots.cs, UncastBasics.cs)
   RefusedCounts.cs           the one count of the casts of a press; a cast that the host never made leaves it, and the next one gets its number (Network/PressCasts.cs, ReleaseCounts.cs)
-  RefusedSounds.cs           the sounds of a cast that the host refused, or that a hit stopped there before its work, are cut off on guests
+  RefusedSounds.cs           the sounds of a cast that the host refused, or that a hit stopped there before its work, are cut off on guests; also what a thing that it made sounds later (Works)
   RefusedLooks.cs            the portal, burst or flash with which a thing came goes when the thing is taken back
+                             (also what goes on until somebody stops it, and the sparks of blows of a thing that is taken back)
   LateStrikes.cs             what an arcana strikes long after its cast (a leap as it lands) is seen by guests also when a blow comes right after it
+  DragonBreaths.cs           the blast of a Dragon Breath comes without its wizard from some moment on: on every screen or on none (Network/GoesOffAlone.cs)
   LandingsOwed.cs            the same on every screen when the next cast of its player comes right after it (Network/CutStrikes.cs)
   RunOuts.cs                 the copies of a wizard run out of the end of the same cast as the player's own (Network/RunOut.cs)
   CutBefore.cs               ... and what the other arcana made, if the blow came before the host's wizard did its work
@@ -321,6 +330,7 @@ WolMultiplayer/
   SeekerSync.cs              a seeker goes off at whom it hunts where the host's does, and hurries when that one does, and rolls as it does
   KnockWallSync.cs           the earth boss's flying walls fly, are struck back, meet somebody and burst where the host's do (Network/KnockWallWire.cs)
   EnemyRecovers.cs           an enemy shows that its stun is over, and its ice breaks, when the host's does; a wizard's stars go with its stun (Network/StunRecoverWire.cs)
+  BossStars.cs               the stars over a stunned boss, small boss, pinata or boss dummy go by the host's clock (Network/StunClock.cs; test: AutoTest/BossStarsProof.cs)
   PinataSync.cs              a pinata gets up again when the host's does
   GreeterSync.cs             Tomi, Mimi and Ward of the hub come out on every screen when they do on one (Network/Greeters.cs)
   MimicBite.cs               a mimic that is hit right after its bite has bitten on every screen
@@ -376,10 +386,12 @@ WolMultiplayer/
   PatchGuard.cs              finds two patch pairs that would share one __state
   PatchMemory.cs             lets go of what Harmony keeps of each patched method; long garbage collections came from it
   AttackMemory.cs            the game's list of past hits, which it never empties, forgets after a minute (Network/Forgetting.cs)
-  PatchQueue.cs              the deferred patches, a few each frame at the title screen, more while a guest waits for them; its log line says what they cost. A guest dials only after the last one (NetManager.AllowDialing; test: AutoTest/PatchStopCheck.cs)
+  PatchQueue.cs              the deferred patches, a few each frame at the title screen: 8 ms of it on a host, 10 while a guest waits, 25 after six seconds; its log line says what they cost. A guest dials only after the last one (NetManager.AllowDialing; test: AutoTest/PatchStopCheck.cs)
+  PatchOnce.cs               features write their patches down first, then each method is put together once with all of them, without MonoMod's copies for other mods' hooks (tools/PatchCheck/Once.cs)
   WallContacts.cs            a shot that touches two walls at once ends only once
   LastWalls.cs               a shot whose flight is over just as it comes to a wall shows spark and sound where the host's did (Network/WallsAtTheEnd.cs)
   RoomForStroke.cs           a chaos shot that has come to a stand strikes once more where the host's had room for it (word: Network/ReboundWire.cs, BallAtWall.cs)
+  Network/DiedFirst.cs       a wizard that dies over a pit falls first: its cast ends as by a death all the same
   Network/NeverCast.cs       later casts of a refused press go once the host's wizard did not make them
   AttackDice.cs              attacks roll the same places and directions on every screen
   EvadeDice.cs               whether a blow is evaded is the same roll on every screen (Network/EvadeRolls.cs)
@@ -396,6 +408,7 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
   TrapsUnderWay.cs           traps that are striking as somebody joins do so on the joiner's screen too (Network/TrapClock.cs)
   EndingSync.cs              after a won run: ending, credits, epilogue, winner (Network/RunEnd.cs)
   InputCapture.cs, InputInjector.cs                  input capture and per-slot routing
+  SetDownBeside.cs           who joins, is called into a boss room or gets up again, and everybody as a level begins, is set down on a free place, never inside another wizard
   P2JoinPatch.cs, PlayerActiveSetPatch.cs, SlotEntries.cs, PlayerRoomUIPatch.cs,
   HudShapePatch.cs, LoadLevelSafetyPatch.cs          four-player widening and guards
   SessionLoadout.cs, SaveBackup.cs, SaveCopy.cs      save protection and backup
@@ -404,6 +417,8 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
   StoreStockSyncPatch.cs, RoomTransitionPatch.cs, ArriveTogether.cs, BiomeOrderPatch.cs, RunProgress.cs   world sync
   EnemySyncPatch.cs, LastBossPuppet.cs, SceneEnemySyncPatch.cs, EntitySpawnSyncPatch.cs (+Hooks),
   SurvivalRoomSyncPatch.cs, EnemyScaling.cs          enemies
+  GroupBalance.cs            what three or four wizards get more of: health, enemies, rooms, loot, gold, shorter boss stuns; the host alone uses it (every number: Network/BalanceTable.cs;
+                             tests: AutoTest/GroupBalanceProof.cs, BalanceMenuProof.cs, measured by FloorBuildProof.cs (judged by FloorRule.cs), CrowdCostProof.cs, BossFightProof.cs)
   EnemyStatusSync.cs         enemies burn, are slowed, shocked, poisoned or rooted on guests too; who joins is told of all that run, and when they end early (Network/EnemyStatusWire.cs)
   WavePieces.cs              a wave that a blow stops has come up as far on every screen
   BlobSplitSync.cs           the parts of a blob that splits come from the host (Network/CopyPairs.cs: enemies both sides create)
@@ -423,6 +438,8 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
                              the host decides each round (Network/RoundFollower.cs, VersusNews.cs), and the
                              countdown goes by its clock (Network/RoundCountdown.cs; duel after a boss: TitleWait.cs)
   VersusPlaces.cs            evenly spread start places in versus (Network/FairPlaces.cs)
+  CanvasPlace.cs             where a part of a canvas is on the screen: the one way to ask, never by way of the camera (CanvasShare.cs)
+  VersusScore.cs             the rounds won in versus stand beside the health bar of whoever won them, on every screen (ScorePlaces.cs; test: AutoTest/ScoreCheck.cs)
   VersusScreen.cs            the score rows and match-end buttons that names, arrows, expressions and marks stay off
   OwnPrompts.cs              button prompts and item descriptions for the own wizard only
   BossFightJoin.cs           joining in the middle of a boss fight; boss speeches end with the host's, a late intro is cut; the host says whether the room is won (Network/BossForms.cs, WaitLine.cs; test: AutoTest/BossSpeechProof.cs)
@@ -445,6 +462,7 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
   VortexSync.cs              the air boss's vortex stops the dash of whom the host's stops; the ball of his rest bursts where the host's does
   LeapStrike.cs              what a leaping lancer or boss strikes with comes up where the host's does (Network/LeapPlace.cs)
   FallenBodies.cs            the body of a dead enemy comes to lie where the host's does (Network/DeadBodyWire.cs)
+  DeathPictures.cs           what the picture of a death lets off (a water minion's burst) comes from where the host's died (Network/DeathPlace.cs; the other pictures: tools/PatchCheck/PictureCalls.cs)
   AttackBeats.cs             a boss or enemy that dies in an attack has made as many parts of it on every screen (Network/BeatCount.cs, ToldBlows.cs)
   ArcherAim.cs               an archer, a frost archer or a super archer shoots where the host's holds its bow
   GroundAims.cs              blasts, pillars, arrows from above, thrown bombs, boulders and blobs, leaps of lancers, a thunder rogue's lightning and the blast of a burrowing rogue come down where the host's enemy aimed; the copy waits for that place (Network/AimWait.cs)
@@ -467,13 +485,15 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
   RunSlide.cs                a running wizard gets fast, and slides on when let go, where its player's own does (Network/SlideRule.cs)
   CastHands.cs               another player's wizard strikes with the hand that its player sees (Network/ToldHands.cs)
   EnemySwings.cs             an enemy that begins an attack turns the way the host's did
+  EntrancePace.cs            the air boss keeps nothing of the quicker pace of his laugh when his entrance ends in it (tools/PatchCheck/Paces.cs)
   EnemyPictures.cs           each picture of an enemy's attack looks to the side of the host's (Network/PictureSides.cs; one that walks: WalkTurn.cs)
   SwingWays.cs               each swing of a held basic arcana goes the way its player saw it go (Network/ToldSwings.cs)
   PressFacing.cs             what goes by the stick for walking goes, with that at rest, to where the wizard looks on its player's screen, at the press and later (Network/PressLook.cs); how close the mouse pointer was then (Network/PointerNear.cs)
   WaveWays.cs                waves that steer (earth mage, ice, earth and air boss, the signature of Ice Wave) and the straight ones of wizards come up where the host's do, and so do the trails that enemies lay as they dash (Network/WaveWayWire.cs, TrailPlaces.cs)
   WeaponsGo.cs               Chaos Weapons whose time is up fly the way the host's do (Network/KeptWays.cs)
+  WeaponRing.cs              while they hover, their ring stands for the same way as the host's (Network/RingWords.cs)
   WeaponsBack.cs             one that a cast let go here only, as the host's was cut or refused, comes back (Network/WeaponsLetGo.cs)
-  StepWays.cs                great tornadoes, the second great fireball, rows of Earth Cascade, lunges of the great Freezing Lunge, the last spin of a Chaos Scythe and the burst of a Shield Charge (Network/DashWindow.cs), a thrown hammer and chaos weapons go the way their player's screen told
+  StepWays.cs                great tornadoes, the second great fireball, rows of Earth Cascade, the second dash of an Earth Drill, lunges of the great Freezing Lunge, the last spin of a Chaos Scythe and the burst of a Shield Charge (Network/DashWindow.cs), a thrown hammer and chaos weapons go the way their player's screen told
   MeteorPool.cs              a great meteor that still falls is not used for the next one: the game has 18, a storm uses 19 (Network/PoolRoom.cs)
   WallPlaces.cs              the host says at which places of a meteor storm, Flame Trap or Throw Boulder a wall is in the way (Network/StormOrder.cs)
   VolleyShots.cs             a volley that a cast cuts short has fired as often on every screen (Network/VolleyCount.cs)
@@ -488,7 +508,7 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
   EarthWaves.cs              the earth waves of an earth mage and of the earth boss hunt whom the host's hunt (Network/HuntStory.cs)
   PhantomTargetSync.cs       the same for phantom lancers, archers and orbs, for each of their picks, an orb also from where and which way; one that finds nobody waits for the word (Network/ArcherRange.cs)
   PhantomMages.cs            the two mages of the Phantom Mage dash stand and shoot where the host's do
-  CloneDashes.cs             the clones of the Chaos Clone Dash dash from where and where to the host's do
+  CloneDashes.cs             the clones of the Chaos Clone Dash begin and dash from where and where to the host's do, stop where those stop (Network/CloneStops.cs), and do not dash along with a dash that the host refused (Network/CloneBefore.cs; test: AutoTest/CloneCornerProof.cs, CloneLateProof.cs, CloneCutStep.cs)
   GoneThings.cs              lets go of destroyed things that the mod's lists still name while a level goes on (Network/GoneSweep.cs)
   FrostWings.cs              the shards of a Frost Wing Dash fly off from where the wizard is
   HeldCasts.cs               every cast that begins from a held button out of another one waits a moment for its player's word (Network/HeldCast.cs); the button of a refused press counts as up
@@ -502,8 +522,9 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
   FanLightning.cs            the bolts of the plain enhanced Thunder Fan send lightning back to their wizard where the host's did
   KnightRuns.cs              phantom knights dash on from where the host's do and strike to the same side, and run on the same way (Network/SharedRun.cs, StrikeSides.cs), catch up (CatchUp.cs), and go after a target that is thrown away (FleeingTarget.cs)
   UpgradeWaits.cs            Aqua Prison's short wait after an upgrade refuses no cast that its player's own screen showed
-  AimReadSync.cs             a second dash of Earth Drill and the leaps of Earth Jump take the way the host's took (Network/AimReadWire.cs)
+  AimReadSync.cs             a leap of Earth Jump, and a second dash of Earth Drill whose word came too late (StepWays.cs), take the way the host's took (Network/AimReadWire.cs)
   SpeedPerRest.cs            the speed that a relic gives with each cast is as before after a cast that never was (Network/BonusBefore.cs)
+  StatusesBack.cs            poison, fire, shock and slowness that a cast washed off go on if the host's wizard never made it (Network/WashedOff.cs)
   CastRestSync.cs            the relic for the first arcana after a rest goes off with the cast that it went off with on the host (Network/CastRest.cs)
   WardShots.cs               a Chaos Ward throws where the host's does (Network/WardShotWire.cs)
   StepShots.cs               an arcana that makes one thing after another and is cut has made as many on every screen (tools/PatchCheck/Stepping.cs)
@@ -518,11 +539,13 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
   LateBlows.cs               a blow shown by the host's word is not shown again if the own copy lands it later in slow motion
   HealthReturns.cs           glow, sounds and end of the health that the outfit Fall gives back are the host's (Network/HealthReturnWire.cs)
   LateTurns.cs               whom a blow (or, on a guest, the host's word) turned is mirrored in the same frame, on the host only wizards, but not before its picture changes too (Network/LateMirror.cs)
+  BlowBursts.cs              the small fire of a fire orb or a fire arc where only the host's struck (Network/BlowBurst.cs, BurstBook.cs)
   LungeMarks.cs              marks of a Chaos Lunge that a guest did not see, one for each enemy (Network/UnseenLunge.cs, MetOnce.cs)
   ShotPlaceSync.cs           stuck chaos swords go off, orbs of the ice boss and lances of wind lancers burst, streams of thunder lancers follow, where the host's do (Network/ShotPlaceWire.cs; Electric Aura strikes only at its word: AuraBlows.cs)
   RefusedAttacks.cs          and whatever it made that strikes, known by the arcana's name on its attack (Network/CastLedger.cs)
   WizardFlights.cs           a wizard in a leap, a slam or another flight by the clock is not moved to the host's place; it goes there by itself (Network/Flight.cs, FlightInputs.cs)
   DashEndPlace.cs            what a dash or a cast leaves where a blow, a fall or a pull ends it stands where the host's does
+                             the ball of the own Water Dash, which flies on from there, is put where the host's is at that age (Network/BallAhead.cs; test: AutoTest/DashBallProof.cs)
   BeginPlaces.cs             ice and the flight of a wizard begin where the host's did (Network/BeginsAt.cs)
   LeapLayer.cs               a wizard whose leap a blow ended is no longer drawn above everything
   DashGlow.cs                the outline of a wind rogue that is hit after its Blast Dash goes out
@@ -554,8 +577,9 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
   WindShurikens.cs           a wind rogue's shuriken ends, or turns and comes back, where the host's does
   ArrowBalls.cs              a ball of wind of the air boss bursts where the host's does (Network/ShotMetWire.cs)
   FriendShots.cs             a friend's or an enemy's plain shot ends at somebody where the host's does (Network/FriendTouch.cs); the own one ends at once, or waits too if it has just met another shot
+  OwnClocks.cs               a shot that waits for that word has its own clocks wait with it: how it bends, gets faster, smokes (Network/StandingClocks.cs; tools/PatchCheck/HeldClocks.cs; test: AutoTest/LateTouchesProof.cs)
   ShotStarts.cs              a friend's shot begins at the host's hand, also while its copy stands beside it (Network/ShotStart.cs)
-  ShotsMeet.cs               shots that end each other, or are taken away or thrown back, where the host's are, own shots too (Network/ShotMetWire.cs)
+  ShotsMeet.cs               shots that end each other, or are taken away or thrown back, where the host's are, own shots too (Network/ShotMetWire.cs); whoever ends a shot by the host's word says by what: a touch, a wall, a blade, nothing (Network/EndedBy.cs)
   OwnTakes.cs                what the own blade or shield took away or threw back on a guest flies on if the host's missed it
   WavesMeet.cs               waves of rocks, ice and fire that hit somebody, a shield or a stronger wave end where the host's do (Network/WaveNumbers.cs)
   InReach.cs                 Tele Strike, the Ice Wave signature, Vine Pull Dash and Grasping Earth go for whom the host's found in reach, or for nobody (Network/ReachWords.cs, StrikeRows.cs)
@@ -593,12 +617,17 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
   GameVersionNotice.cs       the host reads that a guest's game itself has another version
   LeftLit.cs                 what a wizard or an enemy that the mod takes away had lit goes out with it
   Departures.cs, SpectatePatch.cs, CameraSyncPatch.cs     leaving, ghosts, camera
+  VersusWatch.cs             versus: whom the camera counts, and Interact of a fallen player goes round those who live (Network/VersusView.cs, WatchWords.cs)
+  MenuQuestion.cs            "Are you sure?" of the pause menu stays when the trophy shelf of the hub closes its list behind it (test: host-quits)
   PauseSyncPatch.cs (when the world stands: Network/PauseRule.cs, and the clock of the world: Network/WorldClock.cs; Network/PausedPace.cs: a slow motion goes on behind the menu), PauseHud.cs, TutorialSyncPatch.cs (Network/LastTalk.cs)
   PlayerNames.cs, OffscreenIndicators.cs, PingEmote.cs    seeing each other
   ActiveScene.cs             the name of the scene without making garbage: use it in what runs every frame
   HoverLine.cs               a menu line takes the focus when the mouse moves on it, not when it lies there
   LineWidth.cs               how wide a line of text is drawn, to give it letters that fit (Network/NameFit.cs)
-  TagStack.cs                name tags that would cover each other go on top of each other
+  NearestPlace.cs            a name or arrow whose place is taken goes to the nearest free one, and an arrow or mark points from where it is drawn (test: AutoTest/ArrowsProof.cs, measured by PointingWatch.cs)
+  ClearView.cs               option "Outlines": an edge above all effects around the own wizard, the others and enemies, on the own screen only; its colours and the choice at first
+                             stand in one place (who gets which edge: Network/EdgeRules.cs; looked at in every test: AutoTest/EdgeWatch.cs)
+  TagStack.cs                expressions go above or below names and bars
   NoticePlace.cs             the game's line of notices goes below a boss's health bar
   ScreenEdge.cs              arrows to friends out of sight stay clear of the game's bars and small map; what fits
   OnScreenKeyboard.cs        typing address, password and name with a controller (its keys: ScreenKeys.cs)
@@ -607,6 +636,7 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
   Diagnostics/               sync recorder, cost of the refused-cast patches: PatchCost.cs, time in sending and logging: SendAndLogTimes.cs (numbers of the run and slow motion: RunRecorder.cs; files are written by BackgroundSave.cs and WrittenBehind.cs, never by the game itself;
                              what one sees on a body: BodySigns.cs; how shots and strikes are turned: TurnRecorder.cs, LaunchWay.cs, when they are gone: EndRecorder.cs, effects that go on: LitEffects.cs, big texts: TitleWatch.cs, TitleTurns.cs), feel metrics, what is played (SoundRecorder.cs),
                              who makes garbage and takes time (GarbageMeter.cs), what stays from lap to lap (GrowthMeter.cs, for AutoTest/GrowthProof.cs), "save problem" key;
+                             what goes with an enemy's hand is written a picture later: HandEffects.cs;
                              which big text is on the screen: BigTexts.cs; what recording costs, a line in the log of each recording: RecorderCost.cs (DEBUG);
                              FrameCauses.cs (DEBUG): what happened in a long frame (ComputerLoad.cs: how busy the computer was)
   Network/
@@ -614,7 +644,7 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
     NetManager.cs, MsgType.cs, MsgPolicy.cs, WorldReplay.cs
     InputState.cs, InputStreams.cs, PressQueue.cs, PressTurn.cs (whether the next press of another player comes now), LoadoutTurn.cs (when a loadout is put on: after the presses made without it), SignatureStart.cs (a signature from a held button tells itself), SpentPresses.cs, InputRelayStats.cs, PlayerStateSync.cs, CopyPlace.cs (a copy of a wizard that is thrown out of its place), StoppedFlight.cs (a leap that a blow cut is over on a guest when the host's wizard stands still), PlayerConfigSync.cs, EnemyStateSync.cs
     OwnAddresses.cs            the host's addresses for the lobby, from this computer only
-    SteamTransport.cs, SteamLobby.cs, SteamApi.cs, ISteamApi.cs, HostTransports.cs
+    SteamTransport.cs, SteamLobby.cs, SteamApi.cs, ISteamApi.cs, HostTransports.cs, InviteList.cs (friends to invite without the overlay), ReceivedInvites.cs, LobbyKeep.cs (how long a guest stays in the lobby)
     *Codec.cs, *Wire.cs (what a message looks like; the feature's file names its own), StickNotes.cs (sticks, for the recorder), SpawnSync.cs, LayoutSync.cs, FallenState.cs, TrapClock.cs,
     Corners.cs (where a dashing body turned, for the recorder), EarlyRests.cs (the host's word of an arcana that is not on this screen yet), SharedSearch.cs (searches the scene once for all that wait), WireBuffers.cs (readers and writers that are kept), PositionHistory.cs, LineSilence.cs, StrikeHold.cs (a thunder rogue strikes from where it stood, a minion that its shot throws back shoots from there),
     BossAims.cs (where a boss aims, told at once), HangWatch.cs, LedBack.cs (own wizard held by a body on one screen only, or off for another reason, glides back), PlayedTime.cs, ShownHits.cs, Numbers.cs (numbers that start over; 0 = none), RepeatedNews.cs, HitNews.cs, LastBlows.cs, EarlyNews.cs, NewsAfterCall.cs (news that waits until a call of the game is over), RecentWords.cs (what was said of a shot by its number, for 6 s: enemy numbers repeat after 256 states), AimWait.cs, LeftBehind.cs (enemies the host no longer has), PortalNews.cs, ArrivalPortal.cs, Arrivals.cs, OwnDeath.cs, OwnLanding.cs, GrabFollow.cs, HeldPush.cs, CastPlace.cs, StreamOrder.cs, LatestNews.cs (news that a picture passed over), NextStepPlace.cs (where a minion that went home will stand), PutBeforeState.cs, StunnedInput.cs, OwnPresses.cs, SpentMeter.cs, UnreadNews.cs, BrokenProps.cs, CopiedCast.cs, ShotAims.cs,
@@ -628,7 +658,7 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
     Carried.cs, EarlyWork.cs, MeetsWhom.cs, SteadyWalk.cs      small rules without game types; each says at its top what for
   AutoTest/                  DEBUG-only scenarios, save sandbox, proofs; where a test may put a wizard down (floor, no pit, no wall): Ground.cs; every relic: RelicSweepProof.cs, with the arcana that it asks for: RelicKindsProof.cs, RelicKindsPlan.cs; every menu: MenuSweepProof.cs;
                              whether all screens came out of a moment alike, with nothing left over: MomentRule.cs, what each says: MomentWatch.cs
-                             our screens with controller, keyboard and mouse: MenuDevicesProof.cs, MenuWindowsProof.cs, SimulatedInput.cs;
+                             our screens with controller, keyboard and mouse: MenuDevicesProof.cs, MenuWindowsProof.cs, MenuInviteProof.cs, MenuInvitedProof.cs, TitleLinesProof.cs, SimulatedInput.cs;
                              shots that something else lets go, for shots-meet: NumberedShots.cs;
                              what a wizard sets down, for helpers: SetDownStep.cs; at which of many alike a sentry shoots: SentryAimStep.cs;
                              a run and versus by the buttons, nothing scripted: ByHandProof.cs, SimulatedHands.cs;
@@ -640,24 +670,32 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
                              steps that must meet a short moment: MomentStep.cs (UntilMet, AllQuiet), Attempt.cs;
                              the tables of helpers-* and rebound-*: HelpersPlan.cs, ReboundPlan.cs
                              two players who reach for one thing at the same moment: BothAtOnceProof.cs;
+                             what is still heard and runs at the title screen after leaving in the middle of a game, and without the mod: LeaveQuietProof.cs;
                              one start of the game as host, guest and alone in turn: RolesProof.cs; the game without a session, patches in
                              and out: AloneProof.cs, AloneScript.cs, what may differ: AloneSheet.cs; taking the patches out: ModPatches.cs
+                             whether a copy turns its Sonic Booms at the right moment: BoomsAside.cs;
                              what one guest strikes, as a third screen sees it: OthersBlowsProof.cs (part of chest-sync; where its barrel stands: LanePlace.cs)
                              what a run may change in a save: SaveLedgerRules.cs
                              which achievement would have come on which screen: AchievementWatch.cs, AchievementProof.cs
                              the password and tokens of a run, for the harness to look for in the logs: RunSecrets.cs
                              what a session leaves in the statics of the mod: TitleTwice.cs, and what may stay: SessionResidue.cs
+                             the scenes of docs/gameplay.gif, filmed and not tested: GameplayClips.cs (in no suite; tools/GifMaker joins them)
                              the random player with a seed: MomentsRandomProof.cs, its lists and the shortening: MomentPlan.cs
                              what each of the random players wears and carries: RandomBuild.cs (dealt by the seed), Wardrobe.cs (puts it on)
                              the same players in menus while the level changes: MenuMomentsProof.cs, its lists and its judge: MenuPlan.cs
                              each way to come by an outfit, by name in the recordings: OutfitWays.cs
                              a computer that stands still is not a slow mod: FrameRateWindow.cs, HeldUp.cs
+                             whose outline is there and who must have none, in every frame of every run: EdgeWatch.cs; what is rare and what they cost:
+                             ClearViewWhoProof.cs, ClearViewCostProof.cs; its line in the menu: ClearViewMenuProof.cs; pictures: ClearViewProof.cs
                              what covers what, goes off the screen or is cut, in every run:
                              LayoutWatch.cs, its rules and allowed pairs in LayoutRules.cs; LayoutProof.cs
                              a game that ends with an error ends the others of the run: RunOver.cs
                              what is in the scene, without a search in each frame: SceneThings.cs (Asked.cs); every test looks through it
                              waits last longer while one of the games stands still: HeldUp.cs; a nap on purpose is LaneLink.Nap
+                             for how long a place stands, where a test leaves it and comes back to the same one: HereFor.cs
                              a step that tries again first waits until the attack before is over: LastPart.cs
+                             steps back of a wizard on a guest, without those that the host's own made first: StepsBack.cs
+                             what went along with a wizard that a test put back: WentAlong.cs; what only flew on by itself: OwnFlight.cs
                              "none of N", for checks that something never happened: NoneOf.cs (ExposureTests finds those without a count);
                              whether what a step waited for came about, check moment-came: Moments in the same file
   lib/                       LiteNetLib.dll (MIT), System.Runtime.Serialization.dll (stub), SrsStub/
@@ -681,6 +719,7 @@ tools/PatchCheck/            every patch of the mod against the game's code, wit
                              an attack that shows, sounds or hurts before the game's own mark for it tells so with a blow, and one
                              that is no SkillState says at a death how far it was (SettingOff.cs),
                              a clock of an attack that stands once it has touched somebody does not count for how far it was (Touched.cs),
+                             nothing of the mod or a test looks into or patches a game class that loads something before the game has started (StartsTheGame.cs),
                              results of the game that are easy to misread are read right (Results.cs), whatever is looked up by name is there, once (Lookups.cs),
                              a patch asks for what is there, of its type, also a test's own (Fits.cs, Direct.cs),
                              the recorder writes an effect down where it is and not where the pool had it (Placing.cs),
@@ -691,11 +730,14 @@ tools/PatchCheck/            every patch of the mod against the game's code, wit
                              whatever asks how far something is away has a reason why every screen finds the same (Distances.cs, coverage/distances.tsv),
                              an enemy said to hurt only with its own body names what else its attack makes (OwnBody.cs),
                              nothing asks a room that is no generated floor for its container (Ungenerated.cs),
+                             every stun of the game that shows stars by a clock of its own is in BossStars (StunStars.cs),
                              nothing that changes outlives a session unnamed (Outliving.cs), or is written again after it (Afterwards.cs)
 tools/PatchMarks/            marks in every test build what each patch does; after a round, "list" names those that never did anything
+tools/GifMaker/              makes docs/gameplay.gif from the pictures of the scenarios gameplay-* (BUILDING.md)
 tools/UnitCoverage/          what of the unit-tested files no test goes through, or notices when changed
 coverage/not-synced.tsv      what is left out of the checklist, each with its reason
 coverage/helper-places.tsv   what hunts or strikes by itself for a while, and who says its place on a guest (tools/PatchCheck/HelperPlaces.cs)
+coverage/put-back.tsv        what of an arcana looks for somebody by itself, and whether the spell sweep waits for it before it puts its targets back (tools/PatchCheck/PutBack.cs)
 coverage/silent-host.tsv     which waits of a guest last on while nothing comes from the host, and why the others do not (tools/PatchCheck/WhileSilent.cs)
 coverage/shown-by.tsv        what in which scenario would fail without a feature of the mod (tools/Catalog/ShownBy.cs)
 coverage/relics.txt          every relic of the game (PatchCheck/Relics.cs compares); each needs its moment in RelicSweepPlan (RelicSweepTests)
@@ -741,8 +783,10 @@ coverage/gone.tsv            the host names an enemy that has died here already:
 coverage/made.tsv            what the mod itself makes in the game, and who ends it when (PatchCheck/Made.cs)
 coverage/leads-back.tsv      a patch from which the code leads back to the patched method, and what ends that (PatchCheck)
 coverage/passes.tsv          where the mod lets a body through or does not compare its place, and whether its own walk goes through too (PatchCheck/Passing.cs)
+coverage/solids.tsv          every solid thing of the game that moves, and whether a wizard that goes with the host's passes through it (PatchCheck/Solids.cs)
 coverage/set-apart.tsv       what a step of a test changes on one screen only, and why no word of it is needed (PatchCheck/SetApart.cs)
 coverage/goes-out.tsv        what ends each effect that goes on until somebody stops it (PatchCheck/Staying.cs)
+coverage/shown-by-casts.tsv  what casts show without RefusedLooks hearing of it, and why nobody has to take it back (PatchCheck/ShownByCasts.cs)
 coverage/goes-back.tsv       what a touch changes of a shot, and whether a guest's gets it back when the touch is refused (PatchCheck/GoingBack.cs)
 coverage/turning.tsv         what turns a shot without a hook of the recorder, and why that is right (PatchCheck/Turning.cs)
 coverage/counts.tsv          every count of the mod, and what names it in a word of another screen (PatchCheck/Counting.cs)
@@ -757,12 +801,17 @@ scripts/
   run-autotest.ps1, run-suite.ps1, lane-common.ps1, setup-lane.ps1, launch-instance.ps1, test-desktop.ps1, mute-games.ps1
   compare-run.ps1, review-pack.ps1, update-coverage.ps1, run-unit-tests.ps1, run-moments.ps1, suites/
   capture-window.ps1, start-in-background.ps1, put-back-settings.ps1
-  make-release.ps1           builds the zip that players get and checks what is in it
+  make-release.ps1           builds the zip that players get, and the package for mod managers, and checks what is in them
+  draw-icon.ps1              draws thunderstore/icon.png, and docs/icon.png for the README (-Size 512)
   without-mod.ps1            part of run-autotest.ps1 (-ThenWithoutMod): the same saves once more, without the mod
   measure-cpu.ps1            what running games and the computer do with the processor, from outside
   setup-p2-folder.ps1, setup-p2-folder-steam.ps1, launch-second-instance.ps1   manual second copy
 docs/
   BUILDING.md, PROGRESS.md, WORKING-METHOD.md
+  CHANGES-SINCE-1.1.0.md     for players: everything against 1.1.0, in numbers and sentences; made anew at each release, never edited by hand (ChangesSinceTests)
+  INSTALL.md                 the one installation guide, for people who are not technical; guard: ReadmeTests
+thunderstore/                page, manifest and icon of the package for mod managers
+.github/                     workflows/thunderstore.yml uploads that package when a release has it; scripts/thunderstore.py does the work
 local.props.example          template for machine-specific build settings
 README.md / CHANGELOG.md     player-facing docs
 LICENSE / THIRD-PARTY-NOTICES.md

@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using WolMultiplayer.AutoTest;
 using WolMultiplayer.Network;
 
 namespace WolMultiplayer.Tests
@@ -24,6 +25,31 @@ namespace WolMultiplayer.Tests
             T.Check(!Overlap.WizardsPass(false, -0.8f, led: false), "two wizards put on one spot push each other apart, as on the host");
             T.Check(Overlap.WizardsPass(true, -0.1f, led: false), "two wizards, not yet out of each other");
             T.Check(!Overlap.WizardsPass(true, 0.01f, led: false), "two wizards, apart again: solid");
+        }
+
+        // The super coffin's block on a stunned wizard in a corner: enemies-super-1 2027-01-02_08-31-20, 56.1 s.
+        [Test]
+        private static void WhoGoesWithTheHostsPassesThroughAThingAndIsNotLetWalkOnThroughIt()
+        {
+            T.Check(Overlap.PassesThing(false, -0.53f, true), "the block came down on a stunned wizard");
+            T.Check(Overlap.PassesThing(false, 0.05f, true) && !Overlap.PassesThing(false, 0.5f, true), "only what is in its way");
+            T.Check(!Overlap.PassesThing(false, -0.53f, false), "one that stands there by itself is pushed, as on the host");
+            T.Check(Overlap.PassesThing(true, -0.53f, false), "the stun is over while it is in the block: nothing throws it out");
+            T.Check(!Overlap.PassesThing(true, -0.01f, false), "it only rests against it: solid, or it would walk through");
+            T.Check(!Overlap.PassesThing(true, 0.02f, false), "beside it: solid");
+        }
+
+        // The box of a block, 1.5 by 0.75, and feet of 0.25.
+        [Test]
+        private static void WhoStillPassesThroughAThingIsHeldUpWhereTheHostsIs()
+        {
+            float x = 8f, y = 3f;
+            T.Check(Overlap.StopsAtBox(ref x, ref y, -0.25f, 0.4f, 0f, 0f, 1.5f, 0.75f, 0.25f) && Math.Abs(x) < 0.001f && y == 3f, $"against its side: it slides along ({x}|{y})");
+            x = -8f; y = 0f;
+            T.Check(!Overlap.StopsAtBox(ref x, ref y, -0.2f, 0.4f, 0f, 0f, 1.5f, 0.75f, 0.25f) && x == -8f, "away from it");
+            x = 8f; y = 0f;
+            T.Check(!Overlap.StopsAtBox(ref x, ref y, -1f, 0.4f, 0f, 0f, 1.5f, 0.75f, 0.25f) && x == 8f, "the host's has not come to it yet");
+            T.Check(!Overlap.StopsAtBox(ref x, ref y, 0.7f, 0.4f, 0f, 0f, 1.5f, 0.75f, 0.25f) && x == 8f, "the host's is in the middle of it too");
         }
 
         // The ring around the earth boss: playthrough-rush 2026-12-29_02-56-24, 176.5 s.
@@ -85,12 +111,47 @@ namespace WolMultiplayer.Tests
                     foreach (float angle in new[] { 90f, 100f, 107f, 113.5f, 120f, 132f })
                     {
                         var (off, shakes) = InTheNotch(angle, lineSec, beside);
-                        T.Check(off < 0.06f && shakes == 0, $"at {angle} degrees, line {lineSec} s, {beside} beside at first: {off:0.00} units off, {shakes} steps back");
+                        T.Check(off < 0.06f && shakes.Count == 0, $"at {angle} degrees, line {lineSec} s, {beside} beside at first: {off:0.00} units off, {shakes.Count} steps back");
                     }
         }
 
+        // moved-aside 2027-01-02_06-18-45, 113.5 s: the physics of the game pushed the host's own wizard to and fro there, and the copy went after it.
+        [Test]
+        private static void ACopyInANotchGoesAfterAHostThatTrembles()
+        {
+            int after = 0;
+            foreach (float lineSec in new[] { 0.01f, 0.035f })
+                foreach (float angle in new[] { 90f, 113.5f, 132f })
+                {
+                    var (off, shakes) = InTheNotch(angle, lineSec, 0f, 0.04f);
+                    after += shakes.WithHost;
+                    T.Check(off < 0.1f && shakes.Count == 0, $"at {angle} degrees, line {lineSec} s: {off:0.00} units off, {shakes.Count} steps back of its own, {shakes.WithHost} after the host's");
+                }
+            T.Check(after > 10, $"it does go after the host's: {after} steps back");
+        }
+
+        // What in-a-notch of moved-aside counts. The fault's steps were as small as those of the game's own trembling, so their size does not tell them apart.
+        [Test]
+        private static void OnlyAStepBackAfterTheHostsIsNoStepBack()
+        {
+            foreach (var (what, follows, hostUntil, least, most) in new[]
+            {
+                ("a copy shakes, the host's stands", true, 0, 20, 24),
+                ("an own wizard shakes, the host's stands", false, 0, 20, 24),
+                ("an own wizard shakes, the host's trembles too", false, 24, 20, 24),
+                ("a copy shakes as the host's trembles", true, 24, 0, 2),
+                ("a copy shakes on after the host's came to rest", true, 8, 8, 11),
+            })
+            {
+                var steps = new StepsBack();
+                for (int i = 0; i < 25; i++)
+                    steps.Look(i / 60f, i % 2 * 0.015f, 0f, i <= hostUntil ? i % 2 * 0.03f : 0f, 0f, follows, true);
+                T.Check(steps.Count >= least && steps.Count <= most, $"{what}: {steps.Count} steps back, {least} to {most} expected, {steps.WithHost} after the host's");
+            }
+        }
+
         // The farthest from the host's in the last half second, and how often it went against its way there.
-        private static (float Off, int Shakes) InTheNotch(float angle, float lineSec, float beside)
+        private static (float Off, StepsBack Shakes) InTheNotch(float angle, float lineSec, float beside, float trembles = 0f)
         {
             const float Reach = 1.1f, Tick = 0.01f, Speed = 8f;
             var pillars = new[] { new Vector2(0f, -1.25f), new Vector2(0.884f, -0.884f) };
@@ -99,19 +160,22 @@ namespace WolMultiplayer.Tests
             Vector2 hosts = new Vector2(notch.x - 3f * way.x, notch.y - 3f * way.y), here = new Vector2(hosts.x + beside, hosts.y), before = hosts;
             var path = new CopyPath();
             var news = new Queue<(float At, ushort Seq, Vector2 Place)>();
-            float worst = 0f, lastX = 0f, lastY = 0f;
-            int shakes = 0, late = (int)(lineSec / Tick + 0.5f);
+            float worst = 0f;
+            var shakes = new StepsBack();
+            var heard = hosts;
+            int late = (int)(lineSec / Tick + 0.5f);
             for (int tick = 0; tick < 120; tick++)
             {
                 float now = tick * Tick;
                 hosts = Far(notch, hosts) <= Speed * Tick ? notch : new Vector2(hosts.x + way.x * Speed * Tick, hosts.y + way.y * Speed * Tick);
+                if (Far(notch, hosts) < trembles) hosts = new Vector2(notch.x + (tick % 4 < 2 ? trembles / 2f : -trembles / 2f), notch.y);
                 news.Enqueue((now + lineSec, (ushort)(100 + tick * 60 / 100), hosts));
                 path.Record((ushort)(100 + Math.Max(0, tick - late) * 60 / 100), here, now, false, false);
                 while (news.Count > 0 && news.Peek().At <= now)
                 {
                     var one = news.Dequeue();
                     if (path.Hear(one.Seq, one.Place, Far(one.Place, before) == 0f, here, now) == CopyPath.Answer.Place) here = one.Place;
-                    before = one.Place;
+                    before = heard = one.Place;
                 }
                 float x = way.x * Speed, y = way.y * Speed;
                 float[] toX = new float[2], toY = new float[2], reach = new float[2];
@@ -127,12 +191,9 @@ namespace WolMultiplayer.Tests
                 var back = path.TakeBack(Tick, (float)Math.Sqrt(x * x + y * y));
                 float stepX = x * Tick + back.x, stepY = y * Tick + back.y;
                 here = new Vector2(here.x + stepX, here.y + stepY);
-                if (tick >= 70)
-                {
-                    if (stepX * lastX + stepY * lastY < 0f && Math.Abs(stepX) + Math.Abs(stepY) > 0.01f) shakes++;
-                    worst = Math.Max(worst, Far(here, notch));
-                }
-                (lastX, lastY) = (stepX, stepY);
+                if (trembles == 0f || tick % 2 == (late + 1) % 2) // the copy goes 0.006 units in a step of the physics, and a picture has one or two of them: 0.012 counts
+                    shakes.Look(now, here.x, here.y, heard.x, heard.y, true, tick >= 70);
+                if (tick >= 70) worst = Math.Max(worst, Far(here, notch));
             }
             return (worst, shakes);
         }

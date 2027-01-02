@@ -15,6 +15,7 @@ namespace WolMultiplayer
     // No list of them: a thing counts if it strikes, belongs to a wizard or an enemy, and one of its clocks runs for a while yet. Its fields are read and set
     // by reflection, so a new kind comes along by itself. tools/PatchCheck/Standing.cs says which kinds cannot be told, each with its reason.
     // One keeps its clock in its states: the clone of a dash waits a second between its dashes, up to three times.
+    // What is over already and only lies there until the game takes it away is not told, and does not count as there on the guest either (EndSigns.cs).
     // Not here: who has a number or a summoner (enemies, minions, turrets, seekers: EnemyStateSync, WizardHelpers), and shots in flight, gone in a moment.
     [ModFeature]
     internal static class StandingThings
@@ -32,6 +33,8 @@ namespace WolMultiplayer
                 Parts = new List<FieldInfo>(), Strikes = new List<FieldInfo>();
             internal FieldInfo? Way, Health; // its Movement and its own Health
             internal PropertyInfo? Prefab;
+            internal readonly List<KeyValuePair<FieldInfo, bool>> Ends = new List<KeyValuePair<FieldInfo, bool>>(); // it is over while one of these has this value
+            internal FieldInfo? States; // its FSM: over in "Dead"
             internal FieldInfo? Waits; // its FSM: it has no clock of its own but that of its state Idle
 
             internal FieldInfo ClockAt(int index, object thing, out object of)
@@ -85,6 +88,8 @@ namespace WolMultiplayer
                 foreach (var field in FieldsOf(type))
                 {
                     var of = field.FieldType;
+                    if (of == typeof(bool) && EndSigns.OverAt(field.DeclaringType!.Name, field.Name) is bool over) recipe.Ends.Add(new KeyValuePair<FieldInfo, bool>(field, over));
+                    if (of == typeof(FSM)) recipe.States = recipe.States ?? field;
                     if (IsClock(field)) recipe.Clocks.Add(field);
                     else if (IsPlain(field)) recipe.Plain.Add(field);
                     else if (of == typeof(string)) recipe.Texts.Add(field);
@@ -247,6 +252,16 @@ namespace WolMultiplayer
             return thing is ChaosClone clone ? longest + (CloneDashes(clone) < MostDashes ? CloneRound : 0f) : longest; // at least one more dash and wait
         }
 
+        /// <summary>It lies there until the game takes it away. A copy would begin with the same sign, and nothing would ever end it.</summary>
+        internal static bool IsOver(MonoBehaviour thing)
+        {
+            var recipe = RecipeOf(thing.GetType());
+            if (recipe == null) return false;
+            foreach (var end in recipe.Ends)
+                if ((bool)end.Key.GetValue(thing) == end.Value && (end.Value || LastsFor(recipe, thing) > 0f)) return true; // without a clock: it has not begun yet
+            return recipe.States?.GetValue(thing) is FSM states && states.currentState != null && states.currentStateName == "Dead";
+        }
+
         /// <summary>Things of this kind can have clocks that ClocksOf tells of.</summary>
         internal static bool HasClocks(Type kind) => RecipeOf(kind) != null;
 
@@ -268,7 +283,7 @@ namespace WolMultiplayer
 
         // The oldest first: numbers of things made in play go down.
         private static List<MonoBehaviour> All() => SceneLook.All<MonoBehaviour>()
-            .Where(it => RecipeOf(it.GetType()) != null).OrderByDescending(it => it.GetInstanceID()).ToList();
+            .Where(it => RecipeOf(it.GetType()) != null && !IsOver(it)).OrderByDescending(it => it.GetInstanceID()).ToList();
 
         // ---- the host ----
 

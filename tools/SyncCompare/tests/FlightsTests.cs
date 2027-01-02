@@ -168,6 +168,49 @@ namespace SyncCompare.Tests
             }
         }
 
+        // cast-back-water+fps120 2027-01-02_05-11-21, 12.5 s: the ring is as wide as the ball, and the host's was charged less (0.88, here 0.95). Thrown here 6 ms before its wizard was told of the blow.
+        [Test]
+        private static void ABallInTheHandThereHasANarrowerRingThanTheOneThrownHere()
+        {
+            foreach (var (what, wizard, shot, blow, turned, turnedMs, hostY, hostEndY, endY, ring, leftOut, clean) in new[]
+            {
+                ("as recorded", "w1", "WaterBall", "1", "-90", 29, 1.90, 1.90, 0.06, 0.95, -1, true),
+                ("a friend's", "w0", "WaterBall", "1", "-90", 29, 1.90, 1.90, 0.06, 0.95, -1, false),
+                ("another shot", "w1", "Fireball", "1", "-90", 29, 1.90, 1.90, 0.06, 0.95, -1, false),
+                ("another blow", "w1", "WaterBall", "2", "-90", 29, 1.90, 1.90, 0.06, 0.95, -1, false),
+                ("no blow here", "w1", "WaterBall", "", "-90", 29, 1.90, 1.90, 0.06, 0.95, -1, false),
+                ("never thrown here", "w1", "WaterBall", "1", "-", 29, 1.90, 1.90, 0.06, 0.95, -1, false),
+                ("thrown long before", "w1", "WaterBall", "1", "-90", 400, 1.90, 1.90, 0.06, 0.95, -1, false),
+                ("not on the way of the throw", "w1", "WaterBall", "1", "90", 29, 1.90, 1.90, 0.06, 0.95, -1, false),
+                ("further than it can have flown", "w1", "WaterBall", "1", "-90", 29, 1.90, 1.90, -1.80, 0.95, -1, false),
+                ("it had flown on the host too", "w1", "WaterBall", "1", "-90", 29, 1.90, 2.50, 0.06, 0.95, -1, false),
+                ("wider than any ball", "w1", "WaterBall", "1", "-90", 29, 1.90, 1.90, -0.80, 1.60, -1, false),
+                ("a drop is missing here", "w1", "WaterBall", "1", "-90", 29, 1.90, 1.90, 0.06, 0.95, 0, false),
+            })
+            {
+                var s = new Session();
+                foreach (var e in s.Host.Concat(s.Guest).Where(e => e.Kind == "cos" && e.F.Length == 3)) e.F = e.F.Concat(new[] { "1.00", "90", "4-4-4-4", "Default" }).ToArray();
+                foreach (var (side, made, drops, end, fromY, toY, wide, number) in new[] { (s.Host, 50.005, 50.090, 50.113, hostY, hostEndY, 0.88, "1"), (s.Guest, 49.964, 50.121, 50.155, 1.90, endY, ring, blow) })
+                {
+                    side.Add(New(made, "prj", "901", wizard, shot, "-1.00", Session.N(fromY), "4-4-4-3", "Effect"));
+                    int n = 0;
+                    foreach (var (dx, dy) in new[] { (0.0, 1.0), (0.866, -0.5), (-0.866, -0.5) })
+                    {
+                        if (side != s.Guest || n != leftOut)
+                            side.Add(New(drops, "cos", (3425 + n).ToString(), "WaterDropEmitter", Session.N(-1 + wide * dx), Session.N(toY + wide * dy), "1.00", "90", "4-4-4-4", "Effect"));
+                        n++;
+                    }
+                    if (number != "") side.Add(New(side == s.Guest ? 50.127 : 50.098, "blow", "1", number, "stuns"));
+                    side.Add(New(end, "went", "p901", "-1.00", Session.N(toY)));
+                }
+                s.Host.Add(New(50.029, "turn", "p901", "-", "1.00", "unsent"));
+                s.Guest.Add(New(50.121 - turnedMs / 1000.0, "turn", "p901", turned, "1.00"));
+                foreach (var side in new[] { s.Host, s.Guest }) side.ByTime();
+                var found = Found(s, "cos").Where(text => text.Contains("WaterDropEmitter")).ToList();
+                T.Check(found.Count == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", found)}");
+            }
+        }
+
         // ground-aims 2026-12-30_06-26-33, 156.4 s: the ice boss's three balls circled on in a guest's frame of 199 ms, and his bombs came to the same places.
         [Test]
         private static void TheIceBosssBallsCircleOnInALongFrame()

@@ -20,6 +20,7 @@ BuffWithFriendship::OnInventoryChange	handled	SharedRelics.cs: strong as long as
 BossRoomEventHandler::HandlePvP	handled	BossDuelPatch.cs: the duel for the relic starts and ends for all who live
 #
 # Versus
+PvpController::AddWinToken	handled	VersusScore.cs: the rounds won by each stand beside the bar of that player
 PvpController::Awake	handled	VersusPlaces.cs: a start place for each
 PvpController::ResetPlayers	handled	VersusPlaces.cs: a start place for each
 PvpController::ResetStage	handled	P2JoinPatch.cs: everybody comes back between rounds

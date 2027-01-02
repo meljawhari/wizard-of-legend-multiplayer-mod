@@ -29,7 +29,7 @@ function Invoke-WithoutMod($plan, [string]$runDir, $started, [long]$mask) {
     $wrong = @()
     try {
         foreach ($inst in $plan.Instances) {
-            Copy-Item -LiteralPath $inst.Log -Destination "$runDir\rawlogs\LogOutput_$($inst.Role).log" -Force   # the next start writes a new one
+            Move-Item -LiteralPath $inst.Log -Destination "$runDir\rawlogs\LogOutput_$($inst.Role).log" -Force   # not copied: it must not speak for the next game
             $plugins = Join-Path $inst.Dir "BepInEx\plugins"
             Remove-TreeSafe $plugins
             Remove-TreeSafe (Join-Path $inst.Dir "BepInEx\cache")
@@ -55,13 +55,15 @@ function Invoke-WithoutMod($plan, [string]$runDir, $started, [long]$mask) {
             $left = Join-Path (Split-Path -Parent $inst.Cfg) $WithoutModConfig
             if (Test-Path -LiteralPath $left) { Remove-Item -LiteralPath $left -Force }
             Remove-TreeSafe (Join-Path $inst.Dir "BepInEx\plugins")
+            # Also after an error: whoever keeps the logs later would take it for that of the game with the mod.
+            if ((Test-Path -LiteralPath "$runDir\rawlogs\LogOutput_$($inst.Role).log") -and (Test-Path -LiteralPath $inst.Log)) {
+                Move-Item -LiteralPath $inst.Log -Destination "$runDir\rawlogs\WithoutMod_$($inst.Role).log" -Force }
         }
         Copy-ModToLane $plan
     }
     foreach ($inst in $plan.Instances) {
-        $lines = @(Get-AutotestLines $inst.Log)
+        $lines = @(Get-AutotestLines "$runDir\rawlogs\WithoutMod_$($inst.Role).log")
         Set-Content -LiteralPath "$runDir\without-mod_$($inst.Role).txt" -Value $lines -Encoding UTF8
-        if (Test-Path -LiteralPath $inst.Log) { Move-Item -LiteralPath $inst.Log -Destination "$runDir\rawlogs\WithoutMod_$($inst.Role).log" -Force }
         $lines | Where-Object { $_ -match '\[AUTOTEST\] (PASS|FAIL)' } | Write-Host
         $fault = Get-WithoutModFault $lines
         if ($fault) { $wrong += "$($inst.Role): $fault" }

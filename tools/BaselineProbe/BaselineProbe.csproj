@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\WolMultiplayer\AutoTest\SaveSandbox.cs" Link="SaveSandbox.cs" />
+    <Compile Include="..\..\WolMultiplayer\AutoTest\SteamAway.cs" Link="SteamAway.cs" />
     <Compile Include="..\..\WolMultiplayer\AutoTest\TestWindow.cs" Link="TestWindow.cs" />
     <Compile Include="..\..\WolMultiplayer\AutoTest\LogBehind.cs" Link="LogBehind.cs" />
     <Compile Include="..\..\WolMultiplayer\Diagnostics\WrittenBehind.cs" Link="WrittenBehind.cs" />

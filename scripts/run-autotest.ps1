@@ -7,7 +7,7 @@
 # the recordings of host and guests.
 #
 # Verdicts: PASS (exit 0) / FAIL (1) / INCOMPLETE (2) / ERROR (3) / STUCK (4)
-#   FAIL        the real save changed or was not protected (stops the run at once), failed checks, numbers that disagree,
+#   FAIL        the real save changed (unless the owner's own game ran: owner-played.txt) or was not protected (stops the run at once), failed checks, numbers that disagree,
 #               required coverage tags that did not fire, a network fault that was not there, or screens that differ or cannot be compared
 #   INCOMPLETE  an instance never reported, or reported without checking anything; or the computer was too full to judge the frame rate
 #   STUCK       the same log line 12+ times in a row: aborted early
@@ -440,6 +440,7 @@ function Invoke-SelfTest {
         }
         $script:fakeGames = @()
         function Get-LaneGames([string]$laneDir) { $script:fakeGames }
+        function Test-OwnerPlays { $false }
         function New-Value([string]$name, [string]$kind, $data) { [pscustomobject]@{ Name = $name; Kind = $kind; Data = $data } }
         $own = @((New-Value "Height" "DWord" 1080), (New-Value "Id" "Binary" ([byte[]](1, 2, 0))), (New-Value "Text" "String" "a %PATH% b"), (New-Value "Width" "DWord" 1440))
         $test = @((New-Value "Height" "DWord" 360), (New-Value "New" "DWord" 1), (New-Value "Width" "DWord" 640))
@@ -485,6 +486,162 @@ function Invoke-SelfTest {
         }
         finally { Remove-TreeSafe $folder }
     }
+    # The owner's own game beside the tests: made-up games and a made-up save, never theirs.
+    function New-Game([string]$path) { [pscustomobject]@{ Path = $path } }
+    $own = @("D:\Games\Wizard of Legend", "C:\WoL-P2")
+    $lane = New-Game "C:\WoL-Lanes\L0\i1\WizardOfLegend.exe"
+    $theirs = New-Game "d:\games\wizard of legend\WizardOfLegend.exe"
+    Test-That "the owner's game is known by its place" (@(Get-OwnerGames $own @($lane, $theirs, (New-Game "C:\WoL-P2\WizardOfLegend.exe"))).Count -eq 2)
+    Test-That "a lane's game is not theirs, nor one of an unknown place" (@(Get-OwnerGames $own @($lane, (New-Game $null), (New-Game "D:\Games\Wizard of Legend 2\WizardOfLegend.exe"))).Count -eq 0)
+    Test-That "nothing runs" (@(Get-OwnerGames $own @()).Count -eq 0)
+    Test-That "a path of shares-computer.txt is not a lane's game" (-not (Test-SharedProgram "D:\Games\Wizard of Legend\WizardOfLegend.exe" @($lane)) -and (Test-SharedProgram "D:/Games/Wizard of Legend/WizardOfLegend.exe" @($lane, $theirs)))
+    $folder = Join-Path ([System.IO.Path]::GetTempPath()) ("wol-owner-test-" + [Guid]::NewGuid().ToString("N"))
+    try {
+        $save = "$folder\save"; $game = "$folder\game"
+        New-Item -ItemType Directory -Force -Path "$save\153", "$save\$SandboxFolderName\L0-i1", "$game\BepInEx" | Out-Null
+        foreach ($name in @("153\GameData.gd", "153\GameVars.gv", "$SandboxFolderName\L0-i1\GameData.gd", "error-1.log")) { Set-Content -LiteralPath "$save\$name" -Value "one" }
+        $no = { $false }; $yes = { $true }
+        $before = Get-RealSaveHashes $save $no
+        Test-That "the save's files, without the tests' own" ((@($before.Keys) -join ' ') -ceq "153\GameData.gd 153\GameVars.gv") (@($before.Keys) -join ' ')
+        Test-That "nothing changed" (@(Compare-SaveHashes $before (Get-RealSaveHashes $save $no)).Count -eq 0)
+        # Held as the game holds it while it saves: whoever opened it would fail here, and would make the game's saving fail.
+        $held = New-Object System.IO.FileStream("$save\153\GameData.gd", 'Open', 'ReadWrite', 'None')
+        try {
+            $quiet = Get-RealSaveHashes $save $yes
+            Test-That "no file is opened while the owner plays" (@($quiet.Values | Where-Object { $_ -notlike "- *" }).Count -eq 0)
+            Test-That "a look without hashes still says unchanged" (@(Compare-SaveHashes $before $quiet).Count -eq 0)
+            $refused = ""
+            try { [void](Copy-RealSave $before "$folder\copy" $save $yes) } catch { $refused = $_.Exception.Message }
+            Test-That "no copy of the save while the owner plays" ($refused.StartsWith($OwnerPlaysText) -and -not (Test-Path -LiteralPath "$folder\copy")) $refused
+            Test-That "a run goes on without the copy" ((Copy-RealSaveForRun $before "$folder\copy" $save $yes 6>$null) -eq "")
+        }
+        finally { $held.Dispose() }
+        $script:asked = 0
+        $comes = { $script:asked++; $script:asked -gt 1 }
+        $half = Get-RealSaveHashes $save $comes
+        Test-That "asked again before each file" ($half["153\GameData.gd"] -notlike "- *" -and $half["153\GameVars.gv"] -like "- *")
+        Test-That "the copy is true" ((Copy-RealSave $before "$folder\copy" $save $no) -eq "$folder\copy" -and @(Compare-SaveHashes $before (Get-RealSaveHashes "$folder\copy" $no)).Count -eq 0)
+        $time = (Get-Item -LiteralPath "$save\153\GameData.gd").LastWriteTimeUtc
+        Set-Content -LiteralPath "$save\153\GameData.gd" -Value "two"; (Get-Item -LiteralPath "$save\153\GameData.gd").LastWriteTimeUtc = $time
+        Test-That "other content at the same time and length is seen" ((@(Compare-SaveHashes $before (Get-RealSaveHashes $save $no)) -join ' ') -ceq "153\GameData.gd")
+        (Get-Item -LiteralPath "$save\153\GameData.gd").LastWriteTimeUtc = $time.AddSeconds(1)
+        Set-Content -LiteralPath "$save\153\new.txt" -Value "x"
+        $changed = @(Compare-SaveHashes $before (Get-RealSaveHashes $save $yes))
+        Test-That "a change and a new file are seen without opening" (($changed -join ' ') -ceq "153\GameData.gd 153\new.txt") ($changed -join ' ')
+
+        $idle = { param($f) $false }; $since = [DateTime]::UtcNow.AddMinutes(-1); $log = "$game\BepInEx\LogOutput.log"
+        Test-That "the owner never played" (-not (Test-OwnerPlayed $since @($game) $idle @()))
+        Set-Content -LiteralPath $log -Value "x"; (Get-Item -LiteralPath $log).LastWriteTimeUtc = $since.AddSeconds(-5)
+        Test-That "they played before the run only" (-not (Test-OwnerPlayed $since @($game) $idle @()))
+        (Get-Item -LiteralPath $log).LastWriteTimeUtc = $since.AddSeconds(5)
+        Test-That "they played and closed it between two looks" (Test-OwnerPlayed $since @($game) $idle)
+        Test-That "they play now" (Test-OwnerPlayed ([DateTime]::UtcNow.AddMinutes(1)) @($game) { param($f) $true })
+        # With a profile of the mod manager the log lies in the profile.
+        (Get-Item -LiteralPath $log).LastWriteTimeUtc = $since.AddSeconds(-5)
+        New-Item -ItemType Directory -Force -Path "$folder\profiles\Default\BepInEx", "$folder\profiles\Other" | Out-Null
+        $theirProfiles = @(Get-OwnerProfiles "$folder\profiles")
+        Test-That "a profile without a log" (-not (Test-OwnerPlayed $since @($game) $idle $theirProfiles))
+        Set-Content -LiteralPath "$folder\profiles\Default\BepInEx\LogOutput.log" -Value "x"
+        Test-That "they played with a profile and closed it" (Test-OwnerPlayed $since @($game) $idle $theirProfiles)
+        Test-That "that was before the run" (-not (Test-OwnerPlayed ([DateTime]::UtcNow.AddMinutes(1)) @($game) $idle $theirProfiles))
+        Test-That "no mod manager, no profiles" (@(Get-OwnerProfiles "$folder\nowhere").Count -eq 0)
+    }
+    finally { Remove-TreeSafe $folder }
+
+    function Test-Judged([string]$name, [string]$fault, [bool]$note, $judged) {
+        Test-That $name (($judged.Fault -like $fault) -and ([bool]$judged.Note -eq $note)) "$($judged.Fault) | $($judged.Note)"
+    }
+    $mine = "153\GameData.gd"; $sure = "L0-i1 ok", "L0-i2 ok"
+    Test-Judged "no change: nothing to say" "" $false (Get-SaveJudgement @() $true $sure)
+    Test-Judged "a change without the owner's game is a fault" "real-save-changed: 153\GameData.gd" $false (Get-SaveJudgement @($mine) $false $sure)
+    Test-Judged "a change beside the owner's game is a note" "" $true (Get-SaveJudgement @($mine, "153\GameSettings.gs", "wol-mp-backup-20270101-120000\GameData.gd") $true $sure)
+    Test-Judged "a file that the game does not write is a fault all the same" "real-save-changed: 153\new.txt (*" $false (Get-SaveJudgement @($mine, "153\new.txt") $true $sure)
+    Test-Judged "a test game without the proof of its sandbox" "real-save-changed: 153\GameData.gd (*L0-i2 waiting*" $false (Get-SaveJudgement @($mine) $true @("L0-i1 ok", "L0-i2 waiting"))
+    Test-Judged "a test game in another folder" "real-save-changed: *wrong sandbox folder*" $false (Get-SaveJudgement @($mine) $true @("L0-i1 wrong sandbox folder: C:/x/"))
+    # A run whose games start once more without the mod: each start proves itself by its own log.
+    $folder = Join-Path ([IO.Path]::GetTempPath()) "wol-proofs-$PID"; New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    try {
+        $two = @(foreach ($n in 1, 2) { [pscustomobject]@{ Tag = "L9-i$n"; Role = "r$n"; Process = $true; Log = "$folder\first$n.log" } })
+        $line = { param($n) "[Info   :SaveSandbox] [AUTOTEST] sandbox mode=field path=C:/x/$SandboxFolderName/L9-i$n/ profile=kept realFiles=1" }
+        foreach ($n in 1, 2) { Set-Content -LiteralPath "$folder\first$n.log" -Value (& $line $n); Set-Content -LiteralPath "$folder\WithoutMod_r$n.log" -Value (& $line $n) }
+        $all = { (@(Get-SandboxProofs $two) + @(Get-SandboxProofs $two $folder)) -join ', ' }
+        Test-That "both starts of both games name their sandbox" ((& $all) -ceq "L9-i1 ok, L9-i2 ok, L9-i1 without-mod ok, L9-i2 without-mod ok") (& $all)
+        Set-Content -LiteralPath "$folder\WithoutMod_r2.log" -Value "a log"
+        Test-That "one without the mod does not, its first start did" ((& $all) -ceq "L9-i1 ok, L9-i2 ok, L9-i1 without-mod ok, L9-i2 without-mod waiting") (& $all)
+        Remove-Item -LiteralPath "$folder\WithoutMod_r2.log"
+        Test-That "one without the mod wrote no log" ((& $all).EndsWith("L9-i2 without-mod waiting")) (& $all)
+        Set-Content -LiteralPath "$folder\WithoutMod_r2.log" -Value (& $line 1); Set-Content -LiteralPath "$folder\first1.log" -Value "a log"
+        Test-That "the first start does not, and a second one is in another's folder" ((& $all) -ceq "L9-i1 waiting, L9-i2 ok, L9-i1 without-mod ok, L9-i2 without-mod wrong sandbox folder: C:/x/$SandboxFolderName/L9-i1/") (& $all)
+        $two[1].Process = $null
+        Test-That "a game that was never started is not asked" ((& $all) -ceq "L9-i1 waiting, L9-i1 without-mod ok") (& $all)
+    }
+    finally { Remove-TreeSafe $folder }
+    $words = @(@((Get-SaveJudgement @($mine) $true $sure).Note) -match 'real-save-changed|save-sandbox|save-untouched')
+    Test-That "the note is not taken for a fault by a suite" ($words.Count -eq 0)
+    $saw = "[Warning:Wol] [AUTOTEST] note save-changed GameData.gd was changed"
+    foreach ($case in @(@($false, "FAIL", "client2: save-untouched GameData.gd"), @($true, "PASS", ""))) {
+        $v = Get-RunVerdict @((New-Fake host ($good + "[AUTOTEST] PASS save-untouched 5")), (New-Fake client2 ($good + $saw))) "" $true $case[0]
+        Test-That "a game saw the save change, the owner played: $($case[0])" ($v.Verdict -eq $case[1] -and $v.Reason.StartsWith($case[2])) "$($v.Verdict) $($v.Reason)"
+    }
+    $v = Get-RunVerdict @((New-Fake host ($good + $saw)), (New-Fake client2 $good)) "" $true $true
+    Test-That "a game that did not look at the save at all, beside the owner's" ($v.Verdict -eq "FAIL") "$($v.Verdict) $($v.Reason)"
+    $v = Get-RunVerdict @((New-Fake host ($good + "[AUTOTEST] FAIL save-sandbox x")), (New-Fake client2 ($good + $saw))) "" $true $true
+    Test-That "a sandbox that failed counts whoever plays" ($v.Verdict -eq "FAIL" -and $v.Reason -match 'save-sandbox') "$($v.Verdict) $($v.Reason)"
+
+    . (Join-Path $PSScriptRoot "owner-window.ps1")
+    $says = @([WolOwnerWindow]::Say(1920, 1080, $false, 1920, 1080), [WolOwnerWindow]::Say(1920, 1080, $true, 1920, 1080), [WolOwnerWindow]::Say(1280, 720, $false, 1920, 1080), [WolOwnerWindow]::Say(0, 0, $true, 1920, 1080)) -join ', '
+    Test-That "what a window is" ($says -ceq "1920x1080 1, 1920x1080 0, 1280x720 0, ") $says
+    Test-That "a program without a window of the game" ([WolOwnerWindow]::Shape($PID) -ceq "")
+
+    # The window in the registry while the owner plays, on values in memory.
+    function Test-OwnerWindow {
+        $script:fakeSettings = @(); $script:fakeGames = @(); $script:fakePlays = $false
+        function Read-GameSettings([string]$key) { $script:fakeSettings }
+        function Write-GameSettings([string]$key, [object[]]$values) { $script:fakeSettings = $values }
+        function Get-LaneGames([string]$laneDir) { $script:fakeGames }
+        function Test-OwnerPlays { $script:fakePlays }
+        function New-Window([int]$w, [int]$h, [int]$full, [string]$other = "a") {
+            @(("Screenmanager Resolution Width_h1", $w), ("Screenmanager Resolution Height_h2", $h), ("Screenmanager Is Fullscreen mode_h3", $full) | ForEach-Object { [pscustomobject]@{ Name = $_[0]; Kind = "DWord"; Data = $_[1] } }) +
+                @([pscustomobject]@{ Name = "Other"; Kind = "String"; Data = $other })
+        }
+        function Get-Now { "$(Get-WindowShape $script:fakeSettings) $(($script:fakeSettings | Where-Object { $_.Name -eq 'Other' }).Data)" }
+        $folder = Join-Path ([System.IO.Path]::GetTempPath()) ("wol-window-test-" + [Guid]::NewGuid().ToString("N"))
+        try {
+            $script:fakeSettings = New-Window 1920 1080 0
+            $a = Enter-GameSettings "C:\x" "memory" $folder $false
+            $script:fakeSettings = New-Window 1280 720 0
+            Test-That "a test's window goes back at once" ((Update-OwnerSettings "memory" $folder $false) -eq "back" -and (Get-Now) -eq "1920x1080 0 a") (Get-Now)
+            Test-That "and then there is nothing to do" ((Update-OwnerSettings "memory" $folder $false) -eq "")
+            # The owner plays: nobody writes, and only what their window shows is taken for theirs.
+            $script:fakePlays = $true
+            $script:fakeSettings = New-Window 1280 720 0
+            Test-That "a test's window beside the owner's game is left alone" ((Update-OwnerSettings "memory" $folder $true @("1920x1080 0")) -eq "" -and (Get-Now) -eq "1280x720 0 a") (Get-Now)
+            $script:fakeSettings = New-Window 2560 1440 1 "b"
+            Test-That "a size that no window of theirs has is not theirs" ((Update-OwnerSettings "memory" $folder $true @("1920x1080 0", "")) -eq "")
+            Test-That "the full screen that they chose is kept" ((Update-OwnerSettings "memory" $folder $true @("", "2560x1440 1")) -eq "kept")
+            $script:fakeSettings = New-Window 1344 576 0 "b"
+            Test-That "the last run to end writes nothing while they play" ((Exit-GameSettings $a) -eq "owner" -and (Get-Now) -eq "1344x576 0 b") (Get-Now)
+            $script:fakePlays = $false
+            Test-That "after their game it is put back" ((Restore-GameSettings "C:\x" "memory" $folder) -eq "done" -and (Get-Now) -eq "2560x1440 1 b") (Get-Now)
+            # A window of a test that was left there is not taken for the owner's.
+            $script:fakeSettings = New-Window 1024 768 0 "c"
+            $a = Enter-GameSettings "C:\x" "memory" $folder $false 6>$null
+            [void](Exit-GameSettings $a)
+            Test-That "a leftover of the tests is not taken for theirs" ((Get-Now) -eq "2560x1440 1 c") (Get-Now)
+            $script:fakePlays = $true; $script:fakeSettings = New-Window 2560 1440 1
+            $a = Enter-GameSettings "C:\x" "memory" $folder $false
+            $script:fakeSettings = New-Window 1280 720 0
+            Test-That "a small window that they chose themselves is kept" ((Update-OwnerSettings "memory" $folder $true @("1280x720 0")) -eq "kept")
+            $script:fakePlays = $false
+            [void](Exit-GameSettings $a)
+            $a = Enter-GameSettings "C:\x" "memory" $folder $false 6>$null
+            [void](Exit-GameSettings $a)
+            Test-That "and stays theirs at the next run" ((Get-Now) -eq "1280x720 0 a") (Get-Now)
+        }
+        finally { Remove-TreeSafe $folder }
+    }
+    Test-OwnerWindow
+
     Test-Settings ""
     if ($SelfTestRegistry) {
         $ownKey = "Software\wol-autotest-selftest-" + [Guid]::NewGuid().ToString("N")
@@ -649,7 +806,7 @@ function Write-Verdict([string]$verdict, [string]$reason) {
 }
 
 $plan = $null; $gate = $null; $laneLock = $null; $launchLock = $null; $proxy = $null
-$runDir = ""; $configured = $false; $exitCode = 3; $saveBefore = $null; $saveCopy = ""
+$runDir = ""; $configured = $false; $firstProofs = $null; $exitCode = 3; $saveBefore = $null; $saveCopy = ""; $saveSince = [DateTime]::MaxValue; $ownerSeen = $false
 $started = New-Object System.Collections.ArrayList
 $verdict = ""; $reason = ""; $hung = ""; $settings = $null; $desktop = $null
 
@@ -726,8 +883,9 @@ try {
     }
 
     $gate = Enter-LaneGate $LaneRoot ([bool]$Exclusive)
+    $saveSince = [DateTime]::UtcNow
     $saveBefore = Get-RealSaveHashes
-    $saveCopy = Copy-RealSave $saveBefore (Join-Path $runDir "real-save-copy")
+    $saveCopy = Copy-RealSaveForRun $saveBefore (Join-Path $runDir "real-save-copy")
     Assert-PortsFree @($plan.HostPort, $plan.ProxyPort, $plan.ControlPort)
     if ($faults) { $proxy = Start-Proxy $plan $profileFile $runDir }
 
@@ -771,12 +929,17 @@ try {
         if (Test-Path -LiteralPath $plan.StopFile) { throw "Stopped on request." }
         if ([DateTime]::UtcNow -ge $sharedNext) { Add-SharedLook $shared $sharedNames; $sharedNext = [DateTime]::UtcNow.AddSeconds(30) }
         $waiting = 0
+        if (-not $ownerSeen) { $ownerSeen = Test-OwnerPlays }
         foreach ($inst in $plan.Instances) {
             $exited = $inst.Process.HasExited   # read before the log, so a last line is not missed
             if (-not $exited) { $inst.Process.Refresh(); $threads[$inst.Role] = $inst.Process.Threads.Count }
             $lines = @(Get-AutotestLines $inst.Log)
 
             if (@($lines -match '\[AUTOTEST\] FAIL save-(sandbox|untouched)\b').Count -gt 0) { $unsafe = $true; break }
+            if (@($lines -match $SaveChangedLine).Count -gt 0 -and -not $ownerSeen) {
+                $ownerSeen = Test-OwnerPlayed $saveSince
+                if (-not $ownerSeen) { $unsafe = $true; break }
+            }
 
             # A scenario marks key moments with [AUTOTEST-CAPTURE] label=x.
             $marks = @($lines | Where-Object { $_ -match '\[AUTOTEST-CAPTURE\]' })
@@ -863,7 +1026,8 @@ try {
         Set-Content -LiteralPath "$runDir\transcript_$($inst.Role).txt" -Value $lines -Encoding UTF8
         [pscustomobject]@{ Role = $inst.Role; Lines = $lines; Gone = "$($gone[$inst.Role])" }
     })
-    $v = Get-RunVerdict $results $stuck $true
+    if (-not $ownerSeen) { $ownerSeen = Test-OwnerPlayed $saveSince }
+    $v = Get-RunVerdict $results $stuck $true $ownerSeen
     if ($faults) {
         $asked = (Get-Content -LiteralPath $profileFile -Raw | ConvertFrom-Json).base
         $missing = Get-MissingFault @(Get-Content -LiteralPath (Join-Path $runDir "chaos_L$Lane.log") -TotalCount 200000) $asked
@@ -959,6 +1123,7 @@ try {
     }
     if ($ThenWithoutMod -and $v.Verdict -eq "PASS") {   # else there is a fault to look at first
         Write-Step "The same saves without the mod..."
+        $firstProofs = @(Get-SandboxProofs $plan.Instances)   # now: the next games take the place of these logs
         $wrong = Invoke-WithoutMod $plan $runDir $started $mask
         if ($wrong) {
             $v.Reason = "without the mod: $wrong; $($v.Reason)"
@@ -985,9 +1150,18 @@ finally {
     catch { Write-Step "the game's settings in the registry: $($_.Exception.Message)" }
     # The games' own save check is missing when one is killed or hangs, so look from outside too.
     if ($null -ne $saveBefore) {
-        try { $changed = @(Compare-SaveHashes $saveBefore (Get-RealSaveHashes)) -join ', ' }
-        catch { $changed = "could not be read: $($_.Exception.Message)" }
-        if ($changed) { $verdict = "FAIL"; $reason = "real-save-changed: $changed; $reason"; $exitCode = 1 }
+        $sandboxes = @(if ($null -ne $firstProofs) { $firstProofs; Get-SandboxProofs $plan.Instances "$runDir\rawlogs" } else { Get-SandboxProofs $plan.Instances })
+        try {
+            $changed = @(Compare-SaveHashes $saveBefore (Get-RealSaveHashes))
+            if (-not $ownerSeen) { $ownerSeen = Test-OwnerPlayed $saveSince }   # after the look: what it changed until then is covered
+            $judged = Get-SaveJudgement $changed $ownerSeen $sandboxes
+        }
+        catch { $judged = [pscustomobject]@{ Fault = "real-save-changed: could not be read: $($_.Exception.Message)"; Note = "" } }
+        if ($judged.Fault) { $verdict = "FAIL"; $reason = "$($judged.Fault); $reason"; $exitCode = 1 }
+        if ($judged.Note) { Write-Step $judged.Note; Set-Content -LiteralPath (Join-Path $runDir "owner-played.txt") -Value $judged.Note -Encoding ascii }
+        # Asked of every run, whoever plays: no result without the proof of every test game.
+        $loose = @($sandboxes | Where-Object { $_ -notmatch ' ok$' })
+        if ($verdict -eq "PASS" -and $loose.Count -gt 0) { $verdict = "FAIL"; $reason = "save-sandbox: no proof of its own save folder: $($loose -join '; '); $reason"; $exitCode = 1 }
     }
     if ($saveCopy -and $reason -match 'real-save-changed|save-sandbox|save-untouched') {
         $reason += "; copy of the real save from before this run: $saveCopy"

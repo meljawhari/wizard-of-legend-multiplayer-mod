@@ -236,7 +236,7 @@ namespace WolMultiplayer
                 CoverageProbe.Hit("F2.spawn.partner-fallback");
 #endif
                 Plugin.Log.LogWarning($"[Net] Slot {player.playerID}: no free place beside another wizard");
-                player.TeleportToPartner(-1, showSpawnPortal: true, excludeOrigin: true);
+                player.TeleportToPartner(-1, showSpawnPortal: false, excludeOrigin: true); // guests show the small effect below
             }
             PoolManager.GetPoolItem<AnimEffect>("TeleportEffect").Play(player.transform.position, string.Empty);
         }

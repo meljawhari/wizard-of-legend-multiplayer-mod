@@ -27,6 +27,27 @@ namespace WolMultiplayer.Network
             return shared;
         }
 
+        /// <summary>Of these free places the one whose nearest wizard is furthest away, the first of equal ones. Null: there is none.</summary>
+        internal static Vector2? Furthest(System.Collections.Generic.IEnumerable<Vector2> places, System.Collections.Generic.ICollection<Vector2> wizards)
+        {
+            const float AsFar = 0.01f;
+            Vector2? best = null;
+            float most = 0f;
+            foreach (var place in places)
+            {
+                float nearest = float.MaxValue;
+                foreach (var wizard in wizards)
+                {
+                    float x = place.x - wizard.x, y = place.y - wizard.y;
+                    nearest = Math.Min(nearest, (float)Math.Sqrt(x * x + y * y));
+                }
+                if (best != null && nearest <= most + AsFar) continue;
+                best = place;
+                most = nearest;
+            }
+            return best;
+        }
+
         private static Vector2[] Ring(Vector2 middle, Vector2 spoke, int count, float share, int turn)
         {
             var ring = new Vector2[count];

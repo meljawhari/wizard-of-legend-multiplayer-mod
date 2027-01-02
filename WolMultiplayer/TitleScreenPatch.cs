@@ -10,7 +10,7 @@ using WolMultiplayer.Network;
 namespace WolMultiplayer
 {
     /// <summary>
-    /// Injects an "Online Multiplayer" item into the TitleScreen menu and drives a
+    /// Injects an "Online" item into the TitleScreen menu and drives a
     /// native sub-panel. The panel is MODULAR: it renders a declarative list of
     /// <see cref="NetMenuItem"/>s (label / confirm-action / selectable), so adding
     /// future options is just appending to <c>_items</c>. Matches the game's menu
@@ -39,6 +39,17 @@ namespace WolMultiplayer
         static TitleScreen _ts       = null!;
         static int         _enabledFontSize;
         static int         _disabledFontSize;
+
+        /// <summary>Place of "Online" in the title menu: below Versus, above Options.</summary>
+        internal const int OnlineAt = 3;
+
+        /// <summary>"Online" is open.</summary>
+        internal static bool InPanel => _netPanelActive;
+
+        static Vector3     _firstPlace, _step; // of the panel's lines
+        static Text[]      _menuLines = new Text[0]; // of the title menu, ours among them
+        static Vector3     _menuStep;                // as the game has it
+        static float       _lineHeight;              // of the field of a line that hears the mouse, as the game has it
 
         /// <summary>The title screen exists.</summary>
         internal static bool IsOpen => _ts != null;
@@ -86,28 +97,29 @@ namespace WolMultiplayer
             _disabledFontSize = __instance.disabledFontSize;
 
             Transform titleMenu = __instance.transform.Find("TitleMenu");
+            Transform optionsT  = titleMenu.Find("Options");
             Transform creditsT  = titleMenu.Find("Credits");
             Transform exitT     = titleMenu.Find("Exit");
 
-            float stepY = exitT.localPosition.y - creditsT.localPosition.y;
+            Vector3 step = new Vector3(0f, exitT.localPosition.y - creditsT.localPosition.y, 0f);
 
-            // Clone Exit → "Online Multiplayer" and insert it before Exit.
+            // Clone Exit → "Online", in the place of Options. Options and all below it go one line down.
             GameObject onlineGO = UnityEngine.Object.Instantiate(exitT.gameObject, titleMenu);
             onlineGO.name = "OnlineMultiplayer";
-            onlineGO.GetComponent<Text>().text = "Online Multiplayer";
-            onlineGO.transform.SetSiblingIndex(exitT.GetSiblingIndex());
-            onlineGO.transform.localPosition = exitT.localPosition;
+            onlineGO.GetComponent<Text>().text = "Online";
+            onlineGO.transform.SetSiblingIndex(optionsT.GetSiblingIndex());
+            onlineGO.transform.localPosition = optionsT.localPosition;
 
-            exitT.localPosition += new Vector3(0f, stepY, 0f);
-            FixExitEventTrigger(exitT.gameObject, __instance);
-
-            var field   = AccessTools.Field(typeof(TitleScreen), "menuTextOpts");
-            Text[] old  = (Text[])field.GetValue(__instance);
-            Text[] next = new Text[7];
-            for (int i = 0; i < 5; i++) next[i] = old[i];
-            next[5] = onlineGO.GetComponent<Text>();
-            next[6] = old[5];
-            field.SetValue(__instance, next);
+            var field  = AccessTools.Field(typeof(TitleScreen), "menuTextOpts");
+            var lines  = new List<Text>((Text[])field.GetValue(__instance));
+            for (int i = OnlineAt; i < lines.Count; i++) lines[i].transform.localPosition += step;
+            lines.Insert(OnlineAt, onlineGO.GetComponent<Text>());
+            _menuLines = lines.ToArray();
+            _menuStep = step;
+            _lineHeight = ((RectTransform)optionsT).rect.height;
+            field.SetValue(__instance, _menuLines);
+            // The mouse handlers carry a fixed number, which is wrong from the new line on.
+            for (int i = OnlineAt; i < lines.Count; i++) Rewire(lines[i].gameObject, __instance, i);
 
             BuildItems();
             _netPanel = BuildNetPanel(__instance.transform, titleMenu);
@@ -152,18 +164,25 @@ namespace WolMultiplayer
             }
         }
 
-        static void FixExitEventTrigger(GameObject exitGO, TitleScreen ts)
+        static void Rewire(GameObject line, TitleScreen ts, int index)
         {
-            EventTrigger et = exitGO.GetComponent<EventTrigger>();
+            EventTrigger et = line.GetComponent<EventTrigger>();
             if (et == null) return;
-            et.triggers.Clear();
+            // Every handler of the game's on the line: a second one confirmed whatever was lit, beside ours.
+            foreach (var trigger in line.GetComponentsInChildren<EventTrigger>(true)) trigger.triggers.Clear();
+            foreach (var button in line.GetComponentsInChildren<Button>(true)) button.onClick = new Button.ButtonClickedEvent();
 
             var hoverEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-            hoverEntry.callback.AddListener((_) => ts.SelectMenuIndex(6));
+            hoverEntry.callback.AddListener((_) => ts.SelectMenuIndex(index));
             et.triggers.Add(hoverEntry);
 
             var clickEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
-            clickEntry.callback.AddListener((_) => { ts.currentMenuIndex = 6; ts.ConfirmMenuOption(); });
+            clickEntry.callback.AddListener(data =>
+            {
+                if (((PointerEventData)data).button != PointerEventData.InputButton.Left) return;
+                if (ts.currentMenuIndex != index) ts.SelectMenuIndex(index, true); // the hover does nothing while the pointer is hidden
+                ts.ConfirmMenuOption();
+            });
             et.triggers.Add(clickEntry);
         }
 
@@ -190,6 +209,8 @@ namespace WolMultiplayer
             Transform stepRef  = titleMenu.Find("TwoPlayers");   // second position → row step
             Vector3 step    = stepRef.localPosition - styleRef.localPosition;
 
+            _firstPlace = styleRef.localPosition;
+            _step = step;
             _itemTexts = new Text[_items.Count];
             for (int i = 0; i < _items.Count; i++)
             {
@@ -233,7 +254,7 @@ namespace WolMultiplayer
             trigger.triggers.Add(clickEntry);
         }
 
-        // ── ConfirmMenuOption prefix: handle index 5 (Online) and 6 (Exit) ──
+        // ── ConfirmMenuOption : Online, and the lines below it ──────
 
         [HarmonyPatch("AllowMultiplayer")]
         [HarmonyPostfix]
@@ -244,12 +265,17 @@ namespace WolMultiplayer
 
         [HarmonyPatch("ConfirmMenuOption")]
         [HarmonyPrefix]
-        static bool ConfirmMenuOptionPrefix(TitleScreen __instance)
+        static bool ConfirmMenuOptionPrefix(TitleScreen __instance, ref int __state)
         {
             if (__instance.currentState != TitleScreen.TitleScreenState.Menu) return true;
             int idx = __instance.currentMenuIndex;
-            if (idx == 5) { SoundManager.PlayConfirmAudio(); OpenNetPanel(__instance); return false; }
-            if (idx == 6) { SoundManager.PlayConfirmAudio(); GameController.Quit(); return false; }
+            if (idx == OnlineAt) { SoundManager.PlayConfirmAudio(); OpenNetPanel(__instance); return false; }
+            // The game decides by the number, and does not know of the new line.
+            if (idx > OnlineAt)
+            {
+                __state = idx;
+                __instance.currentMenuIndex = idx - 1;
+            }
             // Vanilla starts the level first and sets coopOn after, but the mode relay goes
             // out as the level starts. TitleScreen.Start clears the flag again.
             if ((idx == 1 || idx == 2) && NetManager.IsConnected && NetManager.IsHost)
@@ -257,11 +283,47 @@ namespace WolMultiplayer
             return true;
         }
 
+        [HarmonyPatch("ConfirmMenuOption")]
+        [HarmonyPostfix]
+        static void ConfirmMenuOptionPostfix(TitleScreen __instance, int __state)
+        {
+            if (__state > 0) __instance.currentMenuIndex = __state;
+        }
+
         // ── For LobbyScreen ──────────────────────────────────────────────────
 
         [HarmonyPatch("HandleMenuStates")]
         [HarmonyPrefix]
-        static bool HandleMenuStatesPrefix() => !LobbyScreen.IsOpen && !(SettingsMenu.IsOpen && !_netPanelActive);
+        static bool HandleMenuStatesPrefix()
+        {
+            FitLines();
+            return !LobbyScreen.IsOpen && !(SettingsMenu.IsOpen && !_netPanelActive);
+        }
+
+        // In a very wide window the title menu reaches the lower edge, and our line would push others off the screen.
+        // Only there the lines stand closer together.
+        static void FitLines()
+        {
+            if (_menuLines.Length == 0 || _menuLines[0] == null) return;
+            Transform menu = _menuLines[0].transform.parent;
+            Canvas canvas = _menuLines[0].canvas;
+            if (canvas == null || menu.lossyScale.y <= 0f) return;
+            var screen = (RectTransform)canvas.rootCanvas.transform;
+            float bottom = menu.InverseTransformPoint(screen.TransformPoint(new Vector3(0f, screen.rect.yMin, 0f))).y;
+            Vector3 first = _menuLines[0].transform.localPosition;
+            float room = bottom - _menuStep.y * 0.35f - first.y; // downwards, as the step
+            Vector3 step = new Vector3(0f, Mathf.Max(_menuStep.y, room / (_menuLines.Length - 1)), 0f);
+            if (step.y >= 0f || Mathf.Abs(_menuLines[1].transform.localPosition.y - first.y - step.y) < 0.01f) return;
+            // The fields that hear the mouse get lower with it, or each would cover the edge of the one above.
+            float height = _lineHeight * step.y / _menuStep.y;
+            for (int i = 0; i < _menuLines.Length; i++)
+            {
+                _menuLines[i].rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+                _menuLines[i].transform.localPosition = first + step * i;
+            }
+            foreach (Text line in _itemTexts) line.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            _step = step; // the panel stands over it, line for line
+        }
 
         /// <summary>Makes room for a window: menu and panel fade out and stop taking clicks.</summary>
         internal static void HideMenu()
@@ -279,7 +341,7 @@ namespace WolMultiplayer
             FadeOutMenu(_ts);
         }
 
-        /// <summary>Back to the title menu, with "Online Multiplayer" selected.</summary>
+        /// <summary>Back to the title menu, with "Online" selected.</summary>
         internal static void ShowMenu() => CloseNetPanel(_ts, disconnect: false);
 
         /// <summary>Starts a game for everybody, by the title menu's own "Two Players" or "Versus".</summary>
@@ -439,7 +501,7 @@ namespace WolMultiplayer
             var menuTexts = (Text[])AccessTools.Field(typeof(TitleScreen), "menuTextOpts").GetValue(ts);
             SetMenuRaycastable(menuTexts, true);
             ts.Show();
-            ts.SelectMenuIndex(5, true);
+            ts.SelectMenuIndex(OnlineAt, true);
         }
 
         static void SetMenuRaycastable(Text[] texts, bool on)
@@ -456,9 +518,14 @@ namespace WolMultiplayer
                     if (_items[i].Selectable()) { _netIndex = i; break; }
             }
 
+            int place = 0;
             for (int i = 0; i < _items.Count; i++)
             {
                 _itemTexts[i].text = _items[i].Label();
+                // A line that is not there leaves no gap.
+                _itemTexts[i].transform.localPosition = _firstPlace + _step * place;
+                _itemTexts[i].raycastTarget = _itemTexts[i].text.Length > 0;
+                if (_itemTexts[i].raycastTarget) place++;
                 bool selected = i == _netIndex && _items[i].Selectable();
                 _itemTexts[i].color = selected ? Globals.uiSelectedColor : Globals.uiNotSelectedColor;
                 _itemTexts[i].fontSize = TextManager.GetAdjustedFontSize(

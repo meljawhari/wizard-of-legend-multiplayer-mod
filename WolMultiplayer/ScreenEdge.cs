@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace WolMultiplayer
 {
     // Where the arrow to a friend out of sight goes: on the line from the middle of the screen to the
-    // friend, as far out as it fits. The game's bars at the top and bottom stay free, and so does its small map.
+    // friend, as far out as it fits. The game's bars at the top and bottom stay free; what else is there: NearestPlace.
     // In screen pixels, y down. No Unity types: the unit tests link this file.
     internal struct ScreenBox
     {
@@ -39,11 +39,6 @@ namespace WolMultiplayer
         internal static float Inside(float screen, float middle, float before, float after) =>
             Math.Max(before, Math.Min(screen - after, middle));
 
-        /// <summary>The middle of a name over a wizard, moved left of something that it would run under.</summary>
-        internal static float LeftOf(float middle, float half, float top, float bottom, ScreenBox? thing) =>
-            thing is ScreenBox held && new ScreenBox(middle - half, top, middle + half, bottom).Overlaps(held)
-                ? Math.Max(half, held.Left - half) : middle;
-
         /// <summary>How far a line has to go down so that it does not touch the bar above it. 0 = it does not.</summary>
         internal static float Below(ScreenBox line, ScreenBox? bar, float gap) =>
             bar is ScreenBox held && new ScreenBox(line.Left, line.Top - gap, line.Right, line.Bottom).Overlaps(held) ? held.Bottom + gap - line.Top : 0f;
@@ -77,37 +72,24 @@ namespace WolMultiplayer
         internal const float TopBars = 0.1f;
         internal const float BottomBars = 0.15f;
 
-        /// <summary>The middle of a box of this size; wayX and wayY lead from the middle of the screen to the friend.</summary>
-        internal static void Place(float screenWidth, float screenHeight, float wayX, float wayY,
-                                   float width, float height, float margin, out float x, out float y)
+        /// <summary>
+        /// Where the column of an arrow with its name goes: the arrow itself is on the line from the middle of the screen to the friend (wayX, wayY), as far out
+        /// as the column fits. arrowDown: from the top of the column to the middle of the arrow.
+        /// </summary>
+        internal static ScreenBox AtEdge(float screenWidth, float screenHeight, float wayX, float wayY, float width, float height, float arrowDown, float margin)
         {
-            float bars = (wayY > 0f ? BottomBars : TopBars) * screenHeight;
-            float reachX = (screenWidth - width) * 0.5f - margin;
-            float reachY = (screenHeight - height) * 0.5f - margin - bars;
-            float scale = Math.Min(reachX / Math.Max(Math.Abs(wayX), 0.001f), reachY / Math.Max(Math.Abs(wayY), 0.001f));
-            x = screenWidth * 0.5f + wayX * scale;
-            y = screenHeight * 0.5f + wayY * scale;
-        }
-
-        /// <summary>The same, and where the map would be covered, closer to the middle on the same line.</summary>
-        internal static void Place(float screenWidth, float screenHeight, float wayX, float wayY,
-                                   float width, float height, float margin, ScreenBox? map, out float x, out float y)
-        {
-            Place(screenWidth, screenHeight, wayX, wayY, width, height, margin, out x, out y);
-            if (map == null) return;
-            // Where the middle of the box may not be.
-            float left = map.Value.Left - width * 0.5f - margin, right = map.Value.Right + width * 0.5f + margin;
-            float top = map.Value.Top - height * 0.5f - margin, bottom = map.Value.Bottom + height * 0.5f + margin;
-            if (x <= left || x >= right || y <= top || y >= bottom) return;
-            // The part of the way out at which that begins.
+            ScreenBox room = ForArrows(screenWidth, screenHeight, margin);
             float middleX = screenWidth * 0.5f, middleY = screenHeight * 0.5f;
-            float before = Math.Max(Entry(middleX, x, left, right), Entry(middleY, y, top, bottom));
-            x = middleX + (x - middleX) * before;
-            y = middleY + (y - middleY) * before;
+            float reachX = middleX - margin - width * 0.5f;
+            float reachY = wayY > 0f ? room.Bottom - height + arrowDown - middleY : middleY - room.Top - arrowDown;
+            float scale = Math.Min(reachX / Math.Max(Math.Abs(wayX), 0.001f), reachY / Math.Max(Math.Abs(wayY), 0.001f));
+            float left = (float)Math.Round(middleX + wayX * scale - width * 0.5f), top = (float)Math.Round(middleY + wayY * scale - arrowDown);
+            return new ScreenBox(left, top, left + width, top + height);
         }
 
-        private static float Entry(float from, float to, float low, float high) =>
-            from < low ? (low - from) / (to - from) : from > high ? (high - from) / (to - from) : 0f;
+        /// <summary>The part of the screen in which arrows are: without the game's bars above and below.</summary>
+        internal static ScreenBox ForArrows(float screenWidth, float screenHeight, float margin) =>
+            new ScreenBox(margin, (float)Math.Ceiling(TopBars * screenHeight + margin), screenWidth - margin, (float)Math.Floor((1f - BottomBars) * screenHeight - margin));
 
         /// <summary>Moves something that would lie on a window beside it, towards the middle of the screen.</summary>
         internal static void Beside(ref ScreenBox box, ScreenBox? window, float screenWidth)
@@ -130,26 +112,6 @@ namespace WolMultiplayer
                     moves--;
                     i = -1;
                 }
-        }
-
-        /// <summary>
-        /// Friends who are away together must stay readable: one below the other, towards the middle of the screen.
-        /// One that would come to lie on the map goes beside it. words: a line of the game's that stays free as well.
-        /// </summary>
-        internal static void Stack(ref ScreenBox box, List<ScreenBox> placed, ScreenBox? map, float screenWidth, float screenHeight,
-                                   ScreenBox? words = null)
-        {
-            bool up = box.Top + box.Bottom > screenHeight;
-            int count = placed.Count + (words == null ? 0 : 1);
-            for (int i = 0; i < count; i++)
-            {
-                ScreenBox other = i < placed.Count ? placed[i] : words!.Value;
-                if (!box.Overlaps(other)) continue;
-                box.MoveTo(box.Left, up ? other.Top - box.Height : other.Bottom);
-                if (map is ScreenBox held && box.Overlaps(held))
-                    box.MoveTo(held.Left + held.Right < screenWidth ? held.Right : held.Left - box.Width, box.Top);
-                i = -1; // the new place has to be clear of all of them
-            }
         }
     }
 }

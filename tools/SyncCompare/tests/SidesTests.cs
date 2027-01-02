@@ -134,6 +134,38 @@ namespace SyncCompare.Tests
             Check("another enemy", Foe, "Roll", turned, Shows((91, 500, 'k'), (591, 40, 'R')), "right, on the host left");
         }
 
+        // clear-view-versus-who 2027-01-01_23-07-18, 47.9 s, and helpers-1 at 120 pictures a second 2026-12-31_10-28-29, 86.8 s. The last roll of each is in no recording, only its death.
+        [Test]
+        private static void ASideOfOneFrameThatASendingCaught()
+        {
+            Up[] host = Shows((0, 102, 'U'), (102, 48, 'L'), (150, 33, 'D'), (183, 15, 'R')), guest = Shows((56, 99, 'U'), (158, 50, 'L'), (208, 49, 'R'));
+            Up[] host120 = Shows((0, 58, 'U'), (58, 74, 'L'), (132, 8, 'R'), (140, 24, 'D'), (164, 51, 'D'), (215, 49, 'D'), (264, 41, 'D')), guest120 = Shows((44, 50, 'U'), (94, 50, 'L'), (144, 49, 'R'));
+            const string Right = "right, on the host down";
+            foreach (var (what, who, clip, there, here, died, says) in new (string, string, string, Up[], Up[], int, string?)[]
+            {
+                ("as recorded", Helper, "Roll", host, guest, 389, null),
+                ("as recorded at 120", Helper, "Roll", host120, guest120, 333, null),
+                ("the host's never looked there", Helper, "Roll", host[..3], guest, 389, Right),
+                ("the host's had looked there long before", Helper, "Roll", Shows((0, 15, 'R'), (15, 87, 'U'), (102, 48, 'L'), (150, 120, 'D')), guest, 389, Right),
+                ("the host's looked there only later", Helper, "Roll", Shows((0, 102, 'U'), (102, 48, 'L'), (150, 73, 'D'), (223, 15, 'R')), guest, 389, Right),
+                ("for two sendings", Helper, "Roll", host, Shows((56, 99, 'U'), (158, 50, 'L'), (208, 99, 'R')), 389, "for 99 ms: right"),
+                ("gone with it", Helper, "Roll", host, guest, 262, Right),
+                ("nobody knows its end", Helper, "Roll", host, guest, -1, Right),
+                ("another picture", Helper, "Attack", host, guest, 389, Right),
+                ("an enemy", Foe, "Roll", host, guest, 389, Right),
+            })
+            {
+                var s = With(who, clip, there, here);
+                foreach (var screen in new[] { s.Host, s.Guest })
+                {
+                    if (died >= 0) screen.Add(New(died, "hst", who, "Dead"));
+                    screen.ByTime();
+                }
+                var said = Said(s);
+                T.Check(says == null ? said.Count == 0 : said.Count == 1 && said[0].Contains(says), $"{what}: {string.Join(" | ", said)}");
+            }
+        }
+
         // versus-match-chaos 2026-12-28_07-10-44, 176.6 s.
         [Test]
         private static void AStrokeThatALongFrameOfTheHostHeldUpMayTurn()

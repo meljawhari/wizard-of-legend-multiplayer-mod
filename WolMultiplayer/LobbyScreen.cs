@@ -14,9 +14,12 @@ namespace WolMultiplayer
         public readonly Action OnConfirm;
         public readonly Func<bool> Visible;
         public readonly Func<bool> Enabled; // greyed and skipped when false
+        public readonly Func<string>? State; // the label is a name, and this stands behind it
 
-        public MenuEntry(Func<string> label, Action onConfirm, Func<bool>? visible = null, Func<bool>? enabled = null)
+        public MenuEntry(Func<string> label, Action onConfirm, Func<bool>? visible = null, Func<bool>? enabled = null,
+                         Func<string>? state = null)
         {
+            State = state;
             Label = label;
             OnConfirm = onConfirm;
             Visible = visible ?? (() => true);
@@ -26,7 +29,7 @@ namespace WolMultiplayer
 
     /// <summary>
     /// The window on the title screen for everything that has to do with a session: connecting, the
-    /// lobby (who is in, latency, ready), reconnecting, and why a session ended. It opens and closes
+    /// lobby (who is in, latency, ready), the friends to invite, the line for Steam, reconnecting, and why a session ended. It opens and closes
     /// by itself: <see cref="Wanted"/> reads the connection every frame, so it is also right when
     /// a session starts or ends somewhere else. Like SettingsMenu it is made of copies of the game's
     /// Options window.
@@ -34,7 +37,7 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class LobbyScreen
     {
-        internal enum View { None, Connecting, Lobby, Reconnecting, Message }
+        internal enum View { None, Connecting, Lobby, Friends, Invites, SteamStart, Reconnecting, Message }
 
         /// <summary>
         /// Lines other features add to the lobby, between the start lines and the settings. Add them
@@ -47,7 +50,11 @@ namespace WolMultiplayer
         private const float LineHeight = 11.5f;
         private const float Top = 22f;
         private const float StatusHeight = 28f;
-        private const int MaxEntries = 8;
+        private const float StepsHeight = 66f; // of SteamStart
+        private const int MaxEntries = 8;  // of the lobby
+        private const int MaxLines = InviteList.PageSize + 2; // friends, More Friends, Back
+        private const float FriendWidth = Width - 40f;
+        private const float SettleSec = 0.4f; // a line that has just become a friend's takes no click yet
         private const float RefreshSec = 0.25f; // at once after a press
 
         private static readonly Color DisabledColor = new Color(0.72f, 0.75f, 0.76f, 0.25f); // as in SettingsMenu
@@ -67,6 +74,15 @@ namespace WolMultiplayer
         private static GameObject _divider = null!;
         private static readonly List<PlayerRow> _players = new List<PlayerRow>();
         private static readonly List<Text> _lines = new List<Text>();
+        private static int _lineSize; // of the letters, as the game has them
+        private static readonly MenuEntry?[] _onLine = new MenuEntry?[MaxLines];
+        private static readonly float[] _onLineSince = new float[MaxLines];
+        private static readonly string?[] _fitted = new string?[MaxLines]; // name and state before they were fitted
+        private static readonly float[] _fittedAt = new float[MaxLines];
+        private static readonly Dictionary<InviteList.Row, MenuEntry> _friendEntries = new Dictionary<InviteList.Row, MenuEntry>();
+        private static readonly Dictionary<ReceivedInvites.Invite, MenuEntry> _inviteEntries = new Dictionary<ReceivedInvites.Invite, MenuEntry>();
+        private static float _viewSince;
+        private static MenuEntry? _cameFrom; // the line of the lobby that led to the friends
         private static readonly List<MenuEntry> _entries = new List<MenuEntry>(); // the visible ones, top to bottom
         private static MenuEntry? _focus;
         private static View _view;
@@ -89,6 +105,12 @@ namespace WolMultiplayer
             new MenuEntry(() => NetManager.IsHost ? "Close Lobby" : "Leave", HostLeftNotice.Leave);
         private static readonly MenuEntry CancelConnecting = new MenuEntry(() => "Cancel", NetManager.Disconnect);
         private static readonly MenuEntry StopReconnecting = new MenuEntry(() => "Stop Trying", ReconnectFlow.Stop);
+        private static readonly MenuEntry MoreFriends =
+            new MenuEntry(() => $"More Friends ({SteamInvites.OpenList?.Page} of {SteamInvites.OpenList?.Pages})", () => SteamInvites.OpenList?.NextPage());
+        private static readonly MenuEntry NotNow = new MenuEntry(() => "Not Now", () => SteamInvites.Received?.Close());
+        private static readonly MenuEntry CloseFriends = new MenuEntry(() => "Back", () => SteamInvites.OpenList?.Close());
+        private static readonly MenuEntry CopyLine = new MenuEntry(() => SteamStart.CopyLabel, SteamStart.Copy);
+        private static readonly MenuEntry CloseSteamStart = new MenuEntry(() => "Back", SteamStart.Close);
         private static readonly MenuEntry CloseMessage = new MenuEntry(() => "Back", ClearMessage);
 
         /// <summary>True while the window has the title screen's input, and for the rest of the frame it closes in.</summary>
@@ -112,9 +134,16 @@ namespace WolMultiplayer
             if (!TitleScreenPatch.IsQuiet || TitleScreenPatch.InOptions || PumpStages.GoingToTitle) return View.None;
             if (_panel == null && SettingsMenu.IsOpen) return View.None; // opened from the title menu; it has the input
             if (ReconnectFlow.Active) return View.Reconnecting;
-            if (NetManager.State == ConnectionState.Idle) return _message != null ? View.Message : View.None;
+            if (NetManager.State == ConnectionState.Idle) return _message != null ? View.Message : SteamInvites.Received != null ? View.Invites
+                : SteamStart.IsOpen ? View.SteamStart : View.None;
+            if (SteamInvites.OpenList != null) return View.Friends;
             return NetManager.IsHost || NetManager.IsConnected ? View.Lobby : View.Connecting;
         }
+
+        /// <summary>The player is at the title menu itself: nothing is open that a window would take the input from.</summary>
+        internal static bool MayOpenByItself =>
+            TitleScreenPatch.IsQuiet && !TitleScreenPatch.InOptions && !TitleScreenPatch.InPanel && !PumpStages.GoingToTitle
+            && !IsOpen && !SettingsMenu.IsOpen && !ReconnectFlow.Active && NetManager.State == ConnectionState.Idle;
 
         private static void Follow()
         {
@@ -129,8 +158,12 @@ namespace WolMultiplayer
             if (_panel == null && (_failed || !Open())) return;
             if (wanted != _view)
             {
+                if (wanted == View.Friends) _cameFrom = _focus;
+                _focus = _view == View.Friends && wanted == View.Lobby ? _cameFrom : null;
+                _friendEntries.Clear();
+                _inviteEntries.Clear();
+                _viewSince = Time.unscaledTime;
                 _view = wanted;
-                _focus = null;
                 _nextRefresh = 0f;
                 _guests = Lobby.Players().Count;
             }
@@ -162,6 +195,9 @@ namespace WolMultiplayer
         {
             // Another level is loading: the player has moved on.
             if (!TitleScreenPatch.IsQuiet && _view == View.Message) ClearMessage();
+            SteamInvites.OpenList?.Close(); // not still open when the title screen comes back
+            SteamStart.Close();
+            _friendEntries.Clear();
             _closedFrame = Time.frameCount;
             UnityEngine.Object.Destroy(_panel);
             _panel = null;
@@ -198,7 +234,7 @@ namespace WolMultiplayer
 
             Transform root = _panel.transform;
             var title = Copy(options, "Title", root);
-            title.GetComponent<Text>().text = "Online Multiplayer";
+            title.GetComponent<Text>().text = "Online";
             Place(title, 0f, 2f, Width, 16f);
 
             for (int i = 0; i < NetManager.MaxSlots; i++)
@@ -211,7 +247,13 @@ namespace WolMultiplayer
             _status = Label(options, root, TextAnchor.MiddleCenter);
             _status.horizontalOverflow = HorizontalWrapMode.Wrap;
             _divider = Copy(options, "Title/Border", root);
-            for (int i = 0; i < MaxEntries; i++) _lines.Add(Line(options, root, i));
+            for (int i = 0; i < MaxLines; i++)
+            {
+                _lines.Add(Line(options, root, i));
+                _onLine[i] = null;
+                _fitted[i] = null;
+            }
+            _lineSize = _lines[0].fontSize;
 
             // Same place and size on screen as the Options window.
             var rect = (RectTransform)root;
@@ -240,12 +282,14 @@ namespace WolMultiplayer
         {
             var text = Copy(options, "BackText", root).GetComponent<Text>();
             text.raycastTarget = true;
+            text.supportRichText = false; // friends' names are shown as typed
             var trigger = text.gameObject.AddComponent<EventTrigger>();
             HoverLine.Add(text.gameObject, () => Focus(index));
             var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
             click.callback.AddListener(data =>
             {
                 if (((PointerEventData)data).button != PointerEventData.InputButton.Left) return;
+                if ((_view == View.Friends || _view == View.Invites) && Time.unscaledTime - _onLineSince[index] < SettleSec) return;
                 Focus(index);
                 if (index < _entries.Count && _entries[index] == _focus) Confirm();
             });
@@ -285,6 +329,9 @@ namespace WolMultiplayer
         {
             if (_panel == null || _entries.Count == 0 || Time.frameCount == _openedFrame) return;
             if (SettingsMenu.IsOpen || !TitleScreenPatch.IsQuiet) return;
+
+            // It opened by itself: a press that was meant for the title menu must not answer it.
+            if (_view == View.Invites && Time.unscaledTime - _viewSince < SettleSec) return;
 
             if (InputController.GetAnyDeviceDirection(InputDirection.Down, true)) MoveFocus(+1);
             else if (InputController.GetAnyDeviceDirection(InputDirection.Up, true)) MoveFocus(-1);
@@ -372,6 +419,9 @@ namespace WolMultiplayer
                 case View.Connecting: _entries.Add(CancelConnecting); return;
                 case View.Reconnecting: _entries.Add(StopReconnecting); return;
                 case View.Message: _entries.Add(CloseMessage); return;
+                case View.Friends: CollectFriends(); return;
+                case View.Invites: CollectInvites(); return;
+                case View.SteamStart: _entries.Add(CopyLine); _entries.Add(CloseSteamStart); return;
             }
             if (NetManager.IsHost)
             {
@@ -383,6 +433,40 @@ namespace WolMultiplayer
                 if (extra.Visible() && _entries.Count < MaxEntries - 2) _entries.Add(extra);
             _entries.Add(OpenSettings);
             _entries.Add(LeaveSession);
+        }
+
+        // The same line for an invite as long as it is there, so the focus stays on it when another one comes.
+        private static void CollectInvites()
+        {
+            var received = SteamInvites.Received;
+            if (received != null)
+                foreach (var one in received.All)
+                {
+                    var invite = one;
+                    if (!_inviteEntries.TryGetValue(invite, out var entry))
+                        _inviteEntries[invite] = entry = new MenuEntry(() => received.LabelOf(invite), () => SteamInvites.Accept(invite), state: () => "");
+                    _entries.Add(entry);
+                }
+            _entries.Add(NotNow);
+        }
+
+        private static void CollectFriends()
+        {
+            var list = SteamInvites.OpenList;
+            if (list != null)
+            {
+                list.Refresh();
+                foreach (var one in list.Shown())
+                {
+                    var row = one;
+                    if (!_friendEntries.TryGetValue(row, out var entry))
+                        _friendEntries[row] = entry = new MenuEntry(() => row.Name, () => SteamInvites.OpenList?.Invite(row),
+                            state: () => SteamInvites.OpenList?.StateOf(row) ?? "");
+                    _entries.Add(entry);
+                }
+                if (list.Pages > 1) _entries.Add(MoreFriends);
+            }
+            _entries.Add(CloseFriends);
         }
 
         private static void Refresh()
@@ -400,16 +484,45 @@ namespace WolMultiplayer
             _status.text = Status(players);
             for (int i = 0; i < _entries.Count; i++)
             {
-                _lines[i].text = _entries[i].Label();
+                if (_onLine[i] != _entries[i])
+                {
+                    _onLine[i] = _entries[i];
+                    _onLineSince[i] = Time.unscaledTime;
+                }
+                Write(i, _entries[i]);
                 _lines[i].color = !_entries[i].Enabled() ? DisabledColor
                     : _entries[i] == _focus ? Globals.uiSelectedColor : Globals.uiNotSelectedColor;
             }
         }
 
-        // Only when the number of lines has changed.
+        // A friend's name may be wider than the window; what stands behind it is always there whole.
+        private static void Write(int at, MenuEntry entry)
+        {
+            Text line = _lines[at];
+            string state = entry.State?.Invoke() ?? "", label = entry.Label();
+            if (state.Length > 0) state = " - " + state;
+            if (entry.State == null)
+            {
+                line.fontSize = _lineSize;
+                line.text = label;
+                _fitted[at] = null;
+                return;
+            }
+            string whole = label + state;
+            if (_fitted[at] == whole && _fittedAt[at] == line.pixelsPerUnit) return;
+            _fitted[at] = whole;
+            _fittedAt[at] = line.pixelsPerUnit;
+            string name = NameFit.Fit(label, _lineSize, _lineSize * 2 / 3, FriendWidth,
+                (text, size) => LineWidth.Of(line, text + state, size), out int fitted);
+            line.fontSize = fitted;
+            line.text = name + state;
+        }
+
+        // Only when the number of lines or the kind of window has changed.
         private static void Arrange(int players)
         {
-            int layout = players * 100 + _entries.Count;
+            bool steps = _view == View.SteamStart;
+            int layout = (steps ? 1000 : 0) + players * 100 + _entries.Count;
             if (layout == _layout) return;
             _layout = layout;
 
@@ -428,8 +541,9 @@ namespace WolMultiplayer
                 y += LineHeight;
             }
             y += 2f;
-            Place(_status.gameObject, 10f, y, Width - 20f, StatusHeight);
-            y += StatusHeight + 2f;
+            float height = steps ? StepsHeight : StatusHeight;
+            Place(_status.gameObject, 10f, y, Width - 20f, height);
+            y += height + 2f;
             Place(_divider, 15f, y, Width - 30f, 0.8f);
             y += 5f;
             for (int i = 0; i < _lines.Count; i++)
@@ -482,8 +596,8 @@ namespace WolMultiplayer
             row.State.color = player.Ready ? Globals.uiSelectedColor : Globals.uiNotSelectedColor;
         }
 
-        internal static string WaitingText(bool canInvite, string addresses) =>
-            (canInvite ? "Invite friends, or give them your address." : "Waiting for friends. They need your address.") + "\n"
+        internal static string WaitingText(bool canInvite, string addresses, string? trouble = null) =>
+            (trouble != null ? trouble : canInvite ? "Invite friends, or give them your address." : "Waiting for friends. They need your address.") + "\n"
             + (addresses.Length > 0 ? addresses : $"The README says how to find it. Port: {NetManager.Port}.");
 
         private static string Seconds(int count) => count == 1 ? "1 second" : count + " seconds";
@@ -497,9 +611,12 @@ namespace WolMultiplayer
 #if DEBUG
                     SaidGettingReady = true;
 #endif
-                    return "Getting the game ready...";
+                    return $"Getting the game ready... {Plugin.ReadyPercent} %";
                 case View.Reconnecting: return $"Connection lost. Reconnecting...\n{Seconds(ReconnectFlow.SecondsLeft)} left";
                 case View.Message: return _message ?? "";
+                case View.Friends: return SteamInvites.OpenList?.Status ?? "";
+                case View.Invites: return SteamInvites.Received?.Status ?? "";
+                case View.SteamStart: return SteamStart.Status;
             }
             if (!NetManager.IsHost)
             {
@@ -507,7 +624,7 @@ namespace WolMultiplayer
                 return Lobby.OwnReady ? "Waiting for the host to start." : "Choose Ready when you want to start.";
             }
             if (!NetManager.IsConnected)
-                return WaitingText(SteamInvites.CanInvite, OwnAddresses.Text);
+                return WaitingText(SteamInvites.CanInvite, OwnAddresses.Text, SteamInvites.Trouble);
             foreach (var player in players)
                 if (player.Slot != 0 && !player.Ready && !player.Away) return "Not everyone is ready yet. You can start anyway.";
             return "Everyone is ready.";

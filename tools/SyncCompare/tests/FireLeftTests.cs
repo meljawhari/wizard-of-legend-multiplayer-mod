@@ -153,6 +153,33 @@ namespace SyncCompare.Tests
             }
         }
 
+        // clear-view-4p 2027-01-02_03-52-19, 76.8 s: the own blade met an enemy and an icicle in one frame on the guest; on the host the same wizard's foot broke the icicle as its blade came.
+        [Test]
+        private static void AnIcicleThatTheBladeMetBesideAnEnemy()
+        {
+            foreach (var (what, sparkY, footX, bladeOnHost, struck, clean) in new[]
+            {
+                ("as recorded", "42.55", -10.76, 50.002, true, true), ("no spark at the icicle", "", -10.76, 50.002, true, false), ("the spark was elsewhere", "40.00", -10.76, 50.002, true, false),
+                ("nobody ran there", "42.55", -14.0, 50.002, true, false), ("the host's blade came later", "42.55", -10.76, 50.1, true, false), ("nothing was struck", "42.55", -10.76, 50.002, false, false),
+            })
+            {
+                var s = new Session();
+                foreach (var side in new[] { s.Host, s.Guest })
+                {
+                    side.RemoveAll(e => e.Kind == "wiz" && e.Key == "1" && e.T >= Session.T0 + 48000 && e.T <= Session.T0 + 52000);
+                    for (double t = 48.05; t < 52; t += 0.1) side.Add(New(t, "wiz", "1", footX.ToString(System.Globalization.CultureInfo.InvariantCulture), "41.82", "100", "WindSlashBasic", "2", "ForehandDown"));
+                    foreach (string other in new[] { "ImpactAir", "ImpactPhysicalLight" }) side.Add(New(58, "snd", "9009", other, "0.00", "0.00", "1", "0", "0", "-1.00", "1.00"));
+                    side.Add(New(50.001, "cos", "9000", "IcicleBreakEffect", "-11.00", "42.40", "1.00", "90", "4-4-4-4", "Actor"));
+                }
+                s.Host.Add(New(50, "snd", "9000", "ImpactPhysicalLight", "-10.76", "41.89", "1", "0", "0", "-1.00", "0.94"));
+                s.Host.Add(New(bladeOnHost, "atk", "9000", "w1", "WindSlashBasic", "-10.75", "42.72"));
+                s.Guest.Add(New(49.99, "atk", "9000", "w1", "WindSlashBasic", "-11.02", "42.02"));
+                if (struck) foreach (var side in new[] { s.Host, s.Guest }) side.Add(New(50, "snd", "9001", "ImpactAir", "-10.87", "41.59", "1", "0", "0", "-1.00", "1.05"));
+                if (sparkY != "") s.Guest.Add(New(50, "hid", "-", "HitSparkEmitter", "-11.03", sparkY));
+                Check(what, clean, s, "BrokenByAFootOnOneScreen", "snd");
+            }
+        }
+
         [Test]
         private static void ACrateThatAFootBrokeThereAndAShotHere()
         {

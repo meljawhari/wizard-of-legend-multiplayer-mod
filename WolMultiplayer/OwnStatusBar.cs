@@ -17,15 +17,25 @@ namespace WolMultiplayer
         private static readonly FieldInfo Moved = AccessTools.Field(typeof(PlayerStatusBar), "initialized");
         private static readonly FieldInfo Frame = AccessTools.Field(typeof(PlayerStatusBar), "statusBarBG");
         private static readonly MethodInfo ClaimBar = AccessTools.Method(typeof(PlayerStatusBar), "Claim");
-        private static readonly Vector3[] Corners = new Vector3[4];
 
         // Its relic icons were a session's, and have to go before the game alone uses it again.
         private static bool _used;
 
         internal static Player? HolderOf(PlayerStatusBar bar) => (Player?)Holder.GetValue(bar);
 
-        /// <summary>In screen pixels, y down, with what is above it. Null = it is not shown.</summary>
+        /// <summary>In screen pixels, y down, with what is above it and, in versus, the score beside it. Null = it is not shown.</summary>
         internal static ScreenBox? Box
+        {
+            get
+            {
+                if (!(FrameBox is ScreenBox box)) return null;
+                if (VersusScore.BoxOf(InputCapture.LocalSlot) is ScreenBox score) box = box.With(score);
+                return new ScreenBox(box.Left, 0f, box.Right, box.Bottom);
+            }
+        }
+
+        /// <summary>The bar alone.</summary>
+        internal static ScreenBox? FrameBox
         {
             get
             {
@@ -33,8 +43,7 @@ namespace WolMultiplayer
                 if (bars == null || bars[0] == null) return null;
                 var frame = (Image)Frame.GetValue(bars[0]);
                 if (frame == null || !frame.isActiveAndEnabled || !frame.canvas.enabled) return null;
-                ScreenBox box = OnScreen(frame.rectTransform, frame.canvas);
-                return new ScreenBox(box.Left, 0f, box.Right, box.Bottom);
+                return OnScreen(frame.rectTransform, frame.canvas);
             }
         }
 
@@ -60,15 +69,7 @@ namespace WolMultiplayer
             }
         }
 
-        internal static ScreenBox OnScreen(RectTransform part, Canvas canvas)
-        {
-            part.GetWorldCorners(Corners);
-            var root = canvas.rootCanvas;
-            var camera = root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
-            Vector2 low = RectTransformUtility.WorldToScreenPoint(camera, Corners[0]);
-            Vector2 high = RectTransformUtility.WorldToScreenPoint(camera, Corners[2]);
-            return new ScreenBox(low.x, Screen.height - high.y, high.x, Screen.height - low.y);
-        }
+        internal static ScreenBox OnScreen(RectTransform part, Canvas canvas) => CanvasPlace.Box(canvas, part);
 
         private static void Patch(Harmony h)
         {

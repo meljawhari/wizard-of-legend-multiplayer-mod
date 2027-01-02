@@ -36,6 +36,68 @@ namespace WolMultiplayer.Tests
             T.Equal("", SpellSweepPlan.WhyNoDamage("IceDash", "normal", true), "it has to hit");
         }
 
+        // The step put the wizards back in the 26 ms between the two ends of a Magnetic Sphere.
+        [Test]
+        private static void AStepRestsUntilNothingGoesWithItsWizardAnyMore()
+        {
+            foreach (string id in new[] { "UseMagSphere", "UseVoltSplinter", "UseElectricAura", "UseAeroRing", "FlameShieldDash", "UseFrostSurf" })
+                T.Check(SpellSweepPlan.FollowsItsWizard(id).Length == 1 && SpellSweepPlan.RestSec("", id) > 10f, id + ": its thing outlasts the cast, a splinter by ten seconds");
+            T.Equal(0, SpellSweepPlan.FollowsItsWizard("ShootFireball").Length, "a shot flies on by itself");
+            T.Check(SpellSweepPlan.RestSec("ShootFireball", "") < 5f, "others do not wait so long");
+        }
+
+        // Put back in its last second, the shield of an upgraded Aqua Blitz went along with its wizard.
+        [Test]
+        private static void AStepRestsUntilTheShieldOfAnAquaBlitzIsGone()
+        {
+            T.Equal("WaterBlast", string.Join(" ", SpellSweepPlan.FollowsItsWizard("UseAquaBlitz")), "it dissolves for a second after the cast");
+            T.Equal(0, SpellSweepPlan.FollowsItsWizard("UseWaterBlast").Length, "the blasts of this one stand where they came up");
+        }
+
+        // spells-versus-fire-host+fps120 2027-01-02_08-07-50: put back while its fuse burned, the bomb on the other wizard went along.
+        [Test]
+        private static void AStepRestsUntilWhatGoesWithWhomItHitIsGone()
+        {
+            T.Equal("FireBomb", string.Join(" ", SpellSweepPlan.FollowsItsWizard("UseExplosiveCharge")), "a bomb on whom a dash hit");
+            T.Equal("IonSpike", string.Join(" ", SpellSweepPlan.FollowsItsWizard("UseIonSpike")), "a spike that a hit calls");
+            string[] noted = SpellSweepPlan.LookedForBy("spells-versus-fire-host");
+            T.Check(System.Array.IndexOf(noted, "FireBomb") >= 0 && System.Array.IndexOf(noted, "IonSpike") >= 0, "noted before the test begins");
+        }
+
+        // spells-chaos 2027-01-02_07-09-17, 148.2 s: a Chaos Ward at (-3.25, 38) threw at (1.43, 37.9), and wizard 1 was put three units to the right meanwhile.
+        [Test]
+        private static void AThrownThingOnItsOwnLineDidNotGoAlong()
+        {
+            T.Check(OwnFlight.IsTheSameThrow(-3.25f, 38f, 1.43f, 37.9f, -3.25f, 38f, 1.43f, 37.9f), "nobody threw it anew");
+            T.Check(OwnFlight.IsThere(1.43f, 37.9f, 1.43f, 37.9f), "it came down where it was thrown");
+            T.Check(OwnFlight.IsThere(0.96f, 37.91f, 1.43f, 37.9f), "one step behind its line");
+            // Taken along by the 1.6 units from which on a wizard counts as put back, or more.
+            T.Check(!OwnFlight.IsThere(1.43f + 1.6f, 37.9f, 1.43f, 37.9f), "taken along, it is off its line");
+            T.Check(!OwnFlight.IsThere(-1.4f + 3.2f, 38.2f, -1.4f, 37.96f), "the same in the middle of its flight");
+            T.Check(!OwnFlight.IsTheSameThrow(-3.25f, 38f, 1.43f, 37.9f, -0.05f, 38.2f, 4.63f, 38.1f), "its line was moved with the wizard");
+            T.Check(!OwnFlight.IsTheSameThrow(-3.25f, 38f, 1.43f, 37.9f, -3.25f, 38f, 4.63f, 38.1f), "it was given another place to come down");
+        }
+
+        // Whatever a step asks for ten times a second, as the wizards have just become free, is noted before the test begins.
+        [Test]
+        private static void TheSweepsNoteAllThatTheyLookFor()
+        {
+            string[] noted = SpellSweepPlan.LookedForBy("spells-versus-water-host");
+            foreach (string kind in SpellSweepPlan.Hunters) T.Check(System.Array.IndexOf(noted, kind) >= 0, kind);
+            foreach (string id in new[] { "UseMagSphere", "UseAquaBlitz", "UseFrostSurf", "UseWhirlingAxe" })
+                foreach (string kind in SpellSweepPlan.FollowsItsWizard(id)) T.Check(System.Array.IndexOf(noted, kind) >= 0, kind);
+            T.Check(System.Array.IndexOf(noted, SpellSweepPlan.FadingPoison) >= 0, "the cloud of a poison");
+            T.Equal(0, SpellSweepPlan.LookedForBy("versus-match").Length, "other tests do not pay for it");
+        }
+
+        // The last ring of homing missiles set off as the targets had just been put back, and flew 39 degrees another way on the guest.
+        [Test]
+        private static void AStepRestsUntilNothingHuntsItsTargetsAnyMore()
+        {
+            foreach (string kind in new[] { "HomingMissile", "FlameSeeker", "WindFalcon", "PhantomKnight", "MagmaBomb" }) T.Check(System.Array.IndexOf(SpellSweepPlan.Hunters, kind) >= 0, kind);
+            foreach (string kind in new[] { "FireMinion", "ChaosWard", "Fireball" }) T.Check(System.Array.IndexOf(SpellSweepPlan.Hunters, kind) < 0, kind + " lives long, or hunts nobody");
+        }
+
         // An older word of the host's took the charges away for 0.18 s, and the press fell into them.
         [Test]
         private static void NobodyPressesBeforeTheChargesAreThere()

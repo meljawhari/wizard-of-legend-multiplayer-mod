@@ -54,6 +54,8 @@ namespace SyncCompare
         public string[] AnyPlace { get; set; } = Array.Empty<string>();
         /// <summary>What a flying thing leaves behind at rolled moments: its place counts along the flight (AlongItsWay).</summary>
         public string[] Trails { get; set; } = Array.Empty<string>();
+        /// <summary>"sound/shot": the shot begins this sound anew in its flight whenever the last one is over (BeadsOnAFlight.cs).</summary>
+        public string[] Beads { get; set; } = Array.Empty<string>();
         // Names of which the game throws some round one at a fixed place, by each screen's dice, as decoration: the stunning shield's sparkles.
         public string[] Scattered { get; set; } = Array.Empty<string>();
         /// <summary>Names that stand somewhere else now and then for a reason that is not known yet, or that a test sets apart: a warning. README.md, "Open places".</summary>
@@ -63,10 +65,6 @@ namespace SyncCompare
         // "enemy/number"
         public string[] CountOnEnemies { get; set; } = Array.Empty<string>();
         public string[] OwnPractice { get; set; } = Array.Empty<string>();
-        // Of "cos" and "snd", as "scene/name@x,y": what something there shows over and over, each screen's from when it loaded the scene.
-        // The other screen shows the same at the same place within CycleMs.
-        public string[] Cycle { get; set; } = Array.Empty<string>();
-        public int CycleMs { get; set; }
         /// <summary>Scene and name of effects that each screen rolls for itself there.</summary>
         public string[] Rolled { get; set; } = Array.Empty<string>();
         public string[] AfterDialogue { get; set; } = Array.Empty<string>();

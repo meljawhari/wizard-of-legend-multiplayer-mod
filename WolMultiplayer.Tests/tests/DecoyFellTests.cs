@@ -29,6 +29,36 @@ namespace WolMultiplayer.Tests
             T.Throws<InvalidDataException>(() => DecoyFellWire.Read(good), "neither struck nor not");
         }
 
+        [Test]
+        private static void TheNewsSaysWhetherItBurstsToo()
+        {
+            foreach (bool struck in new[] { true, false })
+            {
+                var news = new DecoyFell { Owner = 1, X = 2f, Struck = struck, FromX = struck ? 3f : 0f, Bursts = true, BurstsIn = 0.18f };
+                T.Equal(news, DecoyFellWire.Read(DecoyFellWire.Write(news)), "struck: " + struck);
+            }
+            byte[] good = DecoyFellWire.Write(new DecoyFell { Bursts = true });
+            good[13] = 6;
+            T.Throws<InvalidDataException>(() => DecoyFellWire.Read(good), "it stands and bursts");
+            foreach (float never in new[] { -0.1f, LastBurst.Most + 1f, float.NaN })
+                T.Throws<InvalidDataException>(() => DecoyFellWire.Read(DecoyFellWire.Write(new DecoyFell { Bursts = true, BurstsIn = never })), "in " + never);
+        }
+
+        // clear-view-versus-who 2027-01-01_23-23-08, 23.2 s: the host's clock ran out within the picture, the guest's, begun 0.03 s later, did not.
+        [Test]
+        private static void ItBurstsIfItsTimeRunsOutWhileItFallsApart()
+        {
+            const float Picture = 0.2333f;
+            T.Check(LastBurst.In(false, 0.1f, Picture) == 0.1f, "the time that it has left");
+            T.Check(LastBurst.In(false, 0.27f, Picture) == null, "gone before");
+            T.Check(LastBurst.In(false, 1.1f, Picture) == null, "long before its end");
+            float? last = LastBurst.In(false, Picture, Picture);
+            T.Check(last != null && last <= Picture - LastBurst.Ahead, "at the very end: soon enough that every screen still has it");
+            T.Check(LastBurst.In(true, 0f, Picture) == 0f, "it has burst already, and is hit while it goes");
+            T.Check(LastBurst.In(false, 0.01f, 0.02f) == 0f, "a picture shorter than the margin");
+            T.Check(LastBurst.In(false, 0f, 0f) == 0f, "no picture, and its time is up");
+        }
+
         // spells-water 2026-12-27, 52.4 s: the two stood a tenth of a unit apart.
         [Test]
         private static void ItIsTheOneOfThisOwnerThatStandsThere()

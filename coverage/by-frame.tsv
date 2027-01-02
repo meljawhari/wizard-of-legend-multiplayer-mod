@@ -45,7 +45,6 @@ SuperCoffin+SuperCoffinJumpAttackState::ExecuteSkill	once	where it leaps to, set
 TargetLine::LateUpdate	looks	made anew from the aim in each picture
 ThunderAnchor::ThrowToTargetVector	once	as the anchor is thrown
 Turret+AttackState::Update	clock	a little aside for each shot, by the interval of the barrage, from an aim made anew in each picture
-mod WolMultiplayer.CameraFocusPatch::Postfix	looks	the middle between the wizards on the own screen, made anew in each picture
-mod WolMultiplayer.CloneDashes::Follow	once	a fixed distance from the wall, made anew in each step
+mod WolMultiplayer.CloneDashes::BeforeAWall	once	a fixed distance from the wall, made anew in each step
 mod WolMultiplayer.EveryoneSummary::FitRows	looks	where a line of the summary ends
 mod WolMultiplayer.OffscreenIndicators::DrawArrow	looks	a colour, mixed anew in each picture

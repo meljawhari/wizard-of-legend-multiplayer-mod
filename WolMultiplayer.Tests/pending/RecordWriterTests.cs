@@ -51,7 +51,7 @@ namespace WolMultiplayer.Tests
                 var utc = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
                 T.Equal("rec_host_slot0_20260102-030405.wolrec", RecordWriter.FileName("host", 0, utc, null), "file name");
                 T.Equal("rec_guest_slot2_20260102-030405_dump0000002a.wolrec", RecordWriter.FileName("guest", 2, utc, 42), "dump name");
-                T.Equal("hdr\t-\thost\t0\t1.1.0\t8\t-\t2026-01-02T03:04:05Z", RecordWriter.Header("host", 0, "1.1.0", 8, "", utc), "header");
+                T.Equal("hdr\t-\thost\t0\t1.1.0\t8\t-\talso\t2026-01-02T03:04:05Z", RecordWriter.Header("host", 0, "1.1.0", 8, "", utc), "header");
             }
             finally { Thread.CurrentThread.CurrentCulture = old; }
         }

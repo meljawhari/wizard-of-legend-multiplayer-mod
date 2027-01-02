@@ -15,19 +15,44 @@ namespace WolMultiplayer.Diagnostics
             public string Key;
             public Component It;
             public Vector2 At;
+            public string Name;
         }
 
         private static readonly List<Shown> _shown = new List<Shown>();
 
-        internal static void Clear() => _shown.Clear();
+        internal static void Clear()
+        {
+            _shown.Clear();
+            _made.Clear();
+        }
+
+        // What a step of a test made on this screen alone, and why: until that one use of it is over.
+        private static readonly Dictionary<Projectile, string> _made = new Dictionary<Projectile, string>();
+
+        /// <summary>See SyncRecorder.MadeHere. The strike is written down as the shot is made, the shot itself only at its Start.</summary>
+        internal static void MadeHere(Projectile shot, string why)
+        {
+            _made[shot] = why;
+            foreach (var one in _shown) Says(one);
+        }
+
+        private static void Says(Shown one)
+        {
+            if (_made.Count == 0 || one.It == null) return;
+            var shot = one.It as Projectile ?? one.It.GetComponentInParent<Projectile>();
+            if (shot != null && _made.TryGetValue(shot, out string why)) SyncRecorder.Made(one.Key, one.Name, why);
+        }
 
         /// <param name="key">The kind and number of its record: "p12" of prj, "a7" of atk, "mWaterMinionPlayer1.3" of min, "w4" of warn.</param>
-        internal static void Watch(string key, Component it)
+        /// <param name="name">As its record has it.</param>
+        internal static void Watch(string key, Component it, string name = "")
         {
             // The game uses many of them again: what it was before is over.
             for (int i = _shown.Count - 1; i >= 0; i--)
                 if (ReferenceEquals(_shown[i].It, it)) End(i);
-            _shown.Add(new Shown { Key = key, It = it, At = it.transform.position });
+            var shown = new Shown { Key = key, It = it, At = it.transform.position, Name = name };
+            _shown.Add(shown);
+            Says(shown);
         }
 
         /// <summary>A swing of the wizard's own body: it is over with the wizard's state, which is recorded itself.</summary>
@@ -68,6 +93,8 @@ namespace WolMultiplayer.Diagnostics
         private static void End(int i)
         {
             SyncRecorder.Went(_shown[i].Key, _shown[i].At);
+            // The game uses many shots again, and the next use is not the test's.
+            if (_made.Count > 0 && _shown[i].It is Projectile shot) _made.Remove(shot);
             _shown.RemoveAt(i);
         }
     }

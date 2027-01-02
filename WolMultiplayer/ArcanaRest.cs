@@ -97,8 +97,9 @@ namespace WolMultiplayer
             Plugin.Log.LogInfo($"[Run] Told slot {slot} that an arcana of P{wizard.playerID} rests from now on: {Describe(message)}");
         }
 
-        private static bool Rests(Player.SkillState? arcana) =>
-            arcana != null && arcana.cooldownRef != null && !arcana.isChargeSkill && !arcana.isUltimate;
+        // Also one that is being cast as the signature: most cooldowns begin with the cast, and the game calls it the signature until the cast is over. Left out until then, that of a friend's
+        // Chaos Cluster was 0.36 s too long here for good, as much as this game had stood still longer than the host's (moments-3 2026-12-31_23-30-56).
+        private static bool Rests(Player.SkillState? arcana) => arcana != null && arcana.cooldownRef != null && !arcana.isChargeSkill;
 
         /// <summary>Host: this guest has taken over the run just now.</summary>
         internal static void Tell(int slot) => Tell(slot, 0f, buffs: true);
@@ -156,7 +157,7 @@ namespace WolMultiplayer
             var all = PlayerStateSync.ArcanaOf(wizard);
             for (int i = 0; i < all.Length; i++)
             {
-                float rest = Rests(all[i]) ? PlayerStateSync.ColdRest(wizard, i) : 0f;
+                float rest = Rests(all[i]) ? PlayerStateSync.ColdRest(wizard, i, alsoAsSignature: true) : 0f;
                 if (rest > Least) yield return new ArcanaRestMessage.Rest { Arcana = all[i].skillID, Sec = rest, Cast = AttackDice.CastNumber(all[i]) };
             }
         }

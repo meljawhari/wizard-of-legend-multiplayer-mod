@@ -27,8 +27,44 @@ namespace WolMultiplayer.PatchCheck
             var game = Opened.Of(Path.Combine(managed, "Assembly-CSharp.dll"));
             {
                 var placing = new HashSet<string>(game.GetTypes().SelectMany(type => type.Methods).Where(method => Places(method, 2)).Select(NameOf));
-                return Compare(hooked, placing, PlacedBefore);
+                return Compare(hooked, placing, PlacedBefore).Concat(Following(game, EffectsWithAHook(mod.GetType("WolMultiplayer.Diagnostics.RecorderHooks").Methods.Single(method => method.Name == "AddTo")),
+                    KnownToFollow(mod.GetType("WolMultiplayer.Diagnostics.HandEffects")))).ToList();
             }
+        }
+
+        // Whoever goes with somebody can go with the hand of an enemy, which a guest turns over one picture late (HandEffects.cs). So each hooked effect with a field for whom it goes with is known there, or is
+        // here with why that is never a hand.
+        private static readonly Dictionary<string, string> NeverAHand = new Dictionary<string, string>
+        {
+            { "OverdriveEffects", "the glow of a full meter is around the whole wizard" },
+            { "FrozenOverlay", "the ice is around the whole body" },
+            { "StunEffect", "the stars turn above the body" },
+            { "VinePull", "the vine goes to the body that it pulls" },
+            { "CursedAura", "it is around what lies on the floor or around the whole wizard" },
+            { "DustEmitter", "the dust is at the feet" },
+            { "MiniBossAura", "it is around the whole body" },
+            { "ChaosBarrier", "the last boss's shield is around his whole body" },
+        };
+
+        internal static List<string> Following(ModuleDefinition game, IEnumerable<string> hooked, ICollection<string> known) => Unknown(hooked.Distinct().Select(name => game.GetType(name.Replace('.', '/')) ?? game.GetType(name))
+            .Where(type => type != null).SelectMany(type => Lines(type!).SelectMany(own => own.Fields).Where(IsWhomItGoesWith).Select(field => field.Name + " of " + field.DeclaringType.Name)), known, NeverAHand);
+
+        // Each as "field of Type".
+        internal static List<string> Unknown(IEnumerable<string> follow, ICollection<string> known, IDictionary<string, string> never)
+        {
+            var all = follow.Distinct().ToList();
+            var faults = all.Where(one => !known.Contains(one) && !never.ContainsKey(one.Substring(one.LastIndexOf(' ') + 1)))
+                .Select(one => $"an effect goes with the {one}, which can be an enemy's hand: HandEffects.GoesWith must know it, or NeverAHand in tools/PatchCheck/Placing.cs why not").ToList();
+            faults.AddRange(never.Keys.Where(type => !all.Exists(one => one.EndsWith(" " + type))).Select(type => $"take {type} off NeverAHand in tools/PatchCheck/Placing.cs"));
+            return faults;
+        }
+
+        private static bool IsWhomItGoesWith(FieldDefinition field) => !field.IsStatic && (field.FieldType.FullName == "UnityEngine.Transform" && (field.Name.StartsWith("parentTrans") || field.Name.StartsWith("follow") || field.Name.StartsWith("target"))
+            || field.FieldType.Name == "FollowTransform");
+
+        private static IEnumerable<TypeDefinition> Lines(TypeDefinition type)
+        {
+            for (var own = type; own != null; own = own.BaseType == null || own.BaseType.FullName.StartsWith("UnityEngine.") || own.BaseType.FullName.StartsWith("System.") ? null : own.BaseType.Resolve()) yield return own;
         }
 
         internal static List<string> Compare(ICollection<string> hooked, ICollection<string> placing, IDictionary<string, string> before)
@@ -48,6 +84,10 @@ namespace WolMultiplayer.PatchCheck
             if (Compare(glow, new string[0], none).Count != 1) return "an effect that is put nowhere";
             if (Compare(glow, new string[0], one).Count != 0) return "that an effect was put there before";
             if (Compare(glow, glow, one).Count != 1 || Compare(new string[0], new string[0], one).Count != 1) return "a row for an effect that needs none";
+            var ice = new[] { "parentTrans of Ice" };
+            if (Unknown(ice, new string[0], none).Count != 1) return "an effect that may go with a hand and is not known";
+            if (Unknown(ice, new[] { "parentTrans of Ice" }, none).Count != 0 || Unknown(ice, new string[0], new Dictionary<string, string> { { "Ice", "the body" } }).Count != 0) return "that whom an effect goes with is known";
+            if (Unknown(new string[0], new string[0], new Dictionary<string, string> { { "Ice", "the body" } }).Count != 1) return "a row for an effect that goes with nobody";
             return null;
         }
 
@@ -66,6 +106,36 @@ namespace WolMultiplayer.PatchCheck
                 said.Clear();
             }
             return hooked;
+        }
+
+        // The types of all hooks whose name says that something is shown: EffectShown, ParticlesShown, StarsShown, GlowShown ...
+        private static List<string> EffectsWithAHook(MethodDefinition list)
+        {
+            var types = new List<string>();
+            var said = new List<object>();
+            foreach (var step in list.Body.Instructions)
+            {
+                if (step.Operand is TypeReference) said.Clear();
+                if (step.Operand is TypeReference || step.Operand is string) said.Add(step.Operand);
+                if (!(step.Operand is MethodReference called) || !called.Name.Contains("__Hook|")) continue;
+                if (said.OfType<string>().Skip(1).Any(word => word.EndsWith("Shown")) && said.OfType<TypeReference>().LastOrDefault() is TypeReference type) types.Add(type.FullName);
+                said.Clear();
+            }
+            return types;
+        }
+
+        // What HandEffects reads: FieldRefAccess<IcicleFormEffect, Transform>("parentTrans"), or the field itself where it is open to all.
+        private static HashSet<string> KnownToFollow(TypeDefinition table)
+        {
+            var known = new HashSet<string>();
+            string? word = null;
+            foreach (var step in table.Methods.Where(method => method.HasBody).SelectMany(method => method.Body.Instructions))
+            {
+                if (step.Operand is string said) word = said;
+                else if (step.Operand is GenericInstanceMethod called && called.Name == "FieldRefAccess" && word != null) known.Add(word + " of " + called.GenericArguments[0].Name);
+                else if (step.Operand is FieldReference field) known.Add(field.Name + " of " + field.DeclaringType.Name);
+            }
+            return known;
         }
 
         private static string NameOf(MethodReference method) => method.DeclaringType.FullName + "." + method.Name;

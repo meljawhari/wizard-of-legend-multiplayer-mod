@@ -18,10 +18,16 @@
 #        .\scripts\measure-baseline.ps1 -SelfTest                (checks the table, no game, no build)
 #        .\scripts\measure-baseline.ps1 -Table <run folder>      (writes the table of a run again)
 #        .\scripts\measure-baseline.ps1 -Zip <WolMultiplayer-vX.Y.Z.zip> [-Lane 8]
+#        .\scripts\measure-baseline.ps1 -Zip <for-Thunderstore-only.zip> -Loader <folder> [-Lane 10] [-ArgumentsTwice]
 #
 # -Zip measures nothing: it tries the file that players get (make-release.ps1). The zip is unpacked into two clean copies of the game, which
 # play one session: first room, a floor, a fight on it. Good: both games were in both places, no error stands in either log, the pictures are
 # loaded. About 3 minutes; other lanes may run meanwhile. The last line is "ZIP: PASS" or "ZIP: FAIL (why)", the exit code 0 or 1.
+# With -Loader (the unpacked BepInExPack_of_Legend, not ours to keep in the repository) it is the package for mod managers, installed and started as a manager does it:
+# the loader and the mod in a profile folder with blanks in its name, beside the game only winhttp.dll, and the loader's arguments. A second BepInEx beside the game,
+# with the same test save, would load if the arguments were not followed: then the run fails, and never on the real save. The lane is set up anew afterwards.
+# The mod must also notice that it was started like that ("Set Up Steam Invites"). -ArgumentsTwice gives the loader its arguments twice, as a manager does it that
+# starts through Steam when the line is in the launch options there already.
 #
 # Keep this file PURE ASCII: PowerShell 5.1 reads BOM-less scripts as ANSI.
 
@@ -38,7 +44,9 @@ param(
     [string]$Table = "",
     [string]$Phases = "",            # instead of the full list
     [string]$Still = "",             # enemy types, separated by commas
-    [string]$Zip = ""                # the file for players, to be tried
+    [string]$Zip = "",               # the file for players, to be tried
+    [switch]$ArgumentsTwice,
+    [string]$Loader = ""             # with the package for mod managers: the folder that holds the pack's winhttp.dll and BepInEx
 )
 
 $ErrorActionPreference = "Stop"
@@ -284,7 +292,7 @@ function Write-Table([string]$dir) {
 # --- The file for players -------------------------------------------------------
 
 # What went wrong in the session of a zip. $logs: the lines of each game's log, the host's first.
-function Get-ZipSessionFaults($session, [object[]]$logs, [string]$version) {
+function Get-ZipSessionFaults($session, [object[]]$logs, [string]$version, [bool]$managed = $false) {
     $session.Problems
     for ($i = 1; $i -le 2; $i++) {
         foreach ($place in "PlayerRoom", "Ice") { if (-not $session.Ready.ContainsKey("$place|$i")) { "game $i was never ready in $place" } }
@@ -297,10 +305,36 @@ function Get-ZipSessionFaults($session, [object[]]$logs, [string]$version) {
         if ($session.Pictures[$i] -ne "3 of 3") { "game $i loaded $(if ($session.Pictures[$i]) { $session.Pictures[$i] } else { 'none' }) of the pictures" }
         $lines = @($logs[$i - 1])
         if (@($lines | Where-Object { $_ -match 'Loading \[Wol Multiplayer ([\d.]+)\]' -and $Matches[1] -eq $version }).Count -ne 1) { "game $i did not load version $version" }
+        $noticed = @($lines | Where-Object { $_ -match '\[Steam\] Started by a mod manager' }).Count
+        if ($noticed -ne [int]$managed) { "game $i said $noticed times that a mod manager had started it" }
         $errors = @($lines | Where-Object { $_ -match '^\[(Error|Fatal)\b|Exception\b' })
         if ($errors.Count -gt 0) { "game $i has $($errors.Count) lines with errors, the first: $($errors[0])" }
     }
     if ($session.Done -ne 2) { "$($session.Done) of 2 games came to the end" }
+}
+
+# A game that has just ended can hold its file a moment longer. $true once whoever wants to write it can.
+function Wait-FileFree([string]$file, [int]$seconds = 60) {
+    $until = (Get-Date).AddSeconds($seconds)
+    while ($true) {
+        if (-not (Test-Path -LiteralPath $file)) { return $true }
+        try { [System.IO.File]::Open($file, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None).Dispose(); return $true }
+        catch { if ((Get-Date) -ge $until) { return $false } }
+        Start-Sleep -Milliseconds 250
+    }
+}
+
+# The usual loader into the lane again. "" or why not: what was played before counts all the same.
+function Reset-LoaderLane([object[]]$instances, [scriptblock]$setup, [int]$seconds = 60) {
+    try {
+        foreach ($inst in $instances) {
+            if (-not (Wait-FileFree $inst.Exe $seconds)) { return "$($inst.Exe) is still held $seconds s after the end" }
+            Remove-TreeSafe (Join-Path $inst.Dir "mod manager")
+        }
+        & $setup | Out-Null
+        return ""
+    }
+    catch { return $_.Exception.Message }
 }
 
 # --- Self-test ----------------------------------------------------------------
@@ -372,7 +406,7 @@ function Invoke-SelfTest {
     finally { Remove-TreeSafe $dir }
 
     # A session of a zip, and each way in which it may not be one.
-    function Get-Fake([scriptblock]$spoil) {
+    function Get-Fake([scriptblock]$spoil, [bool]$managed = $false) {
         $values = @{ frames = 700.0; wizards = 2.0 }
         $s = [pscustomobject]@{ Phases = @{}; Ready = @{}; Pictures = @{}; Problems = @(); Done = 2 }
         foreach ($i in 1, 2) {
@@ -382,7 +416,7 @@ function Invoke-SelfTest {
         }
         $logs = @(@("[Info   :   BepInEx] Loading [Wol Multiplayer 1.2.0]", "[Info   :Baseline] ready"), @("[Info   :   BepInEx] Loading [Wol Multiplayer 1.2.0]"))
         . $spoil
-        return @(Get-ZipSessionFaults $s $logs "1.2.0") -join '; '
+        return @(Get-ZipSessionFaults $s $logs "1.2.0" $managed) -join '; '
     }
     Test-That "zip: a good session" "" (Get-Fake { })
     Test-That "zip: a game never on the floor" "game 2 was never ready in Ice" (Get-Fake { $s.Ready.Remove("Ice|2") })
@@ -392,13 +426,36 @@ function Invoke-SelfTest {
     Test-That "zip: nobody looked at them" "game 1 loaded none of the pictures" (Get-Fake { $s.Pictures.Remove(1) })
     Test-That "zip: an error" "game 2 has 1 lines with errors, the first: NullReferenceException: x" (Get-Fake { $logs[1] += "NullReferenceException: x" })
     Test-That "zip: another version" "game 1 did not load version 1.2.0" (Get-Fake { $logs[0] = @("[Info   :   BepInEx] Loading [Wol Multiplayer 1.1.0]") })
+    $manager = "[Info   :Wol Multiplayer] [Steam] Started by a mod manager: the line for Steam's launch options is offered."
+    Test-That "zip: as a manager starts it" "" (Get-Fake { $logs[0] += $manager; $logs[1] += $manager } $true)
+    Test-That "zip: the manager not noticed" "game 2 said 0 times that a mod manager had started it" (Get-Fake { $logs[0] += $manager } $true)
+    Test-That "zip: a manager where none was" "game 1 said 1 times that a mod manager had started it" (Get-Fake { $logs[0] += $manager })
     Test-That "zip: a game closed" "1 of 2 games came to the end" (Get-Fake { $s.Done = 1 })
+
+    # A lane whose game still holds its file is waited for, and if that does not help the verdict is not lost.
+    $held = Join-Path ([System.IO.Path]::GetTempPath()) "wol-baseline-held-$PID"
+    New-Item -ItemType Directory -Force -Path $held | Out-Null
+    try {
+        $fake = [pscustomobject]@{ Dir = $held; Exe = "$held\game.exe" }
+        Set-Content -LiteralPath $fake.Exe -Value "x"
+        Test-That "lane: free" "" (Reset-LoaderLane @($fake) { } 1)
+        Test-That "lane: the setup fails" "no room" (Reset-LoaderLane @($fake) { throw "no room" } 1)
+        $open = [System.IO.File]::Open($fake.Exe, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+        try { Test-That "lane: held" "$($fake.Exe) is still held 1 s after the end" (Reset-LoaderLane @($fake) { throw "set up while it was held" } 1) } finally { $open.Dispose() }
+        $holder = Start-Job { param($f) $s = [System.IO.File]::Open($f, 'Open', 'Read', 'Read'); "held"; Start-Sleep 3; $s.Dispose() } -ArgumentList $fake.Exe
+        while (-not (Receive-Job $holder -Keep)) { Start-Sleep -Milliseconds 50 }
+        Test-That "lane: free after a while" "" (Reset-LoaderLane @($fake) { } 30)
+        Remove-Job $holder -Force
+    }
+    finally { Remove-TreeSafe $held }
 
     # The launch check must refuse a game whose probe would not redirect the save.
     $game = Join-Path ([System.IO.Path]::GetTempPath()) "wol-baseline-game-$PID"
     New-Item -ItemType Directory -Force -Path "$game\BepInEx\config", "$game\BepInEx\plugins", "$game\BepInEx\core" | Out-Null
     try {
-        Set-Content -LiteralPath "$game\winhttp.dll", "$game\doorstop_config.ini" -Value "x"
+        [System.IO.File]::WriteAllBytes("$game\winhttp.dll", [System.Text.Encoding]::Unicode.GetBytes("--doorstop-target-assembly"))
+        Set-Content -LiteralPath "$game\doorstop_config.ini" -Value "[General]", "target_assembly=BepInEx\core\BepInEx.Preloader.dll"
+        [System.IO.File]::WriteAllBytes("$game\BepInEx\core\BepInEx.Preloader.dll", [System.Text.Encoding]::ASCII.GetBytes("`0Doorstop`0"))
         function Get-Refusal { try { Assert-Sandboxed $game "L8-i1" $ProbeConfig $ProbePlugin; "accepted" } catch { $_.Exception.Message -replace [regex]::Escape($game), "<game>" } }
         $config = "$game\BepInEx\config\$ProbeConfig"
         Set-Content -LiteralPath $config -Value "[AutoTest]", "Scenario = ", "InstanceTag = L8-i1"
@@ -408,6 +465,8 @@ function Invoke-SelfTest {
         Set-Content -LiteralPath "$game\BepInEx\plugins\$ProbePlugin" -Value "no sandbox in here"
         Test-That "a probe without the sandbox" "save-sandbox: <game>\BepInEx\plugins\$ProbePlugin is not a test build with the save sandbox." (Get-Refusal)
         [System.IO.File]::WriteAllBytes("$game\BepInEx\plugins\$ProbePlugin", [System.Text.Encoding]::Unicode.GetBytes("..$SandboxFolderName.."))
+        Test-That "a probe that signs in to Steam" "steam: <game>\BepInEx\plugins\$ProbePlugin is from before SteamAway and would sign in to Steam as the owner's game does. Build it anew." (Get-Refusal)
+        [System.IO.File]::WriteAllBytes("$game\BepInEx\plugins\$ProbePlugin", [System.Text.Encoding]::Unicode.GetBytes("..$SandboxFolderName..") + [System.Text.Encoding]::ASCII.GetBytes("SteamAway"))
         Test-That "the real probe" "accepted" (Get-Refusal)
     }
     finally { Remove-TreeSafe $game }
@@ -450,7 +509,14 @@ function Build-Version([string]$name, [string]$tree, [string]$build) {
 function Expand-Zip([string]$file, [string]$build) {
     $plugins = "$build\plugins-ours"
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [System.IO.Compression.ZipFile]::ExtractToDirectory($file, $plugins)
+    if ($Loader) {
+        # As the managers do it: what lies in plugins/ goes into a folder named after team and package, with its folders, and the package's own files beside it.
+        $own = "$plugins\Somebody-Online_Multiplayer"
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($file, $own)
+        Get-ChildItem -LiteralPath "$own\plugins" -Force | Move-Item -Destination $own
+        Remove-Item -LiteralPath "$own\plugins"
+    }
+    else { [System.IO.Compression.ZipFile]::ExtractToDirectory($file, $plugins) }
     Copy-Item -LiteralPath "$build\probe\$ProbePlugin" -Destination $plugins
 }
 
@@ -476,8 +542,25 @@ function Stop-Started($started, $proxy) {
     if ($proxy -and -not $proxy.HasExited) { try { $proxy.Kill() } catch { } }
 }
 
+function Get-ModProfile($inst) { return Join-Path $inst.Dir "mod manager\My Profile" }
+
+# The loader as the pack brings it: winhttp.dll and its settings beside the game, a BepInEx in the profile, and the one that must not load.
+function Set-LoaderPack($inst) {
+    $profileDir = Get-ModProfile $inst
+    foreach ($old in "$($inst.Dir)\BepInEx", $profileDir) { Remove-TreeSafe $old }
+    if (Test-Path -LiteralPath "$($inst.Dir)\.doorstop_version") { Remove-Item -LiteralPath "$($inst.Dir)\.doorstop_version" -Force }
+    foreach ($file in @(Get-ChildItem -LiteralPath $Loader -File -Force)) { Copy-Item -LiteralPath $file.FullName -Destination $inst.Dir -Force }
+    New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
+    foreach ($to in $inst.Dir, $profileDir) { Copy-Item -LiteralPath "$Loader\BepInEx" -Destination $to -Recurse; New-Item -ItemType Directory -Force -Path "$to\BepInEx\config" | Out-Null }
+}
+
 function Set-Lane($plan, $session, [string]$folder, [string]$build) {
-    foreach ($inst in $plan.Instances) {
+    if ($Loader) {
+        foreach ($inst in $plan.Instances) { Set-LoaderPack $inst }
+        $beside = @($plan.Instances | ForEach-Object { $copy = $_.PSObject.Copy(); $root = "$(Get-ModProfile $_)\BepInEx"; $copy.Dir = Split-Path -Parent $root; $copy.Cfg = "$root\config\$(Split-Path -Leaf $_.Cfg)"; $copy.Log = "$root\LogOutput.log"; $copy })
+    }
+    else { $beside = @() }
+    foreach ($inst in @($plan.Instances) + $beside) {
         $plugins = Join-Path $inst.Dir "BepInEx\plugins"
         $config = Split-Path -Parent $inst.Cfg
         Remove-TreeSafe $plugins
@@ -514,7 +597,7 @@ function Invoke-Session($session, [string]$folder, [string]$build, $saveBefore) 
         Start-Sleep -Seconds 1
         if ($proxy.HasExited) { throw "The fault proxy stopped at once." }
         foreach ($inst in $plan.Instances) {
-            & (Join-Path $PSScriptRoot "launch-instance.ps1") -Exe $inst.Exe -InstanceTag $inst.Tag -Started $started -SandboxConfig $ProbeConfig -SandboxPlugin $ProbePlugin | Out-Null
+            & (Join-Path $PSScriptRoot "launch-instance.ps1") -Exe $inst.Exe -InstanceTag $inst.Tag -Started $started -SandboxConfig $ProbeConfig -SandboxPlugin $ProbePlugin -ModProfile $(if ($Loader) { Get-ModProfile $inst } else { "" }) -ArgumentsTwice:$ArgumentsTwice | Out-Null
         }
         $deadline = (Get-Date).AddSeconds(240 + (Get-Phases $session.Players).Count * ($Seconds + 6))
         while ($true) {
@@ -534,6 +617,10 @@ function Invoke-Session($session, [string]$folder, [string]$build, $saveBefore) 
     finally {
         Stop-Started $started $proxy
         foreach ($inst in $plan.Instances) {
+            if ($Loader) {
+                if (Test-Path -LiteralPath $inst.Log) { $why = "the loader did not follow its arguments: the BepInEx beside the game was started"; Copy-Item -LiteralPath $inst.Log -Destination "$folder\beside-the-game_$($inst.Tag).log" -Force }
+                $inst.Log = "$(Get-ModProfile $inst)\BepInEx\LogOutput.log"
+            }
             if (Test-Path -LiteralPath $inst.Log) { Copy-Item -LiteralPath $inst.Log -Destination "$folder\LogOutput_$($inst.Tag).log" -Force }
         }
     }
@@ -544,8 +631,19 @@ function Invoke-Session($session, [string]$folder, [string]$build, $saveBefore) 
 $size = 4   # copies of the game in the lane
 if ($Zip) {
     $Zip = (Resolve-Path -LiteralPath $Zip).ProviderPath
-    if ((Split-Path -Leaf $Zip) -notmatch '^WolMultiplayer-v(\d+\.\d+\.\d+)(-trial)?\.zip$') { throw "Not named like a release: $Zip" }
-    $zipVersion = $Matches[1]
+    if ((Split-Path -Leaf $Zip) -eq "for-Thunderstore-only.zip") {
+        if (-not $Loader) { throw "The package for mod managers needs -Loader: the unpacked BepInExPack_of_Legend." }
+        $Loader = (Resolve-Path -LiteralPath $Loader).ProviderPath.TrimEnd('\')
+        foreach ($needed in "winhttp.dll", "doorstop_config.ini", "BepInEx\core\BepInEx.Preloader.dll") { if (-not (Test-Path -LiteralPath "$Loader\$needed")) { throw "$needed is not in $Loader" } }
+        Assert-LoaderFits $Loader $Loader
+        if (-not $PSBoundParameters.ContainsKey("Lane")) { $Lane = 10 }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $open = [System.IO.Compression.ZipFile]::OpenRead($Zip)
+        try { $reader = New-Object System.IO.StreamReader $open.GetEntry("manifest.json").Open(); $zipVersion = [string]($reader.ReadToEnd() | ConvertFrom-Json).version_number; $reader.Dispose() } finally { $open.Dispose() }
+    }
+    elseif ($Loader) { throw "-Loader belongs to for-Thunderstore-only.zip." }
+    elseif ((Split-Path -Leaf $Zip) -notmatch '^WolMultiplayer-v(\d+\.\d+\.\d+)(-trial)?\.zip$') { throw "Not named like a release: $Zip" }
+    else { $zipVersion = $Matches[1] }
     & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "make-release.ps1") -Check $Zip | Write-Host
     if ($LASTEXITCODE -ne 0) { Write-Host "ZIP: FAIL (its contents are wrong)"; exit 1 }
     $Players = @(2); $Repeat = 1; $size = 2
@@ -570,7 +668,7 @@ else {
 }
 $versions = @($(if (-not $Zip) { "theirs" }), "ours" | Where-Object { $_ })
 @{ theirs = $(if ($Zip) { "" } else { Split-Path -Leaf $Theirs }); ours = Split-Path -Leaf $Ours; seconds = $Seconds; players = @($Players); sessions = $sessions; phases = $Phases; still = $Still
-    dlls = @(foreach ($v in $versions) { "$v $((Get-FileHash -LiteralPath "$build\plugins-$v\WolMultiplayer.dll" -Algorithm SHA256).Hash)" }) } |
+    dlls = @(foreach ($v in $versions) { "$v $((Get-FileHash -LiteralPath @(Get-ChildItem -LiteralPath "$build\plugins-$v" -Filter WolMultiplayer.dll -Recurse -File)[0].FullName -Algorithm SHA256).Hash)" }) } |
     ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $runDir "about.json") -Encoding UTF8
 
 Write-Step "$($sessions.Count) sessions, about $minutes minutes: $(@($sessions | ForEach-Object { $_.Name }) -join ' ')"
@@ -586,6 +684,7 @@ try {
     if (@($full.Instances | Where-Object { -not (Test-Path -LiteralPath $_.Exe) }).Count -gt 0) {
         & (Join-Path $PSScriptRoot "setup-lane.ps1") -Lane $Lane -Instances $size -LaneRoot $LaneRoot
     }
+    foreach ($inst in $full.Instances) { Assert-LoaderFits $inst.Dir $inst.Dir }
     $lock = Lock-Lane $full
     $saveBefore = Get-RealSaveHashes
     $saveCopy = Copy-RealSave $saveBefore (Join-Path $runDir "real-save-copy")
@@ -621,6 +720,11 @@ finally {
             Set-Content -LiteralPath $inst.Cfg -Value "[AutoTest]" -Encoding UTF8
         }
         $lock.SetLength(0); $lock.Dispose()
+        # Nobody else may play with this loader without knowing it.
+        if ($Loader) {
+            $left = Reset-LoaderLane (Get-LanePlan $LaneRoot $Lane $size "").Instances { & (Join-Path $PSScriptRoot "setup-lane.ps1") -Lane $Lane -Instances $size -LaneRoot $LaneRoot }
+            if ($left) { Write-Step "LANE $Lane STILL HAS THE PACK'S LOADER ($left). Before a test plays there: setup-lane.ps1 -Lane $Lane -Instances $size" }
+        }
     }
     if ($gate) { $gate.Dispose() }
 }
@@ -629,7 +733,7 @@ if ($Zip) {
     $faults = @(if ($exitCode -ne 0) { "the session was not played to the end" })
     if (Test-Path -LiteralPath $folder) {
         $logs = @(foreach ($n in 1, 2) { , @(Get-Content -LiteralPath "$folder\LogOutput_L$Lane-i$n.log" -ErrorAction SilentlyContinue) })
-        $faults += @(Get-ZipSessionFaults (Read-Session $folder 2) $logs $zipVersion)
+        $faults += @(Get-ZipSessionFaults (Read-Session $folder 2) $logs $zipVersion ([bool]$Loader))
     }
     Write-Step "Evidence: $runDir"
     Write-Host $(if ($faults.Count -eq 0) { "ZIP: PASS" } else { "ZIP: FAIL ($($faults -join '; '))" })

@@ -74,11 +74,15 @@ namespace SyncCompare
                 // Who came in the middle of it, or was away, had no "ready" then.
                 var guest = there.FindAll(g => Math.Abs(g.Ready - host.Ready) <= SameRoundMs).OrderBy(g => Math.Abs(g.Ready - host.Ready)).FirstOrDefault();
                 if (guest == null || _breaks.Value.Any(b => b.To >= host.Ready - SameRoundMs && b.From <= host.Ready + LongestCountdownMs)) continue;
-                long? loaded = LoadedDuring(host.Ready);
+                long? loaded = LoadedDuring(host.Ready), heard = HeardOfTheCountAt(host);
                 Judge("\"ready\"", loaded is long lifted ? Math.Clamp(guest.Ready, host.Ready, lifted) : host.Ready, guest.Ready, WithTheArenaMs + (long)RoundTrip(host.Ready));
                 foreach (var word in host.Words)
                     if (guest.Words.TryGetValue(word.Key, out long at))
-                        Judge(word.Key, loaded != null && word.Key == NumberOfTheRound ? Math.Max(word.Value, guest.Ready) : word.Value, at, ByTheClockMs);
+                    {
+                        long due = loaded != null && word.Key == NumberOfTheRound ? Math.Max(word.Value, guest.Ready) : word.Value;
+                        if (By((host.Ready, word.Key), CountBeganInTheSilence(heard, due, at))) due = Math.Min(at, heard!.Value);
+                        Judge(word.Key, due, at, ByTheClockMs);
+                    }
                 foreach (var step in host.FirstSteps)
                     if (guest.FirstSteps.TryGetValue(step.Key, out long at)) Judge("the first step of the wizard in slot " + step.Key, step.Value, at, FirstStepMs + (long)RoundTrip(step.Value));
             }

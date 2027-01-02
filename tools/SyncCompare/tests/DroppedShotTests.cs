@@ -134,6 +134,58 @@ namespace SyncCompare.Tests
             }
         }
 
+        // clear-view-4p 2027-01-01_19-49-39, 60.9 s: how long the two were there. The tests above do not ask it: their made up session has a slow motion just then.
+        [Test]
+        private static void ADroppedBallWasThereUntilTheBlow()
+        {
+            foreach (var (what, name, endsAt, blow, hostsX, wentAt, told) in new[]
+            {
+                ("as recorded", "VacuumFlame", 1264, true, "0.42", 298, false), ("the other ball that is written down at once", "WindBall", 1264, true, "0.42", 298, false),
+                ("one that fades on both screens", "WaterBallProjectile", 1264, true, "0.42", 1290, false),
+                ("one that fades on both screens and stays here", "WaterBallProjectile", 1264, true, "0.42", 2400, true),
+                ("the guest's stayed after the word", "VacuumFlame", 1264, true, "0.42", 600, true), ("the guest's stayed for long", "VacuumFlame", 1264, true, "0.42", 2400, true),
+                ("no blow", "VacuumFlame", 1264, false, "0.42", 298, true), ("the host's ended later than it fades", "VacuumFlame", 1500, true, "0.42", 298, true),
+                ("the host's had left the hand", "VacuumFlame", 1264, true, "4.42", 298, true), ("a shot that does not fade", "Boulder", 1264, true, "0.42", 298, true),
+            })
+            {
+                var c = Lasted(name, endsAt, blow, hostsX, wentAt, back: true);
+                T.Check(c.Exists(m => m.Contains("was there for")) == told, $"{what}: told should be {told}: {string.Join(" | ", c)}");
+            }
+            T.Check(Lasted("VacuumFlame", 1264, true, "0.42", 298, back: false).Exists(m => m.Contains("was there for 1.2 s on the host and for 0.3 s on the guest")), "no word took it back: it is told");
+
+            static List<string> Lasted(string name, int endsAt, bool blow, string hostsEndX, int wentAt, bool back)
+            {
+                var s = Shot(name, endsAt: endsAt, blow: blow);
+                foreach (var screen in new[] { s.Host, s.Guest }) screen.RemoveAll(e => e.Kind == "slow");
+                s.Host.Find(e => e.Kind == "went" && e.Key == "p901")!.F = new[] { hostsEndX, "1.48" };
+                var went = s.Guest.Find(e => e.Kind == "went" && e.Key == "p902")!;
+                went.T = Session.T0 + At + wentAt;
+                went.F = new[] { "0.52", "0.48" };
+                if (!back) s.Guest.RemoveAll(e => e.Kind == "back");
+                return Told(s);
+            }
+        }
+
+        // Which shots the mod's recorder writes down as gone while the game still keeps them: each is one that the comparison knows to fade, or no wizard ever drops it from its hand.
+        [Test]
+        private static void EachShotThatIsWrittenDownAtOnceIsKnownToFade()
+        {
+            var neverInTheHand = new HashSet<string> { "ChaosEraser", "FlameBuster" }; // their arcana drop nothing as they end (tools/PatchCheck/InTheHand.cs)
+            string? folder = AppDomain.CurrentDomain.BaseDirectory;
+            const string File = "WolMultiplayer/Diagnostics/EndRecorder.cs";
+            while (folder != null && !System.IO.File.Exists(System.IO.Path.Combine(folder, File))) folder = System.IO.Path.GetDirectoryName(folder);
+            T.Check(folder != null, File + " is not there");
+            if (folder == null) return;
+            string source = System.IO.File.ReadAllText(System.IO.Path.Combine(folder, File));
+            int from = source.IndexOf("bool HasGoneOut(", StringComparison.Ordinal);
+            string body = from < 0 ? "" : source.Substring(from, source.IndexOf(';', from) - from);
+            var kinds = System.Text.RegularExpressions.Regex.Matches(body, @"shot is (\w+) \w+").Select(m => m.Groups[1].Value).ToList();
+            T.Check(kinds.Count >= 4, $"only {kinds.Count} kinds found in HasGoneOut: {string.Join(" ", kinds)}");
+            foreach (string kind in kinds.Where(k => !neverInTheHand.Contains(k)))
+                T.Check(Told(Shot(kind, endsAt: 1264)).Count == 0, $"{kind} is written down as gone at once: name it in FadesForASecond (DroppedShots.cs), or here if no wizard drops it");
+            foreach (string kind in neverInTheHand) T.Check(kinds.Contains(kind), kind + " is not in HasGoneOut any more: take it out here");
+        }
+
         // The same run, 169.3 s: the time stood still for everybody, then the word of the blow took the guest's Twister back. The host never made one.
         [Test]
         private static void TimeThatStoodStillIsNoTimeThatAShotWasSeenFor()

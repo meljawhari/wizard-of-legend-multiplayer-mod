@@ -14,6 +14,7 @@ namespace WolMultiplayer.Tests
                 new ShotMet { Flight = -7, X = 1f, Y = -2f },
                 new ShotMet { Kind = ShotMetKind.EndsBright, Flight = 7 },
                 new ShotMet { Kind = ShotMetKind.Negated, Flight = 7, X = 3f, Wizard = 3 },
+                new ShotMet { Kind = ShotMetKind.Negated, Flight = 7, X = 0.1f, Y = 30f, Wizard = ShotMet.Nobody, BladeX = 1.03f, BladeY = 24.95f }, // clear-view-4p 2027-01-01_19-47-57, 59.0 s
                 new ShotMet { Kind = ShotMetKind.Negated, Flight = 7, X = 3f, Wizard = ShotMet.Nobody },
                 new ShotMet { Kind = ShotMetKind.Negated, Flight = 7, X = 3f, Wizard = ShotMet.Nobody, Step = ShotMet.InHand }, // moments-random-versus 2026-12-29_17-00-15, 159.8 s
                 new ShotMet { Flight = 7, X = 3f, Step = ShotMet.InHand },
@@ -93,6 +94,19 @@ namespace WolMultiplayer.Tests
             T.Check(!met.IsPast(true), "the host's was over on its way back: it has yet to come there");
         }
 
+        // clear-view-4p 2027-01-01_19-47-57, 59.1 s: a Dragon Breath took a boulder on the host, and all guests heard the boulder's blow.
+        [Test]
+        private static void AShotThatABladeTookDoesNotSoundAsIfItHadStruck()
+        {
+            var taken = ShotEnding.Of(ShotMetKind.Negated);
+            T.Check(!ShotEnding.HasStruck(taken), "no blow, and an arrow falls on in pieces");
+            T.Check(!ShotEnding.Sparks(taken) && ShotEnding.IsForced(taken), "the game marks it as taken");
+            foreach (var kind in new[] { ShotMetKind.Ends, ShotMetKind.EndsBright })
+                T.Check(ShotEnding.HasStruck(ShotEnding.Of(kind)) && !ShotEnding.IsForced(ShotEnding.Of(kind)), $"{kind}: the loser of two shots sounds its blow");
+            T.Check(ShotEnding.HasStruck(EndedBy.Wall) && ShotEnding.Sparks(EndedBy.Wall), "at a wall, with a spark");
+            T.Check(!ShotEnding.HasStruck(EndedBy.Nothing) && !ShotEnding.Sparks(EndedBy.Nothing) && !ShotEnding.IsForced(EndedBy.Nothing), "the host's only went away");
+        }
+
         [Test]
         private static void WhatCannotBeIsRefused()
         {
@@ -101,6 +115,7 @@ namespace WolMultiplayer.Tests
                 new ShotMet { X = 1f },                                                       // no shot
                 new ShotMet { Flight = 7, Step = ShotMet.LastStep + 1 },                      // no strike has so many corners
                 new ShotMet { Kind = ShotMetKind.Negated, Flight = 7, Wizard = ShotMet.Nobody, Step = ShotMet.LastStep + 1 },
+                new ShotMet { Kind = ShotMetKind.Negated, Flight = 7, Wizard = ShotMet.Nobody, BladeX = float.NaN },
                 new ShotMet { Kind = ShotMetKind.Reflected, Flight = 7 },                       // nowhere
                 new ShotMet { Kind = ShotMetKind.Reflected, Flight = 7, Way = 1, Wizard = 4 },
                 new ShotMet { Kind = ShotMetKind.Reflected, Flight = 7, Way = 1, EnemyId = 5 }, // of a wizard and of an enemy

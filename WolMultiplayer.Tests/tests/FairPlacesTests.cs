@@ -30,6 +30,26 @@ namespace WolMultiplayer.Tests
             }
         }
 
+        // SetDownBeside: who joins, and everybody as a level begins.
+        [Test]
+        private static void NobodyIsSetDownInsideAnother()
+        {
+            var first = new Vector2(5f, 3f);
+            var around = new System.Collections.Generic.List<Vector2>();
+            foreach (var (x, y) in new[] { (-1f, 0f), (1f, 0f), (0f, 1f), (0f, -1f), (-0.7f, -0.7f), (-0.7f, 0.7f), (0.7f, -0.7f), (0.7f, 0.7f) }) around.Add(new Vector2(first.x + x, first.y + y));
+            var wizards = new System.Collections.Generic.List<Vector2> { first };
+            for (int i = 1; i < 4; i++)
+            {
+                Vector2 place = FairPlaces.Furthest(around, wizards)!.Value;
+                foreach (var wizard in wizards) T.Check(Distance(place, wizard) > 0.9f, $"wizard {i} at {place.x}, {place.y}, another at {wizard.x}, {wizard.y}");
+                wizards.Add(place);
+            }
+            // A corridor: one wizard in the middle, one on the left.
+            var narrow = new[] { new Vector2(4f, 3f), new Vector2(6f, 3f) };
+            T.Check(Distance(FairPlaces.Furthest(narrow, new[] { first, new Vector2(4f, 3f) })!.Value, new Vector2(6f, 3f)) < 0.001f, "the free end");
+            T.Check(FairPlaces.Furthest(new Vector2[0], new[] { first }) == null, "no room: the game's own way");
+        }
+
         [Test]
         private static void TwoStandWhereTheGamePutsThem()
         {

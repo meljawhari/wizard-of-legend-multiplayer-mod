@@ -16,7 +16,7 @@ namespace WolMultiplayer.Tests
             Flags = HitFlags.Stunned | HitFlags.CanStun | HitFlags.FixedDamage | HitFlags.Parried | HitFlags.CastFired | HitFlags.IceFollows | HitFlags.Thaws | HitFlags.RelicParry, Effects = HitOutcome.Burn | HitOutcome.Root,
             Without = HitOutcome.Root, SetOff = 21, Element = 6, SubElement = 9, EffectLevel = 3, SkillLevel = 2, Faces = 3, Damage = -7,
             FromX = 1.5f, FromY = -2.5f, ParryX = -0.89f, ParryY = 0.29f, PushX = 30f, PushY = -4f, Push = 5f, Stun = 0.75f, RootSec = 1f,
-            FreezeSec = 2f, IceX = 33.25f, IceY = -21.5f, IceFlies = true, Category = "EnemyFFA", Skill = "GhoulSlash"
+            FreezeSec = 2f, IceX = 33.25f, IceY = -21.5f, IceFlies = true, Burst = BlowBurst.Of(BlowBurst.FireArc, -1.5f, 0.25f, -123456789, 2), Category = "EnemyFFA", Skill = "GhoulSlash"
         };
 
         [Test]
@@ -38,6 +38,28 @@ namespace WolMultiplayer.Tests
             T.Equal(21, with - data.Length, "bytes for the cast, its place and that of what it held");
             var back = WizardHitWire.Read(data);
             T.Check(back.Cut == WizardHit.NoCast && back.Made == 0 && back.Held == 0 && back.Press == 0 && back.CutX == 0f && back.Skill == hit.Skill, "nothing about a cast, and the rest is in its place");
+        }
+
+        [Test]
+        private static void OnlyABlowWithAFireGrowsByIt()
+        {
+            var hit = Hit();
+            byte[] with = WizardHitWire.Write(hit);
+            hit.Burst = default(BlowBurst);
+            byte[] without = WizardHitWire.Write(hit);
+            T.Equal(7, with.Length - without.Length, "bytes for the place of a fire, its shot and the how manieth it is");
+            var back = WizardHitWire.Read(without);
+            T.Check(back.Burst.Kind == BlowBurst.None && back.Faces == hit.Faces && back.Skill == hit.Skill, "no fire, and the rest is where it was");
+            T.Throws<InvalidDataException>(() => WizardHitWire.Read(Of(BlowBurst.Last + 1, 5, 1)), "no such fire");
+            T.Throws<InvalidDataException>(() => WizardHitWire.Read(Of(BlowBurst.FireOrb, 0, 1)), "the fire of no shot");
+            T.Throws<InvalidDataException>(() => WizardHitWire.Read(Of(BlowBurst.FireOrb, 5, 0)), "a fire that is not the first nor any other");
+        }
+
+        private static byte[] Of(int kind, int shot, int nth)
+        {
+            var hit = Hit();
+            hit.Burst = BlowBurst.Of((byte)kind, 1f, 1f, shot, nth);
+            return WizardHitWire.Write(hit);
         }
 
         // soak-versus-4p 2026-12-30_15-26-47, 1260.1 s: the guest's wizard froze 3.2 units from the host's.

@@ -91,7 +91,7 @@ namespace WolMultiplayer.AutoTest
             bool tested = there.StartsWith("early") && !there.Contains("numbers 0 early");
             Check("burn-before-its-enemy", tested && there.Contains(" burns ") && there.EndsWith(", 0 lost"), "on the guest: " + there + (tested ? "" : "; nothing was tested, burning and number were to come before the knight"));
             knight.health.deathProof.RemoveMod(_survive);
-            knight.health.TakeDamage(new AttackInfo { skillID = "LastMoments", damage = 99999 });
+            if (knight != null) knight.health.TakeDamage(new AttackInfo { skillID = "LastMoments", damage = 99999 });
             yield return Wait(1f);
         }
     }

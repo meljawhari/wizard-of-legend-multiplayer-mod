@@ -11,7 +11,7 @@ namespace WolMultiplayer.Network
     internal static class Handshake
     {
         // See NetManager.ProtocolVersion. WireFormatTests holds what this number stands for.
-        internal const ushort Protocol = 8;
+        internal const ushort Protocol = 9;
 
         // Payload of Reject, and of a refused UDP connection request.
         internal const byte RejectVersion = 0;    // another protocol: [str the host's version], not at a connection request

@@ -90,7 +90,7 @@ namespace WolMultiplayer.AutoTest
                 else wrong.Add($"{relic}: {last}");
                 Order("rest", owner.ToString(), moment, relic);
                 yield return Within(LimitSec, () => HostSays(Ready) && GuestSays() == Ready);
-                _knight.health.TakeDamage(new AttackInfo { skillID = "CutChargeTest", damage = 99999 });
+                if (_knight != null) _knight.health.TakeDamage(new AttackInfo { skillID = "CutChargeTest", damage = 99999 });
                 _knight = null;
                 yield return Wait(0.5f);
             }

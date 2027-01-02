@@ -7,6 +7,7 @@
 # With all tests it also checks that the patches of the mod fit the game's code (tools/PatchCheck). That reads the game folder
 # named in local.props, starts no game and writes nothing there; without such a folder it is left out, with a line that says so.
 # With all tests it runs those of tools/Catalog too.
+# It runs the test of .github/scripts/thunderstore.py if Python is there (a stand-in for the site on this computer, no internet).
 # It builds tools/BaselineProbe there too, for scripts/measure-baseline.ps1.
 # Safe to run at any time; it never starts the game or deploys anything. It does open
 # loopback TCP ports for the transport tests.
@@ -23,6 +24,13 @@ if ($args.Count -gt 0) { exit $result }
 # They take files of SyncCompare's tests, and did not build for two versions without anybody noticing.
 & dotnet run --project (Join-Path $root 'tools\Catalog\tests')
 if ($result -eq 0) { $result = $LASTEXITCODE }
+
+$python = @(Get-Command python, python3 -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\WindowsApps\*' })[0]
+if ($python) {
+    & $python.Source -X utf8 (Join-Path $root '.github\scripts\thunderstore_test.py')
+    if ($result -eq 0) { $result = $LASTEXITCODE }
+}
+else { Write-Host 'thunderstore_test skipped: there is no Python.' }
 
 $local = Join-Path $root 'local.props'
 $game = ''

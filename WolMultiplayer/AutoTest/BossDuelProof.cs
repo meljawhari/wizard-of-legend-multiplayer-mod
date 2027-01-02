@@ -62,6 +62,8 @@ namespace WolMultiplayer.AutoTest
         private const float SoulsEverySec = 1f, StoodSec = 1.5f;
         private static int _portals;      // of wizards, on this screen
         private static bool _noTeleport;  // host: the game finds no way for a teleport
+        private static bool _goes;        // host: the ghost goes back into its wizard at this moment, and no place is free for that
+        private static int _refused;      // host: how often a place was asked for then
         private bool _confirms; // its player holds the button
         private int _letGo, _laps, _judged, _portalsBefore;
         private float _nextSoul, _upSince = -1f;
@@ -148,9 +150,12 @@ namespace WolMultiplayer.AutoTest
             if (_alone)
             {
                 _portals = 0;
-                _noTeleport = false;
+                _noTeleport = _goes = false;
+                _refused = 0;
                 F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player), "SpawnAllyPortal"), postfix: new HarmonyMethod(typeof(BossDuelProof), nameof(PortalShown)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "TeleportToArea"), prefix: new HarmonyMethod(typeof(BossDuelProof), nameof(MayTeleport)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(Ghost), "MoveOnState"), "OnEnter"),
+                    prefix: new HarmonyMethod(typeof(BossDuelProof), nameof(GhostGoes)), postfix: new HarmonyMethod(typeof(BossDuelProof), nameof(GhostWent)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Entity), "GetAvailableNearbyLocations"), prefix: new HarmonyMethod(typeof(BossDuelProof), nameof(NoneIsFree)));
             }
             _hubReady = new HubRendezvous(_clients);
             DebugMarkers.Ensure(_host.ScenarioName, _host.IsHostRole ? "host" : "client");
@@ -511,10 +516,17 @@ namespace WolMultiplayer.AutoTest
 
         private static void PortalShown() => _portals++;
 
-        private static bool MayTeleport(Player __instance, ref bool __result)
+        // Refused where every way of the game and of the mod asks for a free place. The test refused Player.TeleportToArea alone, and since SetDownBeside.cs the second way of a ghost,
+        // TeleportToPartner, does not come through there: the wizard was teleported after all, with its portal (2027-01-02_01-54-26).
+        private static void GhostGoes(Ghost ___parent) => _goes = _noTeleport && ___parent.parentPlayer != null && ___parent.parentPlayer.playerID == Raised;
+
+        private static void GhostWent() => _goes = false;
+
+        private static bool NoneIsFree(ref List<Vector2> __result)
         {
-            if (!_noTeleport || __instance.playerID != Raised) return true;
-            __result = false;
+            if (!_goes) return true;
+            _refused++;
+            __result = new List<Vector2>();
             return false;
         }
 
@@ -540,7 +552,8 @@ namespace WolMultiplayer.AutoTest
                 if (now - _upSince < StoodSec) return;
                 _judged++;
                 int shown = _portals - _portalsBefore;
-                if (_laps > 0) _host.None(check, shown, _laps, "portals, though the host's teleport was refused"); // it has come back as often as it was judged before
+                if (_laps > 0 && _host.IsHostRole && _refused == 0) _host.Fail(check, "nothing was tested: the game was never refused a place as the ghost went");
+                else if (_laps > 0) _host.None(check, shown, _laps, "portals, though the host's teleport was refused"); // it has come back as often as it was judged before
                 else if (shown == 1) _host.Pass(check, "one portal");
                 else _host.Fail(check, $"{shown} portals, not one");
                 _portalsBefore = _portals;

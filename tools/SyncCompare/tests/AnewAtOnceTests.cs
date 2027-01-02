@@ -50,6 +50,29 @@ namespace SyncCompare.Tests
             }
         }
 
+        // last-moments 2027-01-02_06-30-29, 53.5 s: made late in a long frame, and brought up by the host's word.
+        [Test]
+        private static void AnOrbThatWasMadeLateGotUpAsSoon()
+        {
+            foreach (var (what, hostWoke, guestWoke, began, before, clean) in new[]
+            {
+                ("as recorded", 51.002, 51.049, 51.049, "Idle", true), ("it got up too late", 51.002, 51.075, 51.075, "Idle", false),
+                ("the guest's had been up before its picture", 51.002, 50.95, 51.049, "Idle", false), ("the host's had been up before its picture", 50.9, 51.049, 51.049, "Idle", false),
+                ("the guest's never got up", 51.002, 0.0, 51.049, "Idle", false), ("the guest's was in another state before", 51.002, 51.049, 51.049, "Attack", false),
+                ("the picture came a while after it got up", 51.002, 51.02, 51.049, "Idle", false),
+            })
+            {
+                var s = new Session();
+                Orb(s.Host, 50, (50, "Idle"), (51.007, "Roam"), (51.015, "Idle"));
+                Orb(s.Guest, 50.124, before == "Idle" ? new[] { (50.124, "Idle") } : new[] { (50.124, before), (50.5, "Idle") });
+                s.Host.Add(New(hostWoke, "wake", "900"));
+                if (guestWoke > 0) s.Guest.Add(New(guestWoke, "wake", "900"));
+                s.Host.Add(Picture(51.007, "Idle", 1200));
+                s.Guest.Add(Picture(began, "Idle", 1200));
+                Check(what, clean, s, "GotUpAsSoon", "pic");
+            }
+        }
+
         // boss-sync 2027-01-01_09-36-05, 6.7 s: the host's orb had flown before, the guest's was new.
         [Test]
         private static void AnOrbThatIsNewHereAndUsedThere()

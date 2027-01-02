@@ -882,6 +882,26 @@ namespace SyncCompare.Tests
             }
         }
 
+        // spells-lightning 2027-01-01_21-37-41, 222.4 s: the guest's own wizard was 46 ms ahead of the host's, so its claymore stood that much longer before the word could come.
+        [Test]
+        private static void AnOwnClaymoreAheadOfTheHostsHumsUntilTheWordIsThere()
+        {
+            foreach (var (what, owner, hostMakes, hostStrikes, guestHums, guestStrikes, wrong) in new[]
+                { ("as recorded", "w1", 0.046, 0.062, 0.016, 0.066, false), ("the word was long there", "w1", 0.046, 0.062, 0.016, 0.262, true), ("as late as the word can be", "w1", 0.046, 0.062, 0.016, 0.180, false), ("a friend's is not ahead", "w0", 0.046, 0.062, 0.016, 0.180, true),
+                  ("the host's had its first picture too", "w1", 0.046, 0.146, 0.016, 0.150, true), ("it hummed again", "w1", 0.146, 0.162, 0.120, 0.166, true) })
+            {
+                var c = Compare(s =>
+                {
+                    s.Guest.Add(New(45, "prj", "9001", owner, "BoltClaymore", "100.00", "100.00"));
+                    s.Guest.Add(New(45 + guestHums, "snd", "9002", "BallLightningLoop", "100.10", "100.00", "1", "0", "0", "-1.00", "1.00"));
+                    s.Guest.Add(New(45 + guestStrikes, "snd", "9003", "BoltClaymore", "100.10", "100.00", "1", "0", "0", "-1.00", "1.00"));
+                    s.Host.Add(New(45 + hostMakes, "prj", "9001", owner, "BoltClaymore", "100.00", "100.00"));
+                    s.Host.Add(New(45 + hostStrikes, "snd", "9003", "BoltClaymore", "100.10", "100.00", "1", "0", "0", "-1.00", "1.00"));
+                });
+                T.Check(c.Mismatches.Any(m => m.Text.Contains("sound BallLightningLoop")) == wrong, $"{what}: {string.Join(" | ", c.Mismatches.Select(c.Sentence))}");
+            }
+        }
+
         // rooms-lightning-2 2026-12-28_15-05-25, 27.4 s: the test killed the orbs in the frame after they had begun to load.
         [Test]
         private static void WhatDiedAsItBeganIsNotMissing()
@@ -1012,6 +1032,44 @@ namespace SyncCompare.Tests
                     s.Guest.Add(New(44.01, "lit", "Field", "1"));
                     s.Guest.Add(New(48.03, "lit", "Field", stays ? "3" : "2"));
                     s.Guest.Add(New(52.05, "lit", "Field", stays ? "1" : "0"));
+                });
+                T.Check(c.Mismatches.Any(m => m.Kind == "lit") == !clean, $"{what}: {string.Join(" | ", c.Mismatches.Where(m => m.Kind == "lit").Select(m => m.Text))}");
+            }
+        }
+
+        // attack-meets-4 2027-01-01_17-16-21, 185.4 s. The step lets each state of the last boss and his orbs begin 0.2 s later on the guest, and so do their glows, 0.26 s with the line; and an
+        // eraser that took its wizard there after 0.07 s never lit the glow that the host's had after 0.17 s.
+        [Test]
+        private static void GlowsAfterAStateThatTheTestHeldBackBeganAllTheSame()
+        {
+            foreach (var (what, held, later, age, aside, stays, clean) in new[]
+            {
+                ("as recorded", true, 0.0, 0.07, 0.0, false, true), ("no state was held", false, 0.0, 0.07, 0.0, false, false), ("one came later after its state than the host's", true, 0.1, 0.07, 0.0, false, false),
+                ("the guest's eraser flew on and lit none", true, 0.0, 0.25, 0.0, false, false), ("the glow lies beside the eraser's way", true, 0.0, 0.07, 1.5, false, false),
+                ("two stay on the guest", true, 0.0, 0.07, 0.0, true, false)
+            })
+            {
+                var c = Compare(s =>
+                {
+                    s.Host.Add(New(43, "lit", "Other", "0")); // it records such looks
+                    for (int round = 0; round < 8; round++)
+                    {
+                        double at = 44 + round, there = at + 0.264;
+                        string state = round % 2 == 0 ? "Attack" : "Idle";
+                        s.Host.Add(New(at, "est", "900", state));
+                        if (held) s.Guest.Add(New(at + 0.06, "held", "900", state));
+                        s.Guest.Add(New(there, "est", "900", state));
+                        s.Host.Add(New(at, "cos", (900 + round).ToString(), "Glow", "3.00", "2.00"));
+                        s.Guest.Add(New(there + (round == 3 ? later : 0), "cos", (900 + round).ToString(), "Glow", "3.00", "2.00"));
+                    }
+                    foreach (var (side, off, end) in new[] { (s.Host, 47.0, 0.24), (s.Guest, 47.264, age) })
+                    {
+                        side.Add(New(off, "atk", "950", "-", "Eraser", "9.00", "9.00"));
+                        side.Add(New(off + end, "went", "a950", "9.00", "6.00"));
+                    }
+                    s.Host.Add(New(47.165, "cos", "950", "Glow", (9 + aside).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), "7.00"));
+                    s.Guest.Add(New(44.3, "lit", "Glow", stays ? "3" : "1"));
+                    s.Guest.Add(New(52.3, "lit", "Glow", stays ? "2" : "0"));
                 });
                 T.Check(c.Mismatches.Any(m => m.Kind == "lit") == !clean, $"{what}: {string.Join(" | ", c.Mismatches.Where(m => m.Kind == "lit").Select(m => m.Text))}");
             }

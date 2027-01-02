@@ -287,6 +287,7 @@ namespace WolMultiplayer.AutoTest
                 _host.Pass("joined", _host.IsHostRole
                     ? $"{NetManager.PeerSlotCount}/{_clients} clients slotted"
                     : $"slot {NetManager.OwnSlot}");
+                if (_host.IsHostRole) SetDownWatch.Arm(); // not earlier: patching wizards before the game's data is there breaks them
                 EnterPhase(Phase.Setup, now);
                 return;
             }
@@ -331,6 +332,12 @@ namespace WolMultiplayer.AutoTest
             {
                 if (ScenarioGates.PollHub(_host, now) != Gate.Open) return;
                 CoverageProbe.Hit("F3.scenario.ready-gate");
+                if (_host.IsHostRole)
+                {
+                    string seen = $"{SetDownWatch.Joined} times joined;{SetDownWatch.Wrong}";
+                    if (SetDownWatch.Wrong == "" && SetDownWatch.Joined > 0) _host.Pass("set-down-apart", seen);
+                    else _host.Fail("set-down-apart", seen);
+                }
                 _host.Pass("slotted-ready", $"{TotalPlayers}/{TotalPlayers} wizards present in " +
                                             $"{SceneManager.GetActiveScene().name}");
                 EnterPhase(Phase.Rendezvous, now);
@@ -826,8 +833,22 @@ namespace WolMultiplayer.AutoTest
                 }
             }
             if (now - _deadSince < StillRunningSec) return; // TickMatch fails if the round ends
+            FallenSeesTheLiving();
             _host.Pass("round-continues", $"round {_round + 1}: still running with {TotalPlayers - 1 - _kills} wizards alive");
             StepPassed(now);
+        }
+
+        // On the screen of each one who lies (VersusView.cs; versus-watch-3p has the rest). Without the fix the camera stays 65 % of the way at the body.
+        private void FallenSeesTheLiving()
+        {
+            int own = InputCapture.LocalSlot;
+            if (IsAlive(own)) return;
+            Vector2[] places = Enumerable.Range(0, TotalPlayers).Where(IsAlive).Select(s => (Vector2)GameController.playerScripts[s].transform.position).ToArray();
+            Vector2 middle = new Vector2(places.Min(at => at.x) + places.Max(at => at.x), places.Min(at => at.y) + places.Max(at => at.y)) / 2f;
+            float off = Vector2.Distance(Camera.main.transform.position, middle);
+            string seen = $"round {_round + 1}: the camera is {off:F1} units beside the middle of the {places.Length} who live";
+            if (places.Length >= 2 && off <= StartPosTolerance) _host.Pass("fallen-sees-the-living", seen);
+            else _host.Fail("fallen-sees-the-living", seen);
         }
 
         private void TickWin(PvpController pc, int alive, float now)
@@ -858,7 +879,9 @@ namespace WolMultiplayer.AutoTest
                 tokens[s] = TokensInRow(pc, s) - _emptyRow[s];
                 if (tokens[s] != _expectedWins[s]) right = false;
             }
-            string seen = $"wins=[{Join(wins)}] tokens=[{Join(tokens)}]";
+            string misread = ScoreCheck.Wrong(_expectedWins); // on the pictures: beside whose bar they stand
+            if (misread != "") right = false;
+            string seen = $"wins=[{Join(wins)}] tokens=[{Join(tokens)}] {(misread == "" ? "each beside its own bar" : misread)}";
             if (right)
             {
                 CoverageProbe.Hit("F3.round.complete");

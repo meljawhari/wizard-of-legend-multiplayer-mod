@@ -43,12 +43,33 @@ namespace WolMultiplayer.AutoTest
                         NoteFrom(h, Declared(type, "Awake") ?? Declared(type, "Start") ?? throw new MissingMethodException(type.Name, "Awake"));
                 };
             }
+            // (PatchCheck lists the patches without any scenario.)
+            // What this test looks for all the time. Noted only as it asks, it would be searched for some 20 times first, and each of those pictures is long.
+            var ofThisTest = new List<Type>();
+            foreach (string name in SpellSweepPlan.LookedForBy(Plugin.AutoTestScenario?.Value.Trim() ?? ""))
+            {
+                Type kind = typeof(GameController).Assembly.GetType(name) ?? throw new TypeLoadException("the game has no " + name);
+                var begins = BeginsOf(kind);
+                if (begins.Count == 0) continue; // searched for as before
+                ofThisTest.Add(kind);
+                foreach (MethodInfo each in begins)
+                {
+                    MethodInfo begin = each;
+                    yield return () => NoteFrom(h, begin);
+                }
+            }
             // Last: until all are noted it is searched for.
             yield return () =>
             {
-                foreach (Type kind in Kinds) _things[kind] = new List<MonoBehaviour>();
+                foreach (Type kind in Kinds.Concat(ofThisTest)) _things[kind] = new List<MonoBehaviour>();
                 _harmony = h;
             };
+            // What was there before: looked for here, not at the first question in play.
+            foreach (Type each in ofThisTest)
+            {
+                Type kind = each;
+                yield return () => Noted(kind).Count();
+            }
         }
 
         private static void NoteFrom(Harmony h, MethodInfo begin)
@@ -89,9 +110,15 @@ namespace WolMultiplayer.AutoTest
         /// <summary>For the end of a run: the kinds that were searched for in many frames and could not be noted. "" = none.</summary>
         internal static string SearchedOften => _asked.Often;
 
+        /// <summary>Those of them that a test had to search for in the whole scene, though they could have been noted before it began.</summary>
+        internal static string[] SearchedInVain(IEnumerable<string> names) => _byHand.Where(kind => names.Contains(kind.Name) && BeginsOf(kind).Count > 0).Select(kind => kind.Name).ToArray();
+
+        private static readonly HashSet<Type> _byHand = new HashSet<Type>();
+
         private static bool IsNoted(Type kind)
         {
             if (_things.ContainsKey(kind)) return true;
+            _byHand.Add(kind);
             if (!_asked.In(kind.Name, Time.frameCount) || _harmony == null) return false; // the patches come in while the title screen is up
             if (!_coming.TryGetValue(kind, out var left)) _coming[kind] = left = BeginsOf(kind);
             // One a frame: a patch takes some milliseconds, and the kind of all enemies needs dozens.

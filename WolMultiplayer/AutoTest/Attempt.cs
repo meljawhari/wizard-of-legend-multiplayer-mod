@@ -46,6 +46,13 @@ namespace WolMultiplayer.AutoTest
             return true;
         }
 
+        /// <summary>
+        /// Whether a long picture of the host may have put things apart that go by its word: it was long, and each that is apart had not heard that word. One that had heard it is the mod's fault.
+        /// </summary>
+        /// <param name="longest">The host's longest picture until then, in seconds.</param>
+        /// <param name="knewNothing">For each one that is apart: it acted without the word.</param>
+        internal static bool PictureMadeIt(float longest, float tooLong, bool[] knewNothing) => longest > tooLong && knewNothing.Length > 0 && Array.TrueForAll(knewNothing, one => one);
+
         /// <param name="again">Before each further try: what the last one waited for in vain is forgotten.</param>
         /// <param name="note">Why a try did not count.</param>
         /// <param name="never">The verdict if no try met its moment.</param>

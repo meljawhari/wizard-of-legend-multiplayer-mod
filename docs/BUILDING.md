@@ -32,13 +32,15 @@ tools/
   UnitCoverage/            what the unit tests notice
   NetChaos/                bad-network proxy
   BaselineProbe/           measures two versions of the mod alike, and tries the zip for players
+  GifMaker/                makes docs/gameplay.gif from filmed scenes
   WithoutMod/              starts the game without the mod on the save that a session left
 coverage/                  lists that the checks read; each line has its reason, each file explains itself at the top
   not-synced, shown-by, cues                          what is left out on purpose; what would fail without a feature; what a player is shown
   dice, nearest, touch, own-save, two-players, moves  code of the game where screens could differ, each with its answer (read by Catalog)
   skipped, waits, never-did                           code of the game that patches skip; the mod's waits; patches that rightly did nothing
 scripts/                   Windows PowerShell tooling: test harness, multi-instance setup
-docs/                      BUILDING.md (this file), PROGRESS.md (design history), WORKING-METHOD.md (how faults are found, sorted and proven)
+docs/                      BUILDING.md (this file), PROGRESS.md (design history), WORKING-METHOD.md (how faults are found, sorted and proven),
+                          CHANGES-SINCE-1.1.0.md (for players; made anew at each release, never edited by hand)
 local.props.example        template for your machine-specific build settings
 ```
 
@@ -82,6 +84,8 @@ and the `WolMultiplayer/Assets/WolHud` folder into `BepInEx/plugins/`.
 | `ExtraDeployDirs` | More game folders that Debug builds also deploy to (semicolon-separated). |
 | `DeployOnBuild` | `false` stops Debug builds from deploying. |
 | `LaneRoot` | Folder for the test harness's game copies (local.props only; default `C:\WoL-Lanes`). |
+| `LoaderDir` | Folder with the loader's files (`winhttp.dll`, `doorstop_config.ini`, `.doorstop_version`) for test games (local.props only; default the game folder). |
+| `GaleProfiles` | Where the mod manager Gale keeps its profiles of this game (local.props only; default under `%APPDATA%\com.kesomannen.gale`). |
 
 ### Debug vs Release
 
@@ -205,6 +209,11 @@ raise `timeout=` in `scripts/suites`. `FAIL right-number-of-games`: the run was 
 game data and their own BepInEx. Each lane has its own ports and lock, so several runs can overlap.
 The harness stops only games it started. It never deploys into your real install.
 
+**The loader must fit.** `winhttp.dll` of version 3 cannot start BepInEx 5.4.23 (no `Main` in its preloader), version 4 cannot start 5.4.21: the game
+then runs without any mod, on the real save. Gale puts version 3 into the game folder at its start. So `setup-lane.ps1` takes the loader from
+`LoaderDir`, and no lane and no second copy is set up, and no test game started, beside a pair that does not fit (`Get-LoaderFault` in
+`lane-common.ps1`). If you use Gale on the game folder that the lanes are made from, keep a copy of its three files first and name it as `LoaderDir`.
+
 **Secrets and size of the log.** At the end of a run the harness looks in the log and the recordings of every game for the password, the join
 secret and the session token of that run, and fails the run if one is there. The test build writes the values into `BepInEx/wol-run-secrets.txt`
 of the lane's copy; the file is deleted after the run and never copied, and only the kind of secret is named. A run in which the games played for
@@ -215,8 +224,21 @@ ten minutes or longer (the soaks, the playthroughs) also fails if a log grows by
 checks that the real save files did not change. The harness checks the same from outside and stops
 at once if they did. A save profile per instance (`-SaveProfiles cleared,fresh,advanced`) sets the
 starting state, `-Languages English,Japanese` the game's language, `-TargetFps 144,60` the frame rate: the host's first,
-then the guests'; the last language and frame rate hold for the rest. **A lane's game started by hand is normal play on your real save** - don't. Don't
-play while a suite runs.
+then the guests'; the last language and frame rate hold for the rest. **A lane's game started by hand is normal play on your real save** - don't. Don't.
+
+**Playing your own game while tests run.** Your own games are those in `GameDir` and `ExtraDeployDirs` of `local.props`, known by the
+place of their exe; start the exe itself, as Steam takes the lanes' games for the same game and shows it as running. Then:
+- A game started with a Gale profile writes its log into the profile; the harness looks there too (`Test-OwnerPlayed`). A start without any
+  mod writes no log: a run during which you started and closed one fails as if the tests had changed the save.
+- No test game signs in to Steam by itself (`AutoTest/SteamAway.cs`), so none has a lobby, an invite or a packet of yours. The harness starts no game whose
+  plugin is without it. Steam still counts the process, because the game's exe speaks to Steam before the mod runs.
+- A save that changed during a run is a note (`owner-played.txt` in the run's folder), no fault, if your game ran during it, only files that the
+  game writes changed, and every test game named its own save folder in its log. Without your game it fails the run as before.
+- While your game runs nobody opens a file of the real save: the game saves with `File.Create`, which fails while somebody reads the file. The
+  harness goes by time and length then, and makes no copy. A test game never opens them.
+- The window in the registry: `put-back-settings.ps1 -Wait` puts yours back about a second after a test has written its own. While you play
+  nothing is written; a size that your own window shows is kept as yours. A full screen in fewer points than your screen has is not recognised.
+- To have fewer tests play beside it, put the exe's whole path into `shares-computer.txt` of the lane folder.
 
 **Size of the window.** Every game starts in a window of 1280x720, or with `-Window 4:3` in 1024x768, with `-Window 21:9` in
 1344x576 (one per instance, as with the languages; `window=` in a suite). It is on the game's command line, and a run fails if a
@@ -233,8 +255,8 @@ The mod's own options in a lane (name, rejoin time and so on) go back to their d
 `.\scripts\run-autotest.ps1 -Scenario arcana-meets-1 -Cells "guest-misses-ChaosBeam-*,host-misses-ChaosBeam-*"`. Two minutes instead of ten. `-Times 5` plays each chosen step five times in that run, so that chance shows: a step that passes four of five is not repaired. The host's log ends with one line a step
 (`[AUTOTEST-STEP] late-FlameMage passed 4 of 5`), also in `steps.txt` of the run folder. The screens are compared as always.
 In a suite line it is `cells=late-FlameMage+rush-IceBoss times=5` (`steps=` is the same word; `+` or a comma between the names). No suite in `scripts/suites/` has such a line, a unit test sees to it: it would never count for its test.
-- Can: `moments*` with cells, `arcana-meets-*`, `attack-meets-*`, `waves-meet`, `shots-meet`, `caught`, `rebound-*`, `helpers-*`, `last-shots-*`, `relic-kinds-*`, `ground-aims`, `steps-cut*`, `stood-clocks`, `landing-cut`, `cut-place`, `ward-blows`, `coffin-blocks`,
-  `crossing`, `step-ways`, `wall-places`, `throws-land`, `stopped-ball`, `whirl-behind`, `evade-dice`, `boomerang-home`, `shots-apart`, `crate-shot`, `fresh-drill`, `no-aim`, `own-kicks`, `swap-press*` (`swapped-`, `late-`, `struck-` and `held-`), `dead-bodies`, `both-at-once` (not its exits), `refused-sweep-*`, `rooms-*`, `spells-*` (`spell-<id>-<slot>`), each with its `-versus` form if it has one. It is `StepNames` in the scenario's class that says so.
+- Can: `moments*` with cells, `arcana-meets-*`, `attack-meets-*`, `waves-meet`, `shots-meet`, `caught`, `rebound-*`, `helpers-*`, `boss-stars`, `boss-entrance`, `last-shots-*`, `relic-kinds-*`, `ground-aims`, `steps-cut*`, `stood-clocks`, `landing-cut`, `cut-place`, `ward-blows`, `coffin-blocks`,
+  `crossing`, `step-ways`, `wall-places`, `throws-land`, `stopped-ball`, `knight-ice`, `whirl-behind`, `evade-dice`, `boomerang-home`, `shots-apart`, `crate-shot`, `fresh-drill`, `no-aim`, `own-kicks`, `swap-press*` (`swapped-`, `late-`, `struck-` and `held-`), `dead-bodies`, `both-at-once` (not its exits), `refused-sweep-*`, `rooms-*`, `spells-*` (`spell-<id>-<slot>`), each with its `-versus` form if it has one. It is `StepNames` in the scenario's class that says so.
 - Not with `-Times`: `moments*` (each cell runs ten times anyway), `last-shots-*` (its steps try again by themselves), `rooms-*` (a room is loaded once).
 - Cannot: tests of one scene or one table without names: `hit-count`, `moved-aside`, `tap-edge*`, `stun-edge*`, `moment-edge*`, `swing-turn*`, `landing-press*`, `fallen-press*`, `cut-cast*`, `held-casts*`, `slam-lands*`, `leap-strike`, `host-counts*`,
   `join-state`, `relics-*`, `enemies-*`, `outfits`, `moments-random*`, playthroughs, soaks, menus and everything of the network. Most of them are short, or one step needs the one before it.
@@ -337,7 +359,7 @@ How failures are sorted, which test comes next and what the faults so far have t
   "Critical gotchas".
 - **Keep `.ps1` scripts pure ASCII** (Windows PowerShell 5.1 misreads UTF-8 without a BOM).
 - Pull requests go from a branch of your fork to `main` of
-  [SlightlyEpic/wizard-of-legend-multiplayer-mod](https://github.com/SlightlyEpic/wizard-of-legend-multiplayer-mod).
+  [meljawhari/wizard-of-legend-online-multiplayer](https://github.com/meljawhari/wizard-of-legend-online-multiplayer).
 - Releases: `scripts/make-release.ps1`, see "Publishing a release" in AGENTS.md.
 
 By contributing you agree that your contributions are licensed under the project's
@@ -360,9 +382,38 @@ a guest's screen, as in 1.1.0.
 The same plugin (`tools/BaselineProbe`) lies beside both versions. It redirects the save before anything else,
 switches Steam invites off, presses the buttons and measures. Neither version is changed.
 
+## Making the GIF of the README
+
+`docs/gameplay.gif` is made from play that the scenarios `gameplay-coop`, `gameplay-versus` (four games each) and `gameplay-duel` (two) stage and film:
+`AutoTest/GameplayClips.cs` holds the scenes, names, outfits and arcana. They test nothing and are in no suite. Nothing in the pictures is retouched.
+
+1. Play a scenario with `scripts/run-autotest.ps1 -Scenario gameplay-coop -Instances 4 -TimeoutSec 600 -TargetFps 120,60 -NoCompare pictures-for-the-README` (the duel: `-Instances 2`; starts games: only with the owner's go-ahead). The pictures are in the run's `recordings_<role>/`, as
+   `clip-<scene>-s<screen>-<number>-<ms>.png`. Collect them in one folder.
+2. `dotnet run --project tools/GifMaker -c Release -- sheet <folder> clip-boss-s0 0 9500 4x4 out.png` lays pictures of a scene side by side, to choose the seconds.
+3. Write a list, one line a scene: `<folder>|clip-boss-s0|4050|6900` (from and to in ms).
+4. `dotnet run --project tools/GifMaker -c Release -- <list> docs/gameplay.gif loss=2000 keep=400 colors=36 wide=640 parts=<folder>` makes the GIF and one of each scene.
+   Fewer colors make it smaller and keep the floor clean; a high `loss` smears the floor into stripes. `-- frames <gif> 10 <folder>` takes single pictures out again: look at them.
+   `-- check` is the tool's own test.
+
 ## Trying the file that players get
 
 `scripts/make-release.ps1 -Trial` builds the zip from work in progress (without `-Trial` it is the release itself).
 `scripts/measure-baseline.ps1 -Zip <zip>` unpacks it into two clean copies of the game (lane L8), which play one session: first
 room, a floor, a fight. The last line is `ZIP: PASS` or `ZIP: FAIL (why)`. About 3 minutes, Steam running; other lanes may run meanwhile.
 Both scripts have a `-SelfTest` that starts no game.
+
+## Publishing for mod managers
+
+`scripts/make-release.ps1` also writes `for-Thunderstore-only.zip`: the same build as a package for Thunderstore, from which the mod managers take it. Its
+page, manifest and icon are in `thunderstore/` (the icon is drawn by `scripts/draw-icon.ps1`). In `README.md` and `manifest.json` there, `<VERSION>` and
+`<REPOSITORY>` are filled in; the repository is `origin`, or `-Repository https://github.com/<owner>/<name>` in a folder without git.
+
+- **Uploading goes by itself:** attach the file to the release under exactly this name, and name its SHA-256 in the text of the release. As the release is
+  published, `.github/workflows/thunderstore.yml` checks the package once more and uploads it. A release without that file uploads nothing.
+- **Needed once** in the repository: Actions switched on, the secret `THUNDERSTORE_TOKEN` (the key of a service account of the team on Thunderstore) and
+  `THUNDERSTORE_TEAM` (the team's name), as a variable or as a secret too; a secret stands as `***` in the log. The key is never printed.
+- **It went wrong?** The last line of the run says why and what to do. A version on Thunderstore can never be changed: a mistake needs the next number.
+- **Trying it in the game:** `scripts/measure-baseline.ps1 -Zip <for-Thunderstore-only.zip> -Loader <folder>`, with the unpacked BepInExPack_of_Legend (the
+  loader that the package asks for, version 5.4.21; not in this repository). It installs and starts both as a manager does, in lane L10.
+- **The guide for players** has its part about mod managers in comments (`<!-- THUNDERSTORE ... THUNDERSTORE -->`, in `docs/INSTALL.md` and `README.md`). Take
+  out the lines with the marks once the package is really there. `ReadmeTests` checks both, with and without them.

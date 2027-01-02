@@ -2,6 +2,7 @@
 # "The same picture" is asked with Recording.SameFrame, NotBefore, NotAfter, OfItsFrame (one frame) or AtMostAFrame, WithinAFrameOf (from one to the next): they go by the
 # frames that the recording holds, so a slow picture does not break them. WindowsTests refuses a number that is not in this list, and a row whose number is gone.
 # file	in (- = for the whole class)	name	ms	what it is	why
+ArrowAtOneThrown.cs	ArrowAtOneThrownCloseBy	StepMs	10	way	looks along a way in such steps
 BeganUnseen.cs	BeganAgainUnseen	LeastLostMs	10	game time that a picture lacks	an amount, not a moment: how much more of the game's time went by in it than it shows; where it stands is written to the hundredth, 4 ms of it
 Between.cs	-	SendingMs	17	trip	the host tells of its wizards 60 times a second, so its word can leave that much later
 Clips.cs	-	StillMs	20	length	a picture as short as one frame stands still; compared with lengths of clips, not with moments
@@ -67,14 +68,17 @@ NotDueYet.cs	ShotJustBeforeItsFamiliarWent	TogetherMs	20	two screens	how long ea
 OnACircle.cs	EndOfASpinnerRoundItsWizard	FrameMs	17	length	a frame of the slower screen, by which the measured life of a spinner can be wrong; it becomes degrees of its turn
 OnACircle.cs	EndOfASplinterRoundItsWizard	StepMs	10	length	the step in which the way of the wizard is walked back along, no window for a moment
 OwnShots.cs	EndOfADartFromWhereItsTargetWasThen	StepMs	10	length	the step in which the way of the struck enemy is walked back along, no window for a moment
+OwnShots.cs	TouchAndEndBeforeTheWordOfTheNextTouch	StepMs	10	length	the step in which the way of the struck enemy is walked back along, no window for a moment
 OneFrame.cs	GotFastAsItWasStruck	FrameMs	20	two screens	a blow with the way of its news
 OneFrame.cs	GotFastAsItWasStruck	ClockMs	5	two screens	how far the clocks of two screens are off
+PastABrokenThing.cs	FlewPastWhatHadJustBroken	PhysicsStepMs	20	step of the physics	two lengths of time are compared, one from each screen, not two moments of one: how long after the weapon set off the thing broke. A step of the physics is 17 ms, and the recorder reads its clock for each entry
+PillarsBeside.cs	TheHostsPillarStruckOn	WrittenMs	2	one blow	the hit and the last blow of one step, written one after the other on the same screen
 Places.cs	EndOfAShotAsFastAsAFrame	FrameMs	20	way	how far a shot flies in a frame
 Places.cs	BesideABodyThatIsOff	FrameMs	20	way	where a body was a frame sooner or later
 Places.cs	EndOfAChargeInALongFrame	StepMs	5	length	the step in which the way of the charge is walked along, no window for a moment
 Recording.cs	-	SameFrameMs	5	the helper	never less than this, for games with 144 pictures a second
 Recording.cs	AsTheyEnded	ClearlyMs	10	length	by how much a silence must be shorter than the frame before what the game wrote inside of that frame can be the reason
-Recording.cs	DrewBetween	OneCallMs	2	the helper	the recorder reads its clock for each entry
+Recording.cs	-	OneCallMs	2	the helper	the recorder reads its clock for each entry
 Recording.cs	WaitOfTheStages	StepMs	16	length	the turn of the mod's stages
 Recording.cs	WroteOnUntil	HalfAFrameMs	8	long frame	entries closer together than half a picture at 60 a second belong to one frame; it finds where that frame ended, and the row is still asked by AtMostAFrame
 Recording.cs	WorkIn	StepMs	16	length	Windows tells the main thread's time in steps of its own clock, and one can be missing
@@ -94,3 +98,7 @@ Sounds.cs	OfAnAttackThatDeathCutSooner	FrameMs	20	two screens	how long each had 
 Sounds.cs	OfOneThatWasHurtLater	FrameMs	20	two screens	how long each had been in that state
 Sounds.cs	LivedLonger	FrameMs	20	two screens	how long each had been in that state
 LateCopies.cs	PutBackInsideALongFrame	TogetherMs	20	length	how long the two pictures together lasted against the one, and when the first ended, each added up from the looks of two games
+ShortSteps.cs	LaterInTheLastRoundOfItsPicture	SameLengthMs	20	length	how much two lengths of one picture may differ, 364 and 358 ms in the run it was made for; no moment is asked with it
+SplashOfAMiss.cs	SplashOfABlowThatTheHostsMissed	StepMs	5	length	the step in which the way of the one struck is walked back along, no window for a moment
+StoodAsItTurned.cs	-	TurnFramesMs	2	no time	times StillMs: a frame at either end of the time in which it was mirrored, an amount and not a moment
+Turns.cs	LineToItsOwnWizard	StepMs	10	length	the step in which the way of the wizard is walked along, no window for a moment

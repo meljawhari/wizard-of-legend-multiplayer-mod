@@ -182,8 +182,8 @@ namespace WolMultiplayer
         /// <summary>Guest: a blow of the own wizard is being shown at a prop there.</summary>
         internal static void OwnBlow(Vector2 at) => Remember(_ownBlows, at);
 
-        /// <summary>Host: a blow was shown at a prop, and the prop still stands. wizard: whose it was, null = no wizard's.</summary>
-        internal static void TellBlow(Health thing, HitLook look, Player? wizard)
+        /// <summary>Host: a blow was shown at a prop, and no word that it broke speaks of it. slot: whose it was, -1 = no wizard's.</summary>
+        internal static void TellBlow(Health thing, HitLook look, int slot)
         {
             if (!Hosting) return;
             look.Critical = false; // TellHeavy says that, to the one whose blow it was too
@@ -191,7 +191,7 @@ namespace WolMultiplayer
             _toSend.Add(new Struck
             {
                 Kind = StruckKind.Blow, Look = look.Bits, X = at.x, Y = at.y,
-                State = StruckWire.Blow(thing.flashRedOnHit && !look.Guarded && !look.Shielded, wizard != null ? wizard.playerID : -1)
+                State = StruckWire.Blow(thing.flashRedOnHit && !look.Guarded && !look.Shielded, slot)
             });
         }
 

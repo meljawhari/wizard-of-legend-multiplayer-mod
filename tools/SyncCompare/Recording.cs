@@ -76,7 +76,7 @@ namespace SyncCompare
                 ["hp"] = (1, new[] { 0 }), ["dmg"] = (3, new[] { 0 }), ["hit"] = (3, new[] { 0 }), ["dead"] = (0, new int[0]), ["blow"] = (2, new[] { 0 }),
                 ["gold"] = (2, new[] { 0, 1 }), ["item"] = (1, new int[0]), ["wear"] = (2, new int[0]),
                 ["loot"] = (4, new[] { 2, 3 }), ["lgon"] = (0, new int[0]),
-                ["pick"] = (4, new[] { 2, 3 }), ["cos"] = (3, new[] { 1, 2 }), ["hid"] = (3, new[] { 1, 2 }),
+                ["pick"] = (4, new[] { 2, 3 }), ["cos"] = (3, new[] { 1, 2 }), ["hid"] = (3, new[] { 1, 2 }), ["also"] = (3, new[] { 1, 2 }),
                 ["snd"] = (5, new[] { 1, 2 }), ["mus"] = (1, new int[0]), ["stay"] = (1, new[] { 0 }), ["lit"] = (1, new[] { 0 }),
                 ["inv"] = (2, new int[0]), ["orb"] = (3, new[] { 1, 2 }), ["apart"] = (2, new[] { 0, 1 }), ["feel"] = (2, new[] { 1, 3 }), ["stick"] = (3, new[] { 0, 1, 2 }),
                 ["chg"] = (2, new[] { 1 }), ["num"] = (2, new[] { 1 }), ["sign"] = (2, new[] { 1 }), ["run"] = (1, new[] { 0 }),
@@ -97,6 +97,9 @@ namespace SyncCompare
         private readonly Dictionary<string, Dictionary<string, List<Rec>>> _ofKey = new Dictionary<string, Dictionary<string, List<Rec>>>();
         private List<Rec>? _frames;
         private long[] _latest = Array.Empty<long>();   // the latest time among the frames up to this one
+
+        /// <summary>Whether its recorder wrote the look of each effect that it left out beside another (kind "also"): its header says so before the time.</summary>
+        internal bool KeepsLooks => Of("hdr").FirstOrDefault()?.F is { Length: > 6 } hdr && hdr[5] == "also";
 
         /// <summary>In the order of the file.</summary>
         internal List<Rec> Of(string kind) =>
@@ -236,11 +239,16 @@ namespace SyncCompare
                 if (all[i].T - all[i].Num(1) <= begunTo) yield return all[i];
         }
 
-        /// <summary>Whether all of this lay within one frame, so that nothing of it could be shown.</summary>
-        internal bool InOneFrame(long from, long to) => SlowFrames(to, from).Any();
+        // The recorder reads its clock for each entry and writes whole milliseconds, and a frame's beginning is reckoned back from the row that tells its length.
+        private const int OneCallMs = 2;
+
+        /// <summary>Whether all of this lay within one frame, so that nothing of it could be shown. What was written as that frame began may lie that clock's error before the beginning
+        /// that is reckoned: an attack at 12450 and its shot at 12460 in a frame of 39.49 ms whose row stood at 12490 (cast-back-flak-early 2027-01-02_04-57-34).
+        /// What lasted longer than the frame did not lie within it: the picture before it showed that all through the long one.</summary>
+        internal bool InOneFrame(long from, long to) => SlowFrames(to, from + OneCallMs).Any(f => to - from <= f.Num(1));
 
         // The frames over 50 ms, and from WINDOWS814 on also those that took half as long again as is usual (slowMs, 25 to 50 ms).
-        private IEnumerable<Rec> SlowFrames(long endedFrom, long begunTo) => Hitches(endedFrom, begunTo)
+        internal IEnumerable<Rec> SlowFrames(long endedFrom, long begunTo) => Hitches(endedFrom, begunTo)
             .Concat(Comparer.Between(Feel("slowMs"), endedFrom, begunTo + LongestSlowMs).Where(r => r.T - r.Num(1) <= begunTo));
 
         /// <summary>How much (ms) of the time between two moments this game spent in slow frames.</summary>
@@ -277,7 +285,7 @@ namespace SyncCompare
         internal IEnumerable<Rec> OfItsFrame(List<Rec> rows, long t)
         {
             long before = t - FrameMs, after = t + FrameMs;
-            foreach (var slow in SlowFrames(t, t)) (before, after) = (Math.Min(before, slow.T - (long)slow.Num(1)), Math.Max(after, slow.T));
+            foreach (var slow in SlowFrames(t, t + OneCallMs)) (before, after) = (Math.Min(before, slow.T - (long)slow.Num(1) - OneCallMs), Math.Max(after, slow.T));
             return Comparer.Between(rows, before, after).Where(r => SameFrame(t, r.T));
         }
 
@@ -299,7 +307,6 @@ namespace SyncCompare
         /// </summary>
         internal bool DrewBetween(long from, long to)
         {
-            const int OneCallMs = 2; // the recorder reads its clock for each entry
             if (to - from <= OneCallMs || InOneFrame(from, to)) return false;
             double usual = UsualPicture(from, to);
             return usual == 0 || 2 * (to - from) >= usual;

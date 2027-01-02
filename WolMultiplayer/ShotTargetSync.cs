@@ -118,7 +118,7 @@ namespace WolMultiplayer
                 else if (word.Kind == ShotTarget.WaveHunts) EarthWaves.Show(word);
                 else if (word.Kind >= ShotTarget.Lancer && word.Kind <= ShotTarget.Orb) PhantomTargetSync.Show(word);
                 else if (word.Kind == ShotTarget.Mage) PhantomMages.Show(word);
-                else if (word.Kind == ShotTarget.Clone) CloneDashes.Show(word);
+                else if (word.Kind == ShotTarget.Clone || word.Kind == ShotTarget.CloneStop) CloneDashes.Show(word);
                 else if (word.Kind >= ShotTarget.Strike && word.Kind <= ShotTarget.Rock) InReach.Show(word);
                 else Show(word);
             });

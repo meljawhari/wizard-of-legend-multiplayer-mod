@@ -530,6 +530,28 @@ namespace SyncCompare.Tests
             }
         }
 
+        // versus-match-chaos 2027-01-01_19-42-22, 31.2 s: a ghoul that went straight up turned to and fro in nearly every frame for 83 ms. Its picture of that time was 0.02 far, and mirrored for half of it.
+        [Test]
+        private static void AGhoulThatTurnedToAndFroOnItsWayUpBetweenTwoMessages()
+        {
+            foreach (var (what, game, real, left, last, clean) in new[]
+                { ("as recorded", 66, 83, "0.50", "0.99", true), ("it looked away all that time", 66, 83, "0.00", "0.99", false), ("for longer", 116, 133, "0.50", "0.99", false),
+                  ("it stayed on the other side", 66, 83, "0.50", "0.00", false) })
+            {
+                var s = new Session(0);
+                foreach (var side in new[] { s.Host, s.Guest }) Enemy(side, "Ghoul", (side == s.Host ? 49.635 : 49.714, "Chase"), (51.5, "Idle"));
+                double back = 50 + real / 1000.0;
+                int rest = (int)Math.Round((51.5 - back) * 1000);
+                s.Host.Add(Pic(49.768, "e900", "RunRight", "0.00", "0.15", 116, 132, "0.15", 667));
+                s.Host.Add(Pic(50, "e900", "RunRight", "0.00", "0.32", 215, 232, "1.00", 667));
+                s.Host.Add(Pic(back, "e900", "RunRight", "0.00", "0.02", game, real, left, 667));
+                s.Host.Add(Pic(51.5, "e900", "RunRight", "0.00", Session.N(rest / 667.0), rest, rest, last, 667));
+                s.Guest.Add(Pic(49.78, "e900", "RunRight", "0.00", "0.05", 33, 49, "0.00", 667));
+                s.Guest.Add(Pic(51.5, "e900", "RunRight", "0.00", "2.55", 1703, 1720, "1.00", 667));
+                Check(what, clean, s, "");
+            }
+        }
+
         // soak-coop-3p 2026-12-30_08-35-52, 981.9 s: 26 ms, and the longest frame about then is on record with 21.
         [Test]
         private static void ASingleDrawingOfAHeldSwingHasItsPartner()
@@ -602,6 +624,53 @@ namespace SyncCompare.Tests
                     from = at;
                 }
                 s.Guest.Add(Pic(52.03, "e900", "RunRight", "0.00", "2.85", 1900, (int)Math.Round((52.03 - from) * 1000), "0.00", 667));
+                Check(what, clean, s, "");
+            }
+        }
+
+        // clear-view-4p 2027-01-02_03-03-03, 46.6 s: the host's lancer went to and fro for half a second, its walk at the first drawing, and began it again 100 ms after the
+        // last Chase, as it turned. The guest's began with a word of that Chase.
+        [Test]
+        private static void AWalkThatBeginsWithTheLastWordOfAToAndFro()
+        {
+            static double At(int file) => 50 + (file - 60006) / 1000.0;
+            foreach (var (what, changes, again, clean) in new[]
+            {
+                ("as recorded", 18, true, true), ("no to and fro before it", 2, true, false), ("the guest's does not begin again by the host's", 18, false, false),
+            })
+            {
+                var s = new Session(0) { TripMs = 10 };
+                Enemy(s.Host, "Lancer", (49, "Chase"), (52, "Idle"));
+                Enemy(s.Guest, "Lancer", (49.03, "Chase"), (52.03, "Idle"));
+                foreach (var (at, state) in new[] { (59425, "Chase"), (59442, "GoBack"), (59491, "Chase"), (59541, "GoBack"), (59574, "Chase"), (59624, "GoBack") })
+                    if (changes > 2) s.Host.Add(New(At(at), "est", "900", state));
+                for (int k = changes; k >= 0; k--) s.Host.Add(New(At(59906 - k * 16), "est", "900", k % 2 == 0 ? "Chase" : "GoBack"));
+                s.Host.Add(Pic(At(59327), "e900", "RunRight", "0.00", "0.42", 321, (int)Math.Round((At(59327) - 49) * 1000), "0.00", 750));
+                s.Host.Add(Pic(At(59426), "e900", "RunRight", "0.00", "0.09", 82, 99, "0.00", 750));
+                s.Host.Add(Pic(At(59492), "e900", "RunRight", "0.00", "0.04", 50, 66, "0.00", 750));
+                s.Host.Add(Pic(At(59543), "e900", "RunRight", "0.00", "0.02", 34, 51, "0.51", 750));
+                s.Host.Add(Pic(At(59625), "e900", "RunRight", "0.00", "0.02", 66, 82, "0.50", 750));
+                s.Host.Add(Pic(At(60006), "e900", "RunRight", "0.00", "0.11", 364, 381, "1.00", 750));
+                s.Host.Add(Pic(52, "e900", "RunRight", "0.00", "2.60", 1950, (int)Math.Round((52 - At(60006)) * 1000), "0.00", 750));
+                foreach (var (at, state) in new[] { (59516, "GoBack"), (59566, "Chase"), (59599, "GoBack"), (59914, "Chase"), (59963, "GoBack"), (59980, "Chase") }) s.Guest.Add(New(At(at), "est", "900", state));
+                s.Guest.Add(Pic(At(59433), "e900", "RunRight", "0.00", "0.52", 390, (int)Math.Round((At(59433) - 49.03) * 1000), "0.00", 750));
+                s.Guest.Add(Pic(At(59534), "e900", "RunRight", "0.00", "0.11", 83, 101, "1.00", 750));
+                s.Guest.Add(Pic(At(59583), "e900", "RunRight", "0.00", "0.04", 32, 49, "1.00", 750));
+                s.Guest.Add(Pic(At(59616), "e900", "RunRight", "0.00", "0.02", 17, 33, "1.00", 750));
+                s.Guest.Add(Pic(At(59665), "e900", "RunRight", "0.00", "0.04", 34, 49, "1.00", 750));
+                s.Guest.Add(Pic(At(59732), "e900", "RunRight", "0.00", "0.07", 50, 67, "1.00", 750));
+                s.Guest.Add(Pic(At(59765), "e900", "RunRight", "0.00", "0.02", 18, 33, "1.00", 750));
+                s.Guest.Add(Pic(At(59832), "e900", "RunRight", "0.00", "0.07", 49, 67, "1.00", 750));
+                s.Guest.Add(Pic(At(59864), "e900", "RunRight", "0.00", "0.02", 17, 32, "1.00", 750));
+                s.Guest.Add(Pic(At(59931), "e900", "RunRight", "0.00", "0.07", 50, 67, "1.00", 750));
+                s.Guest.Add(Pic(At(59980), "e900", "RunRight", "0.00", "0.04", 33, 49, "1.00", 750));
+                double from = At(59980);
+                if (again)
+                {
+                    s.Guest.Add(Pic(At(60063), "e900", "RunRight", "0.00", "0.07", 67, 83, "1.00", 750));
+                    from = At(60063);
+                }
+                s.Guest.Add(Pic(52.03, "e900", "RunRight", "0.00", "2.60", 1900, (int)Math.Round((52.03 - from) * 1000), "0.00", 750));
                 Check(what, clean, s, "");
             }
         }

@@ -1,6 +1,8 @@
 #if DEBUG
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;
@@ -88,6 +90,31 @@ namespace WolMultiplayer.AutoTest
             GuestClaims.BelieveAll = true; // the arcana was given to nobody
             yield return Load(Versus ? Arena.Scene : Scene);
 
+            yield return Only("spinner-that-never-was", SpinnerThatNeverWas);
+            yield return Only("spinner-of-the-last-moment", SpinnerOfTheLastMoment);
+            yield return Only("poison-ticks", PoisonTicks);
+            yield return Only("dart-that-never-was", DartThatNeverWas);
+            yield return Only("arrows-after-a-stun", () => Late("arrows-after-a-stun", typeof(Player.MultiShotState), Arrows, false));
+            yield return Only("burst-after-a-stun", () => Late("burst-after-a-stun", typeof(Player.FireDashState), 1, false));
+            yield return Only("ball-after-a-stun", () => Late("ball-after-a-stun", typeof(Player.WaterDash), 1, false));
+            yield return Only("ball-after-a-death", () => Late("ball-after-a-death", typeof(Player.WaterDash), 1, true));
+        }
+
+        public override Func<IEnumerable<string>> StepNames => () => new[]
+        {
+            "spinner-that-never-was",
+            "spinner-of-the-last-moment",
+            "poison-ticks",
+            "dart-that-never-was",
+            "arrows-after-a-stun",
+            "burst-after-a-stun",
+            "ball-after-a-stun",
+            "ball-after-a-death",
+        };
+
+        private IEnumerator SpinnerThatNeverWas()
+        {
+            if (Versus && _fallen[Guest] > 0) yield return NewMatch();
             // The guest's wizard, slow on the host.
             yield return Ready(Guest);
             Order("guest-casts");
@@ -98,24 +125,35 @@ namespace WolMultiplayer.AutoTest
             yield return Count(Guest);
             Check("spinner-that-never-was", here == 0 && GuestSays() == "1,1,0", $"{here} on the host, guest {GuestSays()} (made, taken back, still there)");
             yield return Rise(Guest);
+        }
 
+        private IEnumerator SpinnerOfTheLastMoment()
+        {
+            if (Versus && _fallen[0] > 0) yield return NewMatch();
             // The host's own, slow on the guest.
             yield return Ready(0);
             Order("host-casts");
             yield return Until("the-host-made-one", LimitSec, () => LateShots.ThingsMade[0] > _madeBefore);
             Fell(0);
             yield return Wait(SettleSec);
-            here = LateShots.ThingsMade[0] - _madeBefore;
+            int here = LateShots.ThingsMade[0] - _madeBefore;
             yield return Count(0);
             Check("spinner-of-the-last-moment", here == 1 && GuestSays().StartsWith("1,0,", StringComparison.Ordinal), $"{here} on the host, guest {GuestSays()} (made, taken back, still there)");
             yield return Rise(0);
+        }
 
-            if (Versus)
-            {
-                // Each has fallen once, and a second win ends the match: no bell after that (2026-12-30_00-41-24). Three more fall below: a new match, begun as players do.
-                yield return Load(VersusRoom);
-                yield return Load(Arena.Scene);
-            }
+        // A second win ends the match, and there is no bell after that (2026-12-30_00-41-24; ball-after-a-death played five times, 2027-01-01_21-14-43): a new match, begun as players do.
+        private IEnumerator NewMatch()
+        {
+            _fallen[0] = _fallen[1] = 0;
+            _rang = false;
+            yield return Load(VersusRoom);
+            yield return Load(Arena.Scene);
+        }
+
+        private IEnumerator PoisonTicks()
+        {
+            if (Versus) yield return NewMatch(); // each has fallen once in the whole test
             yield return Ready(0);
             int before = _ticks;
             Poison(0, Wizard(0).health.CurrentHealthValue);
@@ -129,23 +167,79 @@ namespace WolMultiplayer.AutoTest
             yield return Within(LimitSec, () => GuestSays() != "");
             Check("poison-ticks", first > 0 && all > first && GuestSays() == all.ToString(), $"{first} ticks and {all - first} that killed on the host, {GuestSays()} on the guest");
             yield return Rise(0);
+        }
 
+        private IEnumerator DartThatNeverWas()
+        {
+            if (Versus && _fallen[Guest] > 0) yield return NewMatch();
             yield return Ready(Guest, "arm-darts");
             Order("guest-casts");
             yield return GuestMadeOne("the-guest-made-a-dart");
-            here = LateShots.ThingsMade[Guest] - _madeBefore;
+            int here = LateShots.ThingsMade[Guest] - _madeBefore;
             Fell(Guest);
             yield return Wait(SettleSec);
             yield return Count(Guest);
             Check("dart-that-never-was", here == 0 && AllWentOut(GuestSays()), $"{here} on the host, guest {GuestSays()} (made, taken back, still there)");
             yield return Rise(Guest);
+        }
 
-            if (Versus) yield return Bell();
-            yield return CutLate("arrows-after-a-stun", typeof(Player.MultiShotState), Arrows, () => Blow(Wizard(0)));
-            yield return CutLate("burst-after-a-stun", typeof(Player.FireDashState), 1, () => Blow(Wizard(0)));
-            yield return CutLate("ball-after-a-stun", typeof(Player.WaterDash), 1, () => Blow(Wizard(0)));
-            yield return CutLate("ball-after-a-death", typeof(Player.WaterDash), 1, () => Fell(0));
-            yield return Rise(0);
+        private IEnumerator Late(string name, Type state, int expected, bool dies)
+        {
+            if (Versus && dies && _fallen[0] > 0) yield return NewMatch();
+            if (Versus && !_rang) yield return Bell(); // after a stun the same round goes on
+            _rang = true;
+            // It has to die over a pit: there it falls before it lies dead, and the guest hears of the fall first. Played alone the dash went down, where the floor is, and the step showed
+            // nothing of DiedFirst (2027-01-01_19-15-25). In co-op there is one beside the entrance. The arena has none there, so the step lays one on both screens.
+            _overPit = dies;
+            _fell = false;
+            _way = Vector2.right;
+            if (dies && !Versus) HostPlaces.Put(Wizard(0), BesidePit);
+            if (dies && Versus)
+            {
+                Vector2 from = Wizard(0).transform.position;
+                if (!FindWay(from)) Test.Fail(name, $"no room for a dash and its ball from {from}: nothing was tested");
+                Order("lay-pit", string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3}", from.x, from.y, _way.x, _way.y));
+                yield return Until("the-pit-is-there", LimitSec, () => GuestSays() == "laid" && HostSays("laid"));
+            }
+            yield return CutLate(name, state, expected, () => { if (dies) Fell(0); else Blow(Wizard(0)); });
+            if (dies && !_fell) Test.Fail(name, "the host's wizard did not die over the pit: nothing was tested");
+            _overPit = false;
+            if (dies && Versus)
+            {
+                Order("clear-pit");
+                yield return Until("the-pit-is-gone", LimitSec, () => GuestSays() == "clear" && HostSays("clear"));
+            }
+            if (dies) yield return Rise(0);
+        }
+
+        // Room for the dash, and behind it for a ball that flies on; the other wizard is not on that way.
+        private bool FindWay(Vector2 from)
+        {
+            const float Room = 9f, Wide = 0.6f, Apart = 1.5f;
+            foreach (var way in new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down })
+            {
+                if (Physics2D.CircleCast(from + PitReturn.ToFeet, Wide, way, Room, ChaosCollisions.layerAllWallAndObst | ChaosCollisions.layerPit).collider != null) continue;
+                Vector2 other = (Vector2)Wizard(Guest).transform.position - from;
+                float along = Vector2.Dot(other, way);
+                if (along > -Apart && along < Room + Apart && (other - along * way).magnitude < Apart) continue;
+                _way = way;
+                return true;
+            }
+            return false;
+        }
+
+        // On both screens, as solid as the game's: where a Water Dash ends.
+        private void LayPit(string where)
+        {
+            const float DashEnds = 5.06f, Long = 3f, Across = 4f;
+            float[] at = where.Split(' ').Select(n => float.Parse(n, CultureInfo.InvariantCulture)).ToArray();
+            var way = new Vector2(at[2], at[3]);
+            _pit = new GameObject("LastCastPit") { layer = LayerMask.NameToLayer("Pit") };
+            _pit.transform.position = new Vector2(at[0], at[1]) + PitReturn.ToFeet + DashEnds * way;
+            _pit.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg);
+            var box = _pit.AddComponent<BoxCollider2D>();
+            box.isTrigger = true;
+            box.size = new Vector2(Long, Across);
         }
 
         private IEnumerator GuestMadeOne(string name)
@@ -173,7 +267,10 @@ namespace WolMultiplayer.AutoTest
             yield return Within(LimitSec, () => isAhead = GuestSays() == "ahead");
             bool casts = Wizard(0).fsm.currentState.GetType() == state;
             if (casts) cut();
-            yield return Wait(SettleSec);
+            float until = Time.unscaledTime + SettleSec;
+            // Only over a pit: a Within says that its moment has to come, and after a stun nobody falls (2027-01-01_21-12-31).
+            if (_overPit) yield return Within(SettleSec, () => _fell |= Wizard(0).fsm.currentStateName == "Fall");
+            yield return Wait(Mathf.Max(0f, until - Time.unscaledTime));
             Order("count-late", state.Name);
             yield return Within(LimitSec, () => GuestSays() != "");
             // More than one ball taken back: the same one twice (2026-12-30_06-49-01). That it goes with its splash, and the arrows with their puff, the comparison of the screens sees.
@@ -234,8 +331,17 @@ namespace WolMultiplayer.AutoTest
             wizard.fsm.ChangeState("Dead");
         }
 
+        private static readonly Vector2 BesidePit = new Vector2(0f, 1f); // a dash to the right ends at 5.1, 1: there is no floor
+        private bool _overPit, _fell;
+        private Vector2 _way;
+        private GameObject? _pit;
+        private readonly int[] _fallen = new int[2]; // versus: since the match began
+        private bool _rang; // versus: the round that runs has been waited for
+
         private IEnumerator Rise(int slot)
         {
+            _rang = false;
+            _fallen[slot]++;
             Order("rest", slot.ToString());
             if (Versus) yield break; // the next round
             MomentHooks.Rise(Wizard(slot));
@@ -291,6 +397,14 @@ namespace WolMultiplayer.AutoTest
                     _madeOfIt = RefusedThings.Made[0];
                     _pressed = _begun = false;
                     Answer(order, "ready");
+                    break;
+                case "lay-pit":
+                    if (isNew) LayPit(order[2]);
+                    Answer(order, "laid");
+                    break;
+                case "clear-pit":
+                    if (isNew && _pit != null) UnityEngine.Object.Destroy(_pit);
+                    Answer(order, "clear");
                     break;
                 case "host-cuts":
                     if (isNew && Test.IsHostRole) _holds = true;
@@ -366,6 +480,7 @@ namespace WolMultiplayer.AutoTest
                 _pressed = true;
                 state.PressedButtons.Add(button);
                 state.HeldButtons.Add(button);
+                if (_overPit) state.MoveVector = _way;
                 _releaseAt = now + TapSec;
             }
             return state;

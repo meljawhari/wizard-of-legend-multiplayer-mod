@@ -96,7 +96,7 @@ namespace WolMultiplayer.AutoTest
             yield return Within(LimitSec, () => GuestSays() != "");
             Judge(step, here, GuestSays());
             Enemy.PreventSkills(knight.GetType(), _noSkills, false);
-            knight.health.TakeDamage(new AttackInfo { skillID = "WindShieldTest", damage = 99999 });
+            if (knight != null) knight.health.TakeDamage(new AttackInfo { skillID = "WindShieldTest", damage = 99999 });
             yield return Wait(SettleSec);
         }
 

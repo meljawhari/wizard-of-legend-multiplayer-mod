@@ -32,6 +32,53 @@ function Get-LocalProp([string]$name, [string]$default) {
 
 function Get-GameDir { Get-LocalProp "GameDir" "C:\Program Files (x86)\Steam\steamapps\common\Wizard of Legend" }
 
+# --- The loader -------------------------------------------------------------
+# winhttp.dll beside the exe (Unity Doorstop) starts BepInEx. Its version 3 calls a method Main of the preloader and reads
+# [UnityDoorstop] targetAssembly; version 4 calls Doorstop.Entrypoint.Start and reads [General] target_assembly. A winhttp.dll
+# beside a BepInEx of the other kind starts the game WITHOUT any mod, so a test game would play on the real save. The mod
+# manager Gale puts version 3 into the owner's game folder, where BepInEx 5.4.23 stands: so a lane takes its loader from
+# LoaderDir (local.props, default the game folder), and no game is copied or started beside a pair that does not fit.
+
+function Get-LoaderDir([string]$gameDir) { return (Get-LocalProp "LoaderDir" $gameDir).TrimEnd('\') }
+
+function Test-FileHolds([string]$file, [string]$text, [System.Text.Encoding]$as) {
+    $latin = [System.Text.Encoding]::GetEncoding(28591)
+    return $latin.GetString([System.IO.File]::ReadAllBytes($file)).IndexOf($latin.GetString($as.GetBytes($text)), [StringComparison]::Ordinal) -ge 0
+}
+
+# 3 or 4, by the argument names that the file holds; 0 = neither.
+function Get-LoaderMajor([string]$winhttp) {
+    if (Test-FileHolds $winhttp "--doorstop-target-assembly" ([System.Text.Encoding]::Unicode)) { return 4 }
+    if (Test-FileHolds $winhttp "--doorstop-target`0" ([System.Text.Encoding]::Unicode)) { return 3 }
+    return 0
+}
+
+# "" = a game beside the loader files of $loaderDir loads the BepInEx of $bepDir; else why not. -ByArguments: the game is
+# told the preloader on its command line, so the settings file does not count.
+function Get-LoaderFault([string]$loaderDir, [string]$bepDir, [switch]$ByArguments) {
+    $dll = "$loaderDir\winhttp.dll"; $preloader = "$bepDir\BepInEx\core\BepInEx.Preloader.dll"
+    if (-not (Test-Path -LiteralPath $dll)) { return "$dll is not there" }
+    if (-not (Test-Path -LiteralPath $preloader)) { return "$preloader is not there" }
+    $have = Get-LoaderMajor $dll
+    if ($have -eq 0) { return "$dll is no loader that the scripts know" }
+    # The namespace Doorstop in the preloader's table of names: only BepInEx for version 4 has it.
+    $need = $(if (Test-FileHolds $preloader "`0Doorstop`0" ([System.Text.Encoding]::ASCII)) { 4 } else { 3 })
+    if ($have -ne $need) { return "$dll is the loader's version $have, but the BepInEx of $bepDir needs version $need (a mod manager replaces that file)" }
+    if ($ByArguments) { return "" }
+    $ini = "$loaderDir\doorstop_config.ini"
+    if (-not (Test-Path -LiteralPath $ini)) { return "$ini is not there" }
+    $key = $(if ($have -eq 4) { "target_assembly" } else { "targetAssembly" })
+    $lines = @(Get-Content -LiteralPath $ini)
+    if (-not ($lines -match "^\s*$key\s*=\s*(\.\\)?BepInEx[\\/]core[\\/]BepInEx\.Preloader\.dll\s*$")) { return "$ini does not name BepInEx\core\BepInEx.Preloader.dll as $key, which the loader's version $have reads" }
+    if ($lines -match '^\s*enabled\s*=\s*false\s*$') { return "$ini has the loader switched off" }
+    return ""
+}
+
+function Assert-LoaderFits([string]$loaderDir, [string]$bepDir, [switch]$ByArguments) {
+    $fault = Get-LoaderFault $loaderDir $bepDir -ByArguments:$ByArguments
+    if ($fault) { throw "loader: $fault. A game there would start without the mod, on the real save; nothing is copied or started." }
+}
+
 function Resolve-LaneRoot([string]$laneRoot) {
     if (-not $laneRoot) { $laneRoot = Get-LocalProp "LaneRoot" "C:\WoL-Lanes" }
     $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($laneRoot).TrimEnd('\')
@@ -95,6 +142,7 @@ function Assert-LaneReady($plan) {
         if (-not (Test-Path -LiteralPath $inst.Exe) -or -not (Test-Path -LiteralPath $inst.Cfg)) {
             throw "$($inst.Dir) is not set up. Run .\scripts\setup-lane.ps1 -Lane $($plan.Lane) -Instances $($plan.Instances.Count)"
         }
+        Assert-LoaderFits $inst.Dir $inst.Dir
     }
 }
 
@@ -374,7 +422,7 @@ function Copy-ModToLane($plan) {
 # Throws unless this instance will redirect its save. An empty Scenario, or a mod without the
 # test sandbox, would be normal play on the player's real save. measure-baseline.ps1 names its own
 # plugin, which holds the sandbox there.
-function Assert-Sandboxed([string]$gameDir, [string]$tag, [string]$config = $ModConfigName, [string]$plugin = "WolMultiplayer.dll") {
+function Assert-Sandboxed([string]$gameDir, [string]$tag, [string]$config = $ModConfigName, [string]$plugin = "WolMultiplayer.dll", [string[]]$loader = @("winhttp.dll", "doorstop_config.ini", "BepInEx\core")) {
     $values = @{}; $section = ""
     foreach ($line in @(Get-Content -LiteralPath (Join-Path $gameDir "BepInEx\config\$config") -Encoding UTF8)) {
         if ($line -match '^\s*\[(.+)\]\s*$') { $section = $Matches[1] }
@@ -383,9 +431,11 @@ function Assert-Sandboxed([string]$gameDir, [string]$tag, [string]$config = $Mod
     if (-not $values["Scenario"]) { throw "save-sandbox: no scenario set in $gameDir; it would use the real save." }
     if ($values["InstanceTag"] -cne $tag) { throw "save-sandbox: InstanceTag in $gameDir is '$($values["InstanceTag"])', not '$tag'." }
 
-    foreach ($file in @("winhttp.dll", "doorstop_config.ini", "BepInEx\core")) {
+    foreach ($file in $loader) {
         if (-not (Test-Path -LiteralPath "$gameDir\$file")) { throw "save-sandbox: $file is missing in $gameDir; the mod would not load." }
     }
+    # A profile has no winhttp.dll of its own that counts: launch-instance.ps1 holds the one beside the exe against it.
+    if ($loader -contains "winhttp.dll") { Assert-LoaderFits $gameDir $gameDir }
     # The sandbox folder name is a UTF-16 string that only Debug builds contain.
     $latin = [System.Text.Encoding]::GetEncoding(28591)
     $marker = $latin.GetString([System.Text.Encoding]::Unicode.GetBytes($SandboxFolderName))
@@ -395,8 +445,14 @@ function Assert-Sandboxed([string]$gameDir, [string]$tag, [string]$config = $Mod
         if ($latin.GetString([System.IO.File]::ReadAllBytes($dll.FullName)).IndexOf($marker, [StringComparison]::Ordinal) -lt 0) {
             throw "save-sandbox: $($dll.FullName) is not a test build with the save sandbox."
         }
+        # The name of the class that keeps a test game from signing in to Steam (SteamAway.cs). One that signs in could take an invite or a packet meant for the owner's game.
+        if ($latin.GetString([System.IO.File]::ReadAllBytes($dll.FullName)).IndexOf("SteamAway", [StringComparison]::Ordinal) -lt 0) {
+            throw "steam: $($dll.FullName) is from before SteamAway and would sign in to Steam as the owner's game does. Build it anew."
+        }
     }
 }
+
+$SaveChangedLine = '\[AUTOTEST\] note save-changed (.*)$'
 
 # "ok" once the log shows the sandbox of this tag, "waiting" before, else what went wrong.
 function Get-SandboxState([string[]]$lines, [string]$tag) {
@@ -466,36 +522,117 @@ function Wait-GamesUp([object[]]$games, [int]$windowSec = 90, [scriptblock]$wind
     foreach ($game in $games) { [void](& $mute $game.Process.Id) }   # after the proof of all: it can take two seconds a game
 }
 
-function Get-RealSaveHashes {
+function Get-RealSaveFiles([string]$root) {
+    if (-not (Test-Path -LiteralPath $root)) { return }
+    Get-ChildItem -LiteralPath $root -Force | Where-Object { $_.Name -ne $SandboxFolderName -and $_.Name -notlike "error-*.log" } |
+        ForEach-Object { if ($_.PSIsContainer) { Get-ChildItem -LiteralPath $_.FullName -File -Recurse -Force } else { $_ } } | Sort-Object FullName
+}
+
+# SHA-256, write time and length of each file. The game saves with File.Create, which fails while anybody reads the file, however it was
+# opened. So while the owner's own game runs no file is opened, which is asked again right before each: "-" in the place of the hash.
+function Get-RealSaveHashes([string]$root = $RealSaveRoot, [scriptblock]$plays = { Test-OwnerPlays }) {
     $hashes = [ordered]@{}
-    if (-not (Test-Path -LiteralPath $RealSaveRoot)) { return $hashes }
-    $files = @(Get-ChildItem -LiteralPath $RealSaveRoot -Force | Where-Object { $_.Name -ne $SandboxFolderName -and $_.Name -notlike "error-*.log" } |
-        ForEach-Object { if ($_.PSIsContainer) { Get-ChildItem -LiteralPath $_.FullName -File -Recurse -Force } else { $_ } } | Sort-Object FullName)
-    foreach ($file in $files) {
-        $hashes[$file.FullName.Substring($RealSaveRoot.Length + 1)] =
-            "$((Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash) $($file.LastWriteTimeUtc.Ticks)"
+    foreach ($file in @(Get-RealSaveFiles $root)) {
+        $sum = $(if (& $plays) { "-" } else { Get-SharedFileHash $file.FullName })
+        $hashes[$file.FullName.Substring($root.Length + 1)] = "$sum $($file.LastWriteTimeUtc.Ticks) $($file.Length)"
     }
     return $hashes
 }
 
+function Get-SharedFileHash([string]$path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $file = New-Object System.IO.FileStream($path, 'Open', 'Read', 'ReadWrite, Delete')
+    try { return [BitConverter]::ToString($sha.ComputeHash($file)).Replace('-', '') }
+    finally { $file.Dispose(); $sha.Dispose() }
+}
+
 # Copies the files that Get-RealSaveHashes listed into $target and checks the copies.
-# Only reads the real folder. Returns $target, or "" if there is nothing to copy.
-function Copy-RealSave($hashes, [string]$target) {
+# Only reads the real folder. Returns $target, or "" if there is nothing to copy. Refuses while the owner's own game runs.
+function Copy-RealSave($hashes, [string]$target, [string]$root = $RealSaveRoot, [scriptblock]$plays = { Test-OwnerPlays }) {
     if ($hashes.Count -eq 0) { return "" }
     foreach ($name in $hashes.Keys) {
+        if ((& $plays) -or $hashes[$name].StartsWith("- ")) { throw "$OwnerPlaysText, so the real save was not opened and not copied." }
         $copy = Join-Path $target $name
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $copy) | Out-Null
-        Copy-Item -LiteralPath (Join-Path $RealSaveRoot $name) -Destination $copy
-        if ((Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash -ne ($hashes[$name] -split ' ')[0]) {
+        $from = New-Object System.IO.FileStream((Join-Path $root $name), 'Open', 'Read', 'ReadWrite, Delete')
+        try { $to = [System.IO.File]::Create($copy); try { $from.CopyTo($to) } finally { $to.Dispose() } } finally { $from.Dispose() }
+        [System.IO.File]::SetLastWriteTimeUtc($copy, (Get-Item -LiteralPath (Join-Path $root $name)).LastWriteTimeUtc)
+        if ((Get-SharedFileHash $copy) -ne ($hashes[$name] -split ' ')[0]) {
             throw "Could not make a true copy of the real save ($name); no game was started."
         }
     }
     return $target
 }
 
+# The same for a run: without a copy while the owner plays, which is no reason to stop.
+function Copy-RealSaveForRun($hashes, [string]$target, [string]$root = $RealSaveRoot, [scriptblock]$plays = { Test-OwnerPlays }) {
+    try { return Copy-RealSave $hashes $target $root $plays }
+    catch {
+        if (-not $_.Exception.Message.StartsWith($OwnerPlaysText)) { throw }
+        Write-Host "[harness] $($_.Exception.Message)"
+        return ""
+    }
+}
+
+# A file of which one look has no hash is judged by its write time and length.
 function Compare-SaveHashes($before, $after) {
     $names = @(@($before.Keys) + @($after.Keys) | Sort-Object -Unique)
-    return @($names | Where-Object { $before[$_] -ne $after[$_] })
+    return @($names | Where-Object {
+        $a = "$($before[$_])" -split ' ', 2; $b = "$($after[$_])" -split ' ', 2
+        $a.Count -ne 2 -or $b.Count -ne 2 -or $a[1] -cne $b[1] -or ($a[0] -ne $b[0] -and $a[0] -ne "-" -and $b[0] -ne "-")
+    })
+}
+
+# --- The owner's own game ----------------------------------------------------
+# The owner may play on the real save while tests run. Their game has the same name as the tests', so only the place of its exe counts:
+# GameDir and ExtraDeployDirs of local.props. One whose place Windows does not tell is not theirs: nothing is let off for it.
+
+$OwnerPlaysText = "The owner's own game runs"
+# What the game, Steam and the mod's own backup write into the save folder. Nothing else is the owner's doing.
+$OwnerSaveFiles = '^(\d+|wol-mp-backup-[\w-]+)\\(GameData\.gd|GameDataChaos\.gd|GameSettings\.gs|GameVars\.gv|steam_autocloud\.vdf)$'
+
+function Get-OwnerFolders {
+    return @(@(Get-GameDir) + @((Get-LocalProp "ExtraDeployDirs" "") -split ';') | ForEach-Object { $_.Trim().Replace('/', '\').TrimEnd('\') } | Where-Object { $_ } | Select-Object -Unique)
+}
+
+# $games: objects with Path; default: all that run now.
+function Get-OwnerGames([string[]]$folders = @(Get-OwnerFolders), [object[]]$games = @(Get-Process -Name WizardOfLegend -ErrorAction SilentlyContinue)) {
+    $own = @($folders | ForEach-Object { "$_\WizardOfLegend.exe" })
+    return @($games | Where-Object { $_ -and $_.Path -and $own -contains $_.Path })
+}
+
+function Test-OwnerPlays { return @(Get-OwnerGames).Count -gt 0 }
+
+# The profiles of the mod manager Gale: a game that is started with one writes its log there, not beside the exe.
+function Get-OwnerProfiles([string]$root = (Get-LocalProp "GaleProfiles" "$env:APPDATA\com.kesomannen.gale\wizard-of-legend\profiles")) {
+    return @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+}
+
+# Did it run at any time since then? It runs, or its log was written since: BepInEx writes it from the start of the game to its end.
+function Test-OwnerPlayed([DateTime]$sinceUtc, [string[]]$folders = @(Get-OwnerFolders), [scriptblock]$running = { param($f) @(Get-OwnerGames $f).Count -gt 0 }, [string[]]$profiles = @(Get-OwnerProfiles)) {
+    if (& $running $folders) { return $true }
+    foreach ($folder in @($folders) + @($profiles | Where-Object { $_ })) {
+        $log = "$folder\BepInEx\LogOutput.log"
+        if ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).LastWriteTimeUtc -ge $sinceUtc) { return $true }
+    }
+    return $false
+}
+
+# What a changed real save means. $sandboxes: what Get-SandboxState said of each test game that was started ("<tag> <state>").
+# Fault: the tests may have done it. Note: the owner's own game did, as it ran, only files of the game changed, and every test game
+# names its own sandbox in its log (and ends itself before it writes anywhere else: GuardWrite in SaveSandbox.cs).
+function Get-SaveJudgement([string[]]$changed, [bool]$ownerPlayed, [string[]]$sandboxes = @()) {
+    $result = [pscustomobject]@{ Fault = ""; Note = "" }
+    $changed = @($changed | Where-Object { $_ })
+    if ($changed.Count -eq 0) { return $result }
+    $names = $changed -join ', '
+    $strange = @($changed | Where-Object { $_ -notmatch $OwnerSaveFiles })
+    $loose = @($sandboxes | Where-Object { $_ -and $_ -notmatch ' ok$' })
+    if (-not $ownerPlayed) { $result.Fault = "real-save-changed: $names" }
+    elseif ($strange.Count -gt 0) { $result.Fault = "real-save-changed: $($strange -join ', ') (the owner's own game ran too, but does not write that)" }
+    elseif ($loose.Count -gt 0) { $result.Fault = "real-save-changed: $names (the owner's own game ran too, but a test game did not prove its sandbox: $($loose -join '; '))" }
+    else { $result.Note = "The owner played their own game during this run, so the change of the save is theirs: $names. Each test game named its own save folder." }
+    return $result
 }
 
 # --- The game's settings in the registry -------------------------------------
@@ -549,18 +686,68 @@ function Test-SettingsUnused([string]$folder) {
 }
 
 # "none" nothing to put back, "in-use" by another run, "games" of a killed run are still open and would write theirs
-# when they close, "done". The caller holds the mutex.
-function Restore-GameSettings([string]$laneRoot, [string]$key, [string]$folder) {
+# when they close, "owner" their own game runs and nobody writes to what it uses, "done". The caller holds the mutex.
+function Restore-GameSettings([string]$laneRoot, [string]$key, [string]$folder, [scriptblock]$plays = { Test-OwnerPlays }) {
     $copy = "$folder\game-settings.xml"
     if (-not (Test-Path -LiteralPath $copy)) { return "none" }
+    if (& $plays) { return "owner" }
     if (-not (Test-SettingsUnused $folder)) { return "in-use" }
     if (@(Get-LaneGames $laneRoot).Count -gt 0) { return "games" }
     $saved = Import-Clixml -LiteralPath $copy
     if ($saved.Key -cne $key) { throw "$copy belongs to another key: $($saved.Key)" }
-    Write-GameSettings $key @($saved.Values)
-    if ((Get-SettingsText @(Read-GameSettings $key)) -cne (Get-SettingsText @($saved.Values))) { throw "The game's settings were not put back; the copy is still there: $copy" }
+    $values = @($saved.Values)
+    # Once the owner has played, the rest of the key is newer than the copy.
+    if (Test-Path -LiteralPath "$folder\owner-played") { $values = @(Join-WindowValues @(Read-GameSettings $key) $values) }
+    Write-GameSettings $key $values
+    if ((Get-SettingsText @(Read-GameSettings $key)) -cne (Get-SettingsText $values)) { throw "The game's settings were not put back; the copy is still there: $copy" }
     Remove-Item -LiteralPath $copy -Force
+    if (Test-Path -LiteralPath "$folder\owner-played") { Remove-Item -LiteralPath "$folder\owner-played" -Force }
     return "done"
+}
+
+# The values that a test changes: width, height, full screen.
+function Get-WindowValues([object[]]$values) { return @($values | Where-Object { $_ -and $_.Name -like "Screenmanager *" }) }
+function Join-WindowValues([object[]]$rest, [object[]]$window) { return @($rest | Where-Object { $_ -and $_.Name -notlike "Screenmanager *" }) + @(Get-WindowValues $window) }
+
+# Width, height and full screen (1 or 0) as the registry has them, or $null if one is missing.
+function Get-WindowShape([object[]]$values) {
+    $found = @{}
+    foreach ($v in @(Get-WindowValues $values)) { if ($v.Name -match '(Width|Height|Fullscreen)') { $found[$Matches[1]] = [int]$v.Data } }
+    if ($found.Count -ne 3) { return $null }
+    return "$($found.Width)x$($found.Height) $($found.Fullscreen)"
+}
+
+# Is this window what a test leaves there at its start? Tests have windows only, never the full screen.
+function Test-StartShape([string]$shape) { return @($WindowShapes.Values | ForEach-Object { "$_ 0" }) -contains $shape }
+
+function Save-Settings([string]$file, [string]$key, [object[]]$values) {
+    Export-Clixml -LiteralPath "$file.new" -Depth 4 -InputObject ([pscustomobject]@{ Key = $key; Values = @($values) })
+    Move-Item -LiteralPath "$file.new" -Destination $file -Force
+}
+
+# One look of the watcher (put-back-settings.ps1, every second), so that the owner's game never starts in a test's window and what they
+# choose while they play is kept. Every test game writes its own size there when it starts, changes it or ends.
+#   Without the owner's game: their window goes back at once. A test game has its size from its command line and does not read it again.
+#   With it: nothing is written. Their choice is told from a test's by their own window ($windows: "<width>x<height> <full screen>" of each of
+#   their games): only if the registry says what one of these windows is, it becomes the copy. In doubt the copy stays as it was.
+# Says "kept" (a new choice of theirs), "back" or "". The caller holds the mutex.
+function Update-OwnerSettings([string]$key, [string]$folder, [bool]$plays, [string[]]$windows = @()) {
+    $copy = "$folder\game-settings.xml"
+    if (-not (Test-Path -LiteralPath $copy)) { return "" }
+    $saved = Import-Clixml -LiteralPath $copy
+    if ($saved.Key -cne $key) { throw "$copy belongs to another key: $($saved.Key)" }
+    $now = @(Read-GameSettings $key); $shape = Get-WindowShape $now; $had = Get-WindowShape @($saved.Values)
+    if ($plays) {
+        if (-not (Test-Path -LiteralPath "$folder\owner-played")) { Set-Content -LiteralPath "$folder\owner-played" -Value "" -Encoding ASCII }
+        if (-not $shape -or $shape -eq $had -or @($windows) -notcontains $shape) { return "" }
+        $values = @(Join-WindowValues @($saved.Values) $now)
+        Save-Settings $copy $key $values
+        Save-Settings "$folder\owner-window.xml" $key @(Get-WindowValues $values)
+        return "kept"
+    }
+    if (-not $had -or $shape -eq $had) { return "" }
+    Write-GameSettings $key @(Join-WindowValues $now @($saved.Values))
+    return "back"
 }
 
 # Before the first game starts. Keep what it returns for Exit-GameSettings.
@@ -572,8 +759,20 @@ function Enter-GameSettings([string]$laneRoot, [string]$key = $GameSettingsKey, 
         # A copy that is still there after a kill is from before the tests. It stays the one to put back.
         if (-not (Test-Path -LiteralPath $copy)) {
             if (-not (Test-SettingsUnused $folder)) { throw "Another run is on, but its copy of the game's settings is missing: $copy" }
-            Export-Clixml -LiteralPath "$copy.new" -Depth 4 -InputObject ([pscustomobject]@{ Key = $key; Values = @(Read-GameSettings $key) })
-            Move-Item -LiteralPath "$copy.new" -Destination $copy -Force
+            $values = @(Read-GameSettings $key); $last = "$folder\owner-window.xml"; $shape = Get-WindowShape $values
+            # A window of the tests is not taken for the owner's (31 Dec 2026: a copy made where no run had put theirs back held 1280x720).
+            if ($shape -and (Test-StartShape $shape)) {
+                if (Test-Path -LiteralPath $last) {
+                    $own = Import-Clixml -LiteralPath $last
+                    if ($own.Key -ceq $key -and (Get-WindowShape @($own.Values)) -ne $shape) {
+                        Write-Host "[harness] the registry holds a test's window ($shape); the owner's last one is taken: $(Get-WindowShape @($own.Values))"
+                        $values = @(Join-WindowValues $values @($own.Values))
+                    }
+                }
+                else { Write-Host "[harness] WARNING: the window in the registry ($shape) looks like a test's, and no other of the owner's is known." }
+            }
+            elseif ($shape) { Save-Settings $last $key @(Get-WindowValues $values) }
+            Save-Settings $copy $key $values
         }
         $file = New-Object System.IO.FileStream("$folder\in-use", 'OpenOrCreate', 'Read', 'Read')
     }
@@ -586,12 +785,12 @@ function Enter-GameSettings([string]$laneRoot, [string]$key = $GameSettingsKey, 
 }
 
 # After the last game has closed: a game writes its size as it closes.
-function Exit-GameSettings($hold) {
+function Exit-GameSettings($hold, [scriptblock]$plays = { Test-OwnerPlays }) {
     if (-not $hold) { return "none" }
     $mutex = Enter-NamedMutex "wol-mp-game-settings" 120
     try {
         $hold.File.Dispose()
-        return Restore-GameSettings $hold.LaneRoot $hold.Key $hold.Folder
+        return Restore-GameSettings $hold.LaneRoot $hold.Key $hold.Folder $plays
     }
     finally { Exit-NamedMutex $mutex }
 }
@@ -601,6 +800,16 @@ function Exit-GameSettings($hold) {
 function Get-AutotestLines([string]$log) {
     if (-not (Test-Path -LiteralPath $log)) { return @() }
     return @(Select-String -LiteralPath $log -Pattern '\[AUTOTEST' | ForEach-Object { $_.Line })
+}
+
+# "<tag> <state>" (Get-SandboxState) of each game that was started. With $withoutMod: of the games that were started once more without
+# the mod, each by its own log, which Invoke-WithoutMod has put into that folder.
+function Get-SandboxProofs($instances, [string]$withoutMod = "") {
+    foreach ($inst in $instances) {
+        if (-not $inst.Process) { continue }
+        if ($withoutMod) { "$($inst.Tag) without-mod $(Get-SandboxState @(Get-AutotestLines "$withoutMod\WithoutMod_$($inst.Role).log") $inst.Tag)" }
+        else { "$($inst.Tag) $(Get-SandboxState @(Get-AutotestLines $inst.Log) $inst.Tag)" }
+    }
 }
 
 # A line repeated 12+ times in a row is a wedged action loop. Coverage tags and notes may repeat.
@@ -680,7 +889,9 @@ function Get-GoneText([string]$role, $process, [string]$log) {
 # everything else, then a game that ended with an error: the others may have no result for that. $needSaveProof: every instance must also log PASS save-untouched, which the
 # game leaves out of passed=. "required-tags" may fire on any instance;
 # "required-tags-host" must fire on the host and "required-tags-client" on every client.
-function Get-RunVerdict([object[]]$instances, [string]$stuck, [bool]$needSaveProof) {
+# A game that sees the real save change says "note save-changed": a fault like FAIL save-untouched, unless the owner's own game ran
+# ($ownerPlayed). Which files it may have changed is judged from outside (Get-SaveJudgement).
+function Get-RunVerdict([object[]]$instances, [string]$stuck, [bool]$needSaveProof, [bool]$ownerPlayed = $false) {
     $gone = @(); $silent = @(); $empty = @(); $failed = @(); $unsafe = @(); $ended = @()
     $required = @{ any = @(); host = @(); client = @() }
     $residue = @(); $fired = @{}; $hostFailed = ""
@@ -693,6 +904,9 @@ function Get-RunVerdict([object[]]$instances, [string]$stuck, [bool]$needSavePro
                 if ($line -match 'FAIL (save-(?:sandbox|untouched)\b.*)$') { $unsafe += "$($inst.Role): $($Matches[1])" }
             }
             elseif ($line -match '\[AUTOTEST\] PASS save-untouched\b') { $proof = $true }
+            elseif ($line -match $SaveChangedLine) {
+                if ($ownerPlayed) { $proof = $true } else { $unsafe += "$($inst.Role): save-untouched $($Matches[1])" }
+            }
             elseif ($line -match '\[AUTOTEST-RESULT\].*\bpassed=(\d+)\s+failed=(\d+)') {
                 $results++; $failSum += [int]$Matches[2]
                 if ([int]$Matches[1] -eq 0) { $zero = $true }
@@ -970,18 +1184,27 @@ function Get-PartVerdict($verdict, [string]$cells, [string[]]$sums = @()) {
     return $verdict
 }
 
-# What the owner of this computer may play beside a test: names of programs, one a line, in shares-computer.txt of the lane folder (not in the repository). No file: nothing is looked for.
+# What the owner of this computer may play beside a test: names of programs, or whole paths (their own Wizard of Legend, whose name the tests' games have too), one a line, in shares-computer.txt of the lane folder (not in the repository). No file: nothing is looked for.
 # Only these names are looked for, and only a name and the share of the looks in which it was there are noted (beside.txt of the run folder).
 function Get-SharedNames([string]$root) {
     $file = Join-Path $root "shares-computer.txt"
     if (-not (Test-Path -LiteralPath $file)) { return @() }
-    return @(Get-Content -LiteralPath $file | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9 ._-]+$' })
+    return @(Get-Content -LiteralPath $file | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^([A-Za-z]:[\\/].+\.exe|[A-Za-z0-9 ._-]+)$' })
 }
 
-function Add-SharedLook([hashtable]$seen, [string[]]$names, [scriptblock]$there = { param($n) @(Get-Process -Name $n -ErrorAction SilentlyContinue).Count -gt 0 }) {
+# A path counts only for a program started from there.
+function Test-SharedProgram([string]$name, [object[]]$running = $null) {
+    $path = $(if ($name -match '^[A-Za-z]:') { $name.Replace('/', '\') } else { "" })
+    if ($null -eq $running) { $running = @(Get-Process -Name $(if ($path) { [IO.Path]::GetFileNameWithoutExtension($path) } else { $name }) -ErrorAction SilentlyContinue) }
+    if ($path) { return @($running | Where-Object { $_.Path -eq $path }).Count -gt 0 }
+    return $running.Count -gt 0
+}
+
+function Add-SharedLook([hashtable]$seen, [string[]]$names, [scriptblock]$there = { param($n) Test-SharedProgram $n }) {
     if ($names.Count -eq 0) { return }
     $seen["looks"] = 1 + [int]$seen["looks"]
-    foreach ($name in $names) { if (& $there $name) { $seen["is $name"] = 1 + [int]$seen["is $name"] } }
+    $here = @($names | Where-Object { & $there $_ } | ForEach-Object { if ($_ -match '^[A-Za-z]:') { [IO.Path]::GetFileNameWithoutExtension($_) } else { $_ } } | Select-Object -Unique)
+    foreach ($name in $here) { $seen["is $name"] = 1 + [int]$seen["is $name"] }
 }
 
 # One line for each that was there: its name, a tab, percent of the looks.

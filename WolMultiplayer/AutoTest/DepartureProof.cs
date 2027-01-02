@@ -83,7 +83,7 @@ namespace WolMultiplayer.AutoTest
         private string _handled = "";
         private float _walkUntil;
         private bool _sawGone, _sawGoneInFight, _sawMatchEnd;
-        private float _watchesSince = -1f;
+        private readonly HereFor _arenaStands = new HereFor();
         private bool _looked;
         private int _textsBefore;
 
@@ -644,6 +644,12 @@ namespace WolMultiplayer.AutoTest
                 return;
             }
             if (now < _walkUntil) return;
+            // The host's arena is ready first. And the arena that it leaves must not count for the look at the one it comes back into (HereFor): so it is asked for here too.
+            if (stage == Fight && ArenaStandsFor(now) < 0f)
+            {
+                AbortAfter(now, LongLimit, "left", "its arena never stood");
+                return;
+            }
 
             _handled = stage;
             PumpStages.EndSessionToTitle("Test: leaving");
@@ -671,12 +677,14 @@ namespace WolMultiplayer.AutoTest
             AbortAfter(now, LongLimit, "back-after-" + _handled, "no wizard of its own again");
         }
 
+        private float ArenaStandsFor(float now) =>
+            _arenaStands.Sec(Scene == Arena && !LoadingScreen.loading && PvpMatchEnd.Controller != null && Wizard(0) != null && Wizard(2) != null, now);
+
         // Back in the arena, in the middle of the rematch's second round.
         private void LookAtRunningRound(float now)
         {
-            if (_looked || Scene != Arena || LoadingScreen.loading || PvpMatchEnd.Controller == null || Wizard(0) == null || Wizard(2) == null) return;
-            if (_watchesSince < 0f) _watchesSince = now;
-            if (now - _watchesSince < LooksAfterSec) return;
+            float stands = ArenaStandsFor(now);
+            if (_looked || stands < LooksAfterSec) return;
             _looked = true;
             string texts = string.Join("/", NewTexts());
             int round = RoundNumber;
@@ -684,7 +692,13 @@ namespace WolMultiplayer.AutoTest
             Check("joined-round-as-it-is", VersusRound.Live && !VersusRound.Over && round == 2 && WinsOf(0) == 1 && WinsOf(2) == 0 && texts == "" && hurt
                                            && GameUI.noticeText == VersusRound.WatchText,
                 $"live={VersusRound.Live} over={VersusRound.Over} round={round} wins={WinsOf(0)}-{WinsOf(1)}-{WinsOf(2)} announced='{texts}' " +
-                $"others can be hurt={hurt} line='{GameUI.noticeText}'");
+                $"others can be hurt={hurt} line='{GameUI.noticeText}' after {stands:F1}s");
+            bool Seen(int slot)
+            {
+                Vector3 at = Camera.main.WorldToViewportPoint(Wizard(slot)!.transform.position);
+                return at.x > 0f && at.x < 1f && at.y > 0f && at.y < 1f;
+            }
+            Check("sees-who-fights", VersusWatch.View.MayChoose && Seen(0) && Seen(2), $"may choose whom to watch={VersusWatch.View.MayChoose}, on the screen: {Seen(0)}, {Seen(2)}");
         }
 
         private static int RoundNumber => (int)AccessTools.Field(typeof(PvpController), "roundCounter").GetValue(PvpMatchEnd.Controller);

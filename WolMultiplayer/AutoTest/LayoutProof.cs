@@ -25,6 +25,10 @@ namespace WolMultiplayer.AutoTest
     // seconds later the next one begins with full bars.
     // arrows-beside-relics: every wizard has two relics, and its friends are away to the upper left. Without the two lines of relics in
     // OffscreenIndicators the arrow lies on them.
+    // score-beside-its-bar: the wins of each player are read beside that player's health bar, in every window. Without VersusScore.Tick they
+    // stand where the game hangs them by slot, and it fails on every screen. -placed-as-the-camera-moves: with VersusScore.Put by way of the camera they stay beside their place.
+    // score-measured-in-a-shake: the picture shakes as after a strong arcana, and the score is measured in each frame, by the watch and as the mod does. With CanvasPlace
+    // by way of the camera both find it beside its place, and the watch may fail the run for an overlap that nobody sees (versus-match-chaos 2027-01-01_20-46-27).
     // The watch itself fails the run for what it finds. It must also find a box planted over the ping.
     [Scenario("layout", 0)]
     [Scenario("layout-2", 1)]
@@ -66,6 +70,9 @@ namespace WolMultiplayer.AutoTest
         private string _name = "";
         private EnemyHealthBar? _boss;
         private bool _watchesBar;
+        private Rect?[]? _shakenFrom; // while the picture shakes: where the scores stood before
+        private float _shakeOff, _shakeThrew; // the farthest that one was measured from there, and that the camera was from its canvas; pixels
+        private int _shakeLooks;
         private float _deadSince = -1f, _deadSec;
         private string _barWrong = "";
         private int _width, _height;
@@ -92,7 +99,20 @@ namespace WolMultiplayer.AutoTest
             _at = 2f;
             Settings.Set(NameId, Names[Own % Names.Length]);
             var start = (Vector2)GameController.playerScripts[0].transform.position;
-            if (_versus) Then(0f, ScoreForEveryone);
+            if (_versus)
+            {
+                Then(0f, ScoreForEveryone);
+                Show("layout-score", () => Stand(slot => start), 2f);
+                Then(0f, () => ScoreStands("", Enumerable.Range(0, Players).Select(Given).ToArray()));
+                // As somebody arrives, comes back or begins a rematch the camera is under way.
+                Then(0f, () => { VersusScore.PlacedMoving = 0; VersusScore.PlaceAsCameraMoves = new Vector3(2f, 1f, 0f); });
+                Then(1f, () =>
+                {
+                    if (VersusScore.PlacedMoving == Players) ScoreStands("-placed-as-the-camera-moves", Hung());
+                    else Check("score-beside-its-bar-placed-as-the-camera-moves", false, $"{VersusScore.PlacedMoving} of {Players} scores were placed while it moved");
+                });
+                MeasureInAShake("");
+            }
 
             Show("layout-one-spot", () => Stand(slot => start));
             Then(1f, () => LayoutWatch.Plant = true);
@@ -176,6 +196,8 @@ namespace WolMultiplayer.AutoTest
                     Check($"window-{width}x{height}", Screen.width == width && Screen.height == height, $"{Screen.width}x{Screen.height}");
                 });
                 Show($"layout-{width}x{height}", () => { });
+                if (_versus) Then(0f, () => ScoreStands($"-{width}x{height}", Hung()));
+                if (_versus && width == 1024) MeasureInAShake($"-{width}x{height}");
                 if (_versus && Guests > 1) UnderScores($"layout-scores-{width}x{height}", start);
                 Show($"layout-menu-{width}x{height}", () => _menuFrames = 5);
                 Then(0f, () => _menuFrames = 5);
@@ -224,11 +246,70 @@ namespace WolMultiplayer.AutoTest
             for (int slot = 0; slot < Players; slot++)
             {
                 int before = counts[slot];
-                counts[slot] = 1;
-                PvpWinTokenWidenPatch.Hang(match, slot);
+                for (int win = 1; win <= Given(slot); win++)
+                {
+                    counts[slot] = win;
+                    PvpWinTokenWidenPatch.Hang(match, slot);
+                }
                 counts[slot] = before;
             }
         }
+
+        // Neighbours have different numbers, so that one beside the wrong bar is seen.
+        private static int Given(int slot) => 1 + slot % 2;
+
+        private void ScoreStands(string where, int[] won)
+        {
+            var match = PvpMatchEnd.Controller!;
+            int places = ScorePlaces.Needed(MenuDriver.Get<int>(match, "maxRoundCount")), short_ = 0;
+            for (int slot = 0; slot < Players; slot++)
+                if ((VersusScore.FrameOf(slot)?.GetComponentsInChildren<UnityEngine.UI.Image>().Count(i => i.name == "RoundToWin") ?? 0) < places) short_++;
+            string wrong = ScoreCheck.Wrong(won);
+            Check("score-beside-its-bar" + where, wrong == "" && short_ == 0 && won.Sum() > 0,
+                $"{(wrong == "" ? "won: " + ScoreCheck.Join(won) : wrong)}; {places} rounds win, rows with fewer places: {short_} of {Players}");
+        }
+
+        private void MeasureInAShake(string where)
+        {
+            float strength = 1f;
+            Then(0f, () =>
+            {
+                _shakeOff = _shakeThrew = 0f;
+                _shakeLooks = 0;
+                _shakenFrom = LayoutWatch.ScoreBoxes();
+                strength = CameraController.shakeIntensityMultiplier; // a player can turn it off
+                CameraController.shakeIntensityMultiplier = 1f;
+                CameraController.ShakeCamera(1f, true); // as where a boss's card opens
+            });
+            Then(1f, () =>
+            {
+                CameraController.shakeIntensityMultiplier = strength;
+                int shown = _shakenFrom!.Count(box => box != null);
+                _shakenFrom = null;
+                Check("score-measured-in-a-shake" + where, shown == Players && _shakeThrew > 5f && _shakeOff < 1f,
+                    $"{shown} of {Players} scores, {_shakeLooks} looks, the camera up to {_shakeThrew:F1} pixels from its canvas; a score was measured up to {_shakeOff:F1} from its place");
+            });
+        }
+
+        private void WatchShake(Rect?[] from)
+        {
+            _shakeLooks++;
+            var now = LayoutWatch.ScoreBoxes();
+            for (int slot = 0; slot < from.Length; slot++)
+            {
+                if (!(from[slot] is Rect before)) continue;
+                _shakeOff = Mathf.Max(_shakeOff, now[slot] is Rect box ? Mathf.Max(Mathf.Abs(box.xMin - before.xMin), Mathf.Abs(box.yMin - before.yMin)) : float.MaxValue);
+                if (!(VersusScore.FrameOf(slot) is RectTransform frame) || !(VersusScore.BoxOf(slot) is ScreenBox placed)) continue;
+                Canvas canvas = frame.GetComponentInParent<Canvas>();
+                ScreenBox mods = OwnStatusBar.OnScreen(frame, canvas);
+                _shakeOff = Mathf.Max(_shakeOff, Mathf.Max(Mathf.Abs(mods.Left - placed.Left), Mathf.Abs(mods.Top - placed.Top)));
+                Vector3 middle = Camera.main.WorldToScreenPoint(canvas.rootCanvas.transform.position);
+                _shakeThrew = Mathf.Max(_shakeThrew, Vector2.Distance(middle, new Vector2(Screen.width, Screen.height) * 0.5f));
+            }
+        }
+
+        // What hangs in each row by now: a round may have been won since.
+        private int[] Hung() => Enumerable.Range(0, Players).Select(slot => PvpWinTokenWidenPatch.RowFor(PvpMatchEnd.Controller!, slot).childCount).ToArray();
 
         // High up, each of the others under the row of its own slot on the host's screen; then off the screen beyond them.
         private void UnderScores(string label, Vector2 start)
@@ -358,6 +439,7 @@ namespace WolMultiplayer.AutoTest
                     body.velocity = Vector2.zero;
                 }
             if (_watchesBar) WatchBar(now);
+            if (_shakenFrom != null) WatchShake(_shakenFrom);
             if (_looksAtArrows) WatchArrows(now);
             while (_steps.Count > 0 && now - _arenaSince >= _steps.Peek().Key)
                 _steps.Dequeue().Value();

@@ -56,6 +56,31 @@ namespace SyncCompare.Tests
             }
         }
 
+        // clear-view-versus-4p 2027-01-02_02-21-00, 72.1 s
+        [Test]
+        private static void AFireBeamWhosePictureBeganOnceMoreOnTheCopy()
+        {
+            foreach (var (what, began, round, clip, length, next, clean) in new[]
+            {
+                ("as recorded", 50.553, 88, "PBAoEDown", 358, 50.910, true), ("its picture was not played again", 50.553, 0, "PBAoEDown", 358, 50.910, false),
+                ("another picture", 50.553, 88, "GroundSlamDown", 358, 50.910, false), ("more than a round later", 50.653, 88, "PBAoEDown", 358, 51.010, false),
+                ("a longer one", 50.479, 88, "PBAoEDown", 432, 50.910, false), ("the next cast is late as well", 50.553, 88, "PBAoEDown", 448, 51.000, false),
+            })
+            {
+                var s = new Session();
+                foreach (var side in new[] { s.Host, s.Guest }) side.RemoveAll(e => e.Kind == "pic" && e.Key == "w0");
+                Steps(s.Host, "0", (50, "UseFireBeam"), (50.842, "Idle"), (50.906, "WindSlashBasic"), (51.4, "Idle"));
+                Steps(s.Guest, "0", (50.002, "UseFireBeam"), (next, "WindSlashBasic"), (51.41, "Idle"));
+                Round(s.Host, 50.479, 93, "PBAoEDown");
+                Round(s.Host, 50.843, 364, "PBAoEDown");
+                if (round > 0) Round(s.Guest, began, round, clip);
+                Round(s.Guest, began + length / 1000.0, length, clip);
+                Check(what, clean, s, "PassedOver", "wst");
+            }
+
+            static void Round(List<Ev> side, double ended, int ms, string clip) => side.Add(New(ended, "pic", "w0", clip, "0.30", "1.00", ms.ToString(), ms.ToString(), "0.00", "500"));
+        }
+
         // at-rest-1 2026-12-30_21-53-36, 20.2 s: the host's game stood still in the frame in which its dash began.
         [Test]
         private static void ADashThatBeganInAStandOfItsOwnScreen()

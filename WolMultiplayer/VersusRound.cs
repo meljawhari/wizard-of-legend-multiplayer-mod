@@ -276,6 +276,9 @@ namespace WolMultiplayer
         private static readonly WaitLine _watchLine = new WaitLine();
         private static bool _watching;
 
+        /// <summary>This player came in the middle of a round and has no wizard in it.</summary>
+        internal static bool JoinedToWatch => _watching;
+
         // By the clock of the host's world and not from the arrival: a message that was lost comes a good while later, and the countdown stands with the world.
         private static float BegunAgo => ((int)PauseSync.WorldMs - _begun!.HostMs) / 1000f;
 

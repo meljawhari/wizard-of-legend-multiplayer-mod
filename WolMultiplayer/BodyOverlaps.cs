@@ -18,6 +18,15 @@ namespace WolMultiplayer
     // and was taken along two units, as in every step the knight was put on its way again and pushed it off (versus-match-chaos 2026-12-28_07-10-44, 72.0 s).
     // Two wizards do so as well while one of them is brought back: the guest's own wizard ran past the host's on the host, but on its own screen the copy
     // stood 0.3 units further to that side, and it ran into it and took it along, 1.6 units off in 0.3 s (smooth with lossy-5 2026-12-28_13-00-53, 76.1 s).
+    // And while a wizard, the own one or a friend's, is stunned, held or shoved on the host and so has no place but the host's: a blow flung it and the knight beside it the same way, the knight's copy
+    // was 0.2 units deep in it, less than Deep, and the physics pushed it out of there after every news that had put it back. It shook with 14 steps back in a second
+    // (versus-match-chaos 2027-01-02_05-46-41 at 120 pictures, 121.4 s).
+    // The same with the body of a dead enemy that lies there, which is as solid as a living one and is no puppet any more: blows drove the own wizard over a ghoul that had died half a second before,
+    // and it shook with 9 steps back (versus-match-chaos 2027-01-02_08-05-10 at 120 pictures, 35.9 s).
+    // The same with every solid thing that has a body of its own and moves, whatever it is: a super coffin's block came down on the own wizard in the corner of two walls. There was no room for both, the host's wizard
+    // stayed where it was, and here the block pushed it 0.14 units into the lower wall after every news, until the stun was over (enemies-super-1 2027-01-02_08-31-20 at 120 pictures, 56.1 s).
+    // No list of them: coverage/solids.tsv says what the game has. What has no body that moves is the level, which holds the host's wizard at the very same place, and stays solid. So does a barrel,
+    // which a wizard pushes along: here it would stand there until the host says where it came to rest.
     // The body of a dead enemy that glides to where the host's lies pushes no wizard at all, from its first step on: the host's was past
     // them or never came there. A lancer that died in its leap took the guest's own wizard along for three units, five times
     // of five (leap-strike 2026-12-27_21-55-51): in the leap it is not solid, but a death ends the leap's state and makes it so again.
@@ -32,14 +41,17 @@ namespace WolMultiplayer
             public Player Who;
             public EnemyNetId? Puppet;
             public Player? Other; // instead of an enemy
+            public bool IsThing;  // the same
         }
 
         private static readonly List<Pair> _passing = new List<Pair>();
+        private static readonly Collider2D[] _near = new Collider2D[32]; // only within LookAtThings
 
 #if DEBUG
         /// <summary>For the tests: how often a wizard and an enemy began to pass through each other.</summary>
         internal static int Count { get; private set; }
         internal static int WizardCount { get; private set; } // two wizards
+        internal static int ThingCount { get; private set; }
         internal static int LungesStopped { get; private set; } // physics steps
 #endif
 
@@ -55,10 +67,11 @@ namespace WolMultiplayer
         private static void StopsLunges(Player __instance)
         {
             if (_passing.Count == 0 || __instance.floorContact == null || __instance.rigidbody2D == null) return;
-            if (__instance.playerID == NetManager.OwnSlot && OwnActionPrediction.IsLed) return;
+            if (__instance.playerID == NetManager.OwnSlot && OwnActionPrediction.GoesWithHosts) return;
             foreach (var pair in _passing)
             {
-                if (!ReferenceEquals(pair.Who, __instance) || pair.Other != null || IsGone(pair) || pair.Puppet != null && pair.Puppet.Glides
+                if (pair.IsThing && ReferenceEquals(pair.Who, __instance) && !IsGone(pair)) WalksAgainst(__instance, pair);
+                if (!ReferenceEquals(pair.Who, __instance) || pair.IsThing || pair.Other != null || IsGone(pair) || pair.Puppet != null && pair.Puppet.Glides
                     || Physics2D.GetIgnoreLayerCollision(pair.Wizard.gameObject.layer, pair.Enemy.gameObject.layer)) continue;
                 Vector2 between = pair.Enemy.bounds.center - pair.Wizard.bounds.center, to = between - WizardCopies.StillOff(__instance.playerID);
                 Vector2 speed = __instance.rigidbody2D.velocity;
@@ -74,6 +87,16 @@ namespace WolMultiplayer
             }
         }
 
+        // It may still be in the thing as the stun ends, and walks by itself from then on. The host's is held up at the edge: seen from where that one is, as at the pillars.
+        private static void WalksAgainst(Player wizard, Pair pair)
+        {
+            if (Physics2D.GetIgnoreLayerCollision(pair.Wizard.gameObject.layer, pair.Enemy.gameObject.layer)) return;
+            Vector2 at = (Vector2)pair.Wizard.bounds.center + (wizard.playerID == NetManager.OwnSlot ? OwnActionPrediction.StillOff : WizardCopies.StillOff(wizard.playerID));
+            Vector2 speed = wizard.rigidbody2D.velocity;
+            Bounds thing = pair.Enemy.bounds;
+            if (Overlap.StopsAtBox(ref speed.x, ref speed.y, at.x, at.y, thing.min.x, thing.min.y, thing.max.x, thing.max.y, pair.Wizard.bounds.extents.x)) wizard.rigidbody2D.velocity = speed;
+        }
+
         private static void OnSceneLoaded(string scene) => _passing.RemoveAll(IsGone);
 
         private static void OnSessionEnd()
@@ -81,8 +104,9 @@ namespace WolMultiplayer
             foreach (var pair in _passing)
                 if (!IsGone(pair)) Physics2D.IgnoreCollision(pair.Wizard, pair.Enemy, false);
             _passing.Clear();
+            System.Array.Clear(_near, 0, _near.Length);
 #if DEBUG
-            Count = WizardCount = LungesStopped = 0;
+            Count = WizardCount = ThingCount = LungesStopped = 0;
 #endif
         }
 
@@ -102,7 +126,7 @@ namespace WolMultiplayer
                 {
                     if (!ReferenceEquals(pair.Who, __instance)) continue; // in the step of that one
                     float apart = Apart(pair.Wizard, pair.Enemy);
-                    bool passes = pair.Other is { } other ? Overlap.WizardsPass(true, apart, IsLed(__instance) || IsLed(other))
+                    bool passes = pair.IsThing ? Overlap.PassesThing(true, apart, IsLed(__instance)) : pair.Other is { } other ? Overlap.WizardsPass(true, apart, IsLed(__instance) || IsLed(other))
                         : Overlap.Passes(true, apart, pair.Puppet != null && pair.Puppet.Glides, IsLed(__instance));
                     if (passes && AreThere(pair.Wizard, pair.Enemy)) continue;
                     Physics2D.IgnoreCollision(pair.Wizard, pair.Enemy, false);
@@ -113,9 +137,47 @@ namespace WolMultiplayer
             Vector2 at = __instance.transform.position;
             foreach (var puppet in EnemyStateSync.Puppets)
                 if (puppet != null && ((Vector2)puppet.transform.position - at).sqrMagnitude <= Near * Near) Look(__instance, ref feet, puppet);
+            if (IsLed(__instance)) // whoever walks by itself is held up by one that lies there, as on the host
+                foreach (var dead in EnemyStateSync.Fallen)
+                    if (dead != null && !dead.Glides && ((Vector2)dead.transform.position - at).sqrMagnitude <= Near * Near) Look(__instance, ref feet, dead);
             foreach (var other in GameController.playerScripts)
                 if (other != null && other.playerID < __instance.playerID && ((Vector2)other.transform.position - at).sqrMagnitude <= Near * Near)
                     LookAtFriend(__instance, ref feet, other);
+            if (IsLed(__instance)) LookAtThings(__instance, ref feet);
+        }
+
+        private static void LookAtThings(Player wizard, ref Collider2D? own)
+        {
+            if (own == null) own = wizard.floorContact.GetComponent<Collider2D>();
+            if (own == null || !own.enabled || own.isTrigger) return;
+            int meets = 0;
+            for (int layer = 0; layer < 32; layer++)
+                if (!Physics2D.GetIgnoreLayerCollision(own.gameObject.layer, layer)) meets |= 1 << layer;
+            var solid = new ContactFilter2D { useTriggers = false };
+            solid.SetLayerMask(meets);
+            int count = Physics2D.OverlapCircle(own.bounds.center, own.bounds.extents.x + Overlap.Touches, solid, _near);
+            for (int i = 0; i < count; i++)
+            {
+                var body = _near[i];
+                _near[i] = null!;
+                if (!IsThing(body) || !AreThere(own, body) || !Overlap.PassesThing(false, Apart(own, body), true) || IsPassing(own, body)) continue;
+                Physics2D.IgnoreCollision(own, body, true);
+                _passing.Add(new Pair { Wizard = own, Who = wizard, Enemy = body, IsThing = true });
+#if DEBUG
+                ThingCount++;
+#endif
+                ThrottledLog.Info("thing-overlap", $"[Overlap] Wizard {wizard.playerID} and {body.attachedRigidbody.name} stand in each other's way, at {(Vector2)wizard.transform.position}: they pass");
+            }
+        }
+
+        // Wizards and enemies have their lines above, pillars theirs in RisingPillars.cs.
+        private static bool IsThing(Collider2D solid)
+        {
+            var body = solid.attachedRigidbody;
+            if (body == null || body.bodyType == RigidbodyType2D.Static || body.GetComponent<Player>() != null || body.GetComponent<EarthPillar>() != null
+                || body.GetComponent<ExplosiveBarrel>() != null) return false;
+            var enemy = body.GetComponent<Enemy>();
+            return enemy == null || enemy.floorContact != null && enemy.floorContact.layer != solid.gameObject.layer; // the box with which the ice boss pushes everybody aside
         }
 
         private static void LookAtFriend(Player wizard, ref Collider2D? own, Player other)
@@ -132,7 +194,7 @@ namespace WolMultiplayer
             ThrottledLog.Info("wizards-overlap", $"[Overlap] Wizards {wizard.playerID} and {other.playerID} stand in each other's way, at {(Vector2)wizard.transform.position}: they pass");
         }
 
-        private static bool IsLed(Player wizard) => wizard.playerID == NetManager.OwnSlot ? OwnActionPrediction.IsLed : WizardCopies.IsLed(wizard.playerID);
+        private static bool IsLed(Player wizard) => wizard.playerID == NetManager.OwnSlot ? OwnActionPrediction.GoesWithHosts : WizardCopies.GoesWithHosts(wizard.playerID);
 
         private static void Look(Player wizard, ref Collider2D? own, EnemyNetId puppet)
         {

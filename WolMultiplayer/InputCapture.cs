@@ -151,6 +151,7 @@ namespace WolMultiplayer
             if (_scriptedActive) CoverageProbe.Hit("F1.capture.any-down-scripted");
 #endif
             if (action == "Interact") LookForThing(); // before the thing hears the press and is gone
+            if (action == "Interact" && VersusWatch.TakesInteract) return false;
             return !IsSpent(action) && !PauseMenuTakes(action) && RawDown(action);
         }
 
@@ -167,8 +168,12 @@ namespace WolMultiplayer
 #if DEBUG
             if (_scriptedActive) CoverageProbe.Hit("F1.capture.any-held-scripted");
 #endif
+            if (action == "Interact" && VersusWatch.TakesInteract) return false;
             return !IsSpent(action) && RawHeld(action);
         }
+
+        /// <summary>The press with which a fallen player goes on to the next one. No wizard hears of it, here or on the host. Not behind a menu.</summary>
+        internal static bool InteractForWatching => !PauseMenuTakes("Interact") && !MenuHasInput() && RawDown("Interact");
 
         private static bool RawDown(string action)
         {

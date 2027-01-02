@@ -66,6 +66,7 @@ end	nothing shown	the last line of a whole recording
 apart	nothing shown	a test says what it sets apart on purpose
 feel	nothing shown	the pace of one game, judged for each game by itself (Paces)
 hid	nothing shown	the recorder left an effect out because one of its name was close by: where it was (Places). The effects are cos
+also	nothing shown	the recorder left an effect out because one of its name stood at the same spot, and this one looked different: how it looked (AnotherOneAtThisSpot). The effects are cos
 veil	nothing shown	when the loading screen covers everything: says what need not be judged
 hst	nothing shown	the states of a helper: its pictures are compared (pic), and a row about one says them
 held	nothing shown	a test kept this state of an enemy back on purpose: the state itself is est

@@ -87,6 +87,11 @@ namespace WolMultiplayer
         /// sounds, 0.3 s long (soak-versus-4p 2026-12-29_22-02-09, 62.7 s).</summary>
         internal static Type? NeverSetOff(Player.SkillState? cast, bool fired) => !fired && cast != null && SetOff.TryGetValue(cast.GetType(), out var kind) ? kind : null;
 
+        private static readonly AccessTools.FieldRef<ShockNova, bool> NovaWentOff = AccessTools.FieldRefAccess<ShockNova, bool>("isReleased");
+
+        /// <summary>This thing of SetOff has gone off here, or has ended. What it sounded and showed before that, the host's had too while it was held.</summary>
+        internal static bool HasGoneOff(Component? thing) => thing is ShockNova nova && NovaWentOff(nova);
+
         /// <summary>The host's wizard had made this shot too, and what ended its cast broke it there: arrows and a ball that a guest's copy had already let go. Such a one does not
         /// just vanish: seven arrows did, without the puff that the host saw, and the ball of a Water Dash without its splash (last-cast 2026-12-30_06-49-01, 28.7 and 32.5 s).
         /// fired: the host's cast had done its work (HitFlags.CastFired). next: as in Of.</summary>

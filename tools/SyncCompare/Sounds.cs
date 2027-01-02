@@ -67,17 +67,17 @@ namespace SyncCompare
                     foreach (var r in here) By(r, Time.Steady(r.T, rule.WithinMs) && !OfADecoration(rule, from, name, r) && !Near(there, r) && StoodStillFor(r, rule.WithinMs), "StoodStillFor");
                 var judgedHost = host.FindAll(r => Judged(_host, r));
                 var judgedGuest = guest.FindAll(r => Judged(_guest, r));
-                var missing = judgedHost.FindAll(r => !Near(guest, r) && !InItsCycle(rule, SceneAt(_host, r.T), name, r, guest) && !By(r, OfInterrupted(r)) && !By(r, WheelSoundTakenUpAgain(_host, name, r)) && !By(r, OfAShotThatBrokeInTheHand(r)) && !By(r, AtTheEndOfAnAttackThatWoundUpLonger(r, 1)) && !By(r, OfAnAttackOfOneScreen(r, true)) && !By(r, OfAStateTooShort(r, rule.WithinMs)) && !By(r, OfAnAttackThatDeathCutSooner(r, rule.WithinMs)) && !By(r, OfOneThatDiedAtOnce(r)) && !By(r, LastStepOfASeeker(r, true)) && !By(r, IceReadyAsItsMakerWasStruck(r)) && !By(r, OnWoodThatItBroke(r)) && !By(r, OfASpinnerCutOffAsItCame(name, r)) && !By(r, ThrownBackOnTheHostOnly(name, r)) && !By(r, StruckBeforeTheNewsOfItsDeath(name, r, true))
+                var missing = judgedHost.FindAll(r => !Near(guest, r) && !By(r, EndOfAnOwnShotThatWasOverHere(r)) && !By(r, OfInterrupted(r)) && !By(r, WheelSoundTakenUpAgain(_host, name, r)) && !By(r, OfAShotThatBrokeInTheHand(r)) && !By(r, AtTheEndOfAnAttackThatWoundUpLonger(r, 1)) && !By(r, OfAnAttackOfOneScreen(r, true)) && !By(r, OfAStateTooShort(r, rule.WithinMs)) && !By(r, OfAnAttackThatDeathCutSooner(r, rule.WithinMs)) && !By(r, OfOneThatDiedAtOnce(r)) && !By(r, LastStepOfASeeker(r, true)) && !By(r, IceReadyAsItsMakerWasStruck(r)) && !By(r, OnWoodThatItBroke(r)) && !By(r, OfASpinnerCutOffAsItCame(name, r)) && !By(r, ThrownBackOnTheHostOnly(name, r)) && !By(r, StruckBeforeTheNewsOfItsDeath(name, r, true))
                     && !By(r, SoundWasNotDueYet(name, r)) && !By(r, ShotJustBeforeItsFamiliarWent(r)) && !By(r, VoiceOfOneThatWasGoneAlive(name, r)) && !By(r, DueAsItsAttackEnded(r, _host, _guest)) && !By(r, OfAShotWhoseTimeWasUp(name, r)) && !By(r, DueAsTheBlowCame(r)) && !By(r, OfAPortalInALongFrame(name, r, _host, _guest)) && !By(r, OnWhatOneOfTheWeaponsBroke(r, false))
                     && !By(r, OfAStateThatABlowCutSooner(r)) && !By(r, BrokenByAFootOnOneScreen(name, r, false)) && !By(r, KnockOfASwingThatAHitStopped(name, r, false)) && !By(r, BrokenByAnotherShotOnOneScreen(name, r, false)) && !By(r, AtItsWorkAsTheBlowCame(r, true)) && !By(r, SaidByTheStep("snd", name, r, true)) && !By(r, SplashOfTheLastBeat(name, r, true)) && !By(r, HumOfTheLastSplinters(name, r, true)) && !By(r, LeapThatWasOverAsItBegan(r, true)));
-                var extra = judgedGuest.FindAll(r => !Near(host, r) && !By(r, ShownBeforeTheBlow(r)) && !InItsCycle(rule, SceneAt(_guest, r.T), name, r, host) && !By(r, OfAnAttackOfOneScreen(r, false)) && !By(r, EndOfADashThatTheTestLetRunOut(r)) && !By(r, OfWhatWasUndone(r)) && !By(r, OfAThrowBeforeTheWord(r)) && !By(r, OfAStrokeThatALongFrameKept(r)) && !By(r, CutOffWithItsCast(r)) && !By(r, OfAShotThatStruckBeforeTheWord(r)) && !By(r, OfOneThatLivedLonger(r)) && !By(r, LastStepOfASeeker(r, false)) && !By(r, OfOneThatWasHurtLater(r))
-                    && !By(r, OfABlowOfTheGuestsOnly(name, r)) && !By(r, OfASwingCutOffAsItSounded(name, r)) && !By(r, OfAStateCutAsItBegan(r)) && !By(r, RangOnAfterTheHostsWasStopped(name, r)) && !By(r, OnOneThatDashedPast(name, r)) && !By(r, GrazedByAnOwnShotBesideTheHosts(name, r)) && !By(r, GotFastAsItWasStruck(name, r))
+                var extra = judgedGuest.FindAll(r => !Near(host, r) && !By(r, ShownBeforeTheBlow(r)) && !By(r, OfAnAttackOfOneScreen(r, false)) && !By(r, EndOfADashThatTheTestLetRunOut(r)) && !By(r, OfWhatWasUndone(r)) && !By(r, OfAThrowBeforeTheWord(r)) && !By(r, OfAStrokeThatALongFrameKept(r)) && !By(r, CutOffWithItsCast(r)) && !By(r, OfAShotThatStruckBeforeTheWord(r)) && !By(r, OfOneThatLivedLonger(r)) && !By(r, LastStepOfASeeker(r, false)) && !By(r, OfOneThatWasHurtLater(r))
+                    && !By(r, OfABlowOfTheGuestsOnly(name, r)) && !By(r, OfASwingCutOffAsItSounded(name, r)) && !By(r, SwungBeforeTheWordOfTheBlow(name, r)) && !By(r, OfAStateCutAsItBegan(r)) && !By(r, RangOnAfterTheHostsWasStopped(name, r)) && !By(r, OnOneThatDashedPast(name, r)) && !By(r, GrazedByAnOwnShotBesideTheHosts(name, r)) && !By(r, GotFastAsItWasStruck(name, r))
                     && !By(r, OfADragonThatItGlidedThrough(name, r)) && !By(r, HumOfAClaymoreThatWaitedForTheWord(name, r)) && !By(r, IceThatWasOverInTheFrameOfTheNextBlow(name, r))
                     && !By(r, DueInTheFrameOfItsDeath(name, r)) && !By(r, DueAsItsMakerDied(r)) && !By(r, ShotAsItsFamiliarWent(r)) && !By(r, StruckBeforeTheNewsOfItsDeath(name, r, false))
                     && !By(r, DueAsItsAttackEnded(r, _guest, _host)) && !By(r, OfAPortalInALongFrame(name, r, _guest, _host)) && !By(r, OfAPortalItsCopyHadLeft(name, r, _guest, _host)) && !By(r, OnWhatAnotherBlowBrokeOnTheHost(name, r)) && !By(r, OnWhatOneOfTheWeaponsBroke(r, true)) && !By(r, StruckOnceMoreBeforeItsShock(name, r))
                     && !By(r, BrokenByAFootOnOneScreen(name, r, true)) && !By(r, KnockOfASwingThatAHitStopped(name, r, true)) && !By(r, BrokenByAnotherShotOnOneScreen(name, r, true)) && !By(r, AtItsWorkAsTheBlowCame(r, false)) && !By(r, LeftAsItsCastEnded(r))
                     && !By(r, PhantomStruckOneThatHadDied(r)) && !By(r, SaidByTheStep("snd", name, r, false)) && !By(r, SplashOfTheLastBeat(name, r, false)) && !By(r, HumOfTheLastSplinters(name, r, false))
-                    && !By(r, BittenBeforeTheNewsOfItsDeath(name, r)) && !By(r, OfACastThatTheBlowMetAsItBegan(r)) && !By(r, OfADrillMadeOnceMore("snd", r)) && !By(r, WheelSoundTakenUpAgain(_guest, name, r)) && !By(r, LeapThatWasOverAsItBegan(r, false)) && !By(r, StunOverAsTheNextBlowCame(r)));
+                    && !By(r, BittenBeforeTheNewsOfItsDeath(name, r)) && !By(r, OfACastThatTheBlowMetAsItBegan(r)) && !By(r, OfADrillMadeOnceMore("snd", r)) && !By(r, WheelSoundTakenUpAgain(_guest, name, r)) && !By(r, LeapThatWasOverAsItBegan(r, false)) && !By(r, StunOverAsTheNextBlowCame(r)) && !By(r, StunOverBeforeTheWordOfItsDeath(r)));
                 // As many as the host had around then are not too many: two that fell together there can come apart here. Only a warning:
                 // two blows of one moment on the host can be told one after the other.
                 var twice = judgedGuest.FindAll(r => HasTwin(guest, r) && !Between(host, r.T - rule.WithinMs, r.T + rule.WithinMs).Any(h => HasTwin(host, h))
@@ -143,7 +143,7 @@ namespace SyncCompare
         private bool CutOffWithItsCast(Rec sound)
         {
             const int SameMs = 20, LongestMs = 500;
-            return _guest.Of("hush").Exists(cut => cut.F[0] == sound.F[0] && cut.Num(1) * 1000 <= LongestMs && Math.Abs(cut.T - cut.Num(1) * 1000 - sound.T) <= SameMs
+            return _guest.Of("hush").Exists(cut => cut.F[0] == sound.F[0] && cut.Num(1) * 1000 <= LongestMs && sound.T <= cut.T && OffItsMaking(cut, cut.Num(1) * 1000, sound.T) <= SameMs
                 && _host.InOrder("wst", cut.Key.TrimStart('w')).Exists(s => s.F[0] is "Hurt" or "Frozen" or "Dead" or "Fall" && Math.Abs(s.T - sound.T) <= LongestMs));
         }
 
@@ -170,7 +170,8 @@ namespace SyncCompare
         // that is one sound too many. The kind "hit" counts these. The second sound of a critical one comes only by the host's word.
         private bool OfABlowOfTheGuestsOnly(string name, Rec sound) =>
             name.StartsWith("Impact", StringComparison.Ordinal) && name != "ImpactPhysicalHeavy" && (BlowsOfTheGuestsOnly(sound.T).Any() || OfAnotherBlowThanTheHosts(name, sound))
-            || OfABolasThatMetHereOnly(name, sound);
+            || OfABolasThatMetHereOnly(name, sound)
+            || By(sound, AtALikenessGoneOnTheHost(sound, name));
 
         // The crack with which a Poison Bolas winds itself round somebody. The own one does it at its own touch; the host's flew past him by a few tenths of a unit
         // (moments-random-versus 2026-12-30_19-09-33, 171.9 s, slot 2). A friend's copy waits for the word (ArcanaMeets), so there it stays a row.
@@ -251,7 +252,7 @@ namespace SyncCompare
                 bool Struck(Recording game, long from, long to) => Between(game.InOrder("hit"), from, to).Any(h => h.Key == "e" + id);
                 if (!Struck(_host, blow.T - FrameMs, blow.T + FrameMs) || !Struck(_guest, there[copy].T, there[copy + 1].T)) return false;
                 Rec? Ended(Recording game, long at) => game.WithinAFrameOf(game.InOrder("pic", "e" + id), at).FirstOrDefault(p => p.T >= at); // its row says how far the picture came that ends there
-                return Ended(_host, blow.T) is { } h && Ended(_guest, sound.T) is { } g && h.F.Length > 3 && g.F.Length > 3 && h.F[0] == g.F[0] && h.F[0].StartsWith("Attack", StringComparison.Ordinal)
+                return Ended(_host, blow.T) is { } h && (Ended(_guest, sound.T) ?? PictureThatTheWordEnded(id, there[copy + 1])) is { } g && h.F.Length > 3 && g.F.Length > 3 && h.F[0] == g.F[0] && h.F[0].StartsWith("Attack", StringComparison.Ordinal)
                     && g.Num(3) >= h.Num(3) && g.Num(3) - h.Num(3) <= FrameMs; // the copy's went on for the one picture in which it sounded
             }
 
@@ -269,19 +270,18 @@ namespace SyncCompare
 
         // The spinner of an Air Spin sounds from the step after the one that made it on, and a blow ends it with the cast. The guest's was made in the very frame in
         // which the news of that blow was there, the host's two frames before it (versus-match-chaos 2026-12-28_06-38-42, 136.2 s). Only if both screens
-        // had the spinner and the blow, and the host's was over within a glimpse too.
+        // had the spinner and the blow, and the host's was over within a glimpse too. The word came 3 ms after the spinner, in a picture of 43 ms (2027-01-02_08-14-41, 206.0 s).
         private const string SpinSound = "StandardSpin", Spinner = "AirSpinner";
 
         private bool OfASpinnerCutOffAsItCame(string name, Rec sound)
         {
             if (name != SpinSound) return false;
             int glimpse = _rules["wst"].GlimpseMs;
-            bool StruckAfter(Recording game, Rec spinner, int ms) => game.InOrder("wst", spinner.F[0].Substring(1))
-                .Exists(s => s.F[0] == "Hurt" && s.T >= spinner.T && s.T - spinner.T <= ms);
+            bool Struck(Recording game, Rec spinner, Func<Rec, bool> soon) => game.InOrder("wst", spinner.F[0].Substring(1)).Exists(s => s.F[0] == "Hurt" && s.T >= spinner.T && soon(s));
             bool Is(Rec r) => r.F[0].StartsWith('w') && r.F[1] == Spinner;
             return Between(_host.InOrder("prj"), sound.T - glimpse, sound.T).Any(h => Is(h)
-                && Math.Abs(h.Num(2) - sound.Num(1)) <= SamePlace && Math.Abs(h.Num(3) - sound.Num(2)) <= SamePlace && StruckAfter(_host, h, glimpse)
-                && Between(_guest.InOrder("prj"), h.T - SameStepMs, h.T + SameStepMs).Any(g => Is(g) && g.F[0] == h.F[0] && StruckAfter(_guest, g, SameFrameMs)));
+                && Math.Abs(h.Num(2) - sound.Num(1)) <= SamePlace && Math.Abs(h.Num(3) - sound.Num(2)) <= SamePlace && Struck(_host, h, s => s.T - h.T <= glimpse)
+                && Between(_guest.InOrder("prj"), h.T - SameStepMs, h.T + SameStepMs).Any(g => Is(g) && g.F[0] == h.F[0] && Struck(_guest, g, s => _guest.SameFrame(g.T, s.T))));
         }
 
         // Who was struck, at this moment, on the guest's screen and never on the host's.

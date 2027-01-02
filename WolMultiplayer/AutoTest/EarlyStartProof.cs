@@ -12,7 +12,7 @@ using WolMultiplayer.Network;
 
 namespace WolMultiplayer.AutoTest
 {
-    // lobby-early-start, lobby-early-start-versus: friends in a hurry. The guest has all its patches and dials as the host, which has just begun to host, has 1000 parts left (StartTogether.CallsAt), and the host
+    // lobby-early-start, lobby-early-start-versus: friends in a hurry. The guest has all its patches and dials as the host, which has just begun to host, has 1600 parts left (StartTogether.CallsAt), and the host
     // chooses Start in the moment in which the guest is in. Most of the host's patches are left then, and go in behind the loading screen.
     //   patches-behind-loading   host: many were left as it started, none as the first level was there (its things come to be only after that)
     //   as-patched-as-the-guest  guest, which had time for its own: every method of the game that it has patched the host has too, looked at in that first level

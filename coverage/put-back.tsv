@@ -1,0 +1,93 @@
+# The spell sweep puts its targets back before each cast, 10 units in one frame, and a guest sees that up to 0.1 s later. What an arcana left and then goes for somebody by itself goes at the old
+# place on one screen and at the new one on the other. Does the sweep wait for it?
+# kind <TAB> waits | need not <TAB> why
+# tools/PatchCheck/PutBack.cs finds the kinds in the game's code and fails until each has a row; "waits" has to be named in AutoTest/SpellSweepPlan.cs (Hunters or Followers).
+AirSentry	waits	it shoots at whoever is near until its time is up
+AirSpinner	need not	a stroke that is over with its cast, which the sweep waits for
+AquaDragon	waits	waited for as what goes with its wizard (Followers)
+AquaPrisonProjectile	waits	holds whom it caught
+Arrow	waits	on to the next one from each that it hits
+AttackOrb	need not	of an enemy, a boss or a room: no arcana makes it
+BallLightning	waits	holds whom it caught
+BasicMinion	need not	others are made of it, or it strikes nobody
+BlazingComboProjectile	need not	a stroke that is over with its cast, which the sweep waits for
+Blizzard	need not	stands where it was set down, or strikes around itself: it goes at nobody
+BoulderShield	waits	waited for as what goes with its wizard (Followers)
+ChaosBall	need not	flies the way that it was given; whom it remembers is whom it met, and it turns to nobody
+ChaosCluster	need not	stands where it was set down, or strikes around itself: it goes at nobody
+ChaosEraser	waits	holds whom it caught
+ChaosLungeClone	need not	a stroke that is over with its cast, which the sweep waits for
+ChaosMinion	need not	lives for ten seconds and longer; its body follows the host's, and the host says from where and which way each strike goes (helper-places.tsv)
+ChaosNullifier	need not	no code of the game ever creates what makes it
+ChaosSwordProjectile	need not	flies the way that it was given; whom it remembers is whom it met, and it turns to nobody
+ChaosWard	need not	lives for ten seconds and longer; its body follows the host's, and the host says from where and which way each strike goes (helper-places.tsv)
+ChaosWeapon	need not	the next step waits for the end of that buff (EndsBuffs)
+ChargeFamiliar	need not	of a relic, and the sweep wears none
+ChessPiece	need not	stands where it was set down, or strikes around itself: it goes at nobody
+DecoyDash	need not	no code of the game ever creates what makes it
+EarthAxe	need not	flies the way that it was given; whom it remembers is whom it met, and it turns to nobody
+EarthMinion	need not	lives for ten seconds and longer; its body follows the host's, and the host says from where and which way each strike goes (helper-places.tsv)
+EarthSeeker	waits	circles until somebody is near, then goes for him
+FinalBossRoomEventHandler	need not	others are made of it, or it strikes nobody
+FireBomb	need not	sticks to whom it met and goes with him
+FireBounce	need not	a stroke that is over with its cast, which the sweep waits for
+FireMinion	need not	lives for ten seconds and longer; its body follows the host's, and the host says from where and which way each strike goes (helper-places.tsv)
+FlameSeeker	waits	circles until somebody is near, then goes for him
+Ghost	need not	others are made of it, or it strikes nobody
+GraspingEarth	need not	goes with whom it holds, also if he is put elsewhere
+GraspingEarthWave	need not	a stroke that is over with its cast, which the sweep waits for
+HealthPowerup	need not	others are made of it, or it strikes nobody
+HomingMissile	waits	the last ring of the ultimate
+IceChakram	waits	waited for as what goes with its wizard (Followers)
+IceFist	need not	no code of the game ever creates what makes it
+IceLance	need not	flies the way that it was given; whom it remembers is whom it met, and it turns to nobody
+IceSeeker	waits	circles until somebody is near, then goes for him
+LightningComboProjectile	need not	no code of the game ever creates what makes it
+LightningMinion	need not	lives for ten seconds and longer; its body follows the host's, and the host says from where and which way each strike goes (helper-places.tsv)
+LightningShadow	need not	a stroke that is over with its cast, which the sweep waits for
+LightningSwordSummon	need not	turns around its target and goes with him, and the sweep waits while he is struck
+MagmaBomb	waits	it hunts for up to 2.5 s
+MobiusIgnitionMarker	need not	no code of the game ever creates what makes it
+MortalCoilProjectile	need not	flies the way that it was given; whom it remembers is whom it met, and it turns to nobody
+Movement	need not	others are made of it, or it strikes nobody
+NpcWizard	need not	it stands in the tutorial's museum only, where no sweep plays
+PhantomArcher	waits	picks anew for each shot
+PhantomKnight	waits	picks anew for each run
+PhantomLancer	waits	picks anew for each run
+PhantomOrb	waits	picks anew for each shot
+PhantomRogue	waits	strikes at whom it found
+PickupItem	need not	others are made of it, or it strikes nobody
+PlantBarrage	need not	stands where it was set down, or strikes around itself: it goes at nobody
+PoisonBolasProjectile	need not	flies the way that it was given; whom it remembers is whom it met, and it turns to nobody
+ProjectileFamiliar	need not	no code of the game ever creates what makes it
+Seeker	need not	others are made of it, or it strikes nobody
+ShockBurstOrb	need not	of an enemy, a boss or a room: no arcana makes it
+ShockDart	waits	on to the next one from each that it hits
+ShockDragon	waits	it looks for the next one as it flies
+ShockSpear	waits	on to the next one from each that it hits
+Snowman	need not	no code of the game ever creates what makes it
+StoneWall	need not	no code of the game ever creates what makes it
+SwordStorm	need not	flies the way that it was given; whom it remembers is whom it met, and it turns to nobody
+ThunderAnchor	need not	stands where it was set down, or strikes around itself: it goes at nobody
+ThunderJavelin	need not	of an enemy, a boss or a room: no arcana makes it
+ThunderOrbProjectile	waits	on to the next one from each that it hits
+ThunderSeeker	waits	circles until somebody is near, then goes for him
+TornadoKickBase	need not	a stroke that is over with its cast, which the sweep waits for
+Turret	need not	no code of the game ever creates what makes it
+VacuumFlame	need not	flies the way that it was given; whom it remembers is whom it met, and it turns to nobody
+VacuumShot	need not	flies the way that it was given; whom it remembers is whom it met, and it turns to nobody
+VineMinion	need not	no code of the game ever creates what makes it
+VinePullProjectile	need not	no code of the game ever creates what makes it
+VineTrap	need not	stands where it was set down, or strikes around itself: it goes at nobody
+VoidShift	need not	stands where it was set down, or strikes around itself: it goes at nobody
+VoltSplinterProjectile	waits	waited for as what goes with its wizard (Followers)
+VortexOrbital	waits	waited for as what goes with its wizard (Followers)
+WaterBarrage	need not	flies the way that it was given; whom it remembers is whom it met, and it turns to nobody
+WaterBounceProjectile	waits	on to the next one from each that it hits
+WaterMinion	need not	lives for ten seconds and longer; its body follows the host's, and the host says from where and which way each strike goes (helper-places.tsv)
+Wave	need not	others are made of it, or it strikes nobody
+WhirlingAxe	waits	waited for as what goes with its wizard (Followers)
+WindFalcon	waits	it turns for its next dive
+WindLance	need not	flies the way that it was given; whom it remembers is whom it met, and it turns to nobody
+WindMinion	need not	lives for ten seconds and longer; its body follows the host's, and the host says from where and which way each strike goes (helper-places.tsv)
+WindSeeker	waits	circles until somebody is near, then goes for him

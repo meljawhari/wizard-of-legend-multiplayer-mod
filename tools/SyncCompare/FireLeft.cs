@@ -52,6 +52,8 @@ namespace SyncCompare
         // (moments-random-fight 2026-12-31_02-17-51, 24.0 s). So it may be as long if the attack is that of this screen's own wizard.
         // The foot can be that of a helper too: a wind minion is set down in an icicle that the blow of the same cast breaks in that frame, and the game's touch sounds once more
         // (helpers-2 2027-01-01_04-48-00, 187.9 s). The recorder says where a helper stands only as it appears, so only then.
+        // A blade that met an enemy too in that frame sounds once, at the enemy, and its spark at the ice is only noted as left out; and its attack can be written right behind what it broke
+        // (clear-view-4p 2027-01-02_03-52-19, 76.8 s: the own blade here, the foot of the same wizard there).
         private bool BrokenByAFootOnOneScreen(string name, Rec sound, bool onGuest)
         {
             const string Foot = "ImpactPhysicalLight";
@@ -61,7 +63,7 @@ namespace SyncCompare
             var (here, there) = onGuest ? (_guest, _host) : (_host, _guest);
             foreach (var broke in Broken(here.OfItsFrame(here.InOrder("cos"), sound.T)))
                 foreach (var other in Broken(Between(there.InOrder("cos"), broke.T - OwnWithinMs, broke.T + OwnWithinMs)).Where(o => o.F[0] == broke.F[0] && Off(o, 1, broke, 1) <= SamePlace))
-                    if ((name == Foot ? ByAFoot(here, broke, sound) && Blows(there, other).Any(s => ByABlow(other, s)) : ByABlow(broke, sound) && Blows(there, other).Any(s => ByAFoot(there, other, s)))
+                    if ((name == Foot ? ByAFoot(here, broke, sound) && Blows(there, other).Any(s => ByABlow(other, s) || s.F[0] != Foot && SparkLeftOut(there, other)) : ByABlow(broke, sound) && Blows(there, other).Any(s => ByAFoot(there, other, s)))
                         && Attacks(here, broke).Intersect(Attacks(there, other)).Any(a => Math.Abs(other.T - broke.T) <= BreaksWithinMs || OwnBlowFirst(a, broke, other))) return true;
             return false;
 
@@ -70,11 +72,12 @@ namespace SyncCompare
             static IEnumerable<Rec> Broken(IEnumerable<Rec> effects) => effects.Where(c => c.F[0].EndsWith("BreakEffect", StringComparison.Ordinal));
             static IEnumerable<Rec> Blows(Recording game, Rec broke) => game.OfItsFrame(game.InOrder("snd"), broke.T).Where(s => s.F[0].StartsWith("Impact", StringComparison.Ordinal));
             static bool ByABlow(Rec broke, Rec s) => s.F[0] != Foot && Off(s, 1, broke, 1) <= AtTheThing;
+            static bool SparkLeftOut(Recording game, Rec broke) => game.OfItsFrame(game.InOrder("hid"), broke.T).Any(h => h.F[0] == "HitSparkEmitter" && Off(h, 1, broke, 1) <= AtTheThing);
             static bool ByAFoot(Recording game, Rec broke, Rec s) => s.F[0] == Foot && Off(s, 1, broke, 1) <= FromTheFoot
                 && (game.Of("wiz").Select(w => w.Key).Distinct().Any(slot => PlaceAt(game.InOrder("wiz", slot), s.T) is var (x, y)
                     && Math.Sqrt(Math.Pow(x - s.Num(1), 2) + Math.Pow(y - s.Num(2), 2)) <= AtTheFoot)
                     || Between(game.InOrder("min"), s.T - JustSetDownMs, s.T).Any(m => Off(m, 1, s, 1) <= AtItsFoot));
-            static IEnumerable<string> Attacks(Recording game, Rec broke) => Between(game.InOrder("atk"), broke.T - FliesMs, broke.T)
+            static IEnumerable<string> Attacks(Recording game, Rec broke) => Between(game.InOrder("atk"), broke.T - FliesMs, broke.T + SameFrameMs)
                 .Where(a => a.F[0].StartsWith('w') && Off(a, 2, broke, 1) <= FromTheAttack).Select(a => a.F[0] + " " + a.F[1]);
         }
 

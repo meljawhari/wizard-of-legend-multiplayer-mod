@@ -571,6 +571,8 @@ namespace SyncCompare.Tests
             T.Check(KnowsTwo((OpCodes.Ldfld, "Room::alivePlayerCount"), Do(OpCodes.Ldc_I4_1), Do(OpCodes.Ble)), "how many live");
             T.Check(KnowsTwo((OpCodes.Ldsfld, "GameUI::P2Hud")), "a member of the second player");
             T.Check(KnowsTwo((OpCodes.Call, "Inventory::BothPlayersHaveItem")), "both players");
+            T.Check(KnowsTwo(Do(OpCodes.Ldarg_1), Do(OpCodes.Ldc_I4_0), Do(OpCodes.Ldc_I4_1), (OpCodes.Call, "Mathf::Clamp")), "forced into the first two");
+            T.Check(!KnowsTwo(Do(OpCodes.Ldarg_1), Do(OpCodes.Ldc_I4_0), Do(OpCodes.Ldc_I4_3), (OpCodes.Call, "Mathf::Clamp")), "forced into four");
         }
 
         [Test]

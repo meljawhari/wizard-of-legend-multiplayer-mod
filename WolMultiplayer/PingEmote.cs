@@ -434,9 +434,7 @@ namespace WolMultiplayer
             _pictures ??= BuildPictures();
             _clear.Clear();
             var tags = OffscreenIndicators.TagsOf(camera);
-            OffscreenIndicators.ReserveScreen(camera, _clear, OffscreenIndicators.Room * Pixel);
-            OffscreenIndicators.PlacePaused(camera, 10 * (int)Pixel);
-            OffscreenIndicators.ReservePaused(_clear);
+            OffscreenIndicators.ReserveScreen(camera, _clear, 10 * (int)Pixel);
             for (int i = 0; tags != null && i < tags.Count; i++) _clear.Reserve(tags[i]);
 #if DEBUG
             _expressions.Clear();
@@ -451,14 +449,19 @@ namespace WolMultiplayer
                 var mark = PingEmote.Markers[slot];
                 if (mark.Until > now)
                 {
-                    Vector2 at = MarkedSpot(camera, mark.At);
-                    at.y -= (MarkAbove + Mathf.Round(Mathf.Abs(Mathf.Sin(now * 5f)) * MarkHops)) * pixel;
+                    PlacedMark placed = PlaceMark(camera, slot, mark.At);
+                    Vector2 at = placed.Middle + placed.Hop * Mathf.Round(Mathf.Abs(Mathf.Sin(now * 5f)) * MarkHops) * pixel;
                     if (!Hidden(0, at, pixel * 2f))
                     {
+                        Matrix4x4 upright = GUI.matrix;
+                        if (placed.Turn != 0f) GUIUtility.RotateAroundPivot(placed.Turn, at);
                         Draw(0, at, pixel * 2f, SlotColors[slot], (mark.Until - now) / FadeSec);
 #if DEBUG
-                        Watch("mark", slot, 0, at, pixel * 2f);
+                        AutoTest.PointingWatch.Mark(slot, mark.At, at, GUI.matrix, 9f * pixel);
+                        if (placed.Turn == 0f) Watch("mark", slot, 0, at, pixel * 2f);
+                        else AutoTest.LayoutWatch.Drew("mark", slot, new Rect(at.x - TurnedReach * pixel, at.y - TurnedReach * pixel, 2f * TurnedReach * pixel, 2f * TurnedReach * pixel));
 #endif
+                        GUI.matrix = upright;
                     }
                 }
                 var emote = PingEmote.Emotes[slot];
@@ -495,12 +498,27 @@ namespace WolMultiplayer
 
         private static float Pixel => Mathf.Max(2, Mathf.RoundToInt(Screen.height / 360f));
 
-        // A spot outside the view stays at the screen's edge and so shows the way. The mark is above it and hops.
+        private const float MarkReach = 9f;     // from its middle to the end of its picture
+        private const float TurnedReach = 10.5f; // the same with the picture turned
+        private static readonly bool[] _turned = new bool[NetManager.MaxSlots]; // in the picture before
+
+        private struct PlacedMark { public Vector2 Middle, Hop; public float Turn; }
+
+        // Over its spot the picture, an arrow, points down at it. At the edge of the screen, or beside something that is in its way, it is turned to where the spot
+        // really is: pointing down there it showed a place at which nobody had pointed.
+        private static PlacedMark PlaceMark(Camera camera, int slot, Vector2 spot)
+        {
+            Vector2 middle = MarkedSpot(camera, spot) + new Vector2(0f, -MarkAbove * Pixel), shows = ToGui(camera, spot);
+            float turn = PointsTo.Mark(middle.x, middle.y, shows.x, shows.y, MarkReach * Pixel, ref _turned[slot]);
+            return new PlacedMark { Middle = middle, Turn = turn, Hop = _turned[slot] ? (middle - shows).normalized : new Vector2(0f, -1f) };
+        }
+
+        // A spot outside the view stays at the screen's edge. The mark is above it and hops.
         // One under the score of versus or the connection display is shown beside it, one under a line of words below that.
         private static Vector2 MarkedSpot(Camera camera, Vector2 spot)
         {
-            Vector2 at = Inside(ToGui(camera, spot), 10f * Pixel, (MarkAbove + MarkHops + 10f) * Pixel, 10f * Pixel);
-            var mark = new ScreenBox(at.x - 10f * Pixel, at.y - (MarkAbove + MarkHops + 10f) * Pixel, at.x + 10f * Pixel, at.y + 10f * Pixel);
+            Vector2 at = Inside(ToGui(camera, spot), 11f * Pixel, (MarkAbove + MarkHops + 10f) * Pixel, 10f * Pixel);
+            var mark = new ScreenBox(at.x - 11f * Pixel, at.y - (MarkAbove + MarkHops + 10f) * Pixel, at.x + 11f * Pixel, at.y + 10f * Pixel);
             float left = mark.Left, top = mark.Top;
             ScreenEdge.Beside(ref mark, ConnectionHud.Box, Screen.width);
             ScreenEdge.BesideAll(ref mark, VersusScreen.Scores, Screen.width);
@@ -513,25 +531,17 @@ namespace WolMultiplayer
         private static Vector2 Inside(Vector2 at, float side, float above, float below) =>
             new Vector2(ScreenEdge.Inside(Screen.width, at.x, side), ScreenEdge.Inside(Screen.height, at.y, above, below));
 
-        /// <summary>A mark has to stay at its spot, so names and expressions go around it, and around all of its hop.</summary>
-        internal static void ReserveMarks(Camera camera, TagStack stack)
-        {
-            _marks.Clear();
-            AddMarks(camera, _marks);
-            foreach (ScreenBox mark in _marks) stack.Reserve(mark);
-        }
-
-        private static readonly List<ScreenBox> _marks = new List<ScreenBox>(NetManager.MaxSlots);
-
+        /// <summary>A mark has to stay at its spot, so names, arrows and expressions go around it, and around all of its hop.</summary>
         internal static void AddMarks(Camera camera, List<ScreenBox> boxes)
         {
-            float half = Art[PingEmoteCodec.Marker].Length / 2f + 1f; // with its rim, and twice as large as a pixel
-            foreach (var mark in PingEmote.Markers)
+            for (int slot = 0; slot < PingEmote.Markers.Length; slot++)
             {
+                var mark = PingEmote.Markers[slot];
                 if (mark.Until <= Time.unscaledTime) continue;
-                Vector2 at = MarkedSpot(camera, mark.At);
-                boxes.Add(new ScreenBox(at.x - 2f * half * Pixel, at.y - (MarkAbove + MarkHops + 2f * half) * Pixel,
-                                        at.x + 2f * half * Pixel, at.y - (MarkAbove - 2f * half) * Pixel));
+                PlacedMark placed = PlaceMark(camera, slot, mark.At);
+                Vector2 low = placed.Middle, high = placed.Middle + placed.Hop * MarkHops * Pixel;
+                float half = (placed.Turn == 0f ? MarkReach : TurnedReach) * Pixel;
+                boxes.Add(new ScreenBox(Mathf.Min(low.x, high.x) - half, Mathf.Min(low.y, high.y) - half, Mathf.Max(low.x, high.x) + half, Mathf.Max(low.y, high.y) + half));
             }
         }
 

@@ -118,7 +118,7 @@ namespace WolMultiplayer.AutoTest
 
         // Parts of the hub are only there once a player has won. The test wants the dummy in any case.
         private static BossDummy? _dummy; // found once: this is asked in every frame, and a look at all that is loaded took half of its time
-        private static BossDummy? BossDummyHere()
+        internal static BossDummy? BossDummyHere()
         {
             if (_dummy != null && _dummy.gameObject.activeInHierarchy) return _dummy;
             foreach (var dummy in Resources.FindObjectsOfTypeAll<BossDummy>())

@@ -46,17 +46,12 @@ namespace WolMultiplayer
 
 #if DEBUG
         internal static bool NoneFlies; // step-ways: here the booms of another's wizard seem to have struck at once, and its aim turns away one frame before the steering ends
-        internal sealed class Flight { internal float From, At; }
+        internal sealed class Flight { internal int Throw; internal float From, At; }
         private static readonly List<KeyValuePair<Projectile, Flight>> _inTheAir = new List<KeyValuePair<Projectile, Flight>>();
         internal static readonly List<Flight>[] Flights = Enumerable.Range(0, NetManager.MaxSlots).Select(_ => new List<Flight>()).ToArray(); // of the newest cast
-        private const int BeforeTheTurn = 5; // so many booms are thrown before the aim turns
 
-        /// <summary>step-ways throws to the right and turns up: how far to the right the first booms of the newest cast came, the middle one of them. -1: too few.</summary>
-        internal static float Aside(int slot)
-        {
-            var ways = Flights[slot].Take(BeforeTheTurn).Select(one => one.At - one.From).OrderBy(way => way).ToArray();
-            return ways.Length < BeforeTheTurn ? -1f : ways[BeforeTheTurn / 2];
-        }
+        /// <summary>step-ways throws to the right and turns up: how far to the right each of the first throws of the newest cast came, the middle one of its booms (AutoTest/BoomsAside.cs).</summary>
+        internal static string Aside(int slot) => AutoTest.BoomsAside.Write(Flights[slot].Select(one => new KeyValuePair<int, float>(one.Throw, one.At - one.From)));
 
         private static void LookAtFlights()
         {
@@ -225,7 +220,7 @@ namespace WolMultiplayer
             var made = Newest(__instance);
             _inTheAir.RemoveAll(one => ReferenceEquals(one.Key, made)); // it had struck, and the game took it out of its store again
             float from = made.transform.position.x;
-            var flight = new Flight { From = from, At = from };
+            var flight = new Flight { Throw = cast.Thrown + 1, From = from, At = from };
             Flights[__instance.parent.playerID].Add(flight);
             _inTheAir.Add(new KeyValuePair<Projectile, Flight>(made, flight));
 #endif

@@ -117,6 +117,28 @@ namespace WolMultiplayer.Tests
         }
 
         [Test]
+        private static void ACryInTheMiddleOfTheFlightIsHeardOnce()
+        {
+            // moments-1 2027-01-02_01-33-23: the heads of the host's two grazed a knight 6.31 s after the cast, and only the bodies of the guest's touched him.
+            const float Cried = 6.31f, Frame = 1 / 60f;
+            int Heard(float own, float word, float from = 0f)
+            {
+                int times = 0;
+                for (float age = from; age < 8f; age += Frame)
+                    if (DragonEnd.Owes(age >= word ? Cried : 0f, own, age)) { times++; own = age; }
+                return times;
+            }
+            T.Equal(1, Heard(0f, Cried + 0.05f), "never by itself");
+            T.Equal(1, Heard(0f, Cried - 0.03f), "the word is here before this one is as old");
+            T.Equal(1, Heard(3.2f, Cried + 0.05f), "the one before that, three seconds ago, is another");
+            T.Equal(0, Heard(Cried - 0.05f, Cried + 0.05f), "its own came just before");
+            T.Equal(0, Heard(Cried + 0.05f, Cried + 0.02f), "its own came just after");
+            T.Equal(0, Heard(0f, 99f), "the host's was silent");
+            T.Equal(0, Heard(0f, 0f, Cried + 1.5f), "who joined after it");
+            T.Check(!DragonEnd.Owes(Cried, 0f, Cried + 0.05f), "its own may still come");
+        }
+
+        [Test]
         private static void TheWordOfABurstIsNoWordOfAFlight()
         {
             var end = DragonFlightWire.WriteEnd(new DragonEnd { Caster = 1, At = new[] { 1f, 2f } });
@@ -317,7 +339,7 @@ namespace WolMultiplayer.Tests
         [Test]
         private static void AWordAboutDragonsKeepsItsLimits()
         {
-            var one = new DragonPlace { Caster = 3, Cast = 255, Number = 9, AgeMs = 8999, X = -120.5f, Y = 301.25f, Way = 200 };
+            var one = new DragonPlace { Caster = 3, Cast = 255, Number = 9, AgeMs = 8999, X = -120.5f, Y = 301.25f, Way = 200, CriedMs = 6313 };
             var back = DragonFlightWire.Read(DragonFlightWire.Write(new List<DragonPlace> { one, one }));
             T.Check(back.Count == 2 && back[1].Equals(one), "there and back");
             T.Throws<InvalidDataException>(() => DragonFlightWire.Read(DragonFlightWire.Write(new List<DragonPlace>())), "none");

@@ -18,12 +18,14 @@ namespace WolMultiplayer
     // (SwingWays), so the weapon takes that.
     // Until then they stand behind their wizard, and the game goes by its speed for that. One that two knights pushed along has none on a guest's screen, where it
     // follows the host's places: its weapons stood beside it, and went off there, up to 3.3 units from the host's (spells-chaos 2026-12-29_00-09-47, 53.5 s).
-    // So where a wizard has no speed here the host's word counts, as in AimAhead.
+    // So where a wizard has no speed here the host's word counts, as in AimAhead. Since 1 Jan 2027 the host tells for which way the ring itself stands (WeaponRing); this is for before its word.
     // The great Freezing Lunge keeps its first way, but the game looks for a dash only while it draws back for the second and the third lunge. Both guests' copies of the host's
     // wizard were 0.05 s past that as its player dashed: they lunged once more, with three daggers that the host never had, and showed no dash at all (moments-random
     // 2026-12-30_20-19-53, 132.8 s). So each lunge after the first is a step too, and a copy draws back until it is told.
     // The same with the charged Chaos Scythe, which looks for a dash in the 0.15 s before its last spin and not after that (steps-cut-2 2026-12-30_21-45-15: one spin more on the other screen), and with
     // the Shield Charge, which does so until it begins to go off.
+    // The second dash of an empowered Earth Drill takes the aim as it begins. The host's wizard took its own, a long picture later, and its word (AimReadSync) turned the player's own drill,
+    // wizard and way round after the drill had already come out on the other side (spells-versus-earth-guest at 120 pictures, 2027-01-02_08-01-35, 91.4 s). Now that dash is a step too.
     [ModFeature]
     internal static class StepWays
     {
@@ -55,6 +57,13 @@ namespace WolMultiplayer
         private static readonly AccessTools.FieldRef<Player.UseEarthCascade, Vector2> RowWay = AccessTools.FieldRefAccess<Player.UseEarthCascade, Vector2>("targetVector");
         private static readonly AccessTools.FieldRef<Player.UseEarthCascade, Vector2> RowSide = AccessTools.FieldRefAccess<Player.UseEarthCascade, Vector2>("perpendVec");
 
+        private static IEnumerable<Action> PatchParts(Harmony h)
+        {
+            var drill = typeof(Player.UseEarthDrill);
+            yield return () => h.Patch(AccessTools.DeclaredMethod(drill, "ExecuteSkill"), prefix: new HarmonyMethod(typeof(StepWays), nameof(SecondDrillMayGo)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(drill, "OnEnterVars"), transpiler: new HarmonyMethod(typeof(StepWays), nameof(AskForTheDrill)));
+        }
+
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(StepWays), name);
@@ -73,7 +82,10 @@ namespace WolMultiplayer
         }
 
         private static readonly AccessTools.FieldRef<Player.FreezingLungeState, int> LungesDone = AccessTools.FieldRefAccess<Player.FreezingLungeState, int>("ultCounter");
-        private const int TheLastSpin = 1, TheBurst = 1; // the only step of a Chaos Scythe and of a Shield Charge that is told
+        private const int TheLastSpin = 1, TheBurst = 1, TheSecondDrill = 1; // the only step of a Chaos Scythe, of a Shield Charge and of an Earth Drill that is told
+        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, bool> DrillIsOver = AccessTools.FieldRefAccess<Player.UseEarthDrill, bool>("dashCompleted");
+        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, bool> DrillsAgain = AccessTools.FieldRefAccess<Player.UseEarthDrill, bool>("wasEmpowered");
+        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, ChaosQuickStopwatch> DrillRests = AccessTools.FieldRefAccess<Player.UseEarthDrill, ChaosQuickStopwatch>("exitStopwatch");
         private static readonly AccessTools.FieldRef<Player.UseShieldCharge, bool> ShieldIsThere = AccessTools.FieldRefAccess<Player.UseShieldCharge, bool>("dashCompleted");
         private static readonly AccessTools.FieldRef<Player.UseShieldCharge, bool> ShieldGoesOff = AccessTools.FieldRefAccess<Player.UseShieldCharge, bool>("explodeStarted");
         private static readonly AccessTools.FieldRef<Player.UseChaosScytheBasic, bool> ScytheSpins = AccessTools.FieldRefAccess<Player.UseChaosScytheBasic, bool>("atkStarted");
@@ -102,14 +114,18 @@ namespace WolMultiplayer
             return all;
         }
 
-        private static IEnumerable<CodeInstruction> AskTheCast(IEnumerable<CodeInstruction> code)
+        private static IEnumerable<CodeInstruction> AskTheCast(IEnumerable<CodeInstruction> code) => AskTheWizard(code, "the chaos weapons", nameof(WayOfCast));
+
+        private static IEnumerable<CodeInstruction> AskForTheDrill(IEnumerable<CodeInstruction> code) => AskTheWizard(code, "Earth Drill", nameof(WayOfDrill));
+
+        private static IEnumerable<CodeInstruction> AskTheWizard(IEnumerable<CodeInstruction> code, string who, string instead)
         {
             var asks = AccessTools.DeclaredMethod(typeof(Player), "GetInputVector", new[] { typeof(bool), typeof(bool), typeof(bool) });
             var all = code.ToList();
             var calls = all.Where(one => Equals(one.operand, asks)).ToList();
-            if (calls.Count != 1) throw new InvalidOperationException($"the chaos weapons ask {calls.Count} times for the aim, not once");
+            if (calls.Count != 1) throw new InvalidOperationException($"{who}: {calls.Count} questions for the aim, not one");
             calls[0].opcode = System.Reflection.Emit.OpCodes.Call;
-            calls[0].operand = AccessTools.Method(typeof(StepWays), nameof(WayOfCast));
+            calls[0].operand = AccessTools.Method(typeof(StepWays), instead);
             return all;
         }
 
@@ -128,9 +144,11 @@ namespace WolMultiplayer
         private static Vector2 SpeedOf(Rigidbody2D body)
         {
             Vector2 speed = body.velocity;
-            if (speed != Vector2.zero || !NetManager.SessionActive || NetManager.IsHost) return speed;
+            if (!NetManager.SessionActive || NetManager.IsHost) return speed;
             var wizard = body.GetComponent<Player>();
-            if (wizard == null || !PlayerStateSync.HasStreamPos[wizard.playerID]) return speed;
+            if (wizard == null) return speed;
+            if (WeaponRing.IsTold(wizard, out var told)) return told;
+            if (speed != Vector2.zero || !PlayerStateSync.HasStreamPos[wizard.playerID]) return speed;
             Heading.Read(PlayerStateSync.LastHeading[wizard.playerID], out float x, out float y);
             return new Vector2(x, y);
         }
@@ -157,9 +175,22 @@ namespace WolMultiplayer
         // 2026-12-29_16-07-55, 39.0 and 44.1 s). So it turns once more, to the way that was told, before the picture of the step begins.
         private static Vector2 WayOfStep(Player.SkillState arcana, bool turns, bool aim, bool facing)
         {
-            var way = arcana.GetInputVector(turns, aim, facing);
+            return AsTold(arcana, arcana is Player.ShootFireball fireball ? Shot(fireball) : _step, arcana.GetInputVector(turns, aim, facing), turns);
+        }
+
+        // Instead of Player.GetInputVector. The game asks only for the second dash: the others take the aim of the press.
+        private static Vector2 WayOfDrill(Player wizard, bool turns, bool aim, bool facing)
+        {
+            var way = wizard.GetInputVector(turns, aim, facing);
+#if DEBUG
+            if (LooksAway && wizard.playerID != NetManager.OwnSlot) way = -way;
+#endif
+            return wizard.fsm.currentState is Player.UseEarthDrill drill ? AsTold(drill, TheSecondDrill, way, turns) : way;
+        }
+
+        private static Vector2 AsTold(Player.SkillState arcana, int step, Vector2 way, bool turns)
+        {
             int slot = SlotOf(arcana);
-            int step = arcana is Player.ShootFireball fireball ? Shot(fireball) : _step;
             if (slot < 0 || step == 0) return way;
 #if DEBUG
             if (LooksAway && turns && slot != NetManager.OwnSlot) Face(arcana.parent, -way);
@@ -250,6 +281,10 @@ namespace WolMultiplayer
             Leaves(__instance);
             return false;
         }
+
+        // The first dash and its rest are over, and the second would begin in this call.
+        private static bool SecondDrillMayGo(Player.UseEarthDrill __instance) =>
+            __instance.isUltimate || !DrillsAgain(__instance) || !DrillIsOver(__instance) || DrillRests(__instance).IsRunning || !Waits(SlotOf(__instance), TheSecondDrill);
 
         private static bool HammerMayGo(Player.UseHammerThrow __instance)
         {

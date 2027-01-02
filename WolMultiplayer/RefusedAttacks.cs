@@ -212,6 +212,15 @@ namespace WolMultiplayer
             return wizard != null;
         }
 
+        /// <summary>The cast that this attack is of.</summary>
+        internal static bool TryCast(Attack attack, out int slot, out CastId cast)
+        {
+            cast = default(CastId);
+            if (!_made.TryCast(attack, out slot, out string arcana, out ushort press, out int number)) return false;
+            cast = new CastId { Skill = int.Parse(arcana.Substring(0, arcana.IndexOf('/')), System.Globalization.CultureInfo.InvariantCulture), Press = press, Number = (byte)(number == 0 ? Stays : number) };
+            return true;
+        }
+
         // The place among the arcana and which one is in it: another arcana that was there before has nothing to do with this cast.
         /// <summary>See CastLedger.NamedAgain.</summary>
         internal static void NamedAgain(int slot, CastId cast, string id) => _made.NamedAgain(slot, Arcana(cast.Skill, id), cast.Press, cast.Number);
@@ -309,6 +318,9 @@ namespace WolMultiplayer
                 // Switched off and not destroyed: one of a pool is handed out again.
                 foreach (var part in root.GetComponents<MonoBehaviour>()) CastThings.Quiet(part);
                 if (thing is MeteorStrike meteor) meteor.Reset();
+                // It switches its box off as well. With the box on, its next use takes itself for one that still strikes, and nobody ends that: the box stayed where it was and struck
+                // whoever came into it, until the next floor (moments-1 2027-01-02_01-33-23, a stroke of Whirlpool on both guests).
+                else if (root.GetComponent<AttackGeneric>() is AttackGeneric area && area != null) area.Reset();
                 // A burst destroys itself from its Start on: one that was switched off before would stay in the scene.
                 else if (thing is ElementalBurst && !IsPooled(root)) CastThings.End(thing);
                 else root.SetActive(false);
@@ -333,6 +345,15 @@ namespace WolMultiplayer
         }
 
         private static HashSet<GameObject>? _poolItems; // built once a scene: the pools are fixed after loading
+
+#if DEBUG
+        /// <summary>For StoredBoxes: everything in the pools of this scene.</summary>
+        internal static IEnumerable<GameObject> Stored(GameObject any)
+        {
+            IsPooled(any);
+            return _poolItems != null ? (IEnumerable<GameObject>)_poolItems : new GameObject[0];
+        }
+#endif
 
         private static bool IsPooled(GameObject thing)
         {

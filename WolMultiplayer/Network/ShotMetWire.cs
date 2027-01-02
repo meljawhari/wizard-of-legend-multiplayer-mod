@@ -28,6 +28,7 @@ namespace WolMultiplayer.Network
         public byte Wizard;    // whose it is now, or whose shield; Enemy: that of EnemyId. Of a shot taken away: who wears the shield that circles a wizard; Nobody: something else took it
         public ushort EnemyId;
         public float X, Y;     // where it met
+        public float BladeX, BladeY; // of a shot taken away: where the blade or shield is, which sounds there
         public byte Way;       // where to it flies on, see Heading
         public byte Step;      // how many of its rocks had come up; of a ball lightning: how many strikes it lost; of a shot that is over: 1 = InHand, 2 = Outward, 3 and more: AtCorner, also for the one turn of a wind rogue's shuriken
         public float BackSec;  // a shield that was broken before: in how many seconds it is back; 0: it breaks now
@@ -81,6 +82,7 @@ namespace WolMultiplayer.Network
 
     // ShotMet 0x57, host to guests: a shot met another one, a blade or a shield, see ShotsMeet, ShieldCount and ArrowBalls. Or a wave ended, see WavesMeet.
     //   [u8 kind] of a shot [i32 flight][f32 x][f32 y], if thrown back also [u8 heading], if taken away also [u8 who wears the shield, or 0xFF], of one that is over also [u8 1: still in the hand, 2: a boomerang on its way out, 3 and more: a strike had passed so many corners less three], of a wave and of a weaker ball also [u8 step]
+    //   taken away, at the end: [f32 x][f32 y] of the blade or shield
     //   thrown back and shields: [u8 wizard or 0xFF][u16 enemy id, 0 for a wizard], a shield that breaks: [f32 seconds]
     // Uses no Unity type.
     internal static class ShotMetWire
@@ -102,6 +104,11 @@ namespace WolMultiplayer.Network
                 if (met.Kind == ShotMetKind.Reflected) w.Write(met.Way);
                 if (met.Kind == ShotMetKind.Negated) w.Write(met.Wizard);
                 if (met.IsWave || met.IsOver || met.Kind == ShotMetKind.Weaker) w.Write(met.Step);
+                if (met.Kind == ShotMetKind.Negated)
+                {
+                    w.Write(met.BladeX);
+                    w.Write(met.BladeY);
+                }
                 if (met.HasOwner)
                 {
                     w.Write(met.Wizard);
@@ -139,6 +146,11 @@ namespace WolMultiplayer.Network
                 if (met.IsWave || met.IsOver || met.Kind == ShotMetKind.Weaker) met.Step = r.ReadByte();
                 if (met.IsOver && met.Step > ShotMet.LastStep) throw new InvalidDataException($"shot met: over in state {met.Step}");
                 if (met.Kind == ShotMetKind.Weaker && met.Step == 0) throw new InvalidDataException("shot met: weaker by nothing");
+                if (met.Kind == ShotMetKind.Negated)
+                {
+                    met.BladeX = WireRead.Finite(r);
+                    met.BladeY = WireRead.Finite(r);
+                }
                 if (met.HasOwner)
                 {
                     met.Wizard = r.ReadByte();

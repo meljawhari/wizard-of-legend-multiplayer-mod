@@ -56,7 +56,7 @@ namespace WolMultiplayer.PatchCheck
             { "UseAquaCooling.OnSkillUse", "it shortens cooldowns, and what is ready goes by the host's count" },
             { "OnBasicUseItem.OnSkillExec", "LateShots.RelicsOnBasic: the shot that the relic added goes out" },
             { "OnDashUseItem.OnSkillExec", "a dash says so as it begins, on both screens; the signature meter is the host's" },
-            { "ChaosClone.OnParentDash", "a dash says so as it begins, on both screens; CloneDashes: where to the clones dash is the host's word" },
+            { "ChaosClone.OnParentDash", "a dash says so as it begins, so a cut one has told it on both screens; of one that never began see taken-along.tsv" },
             { "MeleeBasicNegatesProjectiles.OnMeleeBasicExec", "it switches something on at the swing itself, which ends with the swing" },
             { "WaterArcanaCountItem.OnSkillExec", "RelicChance: its owner's screen rolls and tells the others, so all agree" },
         };

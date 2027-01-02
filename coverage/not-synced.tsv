@@ -48,6 +48,9 @@ interaction	SlotsNpc	the slot machine: the prefab exists, but no code, room or s
 # scenario: in no file of scripts/suites, so nothing starts it by itself. Checked by the unit tests (SuiteTests.cs).
 scenario	chest-diag	a tool: it collects chest results for a person to read
 scenario	coop-clear-3p	experimental: clearing a whole floor through its portals is not reliable yet; playthrough does it
+scenario	gameplay-coop	makes the pictures of docs/gameplay.gif and tests nothing: started by hand when the GIF is made anew (BUILDING.md)
+scenario	gameplay-versus	makes the pictures of docs/gameplay.gif and tests nothing: started by hand when the GIF is made anew (BUILDING.md)
+scenario	gameplay-duel	makes the pictures of docs/gameplay.gif and tests nothing: started by hand when the GIF is made anew (BUILDING.md)
 scenario	moments-shorten	a tool: scripts/run-moments.ps1 starts it with a stretch that failed
 scenario	soak-coop-3p-night	8 hours, started by hand
 scenario	moments	all co-op cells in one lane, and the one to repeat single cells with; the suite moments plays the same cells as moments-1 to moments-4

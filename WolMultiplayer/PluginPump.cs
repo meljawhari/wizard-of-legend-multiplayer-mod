@@ -151,7 +151,7 @@ namespace WolMultiplayer
             ToTitle();
             Plugin.Log.LogWarning("[Net] Connection dropped - returning to title screen.");
             if (ReconnectFlow.Begin()) Notice("Connection lost. Reconnecting...");
-            else TellAtTitle("Connection lost. You can join again under Online Multiplayer.");
+            else TellAtTitle("Connection lost. You can join again under Online.");
         }
 
         // The title screen wipes notices as it starts, so its window repeats this one until it is read.

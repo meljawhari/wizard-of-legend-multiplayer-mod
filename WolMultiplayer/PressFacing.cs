@@ -72,6 +72,7 @@ namespace WolMultiplayer
                     continue;
                 }
                 string state = wizard.fsm.currentStateName;
+                if (NetManager.IsHost && state == "Idle") WizardFacing.MendStanding(wizard);
                 bool goesOn = wizard.fsm.currentState is Player.SkillState || state == "Run" || state == "PlayerSlide";
                 byte looks = NetManager.LooksOf(slot);
                 if (!_stands[slot].Follows(looks, wizard.inputDevice.GetMoveVector() == Vector2.zero, state == "Idle", goesOn && !NetManager.PressIgnored(slot), Time.unscaledTime)

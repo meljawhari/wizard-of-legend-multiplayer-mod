@@ -991,6 +991,27 @@ namespace SyncCompare.Tests
             }
         }
 
+        // clear-view-versus-4p 2027-01-02_03-43-12, 51.0 s: the clap of a friend's nova was heard from the frame before one of 44 ms on, and was cut off 25 ms into that one, "after 0.02 s".
+        [Test]
+        private static void ASoundThatWasCutOffInTheMiddleOfALongFrame()
+        {
+            foreach (var (what, frameMs, startedMs, fine) in new[]
+            {
+                ("as in the run", 44.49, 0, true), ("no long frame", 0.0, 0, false), ("it began before that", 44.49, -60, false), ("it began after the cut", 44.49, 70, false),
+            })
+            {
+                var s = new Session(0);
+                s.Guest.Add(New(50 + startedMs / 1000.0, "snd", "900", "ThunderClap", "0.00", "0.00", "0", "0"));
+                s.Guest.Add(New(50.047, "hush", "w1", "ThunderClap", "0.02", "1.56", "0"));
+                if (frameMs > 0) s.Guest.Add(New(50.066, "feel", "-", "slowMs", Session.N(frameMs)));
+                s.Host.Add(New(50.03, "wst", "1", "Hurt", "-"));
+                s.Host.ByTime();
+                s.Guest.ByTime();
+                var told = Compare(s).Mismatches.Where(m => m.Kind == "snd").ToList();
+                T.Check((told.Count == 0) == fine, $"{what}: {string.Join(" | ", told.Select(m => m.Text))}");
+            }
+        }
+
         // soak-versus-4p 2026-12-30_08-25-10, 1729.2 s: a lancer came and went in one frame, its portal with it.
         [Test]
         private static void ThePortalThatWentWithItsLancer()
@@ -2663,7 +2684,7 @@ namespace SyncCompare.Tests
                     s.Guest.Add(New(t + 0.4, "move", "w0", "8.00", tossed ? shown : "0", "0.30", "0.00", "4", "0", "0", "0"));
                 }
                 var c = Compare(s);
-                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: {c.Mismatches.FirstOrDefault()?.Text}");
+                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: " + string.Join(" | ", c.Mismatches.Select(m => m.T + " " + m.Text)));
                 T.Check(c.Excused.Any(e => e.Rule == "ThrownToAndFro") == clean && c.Motions[0].Original.Seconds >= 8, $"{what}: {c.Motions[0].Original}");
             }
         }
@@ -2689,7 +2710,7 @@ namespace SyncCompare.Tests
                     s.Guest.Add(New(t + 0.1, "move", "w0", "9.70", tossed ? "12" : "0", "0.41", "0.00", "40", "0", "0", "0", tossed ? "9.70" : "0.00"));
                 }
                 var c = Compare(s);
-                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: {c.Mismatches.FirstOrDefault()?.Text}");
+                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: " + string.Join(" | ", c.Mismatches.Select(m => m.T + " " + m.Text)));
                 T.Check(c.Excused.Any(e => e.Rule == "ThrownToAndFro") == clean, what);
             }
         }
@@ -2713,7 +2734,7 @@ namespace SyncCompare.Tests
                     s.Guest.Add(New(t + later, "move", what == "an enemy" ? "e7" : "w0", way, "0", "0.00", shown, "160", "0", "0", "1", "0.00"));
                 }
                 var c = Compare(s);
-                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: {c.Mismatches.FirstOrDefault()?.Text}");
+                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: " + string.Join(" | ", c.Mismatches.Select(m => m.T + " " + m.Text)));
                 T.Check(c.Excused.Any(e => e.Rule == "PutByTheGameOnBoth") == clean, what);
                 var copy = c.Motions.Single().Copy;
                 T.Check(copy.Seconds > 15 && copy.Restarts == copy.Seconds, $"{what}: the rest of those seconds counts: {copy}");
@@ -2736,7 +2757,7 @@ namespace SyncCompare.Tests
                     s.Guest.Add(New(t + 0.1, "move", "e7", "6.00", "0", "0.00", "1.64", "136", "0", "50", "1", "0.00"));
                 }
                 var c = Compare(s);
-                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: {c.Mismatches.FirstOrDefault()?.Text}");
+                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: " + string.Join(" | ", c.Mismatches.Select(m => m.T + " " + m.Text)));
                 T.Check(c.Excused.Any(e => e.Rule == "PutElsewhereInThatSecond") == clean, what);
                 var copy = c.Motions.Single(m => m.Whose.StartsWith("enemies")).Copy;
                 T.Check(copy.Seconds == 21 && copy.TreadMs == 1050 && copy.Jump == 1.64, $"{what}: the rest of those seconds counts: {copy}");
@@ -2759,7 +2780,7 @@ namespace SyncCompare.Tests
                     s.Guest.Add(New(t + 0.1, "move", "w1", "4.20", "0", "0.00", "0.00", "105", "0", "0", "0", "0.04"));
                 }
                 var c = Compare(s);
-                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: {c.Mismatches.FirstOrDefault()?.Text}");
+                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: " + string.Join(" | ", c.Mismatches.Select(m => m.T + " " + m.Text)));
                 T.Check(c.Excused.Any(e => e.Rule == "TurnedByTheTestInThatSecond") == clean, what);
             }
         }
@@ -2803,7 +2824,7 @@ namespace SyncCompare.Tests
                     s.Guest.Add(New(43 + i * 0.5, "move", "w0", isThrown ? "7.00" : "2.50", "0", "0.00", "0.00", (isThrown ? copyIn : copyElse).ToString(), "0", "0", "0"));
                 }
                 var c = Compare(s);
-                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: {c.Mismatches.FirstOrDefault()?.Text}");
+                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: " + string.Join(" | ", c.Mismatches.Select(m => m.T + " " + m.Text)));
             }
         }
 
@@ -2951,6 +2972,82 @@ namespace SyncCompare.Tests
             }
         }
 
+        // last-cast 2027-01-01_23-08-22, 36.3 s: the same death, and the recording goes on. Times in ms after the death.
+        [Test]
+        private static void ASizeThatTheSlowMotionOfTheDeathPutOff()
+        {
+            foreach (var (what, writtenMs, slowMs, endsIn, clean) in new[]
+            {
+                ("568 ms beside the slow motion", 1441, 873, "Dead", true), ("whole 0.2 s later than it could be", 1641, 873, "Dead", false), ("without slow motion", 1441, 0, "Dead", false),
+                ("the fall ended standing, which makes it whole just the same", 1441, 873, "Idle", true), ("never whole", -1, 873, "Dead", false),
+            })
+            {
+                var s = new Session();
+                long end = s.Guest.Max(e => e.T), dead = end - 5000, t = dead - 1300 - 450 - 350;
+                foreach (var (side, late) in new[] { (s.Host, 0), (s.Guest, 20) })
+                {
+                    side.RemoveAll(e => e.T > t + 1000 && (e.Kind == "wst" && e.Key == "1" || e.Kind == "pic" && e.Key == "w1"));
+                    Replace(side, "1", t, (late, "Fall"), (1300 + late, "TeleToLoc"), (1750 + late, "Fall"), (2100, endsIn));
+                    side.Add(new Ev { T = t - 1000, Kind = "sign", Key = "w1", F = new[] { "Size", "0.00" } });
+                    if (slowMs > 0)
+                        foreach (var (ms, on) in new[] { (5, "1"), (5 + slowMs, "0") }) side.Add(new Ev { T = dead + ms, Kind = "slow", Key = "-", F = new[] { on } });
+                }
+                s.Host.Add(new Ev { T = dead - 80, Kind = "sign", Key = "w1", F = new[] { "Size", "1.00" } });
+                if (writtenMs > 0) s.Guest.Add(new Ev { T = dead + writtenMs, Kind = "sign", Key = "w1", F = new[] { "Size", "1.00" } });
+                T.Check(Compare(s).Mismatches.Any(m => m.Kind == "sign") != clean, $"{what}: clean should be {clean}: {Compare(s).Mismatches.FirstOrDefault()?.Text}");
+            }
+        }
+
+        // last-cast 2027-01-02_01-47-58, 36.0 s and 02-30-34, 35.9 s: back from a pit for about half a second, in the next one, and dead. One screen wrote its size as it began to shrink (0.99), or whole just
+        // before, the other nothing until after the slow motion of the death. Times in ms after the first end of a fall.
+        [Test]
+        private static void ASizeComesFromTheWizardsStateNotFromWhenItWasWritten()
+        {
+            foreach (var (what, host, guest, clean) in new[]
+            {
+                ("the first step of the shrinking on one screen", new[] { (710, "0.99"), (1450, "1.00") }, new[] { (1400, "1.00") }, true),
+                ("written on the guest only, before it fell again", new[] { (1450, "1.00") }, new[] { (547, "0.99"), (1400, "1.00") }, true),
+                ("a tenth less on one screen", new[] { (1450, "0.90") }, new[] { (1400, "1.00") }, false),
+                ("the guest's stays small", new[] { (710, "0.99"), (1450, "1.00") }, System.Array.Empty<(int, string)>(), false),
+                ("the guest's is whole long after", new[] { (1450, "1.00") }, new[] { (6000, "1.00") }, false),
+                ("the guest's is small again long after", new[] { (1450, "1.00") }, new[] { (1400, "1.00"), (3500, "0.00") }, false),
+            })
+            {
+                var s = new Session();
+                long end = s.Guest.Max(e => e.T), t = end - 8000;
+                foreach (var (side, late, sizes) in new[] { (s.Host, 0, host), (s.Guest, 20, guest) })
+                {
+                    side.RemoveAll(e => e.T > t - 3000 && (e.Kind == "wst" && e.Key == "1" || e.Kind == "pic" && e.Key == "w1"));
+                    Replace(side, "1", t - 1400, (late, "Fall"), (1400 + late, "TeleToLoc"));
+                    side.AddRange(new[] { State(t + 450 + late, "1", "Fall"), State(t + 850 + late, "1", "Dead"), State(t + 2300 + late, "1", "Idle") });
+                    side.Add(new Ev { T = t - 500, Kind = "sign", Key = "w1", F = new[] { "Size", "0.00" } });
+                    side.AddRange(sizes.Select(z => new Ev { T = t + z.Item1 + late, Kind = "sign", Key = "w1", F = new[] { "Size", z.Item2 } }));
+                }
+                T.Check(Compare(s).Mismatches.Any(m => m.Kind == "sign") != clean, $"{what}: clean should be {clean}: {Compare(s).Mismatches.FirstOrDefault(m => m.Kind == "sign")?.Text}");
+            }
+        }
+
+        // last-cast 2027-01-02_02-30-34, 35.9 s, by its own times: on the host "Dead" and "Fall" were written in the same look as the second fall began, and only the guest had a size between the falls.
+        [Test]
+        private static void ASizeBetweenTwoFallsIsNotOnlyOnesWhereADeathAndAFallComeInOneLook()
+        {
+            foreach (var (what, last, clean) in new[] { ("as recorded", "1.00", true), ("the guest's stays a tenth less", "0.90", false) })
+            {
+                var s = new Session();
+                long t = s.Guest.Max(e => e.T) - 8000;
+                foreach (var side in new[] { s.Host, s.Guest }) side.RemoveAll(e => e.T > t - 3000 && (e.Kind == "wst" && e.Key == "1" || e.Kind == "pic" && e.Key == "w1"));
+                Replace(s.Host, "1", t - 1359, (0, "Fall"), (1359, "TeleToLoc"));
+                s.Host.AddRange(new[] { State(t + 215, "1", "Idle"), State(t + 431, "1", "Dead"), State(t + 431, "1", "Fall"), State(t + 811, "1", "Dead"), State(t + 1955, "1", "Idle") });
+                Replace(s.Guest, "1", t - 1348, (0, "Fall"), (1360, "TeleToLoc"));
+                s.Guest.AddRange(new[] { State(t + 211, "1", "Idle"), State(t + 459, "1", "Fall"), State(t + 824, "1", "Dead"), State(t + 1967, "1", "Idle") });
+                foreach (var (side, sizes) in new[] { (s.Host, new[] { (-480, "0.00"), (2171, "1.00") }), (s.Guest, new[] { (-235, "0.00"), (559, "0.99"), (2149, last) }) })
+                    side.AddRange(sizes.Select(z => new Ev { T = t + z.Item1, Kind = "sign", Key = "w1", F = new[] { "Size", z.Item2 } }));
+                foreach (var (side, from, to) in new[] { (s.Host, 816, 1692), (s.Guest, 829, 1704) })
+                    side.AddRange(new[] { new Ev { T = t + from, Kind = "slow", Key = "-", F = new[] { "1" } }, new Ev { T = t + to, Kind = "slow", Key = "-", F = new[] { "0" } } });
+                T.Check(Compare(s).Mismatches.Any(m => m.Kind == "sign") != clean, $"{what}: clean should be {clean}: {Compare(s).Mismatches.FirstOrDefault(m => m.Kind == "sign")?.Text}");
+            }
+        }
+
         // Against the same body on its own screen: smooth 2026-12-28_00-26-02 had 49 steps back a minute where the host had 14.
         [Test]
         private static void ACopyMayMoveOnlySoMuchWorseThanTheOriginal()
@@ -2969,7 +3066,7 @@ namespace SyncCompare.Tests
                     foreach (var (side, steps, percent) in new[] { (s.Guest, backs, uneven), (s.Host, own, ownUneven) })
                         side.Add(New(45 + i * 0.5, "move", "w0", "8.00", (steps / seconds + (i < steps % seconds ? 1 : 0)).ToString(), "0.00", "0.00", percent.ToString(), "0", "0", "0"));
                 var c = Compare(s);
-                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: {c.Mismatches.FirstOrDefault()?.Text}");
+                T.Check(c.Mismatches.Any(m => m.Kind == "move") != clean, $"{what}: clean should be {clean}: " + string.Join(" | ", c.Mismatches.Select(m => m.T + " " + m.Text)));
             }
         }
 
@@ -3754,6 +3851,42 @@ namespace SyncCompare.Tests
                 s.Host.ByTime();
                 s.Guest.ByTime();
                 var found = Compare(s).Mismatches.FirstOrDefault(m => m.Kind == "wst" && m.Text.Contains("WindSlashBasic"));
+                T.Check((found == null) == clean, $"{what}: clean should be {clean} {found?.Text}");
+            }
+        }
+
+        // relics-duel-16 2027-01-02_00-31-13, 18.4 s: the guest's dash began in a frame of 31 ms, so its input left late; the host had it one frame before the blow.
+        [Test]
+        private static void OwnDashThatTheHostReadAFrameBeforeTheBlowMayBeRefused()
+        {
+            // the input left and was there so long after the press, its number there (the guest's is 449), when the blow came, the guest's frame, how late the press was answered here
+            foreach (var (what, slot, sent, read, number, blow, frame, late, clean) in new[]
+            {
+                ("as it was", "1", 20, 40, "449", 55, 31, "0.00", true),
+                ("two frames after the host had it", "1", 20, 40, "449", 75, 31, "0.00", false),
+                ("the host never had it", "1", 20, 0, "449", 55, 31, "0.00", false),
+                ("another input", "1", 20, 40, "450", 55, 31, "0.00", false),
+                ("the host let it lie", "1", 20, 85, "449", 100, 31, "0.00", false),
+                ("the input of a later frame", "1", 40, 50, "449", 64, 17, "0.00", false),
+                ("pressed in an earlier frame", "1", 20, 40, "449", 55, 31, "17.00", false),
+                ("no blow on the host", "1", 20, 40, "449", 0, 31, "0.00", false),
+                ("a friend's wizard", "0", 20, 40, "449", 55, 31, "0.00", false),
+            })
+            {
+                var s = new Session { TripMs = 13 };
+                long t = Find(s.Host, "wst", slot, 50, "Idle").T + 100;
+                Ev Row(long at, string kind, string key, params string[] f) => new Ev { T = at, Kind = kind, Key = key, F = f };
+                Find(s.Guest, "wst", slot, 50, "Idle").T = t - 100;
+                s.Guest.Add(Row(t, "wst", slot, "Dash", "Dash"));
+                s.Guest.Add(Row(t + 16, "feel", "-", "inputDelayMs", late));
+                s.Guest.Add(Row(t + sent, "stick", slot, "1.00", "0.00", "449"));
+                s.Guest.Add(Row(t + 2 + frame, "feel", "-", frame > 25 ? "slowMs" : "frameMs", frame + ".00"));
+                s.Guest.Add(Row(t + (blow == 0 ? 55 : blow) + 11, "wst", slot, "Hurt", "-"));
+                if (read > 0) s.Host.Add(Row(t + read, "stick", slot, "1.00", "0.00", number));
+                if (blow > 0) s.Host.Add(Row(t + blow, "wst", slot, "Hurt", "-"));
+                s.Host.ByTime();
+                s.Guest.ByTime();
+                var found = Compare(s).Mismatches.FirstOrDefault(m => m.Kind == "wst" && m.Text.Contains("Dash"));
                 T.Check((found == null) == clean, $"{what}: clean should be {clean} {found?.Text}");
             }
         }
@@ -4765,14 +4898,16 @@ namespace SyncCompare.Tests
         }
 
         [Test]
-        private static void ATeleportEffectOnTopOfAPortalIsNotCompared()
+        private static void ARingOnTopOfAPortalIsTold()
         {
-            foreach (var (after, x, clean) in new[] { (0.0, "1.00", true), (0.03, "1.00", true), (0.2, "1.00", false), (0.0, "2.00", false) })
+            // guest-leaves-3p 2027-01-01_12-41-14, 25.2 s: on the host only; the mod sets a wizard down with one of the two (SetDownBeside).
+            foreach (var (guest, clean) in new[] { (false, false), (true, true) })
             {
                 var s = new Session();
                 foreach (var events in new[] { s.Host, s.Guest }) events.Add(New(20, "cos", "901", "SpawnPortal", "1.00", "0.00"));
-                s.Host.Add(New(20 + after, "cos", "902", "TeleportEffect", x, "0.00"));
-                T.Check(Compare(s).Mismatches.All(m => m.Kind != "cos") == clean, $"{after} s later at {x}: clean should be {clean}");
+                s.Host.Add(New(20, "cos", "902", "TeleportEffect", "1.00", "0.00"));
+                if (guest) s.Guest.Add(New(20, "cos", "902", "TeleportEffect", "1.00", "0.00"));
+                T.Check(Compare(s).Mismatches.All(m => m.Kind != "cos") == clean, $"on the guest too: {guest}");
             }
         }
 
@@ -5985,7 +6120,7 @@ namespace SyncCompare.Tests
                 if (second > 0) s.Host.Add(New(50.543, "feel", "-", "hitchMs", second.ToString()));
                 foreach (var list in new[] { s.Host, s.Guest }) list.ByTime();
                 var c = Compare(s);
-                T.Check(c.Mismatches.Exists(m => m.Kind == "wst") != clean, $"{what}: clean should be {clean}: {c.Mismatches.FirstOrDefault()?.Text}");
+                T.Check(c.Mismatches.Exists(m => m.Kind == "wst") != clean, $"{what}: clean should be {clean}: " + string.Join(" | ", c.Mismatches.Select(m => m.T + " " + m.Text)));
                 T.Check(!clean || c.Excused.Any(e => e.Rule == "ComeTogether"), $"{what}: counted");
             }
         }
@@ -6011,7 +6146,7 @@ namespace SyncCompare.Tests
                 if (frame > 0) s.Host.Add(New(50.254, "feel", "-", "hitchMs", frame.ToString()));
                 foreach (var list in new[] { s.Host, s.Guest }) list.ByTime();
                 var c = Compare(s);
-                T.Check(c.Mismatches.Exists(m => m.Kind == "wst") != clean, $"{what}: clean should be {clean}: {c.Mismatches.FirstOrDefault()?.Text}");
+                T.Check(c.Mismatches.Exists(m => m.Kind == "wst") != clean, $"{what}: clean should be {clean}: " + string.Join(" | ", c.Mismatches.Select(m => m.T + " " + m.Text)));
                 T.Check(!clean || c.Excused.Any(e => e.Rule == "ComeTogether"), $"{what}: counted");
             }
         }
@@ -6185,6 +6320,51 @@ namespace SyncCompare.Tests
             }
 
             Ev Strikes(double t, double at, string by) => Strike(t, at, 4, "w0", by);
+        }
+
+        // spells-versus-chaos-guest 2027-01-01_22-38-28, 150.7 s: the same with other lancers around the same wizard, whose hits lay in that tenth of a second. The host's pillar struck on, so it had met nobody.
+        [Test]
+        private static void ThePillarThatMetSomebodyOnTheGuestOnlyBesideOthers()
+        {
+            foreach (var (what, hostsX, hostsBlows, hostsLast, guestMet, both, by, clean) in new[]
+            {
+                ("as recorded", 3.0, 4, false, true, false, "w1", true), ("the host's struck only once", 3.0, 1, false, true, false, "w1", false),
+                ("the host's met somebody too, and its last blow lay elsewhere", 3.0, 1, true, true, false, "w1", false), ("the host's stood elsewhere", 3.3, 4, false, true, false, "w1", false),
+                ("the host had none", 3.0, 0, false, true, false, "w1", false), ("it struck for no reason: the hits were the others'", 3.0, 4, false, false, false, "w1", false),
+                ("another one struck for no reason at the same moment", 3.0, 4, false, true, true, "w1", false), ("a friend's", 3.0, 4, false, true, false, "w2", false),
+            })
+            {
+                var s = new Session();
+                // Another lancer a little beside it, whose pillar met that wizard on both screens while this one came up, and was over.
+                foreach (var side in new[] { s.Host, s.Guest })
+                {
+                    double late = side == s.Host ? 0.033 : 0;
+                    side.Add(Strike(49.934 + late, 3.9, 4, by, "UsePhantomLancers"));
+                    side.Add(New(50.016 + late, "hit", "w0", "5", "0", by));
+                    side.Add(Strike(50.032 + late, 3.9, 4, by, "UsePhantomLancers"));
+                }
+                s.Guest.Add(Strike(50, 3, 4, by, "UsePhantomLancers"));
+                s.Guest.Add(Beat(50.099, 3));
+                if (guestMet) s.Guest.Add(New(50.099, "hit", "w0", "5", "0", by));
+                s.Guest.Add(Strike(50.099, 3, 4, by, "UsePhantomLancers"));
+                if (hostsBlows > 0) s.Host.Add(Strike(50.033, hostsX, 4, by, "UsePhantomLancers"));
+                for (int i = 0; i < hostsBlows; i++) s.Host.Add(Beat(50.132 + i * 0.12, hostsX));
+                if (hostsLast) { s.Host.Add(New(50.132, "hit", "w0", "5", "0", by)); s.Host.Add(Strike(50.132, 5.5, 4, by, "UsePhantomLancers")); }
+                if (both)
+                {
+                    // Nothing was hit by this one, and it is the one that the hit could be taken for.
+                    s.Guest.Add(Strike(49.99, 2, 4, by, "UsePhantomLancers"));
+                    s.Guest.Add(Beat(50.098, 2));
+                    s.Guest.Add(Strike(50.098, 2, 4, by, "UsePhantomLancers"));
+                    s.Host.Add(Strike(50.023, 2, 4, by, "UsePhantomLancers"));
+                    for (int i = 0; i < 4; i++) s.Host.Add(Beat(50.131 + i * 0.12, 2));
+                }
+                foreach (var list in new[] { s.Host, s.Guest }) list.ByTime();
+                var found = Compare(s).Mismatches.FindAll(m => m.Kind == "atk");
+                T.Check(found.Count == 0 == clean, $"{what}: clean should be {clean}: {found.FirstOrDefault()?.Text}");
+            }
+
+            Ev Beat(double t, double at) => New(t, "snd", "9007", "ChaosStormEnd", Session.N(at), "4.00", "1", "0", "0", "-1.00", "1.00");
         }
 
         // versus-duel-4p 2026-12-27_12-11-53, 82.4 s: a swing, 55 ms of standing, the next cast. The copy began the swing 36 ms late, so 5 ms
@@ -6527,6 +6707,93 @@ namespace SyncCompare.Tests
             }
         }
 
+        // crowd-cost 2027-01-02_02-28-05, 41.1 s: a rogue for which Chase finds no path goes back for a picture and on, twice, each time over within 50 ms.
+        [Test]
+        private static void ShortBurstsOfGoBackAreOneGlimpseEach()
+        {
+            var twice = new[] { 41.112, 41.361 };
+            foreach (var (what, bursts, stepMs, other, settles, guest, clean) in new[]
+            {
+                ("as recorded", twice, 16, "GoBack", "Chase", "Chase", true),
+                ("each over just within two sendings", twice, 33, "GoBack", "Chase", "Chase", true),
+                ("longer than two sendings, each turn shorter", twice, 45, "GoBack", "Chase", "Chase", true),
+                ("each turn longer than two sendings", new[] { 41.112 }, 130, "GoBack", "Chase", "Chase", false),
+                ("four of them in a second", new[] { 41.112, 41.361, 41.6, 41.85 }, 16, "GoBack", "Chase", "Chase", true),
+                ("another state in turn", twice, 16, "Lunge", "Chase", "Chase", false),
+                ("the host's stays back, the guest's does not", twice, 16, "GoBack", "GoBack", "Chase", false),
+                ("the guest's is in neither all the while", twice, 16, "GoBack", "Chase", "Idle", false),
+            })
+            {
+                var s = new Session();
+                foreach (var side in new[] { s.Host, s.Guest }) side.Add(New(40, "est", "900", "Chase"));
+                if (guest != "Chase") s.Guest.Add(New(40.5, "est", "900", guest));
+                foreach (double from in bursts)
+                {
+                    for (int i = 0; i < 3; i++) s.Host.Add(New(from + i * stepMs / 1000.0, "est", "900", i % 2 == 0 ? other : "Chase"));
+                    s.Host.Add(New(from + 3 * stepMs / 1000.0, "est", "900", "Chase"));
+                    // The guest hears of a new number and enters the chase anew.
+                    if (guest == "Chase") s.Guest.Add(New(from + 3 * stepMs / 1000.0 + 0.04, "est", "900", "Chase"));
+                }
+                if (settles != "Chase") s.Host.Add(New(42.5, "est", "900", settles));
+                if (guest != "Chase") s.Guest.Add(New(43, "est", "900", "Chase"));
+                var c = Compare(s);
+                T.Check(c.Mismatches.Count == 0 == clean, $"{what}: clean should be {clean}: {c.Mismatches.FirstOrDefault()?.Text}");
+            }
+
+            // 52.6 s there: a picture of Surround before it; and 118.3 s: three short ones and the one picture of Surround before the attack.
+            foreach (var (what, host) in new[]
+            {
+                ("Surround before it", new[] { (41.0, "Surround"), (41.017, "Chase"), (41.033, "GoBack"), (41.049, "Chase"), (41.066, "GoBack"), (41.082, "Chase"),
+                    (41.73, "Surround"), (41.746, "Chase"), (41.78, "Surround"), (41.796, "Attack") }),
+                ("three and a Surround", new[] { (41.0, "GoBack"), (41.016, "Chase"), (41.431, "GoBack"), (41.447, "Chase"), (41.497, "GoBack"), (41.513, "Chase"),
+                    (41.928, "Surround"), (41.944, "Attack") }),
+            })
+            {
+                var s = new Session();
+                foreach (var side in new[] { s.Host, s.Guest }) side.Add(New(40, "est", "900", "Chase"));
+                foreach (var (at, state) in host) s.Host.Add(New(at, "est", "900", state));
+                s.Guest.Add(New(host[^1].Item1 + 0.05, "est", "900", "Attack"));
+                var c = Compare(s);
+                T.Check(c.Mismatches.Count == 0, $"{what}: {c.Mismatches.FirstOrDefault()?.Text}");
+            }
+
+            // On one guest alone it is the guest's own.
+            var one = new Session();
+            foreach (var side in new[] { one.Host, one.Guest }) side.Add(New(40, "est", "900", "Chase"));
+            foreach (double from in twice)
+                for (int i = 0; i < 4; i++) one.Guest.Add(New(from + i * 0.016, "est", "900", i % 2 == 0 ? "GoBack" : "Chase"));
+            T.Check(Compare(one).Mismatches.Any(m => m.Text.Contains("guest flickered")), $"only on the guest: {Compare(one).Mismatches.FirstOrDefault()?.Text}");
+        }
+
+        // clear-view-4p 2027-01-02_04-07-12, 75.7 s: an archer goes back for 55 ms in the middle of its chase; no message has that, only the new chase, which the guest's enters anew.
+        [Test]
+        private static void ALoneGoBackThatNoMessageToldIsNoStepOutOfOrder()
+        {
+            foreach (var (what, back, ms, anew, clean) in new[]
+            {
+                ("as recorded", "GoBack", 55, 0.07, true), ("over within two sendings", "GoBack", 90, 0.07, true), ("long enough to be told", "GoBack", 150, 0.07, false), ("another state", "Lunge", 55, 0.07, false),
+                ("the guest's anew long after it", "GoBack", 55, 0.4, false),
+            })
+            {
+                var s = new Session();
+                foreach (var (at, state) in new[] { (75.107, "Chase"), (75.174, "GoBack"), (75.207, "Chase"), (75.223, "GoBack"), (75.257, "Chase"), (75.378, "GoBack"), (75.411, "Chase") })
+                    s.Host.Add(New(at, "est", "900", state));
+                double on = 75.56 + ms / 1000.0;
+                s.Host.Add(New(75.56, "est", "900", back));
+                s.Host.Add(New(on, "est", "900", "Chase"));
+                s.Host.Add(New(75.984, "est", "900", "Hurt"));
+                foreach (var (at, state) in new[] { (75.173, "Chase"), (75.239, "GoBack"), (75.288, "GoBack"), (75.339, "Chase"), (75.455, "GoBack"), (75.487, "Chase") })
+                    s.Guest.Add(New(at, "est", "900", state));
+                s.Guest.Add(New(on + anew, "est", "900", "Chase"));
+                s.Guest.Add(New(76.144, "est", "900", "Hurt"));
+                s.Host.ByTime();
+                s.Guest.ByTime();
+                var c = Compare(s);
+                var found = c.Mismatches.Where(m => m.Kind == "est").Select(m => m.Text).ToList();
+                T.Check(found.Count == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", found)}");
+            }
+        }
+
         // relic-kinds-2 2026-12-29_07-01-16, 166.0 s: in a long one the guest has to be in one of the two all the while, not only at some time.
         [Test]
         private static void OutOfTheTwoInTheMiddleOfALongOneIsWrong()
@@ -6550,7 +6817,7 @@ namespace SyncCompare.Tests
         {
             foreach (var (what, between, guestShowsIt, guestStands, clean) in new[]
             {
-                ("as recorded", "Hurt", true, "GoBack", true), ("the guest shows no blow", "Hurt", false, "GoBack", false), ("no blow, but another state", "Idle", true, "GoBack", false),
+                ("as recorded", "Hurt", true, "GoBack", true), ("the guest shows no blow", "Hurt", false, "GoBack", false), ("no blow, but another state that both show", "Idle", true, "GoBack", true), ("one that the guest lacks", "Idle", false, "GoBack", false),
                 ("the guest shows neither of the two", "Hurt", true, "Attack", false),
             })
             {
@@ -6693,7 +6960,7 @@ namespace SyncCompare.Tests
             {
                 ("as recorded", 18, 7, "Surround", 1, true), ("over within two sendings", 14, 7, "Surround", 0, true),
                 ("0.264 s in all", 24, 11, "Surround", 1, true), ("0.312 s in all", 24, 13, "Surround", 0, false),
-                ("0.504 s in all", 24, 21, "Surround", 0, false), ("the guest stays in the other one", 18, 7, "Chase", 0, false),
+                ("0.504 s in all, and the guest ends as the host", 24, 21, "Surround", 1, true), ("the guest stays in the other one", 18, 7, "Chase", 0, false),
             })
             {
                 var s = new Session();
@@ -6750,10 +7017,35 @@ namespace SyncCompare.Tests
             }
         }
 
+        // versus-match-chaos 2027-01-02_05-46-41, 172.6 s: the burst ended in a Chase of 55 ms, which the guest showed 7 ms after the host's had gone on. Times of client2, after the clocks were laid together.
         [Test]
-        private static void TwoBurstsOfSurroundWithinASecondAreAFlicker()
+        private static void TheLastOfSuchABurstMayBeShorterThanItsWay()
         {
-            foreach (var (apart, clean) in new[] { (1.2, true), (0.5, false) })
+            foreach (var (what, shown, next, chase, goesOn, clean) in new[]
+            {
+                ("as recorded", "Chase", "Surround", 172.734, 172.787, true), ("it never showed that Chase of 55 ms", "Surround", "Surround", 172.734, 172.787, true),
+                ("it went on to something else", "Chase", "GoBack", 172.734, 172.787, false), ("long after the host's", "Chase", "Surround", 173.4, 173.45, false),
+            })
+            {
+                var s = new Session();
+                foreach (var side in new[] { s.Host, s.Guest }) { side.Add(New(165, "est", "3", "Hurt")); side.Add(New(166, "est", "3", "Chase")); }
+                foreach (var (at, state) in new[] { (172.537, "Surround"), (172.547, "Chase"), (172.580, "Surround"), (172.589, "Chase"), (172.617, "Surround"), (172.635, "Chase"), (172.655, "Surround"),
+                    (172.672, "Chase"), (172.727, "Surround"), (172.787, "Attack"), (173.555, "Surround") })
+                    s.Host.Add(New(at, "est", "3", state));
+                foreach (var (at, state) in new[] { (172.611, "Chase"), (172.676, "Surround"), (chase, shown), (goesOn, next), (goesOn + 0.058, "Attack"), (173.62, "Surround") })
+                    s.Guest.Add(New(at, "est", "3", state));
+                s.Host.ByTime();
+                s.Guest.ByTime();
+                var c = Compare(s);
+                var found = c.Mismatches.Where(m => m.Kind == "est").Select(m => m.Text).ToList();
+                T.Check(found.Count == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", found)}");
+            }
+        }
+
+        [Test]
+        private static void TwoBurstsOfSurroundWithinASecondAreTheHostsToo()
+        {
+            foreach (var (apart, clean) in new[] { (1.2, true), (0.5, true) }) // the second was told until 2027-01-02: the guest shows a part of both, in order (ToAndFroTests)
             {
                 var s = new Session();
                 foreach (var side in new[] { s.Host, s.Guest }) side.Add(New(37, "est", "3", "Hurt"));
@@ -6996,40 +7288,61 @@ namespace SyncCompare.Tests
             }
         }
 
-        // landing-press-versus 2026-12-28_17-17-27, 16.0 s: the recorder wrote the sound of the host's second portal and not its picture.
+        // The recorder leaves out a portal's picture beside another one of a moment ago and writes "hid" with its place.
         [Test]
-        private static void APortalJustAfterAnotherIsToldByItsSound()
+        private static void APortalJustAfterAnotherIsToldByWhatTheRecorderLeftOut()
         {
-            foreach (var (what, x, clean) in new[] { ("the same spot", "36.00", true), ("another spot", "33.00", false), ("no sound there", "", false) })
+            foreach (var (what, x, guests, clean) in new[]
+            {
+                ("the same spot", "36.00", "cos", true), ("another spot", "35.00", "cos", false), ("none there", "", "cos", false),
+                ("left out on both", "36.00", "hid", true), ("the guest's left out one elsewhere", "35.00", "hid", false), ("the guest's left out one, none on the host", "", "hid", false),
+            })
             {
                 var s = new Session();
                 foreach (var side in new[] { s.Host, s.Guest })
                 {
                     side.Last(e => e.Kind == "scene" && e.T <= At(48)).F = new[] { "PvPArena" };
-                    side.Add(New(48.4, "cos", "5", "SpawnPortal", "10.00", "-23.00"));
+                    side.Add(New(48.4, "cos", "5", "SpawnPortal", "37.00", "-16.50"));
                     side.Add(New(48.484, "snd", "6", "DropSpell", "0.00", "0.00", "0", "0", "0"));
                 }
-                s.Guest.Add(New(48.484, "cos", "6", "SpawnPortal", "36.00", "-16.50"));
-                s.Guest.Add(New(48.484, "snd", "7", "Teleport", "36.00", "-16.50", "1", "0", "0"));
-                if (x != "") s.Host.Add(New(48.484, "snd", "7", "Teleport", x, "-16.50", "1", "0", "0"));
-                var found = Compare(s).Mismatches.Where(m => m.Kind == "cos").ToList();
+                s.Guest.Add(New(48.484, guests, guests == "hid" ? "-" : "6", "SpawnPortal", "36.00", "-16.50"));
+                if (x != "") s.Host.Add(New(48.484, "hid", "-", "SpawnPortal", x, "-16.50"));
+                var found = Compare(s).Mismatches.Where(m => m.Text.Contains("portal")).ToList();
                 T.Check(found.Count == (clean ? 0 : 1), $"{what}: {found.Count} mismatches: {found.FirstOrDefault()?.Text}");
             }
+        }
 
-            // Its sound and its picture a millisecond apart are one portal, whatever the time is.
-            for (int ms = 0; ms < 10; ms++)
+        // spells-versus-chaos-guest 2027-01-01_22-59-14, 55.7 s: the sound of the guest's own Chaos Lunge signature, in the frame of the arena's arcana, was taken for a portal.
+        [Test]
+        private static void ASoundOfTeleportingIsNoPortal()
+        {
+            foreach (var (what, guests, lunge, hostsLunge, clean) in new[]
+            {
+                ("as recorded", "18.00", "23.25", 0.033, true), ("the arena's portal elsewhere on the guest", "12.00", "23.25", 0.033, false),
+                ("the arena's portal missing on the guest", "", "23.25", 0.033, false), ("the arena's portal missing, the lunge at its spot", "", "18.00", 0.033, false),
+                ("the lunge's sound elsewhere on the host", "18.00", "20.00", 0.033, true),
+            })
             {
                 var s = new Session();
                 foreach (var side in new[] { s.Host, s.Guest })
                 {
                     side.Last(e => e.Kind == "scene" && e.T <= At(48)).F = new[] { "PvPArena" };
-                    side.Add(New(48.4 + ms / 1000.0, "snd", "6", "DropSpell", "0.00", "0.00", "0", "0", "0"));
-                    string x = side == s.Host ? "30.00" : "33.00";
-                    side.Add(New(48.4 + ms / 1000.0, "snd", "7", "Teleport", x, "-16.50", "1", "0", "0"));
-                    side.Add(New(48.401 + ms / 1000.0, "cos", "6", "SpawnPortal", x, "-16.50"));
+                    // Another one, so that the kind itself is no difference.
+                    side.Add(New(48.2, "cos", "5", "SpawnPortal", "37.00", "-19.00"));
+                    side.Add(New(48.5, "snd", "7", "DropSpell", "0.00", "0.00", "0", "0", "0", "-1.00", "1.00"));
+                    string place = side == s.Host ? "18.00" : guests;
+                    if (place == "") continue;
+                    side.Add(New(48.5, "snd", "8", "Teleport", place, "-16.50", "1", "0", "0", "-1.00", "1.00"));
+                    side.Add(New(48.5, "cos", "6", "SpawnPortal", place, "-16.50"));
                 }
-                int found = Compare(s).Mismatches.Where(m => m.Kind == "cos").Sum(m => 1);
-                T.Check(found == 1, $"{ms} ms: {found} mismatches for one portal");
+                s.Guest.Add(New(48.498, "snd", "6", "Teleport", lunge, "-22.00", "1", "0", "0", "-1.00", "1.04"));
+                s.Host.Add(New(48.5 + hostsLunge, "snd", "6", "Teleport", "23.25", "-22.00", "1", "0", "0", "-1.00", "0.98"));
+                s.Host.ByTime();
+                s.Guest.ByTime();
+                // One that is missing altogether is told by the rule of all effects as well.
+                var found = Compare(s).Mismatches.Where(m => m.Kind == "cos").ToList();
+                T.Check(found.Count == 0 == clean && (guests == "" || found.Count == (clean ? 0 : 1)), $"{what}: {found.Count} mismatches: {string.Join(" / ", found.Select(m => m.Text))}");
+                T.Check(found.All(m => !m.Text.Contains("23.25")), $"{what}: the lunge was taken for a portal");
             }
         }
 
@@ -7164,7 +7477,7 @@ namespace SyncCompare.Tests
                     else
                     {
                         list.Add(New(44.4, "pic", "e3", "RunRight", "0.00", "1.87", "1383", "1400", "1.00", "750"));
-                        for (double t = 44.4 + lasts; t < 45.01; t += lasts) list.Add(New(t, "pic", "e3", "RunRight", "0.00", "0.02", ((int)(lasts * 1000) - 17).ToString(), ((int)(lasts * 1000)).ToString(), left, "750"));
+                        for (double t = 44.4 + lasts; t < 45.01; t += lasts) list.Add(New(t, "pic", "e3", "RunRight", "0.00", Session.N((lasts - 0.017) / 0.75), ((int)(lasts * 1000) - 17).ToString(), ((int)(lasts * 1000)).ToString(), left, "750"));
                     }
                     for (double t = 45.05; t < 45.3; t += 0.05) list.Add(New(t, "pic", "e3", "RunRight", "0.00", "0.04", "33", "50", "0.50", "750"));
                     list.ByTime();
@@ -12344,6 +12657,32 @@ namespace SyncCompare.Tests
             {
                 string says = LetGo("est", "3", -1, 39, 71, s => s.Host.AddRange(new[] { New(from, "est", "3", name), New(to, "est", "3", "Hurt") }), "Hurt");
                 T.Check(says == "" == clean, what + ": " + says);
+            }
+        }
+
+        // clear-view-4p 2027-01-02_02-34-50, 75.1 s: free on the host for 149 ms, caught again in a frame of 157 ms of the guest, which then let it go for 29 ms.
+        [Test]
+        private static void AFreedomThatALongFrameOfTheGuestCutToAGlimpseIsTheHosts()
+        {
+            foreach (var (what, state, from, to, frameEnds, frame, freeMs, clean) in new[]
+            {
+                ("as recorded", "Chase", 37.175, 37.324, 37.352, 157, 29, true),
+                ("shown in the first picture after the frame", "Chase", 37.175, 37.324, 37.398, 157, 29, true),
+                ("shown long after the frame", "Chase", 37.175, 37.324, 37.33, 157, 29, false),
+                ("the guest had no long frame", "Chase", 37.175, 37.324, 37.398, 0, 29, false),
+                ("the frame began after the host had caught it", "Chase", 37.175, 37.324, 37.398, 45, 29, false),
+                ("the frame was over before", "Chase", 37.175, 37.324, 37.30, 157, 29, false),
+                ("another state", "Surround", 37.175, 37.324, 37.398, 157, 29, false),
+                ("free for longer on the guest", "Chase", 37.175, 37.324, 37.398, 157, 85, false),
+                ("the host's was held all along", "", 0.0, 0.0, 37.398, 157, 29, false),
+            })
+            {
+                string says = LetGo("est", "3", -1, freeMs, 17, s =>
+                {
+                    if (state != "") s.Host.AddRange(new[] { New(from, "est", "3", state), New(to, "est", "3", "Hurt") });
+                    if (frame > 0) s.Guest.Add(New(frameEnds, "feel", "-", "hitchMs", frame.ToString()));
+                }, "Hurt");
+                T.Check(says == "" == clean, $"{what}: clean should be {clean} {says}");
             }
         }
 

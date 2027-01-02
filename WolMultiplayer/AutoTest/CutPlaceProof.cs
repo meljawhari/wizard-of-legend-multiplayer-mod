@@ -22,6 +22,8 @@ namespace WolMultiplayer.AutoTest
     //   leaves-falling-<arcana> the same when the host's wizard falls into a pit in the middle of a Frost Wing Dash
     //   leaves-iced-<arcana>    the same for those that count from the wizard, when a blow freezes it in the first picture: the ice ends the cast a picture later, and the host's wizard has gone on by then.
     //                          Without DashEndPlace.Told the host's ends 0.4 units and more further on than the guest's. Without StepShots.IceComes the host can have a bubble more.
+    //   leaves-over-<arcana>   the same when the host's cast has let go of its thing by itself and runs on: the blow comes in that moment, and the guest's copy, which is made to hold its thing a little
+    //                          longer, lets go of it where the host's did. Without DashEndPlace.KeepPlace it is at the host's wizard.
     //   Without the fix: take a row out of DashEndPlace.Leave, and the step of that arcana fails. Leave out the line with DashEndPlace.Cut in LateShots.EndByFall, and
     //   leaves-falling fails. Leave out the BodyMoves.By in DashEndPlace.ToThePlace, and those fail that hold something, 5 units apart.
     [Scenario("cut-place")]
@@ -39,12 +41,13 @@ namespace WolMultiplayer.AutoTest
         private static CutPlaceProof? _running;
         private string _mode = "";
         private Player.SkillState? _cast; // of the host's wizard, on this screen
-        private bool _falls, _ices, _pressed, _hurt, _patched, _isAside;
+        private bool _falls, _ices, _over, _pressed, _hurt, _patched, _isAside;
         private Vector2 _stood; // guest: the copy, before it was put aside. Host: where the blow with the ice met it
         private float _wentOn; // host: from there until the ice ended the cast
         private float _begunAt, _releaseAt = -1f;
         private int _endedIn = -1; // picture
         private bool _emptyHanded;
+        private Vector2? _heldAt; // host: what it held, before the last step that had it
         private int _ahead; // guest: bubbles that its copy had made on the way beyond the host's when the news came
         private int _ring; // the numbers of the bubbles that it left as it ended, in one
         private int _bubbles, _backBefore; // made since the cast was ordered; taken back before it
@@ -64,9 +67,27 @@ namespace WolMultiplayer.AutoTest
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(DashEndPlace), "Cut"), prefix: new HarmonyMethod(typeof(CutPlaceProof), nameof(StepAside)));
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(LateShots), "EndCast", new[] { typeof(Player), typeof(WizardHit), typeof(bool) }), prefix: new HarmonyMethod(typeof(CutPlaceProof), nameof(GoesAhead)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BubbleDash), "CreateBubbleProjectile"), postfix: new HarmonyMethod(typeof(CutPlaceProof), nameof(Bubble)));
+            foreach (var type in LetGoEarly)
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(type, "ExecuteSkill"), prefix: new HarmonyMethod(typeof(CutPlaceProof), nameof(Steps)) { priority = Priority.Last });
             foreach (var type in DashEndPlace.Leave.Keys)
                 F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(type, "OnExit"), prefix: new HarmonyMethod(typeof(CutPlaceProof), nameof(Ends)) { priority = Priority.Last },
                     finalizer: new HarmonyMethod(typeof(CutPlaceProof), nameof(StepBack)) { priority = Priority.Last });
+        }
+
+        // Host: where its thing is before each step. Guest: the copy stays at the step before it would let go, as one that is a picture behind.
+        private static bool Steps(Player.SkillState __instance)
+        {
+            var test = _running;
+            if (test == null || !test._over || test._mode != "cast" || !ReferenceEquals(__instance, test._cast) || !(DashEndPlace.HeldBy(__instance) is Component thing)) return true;
+            if (test.Test.IsHostRole)
+            {
+                test._heldAt = thing.transform.position;
+                return true;
+            }
+            if (test._begunAt == 0f) test._begunAt = Time.unscaledTime;
+            if (Time.unscaledTime - test._begunAt < IntoIt) return true;
+            SyncRecorder.StepApart("the cast of the copy stands still on this screen only, so that it still holds its thing");
+            return false;
         }
 
         private static void Bubble(Player.SkillState __instance, BubbleProjectile ___currentBP)
@@ -109,7 +130,7 @@ namespace WolMultiplayer.AutoTest
             var test = _running;
             if (test == null || test._mode != "cast" || test._left != "" || !ReferenceEquals(__instance, test._cast) || !(test.Test.IsHostRole ? test._hurt : test._isAside)) return;
             var thing = DashEndPlace.HeldBy(__instance);
-            Vector2 at = thing != null ? thing.transform.position : __instance.parent.transform.position;
+            Vector2 at = thing != null ? thing.transform.position : test._over && test._heldAt is Vector2 was ? was : (Vector2)__instance.parent.transform.position;
             test._endedIn = Time.frameCount;
             test._left = string.Join(",", new[] { at.x, at.y }.Select(n => n.ToString("F2", CultureInfo.InvariantCulture)).ToArray());
         }
@@ -138,14 +159,17 @@ namespace WolMultiplayer.AutoTest
                 : (Vector2)SceneThings.One<BossRoomEventHandler>().transform.Find("BossSpawnPosition").position + LowerInTheRoom * Vector2.down);
             foreach (var type in DashEndPlace.Leave.Keys.OrderBy(type => type.Name, StringComparer.Ordinal)) yield return Only(NameOfStep(type, Hit), () => One(type, middle, Hit));
             foreach (var type in CountFromTheWizard) yield return Only(NameOfStep(type, Ices), () => One(type, middle, Ices));
+            foreach (var type in LetGoEarly) yield return Only(NameOfStep(type, Over), () => One(type, middle, Over));
             yield return Only(NameOfStep(typeof(Player.FrostWingDash), Falls), () => One(typeof(Player.FrostWingDash), middle, Falls)); // the last one: it takes a while to come back
             Order("rest");
         }
 
-        private const string Hit = "hit", Ices = "ices", Falls = "falls";
+        private const string Hit = "hit", Ices = "ices", Falls = "falls", Over = "over";
+        private static readonly Type[] LetGoEarly = { typeof(Player.FreezingLungeState), typeof(Player.UseEarthDrill), typeof(Player.UsePiercingShock), typeof(Player.UseShieldCharge) };
         private static IEnumerable<Type> CountFromTheWizard => DashEndPlace.Leave.Where(one => one.Value == "").Select(one => one.Key).OrderBy(type => type.Name, StringComparer.Ordinal);
-        private static string NameOfStep(Type type, string how) => (how == Falls ? "leaves-falling-" : how == Ices ? "leaves-iced-" : "leaves-") + type.Name;
+        private static string NameOfStep(Type type, string how) => (how == Falls ? "leaves-falling-" : how == Ices ? "leaves-iced-" : how == Over ? "leaves-over-" : "leaves-") + type.Name;
         public override Func<IEnumerable<string>> StepNames => () => DashEndPlace.Leave.Keys.Select(type => NameOfStep(type, Hit)).Concat(CountFromTheWizard.Select(type => NameOfStep(type, Ices)))
+            .Concat(LetGoEarly.Select(type => NameOfStep(type, Over)))
             .Concat(new[] { NameOfStep(typeof(Player.FrostWingDash), Falls) });
 
         private IEnumerator One(Type type, Vector2 middle, string how)
@@ -161,6 +185,8 @@ namespace WolMultiplayer.AutoTest
             }
             string name = NameOfStep(type, how), what = $"host {_left}, guest {said} (where the wizard or what it held was as it ended, bubbles, the numbers of its ring, how many more it had made on the way)";
             if (_left == "" || said == Nothing) what += $". The moment did not come in {tries} tries: look at the step first";
+            if (how == Over && _left == "") what += "; the host's cast did not let go of its thing and run on";
+            else if (how == Over && said == Nothing) what += "; the guest's copy held nothing as the word came";
             if (how == Ices && _wentOn < 0f) what += "; the ice did not end the cast";
             else if (how == Ices && _wentOn < Near) what += "; the host's wizard had not moved between the blow and the ice";
             else if (how == Ices && said == Nothing) what += "; the guest's copy had not begun as the word came";
@@ -239,6 +265,8 @@ namespace WolMultiplayer.AutoTest
                     _cast = made;
                     _falls = order[3] == Falls;
                     _ices = order[3] == Ices;
+                    _over = order[3] == Over;
+                    _heldAt = null;
                     _wentOn = -1f;
                     _pressed = _hurt = _isAside = _emptyHanded = false;
                     _endedIn = -1;
@@ -252,7 +280,7 @@ namespace WolMultiplayer.AutoTest
                 case "cast":
                     if (!Test.IsHostRole || _hurt || _cast == null || !ReferenceEquals(wizard.fsm.currentState, _cast)) return;
                     if (_begunAt == 0f) _begunAt = now;
-                    if (!_ices && now - _begunAt < IntoIt || DashEndPlace.Leave[_cast.GetType()] != "" && DashEndPlace.HeldBy(_cast) == null) return;
+                    if (_over ? _heldAt == null || DashEndPlace.HeldBy(_cast) != null : !_ices && now - _begunAt < IntoIt || DashEndPlace.Leave[_cast.GetType()] != "" && DashEndPlace.HeldBy(_cast) == null) return;
                     _hurt = true;
                     _stood = wizard.transform.position;
                     if (_falls) wizard.fsm.ChangeState("Fall", true);

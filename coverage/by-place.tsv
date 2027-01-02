@@ -6,12 +6,14 @@ ArcanaMeets.cs	4	number	Pillars, spikes, sword storm swords, rogues and water ba
 ArrowEnds.cs	1	number	An enemy's arrows, by the number in the fan and the skill. They start where the enemy is in that state on either screen: no friend's lag, 2 is enough. Fans are seconds apart.
 AsksDistance.cs	1	number	A later stab of the thunder rogue goes by the host's word with the number of the state and of the stab. The distance is asked only if that word has not come: whom it struck is known, nothing is matched by it.
 AttackTouchSync.cs	5	skill+place	Enemies' attacks on wizards (chaos balls, big and small, erasers and the last boss's thrown swords by number: several of them fly side by side). They start where the enemy is in that state on either screen: no friend's lag, 2 is enough. The last boss's beams, pillars and circles have a number too: another one is taken only when that one has not come within 0.25 s. A word without a number never goes to a numbered ball. The fourth looks for the wizard's helper that a strike met (Met, 5 units): helpers do stand elsewhere here, and two can be that near. A wrong one, or the enemy itself if there is none, is no fault: the states ask only whether it is a crate, whether it can be pulled along, and (thunder rogue) where its next strikes go, whose damage is the host's. The fifth picks nothing: it counts how many were within 2 where no number decided, and the log says so if there was more than one.
-BodyOverlaps.cs	2	same screen	Which bodies are near on this screen; nothing from the other screen is matched.
+BodyOverlaps.cs	3	same screen	Which bodies, living or dead, are near on this screen; nothing from the other screen is matched.
 CardShuffleSync.cs	2	stands	The card shufflers of the floor, which do not move.
 ChestSyncPatch.cs	3	stands	Chests lie where the host says; the first of the three is host only.
 ContactTraps.cs	4	number	Ice traps by the number of their throw (AttackDice). Other traps are part of the floor.
+DragonFlights.cs	1	same screen	The dragon of this screen that is nearest to a thing that water just broke by the word; what broke stands where it stands on the host. It has to come within 2 units. With two dragons that close the other one may cry, at most that far off.
 ExitPortalSync.cs	2	stands	Portals of the floor.
 GrassSync.cs	3	stands	Tufts of grass, which grow where the floor put them.
+NearestPlace.cs	5	same screen	Where a name or an arrow finds room on this screen; nothing from the other screen is matched.
 Network/AxeStand.cs	2	number	A whirling axe, by the number of its throw. The limit only says that the copy is already where the host's is; a wizard elsewhere moves it by less than that as a rule, and else it goes to the host's place.
 Network/BarrelSlide.cs	1	same thing	One barrel's own way, at the same age on both screens.
 Network/BrokenProps.cs	1	stands	Props by where they first stood.

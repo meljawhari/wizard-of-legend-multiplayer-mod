@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="#installation">How to install</a> &nbsp;|&nbsp;
+  <a href="docs/INSTALL.md">How to install</a> &nbsp;|&nbsp;
   <a href="../../releases">Download</a> &nbsp;|&nbsp;
   <a href="#how-to-play">How to play</a> &nbsp;|&nbsp;
   <a href="CHANGELOG.md">What's new</a>
@@ -23,13 +23,23 @@
 Wizard of Legend itself only has local co-op for two players on one screen. With this mod, each friend plays on their own
 computer, over the internet or your local network: co-op runs through the dungeon, or free-for-all versus matches.
 
+## Install
+
+<!-- THUNDERSTORE
+- **[With a mod manager](docs/INSTALL.md#with-a-mod-manager)**, the easiest way: a free program installs the mod and keeps it up to date.
+- **[By hand](docs/INSTALL.md#by-hand)**: you copy the files into the game's folder yourself.
+THUNDERSTORE -->
+
+**[How to install](docs/INSTALL.md)**: every click explained, no experience needed. The same page says how to update, how to remove the
+mod, and what to do if it does not work.
+
 ## What it does
 
 - **Co-op for 2-4 players:** tutorial, hub, dungeon floors and bosses together. Gold is shared.
 - **Versus for 2-4 players:** free-for-all rounds, last wizard standing wins.
 - **Your own wizard and your own save:** your outfit, arcana and relic come from your save, and a
   friend's loadout is never written into it.
-- **Join by Steam invite or by address** (invites are new; joining a friend by one has worked).
+- **Join by Steam invite or by address** (invites are new: see [what has been tried](#known-limitations)).
 - **A lobby** that shows who is in, their ping and who is ready.
 - **Join late or come back:** friends can join a running game, and a friend whose connection
   drops reconnects to the same wizard.
@@ -48,7 +58,7 @@ What's new in each version: see the [changelog](CHANGELOG.md).
 you can, with up to four players, each on their own computer.
 
 **How do I play Wizard of Legend online with friends?** Everybody needs the game and the same version of this mod. One of you
-picks **Online Multiplayer** on the title screen, then **Host Game**, and invites the others through Steam or gives them an address.
+picks **Online** on the title screen, then **Host Game**, and invites the others through Steam or gives them an address.
 
 **Can 3 or 4 players play together?** Yes, in co-op and in versus.
 
@@ -77,70 +87,34 @@ picks **Online Multiplayer** on the title screen, then **Host Game**, and invite
 |---|---|
 | Windows | Supported |
 | Linux / Steam Deck (via Proton) | Should work (uses the Windows version of the game) - not yet tested |
-| macOS | Untested - may work, see the macOS notes below |
+| macOS | Untested - may work, see the [macOS notes](docs/INSTALL.md#macos-untested) |
 
 Players on different platforms can play together as long as everyone has the same mod version.
-
-## Installation
-
-### Step 1 - Install BepInEx 5 (the mod loader)
-
-Download **BepInEx 5.4.x** (5.4.23 is tested) from the
-[BepInEx releases page](https://github.com/BepInEx/BepInEx/releases). Use version 5, not 6.
-
-**Windows**
-1. Download `BepInEx_win_x64_5.4.x.zip`.
-2. Extract it into your Wizard of Legend folder, next to `WizardOfLegend.exe`
-   (in Steam: right-click the game > Manage > Browse local files).
-3. Start the game once and quit. A `BepInEx/plugins` folder now exists.
-
-**Linux / Steam Deck (Proton)**
-1. Download `BepInEx_win_x64_5.4.x.zip` (the Windows version - the game runs through Proton).
-2. Extract it into the game folder, next to `WizardOfLegend.exe`.
-3. In Steam, open the game's Properties > Launch Options and enter:
-   `WINEDLLOVERRIDES="winhttp=n,b" %command%`
-4. Start the game once and quit.
-
-**macOS (untested)**
-1. Download the macOS/Unix build of BepInEx 5.4.x.
-2. Extract it into the game folder and follow the
-   [BepInEx installation guide](https://docs.bepinex.dev/articles/user_guide/installation/index.html)
-   to set up `run_bepinex.sh` and the Steam launch option.
-3. Start the game once and quit. If it works on your Mac, please let us know!
-
-### Step 2 - Install the mod
-
-1. Download `WolMultiplayer-vX.Y.Z.zip` from the
-   [Releases page](../../releases).
-   The same zip works on every platform.
-2. Extract it into `BepInEx/plugins/` inside your game folder, so that folder contains:
-   - `WolMultiplayer.dll`
-   - `LiteNetLib.dll`
-   - `System.Runtime.Serialization.dll`
-   - the `WolHud` folder (connection signal icons)
-   - `WolMultiplayer-LICENSE.txt` and `WolMultiplayer-THIRD-PARTY-NOTICES.md` (the licences; the mod runs without them)
-3. Start the game. You should see a new **Online Multiplayer** option on the title screen.
 
 ## How to play
 
 ### Connecting
 
 **Host**
-1. Pick **Online Multiplayer** on the title screen, then **Host Game**. The lobby opens.
-2. Bring your friends in: pick **Invite Friends**, or give them your address. The lobby shows it: "At home" for friends in the same
-   house, "By VPN" for friends in the same virtual LAN tool. The port is 7890.
+1. Pick **Online** on the title screen, then **Host Game**. The lobby opens.
+2. Bring your friends in: pick **Invite Friends** and choose them. That is the easiest way, above all if you are not in the same house.
+   Or give them your address. The lobby shows it: "At home" for friends in the same house, "By VPN" for friends in the same virtual
+   LAN tool. The port is 7890.
 3. When they are in, pick **Start Adventure** or **Start Versus**.
 
 **Friends**
-1. Pick **Online Multiplayer**, then **Join Game**, type the host's address (four numbers, such
+1. Start the game with the mod and wait for the title screen. Then accept the Steam invite: in Steam's friends window, or in the
+   game itself. Without an invite, pick **Online**, then **Join Game**, type the host's address (four numbers, such
    as `192.168.1.20`) and press Enter. The address is remembered. With a controller, a small keyboard opens on the screen.
 2. In the lobby, pick **Ready** when you want to start. The host can start without it.
 3. If the host is already playing, you are brought into the game.
 
 **Steam invites** are new. Joining a friend by one has worked with real Steam. If one does not work for you, join by address.
-- **Invite Friends** is shown to the host when Steam is running. It opens Steam's invite window,
-  which needs the Steam Overlay. Joining by address keeps working beside it.
-- A friend accepts the invite in Steam. If they are in a run, they join once they are back on the
+- **Invite Friends** is shown to the host when Steam is running. It opens Steam's invite window. Without the Steam
+  Overlay, for example when the game was not started by Steam, a list of your Steam friends who are online opens instead:
+  choose one to invite them. Joining by address keeps working beside it.
+- A friend accepts the invite in Steam, or in the game: the title screen shows who invites, with **Join** and **Not Now**.
+  Later the invite is under **Online**. If they are in a run, they join once they are back on the
   title screen.
 
 **Password (optional):** the host and friends enter the same one in **Multiplayer Settings**
@@ -170,6 +144,8 @@ summary and can leave with Cancel.
 
 1. The host picks **Start Versus** in the lobby.
 2. Fight free-for-all rounds. The last wizard standing wins the round.
+   With 3 or 4 players, once you have fallen the camera shows those who are still fighting. Press **Interact** to watch
+   one of them, the next one, or everyone again.
 3. When the match ends, the winner chooses rematch or exit.
 
 ### When you fall (co-op)
@@ -231,7 +207,7 @@ pickups) arrives with your ping, shown in the top-right corner. The game plays b
 
 ## Settings
 
-Change them in the game under **Multiplayer Settings**: in the **Online Multiplayer** menu on the
+Change them in the game under **Multiplayer Settings**: in the **Online** menu on the
 title screen or in the lobby, or under **Multiplayer** in the pause menu during a session. They are saved in
 `BepInEx/config/dev.wol.multiplayer.cfg`; if you edit that file, do it while the game is closed.
 
@@ -252,9 +228,18 @@ The others see your Steam name unless you set **Your Name**.
 | Your Name | None | Each player | The name your friends see. Leave it empty to use your Steam name. | At once | `Players/Name` |
 | Friend Arrows | On | Each player | An arrow at the screen edge points to anyone who is out of sight. | At once | `Players/OffscreenArrows` |
 | Friend Health | On | Each player | A small health bar under the name of each of the others. | At once | `Players/FriendHealth` |
+| Outlines | Players | Each player | An outline above all spells, so you find yourself and others in a big fight: Off, You, Players, or Players and Enemies. Only on your own screen. | At once | `Players/ClearView` |
 | Connection Display | On | Each player | Shows your delay to the host in the top right corner. The host sees the number of players. | At once | `Network/ConnectionDisplay` |
 | Pings and Emotes | On | Each player | Middle click, T or left stick click marks a spot; hold it or press 1-4 to emote. | At once | `Social/PingAndEmotes` |
-| Tougher Enemies | Off | Host | Enemies have 1.5 times the health with three wizards, twice the health with four. | In the next level | `Session/TougherEnemies` |
+| Group Balance | By Group | Host | Sets the six options below: Original, By Group, Harder or Easier. It says Custom if you change one of them. | In the next level | `Balance/GroupBalance` |
+| Enemy Health | By Group | Host | Bosses have 1.5 times the health for three wizards, twice for four; other enemies 1.2 and 1.33 times, as there are more of them. | In the next level | `Balance/EnemyHealth` |
+| Number of Enemies | By Group | Host | A quarter more enemies for three wizards, half as many again for four. | In the next level | `Balance/EnemyNumber` |
+| Rooms per Floor | By Group | Host | One more room for three or four wizards. More (also in Harder): two, one for two wizards, and floors take a little longer to load. The number of floors stays the same. | In the next level | `Balance/RoomsPerFloor` |
+| Boss Stuns | By Group | Host | Three or four wizards can hold a boss in its stun only about as long as two can. | In the next level | `Balance/BossStuns` |
+| Relics and Arcana | By Group | Host | Chests and bosses give twice as many for three or four wizards. One Each: one for every wizard. | In the next level | `Balance/Loot` |
+| Gold | By Group | Host | All share one purse. 1.5 times the gold for three wizards, twice for four. | In the next level | `Balance/Gold` |
+
+By Group changes nothing for two wizards: they play the game's own co-op. Versus and playing without a session are never changed.
 
 ## Known limitations
 
@@ -262,7 +247,8 @@ The others see your Steam name unless you set **Your Name**.
   enemy or friend may be a step away from where the host has it.
 - Enemy attacks, animations and summoned minions can look or behave a little differently on a
   guest's screen. Most attacks with a random spread land at the same places; some can still differ.
-- Steam invites are new. Joining by one has been tried with real Steam. Not tried there yet: accepting one while the game is closed.
+- Steam invites are new. Joining by one has been tried with real Steam. Not tried there yet: accepting one on our own title screen, and
+  accepting one while the game is closed.
 - If the host leaves, the session ends.
 - The host checks what a guest with a changed game can claim: upgrades, relics and purchases have to come from the
   host's game. It cannot check which arcana, outfit, starting relic and platinum somebody really has in their own save,
@@ -271,10 +257,8 @@ The others see your Steam name unless you set **Your Name**.
 
 ## Troubleshooting
 
-**No "Online Multiplayer" option on the title screen**
-- BepInEx isn't running or the mod files are in the wrong place. Check that a
-  `BepInEx/LogOutput.log` file exists after starting the game, and that the three `.dll` files
-  are directly inside `BepInEx/plugins/`.
+**No "Online" line on the title screen**
+- See [If it does not work](docs/INSTALL.md#if-it-does-not-work) in the installation guide.
 - Linux / Steam Deck: check the launch option from the installation steps.
 
 **Can't connect ("No answer")**
@@ -323,7 +307,4 @@ Legend.
 
 ## Uninstalling
 
-Delete `WolMultiplayer.dll`, `LiteNetLib.dll`, `System.Runtime.Serialization.dll` and the
-`WolHud` folder from `BepInEx/plugins/`. To remove BepInEx completely, also delete the
-`BepInEx` folder, `winhttp.dll` and `doorstop_config.ini` from the game folder (and remove the
-launch option on Linux / Steam Deck / macOS).
+See [Removing the mod](docs/INSTALL.md#removing-the-mod) in the installation guide.

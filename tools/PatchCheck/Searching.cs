@@ -44,6 +44,7 @@ namespace WolMultiplayer.PatchCheck
             { "FloorLootSync.WhoServed", "when somebody comes back" },
             { "GrassSync.CutNews", "at most every SearchSec, and only with news" },
             { "GrassSync.TakeReports", "at most every SearchSec, and only with reports" },
+            { "LateBursts.FalconSpent", "twice when the host's word about a Wind Falcon comes after the guest's has ended" },
             { "LeftLit.GoesOutWith", "once for each wizard, enemy or boss that the mod takes away itself" },
             { "LastBossLamps.Init", "when the host's lamps come, and when somebody joins" },
             { "LastingThings.Scripts", "once after a frame so long that the game did not count all of it, here or on the host" },

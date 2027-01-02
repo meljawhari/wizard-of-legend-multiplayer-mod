@@ -84,6 +84,14 @@ namespace WolMultiplayer.Network
             return unfired;
         }
 
+        /// <summary>The same for one that only has to be found: it can still be taken back. Null: none.</summary>
+        internal T? FindOfCast(CastId cast, float now, Predicate<T> which)
+        {
+            if (!cast.IsKnown) return null;
+            foreach (var s in _shots) if (now - s.At <= LongestSec && s.Cast.Equals(cast) && which(s.It)) return s.It;
+            return null;
+        }
+
         /// <summary>Those of exactly this cast that are like this, whatever number they have in it.</summary>
         internal List<T> OfCast(CastId cast, float now, Predicate<T> which)
         {
@@ -176,6 +184,12 @@ namespace WolMultiplayer.Network
         /// <summary>With the same press of the same button.</summary>
         internal bool IsLaterThan(CastId other) =>
             IsKnown && Skill == other.Skill && Press == other.Press && unchecked((sbyte)(Number - other.Number)) > 0;
+
+        /// <summary>
+        /// Guest, a friend's wizard that has struck its swing of a held button: its next one is owed, for the host's wizard had struck that before a blow cut it in this cast.
+        /// struckThere: the cut one had struck too.
+        /// </summary>
+        internal bool OwesNext(CastId cut, bool struckThere) => cut.IsLaterThan(this) && (struckThere || cut.Number != Numbers.InAByte(Number + 1));
 
         /// <summary>With the same press or a later one of the same button. False if one of them is not known.</summary>
         internal bool ComesAfter(CastId other) =>

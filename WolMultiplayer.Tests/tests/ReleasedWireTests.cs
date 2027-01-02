@@ -50,6 +50,16 @@ namespace WolMultiplayer.Tests
             T.Equal("", Fault(File.ReadAllLines(Path.Combine(root, List)), versions, Handshake.Protocol, SumOf(entry ?? "")), "the messages and the released versions");
         }
 
+        // The entry of a released protocol says what those who have that version send.
+        [Test]
+        private static void TheEntriesOfReleasedProtocolsStayAsTheyWere()
+        {
+            string? root = SuiteTests.Root();
+            if (root == null) { T.Skip("needs the repository"); return; }
+            foreach (var row in File.ReadAllLines(Path.Combine(root, List)).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t')))
+                if (row[2] != "-") T.Equal(row[2], SumOf(WireFormatTests.Entry(ushort.Parse(row[1])) ?? ""), $"the messages of {row[0]}, protocol {row[1]}");
+        }
+
         [Test]
         private static void WhatTheGuardRefuses()
         {

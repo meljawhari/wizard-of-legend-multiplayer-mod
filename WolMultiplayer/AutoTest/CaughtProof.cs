@@ -279,7 +279,7 @@ namespace WolMultiplayer.AutoTest
             Order("end", Stuck, "0", slot);
             yield return Wait(0.3f);
             knight.health.deathProof.RemoveMod(_survive);
-            knight.health.TakeDamage(new AttackInfo { skillID = "CaughtTest", damage = 99999 });
+            if (knight != null) knight.health.TakeDamage(new AttackInfo { skillID = "CaughtTest", damage = 99999 });
             yield return Wait(1.5f);
         }
 
@@ -425,7 +425,7 @@ namespace WolMultiplayer.AutoTest
             if (here == wanted && guest == there) Test.Pass("hit-looks-" + hit.Name, wanted);
             else Test.Fail("hit-looks-" + hit.Name, $"the host heard {here}, the guest {guest}, not {there}");
             _done++;
-            knight.health.TakeDamage(new AttackInfo { skillID = "CaughtTest", damage = 99999 });
+            if (knight != null) knight.health.TakeDamage(new AttackInfo { skillID = "CaughtTest", damage = 99999 });
             yield return Wait(1f);
         }
 
@@ -476,7 +476,7 @@ namespace WolMultiplayer.AutoTest
             else Test.Fail(Falls, !ready ? "the guest's never had its armor on" : !says.StartsWith(Broken, StringComparison.Ordinal) ? "the guest's armor never broke: " + says
                 : says.Substring(Broken.Length) + " blows coloured the guest's while its armor was on");
             _done++;
-            knight.health.TakeDamage(new AttackInfo { skillID = "CaughtTest", damage = 99999 });
+            if (knight != null) knight.health.TakeDamage(new AttackInfo { skillID = "CaughtTest", damage = 99999 });
             yield return Wait(1.5f);
         }
 
@@ -559,7 +559,7 @@ namespace WolMultiplayer.AutoTest
             Order("end", LateCards, number.ToString());
             yield return Wait(0.5f);
             enemy.health.deathProof.RemoveMod(_survive);
-            enemy.health.TakeDamage(new AttackInfo { skillID = "CaughtTest", damage = 99999 });
+            if (enemy != null) enemy.health.TakeDamage(new AttackInfo { skillID = "CaughtTest", damage = 99999 });
             yield return Wait(1.5f);
         }
 
@@ -948,10 +948,10 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
-        internal static void Equip(string id, bool upgraded = false)
+        internal static void Equip(string id, bool upgraded = false, bool signature = false)
         {
             var arcana = Own.assignedSkills.Select(PlayerConfigSync.ArcanaOf).ToArray();
-            Wardrobe.Put(arcana, ArcanaSlot, new RunArcana { Id = id, Upgraded = upgraded });
+            Wardrobe.Put(arcana, ArcanaSlot, new RunArcana { Id = id, Upgraded = upgraded, Signature = signature });
             PlayerConfigSync.GiveArcana(Own, arcana, PlayerConfigSync.ArcanaOf(Own.stockSkill));
             PlayerConfigSync.Hurry();
         }

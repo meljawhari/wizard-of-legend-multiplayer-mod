@@ -166,6 +166,45 @@ namespace SyncCompare.Tests
             }
         }
 
+        // spells-water 2027-01-01_20-35-56, 283.7 s: the third of ten bubbles popped at a knight here after 0.17 s, and the host's, which just missed him, when its five seconds were up. Nothing else of the
+        // name came within two seconds of that. The neighbours of the series end elsewhere on both screens alike. Once alone, once beside another end of the name.
+        [Test]
+        private static void TheEndOfTheOwnShotThatFlewOnForSecondsOnTheHost()
+        {
+            foreach (string kind in new[] { "cos", "snd" })
+                foreach (bool alone in new[] { true, false })
+                    foreach (var (what, owner, struck, popped, hostSec, at, way, clean) in new[]
+                    {
+                        ("as recorded", "w1", "e7", true, 5.003, "136.00", "-12", true), ("at another wizard", "w1", "w0", true, 5.003, "136.00", "-12", true),
+                        ("a friend's", "w2", "e7", true, 5.003, "136.00", "-12", false), ("it touched nobody here", "w1", "", true, 5.003, "136.00", "-12", false),
+                        ("it went here without that end", "w1", "e7", false, 5.003, "136.00", "-12", false), ("not at the end of the host's", "w1", "e7", true, 5.003, "139.00", "-12", false),
+                        ("another way: not the same one", "w1", "e7", true, 5.003, "136.00", "20", false), ("the host's was over sooner", "w1", "e7", true, 0.10, "136.00", "-12", false),
+                    })
+                    {
+                        var s = Newer();
+                        Ev End(double t, string x, string y) => New(t, kind, kind == "cos" ? "900" : "-", Fields(kind, "Test", x, y));
+                        for (int i = 0; i < 5; i++)
+                            foreach (var side in new[] { s.Host, s.Guest })
+                            {
+                                bool third = i == 2, here = side == s.Guest;
+                                double born = 46 + 0.06 * i - (here ? 0.022 : 0), over = born + (!third ? 0.2 + 0.1 * i : here ? 0.168 : hostSec);
+                                string key = (333 + i).ToString(), x = third ? here ? "101.50" : "104.10" : "103.00", y = third ? here ? "100.50" : "136.00" : "120.00";
+                                side.Add(New(born, "prj", key, owner, "Bubble", "100.00", "100.00", "4-4-4-3", "Effect"));
+                                side.Add(New(born + 0.03, "turn", "p" + key, third ? here ? "-12" : way : (i * 7).ToString(), "1.00"));
+                                side.Add(New(over, "went", "p" + key, x, y));
+                                if (!third) continue;
+                                if (!here || popped) side.Add(End(over - 0.001, x, here ? y : at));
+                                if (here && struck != "") side.Add(New(over - 0.002, "hit", struck, "10", "0", owner));
+                                if (here && !alone) side.Add(End(46.12 + hostSec + 0.05, "70.00", "70.00"));
+                            }
+                        foreach (var list in new[] { s.Host, s.Guest }) list.ByTime();
+                        var c = Compare(s);
+                        var found = c.Mismatches.Where(m => m.Kind == kind && m.Text.Contains("Test") && (m.Text.Contains("units apart") || m.Text.Contains("never showed it") || m.Text.Contains("had none on the guest"))).Select(m => m.Text).ToList();
+                        T.Check(found.Count == 0 == clean, $"{kind} {what}{(alone ? "" : ", beside another")}: clean should be {clean}: {string.Join(" | ", found)}");
+                        T.Check(c.Excused.Any(e => e.Rule == "EndOfAnOwnShotThatWasOverHere") == clean, $"{kind} {what}{(alone ? "" : ", beside another")}: counted by its own rule, not by {string.Join(", ", c.Excused.Select(e => e.Rule))}");
+                    }
+        }
+
         // memory-floors 2027-01-01_08-22-13, 53.5 s: the blast of the own fireball struck a second knight 2.9 units beside the place where the ball burst; the host's copy flew on to the wall.
         [Test]
         private static void TheBlastOfTheOwnBallStrikesMoreThanTheOneItMet()
@@ -314,14 +353,96 @@ namespace SyncCompare.Tests
                     (c.Item1, c.Item2, c.Item3, c.Item4, c.Item5, c.Item6, c.Item7, c.Item8, c.Item9, c.Clean && w.Item1 < 0.25 && w.Item2 == 0, w.Item1, w.Item2)));
         }
 
+        // spells-lightning 2027-01-01_22-21-27, 96.5 to 96.8 s: darts thrown at a slant at a knight that a blow throws along the floor strike him the further beside their line the further he has come.
+        // The first is the second dart of that volley, the other the fourth, which the host threw 103 ms after the guest, because the guest's game stood 91 ms just then.
+        [Test]
+        private static void AnOwnDartThrownAtASlantAtOneWhoFliesAlongTheFloor()
+        {
+            foreach (var (what, fourth, owner, turned, frameAt, clean) in new[]
+            {
+                ("the second, as recorded", false, "w1", 0.0, 0.0, true), ("the second, sprang 3 degrees another way", false, "w1", 3.0, 0.0, false), ("the second, a friend's", false, "w2", 0.0, 0.0, false),
+                ("the fourth, as recorded", true, "w1", 0.0, 50.092, true), ("the fourth, no long frame", true, "w1", 0.0, 0.0, false), ("the fourth, the frame was over before the throw", true, "w1", 0.0, 49.990, false),
+                ("the fourth, the frame began after the touch", true, "w1", 0.0, 50.200, false), ("the fourth, sprang 3 degrees another way", true, "w1", 3.0, 50.092, false), ("the fourth, a friend's", true, "w2", 0.0, 50.092, false),
+            })
+            {
+                var s = Newer();
+                if (fourth)
+                {
+                    Dart(s.Host, owner, "8", 50.103, 50.300, 0.249, 106.49, 100.27, 95.67, 102.27, 0, 0.35);
+                    Dart(s.Guest, owner, "8", 50.000, 50.089, 0.233, 103.06, 100.04, 91.72, 101.85, turned, 0.35, (50.560, 95.67, 102.27));
+                }
+                else
+                {
+                    Dart(s.Host, owner, "12", 50.053, 50.101, 0.249, 102.56, 99.89, 91.89, 97.13, 0, 0.2);
+                    Dart(s.Guest, owner, "12", 50.000, 50.015, 0.257, 101.07, 99.89, 90.42, 96.77, turned, 0.2, (50.372, 91.89, 97.13));
+                }
+                if (frameAt > 0) s.Guest.Add(New(frameAt, "feel", "-", "hitchMs", frameAt == 50.200 ? "60.00" : "91.03"));
+                var rows = Compare(s).Mismatches.Where(m => m.Kind == "cos" && m.Text.Contains("units apart")).Select(m => m.Text).ToArray();
+                T.Check(rows.Length == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", rows)}");
+            }
+        }
+
+        // One dart of the own Shock Volley from the throw over the blow to its end, with the knight on his way.
+        private static void Dart(List<Ev> side, string owner, string way, double thrown, double struck, double flew, double x, double y, double endX, double endY, double turned, double comesSec, (double Sec, double X, double Y)? taken = null)
+        {
+            string id = Session.N(thrown);
+            double turn = turned * Math.PI / 180, toX = endX - x, toY = endY - y;
+            (endX, endY) = (x + toX * Math.Cos(turn) - toY * Math.Sin(turn), y + toX * Math.Sin(turn) + toY * Math.Cos(turn));
+            side.Add(New(thrown, "prj", id, owner, "ShockDart", "100.00", "100.00"));
+            side.Add(New(thrown + 0.015, "turn", "p" + id, way, "1.00"));
+            foreach (var (sec, at) in new[] { (struck - comesSec, x - 3.6), (struck, x), (struck + 0.2, x + 2) }) side.Add(New(sec, "ene", "7", Session.N(at), Session.N(y - 1), "140", "Hurt", "3", "Hurt"));
+            side.Add(New(struck, "hit", "e7", "8", "0", owner));
+            side.Add(New(struck, "cos", "8" + id, Fields("cos", "Test", Session.N(x), Session.N(y))));
+            side.Add(New(struck + flew, "cos", "9" + id, Fields("cos", "Test", Session.N(endX), Session.N(endY))));
+            var (sec1, goneX, goneY) = taken ?? (struck + flew + 0.002, endX, endY);
+            side.Add(New(sec1, "went", "p" + id, Session.N(goneX), Session.N(goneY)));
+        }
+
+        // spells-versus-lightning-guest 2027-01-01_21-51-15, 202.5 and 202.8 s: in versus a dart that strikes within its reach of the wizard that threw it flies back at that one; further off it rolls its way.
+        [Test]
+        private static void AnOwnDartThatStruckAThrownWizardSooner()
+        {
+            // Where the host's wizard was struck on each screen, and from there to the end of the flight.
+            foreach (var (what, owner, guestStrikes, hostX, guestX, hostTo, guestTo, clean) in new[]
+            {
+                ("only the nearer flew at its wizard", "w1", true, 105.10, 104.80, (-10.52, 2.57), (-10.84, 0.0), true), ("both rolled alike", "w1", true, 108.50, 107.30, (-10.34, -2.75), (-10.58, -2.89), true),
+                ("a friend's", "w2", true, 105.10, 104.80, (-10.52, 2.57), (-10.84, 0.0), false), ("the guest's struck nobody", "w1", false, 105.10, 104.80, (-10.52, 2.57), (-10.84, 0.0), false),
+                ("the further one flew at its wizard", "w1", true, 104.80, 105.10, (-10.52, 2.57), (-10.84, 0.0), false), ("neither flew at its wizard", "w1", true, 105.10, 104.80, (-10.52, 2.57), (-10.52, -2.57), false),
+                ("both far beyond that reach", "w1", true, 108.50, 107.30, (-10.52, 2.57), (-10.84, 0.0), false), ("both well within it", "w1", true, 103.50, 103.20, (-10.52, 2.57), (-10.84, 0.0), false),
+                ("it flew less far", "w1", true, 105.10, 104.80, (-10.52, 2.57), (-8.84, 0.0), false),
+            })
+            {
+                var s = Newer();
+                foreach (var (side, thrown, struck, x, to) in new[] { (s.Host, 50.022, 50.131, hostX, hostTo), (s.Guest, 50.000, 50.094, guestX, guestTo) })
+                {
+                    foreach (string slot in new[] { "0", "1", "2" }) side.RemoveAll(e => e.Kind == "wiz" && e.Key == slot && e.T >= Session.T0 + 49500 && e.T <= Session.T0 + 50700);
+                    foreach (var (sec, at) in new[] { (struck - 0.2, x - 1.6), (struck, x), (struck + 0.2, x + 1.6) }) side.Add(New(sec, "wiz", "0", Session.N(at), "100.00", "480", "Hurt", "3", "Hurt"));
+                    foreach (double sec in new[] { struck - 0.2, struck, struck + 0.2 }) side.Add(New(sec, "wiz", "1", "100.00", "100.00", "500", "UseShockVolley", "1", "BackhandRight"));
+                    side.Add(New(thrown, "prj", "900", owner, "ShockDart", "101.16", "100.85"));
+                    side.Add(New(thrown + 0.016, "turn", "p900", "0", "1.00"));
+                    if (side == s.Host || guestStrikes)
+                    {
+                        side.Add(New(struck, "hit", "w0", "8", "0", owner));
+                        side.Add(New(struck, "cos", "899", Fields("cos", "Test", Session.N(x), "100.85")));
+                    }
+                    side.Add(New(struck + 0.25, "cos", "901", Fields("cos", "Test", Session.N(x + to.Item1), Session.N(100.85 + to.Item2))));
+                    side.Add(New(struck + (side == s.Host ? 0.251 : 0.296), "went", "p900", Session.N(hostX + hostTo.Item1), Session.N(100.85 + hostTo.Item2)));
+                }
+                var rows = Compare(s).Mismatches.Where(m => m.Kind == "cos" && m.Text.Contains("Test") && m.Text.Contains("units apart")).Select(m => m.Text).ToArray();
+                T.Check(rows.Length == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", rows)}");
+            }
+        }
+
         // spells-lightning 2027-01-01_02-46-41, 96.4 s: three darts of one volley, each of which met the thrown knight earlier on the guest. The guest's third ended beside where the host's first had,
         // and the sparks that were left belonged to two different darts.
         [Test]
         private static void EachSparkIsComparedWithTheEndOfItsOwnDart()
         {
             // The guest's third dart: as recorded, struck another one, sprang another way, ended unseen; the flash of its touch left out beside another, and not there at all.
+            // And with a spark that only the guest had, in the next volley (2027-01-01_22-21-27, 98.8 s) or beside these darts.
             foreach (var (what, third, turns, shown, flash, clean) in new[]
             {
+                ("a spark too many in the next volley", "e7", 1.0, true, "cos", true), ("a spark too many beside them", "e7", 1.0, true, "cos", false),
                 ("as recorded", "e7", 1.0, true, "cos", true), ("the third struck another one", "e8", 1.0, true, "cos", false), ("the third sprang another way", "e7", -1.0, true, "cos", false),
                 ("the third showed none", "e7", 1.0, false, "cos", false), ("its flash was left out", "e7", 1.0, true, "hid", true), ("it had no flash", "e7", 1.0, true, "", false),
             })
@@ -349,7 +470,62 @@ namespace SyncCompare.Tests
                         side.Add(New(struck + 0.25, "went", "p" + id, Session.N(x + toX), Session.N(100.10 + toY)));
                         if (!last || shown) side.Add(New(struck + 0.25, "cos", "70" + i, Fields("cos", "Test", Session.N(x + toX), Session.N(100.10 + toY))));
                     }
+                if (what.StartsWith("a spark too many"))
+                {
+                    Dart(s.Host, "w1", "12", 52.453, 52.501, 0.249, 102.56, 99.89, 91.89, 97.13, 0, 0.2);
+                    Dart(s.Guest, "w1", "12", 52.400, 52.415, 0.257, 101.07, 99.89, 90.42, 96.77, 0, 0.2, (52.772, 91.89, 97.13));
+                    double over = what.EndsWith("beside them") ? 50.45 : 52.60;
+                    s.Guest.Add(New(over - 0.25, "prj", "950", "w1", "ShockDart", "100.00", "100.00"));
+                    s.Guest.Add(New(over, "cos", "951", Fields("cos", "Test", "95.00", "110.00")));
+                    s.Guest.Add(New(over + 0.002, "went", "p950", "95.00", "110.00"));
+                }
                 var rows = Compare(s).Mismatches.Where(m => m.Kind == "cos").Select(m => m.Text).ToArray();
+                T.Check(rows.Length == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", rows)}");
+            }
+        }
+
+        // spells-lightning 2027-01-01_21-37-41, 100.1 s: the guest's own dart struck the thrown knight 87 ms sooner, passed the next one by, which the host's grazed, showed its end and then flew on from the host's place.
+        [Test]
+        private static void AnOwnDartThatShowedItsEndBeforeTheWordOfItsNextTouch()
+        {
+            foreach (var (what, owner, guestsWay, guestStrikes, wasThere, next, nextAt, flew, goneAt, goneX, clean) in new[]
+            {
+                ("as recorded", "w1", "-5", "e7", true, "e8", 50.314, 0.250, 50.795, 100.89, true),
+                ("a friend's", "w2", "-5", "e7", true, "e8", 50.314, 0.250, 50.795, 100.89, false),
+                ("thrown another way", "w1", "5", "e7", true, "e8", 50.314, 0.250, 50.795, 100.89, false),
+                ("the guest's struck another one", "w1", "-5", "e8", true, "e8", 50.314, 0.250, 50.795, 100.89, false),
+                ("the guest's struck nobody", "w1", "-5", "", true, "e8", 50.314, 0.250, 50.795, 100.89, false),
+                ("the knight never was there", "w1", "-5", "e7", false, "e8", 50.314, 0.250, 50.795, 100.89, false),
+                ("the host's touched nobody more", "w1", "-5", "e7", true, "", 50.314, 0.250, 50.795, 100.89, false),
+                ("the word was long there", "w1", "-5", "e7", true, "e8", 50.155, 0.250, 50.795, 100.89, false),
+                ("it ended in the middle of its flight", "w1", "-5", "e7", true, "e8", 50.314, 0.150, 50.795, 100.89, false),
+                ("it was gone with that spark", "w1", "-5", "e7", true, "e8", 50.314, 0.250, 50.320, 100.89, false),
+                ("it was taken away elsewhere", "w1", "-5", "e7", true, "e8", 50.314, 0.250, 50.795, 102.89, false),
+            })
+            {
+                var s = Newer();
+                foreach (var (side, thrown, way, struck, whom, x) in new[] { (s.Host, 50.000, "-5", 50.150, "e7", 109.50), (s.Guest, 49.968, guestsWay, 50.063, guestStrikes, 107.82) })
+                {
+                    bool host = side == s.Host;
+                    side.Add(New(thrown, "prj", "900", owner, "ShockDart", "104.28", "99.81"));
+                    side.Add(New(thrown + 0.03, "turn", "p900", way, "1.00"));
+                    foreach (string enemy in new[] { "7", "8" })
+                        foreach (var (sec, at) in new[] { (struck - 0.2, host && !wasThere ? x : x - 3.4), (struck, x), (struck + 0.2, x + 1.5) })
+                            side.Add(New(sec, "ene", enemy, Session.N(at), "99.00", "140", "Hurt", "3", "Hurt"));
+                    if (whom != "")
+                    {
+                        side.Add(New(struck, "hit", whom, "8", "0", owner));
+                        side.Add(New(struck, "cos", "899", Fields("cos", "Test", Session.N(x), "100.00")));
+                    }
+                    if (host && next != "") side.Add(New(nextAt, "hit", next, "8", "0", owner));
+                    if (!host) side.Add(New(struck + flew, "cos", "901", Fields("cos", "Test", "96.71", "102.16")));
+                    // Both end at one place at last.
+                    side.Add(New(50.779, "cos", "902", Fields("cos", "Test", "100.89", "96.18")));
+                    side.Add(New(host ? 50.781 : goneAt, "went", "p900", host ? "101.64" : Session.N(goneX), host ? "96.46" : "96.18"));
+                }
+                // Another dart's spark, as in the run: the guest's first one has a partner by its place.
+                s.Host.Add(New(50.017, "cos", "898", Fields("cos", "Test", "107.85", "100.00")));
+                var rows = Compare(s).Mismatches.Where(m => m.Kind == "cos" && m.Text.Contains("units apart")).Select(m => m.Text).ToArray();
                 T.Check(rows.Length == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", rows)}");
             }
         }
@@ -1361,6 +1537,52 @@ namespace SyncCompare.Tests
                 Break(screen, 50, icicle);
             }
             static void Break(List<Ev> screen, double at, double icicle) => screen.Add(New(at, "cos", icicle > 100 ? "910" : "911", Fields("cos", "IcicleBreakEffect", "110.00", Number(icicle))));
+        }
+
+        // spells-chaos 2027-01-02_06-10-53, 70.2 s, with its places and times: the host's is where its arrow met the wall, the guest's where the next arrow of the fan broke an icicle.
+        [Test]
+        private static void ACrackleAtTheWallAndOneAtAnIcicleOfTheSameFan()
+        {
+            foreach (var (what, owner, turned, marks, burstThere, icicleThere, wayOff, told) in new[]
+            {
+                ("each at its own arrow", "w1", 0, "both", true, true, 0.0, false),
+                ("another wizard's arrows", "w0", 0, "both", true, true, 0.0, true),
+                ("arrows that flew another way", "w1", 30, "both", true, true, 0.0, true),
+                ("nothing at the host's place", "w1", 0, "none", true, true, 0.0, true),
+                ("a burst without the spark of a wall", "w1", 0, "burst", true, true, 0.0, true),
+                ("a spark without the burst of an arrow", "w1", 0, "spark", true, true, 0.0, true),
+                ("the guest's arrow never burst", "w1", 0, "both", false, true, 0.0, true),
+                ("the guest's icicle never broke on the host", "w1", 0, "both", true, false, 0.0, true),
+                ("a wall at which none of the arrows ended", "w1", 0, "both", true, true, 3.0, true)
+            })
+            {
+                var s = Newer();
+                Arrow(s.Host, "126", "w1", 49.711, 39.39, 162, 50.025, -11.47, 43.06 + wayOff);
+                Arrow(s.Host, "127", "w1", 49.711, 39.39, 177, 50.008, -11.23, 39.94);
+                Arrow(s.Guest, "126", owner, 49.659, 39.35, 171 + turned, 49.961, -11.10, 41.16);
+                Arrow(s.Guest, "127", owner, 49.659, 39.35, -174 + turned, 49.961, -11.19, 38.23);
+                Put(s.Host, 50.023, "snd", "1747", "ChaosLightningCrackle", -11.85, 43.18);
+                if (marks is "both" or "spark") Put(s.Host, 50.023, "cos", "1128", "HitSparkEmitter", -11.85, 43.18);
+                if (marks is "both" or "burst") Put(s.Host, 50.023, "cos", "1129", "ChaosLightningBurst", -11.85, 43.18);
+                if (icicleThere) Put(s.Host, 50.095, "cos", "1148", "IcicleBreakEffect", -11, 40);
+                Put(s.Guest, 49.905, "snd", "1636", "ChaosLightningCrackle", -9.60, 38.39);
+                Put(s.Guest, 49.905, "snd", "1637", "ImpactChaos", -11, 38.75);
+                Put(s.Guest, 49.906, "cos", "1104", "IcicleBreakEffect", -11, 40);
+                Put(s.Guest, 49.906, "cos", "1105", "IcicleBreakEffect", -11, 38.40);
+                if (icicleThere) Put(s.Host, 50.095, "cos", "1149", "IcicleBreakEffect", -11, 38.40);
+                if (burstThere) Put(s.Guest, 49.955, "cos", "1129", "ChaosLightningBurst", -11.89, 41.29);
+                foreach (var screen in new[] { s.Host, s.Guest }) screen.ByTime();
+                bool says = Compare(s).Mismatches.Any(m => m.Kind == "snd" && m.Text.Contains("ChaosLightningCrackle") && m.Text.Contains("units apart"));
+                T.Check(says == told, $"{what}: told {says}");
+            }
+
+            static void Arrow(List<Ev> screen, string id, string of, double at, double y, int way, double endAt, double endX, double endY)
+            {
+                screen.Add(New(at, "prj", id, of, "PhantomArrow", "-0.04", Number(y)));
+                screen.Add(New(at + 0.031, "turn", "p" + id, way.ToString(), "1.00"));
+                screen.Add(New(endAt, "went", "p" + id, Number(endX), Number(endY)));
+            }
+            static void Put(List<Ev> screen, double at, string kind, string id, string name, double x, double y) => screen.Add(New(at, kind, id, Fields(kind, name, Number(x), Number(y))));
         }
 
         // spells-chaos 2027-01-01_11-06-55, 69.5 s: a fan turned by some degrees ends at the wall beside the host's.

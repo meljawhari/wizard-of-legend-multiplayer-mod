@@ -22,8 +22,8 @@ namespace WolMultiplayer.AutoTest
     // The game rewrites its save files during boot (LoadChaosData), in the same call that first
     // creates gameData. Reacting to gameData is therefore too late: the folder is redirected at
     // plugin load, through GameDataManager.basePathStr, which the game only fills in when empty.
-    // The game then appends "<steam account id>/" itself, so files land in
-    //   <persistentDataPath>/wol-autotest-sandbox/<InstanceTag>/<account id>/
+    // The game appends the folder of the Steam account, for which a test has "0/" (SteamAway), so files land in
+    //   <persistentDataPath>/wol-autotest-sandbox/<InstanceTag>/0/
     // The real save is never read either: every run starts from a new save plus the profile.
     //
     // If anything here cannot be guaranteed the game process is killed. A lost test run is
@@ -141,6 +141,7 @@ namespace WolMultiplayer.AutoTest
             if (!Redirected()) throw new InvalidOperationException("the save folder could not be redirected");
 
             var harmony = new Harmony(HarmonyId);
+            SteamAway.Install(harmony, why => Refuse(why, "steam-away"));
             foreach (string writer in Writers)
                 Block(harmony, typeof(GameDataManager), writer, nameof(GuardWrite));
             Block(harmony, typeof(AchievementManager), "UnlockAchievement", nameof(BlockAchievement));
@@ -187,9 +188,9 @@ namespace WolMultiplayer.AutoTest
             return false;
         }
 
-        private static void Refuse(string why)
+        private static void Refuse(string why, string check = "save-sandbox")
         {
-            Log.LogError($"[AUTOTEST] FAIL save-sandbox {why}");
+            Log.LogError($"[AUTOTEST] FAIL {check} {why}");
             Log.LogError($"[AUTOTEST-RESULT] scenario={_scenario} role={_role} passed=0 failed=1");
             FlushLog();
             Kill();
@@ -428,11 +429,12 @@ namespace WolMultiplayer.AutoTest
             return files;
         }
 
+        // Length and time, and no file is opened: the game saves with File.Create, which fails while anybody reads the file. The owner may
+        // play on the real save meanwhile, and a test must not spoil their saving. What is in the files the harness compares, if nobody plays.
         private static string State(string path)
         {
-            using (var sha = new SHA256Managed())
-            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                return file.Length + "|" + File.GetLastWriteTimeUtc(path).Ticks + "|" + Hex(sha.ComputeHash(file), 32);
+            var file = new FileInfo(path);
+            return file.Length + "|" + file.LastWriteTimeUtc.Ticks;
         }
     }
 

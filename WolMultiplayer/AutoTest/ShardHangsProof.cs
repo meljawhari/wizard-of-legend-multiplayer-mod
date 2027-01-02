@@ -11,6 +11,8 @@ namespace WolMultiplayer.AutoTest
     //                                    the host's dash was over some frames sooner. They must fly off first, and the copy must come out of its dash.
     //   Without the fix: in PropSync.cs, IsHeld, leave out the line with FrostWings.HangsOn, and in FrostWings.cs, FliesOff, the line "gone". Expected then: hanging-shards-stay
     //   and copy-leaves-its-dash fail.
+    //   The word is the test's own, and the host's four shards fly on: so two end elsewhere on the guest, and it says so in the recording. That they end where they were told is asked here.
+    //   Without the fix: in PropSync.cs, EndsAt, return at once. Expected then: told-shards-end-there fails.
     // dash-cut / dash-cut-versus         the host's wizard dashes out of a volley of fire arcs and is hit in the first moment of the dash. The guest must see the shards all the same.
     //   Without the fix: in Network/CastFirst.cs, StillComes, leave out the part with castingHere. Expected then: cut-dash-is-seen fails.
     [Scenario("shard-hangs", 0)]
@@ -27,6 +29,9 @@ namespace WolMultiplayer.AutoTest
         private readonly HashSet<int> _hung = new HashSet<int>(), _flew = new HashSet<int>();
         private float _from, _volleyAt;
         private bool _pressed, _released, _dashed, _hit, _outOfVolley, _told, _wasVolley;
+        private readonly Dictionary<FrostWingProjectile, float> _toldAt = new Dictionary<FrostWingProjectile, float>(); // how far up; they fly up, over 4 units further if nobody ends them
+        private const float PastAtMost = 1f;
+        private float _past = float.NegativeInfinity; // how far beyond that place one of them was seen
         private int _fewest = Shards; // that hung on the copy at once, from the word on until it left its dash
 
         public ShardHangsProof(IScenarioHost host, int menuIndex) : base(host, 1, menuIndex % 2 == 1) => _cut = menuIndex >= 2;
@@ -97,10 +102,16 @@ namespace WolMultiplayer.AutoTest
                 else if (hanging.Length == Shards)
                 {
                     _told = true;
+                    Diagnostics.SyncRecorder.StepApart("two shards end early on this screen only, by a word that the test makes up");
                     foreach (var one in hanging.Take(2))
+                    {
+                        _toldAt[one] = one.transform.position.y;
                         PropSync.EndsAt(new Rebound { Flight = AttackDice.SeedOf(one), Target = Rebound.Enemy, X = one.transform.position.x, Y = one.transform.position.y });
+                    }
                 }
             }
+            foreach (var told in _toldAt)
+                if (told.Key != null && told.Key.gameObject.activeInHierarchy && !FrostWings.HangsOn(told.Key)) _past = Mathf.Max(_past, told.Key.transform.position.y - told.Value);
             if (now - _from < DoneAt) return false;
 
             if (_cut)
@@ -112,6 +123,8 @@ namespace WolMultiplayer.AutoTest
             Check("dash-made-its-shards", _dashed && _hung.Count == Shards, $"dashed={_dashed}, {_hung.Count} shards hung on the wizard: without them nothing was tested");
             Check(IsHost ? "host-leaves-its-dash" : "copy-leaves-its-dash", _dashed && !inDash, $"dashed={_dashed}, in the dash at the end={inDash}");
             if (!IsHost) Check("hanging-shards-stay", _told && _fewest == Shards, $"told={_told}: at least {_fewest} of {Shards} hung on the copy until it left its dash");
+            if (!IsHost) Check("told-shards-end-there", _toldAt.Count == 2 && !float.IsNegativeInfinity(_past) && _past <= PastAtMost && _toldAt.Keys.All(one => one == null || !one.gameObject.activeInHierarchy),
+                $"{_toldAt.Count} told, seen up to {_past:F1} units beyond the place that the word named, allowed {PastAtMost:F0}");
             return true;
         }
     }

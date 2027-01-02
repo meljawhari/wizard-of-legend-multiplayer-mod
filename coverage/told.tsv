@@ -83,6 +83,7 @@ ShotPlace	event	one shot
 Drill	event	one shot
 SignatureBonus	stream	every second and at each change, and a guest takes it when no cast has counted there for 1 s
 CastRest	event	with every cast that the relic hears of; the next one sets its whole rest anew on every screen, and it is over after 7 s in any case. A joiner: StandingThings
+RingWay	stream	as the ring turns, and each second while the weapons are there, which tells a joiner too; a guest goes by it for 2.5 s
 FallPlace	event	one fall, told as it begins, as it begins once more after a death in it, as it ends and as the flight back does; the place is in PlayerState
 OutfitRefused	event	an answer
 StunRecover	event	one stun

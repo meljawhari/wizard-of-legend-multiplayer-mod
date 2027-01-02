@@ -92,13 +92,9 @@ namespace WolMultiplayer.AutoTest
         private static string Outside(Type window)
         {
             var panel = MenuDriver.Static<GameObject>(window, "_panel");
-            var canvas = panel.GetComponentInParent<Canvas>().rootCanvas;
-            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-            var corners = new Vector3[4];
-            ((RectTransform)panel.transform).GetWorldCorners(corners);
-            Vector2 low = RectTransformUtility.WorldToScreenPoint(camera, corners[0]), high = RectTransformUtility.WorldToScreenPoint(camera, corners[2]);
-            bool inside = low.x > -1f && low.y > -1f && high.x < Screen.width + 1f && high.y < Screen.height + 1f;
-            return inside ? "" : $"{window.Name} from {low} to {high} on {Screen.width}x{Screen.height}";
+            ScreenBox box = CanvasPlace.Box(panel.GetComponentInParent<Canvas>(), (RectTransform)panel.transform);
+            bool inside = box.Left > -1f && box.Top > -1f && box.Right < Screen.width + 1f && box.Bottom < Screen.height + 1f;
+            return inside ? "" : $"{window.Name} from ({box.Left}, {box.Top}) to ({box.Right}, {box.Bottom}) on {Screen.width}x{Screen.height}";
         }
 
         // -- menus-windows -------------------------------------------------------------------------------
@@ -224,7 +220,8 @@ namespace WolMultiplayer.AutoTest
             var menu = title.transform.Find("TitleMenu");
             Vector2 first = SimulatedMouse.On(menu.Find("SinglePlayer")), step = SimulatedMouse.On(menu.Find("TwoPlayers")) - first;
             var lines = Panel<Text[]>("_itemTexts");
-            float off = Enumerable.Range(0, lines.Length).Max(i => Vector2.Distance(SimulatedMouse.On(lines[i]), first + step * i));
+            var there = lines.Where(line => line.text.Length > 0).ToArray(); // one that is not there leaves no gap
+            float off = Enumerable.Range(0, there.Length).Max(i => Vector2.Distance(SimulatedMouse.On(there[i]), first + step * i));
             Check(name + ".panel", PanelOpen && off < 2f, $"lines up to {off:F1} pixels from their place, step {step.magnitude:F1}");
             var wrong = new List<string>();
             int pointed = 0;

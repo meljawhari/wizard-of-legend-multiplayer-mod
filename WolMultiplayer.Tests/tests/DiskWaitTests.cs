@@ -268,7 +268,7 @@ namespace WolMultiplayer.Tests
             ["AutoTest/CatalogDump.cs"] = "no play", ["AutoTest/ChestProof.cs"] = "deletes as the test begins", ["AutoTest/JoinStateProof.cs"] = "deletes as the test begins",
             ["AutoTest/StoreStockProof.cs"] = "deletes as the test begins", ["AutoTest/GuardsProof.cs"] = "reads a recording of its own once",
             ["AutoTest/MenuMomentsProof.cs"] = "its plan, before and after play", ["AutoTest/MomentsRandomProof.cs"] = "its plan, before and after play",
-            ["AutoTest/FeelProof.cs"] = "a list in the program itself", ["AutoTest/Picture.cs"] = "before the first picture", ["AutoTest/SaveLedger.cs"] = "the save is judged at the end",
+            ["AutoTest/ClearViewProof.cs"] = "on the thread of BackgroundSave", ["AutoTest/ClearViewWhoProof.cs"] = "on the thread of BackgroundSave", ["AutoTest/GameplayClips.cs"] = "on the thread of BackgroundSave", ["AutoTest/FeelProof.cs"] = "a list in the program itself", ["AutoTest/Picture.cs"] = "before the first picture", ["AutoTest/SaveLedger.cs"] = "the save is judged at the end",
             ["AutoTest/SaveSandbox.cs"] = "before and after play", ["AutoTest/SceneSkipProof.cs"] = "the time of the save, between scenes", ["AutoTest/SettingsSmokeProof.cs"] = "no play",
             ["AutoTest/StageFile.cs"] = "the last words of a game that failed", ["AutoTest/WatchedFile.cs"] = "on the thread of ReadBehind", ["AutoTest/WriteBehind.cs"] = "on its thread",
         };

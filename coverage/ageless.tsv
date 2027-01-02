@@ -7,6 +7,7 @@ AttackDice._shots	seed	taken out as soon as the shot is destroyed and the store 
 AttackDice.Turned	value	how nets stood, for the tests
 BroomSync._brooms	place	the seed is that of the place where the broom stands; emptied with each scene
 MimicShake._come	id	filled and emptied within one call, from the words that wait at most 3 s
+StandingClocks._all	id	the number that the game gives a clock, which it counts up for each new one; the list belongs to one touch of one shot and goes with it, a few tenths of a second later
 CastMakers._refusedUnderWay	press	only counted, nobody asks for one of them
 FalconTurns.Turned	value	which turn of a falcon it was, for the tests: crate-shot empties it before each cast, and the end of a session does
 FarBursts._bursts	seed	taken out as FarEnds forgets the shot, 2 s after its end (Forget)
@@ -72,7 +73,10 @@ PressCasts._never	press	the numbers of casts from the newest on; those that come
 RecentWords`1._old	seed	taken out in the same call: the list of what goes now
 ClockOffset._samples	value	differences between two clocks; the oldest goes for each new one
 SteamLobby._members	id	Steam's number of a player
+SteamLobby._kept	id	Steam's number of a player who was in the lobby before this one; emptied as we leave
 SteamLobby._sessions	id	Steam's number of a player, with the time it was last seen
+InviteList._waiting	id	Steam's number of a friend; it goes as the invite is sent or has failed
+InviteList._sent	id	Steam's number of a friend, with the time of the last invite; the list is made anew for each session
 SteamTransport._peers	id	the number of a connection, which goes as it ends
 SteamTransport._refused	id	Steam's number of a player; a newer connection is told apart
 UdpTransport._peersById	id	the number of a connection, which goes as it ends

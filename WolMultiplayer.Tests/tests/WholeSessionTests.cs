@@ -562,6 +562,52 @@ namespace WolMultiplayer.Tests
             Session.Clear();
         }
 
+        // A menu opened, or whatever else takes a button without a release (clear-view-4p 2027-01-02_00-40-40, 68.0 s): the release that the others make up for it says no number of casts,
+        // and a copy that was a picture late made one swing of two.
+        [Test]
+        private static void AButtonThatIsGoneWithoutAReleaseIsLetGoOnce()
+        {
+            ushort down = 0;
+            T.Equal(0, (int)InputState.GoneUnsaid(ref down, 1, 0, 1), "pressed");
+            T.Equal(0, (int)InputState.GoneUnsaid(ref down, 0, 0, 1), "held");
+            T.Equal(1, (int)InputState.GoneUnsaid(ref down, 0, 0, 0), "gone");
+            T.Equal(0, (int)InputState.GoneUnsaid(ref down, 0, 0, 0), "said once");
+            InputState.GoneUnsaid(ref down, 1, 0, 1);
+            T.Equal(0, (int)InputState.GoneUnsaid(ref down, 0, 1, 0), "a release of its own");
+            T.Equal(0, (int)InputState.GoneUnsaid(ref down, 4, 4, 0), "pressed and let go at once");
+            T.Equal(0, (int)InputState.GoneUnsaid(ref down, 0, 0, 0), "that is over too");
+            InputState.GoneUnsaid(ref down, 4, 0, 0);
+            T.Equal(4, (int)InputState.GoneUnsaid(ref down, 1, 0, 1), "one that was only pressed, as another goes down");
+            ushort interact = InputState.MaskOf(new HashSet<string> { "Interact", "Confirm" });
+            InputState.GoneUnsaid(ref down, interact, 0, interact);
+            T.Equal(0, (int)InputState.GoneUnsaid(ref down, 0, 0, 0), "the menus of the game act on a release of these");
+        }
+
+        [Test]
+        private static void ThatReleaseSaysHowManyCastsThereWere()
+        {
+            Session.Clear();
+            using var host = Peer.Joined();
+            try
+            {
+                AttackDice.Begun = 0;
+                var down = new InputState { Slot = 1 };
+                down.PressedButtons.Add("Skill0");
+                down.HeldButtons.Add("Skill0");
+                NetManager.SendInput(down);
+                AttackDice.Begun = 2;
+                var menu = new InputState { Slot = 1 };
+                NetManager.SendInput(menu);
+                T.Equal((byte)2, menu.Casts, "both swings are told");
+                T.Check(menu.ReleasedButtons.Contains("Skill0"), "with the release");
+                var after = new InputState { Slot = 1 };
+                NetManager.SendInput(after);
+                T.Check(after.ReleasedButtons.Count == 0, "once");
+            }
+            finally { AttackDice.Begun = 0; }
+            Session.Clear();
+        }
+
         [Test]
         private static void OnlyAPressOfAnArcanaNamesTheLoadout()
         {
@@ -848,10 +894,38 @@ namespace WolMultiplayer.Tests
         {
             Session.Clear();
             int port = Session.Host();
-            using var guest = Peer.Dialing(port);
-            guest.Send(MsgType.Hello, 1, 0); // what follows is not read
-            Session.Until(() => guest.Count(MsgType.Reject) == 1, "the answer");
-            T.Check(guest[MsgType.Reject].SequenceEqual(Handshake.VersionRefusal(Handshake.RejectVersion, PluginInfo.Version)), "the reason and the version");
+            var word = Handshake.VersionRefusal(Handshake.RejectVersion, PluginInfo.Version);
+            using (var guest = Peer.Dialing(port))
+            {
+                guest.Send(MsgType.Hello, 1, 0); // what follows is not read
+                Session.Until(() => guest.Count(MsgType.Reject) == 1, "the answer");
+                T.Check(guest[MsgType.Reject].SequenceEqual(word), "the reason and the version");
+            }
+            // The protocols of the releases, 1.9.0 with 8 the first of them that reads the version.
+            foreach (ushort older in new ushort[] { 7, 8 })
+                using (var guest = Peer.Dialing(port))
+                {
+                    guest.Send(MsgType.Hello, new HelloMsg { ModVersion = "1.9.0", SessionToken = 71 }.Serialize(older));
+                    Session.Until(() => guest.Count(MsgType.Reject) == 1, "the answer to protocol " + older);
+                    T.Check(guest[MsgType.Reject].SequenceEqual(word) && guest.Count(MsgType.Welcome) == 0, "refused with protocol " + older);
+                }
+            T.Equal(0, NetManager.PeerSlotCount, "nobody has a place");
+            T.Equal("The host has 9.9.9, you have 1.9.0. Everybody needs the same version.", Handshake.OtherModText(PluginInfo.Version, "1.9.0"), "what 1.9.0 makes of it");
+            Session.Clear();
+        }
+
+        // The other way round: a host with 1.9.0, which has protocol 8.
+        [Test]
+        private static void AGuestReadsTheVersionOfAHostWithAnOlderProtocol()
+        {
+            Session.Clear();
+            using var host = Peer.Hosting(out int port);
+            NetManager.StartClient(JoinTarget.Direct("127.0.0.1", port));
+            Session.Until(() => host.Count(MsgType.Hello) == 1, "the request to join");
+            T.Check(HelloMsg.ReadProtocol(host[MsgType.Hello]) > 8, "a host with protocol 8 refuses it by its number");
+            host.Send(MsgType.Reject, Handshake.VersionRefusal(Handshake.RejectVersion, "1.9.0"));
+            Session.Until(() => NetManager.State == ConnectionState.Idle, "the end");
+            T.Equal("The host has 1.9.0, you have 9.9.9. Everybody needs the same version.", LobbyScreen.Message, "what the guest reads");
             Session.Clear();
         }
 

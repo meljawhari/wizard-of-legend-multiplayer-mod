@@ -112,6 +112,11 @@ namespace WolMultiplayer.Tests
             T.Throws<EndOfStreamException>(() => WireRead.Text(Over()), "nothing");
             T.Throws<EndOfStreamException>(() => WireRead.Text(Over(5, 65)), "cut");
             T.Equal("Ice", WireRead.Text(Over(3, 73, 99, 101)), "a whole one");
+            // How far a run is (RunProgress.cs): a number that no run can have is refused
+            T.Equal(WireRead.MostStages, WireRead.Count(Over((byte)WireRead.MostStages, 0, 0, 0), WireRead.MostStages), "the last stage that is believed");
+            T.Throws<InvalidDataException>(() => WireRead.Count(Over((byte)(WireRead.MostStages + 1), 0, 0, 0), WireRead.MostStages), "one stage more");
+            T.Throws<InvalidDataException>(() => WireRead.Count(Over(0xFF, 0xFF, 0xFF, 0xFF), WireRead.MostStages), "below zero");
+            T.Throws<EndOfStreamException>(() => WireRead.Count(Over(5, 0), WireRead.MostStages), "a cut number");
         }
 
         [Test]

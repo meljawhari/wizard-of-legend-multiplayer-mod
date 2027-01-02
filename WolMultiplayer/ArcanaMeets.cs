@@ -144,8 +144,8 @@ namespace WolMultiplayer
             Cast(Catcher.FreezingLunge, "FreezingLungeState", "OnTargetHit", "movementStopped", "dashInitiated", over: "ultCompleted", moves: true); // the signature's only
             Thing(Catcher.ReboundRock, typeof(EarthRebound));
             Thing(Catcher.Boulder, typeof(ExplodingBoulder), fliesOn: true);
-            Thing(Catcher.WindBall, typeof(WindBall), fliesOn: true);
-            Thing(Catcher.VacuumFlame, typeof(VacuumFlame), fliesOn: true);
+            Thing(Catcher.WindBall, typeof(WindBall), fliesOn: true, copiesWait: true); // it bursts as the flame does, and a burst that is taken back is seen twice
+            Thing(Catcher.VacuumFlame, typeof(VacuumFlame), fliesOn: true, copiesWait: true);
             Thing(Catcher.Twister, typeof(Twister), "hitCount", each: true); // only those of enemies stay at whom they meet, for so many hits; a wizard's flies on
             Thing(Catcher.ChargedArrow, typeof(WindArcherChargedArrow), fliesOn: true, copiesWait: true);
             Thing(Catcher.WaterBall, typeof(WaterBallProjectile), fliesOn: true);
@@ -174,11 +174,11 @@ namespace WolMultiplayer
             Thing(Catcher.Vine, typeof(VineJumpWhip), null, over: "atkCompleted", copiesWait: true); // each touch counts, the last one is leapt to
         }
 
-        private static readonly AccessTools.FieldRef<WindFalcon, bool> FalconDives = AccessTools.FieldRefAccess<WindFalcon, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<WindFalcon, bool> CallsFive = AccessTools.FieldRefAccess<WindFalcon, bool>("isUltimate");
+        internal static readonly AccessTools.FieldRef<WindFalcon, bool> FalconDives = AccessTools.FieldRefAccess<WindFalcon, bool>("targetHit");
+        internal static readonly AccessTools.FieldRef<WindFalcon, bool> CallsFive = AccessTools.FieldRefAccess<WindFalcon, bool>("isUltimate");
 
         // The signature's has called five as soon as it is no longer marked as one. Only the signature's ends at its first touch.
-        private static int FalconMet(WindFalcon falcon) => FalconDives(falcon) || falcon.disableOnHit && !CallsFive(falcon) ? 1 : 0;
+        internal static int FalconMet(WindFalcon falcon) => FalconDives(falcon) || falcon.disableOnHit && !CallsFive(falcon) ? 1 : 0;
 
         private static readonly FieldInfo Strikes = AccessTools.Field(typeof(SwordStorm), "hitCount");
         internal static readonly FieldInfo MostStrikes = AccessTools.Field(typeof(SwordStorm), "maxHitCount"); // static
@@ -205,6 +205,7 @@ namespace WolMultiplayer
             public Entity? Target; // as the word came: one that this very hit kills has no id any more a moment later
             public float Until;
             public float Since; // when it was first looked for, 0 = not yet
+            public bool SeenFlying; // LookAtOnce has seen it
             public bool IsFirst; // the host's first word about this bola: only at the first one it met does it stay
 #if DEBUG
             public float From;
@@ -401,7 +402,11 @@ namespace WolMultiplayer
                 yield return () =>
                 {
                     foreach (var kind in _kinds)
-                        if (kind.By == by) h.Patch(kind.Meet, prefix: Own(nameof(Meets)), postfix: Own(nameof(HasMet)));
+                        if (kind.By == by)
+                        {
+                            h.Patch(kind.Meet, prefix: Own(nameof(Meets)), postfix: Own(nameof(HasMet)));
+                            if (IsNoShot(kind)) h.Patch(AccessTools.DeclaredMethod(kind.Type, "Start") ?? throw new MissingMethodException(kind.Type.Name, "Start"), postfix: Own(nameof(ThingIsHere)));
+                        }
                 };
             }
             yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseBlazingBlitz), "Update"), prefix: Own(nameof(WaitsAtTheDead)));
@@ -427,6 +432,30 @@ namespace WolMultiplayer
             // It hums from its first picture on. The host's went off before that and never did.
             if (__result is BoltClaymore mine && WordIsHere(Catcher.Claymore, CasterOf(mine))) _nextHum.SetValue(mine, ChaosStopwatch.Begin(HumRestSec));
         }
+
+        // Rocks, beams, pillars, swords: no CreateProjectile makes them, so OneIsHere never sees them. Rogues and vines are looked for in every frame already (FollowThing).
+        private static bool IsNoShot(Kind kind) => kind.Flying != null && !typeof(Projectile).IsAssignableFrom(kind.Type) && kind.By != Catcher.Rogue && kind.By != Catcher.Vine;
+
+        // Guest: the same for these. The host's blow had thrown the wizard before the third rock of the host's Earth Rebound was here, so that rock touched nobody by itself. The word was here, but the
+        // next look came 0.1 s later: the copy leapt and landed that much too late, and its rocks burst 2 units further on, at the wizard whom the host's landing had thrown by then
+        // (spells-versus-earth-host at 120 pictures 2027-01-02_08-07-01, 112.6 and 114.4 s).
+        private static void ThingIsHere(Component __instance)
+        {
+            if (_waiting.Count == 0 || __instance == null || !IsGuest) return;
+            foreach (var kind in _kinds)
+                if (kind.Flying != null && kind.Type == __instance.GetType()) kind.Flying.Soon();
+        }
+
+#if DEBUG
+        /// <summary>For guest-rocks-at-once: looks for things of this kind now, so the next look by the clock is a tenth of a second away.</summary>
+        internal static void LooksNow(Catcher by)
+        {
+            if (!(_kinds.Find(k => k.By == by)?.Flying is SharedSearch<Object> all)) return;
+            all.Soon();
+            all.Frame(Time.time);
+            all.Look(Time.time);
+        }
+#endif
 
         private static readonly FieldInfo _nextHum = AccessTools.Field(typeof(BoltClaymore), "idleAudioStopwatchID");
         private const float HumRestSec = 0.25f; // the game's shortest pause between two of its hums
@@ -1010,6 +1039,21 @@ namespace WolMultiplayer
             }
         }
 
+        /// <summary>
+        /// Host: this shot has just been ended where its player's screen said that it ended (PropSync). The game opens a flame then without anybody that it met, and so nobody was told: that player's
+        /// screen took its own meeting back, the flame flew on from there and opened a second time, 4.6 units away (clear-view-4p 2027-01-02_02-32-46, 67.7 s). As with a pot, the word names their wizard.
+        /// </summary>
+        internal static void EndedForItsPlayer(Projectile shot)
+        {
+            if (!(_kinds.Find(k => k.Type == shot.GetType()) is Kind kind) || !MeetsWhom.OpensAtItsEnd(kind.By)) return;
+            int caster = CasterOf(shot);
+            if (caster < 0 || !(TargetCaughtSync.WizardAt((byte)caster) is Player owner)) return;
+#if DEBUG
+            Note(kind.By, caster, KeyOf(owner), "ended", 1, PlaceOf(shot));
+#endif
+            Tell(kind.By, caster, owner, shot, CastOf(shot, caster), 1);
+        }
+
         // ---- guest ----
 
 #if DEBUG
@@ -1240,6 +1284,7 @@ namespace WolMultiplayer
 #endif
             if (_waiting.Count > 0)
             {
+                LookAtOnce();
                 foreach (var kind in _kinds) kind.Flying?.Frame(Time.time);
                 _scales.Frame(Time.time);
             }
@@ -1263,6 +1308,28 @@ namespace WolMultiplayer
             BringTouch();
 #endif
         }
+
+        // The word can be here while the shot that it means is still on the bow or in the hand, or not made yet. It was looked for as the word came, and then every 0.1 s: a wind archer's
+        // arrow that had 60 to 110 ms to the wall was over before the next look, and the wizard was hurt three times with no whirl of air to be seen (fault-bandwidth-256k at 120 pictures
+        // 2027-01-02_07-49-38, 56.5 s, on both guests). Its number says which one it is, so that costs no search.
+        private static void LookAtOnce()
+        {
+            foreach (var next in _waiting)
+            {
+                if (next.SeenFlying || next.Word.Thing == 0 || !AttackDice.TryFindShot(next.Word.Thing, out var shot) || shot == null || !shot.gameObject.activeInHierarchy) continue;
+                foreach (var kind in _kinds)
+                {
+                    if (kind.By != next.Word.By || kind.Flying == null || !kind.Type.IsInstanceOfType(shot) || !CanMeet(kind, shot)) continue;
+                    next.SeenFlying = true;
+                    kind.Flying.Soon();
+                }
+            }
+        }
+
+#if DEBUG
+        /// <summary>For the test: the scene was searched for things of this kind a moment ago.</summary>
+        internal static void HasLooked(Catcher by) => _kinds.Find(k => k.By == by)?.Flying?.HasLooked(Time.time);
+#endif
 
         /// <summary>
         /// Guest: the host's wizard had done its work with this cast before a blow or a fall cut it, and the copy here is about to be made to. Some decide by whom they have met what that work is: Earth

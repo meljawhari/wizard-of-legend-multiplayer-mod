@@ -265,6 +265,7 @@ namespace WolMultiplayer.AutoTest
                 if (!Arena.RoundFresh(Enumerable.Range(0, Players))) return false;
                 _roundAt = now;
                 _rounds++;
+                if (ScoreCheck.Wrong(Arena.Wins()) is string misread && misread != "") Wrong($"round {_rounds}, the score: {misread}"); // also the first after a rematch: none
                 if (_rounds == 2) OutfitWays.Worn(_host, "Round", 0, 1); // the wizards are other ones than in the first
                 _felledBefore = Blows.WizardsFelled;
                 _byEnemiesBefore = Blows.FelledByEnemies;

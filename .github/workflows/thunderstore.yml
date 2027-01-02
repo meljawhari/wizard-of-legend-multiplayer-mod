@@ -1,0 +1,51 @@
+# Puts a published release onto Thunderstore, if the file for-Thunderstore-only.zip lies at it. Builds nothing: the game's files, which that needs, cannot be here.
+# Needs in Settings, "Secrets and variables", "Actions": the secret THUNDERSTORE_TOKEN (the key of a service account of the team) and THUNDERSTORE_TEAM (the team's name),
+# as a variable or as a secret too. As a secret it stands as *** in the log, wherever it occurs.
+# Uses nobody else's actions, only .github/scripts/thunderstore.py of this repository. docs/BUILDING.md, "Publishing for mod managers".
+name: Thunderstore
+
+on:
+  release:
+    types: [published]   # also a pre-release
+  workflow_dispatch:     # a second try by hand
+    inputs:
+      tag:
+        description: The release, for example v1.9.2
+        required: true
+        type: string
+      dry_run:
+        description: Only look whether all is good, upload nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thunderstore
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Fetch this repository's script
+        run: |
+          git init -q source
+          git -C source fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C source checkout -q FETCH_HEAD
+      - name: Look at the package
+        id: look
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I source/.github/scripts/thunderstore.py check "$TAG" package.zip
+      - name: Upload it to Thunderstore
+        if: steps.look.outputs.found == 'true' && !inputs.dry_run
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          THUNDERSTORE_TOKEN: ${{ secrets.THUNDERSTORE_TOKEN }}
+          THUNDERSTORE_TEAM: ${{ vars.THUNDERSTORE_TEAM || secrets.THUNDERSTORE_TEAM }}
+        run: python3 -I source/.github/scripts/thunderstore.py upload "$TAG" package.zip

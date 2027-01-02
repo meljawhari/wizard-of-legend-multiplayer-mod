@@ -22,6 +22,7 @@ namespace WolMultiplayer.AutoTest
             "join-quick-host",                          // starts the game with patches left
             "lobby-ready-start", "lobby-ready-start-3p", "lobby-close", "lobby-early-guest", "lobby-early-start", "lobby-early-start-versus", // the host and its patches while a guest comes
             "steam-invite", "steam-start", "steam-mixed-3p",            // what the window says meanwhile
+            "steam-no-overlay", "menus-title",                          // and how evenly the picture goes on: each way to join has one here
             "feel-0", "feel-100", "feel-200",
         };
 
@@ -30,7 +31,7 @@ namespace WolMultiplayer.AutoTest
         private static readonly string[] ComesBefore = { "lobby-early-guest", "lobby-early-start", "lobby-early-start-versus" };
 
         /// <summary>The host of those calls its guest once so many of its parts are left: the same moment on every computer.</summary>
-        internal const int CallsAt = 1000;
+        internal const int CallsAt = 1600; // 1000 until each method was put together only once (PatchOnce): the rest then is done in a third of the time, and the guest has to come while much is left
         internal static bool MayCall => Plugin.PatchesLeft >= 0 && Plugin.PatchesLeft <= CallsAt;
 
         private static bool _hurries, _waits, _told;

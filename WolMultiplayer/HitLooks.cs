@@ -90,6 +90,7 @@ namespace WolMultiplayer
             var stands = PlaceOf(__instance);
             look.X = HitLook.Told(stands.x);
             look.Y = HitLook.Told(stands.y);
+            look.Burst = BlowBursts.Take(__instance);
             HitNumbers.Add(look);
         }
 
@@ -147,6 +148,7 @@ namespace WolMultiplayer
             {
                 // A seeker's object goes as it dies. The blow that killed it still has its spark and its sound; there is no body to flash.
                 if (!EnemyStateSync.FellJustNow(next.Look.Enemy, out var place)) return true;
+                BlowBursts.ToldOfGone(next.Look.Partner ? next.Look.Enemy | OnPartner : next.Look.Enemy, next.Look.Burst, WhereShown(next, place));
                 if (_shown.TakeOnEnemy(next.Look.Enemy, next.Look.FromStatus, now, out _, ElementOf(next.Look)))
                 {
                     if (next.Look.Critical) PlayCritical(place);
@@ -163,6 +165,7 @@ namespace WolMultiplayer
             if (_shown.TakeOnEnemy(next.Look.Partner ? next.Look.Enemy | OnPartner : next.Look.Enemy, next.Look.FromStatus, now, out bool flashed, out bool otherwise,
                 ElementOf(next.Look)))
             {
+                BlowBursts.Told(health, next.Look.Burst, next.Since, WhereShown(next, PlaceOf(health))); // it can have been another fire's blow that was seen here
                 if (otherwise)
                 {
                     Show(WhereShown(next, PlaceOf(health)), next.Look, sparks: false); // it had its spark
@@ -182,6 +185,7 @@ namespace WolMultiplayer
             ShownForHost++;
             LateBlows.ShownByWord(next.Look.Partner ? next.Look.Enemy | OnPartner : next.Look.Enemy, false, next.Look, next.HeardAt);
             Show(WhereShown(next, PlaceOf(health)), next.Look);
+            BlowBursts.Told(health, next.Look.Burst, next.Since, WhereShown(next, PlaceOf(health)));
             if (IsPlain(next.Look) && !next.Look.Armored) Flash(health);
             return true;
         }

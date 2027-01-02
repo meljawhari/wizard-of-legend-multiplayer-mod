@@ -92,17 +92,31 @@ namespace SyncCompare
         // picture an arrow is at an icicle by one or two: the same icicles broke on both screens, by other arrows or sooner than the other's, and a crackle without one of its own arrow near it was paired with
         // that of another (spells-chaos 2027-01-01_10-36-43, 67.1 s: 14.7 units; 04-44-41, 68.6 s: 12.2). Only if each screen's is at an arrow that the other shot too, from there and no further another way
         // than a shot may, and came as an icicle before that arrow broke, which broke on the other screen too.
+        // The same arrow crackles once more where it meets a wall, with its spark and its burst. The fan 9 degrees round, that was 1.9 units beside the other screen's, and the two were paired with crackles at
+        // icicles (spells-chaos 2027-01-02_06-10-53, 70.2 s: 5.3 units). So each of the two may lie at its icicle or at its wall. One whose time is over before a wall only bursts, without a sound: which of the
+        // arrows get so far differs as well, so the other screen's has to have ended with a burst, heard or not.
         private bool EachAtItsArrowThatBrokeAnIcicle(Rec h, Rec g)
         {
-            const string Sound = "ChaosLightningCrackle", Arrow = "PhantomArrow", Struck = "ImpactChaos", Breaks = "IcicleBreakEffect";
+            const string Sound = "ChaosLightningCrackle", Arrow = "PhantomArrow", Struck = "ImpactChaos", Breaks = "IcicleBreakEffect", Bursts = "ChaosLightningBurst", Spark = "HitSparkEmitter";
             const int FliesMs = 1000, TogetherMs = 150, BrokeWithinMs = 500;
-            const double Beside = 0.6, PastItsEnd = 1.5, Ahead = 2, AtTheIcicle = 1, SameIcicle = 0.1;
+            const double Beside = 0.6, PastItsEnd = 1.5, Ahead = 2, AtTheIcicle = 1, SameIcicle = 0.1, AtTheWall = 0.1, AheadOfIt = 1; // the arrow is counted at its middle, and bursts at its head
             return h.Kind == "snd" && h.F[0] == Sound && g.F[0] == Sound && AtOne(_host, h, _guest, false) && AtOne(_guest, g, _host, true);
 
-            bool AtOne(Recording here, Rec sound, Recording there, bool onGuest) => BrokeOneOfBoth(here, sound, there)
-                && Between(here.InOrder("prj"), sound.T - FliesMs, sound.T).Where(a => a.F[1] == Arrow && OnItsWay(here, a, sound) && TurnOf(here, a) is { } its && its.F[0] != Unsaid)
+            bool AtOne(Recording here, Rec sound, Recording there, bool onGuest) => BrokeOneOfBoth(here, sound, there) && OfAnArrowOfBoth(here, sound, there, onGuest, false)
+                || MetAWall(here, sound) && OfAnArrowOfBoth(here, sound, there, onGuest, true);
+
+            bool OfAnArrowOfBoth(Recording here, Rec sound, Recording there, bool onGuest, bool atItsEnd) =>
+                Between(here.InOrder("prj"), sound.T - FliesMs, sound.T).Where(a => a.F[1] == Arrow && (atItsEnd ? EndedAt(here, a, sound) : OnItsWay(here, a, sound)) && TurnOf(here, a) is { } its && its.F[0] != Unsaid)
                     .Any(a => Between(there.InOrder("prj"), a.T - TogetherMs, a.T + TogetherMs).Any(b => b.F[0] == a.F[0] && b.F[1] == Arrow && Units(a, 2, b, 2) <= _rules["prj"].Distance
-                        && TurnOf(there, b) is { } other && other.F[0] != Unsaid && (onGuest ? SameTurn(b, a, _rules["prj"]) : SameTurn(a, b, _rules["prj"]))));
+                        && TurnOf(there, b) is { } other && other.F[0] != Unsaid && (onGuest ? SameTurn(b, a, _rules["prj"]) : SameTurn(a, b, _rules["prj"]))
+                        && (!atItsEnd || Burst(there, b))));
+
+            static bool MetAWall(Recording game, Rec sound) => new[] { Bursts, Spark }.All(name => game.OfItsFrame(game.InOrder("cos"), sound.T).Any(c => c.F[0] == name && Units(c, 1, sound, 1) <= AtTheWall));
+
+            static bool EndedAt(Recording game, Rec shot, Rec sound) => EndOf(game, shot) is { } end && Math.Abs(end.T - sound.T) <= StillMs && Units(end, 0, sound, 1) <= AheadOfIt;
+
+            static bool Burst(Recording game, Rec shot) => EndOf(game, shot) is { } end
+                && Between(game.InOrder("cos"), end.T - StillMs, end.T + StillMs).Any(c => c.F[0] == Bursts && Units(end, 0, c, 1) <= AheadOfIt);
 
             bool BrokeOneOfBoth(Recording here, Rec sound, Recording there) => here.OfItsFrame(here.InOrder("snd"), sound.T).Where(s => s.F[0] == Struck && Units(s, 1, sound, 1) <= Ahead)
                 .Any(struck => here.OfItsFrame(here.InOrder("cos"), sound.T).Concat(here.OfItsFrame(here.InOrder("hid"), sound.T)).Where(i => i.F[0] == Breaks).Any(i => Units(i, 1, struck, 1) <= AtTheIcicle

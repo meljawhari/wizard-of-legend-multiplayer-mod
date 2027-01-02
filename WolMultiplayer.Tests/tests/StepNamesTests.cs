@@ -28,10 +28,11 @@ namespace WolMultiplayer.Tests
             ["CaughtProof.cs: name"] = "PastEndStep of both casters, in co-op and in versus: all four in StepNames",
             ["CrateShotProof.cs: beside"] = "beside-its-copy-<co-op|versus>, both in Alone",
             ["CrossingProof.cs: one[0] + \"-\" + one[1]"] = "<enemy>-<attack> of Attacks, as there",
+            ["DashBallProof.cs: row.Name"] = "of AllRows, which StepNames gives whole",
             ["FarEndsProof.cs: row.Name"] = "of AllRows, as there",
             ["FreshDrillProof.cs: who"] = "New or Late, as there",
             ["HeldCastsProof.cs: name"] = "one of OfNeedles or OfLightning, both whole in the list there",
-            ["HelpersProof.cs: name"] = "set-down-, sets-off- or late-word-<arcana>-<co-op|versus>, pushed-, last-enemy-, strong-, shots-, last-, late-shot-, unheard-, ends- or helper-<id>-<whose>, for some also with -versus, hunts-only-<host|guest>- or sentry-at-nameless-<co-op|versus>: HelpersPlan.Rows",
+            ["HelpersProof.cs: name"] = "set-down-, sets-off- or late-word-<arcana>-<co-op|versus>, pushed-, last-enemy-, strong-, shots-, last-, late-shot-, unheard-, ends-, bursts- or helper-<id>-<whose>, for some also with -versus, hunts-only-<host|guest>- or sentry-at-nameless-<co-op|versus>: HelpersPlan.Rows",
             ["HelpersProof.cs: row.Name"] = "a row of HelpersPlan.Rows, as there",
             ["LastShotsProof.cs: name"] = "of Rows, as there; the run itself says which step has no row (steps-in-rows)",
             ["LastShotsProof.cs: row.Last"] = "NamesOf has it",
@@ -48,6 +49,7 @@ namespace WolMultiplayer.Tests
             ["ShotsApartProof.cs: kind + of"] = "Lancers, Stands and the four GapBeam to GapDrop, all in the list there",
             ["SlamLandsProof.cs: one.Name"] = "of Steps, whose names StepNames gives",
             ["TargetGoneProof.cs: one.Name"] = "of Cases or Goals, and StepNames gives the names of both",
+            ["IceDecoyProof.cs: $\"{who}-{NameOf(caster)}\""] = "every one of Steps with both casters, as there",
             ["WardBlowsProof.cs: $\"{who}-{NameOf(caster)}\""] = "the same three times two, as there",
             ["RoundBellProof.cs: one[0]"] = "both go through the same table, Steps"
         };

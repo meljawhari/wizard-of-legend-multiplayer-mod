@@ -529,6 +529,7 @@ namespace WolMultiplayer.AutoTest
                         .Select(k => $"{k} {(_numbers.ContainsKey(k) ? _numbers[k] : "-")} to {(now2.ContainsKey(k) ? now2[k] : "-")}")
                         .Concat(still.Select(t => "still there " + t))
                         .Concat(RefusedThings.AfterTheWord.Select(one => "made after the word: " + one))
+                        .Concat(StoredBoxes.Wrong() is string box && box != "" ? new[] { box } : new string[0])
                         .Concat(_errors).ToList();
                     if (_coolsDown && wizard.skillsDict[_id].cooldownRef.Ready) changed.Add("the cooldown from before the signature is gone");
                     Reply(order, changed.Count == 0 ? "ok" : string.Join(", ", changed.ToArray()));

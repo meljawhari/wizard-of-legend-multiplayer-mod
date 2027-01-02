@@ -73,7 +73,8 @@ namespace SyncCompare
                 if (ms > StillMs && By(g.R, key[0] == 'w' && HiddenInADrop(key[1..], g.R.T - (long)ms, g.R.T))) return;
                 if (ms > StillMs) sum.PartMs.Add(ms);
                 if (rule.OtherSideMs > 0 && ms > rule.OtherSideMs + (own ? OwnWaitsMs + RoundTrip(g.Began) : 0) + Math.Max(LongFrame(g), there.Max(HostsLongFrame)) && !(own && By(g.R, KeptItsSideAfterAStun(key, g, there)))
-                    && !(there.Count == 1 && By(g.R, MirroredInTheFrameBeforeTheSlowMotion(key, there[0], g))))
+                    && !(there.Count == 1 && By(g.R, MirroredInTheFrameBeforeTheSlowMotion(key, there[0], g)))
+                    && !By(g.R, TurnedEachTime(key, clip, g.Began, g.R.T)))
                     Report("pic", g.Began, FormattableString.Invariant($"{who}: the guest shows {clip} to another side for {ms:0} ms of its {g.R.T - g.Began}: mirrored for {100 * g.R.Num(LeftField):0} % of it, on the host for {string.Join(", ", there.Select(h => FormattableString.Invariant($"{100 * h.R.Num(LeftField):0} % of {h.R.T - h.Began} ms")))}"));
             }
 
@@ -197,6 +198,7 @@ namespace SyncCompare
                 if (By(g.R, SlidTillTheNextDash(g), nameof(SlidTillTheNextDash))) continue;
                 if (By(g.R, shown <= rule.OtherSideMs && TurnedBackInTheNextRoll(h, g), nameof(TurnedBackInTheNextRoll))) continue;
                 if (By(g.R, shown <= rule.OtherSideMs && TurnedThereInTheRollBefore(g), nameof(TurnedThereInTheRollBefore))) continue;
+                if (By(g.R, CaughtInOneSending(g), nameof(CaughtInOneSending))) continue;
                 if (RushedIntoItsStroke(key, h, g, host, out var stroke) && By(g.R, Mirrored(g, new[] { h, stroke! }) <= SameLongMs, nameof(RushedIntoItsStroke))) continue;
                 if (By(g.R, OneDrawingOnBoth(key, h, g))) continue;
                 if (By(g.R, TurnedAsItDied(h, g), nameof(TurnedAsItDied))) continue;
@@ -206,6 +208,7 @@ namespace SyncCompare
                 if (By(g.R, SteppedAsideInOneLongFrame(g, shown))) continue;
                 if (By(g.R, TurnedAsALongFrameEnded(h, g), nameof(TurnedAsALongFrameEnded))) continue;
                 if (By(g.R, MirroredLateForAFrame(h, g), nameof(MirroredLateForAFrame))) continue;
+                if (By(g.R, UntilTheLastBlowOfItsFrameCame(key, h, g), nameof(UntilTheLastBlowOfItsFrameCame))) continue;
                 if (By(g.R, CutByABlowInItsFirstFrame(h, g), nameof(CutByABlowInItsFirstFrame))) continue;
                 if (By(g.R, AsAtTheSameBlow(g), nameof(AsAtTheSameBlow))) continue;
                 if (By(g.R, AsOneThatCountedAsAGlimpse(g), nameof(AsOneThatCountedAsAGlimpse))) continue;
@@ -409,6 +412,21 @@ namespace SyncCompare
                 var last = host.MaxBy(p => p.Began)!;
                 return !SameSide(sides[last], sides[g]) && Math.Abs(g.Began - last.Began) <= rule.TurnMs && Rolled(last, sides[last]) > 0
                     && guest.Exists(p => p != g && Math.Abs(g.Began - p.R.T) <= StillMs && Rolled(p, sides[last]) >= Rolled(last, sides[last]));
+            }
+
+            // A seeker that whirls over its target looked to one side for a single frame on the host, and that was the frame of which a message told. The guest turns by these messages alone, 20 a second, so it
+            // showed that side until the next one: 49 ms, twice to the millisecond (clear-view-versus-who 2027-01-01_23-07-18, 47.9 s: left 48 ms, down 33, right 15 on the host; left 50, right 49 on the guest;
+            // helpers-1 at 120 pictures a second 2026-12-31_10-28-29, 86.8 s: right for 8 ms). One so short on the host is left out of the pairs, so the guest's stood beside the host's next or last.
+            // Only for one sending, only if the host's had that side right before the guest's, and only if the guest's had turned away again while it was there: a seeker rolls anew only as it turns.
+            bool CaughtInOneSending(Shown g)
+            {
+                const int SendingOfEnemiesMs = 50; // EnemyTrack.SendInterval
+                if (key[0] != 'h' || clip != "Roll" || sides[g] == Aside || !_guest.AtMostAFrame(g.Began + SendingOfEnemiesMs, g.R.T)) return false;
+                // Its last roll is in no recording: it goes with the seeker (SyncRecorder.TickHelpers).
+                bool livedOn = _guest.InOrder("hst", key).Find(s => s.F[0] == "Dead" && s.T > g.Began) is { } died && died.T > g.R.T + StillMs;
+                if (!livedOn && !guest.Exists(p => p != g && Math.Abs(p.Began - g.R.T) <= StillMs)) return false;
+                return _host.InOrder("pic", key).Select(r => new Shown(r)).Any(o => o.Clip == clip && o.R.T - o.Began <= StillMs && SideOf(_host, o) == sides[g]
+                    && o.Began <= g.Began && g.Began - o.R.T <= SendingOfEnemiesMs + RoundTrip(g.Began));
             }
 
             // The blow reaches the guest later, so the host's may lie up to a round trip after the stroke that it kept the host's from making.

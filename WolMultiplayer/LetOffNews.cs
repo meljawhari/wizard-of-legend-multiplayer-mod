@@ -9,7 +9,8 @@ namespace WolMultiplayer
     {
         private static void Init(ConfigFile cfg)
         {
-            NetManager.Handle(MsgType.LetOff, (from, data) => EnemyStateSync.HearLetOff(data));
+            // Ahead: the place where one died on a fast way comes in one frame with its death, which is shown before the other messages are handed out (spells-versus-water-host 2027-01-01_22-33-27, 211.7 s).
+            NetManager.HandleAhead(MsgType.LetOff, (from, data) => EnemyStateSync.HearLetOff(data));
             Pump.Add(309, "attacks let off", EnemyStateSync.TellLetOff); // before the stream, by the same time
         }
     }

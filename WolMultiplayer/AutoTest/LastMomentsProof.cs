@@ -146,7 +146,7 @@ namespace WolMultiplayer.AutoTest
                     return Time.unscaledTime >= until;
                 });
                 knight.AllowHurtState(true, false, false);
-                knight.health.TakeDamage(new AttackInfo { skillID = "LastMoments", damage = 99999 });
+                if (knight != null) knight.health.TakeDamage(new AttackInfo { skillID = "LastMoments", damage = 99999 });
                 yield return Until("knight-is-dead", LimitSec, () => knight == null || knight.fsm.currentStateName == "Dead");
                 yield return Within(ShownSec, () => GuestSays() != "0");
             }

@@ -60,8 +60,11 @@ ChestSyncPatch._held	goes	GuestTick lets go of those destroyed
 ChestSyncPatch._pending	level	the chests of the level that is being made
 ChestSyncPatch._unanswered	call	GuestTick lets go of it in its finally
 ClapPlace._struck	moment	the claps of one frame; Strike empties it
+ClearView._clones	swept	clones of the Chaos Clone Dash; Initialize takes out those that are gone as the next one comes
+ClearView._copies	lasts	our own pictures, used again in every frame: as many as bodies were seen at once, destroyed as the session ends
 CloneDashes._all	swept	otherwise only when the next clone comes
 CloneDashes._now	call	Makes and HasMade stand around one call
+CloneDashes.No	lasts	the one word "false" for a call, no thing of the game
 CoffinBlocks._landings	goes	Tick lets go of those destroyed
 CoffinBlocks._thrown	goes	Tick lets go of those destroyed
 DecorationPrefabs.Placed	goes	Test builds only: the decorations of the level, emptied as the next one is made
@@ -72,6 +75,7 @@ DrillSync._drills	swept	every drill; Started lets go only when the next one come
 EarthWaves._hunts	swept	every wave of the earth boss; Follow lets go only when the next ones come
 EarthWaves._made	moment	lives for one call: End empties it
 EndRecorder._shown	goes	Tick lets go of each as it is gone, in every frame
+EndRecorder._made	goes	only shots that a step of a test made on one screen alone: each is let go of with its entry in _shown, in the frame in which it is gone
 EnemyRecovers._above	swept	the stars over whoever is stunned
 EnemyRecovers._over	swept	the stars over whoever is stunned
 EnemyRecovers._short	goes	ShortIceBreaks lets go of each after 0.1 s at most
@@ -152,6 +156,8 @@ LineHops._socket	lasts	Test builds only: one meter: numbers and its own lock
 LitEffects._begun	goes	Test builds only: Sample lets go of each that is over, once a second
 LobbyScreen.Extras	lasts	filled once, at the start
 LobbyScreen._entries	lasts	the lines of the window, made anew with it
+LobbyScreen._friendEntries	lasts	the lines of the window, without things of the game; emptied as it changes its view or closes
+LobbyScreen._inviteEntries	lasts	the lines of the window, without things of the game; emptied as it changes its view
 LobbyScreen._lines	lasts	the lines of the window; Build empties it first
 LobbyScreen._players	lasts	the lines of the window; Build empties it first
 LostTimeSync._begun	goes	ForgetOld lets go of a clock a second after it began
@@ -229,6 +235,7 @@ RefusedCasts._off	goes	GiveBack and the next cooling of that wizard let go of th
 RefusedCasts._endQuietly	goes	the end of the buff takes it out, ForgetGone each whose wizard is gone
 RefusedLooks._looks	goes	Note lets go of each two seconds after it was shown, or as its effect is used again
 RefusedLooks._leaves	call	the arcana that ends in this very change of state
+RefusedLooks._strikes	call	what strikes right now; the end of the blow gives back the one around it
 RefusedSounds._sounds	goes	by age, in ForgetGone and when the next one comes
 RefusedThings.ByField	lasts	a table in the code
 RefusedThings.PutBack	lasts	a table in the code
@@ -282,6 +289,7 @@ SyncRecorder._shownSince	swept	shots that were recorded and not taken back
 SyncRecorder._staged	swept	Test builds only: what a test makes for itself
 SyncRecorder._stateOwners	swept	by the state machine; its owner says whether it is gone
 SyncRecorder._thrownAt	swept	thrown things that were recorded and not taken back
+HandEffects._waiting	moment	effects at an enemy's hand, until the next picture
 SyncRecorder._toPlace	moment	strikes without a place, until the end of the frame
 SyncRecorder._wizards	goes	the last one of each slot; ForgetGone lets go of one that is gone
 TurnRecorder._alone	swept	rogues that met somebody on this screen only
@@ -397,3 +405,5 @@ SummonedHealth._news._news	moment	full only while the game calls an enemy (IsDon
 WaveGaps._making	call	the wave whose piece comes up by the host's word right now; PutIn empties it, also after a fault
 WaveGaps._open	goes	Tick lets go of each 2 s after it was asked, or once the host's word has come
 MimicShake._untold	goes	TellTheFirst, a stage of the pump: in every picture it takes out who is gone, no longer lies as a chest, or has its number by now
+BlowBursts._waiting	goes	ForgetGone drops those whose target is gone, and a stage of the pump asks for each in every frame: after HitLooks.WaitSec it is out
+BlowBursts._waiting._waiting	goes	by age: a stage of the pump asks for each in every frame (EarlyNews.Show), and ForgetGone

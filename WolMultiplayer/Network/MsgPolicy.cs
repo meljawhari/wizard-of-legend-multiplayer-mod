@@ -119,6 +119,7 @@ namespace WolMultiplayer.Network
                 case MsgType.LastBlows:
                 case MsgType.LetOff:
                 case MsgType.CastRest:
+                case MsgType.RingWay:
                 case MsgType.FallPlace:
                 case MsgType.OutfitRefused:
                 case MsgType.StunRecover:

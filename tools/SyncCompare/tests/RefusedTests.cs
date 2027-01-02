@@ -680,9 +680,32 @@ namespace SyncCompare.Tests
             }
         }
 
-        private static Comparer Friends(string scenario, int casts, bool hostToo, string whose, bool beside, int shown, int own, int later, int hostSays)
+        // refused-sweep-chaos+fps120 2027-01-02_07-23-57: 19 s beside the host's copies and 2 in refused casts, neither part long enough, 20 are needed. The host says 40 % and the
+        // player's screen 64. One sum over the 21 s: 65 beside 60 is 64 against 42, where a mean of the two percentages would be 62 against 52 and clean.
+        [Test]
+        private static void TwoPartsThatAreEachTooShortAreJudgedTogether()
         {
-            const int First = 43, Last = 53;
+            const string Together = "judged together in and out of casts", Rests = "beside the host's copies): moved", Unknown = "nothing can be said of how evenly";
+            foreach (var (what, rows, casts, beside, shown, later, told, together) in new[]
+            {
+                ("19 and 2 s, even", 21, 2, true, 60, 45, "", true),
+                ("19 and 2 s, less even in the sum", 21, 2, true, 60, 65, Together, true),
+                ("19 and 2 s, no recording of the player", 21, 2, false, 60, 45, Unknown, false),
+                ("20 s alone are judged as in every run", 21, 1, true, 60, 65, Rests, false),
+                ("19 s in all are too short to be judged", 19, 2, true, 200, 200, "", false),
+            })
+            {
+                var c = Friends("moments-random-refused", casts, false, "1", beside, shown, 64, later, rows, rows, 20, 75);
+                var moves = c.Mismatches.Where(m => m.Kind == "move").Select(m => m.Text).ToList();
+                T.Check(told == "" ? moves.Count == 0 : moves.Count == 1 && moves[0].Contains(told), $"{what}: {string.Join(" | ", moves)} ({c.InRefusedCasts})");
+                T.Check(c.Motions.Single().Copy.Seconds == rows && c.Motions.Single().Copy.SaidSeconds == rows - casts, $"{what}: the seconds: {c.Motions.Single().Copy}");
+                T.Check(c.InRefusedCasts!.Contains("they were judged together") == together, $"{what}: the line to read: {c.InRefusedCasts}");
+            }
+        }
+
+        private static Comparer Friends(string scenario, int casts, bool hostToo, string whose, bool beside, int shown, int own, int later, int hostSays, int rows = 10, int least = 5, int first = 43)
+        {
+            // The session goes into another room at 55 s, and a row at that moment is not judged: the long tables begin after the second floor.
             Ev At(double sec, string kind, string key, params string[] f) => new() { T = Session.T0 + (long)(sec * 1000), Kind = kind, Key = key, F = f };
             var s = new Session(0, 1, 2);
             var player = new Session(0);
@@ -690,13 +713,13 @@ namespace SyncCompare.Tests
             {
                 bool onHost = screen == s.Host;
                 screen.RemoveAll(e => e.Kind == "move" || e.Kind is "wst" && e.Key is "1" or "3");
-                for (int i = 0; i < Last - First; i++)
+                for (int i = 0; i < rows; i++)
                 {
-                    // A row tells of the second before it: that of the cast from First + i - 0.7 on.
-                    string uneven = (onHost ? i < hostSays ? 40 : -1 : screen == player.Guest ? own : i < 5 ? shown : later).ToString();
-                    screen.Add(At(First + i, "move", "w1", "8.00", onHost || i >= 3 ? "0" : "1", onHost || i >= 3 ? "0.00" : "0.10", "0.00", uneven, "0", "0", "0"));
+                    // A row tells of the second before it: that of the cast from first + i - 0.7 on.
+                    string uneven = (onHost ? i < hostSays ? 40 : -1 : screen == player.Guest ? own : i < casts ? shown : later).ToString();
+                    screen.Add(At(first + i, "move", "w1", "8.00", onHost || i >= 3 ? "0" : "1", onHost || i >= 3 ? "0.00" : "0.10", "0.00", uneven, "0", "0", "0"));
                     if (i >= casts) continue;
-                    double press = First + i - 0.7;
+                    double press = first + i - 0.7;
                     if (!onHost || hostToo) screen.Add(At(press + 0.02, "wst", whose, Skill, Skill));
                     if (onHost) screen.Add(At(press, "apart", "press", whose, "1"));
                     if (onHost) screen.Add(At(press + 0.2, "apart", "press", whose, "0"));
@@ -713,7 +736,7 @@ namespace SyncCompare.Tests
                 return string.Join("\t", p);
             })), name);
             var rules = Rules.Load();
-            rules["move"].LeastSeconds = 5;
+            rules["move"].LeastSeconds = least;
             var others = new List<Recording> { Read(s.GuestText(), "guest") };
             if (beside) others.Add(Read(player.GuestText(), "player"));
             return new Comparer(Read(s.HostText(), "host"), others[0], rules, null, "", new Lazy<List<Recording>>(() => others));

@@ -11,6 +11,7 @@ namespace WolMultiplayer.Network
         public ushort AgeMs;              // since it was made
         public float X, Y;
         public byte Way;                  // SharedRun.Way
+        public ushort CriedMs;            // how old the host's was when it last cried at a touch; 0: it has not yet. A wave has none
         public float Pace;                // how long the heading of a wave is (WaveWays). A dragon always flies as fast, so 0x62 does not carry it
     }
 
@@ -41,6 +42,17 @@ namespace WolMultiplayer.Network
         /// <param name="sinceOwnCry">since this one cried by its own touch</param>
         internal static bool CriesNow(bool told, float sinceOwnCry) => told && sinceOwnCry >= CryRestSec;
 
+        /// <summary>A guest's gets so much time after the host's cry to touch by itself.</summary>
+        internal const float CryAfterSec = 0.1f;
+        /// <summary>A cry that is older is not made up any more: who joined later has never seen that touch.</summary>
+        internal const float CryFreshSec = 1f;
+        /// <summary>An own cry no longer than this before the host's is that one. The game lets a dragon cry every three seconds.</summary>
+        internal const float SameCrySec = CryRestSec / 2f;
+
+        /// <summary>Guest: whether a cry of the host's in the middle of the flight is still to be heard here. All three are ages of this dragon; 0 or less: no cry yet.</summary>
+        internal static bool Owes(float hostCried, float ownCried, float age) =>
+            hostCried > 0f && age >= hostCried + CryAfterSec && age <= hostCried + CryFreshSec && (ownCried <= 0f || ownCried < hostCried - SameCrySec);
+
         /// <summary>Guest: by how much its time to live has to be changed in this frame.</summary>
         /// <param name="told">whether the host's has burst: then its own time counts again</param>
         /// <param name="waited">what was added to its time already</param>
@@ -51,7 +63,7 @@ namespace WolMultiplayer.Network
     }
 
     // DragonFlight 0x62, host to guests, ten times a second as long as there are dragons, unreliable: where each one is, see DragonFlights.
-    //   [u8 n] n x [u8 caster][u8 cast][u8 which one of it][u16 age in ms][f32 x][f32 y][u8 way]
+    //   [u8 n] n x [u8 caster][u8 cast][u8 which one of it][u16 age in ms][f32 x][f32 y][u8 way][u16 how old it was in ms as it last cried at a touch, 0: never]
     // With 128 in the first byte: where one of them burst, in three frames on end.
     //   [u8 128 + n, 1 to 16; + 64: it cried just before] [u8 caster][u8 cast][u8 which one of it] n x [f32 x][f32 y]: itself, then the pieces of its body
     // Uses no Unity type.
@@ -111,6 +123,7 @@ namespace WolMultiplayer.Network
                     w.Write(one.X);
                     w.Write(one.Y);
                     w.Write(one.Way);
+                    w.Write(one.CriedMs);
                 }
                 return ms.ToArray();
             }
@@ -129,7 +142,7 @@ namespace WolMultiplayer.Network
                     var one = new DragonPlace
                     {
                         Caster = r.ReadByte(), Cast = r.ReadUInt16(), Number = r.ReadByte(), AgeMs = r.ReadUInt16(),
-                        X = WireRead.Finite(r), Y = WireRead.Finite(r), Way = r.ReadByte()
+                        X = WireRead.Finite(r), Y = WireRead.Finite(r), Way = r.ReadByte(), CriedMs = r.ReadUInt16()
                     };
                     if (one.Caster > MaxSlot) throw new InvalidDataException($"dragon of slot {one.Caster}");
                     all.Add(one);

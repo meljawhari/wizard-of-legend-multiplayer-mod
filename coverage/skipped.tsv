@@ -12,12 +12,15 @@ AirBoss/AirBossAirRailState::ExecuteSkill	BossAimPlaces.MayAim	later	BossAimPlac
 AirBoss/AirBossVortexState::OnHit	VortexSync.Catches	later	VortexSync.cs: the whirl comes up at whom the host's caught
 AirSentry::ResetProjectile	SentryShots.Ends	later	SentryShots.cs: the end of a guest's sentry waits for the word of the host's, 0.75 s at most, and then runs whole
 AirSlideTrap::Detonate	ArcanaMeets.Meets	later	ArcanaMeets.cs: held only until the host's word (TargetCaught 0x3D) does the same
+ChaosClone/CloneMoveState::ExitTransition	CloneDashes.MayEndDash	later	CloneDashes.cs: a clone that came by a corner stays in its dash until the host's word where it stopped, or the patience is over; the game asks again in each step
+ChaosClone/CloneSlideState::ExitTransition	CloneDashes.MayEndSlide	later	CloneDashes.cs: the same for its slide
 CritAfterEvade::SetModStatus	ShortBonuses.HasItsWizard	nobody	ShortBonuses.cs: the relic is gone and its bonus with it; the game would only end in an exception
 CurseEveryFloor::AddCursedItem	RunRestore.HostPicks	later	RunRestore.cs: the cursed relic of the floor comes with the host's list
 DamageOnStageLoad::SetModStatus	ShortBonuses.HasItsWizard	nobody	ShortBonuses.cs: the relic is gone and its bonus with it; the game would only end in an exception
 Enemy/EnemyDeadState::Update	KnightRuns.BodyEnds	later	KnightRuns.cs: the body of a dead enemy goes at most a second later, unseen until then, when no phantom knight behind the host's goes for it any more
 Enemy/RoamState::OnEnter	RoamWays.MayLook	host	RoamWays.cs: the host's found no way and played no picture either
-FireArc::OnTargetHit	ArcBursts.MayBurst	nobody	ArcBursts.cs: this arc has burst at this wizard already, and the host's bursts at it once
+FireArc::OnTargetHit	BlowBursts.ArcStrikes	nobody	BlowBursts.cs: the same fire has been there already, by the host's word; or ArcBursts.cs: this enemy's arc has burst at this wizard already, and the host's bursts at it once
+FlameReturner::OnTargetHit	BlowBursts.OrbStrikes	nobody	BlowBursts.cs: the same fire has been there already, by the host's word
 LightningBoss::DropHammerEffect	PictureTwice.MayShow	nobody	PictureTwice.cs: the mod has made it for this picture already
 LimitedGuard/<StartTimers>c__Iterator0::MoveNext	LastGuard.StaysAsOnHost	later	LastGuard.cs: the used-up guard goes when the host's list of relics goes without it
 FireBoomerang::ForceProjectileToReturn	OwnTakes.MayGo	later	OwnTakes.cs: what the own blade took away on a guest goes out of sight and ends at the host's word, or flies on
@@ -34,6 +37,7 @@ Attack::EvadeAttack	EvadePushSync.EvadePrefix	later	EvadePushSync.cs: the word "
 Player/UseChaosScytheBasic::FixedUpdate	StepWays.SpinMayCome	later	StepWays.cs: a friend's last spin comes when the player's own screen has told it, or the wait is over; if the dash came instead, nothing of it is due
 Player/UseShieldCharge::ExecuteSkill	StepWays.ShieldMayGo	later	StepWays.cs: a friend's shield goes off when the player's own screen has told it, or the wait is over; if the dash came instead, nothing of it is due
 Shuriken::HandleHomingMovement	FriendShots.MayTurnOn	later	FriendShots.cs: it stands still for the host's word; its homing goes on from there with its next step, with as much time left. One that the own blade took is put where the host's is by then
+Arrow::FixedUpdate	FriendShots.MayGoOut	later	FriendShots.cs: it stands still for the host's word; its light and its speed go down from there on with its next step
 Attack::ExecuteAttack	FriendShots.MayStrike	later	FriendShots.cs: the same touch runs at the host's word, at the host's place; if the host's touched nobody, nothing is due
 Attack::ExecuteAttack	CarriedByFists.MayStrike	nobody	CarriedByFists.cs: the host's thrown fist passes whom it has carried along; if it does end there, its word is here (PropSync.IsToEnd) and the touch runs
 MagmaBomb::Detonate	HunterSync.BombMayBurst	later	HunterSync.cs: the bomb asks again in every step, and bursts at the host's word or after HunterNumbers.WaitSec
@@ -297,6 +301,7 @@ Player/UseChaosBall::AddProjectileCharge	BallNeedles.MayCharge	later	BallNeedles
 Player/UseChaosBall::PlayChargeEffects	BallNeedles.MayShoot	later	BallNeedles.cs: the sound of the full ball comes with that beat
 Player/UseShockNova::AddCharge	BallNeedles.MayChargeNova	later	BallNeedles.cs: the charge comes with that of the player's own screen
 Player/UseEarthCascade::ExecuteSkill	StepWays.RowMayCome	later	StepWays.cs: the same for the rows of the signature
+Player/UseEarthDrill::ExecuteSkill	StepWays.SecondDrillMayGo	later	StepWays.cs: the same for the second dash of an empowered drill
 Player/UseSonicBoom::ExecuteSkill	BoomSteering.MayThrow	later	BoomSteering.cs: the throw comes when the player's own screen has told its way; those that are out are steered on meanwhile
 Player/UseEarthDrill::OnTargetHit	ArcanaMeets.Meets	later	ArcanaMeets.cs: held only until the host's word (TargetCaught 0x3D) does the same, or because it has done it already
 Player/UseEarthRebound::OnTargetHit	ArcanaMeets.Meets	later	ArcanaMeets.cs: held only until the host's word (TargetCaught 0x3D) does the same, or because it has done it already
@@ -324,6 +329,7 @@ Player::RequestTeleportMoveToLocation	SurvivalRoomSync.PullPrefix	later	Survival
 Player::Show	HudShapePatch.ShowPrefix	replaced	HudShapePatch.cs: the same for four wizards
 Player::SpawnAllyPortal	BossRoomGathering.NotWhileCalling	nobody	BossRoomGathering.cs: a guest puts the wizards back that this strip moves; those that the host moves arrive with their portal
 Player::TeleportToNearestFloor	WizardMoves.HostFreesIt	later	WizardMoves.cs: the wizard comes back over ground where the host puts it
+Player::TeleportToPartner	SetDownBeside.Beside	replaced	SetDownBeside.cs: the prefix picks the place itself, by the other wizards too, opens the portal there, moves the wizard, notes reqTeleLocation and counts the move (WizardMoves)
 Player::UpdateActivePlayers	PlayerActiveSetPatch.UpdateActivePlayersPrefix	replaced	PlayerActiveSetPatch.cs: the same for four wizards
 PlayerCharacterSelectUI::ClaimInputDevice	ClientPanelClaimPatch.Prefix	own	P2JoinPatch.cs: a guest's screen has no second player on the couch
 PlayerCharacterSelectUI::Update	P2JoinPatch.Prefix	own	P2JoinPatch.cs: nobody joins on the couch in a session
@@ -455,7 +461,7 @@ ChaosWard::OnTargetHit	EnemyStatusSync.MayMark	host	EnemyStatusSync.cs: the weak
 Ward::OnTargetHit	EnemyStatusSync.MayMark	host	EnemyStatusSync.cs: the weakness of an enemy or a wizard comes as news when the host's ward gave it
 SoundManager::PlayAudioWithDistance	ArcanaMeets.CharmSounds	later	ArcanaMeets.cs: the charm of an own Cupid arrow sounds at the host's word that it struck; if that never comes nothing was charmed
 StunEffect::Play	EnemyRecovers.MayAppear	host	EnemyRecovers.cs: the host says that the enemy has no stars; what the game took from the pool goes back in EnemyStateSync.StunHasBegun
-StunEffect::Update	EnemyRecovers.TimeIsUp	later	EnemyRecovers.cs: the stars go at most 0.15 s later on a guest, if the host's word about the next blow does not keep them; a wizard's go with its stun
+StunEffect::Update	EnemyRecovers.TimeIsUp	later	EnemyRecovers.cs: the stars go at most 0.15 s later on a guest, if the host's word about the next blow does not keep them; a wizard's, a boss's, a small boss's, a pinata's and a boss dummy's go with the stun
 FrostWingProjectile::Release	FrostWings.FliesOff	nobody	FrostWings.cs: only for a shard that is gone already; there is nothing left to let go
 Player::TransitionToSkill	CutCasts.MayLeave	later	CutCasts.cs: the next cast is entered already, by the call that ends this one, and goes on as soon as this one has done its work; asked once more it ended itself without end
 Player/MeleeAttackState::Update	SwingWays.BeforeStrike	later	SwingWays.cs: a friend's swing only, at most 0.2 s (0.5 s while that screen is still in the swing before) until it has said its way; the game asks again in every frame, and its repeat lock is kept

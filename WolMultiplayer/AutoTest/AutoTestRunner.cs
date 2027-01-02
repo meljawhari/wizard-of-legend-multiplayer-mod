@@ -79,6 +79,7 @@ namespace WolMultiplayer.AutoTest
             Plugin.BeforeForgetting = null;
             GuestClaims.BelieveAll = false; // the scenario that needs it sets it for itself
             LayoutWatch.Watching = true;
+            EdgeWatch.Begin();
             TestBlows.Install();
             StartTogether.Begin(scenario, SaveSandbox.Game);
             ReadBehind.Told = what => Plugin.Log.LogWarning("[AUTOTEST] " + what);
@@ -512,6 +513,7 @@ namespace WolMultiplayer.AutoTest
             Plugin.BeforeForgetting = null;
             GuestClaims.BelieveAll = false;
 
+            EdgeWatch.Tell(this);
             LayoutWatch.Watching = false;
             if (LayoutWatch.Findings.Count == 0) Plugin.Log.LogInfo($"[AUTOTEST] note layout {LayoutWatch.Summary}");
             else Fail("layout", $"{LayoutWatch.Summary}, the first: {LayoutWatch.Findings[0]}");
@@ -543,10 +545,14 @@ namespace WolMultiplayer.AutoTest
             if (EnemyStateSync.HoldsGivenUp.Count > 0)
                 Fail("held-for-shots", $"given up {ShotHolds.GivenUpInARow} times in a row: {string.Join(", ", EnemyStateSync.HoldsGivenUp.ToArray())}");
 
+            string? steam = SteamAway.LookWorks ? SteamAway.Fault() : "the libraries of this game could not be looked at";
+            if (steam == null) Plugin.Log.LogInfo("[AUTOTEST] note steam-away no SteamManager, SteamAPI.Init never succeeded, no overlay of Steam");
+            else Fail("steam-away", steam);
+
             string? change = SaveSandbox.RealSaveChange();
             // Not counted as passed: a run that checked nothing else must not look like it did.
             if (change == null) Plugin.Log.LogInfo($"[AUTOTEST] PASS save-untouched {SaveSandbox.RealFileCount} real save files identical");
-            else Fail("save-untouched", change);
+            else SaveChanged(change);
 
             CoverageProbe.Hit("F1.probe.summary-dump");
             CoverageProbe.Dump();
@@ -563,13 +569,23 @@ namespace WolMultiplayer.AutoTest
             EnterPhase(Phase.Quitting);
         }
 
+        // Not judged here: only the harness can tell whether the owner of this computer plays their own game meanwhile. Without such a game
+        // it fails the run for this line (Get-RunVerdict in lane-common.ps1).
+        private void SaveChanged(string change)
+        {
+            _saveChanged = true;
+            Plugin.Log.LogWarning($"[AUTOTEST] note save-changed {change}");
+        }
+
+        private bool _saveChanged;
+
         private void TickQuitting()
         {
             if (_quitAt > 0f && Time.unscaledTime >= _quitAt)
             {
                 // Finish() ran seconds ago and the game kept running since.
                 string? change = SaveSandbox.RealSaveChange();
-                if (change != null && !_fails.Contains("save-untouched")) Fail("save-untouched", change);
+                if (change != null && !_saveChanged) SaveChanged(change);
                 if (!WriteBehind.Flush(5000)) Note("files", "the last words to the other games were not written within 5 s");
                 Plugin.Log.LogInfo("[AUTOTEST] quitting game.");
                 Application.Quit();

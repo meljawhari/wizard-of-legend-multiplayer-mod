@@ -20,6 +20,28 @@ namespace WolMultiplayer.Network
         internal static bool Passes(bool passes, float apart, bool glides = false, bool led = false) =>
             glides || (led && apart < Touches) || (passes ? apart < 0f : apart < -Deep);
 
+        // Less deep than this nobody sees that the physics moves it out. Two that only rest against each other are about 0.01 deep: one that still passed then would walk right through.
+        internal const float ThingSlop = 0.05f;
+
+        /// <summary>A solid thing that is neither an enemy nor the level: only who is led passes, and whoever is still deep in it as that ends goes on until it is nearly out.</summary>
+        internal static bool PassesThing(bool passes, float apart, bool led) => led ? apart < Touches : passes && apart < -ThingSlop;
+
+        /// <summary>
+        /// Who still passes through such a thing does not walk further into it than the host's wizard, which it holds up: what goes straight against its edge is taken away from the speed.
+        /// One whose middle is inside is let alone, as nothing says which way out the host's takes. True: x and y are what is left.
+        /// </summary>
+        /// <param name="feetX">Where the host's wizard is.</param>
+        /// <param name="minX">The box around the thing. At the corners of a round one it stops up to 0.4 of its radius too early.</param>
+        internal static bool StopsAtBox(ref float x, ref float y, float feetX, float feetY, float minX, float minY, float maxX, float maxY, float radius)
+        {
+            float toX = Math.Max(minX, Math.Min(maxX, feetX)) - feetX, toY = Math.Max(minY, Math.Min(maxY, feetY)) - feetY;
+            float far2 = toX * toX + toY * toY, into = x * toX + y * toY;
+            if (far2 <= 0f || into <= 0f || far2 > (radius + Touches) * (radius + Touches)) return false;
+            x -= toX * into / far2;
+            y -= toY * into / far2;
+            return true;
+        }
+
         // The host's wizard may stand a little nearer to the pillar than the one here, and in the middle of a ring all eight are 0.25 away.
         internal const float RiseNear = 0.3f;
         internal const float RiseSec = 0.1f; // it grows meanwhile

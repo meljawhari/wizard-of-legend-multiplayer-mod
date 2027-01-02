@@ -200,6 +200,10 @@ namespace WolMultiplayer.Network
         // As far as 15 units a second go between two messages: what is slower is shown that close at any time.
         internal const float Far = 0.75f;
 
+        // A wizard's minion that dies bursts, and the burst shows where that was: one carried against a wall was 0.32 units from its last message but one,
+        // nothing was told of it, and it burst that far beside (helpers-1 2027-01-02_00-49-44). Where it stands or only walks slowly there is nothing to tell.
+        internal const float FarForABurst = 0.2f;
+
         private float _x, _y, _beforeX, _beforeY;
         private bool _any;
 
@@ -213,7 +217,7 @@ namespace WolMultiplayer.Network
         }
 
         /// <summary>It is further than that from where a guest can draw it now: that is up to two messages behind.</summary>
-        internal bool IsOnTheWay(float x, float y) => _any && (x - _beforeX) * (x - _beforeX) + (y - _beforeY) * (y - _beforeY) > Far * Far;
+        internal bool IsOnTheWay(float x, float y, float far = Far) => _any && (x - _beforeX) * (x - _beforeX) + (y - _beforeY) * (y - _beforeY) > far * far;
     }
 
     /// <summary>Host: when an enemy lets a part of its attack off, and where it stood. Asked once a frame, after the game's own part of it. Uses no Unity type.</summary>

@@ -945,7 +945,7 @@ namespace WolMultiplayer.Tests
             Refused(new ShotTarget { Kind = ShotTarget.Bomb, Target = 4 }, "a bomb for wizard 4");
             var made = ShotTargetWire.Read(ShotTargetWire.Write(new ShotTarget { Caster = 2, Kind = ShotTarget.CloudMade, Index = 9, Round = 5, Target = 2, HostMs = -70000 }));
             T.Check(made.Caster == 2 && made.Index == 9 && made.Round == 5 && made.HostMs == -70000, "a cloud that has made another missile");
-            Refused(new ShotTarget { Kind = ShotTarget.FanBack + 1 }, "a 25th kind");
+            Refused(new ShotTarget { Kind = ShotTarget.CloneStop + 1 }, "a 26th kind");
             foreach (byte kind in new[] { ShotTarget.Strike, ShotTarget.Wave, ShotTarget.Vine, ShotTarget.Rock })
             {
                 var nobody = new ShotTarget { Caster = 2, Kind = kind, Cast = 9, Target = ShotTarget.Nobody };

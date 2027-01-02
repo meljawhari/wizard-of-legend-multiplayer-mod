@@ -46,12 +46,16 @@ namespace SyncCompare
         // 2026-12-29_02-43-39, 235.3 s; moments-random 2026-12-28_13-31-11, 86.6 s: all three). Which way they fly is still compared, where both screens say it.
         // A mine of Fire Mine Dash goes over from one way to another in its first 0.75 s, at once where it touches a wall (FireMine.FixedUpdate, HandleWallCollision): "-" for 2 of 213 on hosts and 20 of
         // 503 on guests, counted on 2026-12-30 (soak-versus-4p 15-26-47, ten rows).
+        // It turns after the one that it goes for, so whether two looks at it say one way goes by how he moves. In a whole sweep some turn on the host too, and then nothing is asked; in a part of one
+        // all nine lay still there by chance (spells-fire 2027-01-01_19-27-02, 42.5 and 42.9 s: a knight that was being thrown; the ends 0.3 units apart).
+        private static readonly HashSet<string> Homes = new(StringComparer.Ordinal) { "HomingMissile" };
         private static readonly HashSet<string> FliesAnArc = new(StringComparer.Ordinal) { "SwordThrow", "ShockDragon", "FireMine" };
 
         // It lay still on the host's screen, as each of its kind there does, and on the guest's it was turning. One that was over before the second
         // look has no record.
         private bool UnsaidHere(Rec h, Rec g)
         {
+            if (h.Kind == "prj" && Homes.Contains(h.F[1])) return false;
             if (h.Kind == "prj" && FliesAnArc.Contains(h.F[1]) || !Says(TurnOf(_host, h)) || WasCut(TurnOf(_host, h)) || TurnOf(_guest, g) is not { } here || Says(here) || HadNoWayYet(here)) return false;
             _still ??= new[] { "atk", "prj", "warn" }.SelectMany(_host.Of).Where(r => TurnOf(_host, r) is { } turn && !WasCut(turn)).GroupBy(r => (r.Kind, r.F[1], InAVolley(r)))
                 .Where(all => all.All(r => Says(TurnOf(_host, r))) && all.Select(r => r.T / 1000).Distinct().Count() >= StillMoments).Select(all => all.Key).ToHashSet();
@@ -108,20 +112,58 @@ namespace SyncCompare
         // The lightning that a Current Burst leaves aims at the body that it struck, and each screen draws where to (LightningLine). An enemy thrown at 17 units a second flew right over where it begins: the host's
         // line was 0.04 units long, 64 degrees up, the guest's 1.6 units, 2 degrees (spells-lightning 2026-12-30_16-01-41, 253.3 s). So each must point to its own line's end, the same enemy must lie at both, and
         // the host's must have come by the guest's place a moment ago, or come there yet.
+        // The same with a wizard whom a Wind Ball dragged along at 14 units a second: 149 degrees on the host, 136 and 125 on the guests, two units away (moments-random-versus
+        // 2027-01-01_17-06-38, 151.7 s).
         private bool StreamAtOneThatFliesOverIt(Rec h, Rec g)
         {
-            const string Line = "LightningLine";
             const int DrawnMs = 40, AgoMs = 300;
             const double Sure = 4, NoWay = 0.1, Body = 1, OnIt = 0.4, Passed = 0.75; // a line is drawn to the middle of the body, one unit over where the enemy stands
             if (h.Kind != "atk" || h.F[1] != "UseCurrentBurst" || TurnOf(_host, h) is not { } there || TurnOf(_guest, g) is not { } here || there.F[0] == Unsaid || here.F[0] == Unsaid) return false;
-            return Ends(_host, h, there).Any(a => Ends(_guest, g, here).Any(b => a.Who == b.Who && Between(_host.InOrder("ene", a.Who), h.T - AgoMs, h.T + AgoMs).Any(e => Reach(e.Num(0) - b.X, e.Num(1) + Body - b.Y) <= Passed)));
+            return Ends(_host, h, there).Any(a => Ends(_guest, g, here).Any(b => a.Who == b.Who && (a.Who[0] == 'w' ? CameBy(_host, a.Who[1..], h.T, b.X, b.Y)
+                : Between(_host.InOrder("ene", a.Who), h.T - AgoMs, h.T + AgoMs).Any(e => Reach(e.Num(0) - b.X, e.Num(1) + Body - b.Y) <= Passed))));
 
             static double Reach(double x, double y) => Math.Sqrt(x * x + y * y);
-            List<(string Who, double X, double Y)> Ends(Recording game, Rec stream, Rec turn) => Between(game.InOrder("cos"), stream.T, stream.T + DrawnMs).Where(c => c.F[0] == Line)
+            List<(string Who, double X, double Y)> Ends(Recording game, Rec stream, Rec turn) => LinesDrawn(game, stream.T, stream.T + DrawnMs)
                 .Where(c => Reach(c.Num(1) - stream.Num(2), c.Num(2) - stream.Num(3)) is var far && (far <= NoWay || PointsAlong(turn.Num(0), c.Num(1) - stream.Num(2), c.Num(2) - stream.Num(3))))
                 .SelectMany(c => game.ByKey("ene").Keys.Where(id => Between(game.InOrder("ene", id), c.T - 2 * DrawnMs, c.T + DrawnMs).Any(e => Reach(e.Num(0) - c.Num(1), e.Num(1) + Body - c.Num(2)) <= OnIt))
+                    .Concat(game.ByKey("wiz").Keys.Where(slot => IsThere(game, slot, c)).Select(slot => "w" + slot))
                     .Select(id => (id, c.Num(1), c.Num(2)))).ToList();
+            // Between two looks at him, which are 0.12 s apart.
+            static bool IsThere(Recording game, string slot, Rec line) => Enumerable.Range(0, 13).Any(i => PlaceAt(game.InOrder("wiz", slot), line.T - 2 * DrawnMs + 10 * i) is var (x, y)
+                && Reach(x - line.Num(1), y + WizardsMiddle - line.Num(2)) <= OnIt);
+            static bool CameBy(Recording game, string slot, long t, double x, double y) => Between(game.InOrder("wiz", slot), t - AgoMs, t + AgoMs).Any(w => Reach(w.Num(0) - x, w.Num(1) + WizardsMiddle - y) <= Passed);
             static bool PointsAlong(double degrees, double x, double y) => Math.Abs((degrees - Math.Atan2(y, x) * 180 / Math.PI + 540) % 360 - 180) <= Sure;
+        }
+
+        // The lightning of a wizard's Thunder Anchor goes from the anchor to its own wizard, and follows him from stroke to stroke. The test put him 4 units aside for its next cast while the last one struck:
+        // he was there at once on the host, and 1.2 units on his way on his own screen, 16 degrees (moments-1 2027-01-01_23-47-40, 349.8 s). From half a unit away it needs no more than a blow that
+        // throws him in just that picture: 29 and 51 degrees (soak-versus-4p 2026-12-30_15-26-47, 232.8 and 234.3 s). Of 2301 such lines in 88 runs of these days 2280 were alike to a degree. Where he
+        // stands is compared by itself. Only if both anchors stand at one place, each line ends at him where that screen has him and the stroke points along it, and the guest's place lies on
+        // the way that the host's went within a moment.
+        private bool LineToItsOwnWizard(Rec h, Rec g)
+        {
+            const int DrawnMs = 40, AgoMs = 300, StepMs = 10;
+            const double OnePlace = 0.3, Sure = 4, Written = 0.03, OnIt = 0.4, OnHisWay = 0.4; // whole degrees, and places of two digits
+            if (h.Kind != "atk" || h.F[1] != "UseThunderAnchor" || g.F[1] != h.F[1] || h.F[0] != g.F[0] || !h.F[0].StartsWith('w') || Apart(h, g) > OnePlace) return false;
+            string slot = h.F[0][1..];
+            if (!EndsAtHim(_host, h).Any()) return false;
+            var way = Between(_host.InOrder("wiz", slot), h.T - AgoMs, h.T + AgoMs);
+            return EndsAtHim(_guest, g).Any(end => way.Zip(way.Skip(1)).Any(step =>
+                FromTheWay(step.First.Num(0), step.First.Num(1), step.Second.Num(0), step.Second.Num(1), end.Num(1), end.Num(2) - WizardsMiddle) <= OnHisWay));
+
+            IEnumerable<Rec> EndsAtHim(Recording game, Rec stroke) => TurnOf(game, stroke) is not { } turn || !Says(turn) ? Enumerable.Empty<Rec>()
+                : LinesDrawn(game, stroke.T, stroke.T + DrawnMs).Where(c => PointsAlong(turn, c.Num(1) - stroke.Num(2), c.Num(2) - stroke.Num(3)) && IsHe(game, c));
+            static bool PointsAlong(Rec turn, double x, double y)
+            {
+                double far = Math.Sqrt(x * x + y * y), degrees = turn.Num(0) * Math.PI / 180;
+                return far > Written && Between(Math.Cos(degrees), Math.Sin(degrees), x, y) <= Sure + Math.Atan(Written / far) * 180 / Math.PI;
+            }
+            bool IsHe(Recording game, Rec line)
+            {
+                for (long t = line.T - 2 * DrawnMs; t <= line.T + DrawnMs; t += StepMs)
+                    if (PlaceAt(game.InOrder("wiz", slot), t) is var (x, y) && Math.Sqrt(Math.Pow(x - line.Num(1), 2) + Math.Pow(y + WizardsMiddle - line.Num(2), 2)) <= OnIt) return true;
+                return false;
+            }
         }
 
         private string StillOnHostOnly(Rec h) => $"was turned to {TurnOf(_host, h)!.F[0]} degrees on the host, and went on turning on the guest";
@@ -273,7 +315,7 @@ namespace SyncCompare
             {
                 if (!Time.Steady(p.Host.T, rule.WithinMs) || NearChange(p.Host.T)) continue;
                 NoteTurn("prj", p.Host, p.Guest);
-                if (SameSize(p.Host, p.Guest, rule) && (By(p.Host, AimsAtTheEnemyAsShownHere(p.Host, p.Guest)) || By(p.Host, BouncedBeforeTheLook(p.Host, p.Guest)))) continue;
+                if (SameSize(p.Host, p.Guest, rule) && (By(p.Host, AimsAtTheEnemyAsShownHere(p.Host, p.Guest)) || By(p.Host, BouncedBeforeTheLook(p.Host, p.Guest)) || By(p.Host, SetsOffAtTheSameOneCloseBy(p.Host, p.Guest, rule)) || By(p.Host, ArrowAtOneThrownCloseBy(p.Host, p.Guest)))) continue;
                 Report("prj", p.Host.T, what(p.Host.T) + (SameSize(p.Host, p.Guest, rule) || Turned(p.Host, p.Guest) > rule.Degrees
                     ? string.Format(CultureInfo.InvariantCulture, " and flew {0:0} degrees another way on the guest than on the host (limit {1:0})", Turned(p.Host, p.Guest), rule.Degrees)
                     : " and " + OtherSize(p.Host, p.Guest, rule)));

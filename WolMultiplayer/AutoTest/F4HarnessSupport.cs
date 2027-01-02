@@ -326,13 +326,17 @@ namespace WolMultiplayer.AutoTest
             return at;
         }
 
-        /// <summary>The same, without a word in the recording or to the count of moves.</summary>
-        internal static Vector2 PutQuietly(Player wizard, Vector2 at, Under under = Under.Floor)
+        /// <summary>The same, without a word in the recording or to the count of moves. Always on floor: a place in a wall or a pit is told (Put), as the
+        /// guest's wizard, led there quietly, comes to stand before the wall (moved-aside 2027-01-02_10-48-25, 145.7 s).</summary>
+        internal static Vector2 PutQuietly(Player wizard, Vector2 at)
         {
-            at = Ground.For(wizard, at, under);
+            at = Ground.For(wizard, at);
             PlayerStateSync.Place(wizard, at);
             return at;
         }
+
+        /// <summary>A push, for every frame: a short step to right beside it, wherever that is. The guest hears of no move and has to follow all the same.</summary>
+        internal static void Push(Player wizard, Vector2 at) => PlayerStateSync.Place(wizard, at);
 
         /// <summary>Keeps it there. Called on every screen, but only the host moves the wizard: a screen that placed another player's
         /// showed it elsewhere than the host whenever it was late (plat-store 2026-12-27_19-13-02, 38.7 s).</summary>

@@ -50,7 +50,7 @@ namespace WolMultiplayer.PatchCheck
             {
                 string found = string.Join("; ", Open(Read(own)).OrderBy(one => one.Key, StringComparer.Ordinal).Select(one => one.Key + " " + one.Value).ToArray());
                 const string set = " mod:SetApartSwitch.On";
-                const string wanted = "SetApartSample.AndTheArgument" + set + "; SetApartSample.Called" + set + "; SetApartSample.FillsBoth both:mod:SetApartSwitch.Meter; SetApartSample.Guest" + set + "; SetApartSample.InALambda" + set + "; SetApartSample.InALocal" + set
+                const string wanted = "SetApartSample.AndTheArgument" + set + "; SetApartSample.Called" + set + "; SetApartSample.FillsBoth both:mod:SetApartSwitch.Meter; SetApartSample.Guest" + set + "; SetApartSample.HandsIn word:SetApartSwitch.Hear; SetApartSample.InALambda" + set + "; SetApartSample.InALocal" + set
                     + "; SetApartSample.Keeps patch; SetApartSample.KeepsToo patch; SetApartSample.NotAnd patch; SetApartSample.OrNothing" + set + "; SetApartSample.OrTheArgument patch; SetApartSample.ThatGuest" + set;
                 if (found != wanted) return $"what is set apart: found \"{found}\" instead of \"{wanted}\"";
             }
@@ -407,6 +407,7 @@ namespace WolMultiplayer.PatchCheck
             if (step.OpCode == OpCodes.Stsfld && step.Operand is FieldDefinition own && !IsTest(own.DeclaringType) && !own.DeclaringType.IsValueType) return "mod:" + own.DeclaringType.Name + "." + own.Name;
             if (!(step.Operand is MethodReference called) || step.OpCode == OpCodes.Ldftn) return null;
             string type = called.DeclaringType.Name, name = called.Name;
+            if (HandsInAWord(called)) return "word:" + type + "." + name;
             if (OfGame(called.DeclaringType)) return step.OpCode == OpCodes.Newobj || Only.Any(name.StartsWith) || name.StartsWith("add_") ? null : type + "." + name;
             if (called.DeclaringType.Scope.Name.StartsWith("UnityEngine"))
                 return type is "Transform" or "Rigidbody2D" or "GameObject" or "Behaviour" or "Animator" or "Collider2D" or "Time" or "Renderer" or "Physics2D" && (name.StartsWith("set_") || name is "SetActive" or "Translate" or "AddForce" or "Play")
@@ -415,6 +416,11 @@ namespace WolMultiplayer.PatchCheck
             if (type is "MethodBase" or "MethodInfo" && name == "Invoke" || type is "FieldInfo" or "PropertyInfo" && name == "SetValue" || type == "Traverse" && name == "SetValue") return type + "." + name;
             return null;
         }
+
+        // A test on a guest gives a method of the mod a word as the host sends it: made up, or held back until now. Two shards ended 4.4 units beside the host's by one, and nothing in the
+        // recording said that the test had done it (shard-hangs+fps120 2027-01-02_05-17-07).
+        private static bool HandsInAWord(MethodReference called) => called.DeclaringType.GetElementType() is TypeDefinition of && !IsTest(of) && !(called.Name is "Write" or "Text")
+            && called.Parameters.Any(p => p.ParameterType.GetElementType() is TypeDefinition word && !IsTest(word) && (word.Name == "Rebound" || word.Name.EndsWith("Message") || word.Name.EndsWith("News") || word.Name.EndsWith("Word")));
 
         private static bool Written(Instruction step)
         {
@@ -431,7 +437,9 @@ namespace WolMultiplayer.PatchCheck
 // For SetApart.FindsFaults, which goes by the names.
 namespace WolMultiplayer
 {
-    internal static class SetApartSwitch { internal static int On, Meter; }
+    internal static class SetApartSwitch { internal static int On, Meter; internal static void Hear(SampleNews news) => Console.Write(news); internal static string Write(SampleNews news) => news.ToString(); }
+
+    internal sealed class SampleNews { }
 
     internal static class SyncRecorder { internal static void StepApart(string what) => Console.Write(what); }
 }
@@ -443,6 +451,7 @@ namespace WolMultiplayer.AutoTest
         private static bool IsHost => Environment.TickCount > 0;
 
         private static void Guest() { if (IsHost) return; SetApartSwitch.On = 1; }
+        private static void HandsIn() { if (!IsHost) SetApartSwitch.Hear(new SampleNews()); }
         private static void OrNothing(object? thing) { if (IsHost || thing == null) return; SetApartSwitch.On = 1; }
         private static void Calls() { if (!IsHost) Called(); }
         private static void Called() => SetApartSwitch.On = 1;
@@ -470,6 +479,7 @@ namespace WolMultiplayer.AutoTest
         private static void Everywhere() { if (IsHost) Console.Write(""); SetApartSwitch.On = 1; }
         private static void FillsBoth() { SyncRecorder.StepApart("filled"); SetApartSwitch.Meter = 1; } // no word excuses it
         private static void FillsTheHosts() { if (IsHost) SetApartSwitch.Meter = 1; } // right
+        private static void WritesOne() { if (!IsHost) Console.Write(SetApartSwitch.Write(new SampleNews())); } // right
         private static void Told() { if (IsHost) return; SyncRecorder.StepApart("told"); SetApartSwitch.On = 1; }
         private static void ToldBelow() { if (IsHost) return; Tells(); SetApartSwitch.On = 1; }
         private static void Tells() => SyncRecorder.StepApart("told");

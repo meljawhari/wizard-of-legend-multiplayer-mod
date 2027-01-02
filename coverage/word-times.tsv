@@ -11,6 +11,7 @@ since	AimMeeting.Told	one	as AimMeeting.Comes; a leap that has flown for 0.15 s 
 came	ArcanaMeets.FollowThing	same	the thing's number in the word tells which one is meant. Only a free one with another number may be taken, once the right one had 0.25 s to come: two casts counted differently, which is seldom
 came	ArcanaMeets.HearOwners	wait	the word is about a named ride at a named target; after the time it is refused, and the host's ride goes on (patience.tsv, OwnTouchWire.WaitSec)
 came	ArcanaMeets.IsHere	wait	Debug only: a test holds the word back for a time of its own
+since	WashedOff.NeverWas	old	it forgets what was washed off over 5 s ago, and takes the time that has gone by off what is left of a status; which cast it was the word says by its name
 came	ArcanaMeets.IsHeldBack	wait	Debug only: as IsHere
 trip	ArcanaMeets.LeapsLate	far	the word names cast and target. Whether the leap is still shown with a slow line; where the wizard stands is the host's either way
 trip	ArcanaMeets.Resume	far	as ArcanaMeets.LeapsLate, for the strikes of Tele Strike
@@ -20,6 +21,7 @@ came	ArcanaMeets.Tick	wait	each word names cast and target, and is tried until i
 came	ArcanaRest.Take	far	the time says how much of the rest is left; the word names wizard and arcana
 came	AttackTouchSync.Show	far	the word names the enemy and its attack; the time says how far its shot can have flown since, so that one which has passed the place still counts
 came	BallAtWall.Hear	old	each ball has its number; a word is kept for some seconds and only then thrown away
+came	BlowBursts.IsDone	wait	the word names the shot and the how manieth time it struck this one (BurstBook); the wait is only for the own copy to make that fire itself, and a copy that comes later makes none
 came	BossFightJoin.UpdatePostfix	wait	only for somebody who joins: how long the intro may still run before it is cut
 came	CastLedger`1.Drop	old	what is gone or nobody asks for any more is forgotten
 came	CastLedger`1.Note	same	the number of the press tells whose cast a thing is; the time only lets an old entry go for a thing that is used again

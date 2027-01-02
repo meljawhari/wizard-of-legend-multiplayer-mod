@@ -237,13 +237,9 @@ namespace WolMultiplayer
             string wrong = _font == null ? "no font; " : "";
             foreach (var pair in _faces)
                 if (pair.Value.preferredWidth > pair.Value.rectTransform.rect.width || !pair.Value.isActiveAndEnabled) wrong += pair.Key.Label + "; ";
-            var corners = new Vector3[4];
-            ((RectTransform)_panel!.transform).GetWorldCorners(corners);
-            var canvas = _panel.GetComponentInParent<Canvas>().rootCanvas;
-            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-            Vector2 low = RectTransformUtility.WorldToScreenPoint(camera, corners[0]), high = RectTransformUtility.WorldToScreenPoint(camera, corners[2]);
-            if (low.x < 0f || low.y < 0f || high.x > Screen.width || high.y > Screen.height || high.x - low.x < Screen.width * 0.2f)
-                wrong += $"window {low} to {high}";
+            ScreenBox box = CanvasPlace.Box(_panel!.GetComponentInParent<Canvas>(), (RectTransform)_panel.transform);
+            if (box.Left < 0f || box.Top < 0f || box.Right > Screen.width || box.Bottom > Screen.height || box.Width < Screen.width * 0.2f)
+                wrong += $"window ({box.Left}, {box.Top}) to ({box.Right}, {box.Bottom})";
             return wrong;
         }
 #endif

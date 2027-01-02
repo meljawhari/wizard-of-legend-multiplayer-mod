@@ -19,6 +19,8 @@ namespace WolMultiplayer
     //                    the host's touched two enemies with it, and they lost health for 0.7 s with no pillar there (spells-chaos
     //                    2026-12-28_06-16-24, 159.4 s). The game leaves the object there for a second after its end, so it goes on in the same place
     //   Chaos Beam, Chaos Circle  the same: they lie there for a second and more after their end, and burn on
+    //   Wind Falcon      dives at whom it met five times and more; the signature's calls five that do. One that had met nobody was over at the wall, and they
+    //                    struck there with nothing to be seen. The signature's calls its five at a wall too, but those fly back at nobody: they go
     //   Lightning Sword  the four swords and more that it calls around whom it touched. It is there for a quarter of a second
     //   Chaos Lunge      its marks, which spark for a second and a half
     // What each of them does at its end it has done here already, at the end of its own flight, so that does not come a second time.
@@ -140,6 +142,19 @@ namespace WolMultiplayer
             h.Patch(Method(typeof(LightningSword), "OnDestroy"), prefix: new HarmonyMethod(typeof(LateBursts), nameof(SwordEnds)));
 
             void Before(Type type, string mine) => h.Patch(Method(type, "ResetProjectile"), prefix: new HarmonyMethod(typeof(LateBursts), mine));
+        }
+
+        // In a frame of their own: with those above they would be too many for one.
+        private static IEnumerable<Action> PatchParts(Harmony h)
+        {
+            yield return () =>
+            {
+                FalconBlows = AccessTools.FieldRefAccess<WindFalcon, int>("maxHits");
+                IsCalled = AccessTools.FieldRefAccess<WindFalcon, bool>("skipInitialAirBurst");
+                var ends = new HarmonyMethod(typeof(LateBursts), nameof(FalconEnds));
+                h.Patch(Method(typeof(WindFalcon), "ResetProjectile"), prefix: ends);
+                h.Patch(Method(typeof(WindFalcon), "HandleWallCollision"), prefix: ends);
+            };
         }
 
         private static AccessTools.FieldRef<ChaosPillar, bool> PillarMet = null!, PillarOver = null!;
@@ -298,6 +313,59 @@ namespace WolMultiplayer
             });
         }
 
+        private static AccessTools.FieldRef<WindFalcon, int> FalconBlows = null!;
+        private static AccessTools.FieldRef<WindFalcon, bool> IsCalled = null!; // one of the five
+
+        // Also before a wall: the game turns its way round there, and the signature's calls its five, before it ends. The ordinary one comes here twice then.
+        private static void FalconEnds(WindFalcon __instance)
+        {
+            int caster = CasterOf(__instance, ArcanaMeets.FalconMet(__instance) > 0);
+            if (caster < 0 || _spent.HasMark(KeyOf(Catcher.Falcon, caster), Time.time, KeptSec, AttackDice.SeedOf(__instance))) return;
+            FalconSpent(caster, __instance);
+        }
+
+        private static void FalconSpent(int caster, WindFalcon falcon)
+        {
+            bool five = ArcanaMeets.CallsFive(falcon);
+            int number = AttackDice.SeedOf(falcon), blows = FalconBlows(falcon);
+            float speed = falcon.moveSpeed;
+            Vector2 way = falcon.moveVector;
+            var info = falcon.attackBox.atkInfo;
+            var by = falcon.parentEntity;
+            Remember(Catcher.Falcon, caster, falcon, (at, target) =>
+            {
+                if (by == null) return 0;
+                var back = new List<WindFalcon>(); // those that it called at the wall
+                if (five)
+                    foreach (var one in UnityEngine.Object.FindObjectsOfType<WindFalcon>())
+                        if (IsCalled(one) && !ArcanaMeets.FalconDives(one) && ReferenceEquals(one.parentEntity, by)) back.Add(one);
+                // As UseWindFalcon makes it, with the number that it had: what it calls and where that turns goes by it, as on the host.
+                var again = (WindFalcon)Projectile.CreateProjectile(by, WindFalcon.Prefab, at, Globals.GetRotationQuaternion(way), null);
+                if (number != 0) AttackDice.Renumber(again, number);
+                again.attackBox.SetAttackInfo(info, -1);
+                again.moveVector = way;
+                again.moveSpeed = speed;
+                again.disableOnHit = ArcanaMeets.CallsFive(again) = five;
+                FalconBlows(again) = blows;
+                ArcanaMeets.MeetsByWord(Catcher.Falcon, again, target); // the signature's is over with that
+                if (!five) return 1;
+                int called = 0;
+                foreach (var one in UnityEngine.Object.FindObjectsOfType<WindFalcon>())
+                {
+                    if (!IsCalled(one) || !ArcanaMeets.FalconDives(one) || !ReferenceEquals(one.parentEntity, by)) continue;
+                    int its = AttackDice.SeedOf(one);
+                    var same = back.Find(old => AttackDice.SeedOf(old) == its);
+                    if (same != null)
+                    {
+                        back.Remove(same);
+                        same.ResetProjectile();
+                    }
+                    called++;
+                }
+                return called;
+            });
+        }
+
         private static System.Reflection.MethodInfo Method(Type type, string name) =>
             AccessTools.DeclaredMethod(type, name) ?? throw new MissingMethodException(type.Name, name);
 
@@ -316,10 +384,10 @@ namespace WolMultiplayer
 
         // One that has met somebody ends too, and nothing is missing then.
         private static int CasterOf(Projectile shot, bool met) =>
-            met || !NetManager.IsConnected || NetManager.IsHost ? -1 : TargetCaughtSync.CasterOf(shot);
+            met || !NetManager.IsConnected || NetManager.IsHost ? -1 : ArcanaMeets.CasterOf(shot); // also an enemy's of which the host tells (TargetCaught.Enemy)
 
         // What tells apart whose of which kind it was.
-        private static int KeyOf(Catcher by, int caster) => (int)by * NetManager.MaxSlots + caster;
+        private static int KeyOf(Catcher by, int caster) => (int)by * (TargetCaught.Enemy + 1) + caster; // an enemy's has the highest number of all
 
         private static void Remember(Catcher by, int caster, Projectile shot, Sequel sequel)
         {

@@ -40,6 +40,16 @@ namespace WolMultiplayer.Network
         /// <summary>Something new waits, or can be found now: the next look does not wait for its turn.</summary>
         internal void Soon() => _soon = true;
 
+#if DEBUG
+        /// <summary>For the test: as if it had just looked, so its next turn is as far away as it can be.</summary>
+        internal void HasLooked(float now)
+        {
+            _found = null;
+            _due = _soon = false;
+            _next = now + EverySec;
+        }
+#endif
+
         /// <summary>Before the first look of a frame.</summary>
         internal void Frame(float now)
         {

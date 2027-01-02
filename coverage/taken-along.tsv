@@ -2,6 +2,7 @@
 # First part: a way of taking it back <TAB> what it does not ask <TAB> why nothing is left. Better than a row is to call it.
 # Between them: who gives back what a cast has cost <TAB> cost <TAB> who takes back what it had made.
 # Second part: whom the game tells that a cast begins or ends <TAB> begins or ends <TAB> what puts that right after a cast that never was.
+# "works" in the second place: whom the game tells that a cast does its work <TAB> as above.
 # "again" in the second place: it keeps a cast by its name, and is not told in RefusedCounts.Begins that a cast begins under the name of one that never was <TAB> why it cannot mix them up.
 # "dice" in the second place: it rolls by a line of AttackDice.Table while it is told of another cast <TAB> how it gets the dice of that cast.
 # Never write a reason that nobody checked. One that begins with "open:" is a known fault with its item.
@@ -15,6 +16,8 @@ TakeSurplus	ArcanaMemory	the cast is there on every screen, and so is what it le
 TakePlain	WeaponsBack	a dash lets no weapon go (UseChaosWeapons.OnSkillExec asks isDash)
 TakePlain	ArcanaMemory	it keeps notes of no dash
 TakeBack	SpeedPerRest	as RefusedThings; and a dead wizard does not walk
+TakeBack	StatusesBack	as RefusedThings; and no status goes on on a dead wizard
+TakeSurplus	StatusesBack	the cast is there on every screen, and has washed off there what it washed off here
 TakeSurplus	SpeedPerRest	the cast is there on every screen, and the speed that came as it began
 TakePlain	SpeedPerRest	a plain dash has begun on every screen
 EndCast	SpeedPerRest	the host's wizard had begun that cast, and the speed came with it
@@ -25,6 +28,9 @@ FireArcanaCountItem.OnSkillEnter	begins	only for as long as that cast runs: the 
 AirArcanaCountItem.OnSkillEnter	begins	only for as long as that dash runs; evading is decided by the host
 LightningArcanaCountItem.OnSkillEnter	begins	only for as long as that cast runs: the game takes it back as the cast ends
 BaseJumpSkillDamageUp.OnSkillEnter	begins	more damage for leaps in a row; the damage is decided by the host
+BasicCancelItem.OnCancelFromBasic	begins	critical hits for one cast (BasicCancelIncreasesCrit); they are decided by the host
+BasicCancelItem.OnCancelToBasic	begins	empty, and the one relic of this kind (BasicCancelIncreasesCrit) has no code of its own for it
+DashCancelItem.OnCancelToDash	begins	open: O1190: the relic DashCancelLowersCD takes 1.25 s off the cooldowns of the dash's element, and a refused dash gives nothing back
 DamageUpSkillsCostGold.OnSkillEnter	begins	it takes gold; the host's purse is said again (GoldBalance)
 IgnoreHurtDuringCast.OnSkillEnterEvent	begins	only for as long as that cast runs: the end of the cast switches it off
 IncreaseWaveSize.OnSkillUse	begins	critical hits after a signature; they are decided by the host
@@ -59,7 +65,16 @@ HandBursts	again	a guest's come from the host's word alone (Hear), which names c
 InputCapture	again	what was sent last; RunOuts.NamedAgain empties the own one, so the next input differs from it and is sent
 NetManager	again	what another player's screen says of its run out of a cast; that screen empties it (RunOuts.NamedAgain)
 PlayerStateSync	again	CastFirst and _owed: from the host's word of an end alone. CopiedCast forgets its cast with the first news in which the copy is not in it
+StatusesBack	again	as SpeedPerRest: a cast that never was is taken out of its book first, by the same call that takes it out of the count
 SpeedPerRest	again	a cast that never was is taken out of its book first, by the same call that takes it out of the count (NeverWas; TakenAlong asks it of every way)
 CastRestSync	again	a cast that never was is taken out of its two books first, by the same call that takes it out of the count (NeverWas)
 TargetCaughtSync	again	the host's words, which name casts that the host made
 VacuumLanes	again	as TargetCaughtSync
+ChaosClone.OnParentDash	works	CloneDashes.NeverWas: a clone of an earlier cast that dashed along is back where it was, and goes off by its own clock
+MeleeBasicNegatesProjectiles.OnMeleeBasicExec	works	it switches something on that ends with the swing; what it took away is given back by OwnTakes
+OnBasicUseItem.OnSkillExec	works	LateShots books the relic's shot with the strike, and it goes out with that
+OnDashUseItem.OnSkillExec	works	its one relic (KeepSigOnDash) goes by the signature meter, which is the host's
+UseAquaCooling.OnSkillUse	works	it shortens cooldowns, and what is ready goes by the host's count
+UseChaosWeapons.OnSkillExec	works	WeaponsBack: the weapon comes back
+UseElectricAura.OnSkillUse	works	ShotPlaceSync: a guest's strikes only at the host's word
+WaterArcanaCountItem.OnSkillExec	works	RelicChance: its owner's screen rolls and tells the others, so all agree

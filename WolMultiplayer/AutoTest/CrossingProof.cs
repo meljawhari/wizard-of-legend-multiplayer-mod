@@ -258,6 +258,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void Kill(Entity enemy)
         {
+            if (enemy == null) return; // it fell into a pit, and its body is gone
             enemy.health.invulnerable = false;
             enemy.health.TakeDamage(new AttackInfo { skillID = "Crossing", damage = 99999 });
         }

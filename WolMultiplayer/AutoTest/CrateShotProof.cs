@@ -49,7 +49,7 @@ namespace WolMultiplayer.AutoTest
     //                           two arcana, and its number is 0.9
     //   splash-<co-op|versus>   that last blow is one of water: both screens show exactly one splash, the guest's by the host's word
     //   wall-spark-<co-op|versus>  the slash that ended at the wall inside the tree showed one spark there on both screens
-    // Without the fix: in PropSync.cs, EndShot, leave out the part with atWall: wall-spark-* fail, the guest shows none.
+    // Without the fix: in PropSync.cs, EndShot, leave out the part with Sparks(by): wall-spark-* fail, the guest shows none.
     //   pushed-early-<co-op|versus>  a barrel was pushed 0.4 units on the guest's screen before its place was noted: it goes where the host's is pushed and breaks with it
     // Without the fix: in PropSync.cs, HomeNow, return prop.transform.position at once: pushed-early-* fail, the guest's barrel stays and stands.
     //   silent                  a blow that the game does not show, as a boss's, breaks a tree. No knock is heard on either screen
@@ -64,6 +64,8 @@ namespace WolMultiplayer.AutoTest
     //   arc-burst-behind        the same, but the guest's copy is still 2.6 units off as the word breaks it: it bursts as it comes by. Without the fix (BurstOfAnArc, no Owe): none on the guest
     //   arc-burst-barrel        the arc sets off a barrel, which stands until it explodes. The guest's copy waits beside it until the word has come, and then touches it: one burst on both
     // Without the fix (PropSync.ShowHit, leave out the question for a barrel): two on the guest.
+    //   arc-burst-high          the same with the guest's arc at the far upper side, where a fire orb of the host's broke one: 2.03 units from its foot, 1.43 from its body. It flies away from there
+    //                           once the word has come, so that none is owed. With prop.transform.position in BurstOfAnArc: none on the guest
     //   leaves-*                a tree that a blow does not fell drops leaves. A blow of the guest's copy alone: on no screen. One on the host alone: once
     //                           on both. One of the guest's own wizard on both: once on both, not again by the host's word
     // Without the fix: in StruckSync.cs, LeavesFall, begin with "return true;": leaves-of-a-copy and leaves-of-the-host fail.
@@ -73,6 +75,9 @@ namespace WolMultiplayer.AutoTest
     //                           the host breaks with fire: the guest hears the fire and no ice
     //                           blow-and-silent, blow-and-another: a blow of ice breaks it on the host, and in the same frame comes one that shows nothing, or one of
     //                           fire. Both screens hear the ice, and the fire too
+    //   blow-and-touch, touch-and-blow, heavy-and-touch: a blow of ice would break it on the host, and in the same step the host's wizard runs into it, after the blow or before it;
+    //                           the third with a critical blow. Both screens hear the blow
+    // Without the fix: in PropSync.cs, Note, leave out TellBlowBefore: blow-and-touch and heavy-and-touch fail. In HitFinalizer leave out "_known.Contains": touch-and-blow fails.
     // Without the fix: in DyingBlows.cs, TryTake, begin with "look = 0; return false;" and in IsFurther with "return false;": blow-and-silent and blow-and-another fail, no ice there.
     // Without the fix: in PropSync.cs, HitPrefix, leave out "givenAttackInfo.showDamageEffect = false": blow-of-a-copy and blow-breaks fail. In StruckSync.cs,
     // TellBlow, begin with "return;": blow-of-the-host fails. In ShowBlow, leave out the line with WasShown: blow-of-its-own fails, the guest hears two.
@@ -415,7 +420,7 @@ namespace WolMultiplayer.AutoTest
         // -- Host --------------------------------------------------------------------------------
 
         private static string NameOfStep(int kind, bool versus) => Names[kind] + (versus ? "-versus" : "-co-op");
-        private static readonly string[] Alone = { "beside-its-copy-co-op", "beside-its-copy-versus", "silent", "burn", "burn-broken", "heavy-critical", "heavy-plain", "heavy-by-the-guest", "heavy-by-both", "word-first", "arc-burst", "arc-burst-behind", "arc-burst-barrel", "blow-of-a-copy", "blow-of-the-host", "blow-of-its-own", "blow-breaks", "blow-and-silent", "blow-and-another", "heavy-outlasted", "heavy-outlasted-plain", "leaves-of-a-copy", "leaves-of-the-host", "leaves-of-its-own" };
+        private static readonly string[] Alone = { "beside-its-copy-co-op", "beside-its-copy-versus", "silent", "burn", "burn-broken", "heavy-critical", "heavy-plain", "heavy-by-the-guest", "heavy-by-both", "word-first", "arc-burst", "arc-burst-high", "arc-burst-behind", "arc-burst-barrel", "blow-of-a-copy", "blow-of-the-host", "blow-of-its-own", "blow-breaks", "blow-and-silent", "blow-and-another", "blow-and-touch", "touch-and-blow", "heavy-and-touch", "heavy-outlasted", "heavy-outlasted-plain", "leaves-of-a-copy", "leaves-of-the-host", "leaves-of-its-own" };
         public override Func<IEnumerable<string>> StepNames => () => new[] { false, true }.SelectMany(versus => Enumerable.Range(0, Ids.Length).Where(kind => versus || !AtTheOther(kind)).Select(kind => NameOfStep(kind, versus)).Concat(Breakers.Select(by => NameOfTwins(by, versus)))).Concat(new[] { NameOfSilent(false), NameOfSilent(true) }).Concat(Silents.SelectMany(what => new[] { NameOfSilent(false, what), NameOfSilent(true, what) })).Concat(new[] { NameOfSentry(false), NameOfSentry(true), NameOfFalcon(false), NameOfFalcon(true) }).Concat(Alone).Concat(new[] { Sisters(false), Sisters(true), NameOfPit(false), NameOfPit(true), NameOfEarly(false), NameOfEarly(true) });
 
         protected override IEnumerator Play()
@@ -462,8 +467,9 @@ namespace WolMultiplayer.AutoTest
                 yield return Only("heavy-by-the-guest", () => Heavy("by-the-guest", true, Guest));
                 yield return Only("heavy-by-both", () => Heavy("by-both", true, Guest, false, true));
                 yield return Only("word-first", WordFirst);
-                yield return Only("arc-burst", () => ArcBurst("arc-burst", BesideIt));
-                yield return Only("arc-burst-behind", () => ArcBurst("arc-burst-behind", BehindIt));
+                yield return Only("arc-burst", () => ArcBurst("arc-burst", "beside"));
+                yield return Only("arc-burst-behind", () => ArcBurst("arc-burst-behind", ArcBehind));
+                yield return Only("arc-burst-high", () => ArcBurst("arc-burst-high", High));
                 yield return Only("arc-burst-barrel", ArcAtABarrel);
                 yield return Only("heavy-outlasted", () => Heavy("outlasted", true, 0, true));
                 yield return Only("heavy-outlasted-plain", () => Heavy("outlasted-plain", false, 0, true));
@@ -473,6 +479,9 @@ namespace WolMultiplayer.AutoTest
                 yield return Only("blow-breaks", BlowBreaks);
                 yield return Only("blow-and-silent", () => TwoBlows("and-silent", false));
                 yield return Only("blow-and-another", () => TwoBlows("and-another", true));
+                yield return Only("blow-and-touch", () => BlowAndTouch("blow-and-touch", false));
+                yield return Only("touch-and-blow", () => BlowAndTouch("touch-and-blow", true));
+                yield return Only("heavy-and-touch", () => Heavy("and-touch", true, 0, touched: true));
                 yield return Only("leaves-of-a-copy", () => Leaves("of-a-copy", 0, false, true, 0));
                 yield return Only("leaves-of-the-host", () => Leaves("of-the-host", 0, true, false, 1));
                 yield return Only("leaves-of-its-own", () => Leaves("of-its-own", Guest, true, true, 1));
@@ -518,7 +527,7 @@ namespace WolMultiplayer.AutoTest
                 yield return Within(ReadySec, () => GuestSays().StartsWith("shards", StringComparison.Ordinal));
                 string[] told = GuestSays().Split(' ');
                 KeepStill(knight, false);
-                knight.health.TakeDamage(new AttackInfo { skillID = "CrateShotTest", damage = 99999 });
+                if (knight != null) knight.health.TakeDamage(new AttackInfo { skillID = "CrateShotTest", damage = 99999 });
                 yield return Wait(1.5f);
                 bool answered = told.Length == 7;
                 float stood = answered ? float.Parse(told[3], CultureInfo.InvariantCulture) : 0f;
@@ -789,7 +798,7 @@ namespace WolMultiplayer.AutoTest
             else if (Vector2.Distance(Place(says), Place(here)) > Near) Test.Fail(name, "the guest's did not end at the knight; " + detail);
             else Test.Pass(name, detail);
             KeepStill(knight, false);
-            knight.health.TakeDamage(new AttackInfo { skillID = "CrateShotTest", damage = 99999 });
+            if (knight != null) knight.health.TakeDamage(new AttackInfo { skillID = "CrateShotTest", damage = 99999 });
             yield return Wait(1.5f);
         }
 
@@ -829,7 +838,7 @@ namespace WolMultiplayer.AutoTest
                 else Test.Pass(name, detail);
             }
             KeepStill(knight, false);
-            knight.health.TakeDamage(new AttackInfo { skillID = "CrateShotTest", damage = 99999 });
+            if (knight != null) knight.health.TakeDamage(new AttackInfo { skillID = "CrateShotTest", damage = 99999 });
             yield return Wait(1.5f);
         }
 
@@ -920,9 +929,9 @@ namespace WolMultiplayer.AutoTest
                 else if (most > SameThrow) Test.Fail(name, $"the guest's turned {most:F1} units from the host's; " + detail);
                 else Test.Pass(name, detail);
             }
-            knight.rigidbody2D.constraints = RigidbodyConstraints2D.FreezeRotation;
-            KeepStill(knight, false);
-            knight.health.TakeDamage(new AttackInfo { skillID = "CrateShotTest", damage = 99999 });
+            if (knight != null) knight.rigidbody2D.constraints = RigidbodyConstraints2D.FreezeRotation;
+            KeepStill(knight!, false);
+            if (knight != null) knight.health.TakeDamage(new AttackInfo { skillID = "CrateShotTest", damage = 99999 });
             yield return Wait(1.5f);
         }
 
@@ -1107,7 +1116,7 @@ namespace WolMultiplayer.AutoTest
         }, Wizard(0));
 
         // striker: whose blow the guest's copy takes. That of the guest's own wizard breaks it there, and here by its report.
-        private IEnumerator Heavy(string name, bool critical, int striker, bool outlasts = false, bool both = false)
+        private IEnumerator Heavy(string name, bool critical, int striker, bool outlasts = false, bool both = false, bool touched = false)
         {
             Vector2 at = (Vector2)_room!.transform.Find("BossSpawnPosition").position + new Vector2(Away + Beside * _heavies++, StruckRow);
             Order("arm", outlasts ? new[] { GoesOn.ToString(), Text(at), Tough } : new[] { GoesOn.ToString(), Text(at) });
@@ -1116,6 +1125,7 @@ namespace WolMultiplayer.AutoTest
             Order("strike", GoesOn.ToString(), Text(at), striker.ToString(), own == critical ? "1" : "0", both ? "both" : "alone");
             yield return Within(ReadySec, () => GuestSays() == "struck");
             if (!own && IsStanding) Strike(0, critical);
+            if (touched && stood && !Touched()) stood = false;
             yield return Wait(1.5f);
             Order("knocks", GoesOn.ToString(), Text(at));
             yield return Within(ReadySec, () => GuestSays().StartsWith("knocks", StringComparison.Ordinal));
@@ -1172,18 +1182,20 @@ namespace WolMultiplayer.AutoTest
                 : !met ? "the guest's word broke it before the host's copy of the blow was there" : "it still stands");
         }
 
+        private const string ArcBehind = "behind", High = "high";
         private const float BesideIt = 1.2f, BehindIt = 2.6f; // the guest's arc hangs there until the word has come
+        private static readonly Vector2 HighAside = new Vector2(-1.02f, 1.75f); // as far as in ward-blows 2026-12-31_05-35-16, 30.022 s, but on the side to which it flies
         private const float FlatRange = 0.5f;
         private float _arcHangs = BesideIt;
 
-        private IEnumerator ArcBurst(string step, float hangs)
+        private IEnumerator ArcBurst(string step, string where)
         {
             // Away from the icicles that stay in the row, and it flies the other way.
             Vector2 at = (Vector2)_room!.transform.Find("BossSpawnPosition").position + new Vector2(-3f, StruckRow);
             Order("arm", GoesOn.ToString(), Text(at));
             yield return Within(ReadySec, () => IsStanding && GuestSays() == "ready");
             bool stood = IsStanding && GuestSays() == "ready";
-            Order("arc", GoesOn.ToString(), Text(at), hangs == BehindIt ? "behind" : "beside");
+            Order("arc", GoesOn.ToString(), Text(at), where);
             yield return Within(ReadySec, () => GuestSays() == "flies");
             string broke = "";
             try { ThrowArc(); }
@@ -1263,7 +1275,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void Burst(FireExplosion __instance)
         {
-            if (_running != null && Vector2.Distance(__instance.transform.position, _running._stood) < 2f) _bursts++;
+            if (_running != null && Vector2.Distance(__instance.transform.position, _running._stood) < 2.5f) _bursts++;
         }
 
         // wanted: how often the guest hears it.
@@ -1323,6 +1335,33 @@ namespace WolMultiplayer.AutoTest
             yield return Within(ReadySec, () => GuestSays().StartsWith("ice", StringComparison.Ordinal));
             string wanted = $"ice 1 fire {(shown ? 1 : 0)} down";
             Compare("blow-" + name, stood, wanted, wanted);
+        }
+
+        // Both on the host, in one frame: a blow of ice that breaks it, and the host's wizard runs into it.
+        private IEnumerator BlowAndTouch(string name, bool touchFirst)
+        {
+            Vector2 at = (Vector2)_room!.transform.Find("BossSpawnPosition").position + new Vector2(Away + Beside * _heavies++, StruckRow);
+            Order("arm", GoesOn.ToString(), Text(at));
+            yield return Within(ReadySec, () => IsStanding && GuestSays() == "ready");
+            bool stood = IsStanding && GuestSays() == "ready";
+            if (stood && touchFirst) stood = Touched();
+            if (stood) Strike(0, false);
+            if (stood && !touchFirst) stood = Touched();
+            yield return Wait(1.5f);
+            Order("blows", GoesOn.ToString(), Text(at));
+            yield return Within(ReadySec, () => GuestSays().StartsWith("ice", StringComparison.Ordinal));
+            Compare(name, stood, "ice 1 fire 0 down", "ice 1 fire 0 down");
+        }
+
+        private static readonly System.Reflection.MethodInfo Touch = AccessTools.DeclaredMethod(typeof(Destructible), "OnTriggerEnter2D");
+
+        // As the game calls it when the feet of the host's wizard are there. Not yet broken by that: nothing was touched.
+        private bool Touched()
+        {
+            Collider2D? feet = Wizard(0).GetComponentsInChildren<Collider2D>(true).FirstOrDefault(one => one.name == Globals.allyFCStr);
+            if (feet == null || _prop == null) return false;
+            Touch.Invoke(_prop, new object[] { feet });
+            return _prop.destroyed;
         }
 
         private void Compare(string name, bool stood, string wantedHere, string wantedThere)
@@ -1511,8 +1550,9 @@ namespace WolMultiplayer.AutoTest
                 if (Test.IsHostRole) return;
                 if (isNew)
                 {
-                    _arcHangs = order[4] == "behind" ? BehindIt : BesideIt;
+                    _arcHangs = order[4] == ArcBehind ? BehindIt : BesideIt;
                     _arc = ThrowArc();
+                    if (order[4] == High) _arcFrom = _stood + HighAside; // it is held there
                     if (_arc != null) Answer(order, "flies");
                 }
                 HoldArc();

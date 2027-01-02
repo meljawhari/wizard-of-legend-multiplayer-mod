@@ -6,6 +6,7 @@
 # then does, read in the code). With a constant a sixth: the test that plays "late" (XTests.Method, "scenario: name"), or "none: why".
 step	P2JoinPatch.Prefix	-	never: in a session the panel is the mod's own
 step	PauseMenuSettingsPatch.BeforeUpdate	-	the loading screen, which closes the menu, or one frame after the own settings close
+step	FriendShots.MayGoOut	-	the end of the wait in FriendShots._held: the word, or FriendTouch.WaitSec
 step	NpcOwnershipPatch.UpdatePrefix	-	never: that talk belongs to the screen of its player
 step	EnemySyncPatch.EntityUpdatePrefix	-	never: a guest's enemy is run by EnemyStateSync.RunState instead
 step	EnemySyncPatch.FactoryUpdatePrefix	-	never: only the host makes enemies
@@ -165,10 +166,12 @@ note	HostsWord._early	-	holds nothing up: time that a shot got before its Start,
 note	AttackBeats.News	-	the end of this frame, in which this game reads its own news; never two frames in a row (UnreadNews.Read)	one frame
 note	TrapsUnderWay._early	-	the host's word for who joins, which comes with the level: a trap built before it begins with it; that word, the next level and the end of the session empty it	late=a storm has what is left of it, the others begin at once; twice=the second word begins anew with the traps that are not built yet; never=who joins through a scene change gets none, its traps wait for their first round as the game has it
 note	TrapsUnderWay._waiting	-	the own loading screen clears: a storm or tornado of a level that this guest has just joined begins then with what is left of it; the end of the session, the next level and the moment itself empty it
-note	DashEndPlace._held	-	holds nothing up: on the host, where what a cast held was as it ended; the next cast of that wizard that holds something writes over it, and a new scene clears it
+note	DashEndPlace.Holds	-	holds nothing up: which field of a cast names what it holds, read once and never changed
+note	DashEndPlace._held	-	holds nothing up: on the host, where what a cast held was in its last step with it, or as it ended; the next cast of that wizard that holds something writes over it, and a new scene clears it
 step	AnchorBeats.MayStep	AnchorBeats.WaitSec	the news of an archer's death, after its health was gone here and its anchors had been turned away	late=the anchors go away as in the game and one lightning is not seen; twice=Heard takes only the first; never=as late	scenario: last-shots-1
 note	WindShurikens.Early	-	Debug only: for the tests, holds nothing up: the shurikens of a step that ended before their gust; the step empties it
 note	AnchorBeats._asking	AnchorBeats.WaitSec	the news that a wizard got up, as its anchor lands	late=the anchor stays silent as in the game, and its player does not see it strike; twice=a wizard that is up is up; never=as late	scenario: throws-land
 note	SummonedHealth._news	-	the end of the call that makes the enemy: the same moment, on the host alone; a finalizer, so also after an error
 note	PropSync._owedBursts	OwedBursts.WaitsSec	the guest's own arc, which is on its way to a thing that the host's word broke before it	late=the arc comes by after 0.25 s and makes no burst, the thing is broken all the same; twice=each broken thing is owed one burst, which goes with it; never=no burst, as when something else of fire broke it	OwedBurstsTests.NoBurstWithoutAnArcOnItsWay
+note	DragonFlights._owedCries	OwedBursts.WaitsSec	the guest's own copy of a friend's Aqua Dragon, which is on its way to a thing that the host's word broke before it	late=the dragon comes by after 0.25 s and is silent there, the thing is broken all the same; twice=each broken thing is owed one cry, and a dragon that has just cried is silent for 3 s by the game's own clock; never=no cry, as when something else of water broke it	OwedBurstsTests.NoBurstWithoutAnArcOnItsWay
 note	ShotPlaceSync.HearsLate	-	Debug only: the word of every second orb, until the picture after that orb was let go, or as long as any early word (WaitSec)

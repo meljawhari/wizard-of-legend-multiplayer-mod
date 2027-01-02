@@ -14,6 +14,8 @@ namespace WolMultiplayer.Network
         private const int CallTimeoutMs = 20000;
         private const int CloseDelayMs = 2000;
         private const int RejoinIntervalMs = 10000;
+        private const int TriesForTheOldOne = 3; // where Steam does not say that it is gone
+        private const string Gone = "DoesntExist"; // the end of Steam's name for that answer
 
         private readonly ISteamApi _api;
         private readonly Func<long> _clock;
@@ -27,6 +29,13 @@ namespace WolMultiplayer.Network
         private ulong _wanted; // the lobby being joined
         private long _nextRejoin;
 
+        // A lobby ends with its last member. When Steam's line breaks it takes us out, so a host who was alone has none
+        // to go back to, and makes a new one. Who was in the old one may go on with this game: an old list, but of invited friends.
+        private JoinTarget? _target; // of our own lobby
+        private readonly HashSet<ulong> _kept = new HashSet<ulong>(); // members of the one before, until we leave
+        private int _tries;
+        private bool _connected = true, _wasInside;
+
         internal ulong Id { get; private set; }
         internal bool Owned { get; private set; }
         internal bool Busy => _done != null;
@@ -39,7 +48,14 @@ namespace WolMultiplayer.Network
             _clock = clock;
         }
 
-        internal bool IsMember(ulong user) => _members.Contains(user);
+        internal bool IsMember(ulong user) => _members.Contains(user) || _kept.Contains(user);
+        /// <summary>In the lobby as it is now, or playing with us.</summary>
+        internal bool IsHere(ulong user) => _members.Contains(user) || IsPlaying != null && IsPlaying(user);
+        internal Func<ulong, bool>? IsPlaying; // set by SteamTransport
+        /// <summary>We were in it, and Steam has taken us out: invites have to wait.</summary>
+        internal bool Lost => Id != 0 && !Inside && _wasInside;
+        /// <summary>A new lobby stands for our lost one: no invite to that one works any more.</summary>
+        internal Action? Remade;
         /// <summary>False while Steam has taken us out because it lost its own connection.</summary>
         internal bool Inside { get; private set; }
 
@@ -52,7 +68,10 @@ namespace WolMultiplayer.Network
             var members = new HashSet<ulong>();
             _api.GetMembers(Id, members);
             Inside = members.Contains(_api.Self);
-            if (Inside) _members = members;
+            if (!Inside) return;
+            _members = members;
+            _wasInside = true;
+            _tries = 0;
         }
 
         /// <summary>Every frame.</summary>
@@ -61,11 +80,11 @@ namespace WolMultiplayer.Network
             long now = Now;
             Refresh();
             if (Busy && now - _callAt > CallTimeoutMs) End(_call, "no answer from Steam");
-            if (Id != 0 && !Inside && !Busy && now >= _nextRejoin)
-            {
-                _nextRejoin = now + RejoinIntervalMs;
-                Join(Id, failure => Plugin.Log.LogInfo($"[Steam] Back into the lobby: {failure ?? "yes"}"));
-            }
+            bool connected = _api.Connected;
+            if (connected && !_connected) _nextRejoin = now; // it is back: at once
+            _connected = connected;
+            if (Id != 0 && !Inside && !Busy && connected && now >= _nextRejoin)
+                GoBack();
             if (_sessions.Count == 0) return;
 
             // Steam keeps a connection open after its user left the lobby. The delay lets our last
@@ -81,6 +100,47 @@ namespace WolMultiplayer.Network
             }
         }
 
+        private void GoBack()
+        {
+            _tries++;
+            Join(Id, failure =>
+            {
+                // From the end of a try: one that Steam never answers takes longer than that, and a guest whose session is over must find a
+                // moment without one to leave (LobbyKeep).
+                _nextRejoin = Now + RejoinIntervalMs;
+                Plugin.Log.LogInfo($"[Steam] Back into the lobby: {failure ?? "yes"}");
+                if (Inside || !Owned || !_api.Connected) return;
+                if (_tries >= TriesForTheOldOne || failure != null && failure.EndsWith(Gone, StringComparison.Ordinal)) Remake();
+            });
+        }
+
+        // Id and Owned stay as they are until the new one is there, so nobody makes another one meanwhile.
+        private void Remake()
+        {
+            int call = Begin(failure => Plugin.Log.LogInfo($"[Steam] New lobby for the lost one: {failure ?? "yes"}"));
+            _api.CreateLobby(MaxMembers, (lobby, reason) =>
+            {
+                if (lobby == 0) { End(call, reason); return; }
+                if (call != _call) { _api.LeaveLobby(lobby); return; }
+                if (Inside || !Write(lobby, _target!))
+                {
+                    _api.LeaveLobby(lobby);
+                    End(call, Inside ? "not needed, the old one is back" : "lobby data refused");
+                    return;
+                }
+                _api.LeaveLobby(Id); // should Steam let us in after all
+                foreach (ulong user in _members) if (user != Self) _kept.Add(user);
+                _members.Clear();
+                _wasInside = false;
+                _tries = 0;
+                Enter(lobby, true);
+                End(call, null);
+                Remade?.Invoke();
+            });
+        }
+
+        private bool Write(ulong lobby, JoinTarget target) => LobbyData.Write(target, (key, value) => _api.SetLobbyData(lobby, key, value));
+
         /// <summary>We exchange packets with this member; closes the connection when they are gone.</summary>
         internal void Track(ulong user) => _sessions[user] = Now;
 
@@ -88,13 +148,14 @@ namespace WolMultiplayer.Network
         internal void Create(JoinTarget target, Action<string?> done)
         {
             Leave();
+            _target = target;
             int call = Begin(done);
             _api.CreateLobby(MaxMembers, (lobby, reason) =>
             {
                 if (lobby == 0) { End(call, reason); return; }
                 if (call != _call) { _api.LeaveLobby(lobby); return; }
                 Enter(lobby, true);
-                if (!LobbyData.Write(target, (key, value) => _api.SetLobbyData(lobby, key, value)))
+                if (!Write(lobby, target))
                 {
                     LeaveCurrent();
                     End(call, "lobby data refused");
@@ -147,8 +208,11 @@ namespace WolMultiplayer.Network
             if (Id == 0) return;
             ulong lobby = Id;
             Id = 0;
-            Owned = Inside = false;
+            Owned = Inside = _wasInside = false;
+            _tries = 0;
+            _target = null;
             _members.Clear();
+            _kept.Clear();
             _api.LeaveLobby(lobby);
             Plugin.Log.LogInfo("[Steam] Left the lobby.");
         }

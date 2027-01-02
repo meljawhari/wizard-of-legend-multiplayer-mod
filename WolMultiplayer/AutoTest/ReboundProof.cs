@@ -91,6 +91,10 @@ namespace WolMultiplayer.AutoTest
     //                                 The shot may meet seven walls and flies for 4 s, which is three walls here, so on both screens it may meet two only. The guest's copy flies a little behind the
     //                                 host's, so on its last way it is put 2 units ahead: it is at the wall some 0.09 s earlier, and the word finds what the wall shows waiting.
     // Without the fix (FlightEnd.StruckItself: "waits" left out) ends-aside-* fail, "exploded where the host's did not".
+    //   bounces-beside-<co-op or versus>-host   the same, but the copy is ahead and is put aside at its first wall, by less than the unit within which both count as the same bounce. Once the host's word is there it must fly on
+    //                                 along the host's line. Without the fix (FlightLog.IsBeside: return false at once) both fail, "flew beside the host's line".
+    //   over-early-<co-op or versus>-host   the same, but the copy is over in the open after its first wall, and the host's flies on for longer than a word takes. It must burst at the host's last wall.
+    //                                 Without the fix (FlightEnd.WaitsUntil: return answerBy) both fail, "did not explode on the guest".
     // A boulder whose flight is over just as it comes to a wall (LastWalls):
     //   over-before-its-wall-<co-op or versus>-<caster>   the clock of the guest's copy is put to 0.1 s before the wall, the host's to 0.06 s behind it. The guest's must be over without a wall,
     //                                 and one spark and the sound of the blow must still be there, at the host's place. It proves nothing if the host's met no wall or the guest's did.
@@ -211,7 +215,7 @@ namespace WolMultiplayer.AutoTest
                     yield return Wait(1f);
                 }
                 int before = _done;
-                yield return EachTime(() => row.Who == Blast || row.Who == ReboundPlan.EndsAside ? UntilMet(row.Name, attempt => BlastStep(attempt, row.Who, row.Versus)) : row.Who == LastWall ? WallStep(row.Caster, row.Versus) : row.Who == GuestWall || row.Who == HostWall ? RoomStep(row.Who, row.Caster, row.Versus) : row.Index == All.Length ? AxeStep(row.Who, row.Caster, row.Versus) : UntilMet(row.Name, attempt => Step(attempt, row.Who, All[row.Index], row.Caster, row.Versus), StandstillTries));
+                yield return EachTime(() => ReboundPlan.IsAtWalls(row.Who) ? UntilMet(row.Name, attempt => BlastStep(attempt, row.Who, row.Versus)) : row.Who == LastWall ? WallStep(row.Caster, row.Versus) : row.Who == GuestWall || row.Who == HostWall ? RoomStep(row.Who, row.Caster, row.Versus) : row.Index == All.Length ? AxeStep(row.Who, row.Caster, row.Versus) : UntilMet(row.Name, attempt => Step(attempt, row.Who, All[row.Index], row.Caster, row.Versus), StandstillTries));
                 if (_done == before && Test.Wants(row.Name)) Test.Fail(row.Name, "was not played");
             }
             GameController.TogglePvpMode(false);
@@ -627,7 +631,17 @@ namespace WolMultiplayer.AutoTest
 
         private static Arcana WaterShots => All.First(a => a.Type == typeof(WaterBounceProjectile), "the water shot");
 
-        private bool _endsAside; // guest: this step
+        private string _atWalls = ""; // which of the steps about the walls, other than the relic's own
+        private bool EndsAside => _atWalls == ReboundPlan.EndsAside;
+        // bounces-beside: the guest's copy meets the first wall so far along it, near enough to count as the same bounce. Without the repair (FlightLog.IsBeside: return false) it flies on as far beside the
+        // host's line, and the step fails with "flew beside". over-early: the copy is over in the open after that wall, long before the host's. Without the repair (FlightEnd.WaitsUntil: return answerBy) it
+        // gives up before the host's has met its last wall, and the step fails with "did not explode on the guest".
+        private const float BesideBy = 0.75f, HeardSec = 0.25f, LookSec = 0.2f, FarEnough = 13f; // what the host's still flies for over half a second and a round trip
+        private readonly Dictionary<int, float> _bouncedAt = new Dictionary<int, float>(); // guest: when each copy had met its first wall
+        private readonly Dictionary<int, Vector2> _ownBounce = new Dictionary<int, Vector2>(); // guest: and where, by itself
+        private bool _wasBeside; // guest: the word about that wall found a copy that had bounced by itself, beside the host's line and near enough to count as the same
+        private const float IsAside = 0.5f;
+        private float _beside = -1f; // guest: the furthest that one flew beside the host's line after that; -1: none was looked at
         private const float Aside = 1.7f, AheadBy = 2f, Clear = 3f, Near2ndWall = 3f;
         private const int FewWalls = 2;
         private readonly HashSet<Projectile> _putAhead = new HashSet<Projectile>();
@@ -639,29 +653,67 @@ namespace WolMultiplayer.AutoTest
             foreach (Projectile flying in SceneThings.All(typeof(WaterBounceProjectile)))
             {
                 flying.ricochetAmount = FewWalls;
-                if (Test.IsHostRole || Bounced(flying) != FewWalls - 1 || _putAhead.Contains(flying)) continue;
+                if (Test.IsHostRole || _atWalls == ReboundPlan.OverEarly || Bounced(flying) != (EndsAside ? FewWalls - 1 : 0) || _putAhead.Contains(flying)) continue;
                 var way = flying.rigidbody2D.velocity.normalized;
                 if (way == Vector2.zero) continue;
                 var wall = Physics2D.Raycast(flying.transform.position, way, AheadBy + Clear + Near2ndWall, ChaosCollisions.layerAllWallAndObst);
                 if (wall.collider == null || wall.distance < AheadBy + Clear) continue;
                 _putAhead.Add(flying);
-                Diagnostics.SyncRecorder.StepApart("the last wall is met earlier");
+                Diagnostics.SyncRecorder.StepApart(EndsAside ? "the last wall is met earlier" : "the first wall is met earlier");
                 flying.transform.position += (Vector3)(AheadBy * way);
+            }
+        }
+
+        // Guest. The log has the host's place of a bounce once its word is here.
+        private void AfterTheFirstWall()
+        {
+            float heard = HeardSec + Mathf.Max(0, NetManager.LastRttMs) / 1000f;
+            foreach (Projectile flying in SceneThings.All(typeof(WaterBounceProjectile)))
+            {
+                int id = AttackDice.SeedOf(flying);
+                if (!_seen.TryGetValue(id, out var log) || log.Bounces.Length != 1) continue;
+                var counted = new Vector2(log.Bounces[0][0], log.Bounces[0][1]);
+                if (!_bouncedAt.TryGetValue(id, out float at))
+                {
+                    _bouncedAt[id] = at = Time.time;
+                    _ownBounce[id] = counted;
+                }
+                float since = Time.time - at;
+                var way = flying.rigidbody2D.velocity.normalized;
+                var apart = _ownBounce[id] - counted;
+                _wasBeside |= apart.magnitude < FlightLog.Near && Mathf.Abs(apart.x * way.y - apart.y * way.x) > IsAside;
+                if (since < heard || way == Vector2.zero) continue;
+                if (_atWalls == ReboundPlan.BouncesBeside)
+                {
+                    if (since > heard + LookSec) continue; // later the steps of the way on the wire count too
+                    var off = (Vector2)flying.transform.position - counted;
+                    _beside = Mathf.Max(_beside, Mathf.Abs(off.x * way.y - off.y * way.x));
+                    continue;
+                }
+                if (_putAhead.Contains(flying)) continue;
+                var wall = Physics2D.Raycast(flying.transform.position, way, 50f, ChaosCollisions.layerAllWallAndObst);
+                if (wall.collider == null || wall.distance < FarEnough) continue;
+                _putAhead.Add(flying);
+                Diagnostics.SyncRecorder.StepApart("the copy is over early");
+                HostsWord.EndFlight(flying);
+                _ownWallMet++;
             }
         }
 
         // Before the game's own touch of the wall, whose place is the shot's. The counter is the one that the end goes by.
         private static void PutAside(Projectile __0)
         {
-            if (_running == null || !_running._endsAside || NetManager.IsHost || !(__0 is WaterBounceProjectile) || Bounced(__0) != __0.ricochetAmount - 1) return;
+            if (_running == null || NetManager.IsHost || !(__0 is WaterBounceProjectile)) return;
+            bool first = _running._atWalls == ReboundPlan.BouncesBeside;
+            if (!first && !_running.EndsAside || Bounced(__0) != (first ? 0 : __0.ricochetAmount - 1)) return;
             var way = __0.rigidbody2D.velocity;
             var middle = (Vector2)_running._room!.transform.Find("BossSpawnPosition").position - (Vector2)__0.transform.position;
             // Along the wall: it stands across the greater part of the way there. Towards the middle of the room, where no corner is.
             var aside = Physics2D.Raycast(__0.transform.position, way.normalized, 2f, ChaosCollisions.layerAllWallAndObst) is var wall && wall.collider != null
                 ? new Vector2(-wall.normal.y, wall.normal.x) : new Vector2(-way.y, way.x).normalized;
             if (Vector2.Dot(aside, middle) < 0f) aside = -aside;
-            Diagnostics.SyncRecorder.StepApart("the last wall is met further along");
-            __0.transform.position += (Vector3)(Aside * aside);
+            Diagnostics.SyncRecorder.StepApart(first ? "the first wall is met further along" : "the last wall is met further along");
+            __0.transform.position += (Vector3)((first ? BesideBy : Aside) * aside);
             _running._ownWallMet++;
         }
 
@@ -697,10 +749,14 @@ namespace WolMultiplayer.AutoTest
                 left.Remove(nearest);
                 return false;
             }).ToList();
+            float beside = answer.Length == 4 ? float.Parse(answer[2], CultureInfo.InvariantCulture) : -1f;
             string wrong = !ready ? "the guest is not ready"
                 : !over ? "nothing flew on the host, or it still flies"
                 : host.Count == 0 ? "proves nothing: nothing exploded on the host"
-                : answer.Length != 2 || answer[1] == "0" ? "proves nothing: the guest's copy did not meet its wall, or the word was there first"
+                : answer.Length != 4 || answer[1] == "0" ? "proves nothing: the guest's copy did not meet its wall, or the word was there first"
+                : who == ReboundPlan.BouncesBeside && answer[3] != "1" ? "proves nothing: no copy had bounced beside the host's line when the word came"
+                : who == ReboundPlan.BouncesBeside && beside < 0f ? "proves nothing: no copy was looked at after its first wall"
+                : who == ReboundPlan.BouncesBeside && beside > FlightLog.Beside ? $"the guest's flew beside the host's line, by {answer[2]} units"
                 : alone.Count > 0 ? $"{alone.Count} exploded where the host's did not"
                 : left.Count > 0 ? $"{left.Count} of the host's did not explode on the guest" : "";
             string detail = $"host {here}; guest {says}";
@@ -721,7 +777,8 @@ namespace WolMultiplayer.AutoTest
         {
             if (order[1] == BlastEnds)
             {
-                _cast = _endsAside = false;
+                _cast = false;
+                _atWalls = "";
                 _relic?.Deactivate();
                 _relic = null;
                 if (_ownWall != null) UnityEngine.Object.Destroy(_ownWall);
@@ -741,7 +798,11 @@ namespace WolMultiplayer.AutoTest
                     ReboundSync.TouchesAtTheEnd = false;
                     ReboundSync.TimeIsUpFirst = false;
                     _explosions.Clear();
-                    _endsAside = order[2] == ReboundPlan.EndsAside;
+                    _atWalls = order[2] == Blast ? "" : order[2];
+                    _bouncedAt.Clear();
+                    _ownBounce.Clear();
+                    _wasBeside = false;
+                    _beside = -1f;
                     _ownWallMet = 0;
                     _putAhead.Clear();
                     _seen.Clear();
@@ -759,14 +820,15 @@ namespace WolMultiplayer.AutoTest
                         icicle.gameObject.SetActive(false);
                         _cleared.Add(icicle.gameObject);
                     }
-                if (!Test.IsHostRole && !_endsAside && _ownWall == null && !BuildWall(from, order[4] == "1")) return;
+                if (!Test.IsHostRole && _atWalls == "" && _ownWall == null && !BuildWall(from, order[4] == "1")) return;
                 Wizard(0).cooldownManager.ResetCooldowns();
                 Answer(order, "ready");
                 return;
             }
             foreach (var flight in LogsOf(WaterShots))
                 if (!_before.Contains(flight.Key)) _seen[flight.Key] = flight.Value;
-            if (_endsAside) NearItsEnd();
+            if (_atWalls != "") NearItsEnd();
+            if (_atWalls != "" && !EndsAside && !Test.IsHostRole) AfterTheFirstWall();
             // Once is enough, and the way back must be free: from then on the host's word leads. But only once the shot has bounced: its feeler touches the wall up to one step of the physics
             // before its body, and without the wall it flew on and showed what a shot shows that only grazed one, 0.05 s later (rebound-2+fps120 2027-01-01_05-26-13, cast 0.03 units off its place).
             if (_ownWall != null && _seen.Values.Any(log => log.Bounces.Length > 0))
@@ -779,7 +841,7 @@ namespace WolMultiplayer.AutoTest
             _cast = _seen.Count == 0 && InputCapture.LocalSlot == 0;
             if (now < _answerAt) return;
             _answerAt = now + AnswerSec;
-            Answer(order, Explosions() + ";" + _ownWallMet);
+            Answer(order, Explosions() + ";" + _ownWallMet + ";" + _beside.ToString("0.00", CultureInfo.InvariantCulture) + ";" + (_wasBeside ? 1 : 0));
         }
 
         // Of the same layer as the room's wall at the end of the lane, so that the shot takes it for one.
@@ -887,7 +949,7 @@ namespace WolMultiplayer.AutoTest
                 foreach (var knight in knights)
                 {
                     knight.health.deathProof.RemoveMod(_survive);
-                    knight.health.TakeDamage(new AttackInfo { skillID = "ReboundTest", damage = 99999 });
+                    if (knight != null) knight.health.TakeDamage(new AttackInfo { skillID = "ReboundTest", damage = 99999 });
                 }
             }
             yield return Wait(1.5f);

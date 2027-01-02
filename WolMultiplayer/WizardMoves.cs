@@ -34,7 +34,8 @@ namespace WolMultiplayer
             System.Array.Clear(_told, 0, _told.Length);
         }
 
-        private static void Moved(Player __instance, bool __result)
+        /// <summary>After the game's TeleportToArea, and after SetDownBeside, which does the same in its place.</summary>
+        internal static void Moved(Player __instance, bool __result)
         {
             int slot = __instance.playerID;
             if (!__result || !NetManager.IsConnected || slot < 0 || slot >= _count.Length) return;

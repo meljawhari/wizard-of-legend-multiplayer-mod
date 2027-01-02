@@ -61,6 +61,23 @@ namespace SyncCompare.Tests
             return Recording.Parse(s.GuestText(), "guest");
         }
 
+        // cast-back-flak-early 2027-01-02_04-57-34: an attack at 12450 and its shot at 12460, in the frame of 39.49 ms whose row stands at 12490, so reckoned from 12450.51 on.
+        // Here the row is at 50000 and the frame began at 49960.51.
+        [Test]
+        private static void WhatWasWrittenOneCallBeforeAFramesReckonedBeginningIsOfThatFrame()
+        {
+            var r = With("8.30", (50000, "slowMs", "39.49"));
+            bool Same(long a, long b) => r.SameFrame(Session.T0 + a, Session.T0 + b) && r.SameFrame(Session.T0 + b, Session.T0 + a);
+            T.Check(Same(49960, 49970), "the attack, half a millisecond before the beginning, and its shot");
+            T.Check(!Same(49957, 49970), "3.5 ms before the beginning is the frame before");
+            T.Check(!With("8.30").SameFrame(Session.T0 + 49960, Session.T0 + 49970), "without a slow frame 10 ms are two pictures");
+            T.Check(!r.InOneFrame(Session.T0 + 49960, Session.T0 + 50000), "40 ms did not lie within a frame of 39.49");
+            // The same edge for what is looked up: asked from either end, and also further apart than half a usual frame on each side of the moment.
+            var rows = new[] { 49950, 49960, 49999 }.Select(t => new Rec { T = Session.T0 + t }).ToList();
+            T.Check(r.OfItsFrame(rows, Session.T0 + 49960).SequenceEqual(rows.Skip(1)), "of the frame of the attack");
+            T.Check(r.OfItsFrame(rows, Session.T0 + 49999).SequenceEqual(rows.Skip(1)), "of the frame of a late entry");
+        }
+
         // The host's boss died just after its attack began, and the guest's never began it: what came with the attack is missing there, but only what came in that picture.
         [Test]
         private static void WhatCameLaterThanTheAttackThatADeathEndedIsNotOfIt()

@@ -57,6 +57,6 @@ ThunderRogue/ThunderRogueTeleStrikeState::AttackTarget	told	AsksDistance.ToStab:
 WhirlingAxe/AttackState::FixedUpdate	body	the end of its way back to its wizard, who stands elsewhere on another screen: it only begins to circle, and AxeStand holds that by the host's
 WhirlingAxe/IdleState::FixedUpdate	body	whether it circles its wizard yet: AxeStand holds it by the host's, and AxeSticks says when it may be thrown
 ZoneEnemy/ZoneRepositionState::FixedUpdate	next	as it has arrived it attacks, and that state is the host's
-NpcWizard/RunToTargetState::FixedUpdate	none	no code of the game ever creates such a wizard (helper-places.tsv)
+NpcWizard/RunToTargetState::FixedUpdate	none	the wizard who shows arcana in the tutorial's museum walks between places of his own; each screen plays him for itself (helper-places.tsv)
 ProjectileFamiliar/AttackState::Update	none	no code of the game uses this familiar or asks for its prefab (not-synced.tsv, helper-places.tsv)
 ProjectileFamiliar/FollowState::Update	none	no code of the game uses this familiar or asks for its prefab (not-synced.tsv, helper-places.tsv)

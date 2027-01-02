@@ -10,6 +10,8 @@ namespace WolMultiplayer.AutoTest
     // boss-sync: the host's wizard walks into the trigger of the ice boss's room. That starts the fight, and the game
     // calls the guest's in, which waits a few steps before it.
     //   walked-in      a wizard set off the trigger
+    //   called-apart   host: nobody was called to a place where another wizard stands, though the game's draw is the unlucky one (SetDownWatch).
+    //                  Without the fix: leave out the patch in SetDownBeside.cs.
     //   boss-bar       while he fights, his health bar is on this screen with his name and the host's share of health (picture)
     //   boss-bar-back  guest: the same after it came back in the middle of the fight (picture)
     //   bar-gone       the bar left with him
@@ -357,6 +359,7 @@ namespace WolMultiplayer.AutoTest
                 _trigger = _room.GetComponent<Collider2D>();
                 CoverageProbe.Hit("W1L.boss.scene");
                 _host.Pass("boss-scene", $"{BossScene}, {Where()}");
+                if (_host.IsHostRole) SetDownWatch.Arm();
                 EnterPhase(Phase.Enter, now);
                 return;
             }
@@ -392,6 +395,12 @@ namespace WolMultiplayer.AutoTest
             {
                 _entered = true;
                 _host.Pass("walked-in", Where());
+                if (_host.IsHostRole)
+                {
+                    string seen = $"{SetDownWatch.Called} time(s) called;{SetDownWatch.Wrong}";
+                    if (SetDownWatch.Called > 0 && SetDownWatch.Wrong == "") _host.Pass("called-apart", seen);
+                    else _host.Fail("called-apart", seen);
+                }
             }
             _boss = RoomBoss();
             var netId = _boss != null ? _boss.GetComponent<EnemyNetId>() : null;

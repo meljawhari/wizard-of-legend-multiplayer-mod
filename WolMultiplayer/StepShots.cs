@@ -70,7 +70,7 @@ namespace WolMultiplayer
             new Row(typeof(Player.BubbleDash), "FixedUpdate", "atkStopwatchID"),
             new Row(typeof(Player.UsePentaVortex), "Update", "phaseOneTimerID", "hitCDStopwatchID"),
             // These go by their pictures.
-            new Row(typeof(Player.UseDragonBreath), "ExecuteSkill"),
+            new Row(typeof(Player.UseDragonBreath), "ExecuteSkill") { Ready = DragonBreaths.MakeReady }, // its second step: the blast is certain
             new Row(typeof(Player.UseDragonGrade), "ExecuteSkill"),
             new Row(typeof(Player.UseWhirlingAxe), "ExecuteSkill"),
             new Row(typeof(Player.UseThunderFan), "ExecuteSkill") { Ready = SecondFan },
@@ -275,6 +275,14 @@ namespace WolMultiplayer
 #endif
         }
 
+        /// <summary>A strike of LateStrikes is one of the steps, and it did not come out of the step that runs now.</summary>
+        internal static void HasStruck(Player.SkillState cast)
+        {
+            if (!_rows.ContainsKey(cast.GetType()) || ReferenceEquals(_stepOf, cast) || !(CountOf(cast) is VolleyCount count) || !LateShots.CastOf(cast).Equals(_casts[cast.parent.playerID])) return;
+            count.Fires(Time.frameCount);
+            _madeBy[cast.parent.playerID, Math.Min(count.Newest, CutWord.MostSteps)] = Progress(cast);
+        }
+
 #if DEBUG
         // For steps-cut: what the last cast of a wizard that works in steps had made here at the end, and whether a step is one that is made up for.
         internal static readonly int[] Sent = new int[NetManager.MaxSlots];
@@ -302,6 +310,10 @@ namespace WolMultiplayer
         {
             if (((Dictionary<int, ChaosTimeValues>)Entries.GetValue(null)).TryGetValue(clock, out var time)) time.endTime = Time.time + sec;
         }
+
+        /// <summary>For landing-cut: this clock has no step left.</summary>
+        internal static bool IsAtItsEnd(int clock) =>
+            !((Dictionary<int, ChaosTimeValues>)Entries.GetValue(null)).TryGetValue(clock, out var time) || time.charges <= 0 && time.intervalsRemaining <= 0;
 
         internal static int StepsOf(int slot) => RunningOf(slot) is Player.SkillState cast ? MadeHere(slot, cast) : 0;
 
@@ -357,14 +369,17 @@ namespace WolMultiplayer
         }
 
         // The next step at once. Its clock has one interval less to go, so that there are not more steps than the game makes.
-        private static void StepOnce(Player.SkillState cast, Row row)
+        private static void StepOnce(Player.SkillState cast, Row row) => AtOnce(cast, () => MakeStep(cast, row));
+
+        /// <summary>A copy does now what it still waits for: no dash ends it in the middle, and animExecTime, which act may change, is as before afterwards.</summary>
+        internal static void AtOnce(Player.SkillState cast, Action act)
         {
             int before = _makingFor;
             _makingFor = cast.parent.playerID; // from here on: a Shock Whip asks for the dash as it begins, and would leave the cast, which makes the missing steps again (EarlyWork)
             float acts = cast.animExecTime;
             try
             {
-                MakeStep(cast, row);
+                act();
             }
             finally
             {

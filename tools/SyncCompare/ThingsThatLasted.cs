@@ -79,7 +79,7 @@ namespace SyncCompare
                 {
                     long from = Math.Min(one.Host.T, one.Guest.T), to = Math.Max(one.HostsEnd.T, one.GuestsEnd.T);
                     string name = kind == "min" ? "helper " + one.Host.F[0] : $"{(kind == "prj" ? "projectile" : kind == "atk" ? "attack" : "warning")} {one.Host.F[1]}{(one.Host.F[0] == "-" ? "" : " of " + one.Host.F[0])}";
-                    long there = one.HostsEnd.T - one.Host.T, here = one.GuestsEnd.T - one.Guest.T;
+                    long hostsEnd = BrokeInTheHand(kind, one) ?? one.HostsEnd.T, there = hostsEnd - one.Host.T, here = one.GuestsEnd.T - one.Guest.T;
                     double off = Math.Sqrt(Math.Pow(one.HostsEnd.Num(0) - one.GuestsEnd.Num(0), 2) + Math.Pow(one.HostsEnd.Num(1) - one.GuestsEnd.Num(1), 2));
                     set.Pairs++;
                     for (int i = ColourField; kind == "prj" && i <= ColourField + 1 && i < one.Host.F.Length && i < one.Guest.F.Length; i++)
@@ -91,12 +91,13 @@ namespace SyncCompare
                     if (kind == "atk" && By(one.Host, one.Host.F[1] == "HazardFireWall", "PieceOfAFireWall")) continue;
                     if (kind == "atk" && By(one.Host, IsLancersWave(one.Host), "PieceOfALancersWave")) continue; // the wave is judged as a whole (LancerWaves.cs)
                     if (kind == "atk" && By(one.Host, SeenOffBeforeItCameUp(one))) continue; // the pieces are judged one by one (WavePieces.cs)
-                    string text = Math.Abs(one.HostsEnd.T - one.GuestsEnd.T) > EndedMs && Math.Abs(there - here) > Math.Max(EndedMs, LastedPart * Math.Max(there, here))
+                    string text = Math.Abs(hostsEnd - one.GuestsEnd.T) > EndedMs && Math.Abs(there - here) > Math.Max(EndedMs, LastedPart * Math.Max(there, here))
                             && !By(one.Host, InSlowMotion(from, to), "LastedIntoTheSlowMotion") && !By(one.Host, InALongFrame(from, to), "LastedThroughALongFrame")
+                            && !By(one.Host, InTheWallAsItsFlightWasOver(kind, one), "InTheWallAsItsFlightWasOver")
                         ? $"{name} was there for {Words.Sec(there)} on the host and for {Words.Sec(here)} on the guest"
                         // A line goes with its body, and the place of a strike with a shot of its own is that shot's.
                         // All the last boss's orbs ended with him, on the guest 0.06 s younger, and in that time each flies 2.5 units: 3.1 in 76 ms (last-boss 2026-12-31_10-22-49, 34.0 s).
-                        : off > EndedApart + (Math.Abs(there - here) <= NewsMs ? UnitsAMs * Math.Abs(there - here) : 0) && kind != "warn" && !(kind == "atk" && HasAShot(one)) && !By(one.Host, OnItsOwnWizard(one), "EndedOnItsWizard") && !By(one.Host, EndedElsewhereForACause(kind, one), "EndedElsewhereForACause") && !By(one.Host, InALongFrame(from, to), "EndedThroughALongFrame")
+                        : off > EndedApart + (Math.Abs(there - here) <= NewsMs ? UnitsAMs * Math.Abs(there - here) : 0) && kind != "warn" && !(kind == "atk" && HasAShot(one)) && !By(one.Host, OnItsOwnWizard(one), "EndedOnItsWizard") && !By(one.Host, EndedElsewhereForACause(kind, one), "EndedElsewhereForACause") && !By(one.Host, CoilBehindAsTheLastBossDied(one), "CoilBehindAsTheLastBossDied") && !By(one.Host, InALongFrame(from, to), "EndedThroughALongFrame")
                             ? string.Format(CultureInfo.InvariantCulture, "{0} ended at ({1}, {2}) on the host, {3:0.0} units away on the guest", name, one.HostsEnd.F[0], one.HostsEnd.F[1], off) : "";
                     if (text == "" || By(one.Host, MetHimHereOnly(one), "ThingThatMetHimHereOnly")) continue;
                     // A step that sets the screens apart does it to see what the mod makes of it, and asks for the end itself.
@@ -161,6 +162,31 @@ namespace SyncCompare
         // The host's broke in the hand as the blow came, the guest's flew until the word (DroppedShots.cs); an arrow of a sentry flies at the enemy as each screen shows it (SentryArrows.cs).
         private bool EndedElsewhereForACause(string kind, Pair one) => kind == "prj"
             && (Dropped().Exists(d => ReferenceEquals(d.Host, one.Host) || ReferenceEquals(d.Guest, one.Guest)) || AimsAtTheEnemyAsShownHere(one.Host, one.Guest));
+
+        // The same end is written down at two moments. The host's ball broke in the hand at the blow, and the game takes what is left of it away a second later; the guest's, thrown a moment before the word, is
+        // written down as gone when the mod takes it back (HasGoneOut of the mod's EndRecorder): a Vacuum Flame "for 1.1 s on the host and for 0.2 s on the guest" (clear-view-4p 2027-01-01_19-49-39, 60.9 s).
+        // So the host's counts until the blow. Only for that pair, and only if the guest's really went with the word: one that fades there too, or that stays, is measured as it was.
+        private long? BrokeInTheHand(string kind, Pair one)
+        {
+            const int WithTheWordMs = 35;
+            return kind == "prj" && Dropped().Find(d => ReferenceEquals(d.Host, one.Host) && ReferenceEquals(d.Guest, one.Guest)) is { } dropped
+                && one.GuestsEnd.T >= dropped.Back && one.GuestsEnd.T - dropped.Back <= WithTheWordMs ? dropped.Broke : (long?)null;
+        }
+
+        // An Ice Lance that comes to a wall stays in it for 0.35 s and only then bursts; one whose flight is over bursts where it is. Over just before a wall it met that in its last picture on one
+        // screen only: "for 0.9 s on the host and for 0.5 s on the guest", and 5 s later the other way about (step-ways-3p at 120 pictures a second, 2027-01-02_06-02-57, 39.3 and 44.4 s). The spark of
+        // that moment has its rule (OwnShots.cs), and this is the same lance: only with that spark, by all that rule asks, that long before its end and at the same place, and only if that time is the whole difference.
+        private bool InTheWallAsItsFlightWasOver(string kind, Pair one)
+        {
+            const int InTheWallMs = 350, AFewPicturesMs = 50;
+            const double AtIt = 1.5;
+            if (kind != "prj" || one.Host.F[1] != "IceLance") return false;
+            long hosts = one.HostsEnd.T - one.Host.T, guests = one.GuestsEnd.T - one.Guest.T;
+            if (Math.Abs(Math.Abs(hosts - guests) - InTheWallMs) > AFewPicturesMs) return false;
+            var (here, there, end) = hosts > guests ? (_host, _guest, one.HostsEnd) : (_guest, _host, one.GuestsEnd);
+            long met = end.T - InTheWallMs;
+            return Between(here.InOrder("cos"), met - AFewPicturesMs, met + AFewPicturesMs).Any(spark => Far(spark, 1, end, 0) <= AtIt && AtTheWallAsItsFlightWasOver(spark, here, there));
+        }
 
         // The guest's own shot is ahead of the host's: it met a wizard here that had dashed on when the host's came by, and the host's flew on (memory-rounds 2026-12-31_14-47-09, 57.9 s: gone after
         // 0.4 s and 0.8, both with 0.35 s of fading). How often that may be PromisesNotKept judges.

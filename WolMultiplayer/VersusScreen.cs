@@ -11,8 +11,6 @@ namespace WolMultiplayer
     // the end of a match. All in screen pixels, y down.
     internal static class VersusScreen
     {
-        private static readonly AccessTools.FieldRef<PvpController, Transform[]> Rows =
-            AccessTools.FieldRefAccess<PvpController, Transform[]>("winCountTransform");
         private static readonly AccessTools.FieldRef<PvpController, GameObject> Buttons =
             AccessTools.FieldRefAccess<PvpController, GameObject>("buttonPrompts");
 
@@ -21,7 +19,7 @@ namespace WolMultiplayer
         private static ScreenBox? _prompt;
         private static int _frame = -1;
 
-        /// <summary>One box for every player who has won a round. Empty outside versus.</summary>
+        /// <summary>One box for every player whose score is shown (VersusScore.cs). Empty outside versus.</summary>
         internal static List<ScreenBox> Scores
         {
             get { Look(); return _scores; }
@@ -42,16 +40,10 @@ namespace WolMultiplayer
             _prompt = null;
             PvpController? match = PvpMatchEnd.Controller;
             if (match == null) return;
-            Transform[] rows = Rows(match);
-            for (int i = 0; rows != null && i < rows.Length; i++) Add(rows[i]);
-            foreach (Transform row in PvpWinTokenWidenPatch.ExtraContainers) Add(row);
+            for (int slot = 0; slot < NetManager.MaxSlots; slot++)
+                if (VersusScore.BoxOf(slot) is ScreenBox score) _scores.Add(score);
             GameObject buttons = Buttons(match);
             if (buttons != null && buttons.activeInHierarchy) _prompt = Around(buttons.transform);
-        }
-
-        private static void Add(Transform row)
-        {
-            if (row != null && Around(row) is ScreenBox box) _scores.Add(box);
         }
 
         private static ScreenBox? Around(Transform root)

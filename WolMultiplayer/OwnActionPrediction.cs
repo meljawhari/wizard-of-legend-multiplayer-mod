@@ -69,6 +69,9 @@ namespace WolMultiplayer
         /// <summary>The own wizard is on its way to the host's place, and the bodies of enemies do not stop it (BodyOverlaps).</summary>
         internal static bool IsLed => _led.Active;
 
+        /// <summary>That, or it goes where the host's is stunned, held or shoved. Either way the host's place is the only one it has, and no body here changes it.</summary>
+        internal static bool GoesWithHosts => _led.Active || Follows;
+
 #if DEBUG
         /// <summary>For the tests: how often that began, and how often the own wizard was put a unit or more away instead.</summary>
         internal static int TimesLed { get; private set; }
@@ -152,6 +155,9 @@ namespace WolMultiplayer
 
         // The game has just put it somewhere else: where it was before says nothing any more.
         internal static void ForgetPath() => _history.Clear();
+
+        /// <summary>Guest, own wizard: how old the cast of this press was on the host when its wizard had met that input.</summary>
+        internal static bool TryGetAge(ushort press, ushort met, out float sec) => _history.TryGetAge(press, met, out sec);
 
         private static void Landed(Player ___parent)
         {

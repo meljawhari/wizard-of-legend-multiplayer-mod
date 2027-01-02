@@ -18,7 +18,7 @@ namespace WolMultiplayer.AutoTest
     //   host-plays    (2p, guest) it knows that the host plays; nobody was ready, so nothing is cleared
     // lobby-close: after who-is-in the host closes the lobby.
     //   closed        the host is back at the title menu, the guest reads that the host left
-    // lobby-early-guest: the guest has all its patches and dials as the host, which has just begun to host, has 1000 parts left (StartTogether.CallsAt).
+    // lobby-early-guest: the guest has all its patches and dials as the host, which has just begun to host, has 1600 parts left (StartTogether.CallsAt).
     //   patches-go-on   the host still had many to put in as the guest was there: no frame does them all (PatchQueue.Share), and the guest stays in. Without it one frame of
     //                   seconds. Then who-is-in and started, as above. Versus begins from the same window, after this
     [Scenario("lobby-ready-start", 1)]

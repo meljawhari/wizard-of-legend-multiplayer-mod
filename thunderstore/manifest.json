@@ -1,0 +1,9 @@
+{
+  "name": "Online_Multiplayer",
+  "version_number": "<VERSION>",
+  "website_url": "<REPOSITORY>",
+  "description": "Play Wizard of Legend online with 2 to 4 players: co-op runs or versus, each on their own computer. Everybody needs this mod in the same version.",
+  "dependencies": [
+    "Modding_Council-BepInExPack_of_Legend-5.4.2100"
+  ]
+}

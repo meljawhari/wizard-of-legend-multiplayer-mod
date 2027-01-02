@@ -888,7 +888,7 @@ namespace WolMultiplayer
             }
             if (flight.End != null)
             {
-                if (flight.End.MayEnd(Deadline))
+                if (flight.End.MayEnd(FlightEnd.WaitsUntil(Deadline, Time.time, flight.Born, __instance.flyTime)))
                 {
                     EndsThere(flight);
                     return true;
@@ -1385,7 +1385,8 @@ namespace WolMultiplayer
                         break;
                     case FlightFix.Steer:
                         // Since its own touch, which was elsewhere if the one it struck stood elsewhere here: counted from the host's place a dart went two units too far.
-                        var left = !turn.IsBounce && flight.Log.Rolled && flight.Befores.TryGetValue(turn.Nth, out var own) ? own.At : new Vector2(turn.X, turn.Y);
+                        var left = !turn.IsBounce && flight.Log.Rolled && flight.Befores.TryGetValue(turn.Nth, out var own) ? own.At
+                            : turn.IsBounce ? new Vector2(flight.Log.BouncedX, flight.Log.BouncedY) : new Vector2(turn.X, turn.Y);
                         float flown = Vector2.Distance(it.transform.position, left);
                         Heading.Read(turn.Way, out float x, out float y);
                         it.transform.position = new Vector3(turn.X + x * flown, turn.Y + y * flown, it.transform.position.z);

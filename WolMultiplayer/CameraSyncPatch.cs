@@ -9,9 +9,7 @@ namespace WolMultiplayer
     // (the midpoint of both players). We bias that focus toward the LOCAL player
     // (host→P1, client→P2) so each instance centers on its own wizard.
     //
-    //  - Versus: keep BOTH players visible (the arena zoom is driven separately by
-    //    distanceBetweenPlayers in CameraController.Update, which we leave alone) —
-    //    only shift the CENTER partway toward the local player.
+    //  - Versus and the duel after a boss: Network/VersusView.cs, for the place and the zoom.
     //  - Co-op: fully disjoint — follow the local player only, and disable the
     //    tether/teleport that normally keeps both players on one screen, so each
     //    person can explore independently. While dead: whom the own ghost follows.
@@ -20,10 +18,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class CameraFocus
     {
-        // How far to shift the versus center toward the local player (0 = midpoint,
-        // 1 = fully on local). Kept moderate so the remote player stays on screen.
-        internal const float VersusLocalBias = 0.65f;
-
         internal static bool IsVersus() =>
             GameController.pvpOn || InArena();
 
@@ -71,39 +65,20 @@ namespace WolMultiplayer
             var scripts = GameController.playerScripts;
             if (scripts == null) return;
 
-            // Boss rooms: leave vanilla framing.
+            if (CameraFocus.IsVersus())
+            {
+                VersusView.Picture picture = VersusWatch.Look(__result);
+                __result = new Vector3(picture.X, picture.Y, __result.z);
+                return;
+            }
+
+            // Boss rooms: leave vanilla framing. It counts the living only.
             if (GameController.bosses != null && GameController.bosses.Count > 0) return;
 
             int localId = InputCapture.LocalSlot;
             var local = localId >= 0 && localId < scripts.Length ? scripts[localId] : null;
             if (local == null) return;
-            Vector3 localPos = local.transform.position;
-            localPos.z = __result.z;
-
-            if (CameraFocus.IsVersus())
-            {
-                // Bias toward the LOCAL player and away from the average of all
-                // OTHER alive players (generalizes the duo lerp to 3-4p).
-                Vector3 othersSum = Vector3.zero; int others = 0;
-                for (int i = 0; i < scripts.Length; i++)
-                {
-                    if (i == localId || scripts[i] == null) continue;
-                    var o = scripts[i];
-                    if (o.fsm != null && o.fsm.currentStateName == "Dead") continue; // EXACT match (hard rule)
-                    Vector3 op = o.transform.position; op.z = __result.z;
-                    othersSum += op; others++;
-                }
-                if (others > 0)
-                {
-                    Vector3 othersAvg = othersSum / others;
-                    __result = Vector3.Lerp(othersAvg, localPos, CameraFocus.VersusLocalBias);
-                }
-                else __result = localPos; // everyone else dead/absent -> center on local
-            }
-            else
-            {
-                __result = CameraFocus.Follow(Spectate.WatchedBy(localId) ?? local, __result.z);
-            }
+            __result = CameraFocus.Follow(Spectate.ShownTo(localId) ?? local, __result.z);
         }
     }
 
@@ -146,25 +121,14 @@ namespace WolMultiplayer
             __instance.teleportToOtherPlayerRange = float.MaxValue;
         }
 
-        // The game zooms out in versus by the distance between wizards 1 and 2, and not at all if one of them is
-        // missing. Here by the distance from the own wizard to the farthest other one; with two that is the same.
+        // The game zooms out in versus by the distance between wizards 1 and 2, whether they live or not, and not at all if one of them is missing.
         [HarmonyPostfix]
-        static void Postfix(bool ___overrideCameraUpdate)
+        static void Postfix(CameraController __instance, bool ___overrideCameraUpdate)
         {
-            if (!NetManager.SessionActive || ___overrideCameraUpdate || !CameraFocus.IsVersus()) return;
-            Camera.main.orthographicSize = Mathf.Max(CameraController.originalCameraSize, ZoomPerUnit * FarthestFromOwn());
-        }
-
-        private const float ZoomPerUnit = 0.42f; // the game's
-
-        internal static float FarthestFromOwn()
-        {
-            float farthest = 0f;
-            var own = GameController.playerScripts[InputCapture.LocalSlot];
-            if (own != null)
-                foreach (var other in GameController.activePlayers)
-                    if (other != null) farthest = Mathf.Max(farthest, Vector2.Distance(own.transform.position, other.transform.position));
-            return farthest;
+            if (!NetManager.SessionActive || ___overrideCameraUpdate) return;
+            // Nobody asked for the middle in this frame if nobody lives: the game then leaves the camera where it is.
+            if (CameraFocus.IsVersus()) Camera.main.orthographicSize = VersusWatch.Look(__instance.transform.position).Size;
+            else Camera.main.orthographicSize = VersusWatch.SizeAfter(Camera.main.orthographicSize);
         }
     }
 }

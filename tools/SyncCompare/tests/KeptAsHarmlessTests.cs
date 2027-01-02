@@ -96,6 +96,86 @@ namespace SyncCompare.Tests
         }
 
         [Test]
+        private static void AFlameMayOpenAtOneThatHadJustDiedOnTheHost()
+        {
+            void Case(string what, bool clean, int died = -25, int? news = 4, bool flewOn = true, bool nearerAlive = false, double endsAt = 15, string owner = "1", double beside = 0.8, bool struck = true)
+            {
+                var s = Standing(3, 2, 3, 8);
+                void Foe(List<Ev> side, string id, double x, int? dead)
+                {
+                    side.Add(New(80, "esp", id, "Ghoul", N(x), "8.00"));
+                    for (double t = 80; t < 90.1 + (dead ?? 3000) / 1000.0; t += 0.1) side.Add(New(t, "ene", id, N(x), "8.00", "10", "Idle", "1"));
+                    if (dead != null) side.Add(New(90.1 + dead.Value / 1000.0, "edie", id));
+                }
+                foreach (var side in new[] { s.Host, s.Guest })
+                {
+                    Foe(side, "777", 6 + beside, side == s.Host ? died : news);
+                    if (nearerAlive) Foe(side, "778", 6.2, null);
+                }
+                void Atk(List<Ev> side, double t, string id, double x) => side.Add(New(t, "atk", id, "w" + owner, "UseVacuumFlame", N(x), "8.00"));
+                Atk(s.Host, 90.0, "901", 4);
+                s.Host.Add(New(90.9, "went", "a901", "15.00", "8.00"));
+                Atk(s.Host, 90.9, "902", 15);
+                Atk(s.Guest, 89.99, "911", 4);
+                s.Guest.Add(New(90.1, "went", "a911", "6.00", "8.00"));
+                Atk(s.Guest, 90.1, "912", 6);
+                if (struck) s.Guest.Add(New(90.101, "hit", "e777", "10", "0", "w" + owner));
+                if (nearerAlive) s.Guest.Add(New(90.101, "hit", "e778", "10", "0", "w" + owner));
+                s.Guest.Add(New(90.88, "went", "a912", flewOn ? N(endsAt) : "6.00", "8.00"));
+                Atk(s.Guest, 90.88, "913", 15);
+                Check(what, clean, s, "MetOneThatHadDiedThere", "atk");
+            }
+            Case("dead there, the word right after the touch", true);
+            Case("alive on the host", false, died: 300, news: 320);
+            Case("the word was here already", false, died: -60, news: -20);
+            Case("the word came later than the line", false, died: -25, news: 400);
+            Case("it stood where it opened: not taken back", false, flewOn: false);
+            Case("it flew on elsewhere", false, endsAt: 10);
+            Case("one that lives was nearer", false, nearerAlive: true);
+            Case("it struck nobody there", false, struck: false);
+            Case("the dead one lay beside it", false, beside: 2.5);
+            Case("a friend's screen", false, owner: "0");
+        }
+
+        [Test]
+        private static void AFlameMayOpenAtOneThatTheHostsFlewPast()
+        {
+            // Both fly to the right. The enemy's body is 0.75 above its feet; the own flame flies at 8, the host's further up.
+            void Case(string what, bool clean, double hostsY = 8.7, double feet = 7, bool flewOn = true, double endsAt = 15, string owner = "1", bool struck = true, int? hostStruck = null, int? died = null)
+            {
+                var s = Standing(3, 2, 3, 8);
+                foreach (var side in new[] { s.Host, s.Guest })
+                {
+                    side.Add(New(80, "esp", "777", "Ghoul", "6.30", N(feet)));
+                    for (double t = 80; t < 93; t += 0.1) side.Add(New(t, "ene", "777", "6.30", N(feet), "10", "Idle", "1"));
+                    if (died != null) side.Add(New(90.1 + died.Value / 1000.0, "edie", "777"));
+                }
+                void Atk(List<Ev> side, double t, string id, double x, double y) => side.Add(New(t, "atk", id, "w" + owner, "UseVacuumFlame", N(x), N(y)));
+                Atk(s.Host, 90.0, "901", 4, hostsY);
+                s.Host.Add(New(90.9, "went", "a901", "15.00", N(hostsY)));
+                Atk(s.Host, 90.9, "902", 15, hostsY);
+                if (hostStruck != null) s.Host.Add(New(90.1 + hostStruck.Value / 1000.0, "hit", "e777", "10", "0", "w" + owner));
+                Atk(s.Guest, 89.99, "911", 4, 8);
+                s.Guest.Add(New(90.1, "went", "a911", "6.00", "8.00"));
+                Atk(s.Guest, 90.1, "912", 6, 8);
+                if (struck) s.Guest.Add(New(90.101, "hit", "e777", "10", "0", "w" + owner));
+                s.Guest.Add(New(90.88, "went", "a912", flewOn ? N(endsAt) : "6.00", "8.00"));
+                Atk(s.Guest, 90.88, "913", 15, 8);
+                Check(what, clean, s, "MetOneThatTheHostsFlewPast", "atk");
+            }
+            Case("the host's flew past further up", true);
+            Case("both flew the same way: the host's had to touch it too", false, hostsY: 8);
+            Case("the host's flew nearer to it", false, hostsY: 7.6);
+            Case("the host's struck it as well", false, hostStruck: 40);
+            Case("it was dead on the host", false, died: -60);
+            Case("it stood where it opened: not taken back", false, flewOn: false);
+            Case("it flew on elsewhere", false, endsAt: 10);
+            Case("it struck nobody there", false, struck: false);
+            Case("the one that it struck stood too far off", false, feet: 5.5);
+            Case("a friend's screen, whose copy has to wait", false, owner: "0");
+        }
+
+        [Test]
         private static void TheHumOfTheLastSplintersMayBeginOnceMore()
         {
             void Case(string what, bool clean, int endsAfter = 40, bool guestHadIt = true)
@@ -114,6 +194,42 @@ namespace SyncCompare.Tests
             Case("cut off at once", true);
             Case("a splinter circles on", false, endsAfter: 300);
             Case("the guest never had it", false, guestHadIt: false);
+        }
+
+        // spells-lightning 2027-01-02_08-01-27, 337.5 s, in its own times: five of the host's six ended 14 ms before its hum began again and the sixth 2 ms after it, 5.2 s after the cast. The guest's six ended in one picture.
+        [Test]
+        private static void TheHumBetweenTheLastTwoSplintersMayBeginOnceMore()
+        {
+            foreach (bool onHost in new[] { true, false })
+            {
+                void Case(string what, bool clean, int stoppedBefore = 14, int endsAfter = 2, bool otherHadIt = true, string stoppedBy = "w0", bool others = true)
+                {
+                    var s = Standing(3, 2, 9, 2);
+                    var (shown, other) = onHost ? (s.Host, s.Guest) : (s.Guest, s.Host);
+                    Ev Hum(string id, double t) => New(t, "snd", id, "LightningPinball", "3.00", "2.00", "1", "1", "0", "-1.00", "-1.00");
+                    foreach (var side in new[] { shown, other })
+                    {
+                        double cast = side == shown ? 80 : 80.025;
+                        for (int i = 0; i < 6; i++)
+                        {
+                            bool last = i == 5;
+                            if (!last && !others) continue;
+                            side.Add(New(cast, "prj", (950 + i).ToString(), last ? "w0" : stoppedBy, "VoltSplinterProjectile", N(3 + i * 0.1), "3.00", "4-4-4-4", "Effect"));
+                            side.Add(New(side == other ? 85.244 : last ? 85.233 + endsAfter / 1000.0 : 85.233 - stoppedBefore / 1000.0, "went", "p" + (950 + i), N(3 + i * 0.1), "3.00"));
+                        }
+                        if (side == shown || otherHadIt) side.Add(Hum("961", cast + 0.001));
+                    }
+                    shown.Add(Hum("962", 85.233));
+                    Check($"{what}, {(onHost ? "host" : "guest")}", clean, s, "HumOfTheLastSplinters", "snd");
+                }
+                Case("as recorded", true);
+                Case("the last one circles on", false, endsAfter: 300);
+                Case("the last one circles on for a few pictures", false, endsAfter: 90);
+                Case("the others had ended long before", false, stoppedBefore: 200);
+                Case("there was no other", false, others: false);
+                Case("the other screen never had the hum", false, otherHadIt: false);
+                Case("another wizard's splinters had ended", false, stoppedBy: "w1");
+            }
         }
 
         [Test]

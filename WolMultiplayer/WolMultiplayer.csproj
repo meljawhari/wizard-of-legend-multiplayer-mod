@@ -10,7 +10,7 @@
     <AssemblyName>WolMultiplayer</AssemblyName>
     <RootNamespace>WolMultiplayer</RootNamespace>
     <Nullable>enable</Nullable>
-    <Version>1.9.0</Version>
+    <Version>1.9.2</Version>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
 
@@ -67,6 +67,10 @@
       <HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- What Harmony works with (PatchOnce.cs). They come with every BepInEx 5. -->
+    <Reference Include="MonoMod.Utils"><HintPath>$(BepInExCoreDir)\MonoMod.Utils.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="MonoMod.RuntimeDetour"><HintPath>$(BepInExCoreDir)\MonoMod.RuntimeDetour.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Mono.Cecil"><HintPath>$(BepInExCoreDir)\Mono.Cecil.dll</HintPath><Private>false</Private></Reference>
 
     <!-- Rewired input system -->
     <Reference Include="Rewired_Core">

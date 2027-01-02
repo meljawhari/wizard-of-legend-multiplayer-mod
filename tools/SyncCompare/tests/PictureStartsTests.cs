@@ -123,6 +123,150 @@ namespace SyncCompare.Tests
                 }
         }
 
+        // clear-view-versus-4p+fps120 2027-01-01_23-15-03, 52.0 s, and clear-view-versus-4p 23-42-21, 50.1 s: the own wizard cast before the host's, one blow ended both, and the own one had just been put on. "ends": when that was, in ms after the host's cast.
+        [Test]
+        private static void TheOwnNovaWasHeldForLongerByItsLead()
+        {
+            foreach (var (what, slot, skill, blow, from, to, lead, hostHeld, ownMs, ends, clean) in new[]
+            {
+                ("as in the run", 1, "UseShockNova", "Hurt", "0.30", "0.30", 27, 26, 61, 73, true), ("50.1 s", 1, "UseShockNova", "Hurt", "0.30", "0.30", 34, 0, 50, 75, true), ("hit later, but cast at the same time", 1, "UseShockNova", "Hurt", "0.30", "0.30", 0, 15, 65, 100, false), ("another one that is held", 1, "UseFrostBlock", "Hurt", "0.35", "0.35", 27, 26, 61, 73, true), ("a swing", 1, "UseLightningFistBasic", "Hurt", "0.20", "0.20", 27, 26, 61, 73, false),
+                ("held for over 50 ms, then put on", 1, "UseShockNova", "Hurt", "0.00", "0.33", 27, 210, 252, 254, true), ("the same beyond its lead", 1, "UseShockNova", "Hurt", "0.00", "0.33", 0, 210, 252, 254, false),
+                ("no blow", 1, "UseShockNova", "Idle", "0.30", "0.30", 27, 26, 61, 73, false), ("it cast no sooner", 1, "UseShockNova", "Hurt", "0.30", "0.30", 0, 26, 61, 66, false),
+                ("longer than its lead", 1, "UseShockNova", "Hurt", "0.30", "0.30", 27, 26, 81, 73, false), ("further in", 1, "UseShockNova", "Hurt", "0.30", "0.60", 27, 26, 211, 223, false),
+                ("put elsewhere", 1, "UseShockNova", "Hurt", "0.50", "0.50", 27, 26, 61, 73, false),
+                ("somebody else's wizard", 0, "UseShockNova", "Hurt", "0.30", "0.30", 27, 26, 61, 73, false), ("another arcana", 1, "UseWaterArcBasic", "Hurt", "0.30", "0.30", 27, 26, 61, 73, false),
+            })
+            {
+                var s = With("GroundSlamUp");
+                string w = slot.ToString(), body = "w" + slot;
+                s.Host.Add(New(50, "wst", w, skill, skill));
+                s.Guest.Add(New(50 - lead / 1000.0, "wst", w, skill, skill));
+                s.Host.Add(New(50.04 + hostHeld / 1000.0, "pic", body, "GroundSlamUp", "0.00", "0.00", hostHeld.ToString(), hostHeld.ToString(), "0.00", "500"));
+                s.Host.Add(New(50.04 + hostHeld / 1000.0, "wst", w, blow, "-"));
+                s.Guest.Add(New(50 + ends / 1000.0, "pic", body, "GroundSlamUp", from, to, ownMs.ToString(), ownMs.ToString(), "0.00", "500"));
+                s.Guest.Add(New(50 + ends / 1000.0, "wst", w, blow, "-"));
+                Check(what, clean, s, from == "0.00" ? "LetGoAsItWasHit" : "HitAsAChargedOneWasPutOn");
+            }
+        }
+
+        // clear-view-versus-4p+fps120 2027-01-02_04-33-56, 71.8 s: somebody else's nova, and one blow that came just before or just after it was drawn as put on. Times as on the host's clock, in ms after
+        // the cast of the one that was put on. cast, ends: of the one that was still held; first: how long its first drawing was a piece of its own (0: it is one piece from the cast on).
+        [Test]
+        private static void OneBlowEndedBothAndTheHoldCountsFromTheCast()
+        {
+            foreach (var (what, skill, blow, puts, cast, ends, first, heldMs, clean) in new[]
+            {
+                ("the guest in slot 1", "UseShockNova", "Hurt", "0.30", 14, 82, 29, 18, true), ("the guest in slot 2", "UseShockNova", "Hurt", "0.30", 11, 94, 0, 68, true),
+                ("another that is charged", "UseFrostBlock", "Hurt", "0.35", 11, 94, 0, 68, true), ("cast 40 ms later", "UseShockNova", "Hurt", "0.30", 40, 84, 0, 20, true),
+                ("held for 30 ms longer and not put on", "UseShockNova", "Hurt", "0.30", 11, 125, 0, 99, false), ("the blow came 40 ms sooner", "UseShockNova", "Hurt", "0.30", 0, 44, 0, 20, false),
+                ("no blow", "UseShockNova", "Idle", "0.30", 14, 82, 29, 18, false), ("put elsewhere", "UseShockNova", "Hurt", "0.50", 14, 82, 29, 18, false),
+                ("a swing", "UseLightningFistBasic", "Hurt", "0.20", 11, 94, 0, 68, false), ("another arcana", "UseWaterArcBasic", "Hurt", "0.30", 14, 82, 29, 18, false),
+                ("a gap after the cast", "UseShockNova", "Hurt", "0.30", 14, 82, -1, 18, false),
+            })
+                foreach (bool onHost in new[] { false, true })
+                {
+                    var s = With("GroundSlamDown");
+                    var (held, struck) = onHost ? (s.Host, s.Guest) : (s.Guest, s.Host);
+                    void Add(List<Ev> side, double ms, string kind, string key, params string[] f) => side.Add(New(50 + ms / 1000, kind, key, f));
+                    Add(struck, 0, "wst", "0", skill, skill);
+                    Add(struck, 31, "pic", "w0", "GroundSlamDown", "0.00", "0.04", "18", "27", "0.00", "500");
+                    Add(struck, 84, "pic", "w0", "GroundSlamDown", puts, puts, "42", "53", "0.00", "500");
+                    Add(struck, 82, "wst", "0", blow, "-");
+                    Add(held, cast, "wst", "0", skill, skill);
+                    if (first > 0) Add(held, cast + 2 + first, "pic", "w0", "GroundSlamDown", "0.00", "0.03", "15", first.ToString(), "0.00", "500");
+                    int wall = first == 0 ? ends - cast - 2 : 37;
+                    Add(held, ends, "pic", "w0", "GroundSlamDown", "0.00", "0.00", heldMs.ToString(), wall.ToString(), "0.00", "500");
+                    Add(held, ends - 1, "wst", "0", blow, "-");
+                    Check($"{what}, held on the {(onHost ? "host" : "guest")}", clean, s, "HitAsAChargedOneWasPutOn");
+                }
+        }
+
+        // clear-view-versus-4p 2027-01-02_05-06-31, 73.6 s: the guest's own nova went off and was taken back; the host's was hit before it had, in a long frame. Times in ms, from the guest's cast on.
+        [Test]
+        private static void TheGuestsOwnWentOffAndWasTakenBack()
+        {
+            foreach (var (what, slot, goneMs, was, of, frameMs, hostEnds, clean) in new[]
+            {
+                ("73.6 s", "1", 168, "1", "UseShockNova", 81, 178, true), ("another wizard's", "2", 168, "1", "UseShockNova", 81, 178, false), ("its nova stayed", "1", -1, "1", "UseShockNova", 81, 178, false),
+                ("there was none to take back", "1", 168, "0", "UseShockNova", 81, 178, false), ("another cast was taken back", "1", 168, "1", "UseWaterBall", 81, 178, false),
+                ("taken back long before the blow", "1", 110, "1", "UseShockNova", 81, 178, false), ("no long frame on the host", "1", 168, "1", "UseShockNova", 0, 178, false),
+                ("held for longer than that frame", "1", 168, "1", "UseShockNova", 81, 260, false),
+            })
+            {
+                var s = With("Idle");
+                string body = "w" + slot;
+                foreach (var side in new[] { s.Host, s.Guest })
+                {
+                    side.RemoveAll(e => e.Kind == "wst" && e.Key == slot || e.Kind == "pic" && e.Key == body);
+                    for (int i = 0; i < 8; i++) side.Add(New(43.5 + i * 0.6, "pic", body, "GroundSlamDown", "0.00", "1.00", "500", "500", "0.00", "500"));
+                }
+                void Add(List<Ev> side, double ms, string kind, string key, params string[] f) => side.Add(New(50 + ms / 1000, kind, key, f));
+                Add(s.Guest, 0, "wst", slot, "UseShockNova", "UseShockNova");
+                Add(s.Guest, 35, "pic", body, "GroundSlamDown", "0.00", "0.03", "17", "32", "0.00", "500");
+                if (goneMs >= 0) Add(s.Guest, goneMs, "gone", body, "ShockNova", of, "0.17", was);
+                Add(s.Guest, 168, "wst", slot, "Hurt", "-");
+                Add(s.Guest, 169, "pic", body, "GroundSlamDown", "0.30", "0.43", "117", "134", "0.00", "500");
+                Add(s.Host, 42, "wst", slot, "UseShockNova", "UseShockNova");
+                Add(s.Host, 144, "pic", body, "GroundSlamDown", "0.00", "0.03", "17", "99", "0.00", "500");
+                Add(s.Host, hostEnds - 6, "wst", slot, "Hurt", "-");
+                Add(s.Host, hostEnds, "pic", body, "GroundSlamDown", "0.00", "0.00", (hostEnds - 97).ToString(), (hostEnds - 144).ToString(), "0.00", "500");
+                if (frameMs > 0) Add(s.Host, 172, "feel", "-", "hitchMs", frameMs.ToString());
+                Check(what, clean, s, "HitAsAChargedOneWasPutOn");
+            }
+        }
+
+        // clear-view-4p+fps120 2027-01-01_23-23-04, 63.1 s: the picture went for some frames before the cast put it back and held it.
+        [Test]
+        private static void WhatWentOnBeforeAHoldIsNoHold()
+        {
+            foreach (var (what, before, beforeMs, to, ms, frameMs, clean) in new[]
+            {
+                ("63.1 s", "0.05", 27, "1.05", 457, 0, true), ("51.4 s", "0.09", 45, "1.05", 457, 0, true), ("it had stood before already", "0.00", 27, "1.05", 457, 0, false),
+                ("63.3 s", "0.05", 24, "0.87", 345, 59, true), ("no long frame at its end", "0.05", 24, "0.87", 345, 0, false), ("further off than that frame", "0.05", 24, "0.80", 310, 59, false),
+                ("it was not held here", "0.05", 27, "1.05", 375, 0, false), ("held for 62 ms longer", "0.05", 27, "1.05", 520, 0, false),
+            })
+            {
+                var s = With("GroundSlamDown");
+                foreach (var side in new[] { s.Host, s.Guest }) side.Add(New(49.95, "wst", "0", "UseShockNova", "UseShockNova"));
+                s.Host.Add(Picture(49.96, "GroundSlamDown", "0.00", "0.07", 36));
+                s.Guest.Add(Picture(50 - beforeMs / 1000.0, "GroundSlamDown", "0.00", before, beforeMs));
+                s.Host.Add(Picture(50, "GroundSlamDown", "0.00", "1.00", 433));
+                s.Guest.Add(Picture(50, "GroundSlamDown", "0.30", to, ms));
+                s.Host.Add(New(50.433, "wst", "0", "Idle", "-"));
+                s.Guest.Add(New(50 + ms / 1000.0, "wst", "0", "Idle", "-"));
+                if (frameMs > 0) s.Guest.Add(New(50 + ms / 1000.0, "feel", "-", "hitchMs", frameMs.ToString()));
+                Check(what, clean, s, "HeldAsLong");
+            }
+        }
+
+        // clear-view-versus-4p+fps120 2027-01-02_02-21-00, 50.2 s: the own first drawing lasted 8 ms, too short for the recorder to tell that the cast put the picture back, so there it is one picture.
+        // after: ms from the cast to the picture on the guest; letGo: ms from its cast until it was put on. The host's: 82.
+        [Test]
+        private static void APictureFromTheCastOnWasPutBackUnseen()
+        {
+            foreach (var (what, skill, after, letGo, to, clean) in new[]
+            {
+                ("as in the run", "UseShockNova", 4, 118, 1.02, true), ("another that is charged", "UseCoiledVine", 4, 118, 1.02, true), ("held for 58 ms longer", "UseShockNova", 4, 140, 1.02, false),
+                ("held for 200 ms longer", "UseShockNova", 4, 282, 1.02, false), ("it came long after the cast", "UseShockNova", 40, 118, 1.02, false), ("it ended elsewhere", "UseShockNova", 4, 118, 0.80, false),
+                ("one that is not held", "UseWaterArcBasic", 4, 118, 1.02, false),
+            })
+                foreach (bool onHost in new[] { false, true })
+                {
+                    var s = With("GroundSlamDown");
+                    var (one, two) = onHost ? (s.Host, s.Guest) : (s.Guest, s.Host);
+                    one.Add(New(49.942, "wst", "0", skill, skill));
+                    two.Add(New(50, "wst", "0", skill, skill));
+                    double over = 49.942 + (letGo + (to - 0.3) * 500) / 1000;
+                    int ms = (int)Math.Round((over - 49.942) * 1000) - after;
+                    one.Add(Picture(49.942 + after / 1000.0, "GroundSlamDown", "0.00", Session.N(to), ms));
+                    one.Add(New(over, "wst", "0", "Idle", "-"));
+                    two.Add(New(50.061, "pic", "w0", "GroundSlamDown", "0.00", "0.03", "13", "56", "0.00", "500"));
+                    two.Add(New(50.437, "pic", "w0", "GroundSlamDown", "0.30", "1.01", "364", "376", "0.00", "500"));
+                    two.Add(New(50.437, "wst", "0", "Idle", "-"));
+                    Check($"{what}, in one piece on the {(onHost ? "host" : "guest")}", clean, s, "PutOnAsItWasLetGo");
+                }
+        }
+
         // soak-versus-4p 2026-12-29_22-02-09: 74.9, 488.4, 740.7 and 1337.3 s. Each side: from, to, ms of the picture; frame: a long one of the host's, which ends that many ms after the beginning.
         [Test]
         private static void AHeldPictureIsJudgedByHowLongItWasHeld()

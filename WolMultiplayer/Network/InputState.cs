@@ -169,6 +169,17 @@ namespace WolMultiplayer.Network
                 if ((pressed & (1 << skill)) != 0) skills[skill] = seq;
         }
 
+        /// <summary>
+        /// The skill buttons that the others still hold down and that this input neither holds nor lets go: a menu took them. down: what they hold, before this input and after it.
+        /// A receiver lets go of them as well (InputStreams.LetGo), but cannot know how many casts were made, and a copy that was a picture late left the last swing out.
+        /// </summary>
+        internal static ushort GoneUnsaid(ref ushort down, ushort pressed, ushort released, ushort held)
+        {
+            var gone = (ushort)(down & ~pressed & ~released & ~held & ((1 << Skills) - 1));
+            down = (ushort)(held | pressed & ~released);
+            return gone;
+        }
+
         /// <summary>The first skill button in this mask, or -1.</summary>
         internal static int FirstSkill(ushort buttons)
         {

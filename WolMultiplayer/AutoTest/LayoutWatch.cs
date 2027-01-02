@@ -177,18 +177,14 @@ namespace WolMultiplayer.AutoTest
                 if (scores[i] is Rect box) items.Add(Item("versus.score", i.ToString(), box, ours: true));
         }
 
-        /// <summary>The row of rounds won of every player, by slot; null where nothing is in it.</summary>
+        /// <summary>The rounds won of every player with the places still empty, by slot; null where none is shown.</summary>
         internal static Rect?[] ScoreBoxes()
         {
             var found = new Rect?[NetManager.MaxSlots];
             var match = PvpMatchEnd.Controller;
             if (match == null) return found;
-            var rows = new List<Transform>(MenuDriver.Get<Transform[]>(match, "winCountTransform"));
-            rows.AddRange(PvpWinTokenWidenPatch.ExtraContainers);
-            // The two rows of the game first, then those of the third and fourth wizard, at their slot.
-            for (int i = 0; i < rows.Count; i++)
-                if (rows[i] != null && Union(rows[i], out Rect box))
-                    found[i < 2 ? i : i - 2] = box;
+            for (int slot = 0; slot < found.Length; slot++)
+                if (WolMultiplayer.VersusScore.FrameOf(slot) is Transform frame && Union(frame, out Rect box)) found[slot] = box;
             return found;
         }
 
@@ -505,18 +501,14 @@ namespace WolMultiplayer.AutoTest
 
         private static Rect BoxOf(RectTransform part, Canvas canvas)
         {
-            var corners = new Vector3[4];
-            part.GetWorldCorners(corners);
-            return ToScreen(canvas, corners[0], corners[2]);
+            ScreenBox box = CanvasPlace.Box(canvas, part);
+            return Rect.MinMaxRect(box.Left, box.Top, box.Right, box.Bottom);
         }
 
         private static Rect ToScreen(Canvas canvas, Vector3 one, Vector3 other)
         {
-            var root = canvas.rootCanvas;
-            var camera = root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
-            Vector2 a = RectTransformUtility.WorldToScreenPoint(camera, one);
-            Vector2 b = RectTransformUtility.WorldToScreenPoint(camera, other);
-            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Screen.height - Mathf.Max(a.y, b.y), Mathf.Max(a.x, b.x), Screen.height - Mathf.Min(a.y, b.y));
+            ScreenBox box = CanvasPlace.Box(canvas, one, other);
+            return Rect.MinMaxRect(box.Left, box.Top, box.Right, box.Bottom);
         }
     }
 }

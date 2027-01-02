@@ -21,7 +21,7 @@ namespace WolMultiplayer
             public int Id;
             public float Born, Speed;
             public bool Waits;
-            public readonly HeldTurn Turn = new HeldTurn();
+            public HeldTurn Turn = null!;
         }
 
         private static readonly List<Falcon> _falcons = new List<Falcon>();
@@ -62,7 +62,11 @@ namespace WolMultiplayer
         {
             int id = NetManager.SessionActive ? AttackDice.SeedOf(__instance) : 0;
             _falcons.RemoveAll(f => f.It == null && Time.time - f.Born > KeptSec);
-            if (id != 0) _falcons.Add(new Falcon { It = __instance, Id = id, Born = Time.time });
+            if (id == 0) return;
+            // One that was over here is made anew (LateBursts) and has the number of the one before: the host's words are for it from now on, also those that were here first.
+            var before = _falcons.Find(f => f.Id == id);
+            _falcons.Remove(before);
+            _falcons.Add(new Falcon { It = __instance, Id = id, Born = Time.time, Turn = before?.Turn ?? new HeldTurn() });
         }
 
         private static bool MayTurn(WindFalcon __instance)

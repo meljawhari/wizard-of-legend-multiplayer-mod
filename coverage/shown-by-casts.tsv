@@ -1,0 +1,23 @@
+# What arcana, shots and things of casts call on a look out of the game's pools (sparks, trails, pictures, circles) without RefusedLooks hearing of it. A cast that the host refused goes again on the
+# guest with all that it showed, and RefusedLooks can only take back what it noted: each of these needs a reason why nobody has to. Read by tools/PatchCheck (ShownByCasts.cs).
+# class.method<TAB>why nobody has to take it back
+AttackGeneric.CircleAttack	a blow and no look: RefusedAttacks knows it by its cast
+BlizzardIcicle.Emit	a thing of the cast: RefusedThings takes it back, as CastMakers names it
+DustEmitter.EmitCircle	a few grains on the floor that fade in a moment, out of an emitter that pours the dust of steps too (RefusedLooksTests says the same)
+DustEmitter.EmitDirBurst	as EmitCircle
+DustEmitter.Initialize	the wizard gets its own emitter as it is made, no cast
+FireExplosion.SpawnExplosion	NOT TAKEN BACK YET: a blast of a cast that the host refused burns out by itself, in a part of a second. Its own item: what gives it back to its pool lies in the prefab, not in the code
+IcicleFormEffect.Stop	ends the look
+OverheadPrompt.DisplayPrompt	a button over the own wizard's head, no look of the cast; it goes as the wait for the press is over
+OverheadPrompt.HidePrompt	ends the prompt
+OverheadPrompt.Initialize	the wizard gets its prompt as it is made, no cast
+OverheadPrompt.PlayShakeAnalog	as DisplayPrompt: a stick over the own wizard's head
+ParticleEffect.ClearAll	ends the look
+ParticleEffect.SetSortLayer	only says before or behind what it is drawn
+ParticleEffect.Stop	ends the look
+PoisonCircle.Play	a bomb or a trap shows it as it bursts, long after its cast, and the bomb is taken back before
+PoisonCircle.Stop	ends the look
+SpawnPortal.Spawn	no cast shows it: a wizard that comes through a door, or back
+VinePull.GetRandVineTargetPos	only works out a place
+VinePull.Initialize	InReach.cs takes back the vines that the host's cast did not have; those of a cast that the host refused draw themselves in and go by themselves, which refused-sweep looks at
+VortexParticleEffect.Stop	ends the look

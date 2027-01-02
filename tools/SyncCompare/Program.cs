@@ -83,6 +83,7 @@ namespace SyncCompare
                 if (all) foreach (var mismatch in result.Mismatches) output.WriteLine($"  {mismatch.Kind,-6}{result.Sentence(mismatch)}");
                 if (result.Refused.Casts > 0) output.WriteLine(result.Refused);
                 if (result.Lances.Thrown > 0) output.WriteLine(result.Lances);
+                foreach (string made in result.MadeOnHost.LeftOut.Concat(result.MadeOnGuest.LeftOut).Concat(result.Museum.Told)) output.WriteLine(made);
                 if (result.OwnActionsCutOff.Count > 0)
                     output.WriteLine($"Own actions the host's wizard lacks because a blow came first: {result.OwnActionsCutOff.Count}, at "
                                      + string.Join(", ", result.OwnActionsCutOff.Select(t => Words.Sec(t - host.First))));

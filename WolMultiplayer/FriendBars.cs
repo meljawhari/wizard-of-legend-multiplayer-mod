@@ -43,7 +43,19 @@ namespace WolMultiplayer
             }
         }
 
-        /// <summary>In screen pixels, y down, with what is above it. Null = nobody is shown.</summary>
+        /// <summary>The health bar of this player without the name, in screen pixels, y down. Null = it is not shown.</summary>
+        internal static ScreenBox? FrameOf(int slot)
+        {
+            for (int i = 0; i < _shown && i < _rows.Count; i++)
+            {
+                Row row = _rows[i];
+                if (row.Slot == slot && row.Place != null && row.Back.isActiveAndEnabled && row.Back.canvas.enabled)
+                    return OwnStatusBar.OnScreen(row.Back.rectTransform, row.Back.canvas);
+            }
+            return null;
+        }
+
+        /// <summary>In screen pixels, y down, with what is above it and, in versus, the scores beside it. Null = nobody is shown.</summary>
         internal static ScreenBox? Box
         {
             get
@@ -53,7 +65,8 @@ namespace WolMultiplayer
                 {
                     if (!row.Back.isActiveAndEnabled || !row.Back.canvas.enabled) continue;
                     ScreenBox box = OwnStatusBar.OnScreen(row.Place, row.Back.canvas);
-                    all = new ScreenBox(box.Left, 0f, box.Right, box.Bottom);
+                    if (VersusScore.BoxOf(row.Slot) is ScreenBox score) box = box.With(score);
+                    all = new ScreenBox(all is ScreenBox above ? Mathf.Min(above.Left, box.Left) : box.Left, 0f, box.Right, box.Bottom);
                 }
                 return all;
             }

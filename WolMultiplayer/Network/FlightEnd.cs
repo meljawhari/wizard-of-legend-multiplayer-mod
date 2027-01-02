@@ -58,6 +58,13 @@ namespace WolMultiplayer.Network
         /// <param name="hasMore">It may still go on from one.</param>
         internal static bool WaitsForWord(bool isWizards, bool touch, bool lost, bool stopped, bool hasMore) => isWizards && !touch && !lost && !stopped && hasMore;
 
+        /// <summary>
+        /// So long a guest's that is over first waits for the host's word. The host tells of every end of such a shot, and its own can fly on until its time is up: one that had met a wall more here gave up after
+        /// half a second and burst there, 57 ms before the host's was over 10 units away (spells-versus-water-host 2027-01-02_09-35-23, 198.6 s). It is not seen meanwhile.
+        /// </summary>
+        /// <param name="answerBy">When a word that is sent now is here at the latest.</param>
+        internal static float WaitsUntil(float answerBy, float now, float born, float flyTime) => answerBy + System.Math.Max(0f, born + flyTime - now);
+
         private ShotEnd? _place;
         private float _by, _heldUntil;
 

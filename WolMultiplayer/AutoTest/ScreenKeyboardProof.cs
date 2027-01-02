@@ -20,7 +20,7 @@ namespace WolMultiplayer.AutoTest
     internal sealed class ScreenKeyboardProof : IAutoTestScenario
     {
         private const byte PasswordId = 2, AddressId = 4, NameId = 11;
-        private const int OnlineAt = 5; // place in the title menu
+        private const int OnlineAt = TitleScreenPatch.OnlineAt; // place in the title menu
         private const float LimitSec = 300f;
         private const string Remembered = "10.0.0.5";
 
@@ -86,7 +86,7 @@ namespace WolMultiplayer.AutoTest
             yield return 2f;
             yield return MenuDriver.Repeat("title menu", 5, () => _driver.Tap("Confirm"), () => title.currentState != TitleScreen.TitleScreenState.Standby);
             yield return 1f;
-            yield return Down("Online Multiplayer", 10, () => title.currentMenuIndex == OnlineAt);
+            yield return Down("Online", 10, () => title.currentMenuIndex == OnlineAt);
             yield return _driver.Tap("Confirm");
             yield return MenuDriver.Until("panel opens", 3f, () => PanelOpen);
             yield return Down("the settings", 12, () => PanelLine() == SettingsMenu.Title);

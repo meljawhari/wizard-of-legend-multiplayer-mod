@@ -46,6 +46,73 @@ namespace SyncCompare.Tests
             }
         }
 
+        // Three blows of 7 in one frame on a ghoul with 10 health (ShortLives.cs, HealthBetweenTwoBlowsOfOneFrame), as recorded in versus-match-chaos 2027-01-01_20-01-42 at 130.3 s.
+        [Test]
+        private static void WhatTheFirstOfSeveralBlowsLeftWasTrueForAMoment()
+        {
+            foreach (var (what, health, apart, lastsMs, after, clean) in new[]
+            {
+                ("as in the run", "3", 0d, 79d, "0", true), ("no blow leaves that much", "4", 0d, 79d, "0", false), ("the blows came one after the other", "3", 40d, 79d, "0", false),
+                ("it was shown for long", "3", 0d, 400d, "0", false), ("it stayed", "3", 0d, -1d, "0", false), ("what it showed then was wrong", "3", 0d, 79d, "5", false),
+            })
+            {
+                var s = new Session(0);
+                foreach (var side in new[] { s.Host, s.Guest })
+                {
+                    side.Add(New(-3000, "esp", "900", "Ghoul", "0.00", "8.00"));
+                    side.Add(New(-3000, "hp", "e900", "10"));
+                }
+                for (int i = 0; i < 3; i++) s.Host.Add(New(-i * apart, "hit", "e900", "7", "0", "w1"));
+                s.Host.Add(New(2, "hp", "e900", "0"));
+                s.Guest.Add(New(5, "hp", "e900", health));
+                if (lastsMs > 0) s.Guest.Add(New(5 + lastsMs, "hp", "e900", after));
+                s.Host.ByTime();
+                s.Guest.ByTime();
+                var c = new Comparer(Recording.Parse(s.HostText(), "host"), Recording.Parse(s.GuestText(), "guest"), Rules.Load());
+                T.Check(c.Mismatches.Any(m => m.Kind == "hp" && m.Text.Contains("900")) != clean, $"{what}: {string.Join("; ", c.Mismatches.Select(m => m.Text))}");
+                T.Check(c.Excused.Any(e => e.Rule == "HealthBetweenTwoBlowsOfOneFrame") == clean, $"{what}: counted");
+            }
+        }
+
+        // The last health of an enemy that a won round took away (ShortLives.cs, HealthOfOneThatWasTakenAway), as recorded in versus-match-chaos 2027-01-01_19-15-21 at 83.5 s:
+        // times from the host's blow. The host's picture from 36 ms on took 70 ms, the guest's from 57 ms on 66 ms.
+        [Test]
+        private static void NobodyIsLeftToShowItsHealth()
+        {
+            foreach (var (what, hostGone, hostLong, guestGone, guestLong, number, numberAt, had, left, clean) in new[]
+            {
+                ("as in the run", 106d, 70d, 112d, 66d, "7", 24d, "54", "47", true),
+                ("it lives on, on both", -1d, 70d, -1d, 66d, "7", 24d, "54", "47", false),
+                ("only the host's went", 106d, 70d, -1d, 66d, "7", 24d, "54", "47", false),
+                ("the host had no long picture", 106d, 0d, 112d, 66d, "7", 24d, "54", "47", false),
+                ("the guest had no long picture", 106d, 70d, 112d, 0d, "7", 24d, "54", "47", false),
+                ("the guest's stood there longer", 106d, 70d, 400d, 66d, "7", 24d, "54", "47", false),
+                ("the guest showed no number", 106d, 70d, 112d, 66d, "", 24d, "54", "47", false),
+                ("the guest showed another number", 106d, 70d, 112d, 66d, "9", 24d, "54", "47", false),
+                ("the guest was behind before that blow too", 106d, 70d, 112d, 66d, "7", 24d, "61", "47", false),
+            })
+            {
+                var s = new Session(0);
+                foreach (var (side, gone, pictureFrom, picture) in new[] { (s.Host, hostGone, 36d, hostLong), (s.Guest, guestGone, 57d, guestLong) })
+                {
+                    side.Add(New(-3000, "esp", "900", "Knight", "0.00", "8.00"));
+                    side.Add(New(-3000, "hp", "e900", "100"));
+                    side.Add(New(-2000, "hp", "e900", "61"));
+                    if (side == s.Host || had == "54") side.Add(New(-1500, "hp", "e900", "54"));
+                    if (gone > 0) side.Add(New(gone, "edie", "900"));
+                    if (picture > 0) side.Add(New(pictureFrom + picture, "feel", "-", "hitchMs", Session.N(picture)));
+                }
+                s.Host.Add(New(0, "hp", "e900", left));
+                s.Host.Add(New(0, "dmg", "e900", "7", "0", "0"));
+                if (number != "") s.Guest.Add(New(numberAt, "dmg", "e900", number, "0", "0"));
+                s.Host.ByTime();
+                s.Guest.ByTime();
+                var c = new Comparer(Recording.Parse(s.HostText(), "host"), Recording.Parse(s.GuestText(), "guest"), Rules.Load());
+                T.Check(c.Mismatches.Any(m => m.Kind == "hp" && m.Text.Contains("never showed " + left)) != clean, $"{what}: {string.Join("; ", c.Mismatches.Select(m => m.Text))}");
+                T.Check(c.Excused.Any(e => e.Rule == "HealthOfOneThatWasTakenAway") == clean, $"{what}: counted");
+            }
+        }
+
         // The cry of the same knight, as recorded in last-shots-3 2026-12-30_23-07-28 at 468.7 s.
         [Test]
         private static void NobodyIsLeftToCryOut()

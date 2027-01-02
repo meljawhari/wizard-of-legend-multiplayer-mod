@@ -15,7 +15,6 @@ namespace WolMultiplayer
         private static readonly AccessTools.FieldRef<LowerHUD, OutfitMenu> Outfit = AccessTools.FieldRefAccess<LowerHUD, OutfitMenu>("outfitMenu");
         private static readonly AccessTools.FieldRef<LowerHUD, GameObject> Info = AccessTools.FieldRefAccess<LowerHUD, GameObject>("infoWindow");
 
-        private static readonly Vector3[] Corners = new Vector3[4];
         private static readonly List<Image> Pictures = new List<Image>();
         private static int _frame = -1;
         private static ScreenBox? _box;
@@ -51,12 +50,7 @@ namespace WolMultiplayer
 
         private static void Add(Image picture)
         {
-            picture.rectTransform.GetWorldCorners(Corners);
-            var canvas = picture.canvas.rootCanvas;
-            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-            Vector2 low = RectTransformUtility.WorldToScreenPoint(camera, Corners[0]);
-            Vector2 high = RectTransformUtility.WorldToScreenPoint(camera, Corners[2]);
-            var box = new ScreenBox(low.x, Screen.height - high.y, high.x, Screen.height - low.y);
+            ScreenBox box = CanvasPlace.Box(picture.canvas, picture.rectTransform);
             _box = _box is ScreenBox all
                 ? new ScreenBox(Mathf.Min(all.Left, box.Left), Mathf.Min(all.Top, box.Top), Mathf.Max(all.Right, box.Right), Mathf.Max(all.Bottom, box.Bottom))
                 : box;

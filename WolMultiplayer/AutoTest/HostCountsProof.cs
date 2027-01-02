@@ -107,20 +107,22 @@ namespace WolMultiplayer.AutoTest
             yield return Compare("missed-use-comes", 2f * OneUse);
 
             // Both have the same value of their own, so the first change can only come from the host.
-            bool before = Settings.GetBool(EnemyScaling.SettingId);
+            bool before = Settings.GetInt(GroupBalance.HealthId) == BalanceTable.ByGroup;
             string seen = "";
             foreach (bool value in new[] { !before, before })
             {
-                Settings.Set(EnemyScaling.SettingId, value);
+                SetHealth(value);
                 Order("setting", value.ToString());
                 yield return Within(LimitSec, () => GuestSays() == InForce(value));
                 seen += $"host: {InForce(value)}; guest: {GuestSays()}. ";
-                if (GuestSays() != InForce(value)) { Settings.Set(EnemyScaling.SettingId, before); break; }
+                if (GuestSays() != InForce(value)) { SetHealth(before); break; }
             }
             Check("setting-reaches-guest", GuestSays() == InForce(before), seen);
         }
 
-        private static string InForce(bool value) => "tougher enemies " + (value ? 1 : 0);
+        private static void SetHealth(bool byGroup) => Settings.Set(GroupBalance.HealthId, byGroup ? BalanceTable.ByGroup : BalanceTable.Off);
+
+        private static string InForce(bool value) => "enemy health by group " + (value ? 1 : 0);
 
         private string _asked = "";
 
@@ -505,7 +507,7 @@ namespace WolMultiplayer.AutoTest
                 case "collected": Answer(order, CollectedHere()); break;
                 case "dashes": Answer(order, DashBonus()); break;
                 case "bonus": Answer(order, Bonus()); break;
-                case "setting": Answer(order, InForce(Settings.Effective(EnemyScaling.SettingId) == 1)); break;
+                case "setting": Answer(order, InForce(Settings.Effective(GroupBalance.HealthId) == BalanceTable.ByGroup)); break;
             }
         }
 
@@ -557,6 +559,7 @@ namespace WolMultiplayer.AutoTest
             else Test.Fail("score-of-a-newcomer", first);
             if (free && Notes() == "0") Test.Pass("notes-of-a-newcomer", "the host has notes of slot 0 only");
             else Test.Fail("notes-of-a-newcomer", $"the host has notes of slots {Notes()}; its place was free before: {free}");
+            yield return SaysWhoseScore("newcomer");
             NoteTheRun();
 
             yield return Bell();
@@ -577,6 +580,7 @@ namespace WolMultiplayer.AutoTest
             string seen = $"host: {Score()}; guest: {GuestSays()}";
             if (GuestSays() == Score() && Arena.Wins()[Guest] > 0) Test.Pass("score-after-return", seen);
             else Test.Fail("score-after-return", seen);
+            yield return SaysWhoseScore("return");
             if (Notes() == "0,1") Test.Pass("notes-after-return", "the host has notes of both");
             else Test.Fail("notes-after-return", $"the host has notes of slots {Notes()}");
 
@@ -590,6 +594,7 @@ namespace WolMultiplayer.AutoTest
             seen = $"host: {Score()}; guest: {GuestSays()}";
             if (GuestSays() == Score()) Test.Pass("score-after-next-round", seen);
             else Test.Fail("score-after-next-round", seen);
+            yield return SaysWhoseScore("next-round");
             yield return Bell();
             yield return Wait(NextRoundSec);
         }
@@ -603,6 +608,15 @@ namespace WolMultiplayer.AutoTest
             foreach (int slot in new[] { 0, Guest }) RunData.prdDict[slot] = new PlayerRunData(Wizard(slot)) { outFitEnhanced = true };
         }
 
+        // Both screens say it, each of its own pictures.
+        private IEnumerator SaysWhoseScore(string when)
+        {
+            yield return Within(LimitSec, () => Score().EndsWith("the same") && GuestSays().EndsWith("the same"));
+            string name = "score-beside-its-bar-" + when, seen = $"host: {Score()}; guest: {GuestSays()}";
+            if (Score().EndsWith("the same") && GuestSays().EndsWith("the same")) Test.Pass(name, seen);
+            else Test.Fail(name, seen);
+        }
+
         private static string Notes() => string.Join(",", RunData.prdDict.Keys.OrderBy(slot => slot).Select(slot => slot.ToString()).ToArray());
 
         private static string Score()
@@ -610,7 +624,7 @@ namespace WolMultiplayer.AutoTest
             if (PvpMatchEnd.Controller == null) return "no arena";
             var rows = (Transform[])AccessTools.Field(typeof(PvpController), "winCountTransform").GetValue(PvpMatchEnd.Controller);
             var tokens = rows.Select(row => row.Cast<Transform>().Count(token => token.Find("CapeColor") != null).ToString());
-            return $"wins {string.Join("-", Arena.Wins().Select(n => n.ToString()).ToArray())}, tokens {string.Join("-", tokens.ToArray())}";
+            return $"wins {string.Join("-", Arena.Wins().Select(n => n.ToString()).ToArray())}, tokens {string.Join("-", tokens.ToArray())}, beside the bars {(ScoreCheck.Wrong(Arena.Wins()) is string wrong && wrong != "" ? "wrong, " + wrong : "the same")}";
         }
 
         protected override void Obey(string[] order, bool isNew, float now)

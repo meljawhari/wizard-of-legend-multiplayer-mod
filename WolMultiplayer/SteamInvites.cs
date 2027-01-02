@@ -12,10 +12,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class SteamInvites
     {
-        // After a session a guest stays in the lobby this long. Only members can connect, so this is
-        // what lets someone come back who lost the connection.
-        // As long as the longest Rejoin Time.
-        private const int KeepLobbyMs = 300000;
         private const int RouteLogMs = 10000;
         private const string LaunchArgument = "+connect_lobby";
 
@@ -23,13 +19,17 @@ namespace WolMultiplayer
         private static ISteamApi? _api;
         private static SteamLobby? _lobby;
         private static SteamTransport? _transport; // of the current session
+        private static InviteList? _friends;       // the same, for a host
         private static bool _guest;                // the current session was joined through Steam
         private static bool _quitting;
-        private static long _leaveAt = -1;         // clock, negative = stay
+        private static LobbyKeep _keep = new LobbyKeep();
         private static long _routeLogAt = -1;
 
         private static ulong _invited;             // the lobby of an accepted invite we have not followed yet
+        private static readonly ReceivedInvites _received = new ReceivedInvites(() => Clock.ElapsedMilliseconds);
         private static bool _toldToWait;
+        private const int WaitForSteamMs = 30000;
+        private static long _steamAwaySince = -1;  // an accepted invite waits for Steam's own connection
         private static bool _titleSeen;
 
         private static void Init(ConfigFile cfg)
@@ -38,6 +38,7 @@ namespace WolMultiplayer
             // Before the remote input is applied (110) and the liveness check (200): after a level
             // load, what waited meanwhile has to count.
             Pump.Add(105, "steam", Tick);
+            TitleScreenPatch.Extras.Add(new MenuEntry(() => $"Invites ({_received.All.Count})", _received.Open, () => _received.All.Count > 0));
             LobbyScreen.Extras.Add(new MenuEntry(() => "Invite Friends", InviteFriends, () => CanInvite));
         }
 
@@ -57,11 +58,18 @@ namespace WolMultiplayer
         {
             _invited = lobby;
             _toldToWait = false;
+            _steamAwaySince = -1;
+            _received.Followed(lobby);
         }
 
 #if DEBUG
         /// <summary>Test runs never touch Steam: they get this stand-in, or nothing.</summary>
         internal static ISteamApi? Fake;
+
+        internal static bool InLobby => _lobby != null && _lobby.Id != 0;
+
+        /// <summary>The Steam lobby this game is in, 0 = none.</summary>
+        internal static ulong LobbyId => _lobby?.Id ?? 0;
 #endif
 
         // Null while the game has not started Steam, or runs without it.
@@ -80,6 +88,7 @@ namespace WolMultiplayer
                 Plugin.Log.LogInfo("[Steam] An invite was accepted.");
                 Follow(lobby);
             };
+            _api.InviteReceived = OnInvite;
             Plugin.Log.LogInfo("[Steam] Ready for invites.");
             return true;
         }
@@ -89,6 +98,7 @@ namespace WolMultiplayer
         internal static SteamTransport? CreateTransport(JoinTarget? target)
         {
             _transport = null;
+            _friends = null;
             _guest = false;
             if (!Ready()) return null;
             if (target != null && target.Kind != JoinKind.SteamHost)
@@ -97,8 +107,9 @@ namespace WolMultiplayer
                 return null;
             }
             _guest = target != null;
-            _leaveAt = -1;
             if (!_guest) _lobby!.Leave(); // someone else's, kept from an earlier session
+            _friends = _guest ? null : new InviteList(_api!, _lobby!, MakeLobby, name => PlayerNames.Clean(name), Notice);
+            _lobby!.Remade = _friends == null ? (Action?)null : _friends.OnNewLobby;
             return _transport = new SteamTransport(_api!, _lobby!);
         }
 
@@ -109,11 +120,12 @@ namespace WolMultiplayer
             // Packets first: a host's last words must not be lost to the news that it left the lobby.
             _transport?.Poll();
             _lobby!.Tick();
-            if (_leaveAt >= 0 && Clock.ElapsedMilliseconds >= _leaveAt)
-            {
-                _leaveAt = -1;
-                if (NetManager.State == ConnectionState.Idle) _lobby.Leave();
-            }
+            // A line that broke a moment ago: whether the way back begins is decided later in this frame (PumpStages.DropsAndNotices).
+            bool comesBack = ReconnectFlow.Active || NetManager.DroppedUnexpectedly;
+            bool nothingToLeave = _lobby.Id == 0 || _lobby.Busy || NetManager.State != ConnectionState.Idle;
+            if (_keep.IsOver(nothingToLeave, comesBack, Clock.ElapsedMilliseconds)) _lobby.Leave();
+            _friends?.Send();
+            if (_received.Unseen && LobbyScreen.MayOpenByItself) _received.Open();
             FollowInvite();
             LogRoute();
         }
@@ -123,37 +135,82 @@ namespace WolMultiplayer
         /// <summary>This player hosts, and Steam is there to invite with.</summary>
         internal static bool CanInvite => NetManager.IsHost && _transport != null;
 
-        /// <summary>Opens Steam's own window, where the player picks friends.</summary>
+        /// <summary>For the lobby's window: why nobody can be invited at the moment, or null.</summary>
+        internal static string? Trouble =>
+            !CanInvite ? null : !_api!.Connected ? InviteList.AwayShort : _lobby!.Lost ? InviteList.LostShort : null;
+
+        /// <summary>The own list of friends, while the player chooses in it (LobbyScreen draws it).</summary>
+        internal static InviteList? OpenList => CanInvite && _friends != null && _friends.IsOpen ? _friends : null;
+
+        /// <summary>Opens Steam's own window, where the player picks friends. Without the Steam Overlay, which a game
+        /// that Steam did not start has not, our own list.</summary>
         internal static void InviteFriends()
         {
-            if (!CanInvite || _lobby!.Busy) return;
+            if (!CanInvite) return;
             if (!_api!.OverlayEnabled)
             {
-                Notice("To invite friends, turn on the Steam Overlay in Steam's settings.");
+                Plugin.Log.LogInfo("[Steam] No overlay in this game: the own list of friends opens.");
+                _friends!.Open();
                 return;
             }
+            if (_lobby!.Lost)
+            {
+                Notice(_api.Connected ? InviteList.LobbyLost : InviteList.NotConnected);
+                return;
+            }
+            if (_lobby.Busy) return;
             if (_lobby.Owned)
             {
                 if (_lobby.Inside) OpenWindow();
-                else Notice("Steam is not connected right now. Try again in a moment.");
+                else Notice(InviteList.NotConnected);
                 return;
             }
-            var target = new JoinTarget { Kind = JoinKind.SteamHost, SteamId = _api.Self };
-            _lobby.Create(target, failure =>
+            MakeLobby(failure =>
+            {
+                if (failure == null) OpenWindow();
+                else Notice(InviteList.NoLobby);
+            });
+        }
+
+        private static void MakeLobby(Action<string?> done)
+        {
+            var target = new JoinTarget { Kind = JoinKind.SteamHost, SteamId = _api!.Self };
+            _lobby!.Create(target, failure =>
             {
                 Plugin.Log.LogInfo($"[Steam] Lobby created: {failure ?? "yes"}");
-                if (failure == null) OpenWindow();
-                else Notice("Steam could not make an invite. Friends can still join with your address.");
+                done(failure);
             });
         }
 
         private static void OpenWindow()
         {
             Plugin.Log.LogInfo("[Steam] Invite window opened.");
+            _friends?.WindowOpened();
             _lobby!.OpenInviteWindow();
         }
 
         // ── Joining ──────────────────────────────────────────────────────────
+
+        /// <summary>The invites to choose from, while their window is wanted.</summary>
+        internal static ReceivedInvites? Received => _received.IsOpen && _received.All.Count > 0 ? _received : null;
+
+        // At the title screen a window asks at once (Tick). Otherwise only a line: nobody is taken out of a game or a menu.
+        private static void OnInvite(ulong friend, ulong lobby)
+        {
+            if (lobby == _lobby!.Id && NetManager.State != ConnectionState.Idle) return; // we play in it
+            if (!_received.Add(friend, lobby, PlayerNames.Clean(_api!.NameOf(friend)))) return;
+            Plugin.Log.LogInfo("[Steam] A friend's invite has come.");
+            if (Received == null && !LobbyScreen.MayOpenByItself)
+                Notice($"{_received.All[0].Name} invites you. The invite waits on the title screen.");
+        }
+
+        /// <summary>The player chose it in our window: from here on the same way as by Steam's own.</summary>
+        internal static void Accept(ReceivedInvites.Invite invite)
+        {
+            Plugin.Log.LogInfo("[Steam] An invite was accepted in our own window.");
+            Follow(invite.Lobby);
+        }
+
 
         /// <summary>This player is joining or has joined a friend through Steam.</summary>
         internal static bool IsGuest => _guest;
@@ -176,11 +233,26 @@ namespace WolMultiplayer
                 return;
             }
 
+            if (!_api!.Connected)
+            {
+                // No lobby can be asked for now. The invite is not used up by that; for a while it waits by itself.
+                if (_steamAwaySince < 0)
+                {
+                    _steamAwaySince = Clock.ElapsedMilliseconds;
+                    Notice(InviteList.InviteWaits);
+                }
+                if (Clock.ElapsedMilliseconds - _steamAwaySince < WaitForSteamMs) return;
+                _invited = 0;
+                _steamAwaySince = -1;
+                PumpStages.TellAtTitle(InviteList.InviteNotNow);
+                return;
+            }
+            _steamAwaySince = -1;
+
             ulong lobby = _invited;
             _invited = 0;
             ReconnectFlow.Stop(); // the invite is the newer wish
             if (NetManager.State != ConnectionState.Idle) NetManager.Disconnect(); // nobody has joined it
-            _leaveAt = -1;
             Notice("Joining your friend...");
             _lobby.Join(lobby, failure =>
             {
@@ -190,7 +262,7 @@ namespace WolMultiplayer
                 if (target == null)
                 {
                     _lobby.Leave();
-                    PumpStages.TellAtTitle("This invite no longer works. Ask your friend for a new one.");
+                    PumpStages.TellAtTitle(_api!.Connected ? "This invite no longer works. Ask your friend for a new one." : InviteList.InviteNotNow);
                     return;
                 }
                 NetManager.StartClient(target);
@@ -214,17 +286,18 @@ namespace WolMultiplayer
         private static void OnSessionEnd()
         {
             _transport = null;
+            _friends = null;
             _guest = false;
             _routeLogAt = -1;
-            if (_lobby == null || _lobby.Id == 0) return;
-            if (_lobby.Owned) _lobby.Leave();
-            else _leaveAt = Clock.ElapsedMilliseconds + KeepLobbyMs;
+            _keep = new LobbyKeep(); // the time for the goodbye counts from here
+            if (_lobby != null && _lobby.Owned) _lobby.Leave(); // a guest leaves in Tick (LobbyKeep)
         }
 
         /// <summary>The game is closing. Nothing may call Steam afterwards.</summary>
         internal static void Quit()
         {
             _quitting = true;
+            _friends = null;
             var lobby = _lobby;
             _api = null;
             _lobby = null;
@@ -235,7 +308,7 @@ namespace WolMultiplayer
         private static void Notice(string text)
         {
             try { GameUI.BroadcastNoticeMessage(text); }
-            catch (Exception e) { Plugin.Log.LogWarning($"[Steam] Could not show \"{text}\": {e.Message}"); }
+            catch (Exception e) { Plugin.Log.LogWarning($"[Steam] Could not show a notice: {e.Message}"); }
         }
     }
 }

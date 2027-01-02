@@ -168,8 +168,24 @@ namespace WolMultiplayer
         internal static void ActNow(int slot)
         {
             if (!(Owes(slot) is Player.SkillState cast)) return;
-            Strike(cast);
-            ThrottledLog.Info("cut-owed", $"[InputRelay] slot {slot}: {cast.skillID} had done its work on its player's own screen before the next cast; done here too");
+            FinishCopy(cast);
+            ThrottledLog.Info("cut-owed", $"[InputRelay] slot {slot}: {cast.skillID} had done its work on its player's own screen before the next cast; " + (HasActed(cast) ? "done here too" : "could not be made to do it here"));
+        }
+
+        // Shield Charge and four others (LateStrikes.MakeReady) come to their strike in several calls of ExecuteSkill, each when the clock or the picture of the one before is over. One call more only began the last clock of a Shield Charge, and the signature
+        // that waited for it cut the shield: no other screen had the burst that struck on the host (moments-3 2027-01-01_21-45-25, 224.7 s). The news of a blow had it right (WizardHitSync.DoItsWork).
+        // Not for those in OwnUpdates: they count as having acted from their first step on, and that one is all that the press says. tools/PatchCheck/InOneCall.cs finds others that need more than one call.
+        private static void FinishCopy(Player.SkillState cast)
+        {
+            bool isBroughtThere = !(cast is Player.MeleeAttackState) && !OwnUpdates.ContainsKey(cast.GetType());
+#if DEBUG
+            LateStrikes.Owing = isBroughtThere; // landing-cut holds the copy until then
+#endif
+            if (isBroughtThere) LateStrikes.MakeReady(cast);
+            if (!HasActed(cast)) Strike(cast);
+#if DEBUG
+            LateStrikes.Owing = false;
+#endif
         }
     }
 }

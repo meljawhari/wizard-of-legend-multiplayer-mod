@@ -962,6 +962,7 @@ namespace WolMultiplayer.Network
             _password = Settings.GetString(PasswordSetting);
             _inputSeq = 0;
             Array.Clear(_ownPresses, 0, _ownPresses.Length);
+            _ownDown = 0;
             lock (inputLock) _streams = new InputStreams();
             lock (_peerLock) ClearPeers();
             _sessionSlot = -1;
@@ -1253,6 +1254,14 @@ namespace WolMultiplayer.Network
         internal static bool CountsInputs => IsConnected || IsHost && State == ConnectionState.Hosting;
         internal static ushort NextInputSeq => Numbers.After(_inputSeq);
         private static readonly ushort[] _ownPresses = new ushort[InputState.Skills];
+        private static ushort _ownDown; // the buttons that the others hold down by the last input
+
+        // With the number of casts, as any release (clear-view-4p 2027-01-02_00-40-40, 68.0 s: a copy in a long picture made one swing of two).
+        private static void LetGoUnsaid(InputState state, ushort gone)
+        {
+            for (int skill = 0; skill < InputState.Skills; skill++)
+                if ((gone & 1 << skill) != 0) state.ReleasedButtons.Add(WolMultiplayer.InputCapture.GameplayActions[skill]);
+        }
 
         // The own wizard and the press of this frame, which it has met, as InputState.Casts says it.
         private static byte WhatPressDid(int slot, int skill)
@@ -1267,6 +1276,8 @@ namespace WolMultiplayer.Network
 
         public static void SendInput(InputState state)
         {
+            ushort gone = InputState.GoneUnsaid(ref _ownDown, InputState.MaskOf(state.PressedButtons), InputState.MaskOf(state.ReleasedButtons), InputState.MaskOf(state.HeldButtons));
+            if (gone != 0) LetGoUnsaid(state, gone);
             int skill = InputState.CountsCasts(InputState.MaskOf(state.PressedButtons), InputState.MaskOf(state.ReleasedButtons));
             int up = InputState.FirstSkill(InputState.MaskOf(state.ReleasedButtons)), down = InputState.FirstSkill(InputState.MaskOf(state.PressedButtons));
             byte ofPress = 0;

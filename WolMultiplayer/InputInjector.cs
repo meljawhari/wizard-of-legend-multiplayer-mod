@@ -159,6 +159,12 @@ namespace WolMultiplayer
         [HarmonyPrefix]
         static bool PrefixGetButtonDown(ChaosInputDevice __instance, string buttonName, ref bool __result)
         {
+            // The host's own device too, which the game asks directly.
+            if (IsWorldAction(buttonName) && VersusWatch.TakesInteract && IsOwn(__instance))
+            {
+                __result = false;
+                return false;
+            }
             int slot;
             if (BehindMenu(__instance, out slot))
             {
@@ -394,10 +400,16 @@ namespace WolMultiplayer
         {
             var used = Rewired.ReInput.controllers.GetLastActiveController();
             if (used == null) return;
-            bool gamepad = used.type != Rewired.ControllerType.Keyboard && used.type != Rewired.ControllerType.Mouse;
+            bool gamepad = IsGamepad(used);
             if (gamepad != (device.inputScheme == ChaosInputDevice.InputScheme.Gamepad))
                 device.SetPrimaryController(used);
         }
+
+        internal static bool LastUsedIsGamepad =>
+            Rewired.ReInput.isReady && Rewired.ReInput.controllers.GetLastActiveController() is { } used && IsGamepad(used);
+
+        private static bool IsGamepad(Rewired.Controller used) =>
+            used.type != Rewired.ControllerType.Keyboard && used.type != Rewired.ControllerType.Mouse;
 
         // The game never gives the number to a device that joined at the panel, which is the host's own: it stays
         // -1, and whoever asks for it (Interact here, Confirm in RunOverWait) takes the wizard for somebody else's.

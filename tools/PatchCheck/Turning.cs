@@ -11,8 +11,11 @@ namespace WolMultiplayer.PatchCheck
     // Which way a shot flies is written down after two looks at it. What it meets in between turns it on one screen before the looks and on the other between them, and the comparison
     // said "went on turning on the guest" of shots that flew alike: found six times, for one kind of shot each time. So every method of the game's shots that gives a shot another way is
     // one that TurnRecorder.Turning hooks, or has a row in coverage/turning.tsv that says why the two looks are right without it.
+    // A shot that is let go and turns by itself later does both in one long frame, before the first look (small Chaos Balls, moments-3 2027-01-01_21-45-25): "given once, before the first look" is no answer
+    // for a class that also has a row for turning by itself.
     internal static class Turning
     {
+        private const string GivenOnce = "given once, before the first look", ByItself = "by itself, in every frame or step";
         private const string List = "coverage/turning.tsv"; // class.method, why
 
         internal static List<string> Faults(Assembly mod, string managed)
@@ -45,8 +48,12 @@ namespace WolMultiplayer.PatchCheck
                 .Select(one => $"{one} gives a shot another way: add its name to TurnRecorder.Turning, or a row with the reason to {List}").ToList();
             faults.AddRange(rows.Where(row => !turners.Contains(row[0]) || Hooked(row[0])).Select(row => $"{List}: {row[0]} turns no shot, or is hooked"));
             faults.AddRange(rows.Where(row => row.Length != 2 || row[1].Trim().Length < 10).Select(row => $"{List}: {row[0]} needs a reason"));
+            faults.AddRange(rows.Where(row => row.Length == 2 && row[1].Contains(GivenOnce) && rows.Any(other => other.Length == 2 && other[1].Contains(ByItself) && ClassOf(other[0]) == ClassOf(row[0])))
+                .Select(row => $"{List}: {row[0]} lets go a shot that turns by itself later, and a long frame holds both: hook it (TurnRecorder.SentOff), or say why its way is seen before"));
             return faults;
         }
+
+        private static string ClassOf(string method) => method.Substring(0, method.IndexOf('.'));
 
         /// <summary>null, or what this check would not notice.</summary>
         internal static string? FindsFaults()
@@ -57,6 +64,10 @@ namespace WolMultiplayer.PatchCheck
             if (Compare(turners, hooked, new List<string[]> { row }).Count != 0) return "that a hook and a row are enough";
             if (Compare(turners, new string[0], new List<string[]> { row }).Count != 1) return "a method that turns a shot and is not hooked";
             if (Compare(turners, hooked, new List<string[]>()).Count != 1) return "a shot that turns by itself without a reason";
+            var letGo = new List<string> { "Bolt.Free", "Bolt.FixedUpdate" };
+            string[] free = { "Bolt.Free", "the way: " + GivenOnce }, turns = { "Bolt.FixedUpdate", "homes " + ByItself }, others = { "Dart.FixedUpdate", "homes " + ByItself };
+            if (Compare(letGo, hooked, new List<string[]> { free, turns }).Count != 1) return "a shot that is let go and turns by itself later";
+            if (Compare(new List<string> { "Bolt.Free", "Dart.FixedUpdate" }, hooked, new List<string[]> { free, others }).Count != 0) return "that another shot turns by itself";
             return Compare(turners, hooked, new List<string[]> { row, new[] { "Bolt.Gone", "it is no longer there" } }).Count == 1 ? null : "a row for a method that turns nothing";
         }
     }

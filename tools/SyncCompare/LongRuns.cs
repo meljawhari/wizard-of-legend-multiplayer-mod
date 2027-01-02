@@ -138,13 +138,20 @@ namespace SyncCompare
         // Dead on the host, and the copy here still finished what the host's attack had come to (at most 0.1 s, LateAttack): a wizard's shot went on to it there and struck it 35 ms
         // after its death, with spark and sound. The host's went on through the place (playthrough-fire 2026-12-29_21-30-33, 950.8 s: a spinner that jumps from one to the next, as all of
         // a room were killed at once). Only for a wizard's blow of this very frame, at one that was gone on the host already and went here within that time.
+        // Or the blow came here just before the host's enemy died, by another's blow: a nova struck it 24 ms before that death, and on the host it was due 14 ms after it (clear-view-4p
+        // 2027-01-02_03-03-03, 66.8 s). Its splash of lightning stood alone and was paired with the spark of the nova's next blow at another enemy, who was flying off. Then, and for
+        // a splash at all: the death at most a twentieth of a second from the blow, no blow of that wizard at it on the host, and the splash only at its sound.
         private bool OnOneThatWasGoneThere(string kind, string name, Rec seen, int place)
         {
-            const int FinishesMs = 150;
-            const double OnTheBody = 2;
-            if (kind == "cos" ? name != "HitSparkEmitter" : kind != "snd" || !name.StartsWith("Impact", StringComparison.Ordinal)) return false;
+            const int FinishesMs = 150, AtOnceMs = 50;
+            const double OnTheBody = 2, OnePlace = 0.1;
+            bool splash = SplashOfABlow.TryGetValue(name, out var sound);
+            if (kind == "cos" ? !splash && name != "HitSparkEmitter" : kind != "snd" || !name.StartsWith("Impact", StringComparison.Ordinal)) return false;
+            if (splash && !_guest.OfItsFrame(_guest.InOrder("snd"), seen.T).Any(s => s.F[0] == sound && Away(s.Num(1) - seen.Num(place), s.Num(2) - seen.Num(place + 1)) <= OnePlace)) return false;
             return _guest.OfItsFrame(_guest.InOrder("hit"), seen.T).Any(blow => blow.Key[0] == 'e' && blow.F[2].StartsWith('w')
-                && _host.InOrder("edie", blow.Key[1..]).Exists(there => there.T < blow.T && blow.T - there.T <= FinishesMs)
+                && _host.InOrder("edie", blow.Key[1..]).Exists(there => !splash && there.T < blow.T && blow.T - there.T <= FinishesMs
+                    // By wizard: another's blow at it in that moment, which the host had, is not this one.
+                    || Math.Abs(there.T - blow.T) <= AtOnceMs && !Between(_host.InOrder("hit", blow.Key), blow.T - AtOnceMs, blow.T + SameBlowMs).Any(h => h.F[2] == blow.F[2]))
                 && _guest.InOrder("edie", blow.Key[1..]).Exists(here => here.T > blow.T && here.T - blow.T <= FinishesMs)
                 && PlaceAt(_guest.InOrder("ene", blow.Key[1..]), blow.T) is var (x, y)
                 && Math.Pow(seen.Num(place) - x, 2) + Math.Pow(seen.Num(place + 1) - y, 2) <= OnTheBody * OnTheBody);

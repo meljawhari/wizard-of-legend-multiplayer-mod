@@ -57,13 +57,14 @@ namespace WolMultiplayer.PatchCheck
             new[] { Once,
                 "ArcanaMeets._kinds AttackDice._enemyStates CastMakers.Bursts CastMakers.RainOfClouds CastMakers._late CastMakers._makes CastMakers._steps CastThings._phantoms LoopSounds.Keepers " +
                 "NetManager.GameVersion Plugin.LongestPatchFrameMs Plugin.LongestPatchWorkMs Plugin.PatchedWhere Plugin.PatchesLeft Plugin._patched " +
+                "PatchOnce._listens PatchOnce._own Plugin.MethodsPut Plugin.MiddlePatchWorkMs Plugin.PatchPictures Plugin.ReadyPercent " +
                 "PropSync._survive RefusedThings._atStart RefusedThings._makes RoomKeepers.Kinds SceneEnemySync.PlacedParent " +
                 "Settings._config Settings._defs Settings._items SharedSearch._all SteamInvites._api SteamInvites._lobby " },
             new[] { OwnWay,
                 "BossFightJoin._line EnemyStateSync._held EnemyStateSync._holds GroundAims._said NetManager._ownSlot NetManager._slottedConns " +
                 "OwnActionPrediction._follow PauseSync._pace SignatureSlowMo._owner SurvivalRoomSync._follow VersusRound._watchLine " },
             new[] { Rests,
-                "AttackTouchSync._inArena EnemyScaling._on EnemyStateSync._deathNews NetManager._callbacks NetManager._readsFrom SaveBackup._done ShotTakeBack._beginning " },
+                "AttackTouchSync._inArena EnemyStateSync._deathNews NetManager._callbacks NetManager._readsFrom SaveBackup._done ShotTakeBack._beginning " },
             new[] { ForTests,
                 "EnemyStateSync.HoldsUntilBlow ArcanaMeets.WordFirst ArcanaMeets.TouchAsWordComes ArcanaMeets.TouchDoesNothing ArcanaMeets.NamesCaster ArcanaMeets._held ArcanaMeets._wordDone KnockWallSync.Places " +
                 "NetManager._lateWords PingEmoteHud._expressions PingEmoteHud._usual " +
@@ -142,6 +143,19 @@ namespace WolMultiplayer.PatchCheck
             private static void Turned(int clock, byte phase) { if (_copied[clock] != phase) _copied[clock] = phase; }
             private static int[] Made() => _made[0] = new int[1];
 
+            // Filled by a call that is handed the array; what it is filled from is only read.
+            private static readonly int[] _copiedInto = new int[1], _copiedPart = new int[1], _blockInto = new int[1], _arrayTo = new int[1], _listTo = new int[1], _readFrom = new int[1];
+            private static readonly int[] _cleared = new int[1];
+            private static void Fill()
+            {
+                Array.Copy(_readFrom, _copiedInto, _readFrom.Length);
+                Array.Copy(_readFrom, 0, _copiedPart, 0, Math.Min(_readFrom.Length, _copiedPart.Length));
+                Buffer.BlockCopy(_readFrom, 0, _blockInto, 0, 4);
+                _readFrom.CopyTo(_arrayTo, 0);
+                new List<int>().CopyTo(_listTo);
+                Array.Copy(_readFrom, _cleared, 1);
+            }
+
             // Written where a session ends, and not emptied: a note, one more in a list, the last thing sent.
             private static int _noted;
             private static readonly List<int> _added = new List<int>();
@@ -187,6 +201,7 @@ namespace WolMultiplayer.PatchCheck
                 NetManager.SendMsg();
                 Way1();
                 _emptied = 0;
+                Array.Clear(_cleared, 0, _cleared.Length);
                 foreach (var one in _each) one.Forget();
             }
         }
@@ -201,7 +216,7 @@ namespace WolMultiplayer.PatchCheck
             var back = PutBack(own.GetTypes().SelectMany(t => t.Methods).Where(m => m.HasBody && m.DeclaringType.FullName.Contains("Outliving/Sample")).ToList());
             if (back.Contains("Sample._copied") || !back.Contains("Sample._emptied") || !back.Contains("Sample._left")) return "Outliving.cs no longer tells what something puts back from what only follows the game";
             string left = string.Join(" ", can.Keys.Where(name => name.StartsWith("Sample.", StringComparison.Ordinal) && !ended.Contains(name)).OrderBy(name => name, StringComparer.Ordinal).ToArray());
-            return left == "Sample._added Sample._copied Sample._counted Sample._farAway Sample._inTheScene Sample._left Sample._list Sample._made Sample._noted Sample._onTheWay Sample._reasoned Sample._search Sample._table" ? null : $"what outlives a session: of its sample it names \"{left}\"";
+            return left == "Sample._added Sample._arrayTo Sample._blockInto Sample._copied Sample._copiedInto Sample._copiedPart Sample._counted Sample._farAway Sample._inTheScene Sample._left Sample._list Sample._listTo Sample._made Sample._noted Sample._onTheWay Sample._reasoned Sample._search Sample._table" ? null : $"what outlives a session: of its sample it names \"{left}\"";
         }
 
         internal static HashSet<string> Changing(List<MethodDefinition> bodies) => new HashSet<string>(bodies.Where(m => !m.IsConstructor && !m.IsSetter)
@@ -414,9 +429,12 @@ namespace WolMultiplayer.PatchCheck
         }
 
         /// <summary>The instruction that takes the value which this one puts on the stack, whatever is worked out between: "_met[slot] = stunned || Ignored(slot)". -1 = not told.</summary>
-        internal static int Taker(Mono.Collections.Generic.Collection<Instruction> code, int at)
+        internal static int Taker(Mono.Collections.Generic.Collection<Instruction> code, int at) => Taker(code, at, out _);
+
+        // depth: how many values the taker finds from this one to the top, this one counted.
+        private static int Taker(Mono.Collections.Generic.Collection<Instruction> code, int at, out int depth)
         {
-            int depth = 1; // of the value and what lies on it
+            depth = 1; // of the value and what lies on it
             var jumps = new Dictionary<Instruction, int>();
             for (int k = at + 1; k < code.Count && k < at + 200; k++)
             {
@@ -455,6 +473,23 @@ namespace WolMultiplayer.PatchCheck
             return i.OpCode.StackBehaviourPush == StackBehaviour.Push0 ? 0 : i.OpCode.StackBehaviourPush == StackBehaviour.Push1_push1 ? 2 : 1;
         }
 
+        // "Array.Copy(new, _steps, n)": a call that writes into the array that it is handed. GroupBalance._steps was filled so, counted as never changed, and was found
+        // left after a session by the check in the game only (run-over-wait+fps120 2027-01-02_08-33-43). Whether the field is what is written into or what is read from
+        // says its place among the arguments.
+        private static bool FilledBy(Mono.Collections.Generic.Collection<Instruction> code, int at, int call, MethodReference called)
+        {
+            var type = called.DeclaringType.FullName;
+            var takes = called.Parameters;
+            int into; // which argument is written into
+            if (type == "System.Array" && (called.Name == "Copy" || called.Name == "ConstrainedCopy")) into = takes.Count == 3 ? 1 : 2;
+            else if (type == "System.Buffer" && called.Name == "BlockCopy") into = 2;
+            else if (called.Name == "CopyTo") into = takes.ToList().FindIndex(p => p.ParameterType.IsArray || p.ParameterType.FullName == "System.Array"); // of an array, a list, a text: their only array
+            else return false;
+            if (into < 0 || into >= takes.Count) return false;
+            // The field's value is the argument at this place if that much lies on it when the call takes them.
+            return Taker(code, at, out int depth) == call && takes.Count - depth == into;
+        }
+
         // What happens with the object just read from the field: looked for in the next few steps, up to the end of the statement.
         internal static bool Use(Mono.Collections.Generic.Collection<Instruction> code, int at, FieldReference field, HashSet<string> changing, ILookup<string, MethodDefinition> byName, bool leavesMore = false)
         {
@@ -470,6 +505,7 @@ namespace WolMultiplayer.PatchCheck
                 {
                     if (called.DeclaringType.FullName == "System.Array" && called.Name == "Clear") return true;
                     if (called.DeclaringType is ArrayType && called.Name == "Set") return true; // an array of two dimensions
+                    if (code[at].OpCode == OpCodes.Ldsfld && FilledBy(code, at, k, called)) return true;
                     if (called.DeclaringType.GetElementType().FullName == held.GetElementType().FullName)
                     {
                         if (held.Namespace.StartsWith("System") ? Changes.Contains(called.Name) && !(leavesMore && TakesAway.Contains(called.Name)) : changing.Contains(held.GetElementType().FullName)
@@ -479,6 +515,8 @@ namespace WolMultiplayer.PatchCheck
                 if (op == OpCodes.Ret || op == OpCodes.Stsfld || op == OpCodes.Stfld) break;
             }
             // What is put in can take longer to work out than those few steps.
+            int filler = code[at].OpCode == OpCodes.Ldsfld ? Taker(code, at) : -1;
+            if (filler >= 0 && code[filler].Operand is MethodReference fills && FilledBy(code, at, filler, fills)) return true;
             int taker = code[at].OpCode == OpCodes.Ldsfld ? Taker(code, at) : -1;
             if (taker < 0) return false;
             if (array) return code[taker].OpCode.Name.StartsWith("stelem", StringComparison.Ordinal);

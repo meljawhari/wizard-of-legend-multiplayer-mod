@@ -75,6 +75,8 @@ namespace WolMultiplayer.AutoTest
     //                                      and sees the sparks all the same. Without the minions in EnemyStateSync.ShowsAtOnce: 0 on the guest
     //   ends-<UseEarthMinion|UseWindMinion>-<caster>, -versus   the last landing of an earth minion that ends right after it, and a way home at once that an attack follows before the next
     //                                      message (HelperEndsStep.cs): the guest has both all the same. What fails without the repairs: there
+    //   bursts-<UseWaterMinion|UseFireMinion>-<caster>, -versus   its wizard ends a minion that its own shot throws back, or that is carried along as fast (BurstStep.cs): it bursts on the guest where
+    //                                      the host's does. Without DeathPictures (water) or the place before WizardHelpers.End in EnemyStateSync.Die (fire): about a unit beside
     //   pace-UseFlameSeekers-<owner>       the guest's seekers see nobody themselves: they hurry all the same as soon as the host's do, and one that hurries by itself does so no longer.
     //                                      Without SeekerSync.ShowPace (return at once) as many hurry on the host as are called, and none on the guest
     //   set-down-<arcana>-<co-op|versus>   the guest casts what sets something down (SetDownStep.cs), and on its own screen it stands 1.2 units aside in that call: its thing goes to where the
@@ -236,6 +238,7 @@ namespace WolMultiplayer.AutoTest
                 case HelpersPlan.CutShort: return CutsShort(row.Id, row.Slot);
                 case HelpersPlan.Unheard: return EndsUnheard(row);
                 case HelpersPlan.Ends: return EndsFirst(row);
+                case HelpersPlan.Bursts: return BurstsThere(row);
                 case HelpersPlan.SetsDown: return SetDown(row.Id, row.Versus);
                 case SentryAimStep.Kind: return AtNameless(row.Versus);
                 case HelpersPlan.OnlyHostHunts: case HelpersPlan.OnlyGuestHunts: return Hunt(row.Kind, row.Id, row.Versus);
@@ -346,6 +349,7 @@ namespace WolMultiplayer.AutoTest
 
         private void Kill(Enemy knight)
         {
+            if (knight == null) return; // deathProof holds against blows, not against a pit: it fell, and its body is gone (helpers-2 2027-01-02_00-27-24)
             knight.health.deathProof.RemoveMod(_survive);
             knight.health.TakeDamage(new AttackInfo { skillID = "HelpersTest", damage = 99999 });
         }
@@ -368,6 +372,13 @@ namespace WolMultiplayer.AutoTest
                 tries++;
                 problems.Clear(); // of a try in which the host's shot too little
                 if (id == HelpersPlan.Wind) yield return NoWindMinion();
+                // One that the try before struck into a pit is gone, or lies dead: the minions would have too few to strike at.
+                for (int i = 0; tries > 1 && i < knights.Count; i++)
+                {
+                    if (knights[i] != null && knights[i].health.CurrentHealthValue > 0) continue;
+                    knights[i] = Knight(middle + from[i]);
+                    if (kind == Last || kind == HelpersPlan.LateShot) HarmlessEnemy.Make(knights[i]);
+                }
                 if (versus) PlaceEverywhere(Wizard(0), middle + 2f * Vector2.right);
                 if (versus) foreach (int one in new[] { 0, slot }) Wizard(one).health.CurrentHealthValue = (int)Wizard(one).health.healthStat.ModifiedValue;
                 if (versus != GameController.pvpOn) problems.Add("proves nothing: hits between wizards are not " + (versus ? "on" : "off"));
@@ -545,6 +556,47 @@ namespace WolMultiplayer.AutoTest
             else Test.Fail(name, string.Join("; ", problems.ToArray()));
             _done++;
             HelperEndsStep.Arm(false, false);
+        }
+
+        private IEnumerator BurstsThere(HelpersPlan.Row row)
+        {
+            string name = row.Name, id = row.Id;
+            int slot = row.Slot;
+            if (!Test.Wants(name)) yield break;
+            var problems = new List<string>();
+            for (int tries = 1; ; tries++)
+            {
+                Vector2 middle = PlaceWizards(slot);
+                var knights = new List<Enemy>();
+                if (row.Versus) PlaceEverywhere(Wizard(slot == 0 ? Guest : 0), middle + 2f * Vector2.right);
+                else knights.Add(Knight(middle + 2f * Vector2.right));
+                knights.ForEach(knight => HarmlessEnemy.Make(knight));
+                yield return NothingLeft();
+                yield return NoneOfThem();
+                BurstStep.EndAll();
+                yield return Within(GoneSec, () => !BurstStep.HasMinions);
+                Order("arm", HelpersPlan.Bursts, id, slot.ToString());
+                yield return Within(ReadySec, () =>
+                {
+                    Wizard(slot).OverdriveProgress = 0f;
+                    return HostSays("ready") && Ready(HelpersPlan.Bursts, id, slot) && GuestsSay("ready");
+                });
+                Order("go", HelpersPlan.Bursts, id, slot.ToString());
+                yield return Within(PushedSec, () => BurstStep.IsProven, "a minion may have nobody to strike at, then it is called again");
+                yield return Wait(1f); // the last answer
+                problems = EachGuest.Select(guest => BurstStep.Wrong(GuestSays(guest)) is string wrong ? $"{NameOf(guest)}: {wrong}" : "").Where(wrong => wrong != "").ToList();
+                yield return NoMoreOfThem(HelpersPlan.Bursts, id, slot);
+                BurstStep.EndAll();
+                yield return Within(GoneSec, () => !BurstStep.HasMinions);
+                knights.ForEach(knight => Kill(knight));
+                if (problems.All(wrong => !wrong.Contains("proves nothing")) || tries >= LastTries) break;
+                Test.Note(name, $"{string.Join("; ", problems.ToArray())} in try {tries}: once more");
+            }
+            if (row.Versus != GameController.pvpOn) problems.Add("proves nothing: hits between wizards are not " + (row.Versus ? "on" : "off"));
+            if (problems.Count == 0) Test.Pass(name, $"where the host's did: {BurstStep.Text()}");
+            else Test.Fail(name, string.Join("; ", problems.ToArray()));
+            _done++;
+            BurstStep.Arm(false);
         }
 
         // First the caster stops: it calls the next ones as soon as none is there, until another order comes. After ends-UseWindMinion-guest it went on calling through the load of the next
@@ -1236,6 +1288,7 @@ namespace WolMultiplayer.AutoTest
                     LateShotStep.Arm(kind == HelpersPlan.LateShot);
                     UnheardStep.Arm(kind == HelpersPlan.Unheard);
                     HelperEndsStep.Arm(kind == HelpersPlan.Ends, id == HelpersPlan.EarthMinion);
+                    BurstStep.Arm(kind == HelpersPlan.Bursts);
                     if (!LateShotStep.IsOn) Diagnostics.SyncRecorder.StepOver(LateShotStep.Said);
                     _flying.Clear();
                     _attacks.Clear();
@@ -1262,6 +1315,7 @@ namespace WolMultiplayer.AutoTest
             LateWordStep.Look();
             UnheardStep.Look();
             HelperEndsStep.Look();
+            BurstStep.Look();
             if (!Test.IsHostRole) TellToTurn();
             if (_goneIn.Count > 0) LookForWhatIsLeft();
             if ((id == "UseEarthSeekers" || id == Thunder || kind == Strong && id == Flame) && _bursts > 0) _seen[-1] = new Seen { Name = Bursts, Strikes = _bursts, Gone = true };
@@ -1284,10 +1338,15 @@ namespace WolMultiplayer.AutoTest
                 _cast = order[1] == "go" && slot == InputCapture.LocalSlot && !HasMinions() && !HelperEndsStep.IsDone;
                 if (!HasMinions()) Wizard(slot).cooldownManager.ResetCooldowns(); // it calls the next one at once
             }
+            if (kind == HelpersPlan.Bursts)
+            {
+                _cast = order[1] == "go" && slot == InputCapture.LocalSlot && !BurstStep.HasMinions && !BurstStep.IsProven;
+                if (!BurstStep.HasMinions) Wizard(slot).cooldownManager.ResetCooldowns(); // it calls the next one at once
+            }
             if (order[1] == Enough) _cast = false;
             if (now < _answerAt) return;
             _answerAt = now + AnswerSec;
-            Answer(order, kind == HelpersPlan.Unheard ? UnheardStep.Count.ToString() : kind == HelpersPlan.Ends ? HelperEndsStep.Count.ToString() : kind == HelpersPlan.Pushed ? PushedStep.Text() : kind == HelpersPlan.SetsOff ? SetsOffStep.Text() : kind == HelpersPlan.LateWord ? LateWordStep.Text() : kind == HelpersPlan.LateShot ? LateShotStep.Text() : kind == Slain ? _seen.Count == 0 ? "" : SlainAnswer(HitNumbers.OverNobody, HitLooks.OverNobody) : kind == Last ? $"{WrittenShots()} {TookBackMark}{_tookBack} {LeftMark}{_left}" : kind == "shots" || kind == HelpersPlan.LateShot ? WrittenShots() : Written());
+            Answer(order, kind == HelpersPlan.Unheard ? UnheardStep.Count.ToString() : kind == HelpersPlan.Ends ? HelperEndsStep.Count.ToString() : kind == HelpersPlan.Bursts ? BurstStep.Text() : kind == HelpersPlan.Pushed ? PushedStep.Text() : kind == HelpersPlan.SetsOff ? SetsOffStep.Text() : kind == HelpersPlan.LateWord ? LateWordStep.Text() : kind == HelpersPlan.LateShot ? LateShotStep.Text() : kind == Slain ? _seen.Count == 0 ? "" : SlainAnswer(HitNumbers.OverNobody, HitLooks.OverNobody) : kind == Last ? $"{WrittenShots()} {TookBackMark}{_tookBack} {LeftMark}{_left}" : kind == "shots" || kind == HelpersPlan.LateShot ? WrittenShots() : Written());
         }
 
         private static bool HasMinions() => SceneThings.All<WindMinion>().Any(m => !m.isEnemy) || SceneThings.All<ChaosMinion>().Any(m => !m.isEnemy)

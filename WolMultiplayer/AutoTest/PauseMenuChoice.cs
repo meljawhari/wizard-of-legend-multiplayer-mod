@@ -64,17 +64,13 @@ namespace WolMultiplayer.AutoTest
             AccessTools.Method(typeof(ConfirmHandlerUI), "ConfirmSelected").Invoke(null, null);
         }
 
-        /// <summary>
-        /// Answers the question about leaving, and again every AgainSec while the game goes on all the same: once one answer had no effect, and nobody knows why (host-quits
-        /// 2026-12-31_08-33-25, 120 pictures a second). Each further one is noted with what the menu says of itself then.
-        /// </summary>
-        /// <param name="before">Called right before each answer.</param>
-        internal static void ConfirmUntilTaken(Action before)
+        /// <summary>Answers the question about leaving, once, as a player does. If the game goes on all the same, what the menu says of itself then is noted: twice an answer had no effect
+        /// (host-quits 2026-12-31_08-33-25 and 2027-01-02_04-48-36), as the question had been taken away (MenuQuestion.cs). Answers given again and again hid that.</summary>
+        internal static void ConfirmAndWatch()
         {
-            var presses = new GameObject("ConfirmUntilTaken").AddComponent<Presses>();
-            UnityEngine.Object.DontDestroyOnLoad(presses.gameObject);
-            presses.Before = before;
-            presses.Press();
+            var watch = new GameObject("ConfirmAndWatch").AddComponent<Watch>();
+            UnityEngine.Object.DontDestroyOnLoad(watch.gameObject);
+            Confirm();
         }
 
         private static string HowItStands()
@@ -86,28 +82,19 @@ namespace WolMultiplayer.AutoTest
                 + Of(menu, "paused", "hasFocus", "currentIndex", "optionClicked", "confirmationRequested", "confirmationStatus");
         }
 
-        private sealed class Presses : MonoBehaviour
+        private sealed class Watch : MonoBehaviour
         {
-            private const float AgainSec = 0.5f;
-            private const int Most = 5; // the runner closes the game after 4 s
-
-            internal Action Before = () => { };
+            private const float TakenSec = 0.5f;
             private float _pressedAt;
-            private int _count;
+            private bool _told;
 
-            internal void Press()
-            {
-                _pressedAt = Time.unscaledTime;
-                _count++;
-                Before();
-                Confirm();
-            }
+            private void Awake() => _pressedAt = Time.unscaledTime;
 
             private void Update()
             {
-                if (_count >= Most || Time.unscaledTime - _pressedAt < AgainSec) return;
-                Plugin.Log.LogInfo($"[AUTOTEST] note answer-without-effect {_count}: {HowItStands()}");
-                Press();
+                if (_told || Time.unscaledTime - _pressedAt < TakenSec) return;
+                _told = true;
+                Plugin.Log.LogInfo($"[AUTOTEST] note answer-without-effect {HowItStands()}");
             }
         }
     }

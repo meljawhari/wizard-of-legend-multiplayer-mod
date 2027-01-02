@@ -78,6 +78,7 @@ namespace WolMultiplayer.Network
         internal Projectile[]? Flown;
         // What it had decided when it entered that state, see ChoiceOf. On a guest the host's.
         internal bool Choice;
+        internal StunClock StunTold; // host: what the last blow at one with a clock said of it (BossStars)
         // Host: where its last dash goes, or its last aim in this state and which pick that was, see HostAims, HostHolds and HostPoints.
         internal Vector2 Goal;
         internal byte GoalNumber, GoalHeading;
@@ -128,6 +129,7 @@ namespace WolMultiplayer.Network
         internal SentPlaces SentAt; // host: where the last messages told its body, see BeginsOnTheWay
         // Guest: the host reported the death.
         internal bool HostDead;
+        internal DeathPlace DiedThere; // guest: for what the picture of its death lets off, see DeathPictures
         // Guest: the boss room asked for the boss's exit before the host reported the death.
         internal bool OutroWanted;
         // Guest: whether its armor is on or off as the host's, see EnemyArmor.
@@ -175,6 +177,7 @@ namespace WolMultiplayer.Network
             StateDone = HostDead = false;
             Armor = new ArmorWatch();
             Strike = new StrikeHold();
+            DiedThere = new DeathPlace();
         }
     }
 
@@ -284,6 +287,7 @@ namespace WolMultiplayer.Network
             _clock.Clear();
             _fallen.Clear();
             _lastWays.Clear();
+            _ofNewOnes.Clear();
             _leaving = false;
             _holds.NewFloor();
             if (NetManager.IsHost) HostMarkNewFloor();
@@ -335,6 +339,9 @@ namespace WolMultiplayer.Network
 
         // Guest: those that died on this level. The news of a death can be here before the number of the blow that killed.
         private static readonly Dictionary<int, EnemyNetId> _fallen = new Dictionary<int, EnemyNetId>();
+
+        /// <summary>Guest: the bodies that lie on this level, or are on their last way. Some are gone: ask whether each is still there.</summary>
+        internal static Dictionary<int, EnemyNetId>.ValueCollection Fallen => _fallen.Values;
 
         /// <summary>Also one that has just died, for as long as it lies there.</summary>
         internal static Entity? EntityOrFallen(int id) =>
@@ -482,6 +489,7 @@ namespace WolMultiplayer.Network
                         netId.GoalHeading = 0;
                     }
                     netId.ArmorFellAgain = false;
+                    BossStars.WillTell(netId, fsm.GetState(target));
                     if (WizardHelpers.Strikes(netId.Entity, target))
                     {
                         netId.Goal = new Vector2(WizardHelpers.TargetId(netId.Entity), 0f);
@@ -1309,14 +1317,31 @@ namespace WolMultiplayer.Network
         private static bool BeginsOnTheWay(EnemyNetId netId, IState? next)
         {
             Vector2 at = netId.Entity.transform.position;
-            return next != null && !Teleports(next) && netId.SentAt.IsOnTheWay(at.x, at.y) && !StrikeHold.FliesOn(netId.Entity.fsm.currentStateName, next.name, LeapStrike.IsInTheAir(netId.Entity));
+            float far = next?.name == DeadStateName && netId.Entity is BasicMinion ? SentPlaces.FarForABurst : SentPlaces.Far;
+            return next != null && !Teleports(next) && netId.SentAt.IsOnTheWay(at.x, at.y, far) && !StrikeHold.FliesOn(netId.Entity.fsm.currentStateName, next.name, LeapStrike.IsInTheAir(netId.Entity));
         }
 
         internal static void HearLetOff(byte[] data)
         {
             if (NetManager.IsHost) return;
             var word = LetOff.Read(data);
-            if (_byId.TryGetValue(word.Enemy, out var netId) && netId != null) netId.Strike.Hear(word);
+            if (!Hears(word)) _ofNewOnes.Add(word);
+        }
+
+        private static readonly List<LetOff> _ofNewOnes = new List<LetOff>(); // guest: words about an enemy whose spawn came in the same frame and is shown after them
+
+        private static bool Hears(LetOff word)
+        {
+            if (!_byId.TryGetValue(word.Enemy, out var netId) || netId == null) return false;
+            netId.Strike.Hear(word);
+            return true;
+        }
+
+        private static void TellTheNewOnes()
+        {
+            if (_ofNewOnes.Count == 0) return;
+            foreach (var word in _ofNewOnes) Hears(word);
+            _ofNewOnes.Clear();
         }
 
         internal static void HostTick()
@@ -1376,6 +1401,7 @@ namespace WolMultiplayer.Network
             var state = netId.Entity.fsm?.currentState;
             if (netId.GoalNumber == StunNumber && state is Entity.HurtState hurt && HasStunLength(state))
                 netId.Goal.x = StunShows.Said(StunOf(hurt), HasStars(netId.Entity, hurt));
+            else BossStars.Tell(netId, state);
         }
 
         private static readonly AccessTools.FieldRef<Entity.HurtState, float> StunOf = AccessTools.FieldRefAccess<Entity.HurtState, float>("prevHitStunDuration");
@@ -1415,7 +1441,7 @@ namespace WolMultiplayer.Network
         {
             if (EnemyRecovers.WithoutStars == null) return;
             EnemyRecovers.WithoutStars = null;
-            if (enemy.fsm.currentState is Entity.HurtState hurt && HasStunLength(hurt) && StarsOf(hurt) is StunEffect unseen && unseen != null && !HasStars(enemy, hurt))
+            if (enemy.fsm.currentState is Entity.HurtState hurt && (HasStunLength(hurt) || BossStars.Has(hurt)) && StarsOf(hurt) is StunEffect unseen && unseen != null && !HasStars(enemy, hurt))
             {
                 unseen.gameObject.SetActive(false);
                 StarsOf(hurt) = null!;
@@ -1752,6 +1778,7 @@ namespace WolMultiplayer.Network
 #endif
             Pump.Drain("enemy state", NetManager.DequeueEnemyState, ClientReceive);
             NetManager.DeliverAhead(); // again: more can have come since the deaths were taken
+            TellTheNewOnes();
             ClientInterpolate();
             GlideTheDead();
         }
@@ -2281,6 +2308,7 @@ namespace WolMultiplayer.Network
             // Also if the copy took itself for hidden, and stayed.
             if (news.Jumps && fsm.currentState is SuperRogue.SuperRogueStealthState) enemy.transform.position = new Vector3(entry.X, entry.Y, enemy.transform.position.z);
             if (entry.HasGoal && entry.GoalNumber == StunNumber && StateOf(fsm, entry.State) is Entity.HurtState stun && HasStunLength(stun)) ShowStars(enemy, stun, entry.GoalX);
+            BossStars.Begun(enemy, entry);
             WavePieces.HideIfStopped(wave, blow.Entry.Pieces);
             if (stoodBetween && !WalksInAPicture(enemy.anim, entry.State)) enemy.anim.PlayDirectional("Idle", -1, 0f);
             if (armorAfter) EnemyArmor.AfterState(enemy);
@@ -2690,6 +2718,7 @@ namespace WolMultiplayer.Network
             {
                 if (entry.HasGoal && state is Entity.HurtState hurt) PrepareStun(enemy, hurt, entry.GoalX);
             }
+            else if (state != null && BossStars.Has(state)) BossStars.Prepare(enemy, entry, state);
             else if (state is Enemy.RandomTeleportState teleport)
             {
                 TeleportGoal(teleport) = new Vector2(entry.X, entry.Y);
@@ -3273,6 +3302,11 @@ namespace WolMultiplayer.Network
                 if (death.Placed) SeekerSync.StandAsOnHost(seeker, new Vector2(death.X, death.Y), death.Heading);
                 SeekerSync.GoOff(seeker);
             }
+            // What the death shows and sounds comes from where the host's died; the body glides there after that. The end of a fire, earth or wind minion bursts by itself, before "Dead".
+            var diedAt = from;
+            bool told = !death.Struck && entity.fsm!.currentStateName != DeadStateName && DiedWhere(netId, death, out diedAt);
+            if (told) PutBody(netId, diedAt);
+            if (told) netId.DiedThere.Told(diedAt.x, diedAt.y, Time.frameCount);
             if (!death.Killed) WizardHelpers.End(entity);
             if (!netId.StateDone && entity.fsm!.currentState is Enemy.EnemyFallState)
             {
@@ -3284,14 +3318,10 @@ namespace WolMultiplayer.Network
             if (entity.fsm!.currentStateName != DeadStateName)
             {
                 var wave = WavePieces.Of(entity.fsm.currentState);
-                // What the death shows and sounds comes from where the host's died; the body glides there after that.
-                var diedAt = from;
-                bool told = !death.Struck && DiedWhere(netId, death, out diedAt);
-                if (told) PutBody(netId, diedAt);
                 Apply(netId, DeadStateName);
-                if (told && ((Vector2)entity.transform.position - diedAt).sqrMagnitude < 0.0001f) PutBody(netId, from); // unless the death itself put it elsewhere
                 WavePieces.HideIfStopped(wave, death.Pieces);
             }
+            if (told && ((Vector2)entity.transform.position - diedAt).sqrMagnitude < 0.0001f) PutBody(netId, from); // unless the death itself put it elsewhere
             // No position comes after this. A dash that went on here while the news was under way ends where the host's did.
             var place = new Vector2(death.X, death.Y);
             var leap = !death.Struck && LeapStrike.IsInTheAir(entity) ? entity.GetComponent<ThrownItem>() : null;

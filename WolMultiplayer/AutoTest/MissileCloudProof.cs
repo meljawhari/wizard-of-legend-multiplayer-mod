@@ -166,15 +166,19 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
+        private const string SetsOffHere = "a missile of this screen only sets off";
+
         // One missile that strikes at once. It goes for the host's wizard, so that no enemy is needed, and touches nobody: its collider is still off.
-        private void MakeOne()
+        // alone: the other screen makes none, and nobody tells it.
+        private void MakeOne(bool alone = false)
         {
             var arcana = Cloud(Wizard(Guest))!;
             Vector2 at = arcana.parent.attackOriginTrans.position;
-            Diagnostics.SyncRecorder.StepApart("a missile of this screen only");
+            Diagnostics.SyncRecorder.StepApart(alone ? "a missile of this screen only" : "a missile that the test makes");
             AccessTools.DeclaredMethod(typeof(Player.SummonHomingMissilesState), "CreateHomingMissile")
                 .Invoke(arcana, new object[] { at, Globals.GetCirclePositionVector(CirclePlaces, 0), false });
             _one = Made(arcana);
+            if (alone) Diagnostics.SyncRecorder.MadeHere(_one, "a missile of this screen only");
             _hasWord = _homesAgain = false;
         }
 
@@ -363,7 +367,7 @@ namespace WolMultiplayer.AutoTest
                     break;
                 case "blade":
                     if (!isNew) break;
-                    MakeOne();
+                    MakeOne(alone: true);
                     AttackDice.Renumber(_one!, OneOfTheTest + int.Parse(order[0]));
                     var stone = UnityEngine.Object.Instantiate(BoulderShield.Prefab.transform.Find("NegateProjectiles").gameObject, _one!.transform.position, Quaternion.identity);
                     var blade = stone.GetComponent<NegateProjectiles>();
@@ -375,7 +379,7 @@ namespace WolMultiplayer.AutoTest
                 case "fallen":
                     if (isNew)
                     {
-                        MakeOne();
+                        MakeOne(alone: true);
                         AttackDice.Renumber(_one!, OneOfTheTest + int.Parse(order[0]));
                         _oneAt = Time.time;
                         _struck = false;
@@ -383,6 +387,8 @@ namespace WolMultiplayer.AutoTest
                     if (!_struck && Time.time - _oneAt >= StrikeAfterSec)
                     {
                         _struck = true;
+                        // It sets off with its smoke and sound, and the word of the flight past somebody shows its blast: here only, as the missile itself (2027-01-01_19-03-54, 16.8 s).
+                        Diagnostics.SyncRecorder.StepApart(SetsOffHere, more: "cos/SmokeEmitter,snd/HomingMissile,cos/FireExplosion");
                         GoesFor();
                         Vector2 there = (Vector2)_one!.transform.position + Aside;
                         bool about = MissilesPast.Show(new Rebound { Flight = OneOfTheTest + int.Parse(order[0]), Nth = 1, Target = Rebound.Nobody, X = there.x, Y = there.y, Way = Heading.Of(1f, 0f) });
@@ -392,6 +398,7 @@ namespace WolMultiplayer.AutoTest
                         break;
                     }
                     if (!_struck || Time.time - _oneAt < LookAfterSec) break;
+                    Diagnostics.SyncRecorder.StepOver(SetsOffHere);
                     if (_aside == null) Answer(order, "then the word is about nobody");
                     else if (_one == null || !_one.gameObject.activeInHierarchy) Answer(order, "then it is over too soon");
                     else if (ShotTargetSync.HomesNow(_one)) Answer(order, "then it homes on");

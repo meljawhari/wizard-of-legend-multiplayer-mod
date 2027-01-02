@@ -5,6 +5,7 @@ length	AwaitWord.WaitSec	HostsWord.IsAwaited	it goes on waiting, and for as long
 length	HostsWord.HoldSec	HostsWord.IsAwaited	it goes on waiting, and for as long after the silence as that was
 length	HeldTurn.WaitSec	FalconTurns.MayTurn	it goes on waiting, and for as long after the silence as that was
 trip	FalconTurns.MayTurn	FalconTurns.MayTurn	it goes on waiting, and for as long after the silence as that was
+trip	CloneDashes.MayStop	HostsWord.IsAwaited	it goes on waiting, and for as long after the silence as that was
 trip	HostsWord.get_PatienceSec	HostsWord.IsAwaited	it goes on waiting, and for as long after the silence as that was
 trip	OwnTakes.Begin	OwnTakes.Tick	it goes on waiting, and for as long after the silence as that was
 trip	OwnTakes.End	OwnTakes.Tick	it goes on waiting, and for as long after the silence as that was

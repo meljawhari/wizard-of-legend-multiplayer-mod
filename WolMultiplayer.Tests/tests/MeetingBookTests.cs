@@ -508,6 +508,23 @@ namespace WolMultiplayer.Tests
             T.Equal(0, back, "nothing is taken back");
         }
 
+        // The host ended the flame for its player and names its wizard: whomever that screen's had met, nothing is taken back.
+        [Test]
+        private static void AWordThatNamesTheWizardSettlesTheMeetingOfThatVeryBall()
+        {
+            foreach (int met in new[] { 1, MeetingBook.KeyOf(TargetCaught.Enemy, 16421) })
+            {
+                var book = new MeetingBook();
+                book.Met(new MeetingBook.Meeting { By = Catcher.VacuumFlame, Caster = 1, Mark = 77, Target = met, At = 10f });
+                book.Met(new MeetingBook.Meeting { By = Catcher.VacuumFlame, Caster = 1, Mark = 78, Target = met, At = 10f });
+                book.Hear(new TargetCaught { By = Catcher.VacuumFlame, Caster = 1, Target = 1, Thing = 78 }, false, out var here);
+                T.Check(here != null && here.Mark == 78, "the one with that number");
+                int back = 0;
+                book.Unsaid(11f, 0.3f, one => { back += one.Mark; return true; });
+                T.Equal(77, back, "only the other one is taken back");
+            }
+        }
+
         // arcana-meets, guest-target-gone and guest-meets-pot. Which of them the game asks only for somebody was read in its code, so a new one is not taken in by itself.
         [Test]
         private static void WhoIsGoneOrIsAPotIsNamedByTheWizardWhereNobodyAsksWho()

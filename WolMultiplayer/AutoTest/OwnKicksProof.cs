@@ -245,7 +245,7 @@ namespace WolMultiplayer.AutoTest
             }
             if (row.Turns) JudgeTurn(row, turned, both);
             if (isBoss) yield break;
-            enemy.health.TakeDamage(new AttackInfo { skillID = "OwnKicks", damage = 99999 });
+            if (enemy != null) enemy.health.TakeDamage(new AttackInfo { skillID = "OwnKicks", damage = 99999 });
             yield return Wait(SettleSec);
         }
 

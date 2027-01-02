@@ -15,6 +15,9 @@ namespace WolMultiplayer
     // its cast, and is cut off with it. What was heard until then cannot be taken back.
     // A thing that the cast has made begins to sound in its own Start, a frame or more later and outside the wizard's update: the dragon of Dragon Grade had gone, and
     // its opening went on (cast-back-dragon 2026-12-29_04-26-15, 12.4 s). Those sounds are noted with the thing and end with it.
+    // And what a thing sounds or shows later than in its Start, as its picture or its clock comes to it. The bolt of a Thunder Drop claps and burns its mark 10 ms after it came: the host's wizard was hit
+    // as it began, the bolt went out on a friend's screen in the very frame of its clap, and clap and mark stayed (clear-view-versus-4p 2027-01-01_23-44-52, 69.7 s). So whatever such a thing's own code
+    // sounds or shows is noted with it (Works). Which methods those are is read from the game's code, so a new thing in the lists of makers needs no line here.
     [ModFeature]
     internal static class RefusedSounds
     {
@@ -31,6 +34,8 @@ namespace WolMultiplayer
             public Component? By; // the thing that began to sound as it started; null: the wizard's arcana itself
             public CastId Cast; // not known: a burst whose cast is about to begin
             public float At;
+            public bool Later; // not in the Start of By, but after it
+            public bool GoneOff; // By had gone off by then (HeldShots.HasGoneOff)
             public bool OfItsWork; // the arcana had thrown, called or struck by then
             public bool OfAPlainDash; // see PlainToo
         }
@@ -52,6 +57,8 @@ namespace WolMultiplayer
 
         private static Component? _starts; // the thing whose Start runs now
         internal static Component? Starting => _starts;
+        private static Component? _works; // the thing of a cast whose other code runs now, if no wizard's does
+        internal static Component? Working => _works;
 #if DEBUG
         internal static int EndedWithThings, EndedWithWork; // for cast-back-dragon and -lancers
 #endif
@@ -64,7 +71,39 @@ namespace WolMultiplayer
                 var one = start;
                 yield return () => h.Patch(one, prefix: new HarmonyMethod(typeof(RefusedSounds), nameof(StartBegins)), finalizer: new HarmonyMethod(typeof(RefusedSounds), nameof(StartEnds)));
             }
+            foreach (var work in Works())
+            {
+                var one = work;
+                yield return () => h.Patch(one, prefix: new HarmonyMethod(typeof(RefusedSounds), nameof(WorkBegins)), finalizer: new HarmonyMethod(typeof(RefusedSounds), nameof(WorkEnds)));
+            }
         }
+
+        private static bool ShowsOrSounds(MethodBase called) => called.DeclaringType == typeof(SoundManager) && called.Name.StartsWith("Play", StringComparison.Ordinal)
+            || called.DeclaringType == typeof(ParticleEffect) && (called.Name == "Emit" || called.Name == "Play") || called.DeclaringType == typeof(AnimEffect) && called.Name == "Play"
+            || called.DeclaringType == typeof(DashAirBurst) && called.Name == "Burst" || called.DeclaringType == typeof(FloorCrackEffect) && called.Name == "Crack"
+            || (called.DeclaringType == typeof(IcicleFormEffect) || called.DeclaringType == typeof(LightningBlastEffect) || called.DeclaringType == typeof(VortexParticleEffect)) && called.Name == "Play"
+            || called.DeclaringType == typeof(ChaosBurst) && called.Name == "Spawn";
+
+        // Of the things that go out with a refused cast: all that sounds or shows something, but for their Start. What every shot has in common, how it hits and ends, is ShotTakeBack's.
+        private static IEnumerable<MethodInfo> Works()
+        {
+            var works = new HashSet<MethodInfo>();
+            var search = new CodeSearch(ShowsOrSounds);
+            foreach (var kind in RefusedThings.Kinds.Concat(CastThings.Kinds))
+                for (Type? type = kind; type != null && type != typeof(Projectile) && type != typeof(MonoBehaviour) && typeof(MonoBehaviour).IsAssignableFrom(type); type = type.BaseType)
+                    foreach (var method in type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                        if (method.Name != "Start" && !method.IsAbstract && !method.IsGenericMethod && !type.ContainsGenericParameters && !works.Contains(method) && search.Calls(method)) works.Add(method);
+            return works;
+        }
+
+        private static void WorkBegins(MonoBehaviour __instance, out Component? __state)
+        {
+            __state = _works;
+            // Called by the wizard's own code it is the arcana's, which knows its cast.
+            if (NetManager.IsConnected && !NetManager.IsHost && RefusedLooks.ByWhom(out _) < 0) _works = __instance;
+        }
+
+        private static void WorkEnds(Component? __state) => _works = __state;
 
         // Of everything that a cast can make and that is taken back when it is refused, base classes too.
         private static IEnumerable<MethodInfo> Starts()
@@ -92,6 +131,7 @@ namespace WolMultiplayer
         {
             _sounds.Clear();
             _starts = null;
+            _works = null;
 #if DEBUG
             EndedWithThings = EndedWithWork = 0;
 #endif
@@ -118,9 +158,10 @@ namespace WolMultiplayer
                 CutOff(RefusedCasts.EndsUnseen, new Sound { From = __result, Clip = __result.clip, Name = __0, At = Time.unscaledTime });
                 return;
             }
-            if (_starts != null)
+            var by = _starts ?? _works;
+            if (by != null)
             {
-                _sounds.Add(new Sound { From = __result, Clip = __result.clip, Name = __0, Slot = -1, By = _starts, Frame = Time.frameCount, At = Time.unscaledTime });
+                _sounds.Add(new Sound { From = __result, Clip = __result.clip, Name = __0, Slot = -1, By = by, Later = _starts == null, GoneOff = HeldShots.HasGoneOff(by), Frame = Time.frameCount, At = Time.unscaledTime });
                 return;
             }
             int slot = RefusedLooks.ByWhom(out bool isEnded);
@@ -204,18 +245,37 @@ namespace WolMultiplayer
         /// <summary>A thing of this wizard's cast is taken back, or has ended by itself already: what it began to sound as it started ends.</summary>
         /// <param name="hostHadIt">The host's wizard had made it too, and lost it from the hand. There it had sounded as it started, and the game lets that sound go on: the one of a fire
         /// ball broke off here after 0.08 to 0.10 s (memory-rounds 2026-12-31_14-47-09, 41.0 s). One without an end (a loop) ends with its thing.</param>
-        internal static void GoesOut(int slot, Component? thing, bool hostHadIt = false)
+        /// <param name="brokeThere">The host's came as far as to break: what it sounded and showed after its Start was there too.</param>
+        /// <param name="wasHeld">The host's wizard lost it before it went off: what it sounded and showed until then was there too, and goes on there. The hum of a charging Shock Nova broke off after
+        /// 32 to 57 ms on three guests, and its circle went at once (clear-view-versus-4p 2027-01-02_03-15-36, 80.9 s).</param>
+        internal static void GoesOut(int slot, Component? thing, bool hostHadIt = false, bool brokeThere = false, bool wasHeld = false)
         {
             if (ReferenceEquals(thing, null)) return;
-            RefusedLooks.GoesOut(slot, thing!);
+            bool andLater = !hostHadIt && !brokeThere;
+            RefusedLooks.GoesOut(slot, thing!, andLater, wasHeld);
             foreach (var sound in _sounds)
             {
-                if (!ReferenceEquals(sound.By, thing) || !IsHeard(sound) || hostHadIt && !sound.From.loop) continue;
+                if (!ReferenceEquals(sound.By, thing) || sound.Later && !andLater || !IsHeard(sound) || hostHadIt && !sound.From.loop || wasHeld && !sound.GoneOff) continue;
                 CutOff(slot, sound);
 #if DEBUG
                 EndedWithThings++;
 #endif
             }
+        }
+
+        /// <summary>Guest: something goes back to what it was a moment ago (CloneDashes). What it has begun to sound since then ends.</summary>
+        internal static void EndSince(int slot, Component thing, float since)
+        {
+            foreach (var sound in _sounds)
+                if (ReferenceEquals(sound.By, thing) && sound.At >= since && IsHeard(sound)) CutOff(slot, sound);
+        }
+
+        /// <summary>What sounds from here on is of this thing: for work that is no method of its own. Returns whose it was before, to be given back.</summary>
+        internal static Component? WorksNow(Component? thing)
+        {
+            var before = _works;
+            if (NetManager.IsConnected && !NetManager.IsHost) _works = thing;
+            return before;
         }
 
         private static void CutOff(int slot, Sound sound)
@@ -229,6 +289,12 @@ namespace WolMultiplayer
 #if DEBUG
         /// <summary>For refused-sweep: a sound of this refused press that can still be heard, or null.</summary>
         internal static string? Left(int slot, int skill, ushort press, bool later) => _sounds.Find(s => IsOf(s, slot, skill, press, later) && IsHeard(s))?.Name;
+
+        /// <summary>For refused-sweep: what this thing, which has just been taken back, sounded after its Start and can still be heard, or null.</summary>
+        internal static string? LeftOf(Component? thing, bool wasHeld = false) => ReferenceEquals(thing, null) ? null : _sounds.Find(s => s.Later && (!wasHeld || s.GoneOff) && ReferenceEquals(s.By, thing) && IsHeard(s))?.Name;
+
+        /// <summary>For held-nova-hums: something that a nova sounded can be heard now.</summary>
+        internal static bool HearsANova => _sounds.Exists(s => s.By is ShockNova && IsHeard(s));
 
         /// <summary>For landing-cut: a sound that this wizard's arcana began since then as it did its work, and that can still be heard, or "".</summary>
         internal static string LeftOfWork(int slot, float since) => _sounds.Find(s => s.Slot == slot && s.OfItsWork && s.At >= since && IsHeard(s))?.Name ?? "";

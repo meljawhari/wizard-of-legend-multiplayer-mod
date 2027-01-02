@@ -50,7 +50,16 @@ namespace WolMultiplayer.AutoTest
         internal bool LoseUnreliable = false;         // packets that may get lost do
         internal bool HoldMemberNews = false;         // who came and went is not told until this is off again
         internal bool LineLost = false;               // nothing we send gets through, and Steam knows it
-        internal bool Offline = false;                // Steam's servers are out of reach; P2P goes on
+        private bool _offline;
+        internal bool NoMembers = false;              // the lobby is there, and its list of members is empty
+        internal bool NoOverlay = false;              // as in a game that Steam did not start
+        internal bool RefuseInvites = false;
+        internal string? RefuseBack = null;            // why our own lobby does not take us in again
+        internal Action? Creating = null;                // once, as the next lobby is asked for
+        internal readonly List<SteamFriend> MadeUp = new List<SteamFriend>(); // friends without a game behind them
+        internal readonly List<ulong> InvitesSent = new List<ulong>();        // to whom, without the overlay
+        internal int FriendsSeen => _friends.Count;   // of other games
+        internal int FriendLooks;                     // how often the list was asked for
 
         internal LoopbackSteam(int port = 0)
         {
@@ -187,6 +196,7 @@ namespace WolMultiplayer.AutoTest
                     break;
                 case Op.Invite:
                     Invited?.Invoke(BitConverter.ToUInt64(m.Body, 0));
+                    InviteReceived?.Invoke(m.From, BitConverter.ToUInt64(m.Body, 0));
                     break;
                 case Op.JoinRequest:
                     AnswerJoin(m.From, BitConverter.ToUInt64(m.Body, 0));
@@ -197,12 +207,12 @@ namespace WolMultiplayer.AutoTest
                     if (m.Body.Length > 0) ReadState(m.Body);
                     done?.Invoke(m.Body.Length > 0 ? null : "DoesntExist");
                     break;
-                case Op.LobbyState:
-                    ReadState(m.Body);
+                case Op.LobbyState: // news on its way as we were taken out does not put us back in
+                    if (_lobbies.TryGetValue(BitConverter.ToUInt64(m.Body, 0), out var mine) && mine.Members.Contains(Self)) ReadState(m.Body);
                     break;
                 case Op.LeaveRequest:
                     ulong lobby = BitConverter.ToUInt64(m.Body, 0);
-                    if (_lobbies.TryGetValue(lobby, out var left) && left.Members.Remove(m.From)) ShareState(lobby, 0);
+                    if (_lobbies.TryGetValue(lobby, out var left) && left.Members.Remove(m.From) && !EndIfEmpty(lobby)) ShareState(lobby, 0);
                     break;
                 case Op.Packet:
                     if (!_accepted.Contains(m.From)) SessionRequested?.Invoke(m.From);
@@ -259,6 +269,28 @@ namespace WolMultiplayer.AutoTest
 
         // ── For tests ────────────────────────────────────────────────────────
 
+        // Steam's servers are out of reach; P2P goes on. They take us out of every lobby, and one without members is gone.
+        internal bool Offline
+        {
+            get => _offline;
+            set
+            {
+                if (value && !_offline)
+                    foreach (ulong lobby in new List<ulong>(_lobbies.Keys))
+                    {
+                        _lobbies[lobby].Members.Remove(Self);
+                        if (lobby / IdsPerOwner != Self) Post(lobby / IdsPerOwner, Op.LeaveRequest, BitConverter.GetBytes(lobby));
+                        else if (!EndIfEmpty(lobby)) ShareState(lobby, 0);
+                    }
+                _offline = value;
+            }
+        }
+
+        private bool EndIfEmpty(ulong lobby) => _lobbies[lobby].Members.Count == 0 && _lobbies.Remove(lobby);
+
+        // Lobbies of ours that there still are.
+        internal int OwnLobbies { get { int own = 0; foreach (ulong id in _lobbies.Keys) if (id / IdsPerOwner == Self) own++; return own; } }
+
         // As far as the news of it has come here.
         internal bool Knows(ulong lobby, ulong member) => _lobbies.TryGetValue(lobby, out var l) && l.Members.Contains(member);
 
@@ -267,17 +299,25 @@ namespace WolMultiplayer.AutoTest
         internal bool SeesOnline(ulong friend) => _friends.Contains(friend);
         // The player clicks on the invite.
         internal void AcceptInvite(ulong lobby) => JoinRequested?.Invoke(lobby);
+        // One of MadeUp invites us.
+        internal void BeInvited(ulong friend, ulong lobby) => InviteReceived?.Invoke(friend, lobby);
 
         // ── ISteamApi ────────────────────────────────────────────────────────
 
         public ulong Self { get; }
-        public bool OverlayEnabled => true;
+        public bool OverlayEnabled => !NoOverlay;
+        public bool Connected => !Offline;
         public Action<ulong>? JoinRequested { get; set; }
+        public Action<ulong, ulong>? InviteReceived { get; set; }
+        public string NameOf(ulong user) => _friends.Contains(user) ? "Test Friend" : MadeUp.Find(one => one.Id == user).Name ?? "";
         public Action<ulong>? SessionRequested { get; set; }
         public Action<ulong>? SessionFailed { get; set; }
 
         public void CreateLobby(int maxMembers, Action<ulong, string> done) => _later.Enqueue(() =>
         {
+            var creating = Creating;
+            Creating = null;
+            creating?.Invoke();
             if (Offline) { done(0, "NoConnection"); return; }
             ulong id = Self * IdsPerOwner + (ulong)++_created;
             _lobbies[id] = new Lobby { Max = maxMembers, Members = { Self } };
@@ -288,7 +328,17 @@ namespace WolMultiplayer.AutoTest
         {
             ulong owner = lobby / IdsPerOwner;
             if (Offline || owner == 0 || owner > ushort.MaxValue) { _later.Enqueue(() => done("Error")); return; }
-            if (owner == Self) { _later.Enqueue(() => done(_lobbies.ContainsKey(lobby) ? null : "DoesntExist")); return; }
+            if (owner == Self)
+            {
+                _later.Enqueue(() =>
+                {
+                    if (!_lobbies.TryGetValue(lobby, out var own)) { done("DoesntExist"); return; }
+                    if (RefuseBack != null && !own.Members.Contains(Self)) { done(RefuseBack); return; }
+                    if (!own.Members.Contains(Self)) { own.Members.Add(Self); ShareState(lobby, 0); }
+                    done(null);
+                });
+                return;
+            }
             _joinDone = done;
             Post(owner, Op.JoinRequest, BitConverter.GetBytes(lobby));
         }
@@ -304,7 +354,7 @@ namespace WolMultiplayer.AutoTest
 
         public void GetMembers(ulong lobby, ICollection<ulong> into)
         {
-            if (Offline || !_lobbies.TryGetValue(lobby, out var l)) return;
+            if (Offline || NoMembers || !_lobbies.TryGetValue(lobby, out var l)) return;
             if (!HoldMemberNews || !_membersTold.TryGetValue(lobby, out var told)) _membersTold[lobby] = told = l.Members.ToArray();
             foreach (ulong member in told) into.Add(member);
         }
@@ -324,6 +374,21 @@ namespace WolMultiplayer.AutoTest
         {
             WindowsOpened++;
             foreach (ulong friend in _friends) Post(friend, Op.Invite, BitConverter.GetBytes(lobby));
+        }
+
+        public void GetFriends(ICollection<SteamFriend> into)
+        {
+            FriendLooks++;
+            foreach (ulong friend in _friends) into.Add(new SteamFriend { Id = friend, Name = "Test Friend", InGame = true });
+            foreach (var friend in MadeUp) into.Add(friend);
+        }
+
+        public bool InviteUser(ulong lobby, ulong user)
+        {
+            if (Offline || RefuseInvites || !_lobbies.TryGetValue(lobby, out var l) || !l.Members.Contains(Self)) return false;
+            InvitesSent.Add(user);
+            if (_friends.Contains(user)) Post(user, Op.Invite, BitConverter.GetBytes(lobby));
+            return true;
         }
 
         public bool Send(ulong user, byte[] data, bool reliable)

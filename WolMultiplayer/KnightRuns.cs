@@ -37,6 +37,8 @@ namespace WolMultiplayer
     // (shots-apart 2026-12-30_18-51-38 and _18-57-00, knights-last). So it is put over to the host's way, also while it vanishes already.
     // One whose target is thrown away just then may still reach it where the host's, a moment later, does not and goes after it: it struck 0.15 s sooner, 2.6 units away, and its last run
     // ended as far off (moments-random-versus 2026-12-31_17-06-40, 83.2 s). So it does not strike at one that flees that fast before the host's has; it goes on after it (FleeingTarget).
+    // The last run ends by itself, and nothing was said of it. But the game also ends it in the frame in which the target's body is gone: three of the host's knights vanished so at once, and a guest's,
+    // whose body stayed for another knight, ran on and vanished 2.8 units away (spells-chaos 2027-01-02_04-40-00, 82.8 s). So the host tells that too (SharedRun.EndsEarly).
     // One that is ahead of the host's waits at the end of each run until the host's has gathered too (CatchUp.IsEarly).
     [ModFeature]
     internal static class KnightRuns
@@ -58,6 +60,7 @@ namespace WolMultiplayer
             public bool StruckHosts;
             public int HostsOver = -1; // SharedRun.Progress as the host's was gone
             public bool HostFoundNone; // then
+            public readonly CutRun Last = new CutRun(); // its last run, if the host's was cut short in it
             public float LooksSince = -1f; // it has found nobody since then
             public readonly CatchUp Late = new CatchUp();
             public float Pace = 1f;
@@ -161,6 +164,7 @@ namespace WolMultiplayer
             path.Chases = false;
             path.StruckAt = knight.rigidbody2D.position;
             path.StruckLeft = StrikesLeft(knight);
+            if (path.StruckLeft == 1) path.Last.Strikes(RunsNow(path));
             path.StruckHosts = GoesForTheHosts(knight);
             if (path.StruckHosts && path.Sides.RunsOn(StrikesLeft(knight), out float x, out float y)) Moves(knight).moveVector = new Vector2(x, y); // the game sets off that way next
             if (!GoesForTheHosts(knight) || !path.Sides.IsTold(StrikesLeft(knight), out byte hosts) || hosts == (byte)side) return side;
@@ -194,6 +198,7 @@ namespace WolMultiplayer
                 return;
             }
             path.Sides.Told(word.Round, word.Target, (byte)word.EnemyId);
+            if (word.Round == 1) path.Last.HostStruckLast(heardMs);
             path.Late.Came(SharedRun.Progress(word.Round, true), heardMs);
             var knight = path.Knight;
             // It has struck before the word came, and runs, or its last run is over and it vanishes.
@@ -228,9 +233,10 @@ namespace WolMultiplayer
         // False: not yet.
         private static bool IsGone(PhantomKnight __instance)
         {
-            if (!NetManager.SessionActive || Vanishes(__instance) || ToCome(__instance) == 0) return true;
+            if (!NetManager.SessionActive || Vanishes(__instance) || !SharedRun.EndsEarly(StrikesLeft(__instance), Struck(__instance))) return true;
             if (!NetManager.IsHost)
             {
+                if (ToCome(__instance) == 0) return true; // in its last run there is nobody to look for
                 if (LooksOn(__instance)) return false;
                 Note(__instance, "gone");
                 return true;
@@ -266,7 +272,7 @@ namespace WolMultiplayer
 
         private static int Progress(PhantomKnight knight) => SharedRun.Progress(StrikesLeft(knight), Struck(knight));
 
-        /// <summary>Guest: the host's knight is gone before its last strike.</summary>
+        /// <summary>Guest: the host's knight is gone before the end of its last run.</summary>
         internal static void HostsIsOver(ShotTarget word, int heardMs)
         {
             var path = Of(word);
@@ -276,6 +282,7 @@ namespace WolMultiplayer
                 return;
             }
             path.HostsOver = word.Round;
+            if (word.Round == SharedRun.Progress(1, true)) path.Last.HostIsGone(heardMs);
             path.HostFoundNone = word.Target == ShotTarget.Nobody;
         }
 
@@ -378,13 +385,30 @@ namespace WolMultiplayer
             if (path.Held) Gathered(__instance) = false;
         }
 
+        // By the clock on the wall, as the host's words come, also in slow motion.
+        private static float RunsNow(Path path) => Time.timeScale > 0f ? Time.deltaTime / Time.timeScale * path.Pace : 0f;
+
+        // Guest: the host's knight was cut short in its last run (CutRun).
+        private static void EndsAsTheHosts(PhantomKnight knight, Path path)
+        {
+            Vector2 ran = knight.rigidbody2D.position - path.StruckAt;
+            if (!path.Last.Ends(RunsNow(path), ran.magnitude, Vanishes(knight), out float back)) return;
+            if (!Vanishes(knight))
+            {
+                Vanish.Invoke(knight, null);
+                if (path.HostFoundNone) ShotTargetSync.GoesForNobody(knight);
+            }
+            if (back > 0f) path.Run.GoesOver(-back * ran.normalized.x, -back * ran.normalized.y);
+        }
+
         private static void After(PhantomKnight __instance, Was __state)
         {
             if (Dashes(__instance) && !__state.Dashes) Note(__instance, "out");
+            if (_paths.Count > 0 && Of(__instance) is Path last && last.StruckLeft == 1) EndsAsTheHosts(__instance, last);
             if (_paths.Count > 0 && !Vanishes(__instance) && Of(__instance) is Path its)
             {
                 if (ShotTargetSync.TargetOf(__instance) != null) its.LooksSince = -1f;
-                if (SharedRun.IsOver(Progress(__instance), its.HostsOver))
+                if (SharedRun.IsOver(Progress(__instance), its.HostsOver) && its.HostsOver != SharedRun.Progress(1, true)) // that one: EndsAsTheHosts
                 {
                     Vanish.Invoke(__instance, null);
                     if (its.HostFoundNone) ShotTargetSync.GoesForNobody(__instance);

@@ -93,10 +93,15 @@ namespace WolMultiplayer.AutoTest
                 for (int i = 0; i < all.Count; i++)
                     if (all[i].Short) // the guest casts: about a friend's dart the host's word is mostly there before that dart touches anybody here
                         rows.Add(new Row { Name = $"{SpringsAside}-{all[i].Id}-{(versus ? "wizard" : "knight")}-{nameOf(1)}", Who = SpringsAside, Index = i, Group = all.Count + 11, Caster = 1, Versus = versus });
+            foreach (bool versus in new[] { false, true })
+                foreach (string who in new[] { BouncesBeside, OverEarly }) // the host casts
+                    rows.Add(new Row { Name = $"{who}-{(versus ? "versus" : "co-op")}-{nameOf(0)}", Who = who, Index = all.Count + 1, Group = all.Count + 12, Versus = versus });
             foreach (var row in rows) if (row.Group == 0) row.Group = row.Index;
             return rows;
         }
 
+        internal const string BouncesBeside = "bounces-beside", OverEarly = "over-early";
+        internal static bool IsAtWalls(string who) => who == Blast || who == EndsAside || who == BouncesBeside || who == OverEarly;
         internal const string GoesHome = "goes-home", TwoAtOnce = "two-at-once", AxeWordAtOnce = "axe-word-at-once", SpringsAside = "springs-aside";
 
         /// <summary>

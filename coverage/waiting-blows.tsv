@@ -7,6 +7,7 @@
 #   caller  whoever calls this has a row
 ArcanaMeets.AwaitsTheDeath	none	the Blitz strikes no more until the death is here
 AwaitWord.IsAwaited	caller	says only whether the wait goes on
+CloneDashes.MayStop	off	the game's own way to end the blow of a dash (SetDashAttackStatus) is called as it begins to wait; a slide has none
 BallAtWall.Asks	caller	RoomForStroke.MayAsk
 DragonFlights.WaitForTheEnd	off	DragonFlights.EndBlows, from DragonEnd.LastSec before its own end; the word of the end tells of a cry of the host's (dragon-past-its-end, dragon-last-cry)
 DrillSync.MayEnd	off	its edge, until the word

@@ -11,22 +11,28 @@ namespace WolMultiplayer
     // whether a blow had met it. In spells-water of 2026-12-27 (52.4 s) a knight broke the host's a third of a second after the dash. The guest's
     // knight missed it by a tenth of a unit: there the knight froze beside a whole likeness, which stood for a second more and burst.
     // Now only the host's can be broken. It says so, and the guest's breaks then, with the same blow back. How the blow looked and sounded comes with it (ThingHits); the game shows no number over one.
+    // One that broke shortly before its time was up burst as well on the one screen and not on the other (clear-view-versus-who 2027-01-01_23-23-08, 23.2 s): the host decides that too (LastBurst).
     // The bait of the shark never breaks: it has 9999 health and goes when its time is up. The host tells of blows at it too (DecoyFell.Stands), or a guest would hear no critical one
     // (spells-water at 120 pictures a second, 2026-12-31_16-25-51, 202.1 s): those are left to the host's word (HitEffects.MayBeHeard).
     [ModFeature]
     internal static class IceDecoys
     {
         private const string DeadState = "Dead";
+        private const string Gone = "DestroySelf"; // the mark at the end of its picture with which the game takes it away
 
         private static readonly List<IceDecoy> _here = new List<IceDecoy>();
         internal static List<IceDecoy> Here => _here; // some may be gone
         private static readonly EarlyNews<DecoyFell> _news = new EarlyNews<DecoyFell>(); // it can break before the guest's stands there
         private static BoolVarStatMod _survive = null!;
+        private static readonly AccessTools.FieldRef<IceDecoy, int> ClockOf = AccessTools.FieldRefAccess<IceDecoy, int>("durationStopwatchID");
+        private static readonly AccessTools.FieldRef<IceDecoy, bool> HasBurst = AccessTools.FieldRefAccess<IceDecoy, bool>("fadeQueued");
 
 #if DEBUG
         /// <summary>For the test: how many broke on this screen, and where the last one struck back from.</summary>
         internal static int Broken;
         internal static Vector2 StruckFrom;
+        internal static float Left(IceDecoy decoy) => ChaosStopwatch.GetRemainingTime(ClockOf(decoy));
+        internal static void RunsLonger(IceDecoy decoy, float sec) => ChaosStopwatch.ReduceTimeRemaining(ClockOf(decoy), -sec);
         internal static IEnumerable<IceDecoy> Standing => _here.FindAll(d => d != null && d.fsm.currentStateName != DeadState);
 #endif
 
@@ -86,6 +92,11 @@ namespace WolMultiplayer
             if (!NetManager.IsHost || !NetManager.SessionActive) return;
             Vector2 at = ___parent.transform.position;
             var news = new DecoyFell { Owner = OwnerOf(___parent), X = at.x, Y = at.y, Number = AttackDice.SeedOf(___parent) };
+            float? bursts = LastBurst.In(HasBurst(___parent), ChaosStopwatch.GetRemainingTime(ClockOf(___parent)), PictureOf(___parent));
+            news.Bursts = bursts != null;
+            news.BurstsIn = bursts ?? 0f;
+            KeepTo(___parent, bursts);
+            if (bursts != null) ThrottledLog.Info("ice-decoy-burst", $"[Decoy] one of P{news.Owner} broke at the end of its time and bursts too, in {news.BurstsIn:F2} s", burst: 5);
             if (___parent.health.lastAttack is AttackInfo blow)
             {
                 news.Struck = true;
@@ -94,6 +105,28 @@ namespace WolMultiplayer
             }
             if (ThingHits.Of(___parent.health) is ThingHits.One hits) news.Blows = hits.Take(); // it has one health, so the blow with a number is the one that broke it
             NetManager.SendMsg(MsgType.DecoyFell, DecoyFellWire.Write(news));
+        }
+
+        // How long one that breaks now is still there. Its animator begins the picture only after this, so it is asked by its clip.
+        private static float PictureOf(IceDecoy decoy)
+        {
+            if (decoy.anim == null || decoy.anim.runtimeAnimatorController == null || decoy.anim.speed <= 0f) return 0f;
+            foreach (var clip in decoy.anim.runtimeAnimatorController.animationClips)
+            {
+                if (clip.name != DeadState) continue;
+                foreach (var mark in clip.events)
+                    if (mark.functionName == Gone) return mark.time / decoy.anim.speed;
+                return clip.length / decoy.anim.speed;
+            }
+            return 0f;
+        }
+
+        // A broken one bursts after so long, or not at all.
+        private static void KeepTo(IceDecoy decoy, float? bursts)
+        {
+            if (HasBurst(decoy)) return;
+            if (bursts is float sec) ChaosStopwatch.ReduceTimeRemaining(ClockOf(decoy), ChaosStopwatch.GetRemainingTime(ClockOf(decoy)) - sec);
+            else HasBurst(decoy) = true; // the game asks this before it lets one burst
         }
 
         private static readonly Func<DecoyFell, bool> Follows = Follow;
@@ -143,6 +176,7 @@ namespace WolMultiplayer
             it.health.lastAttack = news.Struck ? new AttackInfo { attackerPosition = new Vector2(news.FromX, news.FromY) } : null;
             it.health.CurrentHealthValue = 0;
             it.fsm.ChangeState(DeadState, false);
+            KeepTo(it, news.Bursts ? news.BurstsIn : (float?)null);
             if (ThingHits.Of(it.health) is ThingHits.One hits)
             {
                 hits.IsOver = true;

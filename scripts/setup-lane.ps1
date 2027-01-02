@@ -10,6 +10,7 @@ param(
     [ValidateRange(1, 4)][int]$Instances = 4,
     [string]$LaneRoot = "",      # default: <LaneRoot> in local.props, else C:\WoL-Lanes
     [string]$GameDir = "",       # default: <GameDir> in local.props
+    [string]$LoaderDir = "",     # winhttp.dll and its settings; default: <LoaderDir> in local.props, else the game folder
     [string]$AppId = "445980",
     [switch]$Remove
 )
@@ -19,6 +20,8 @@ $ErrorActionPreference = "Stop"
 
 if (-not $GameDir) { $GameDir = Get-GameDir }
 $GameDir = $GameDir.TrimEnd('\')
+if (-not $LoaderDir) { $LoaderDir = Get-LoaderDir $GameDir }
+$LoaderDir = $LoaderDir.TrimEnd('\')
 $LaneRoot = Resolve-LaneRoot $LaneRoot
 $plan = Get-LanePlan $LaneRoot $Lane $Instances ""
 
@@ -32,9 +35,10 @@ if ($Remove) {
     return
 }
 
-foreach ($needed in @("WizardOfLegend.exe", "WizardOfLegend_Data", "steam_api64.dll", "winhttp.dll", "BepInEx\core")) {
+foreach ($needed in @("WizardOfLegend.exe", "WizardOfLegend_Data", "steam_api64.dll", "BepInEx\core")) {
     if (-not (Test-Path -LiteralPath "$GameDir\$needed")) { throw "$needed not found in $GameDir. The game needs BepInEx installed." }
 }
+Assert-LoaderFits $LoaderDir $GameDir   # before anything is made or copied
 
 New-Item -ItemType Directory -Force -Path $plan.Dir | Out-Null
 $lock = Lock-Lane $plan
@@ -42,8 +46,13 @@ try {
     foreach ($inst in $plan.Instances) {
         $dir = $inst.Dir
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
-        foreach ($pattern in @("WizardOfLegend.exe", "UnityPlayer.dll", "steam_api*.dll", "winhttp.dll", "doorstop_config.ini", ".doorstop_version")) {
+        foreach ($pattern in @("WizardOfLegend.exe", "UnityPlayer.dll", "steam_api*.dll")) {
             Get-ChildItem -Path "$GameDir\$pattern" -File -Force -ErrorAction SilentlyContinue | Copy-Item -Destination $dir -Force
+        }
+        # None of an earlier setup is left: the version file of another loader would speak for this one.
+        foreach ($name in "winhttp.dll", "doorstop_config.ini", ".doorstop_version") {
+            if (Test-Path -LiteralPath "$dir\$name") { Remove-Item -LiteralPath "$dir\$name" -Force }
+            if (Test-Path -LiteralPath "$LoaderDir\$name") { Copy-Item -LiteralPath "$LoaderDir\$name" -Destination $dir -Force }
         }
         Set-Content -LiteralPath "$dir\steam_appid.txt" -Value $AppId -Encoding ASCII
 

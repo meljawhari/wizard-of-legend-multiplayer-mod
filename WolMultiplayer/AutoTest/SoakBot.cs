@@ -98,6 +98,7 @@ namespace WolMultiplayer.AutoTest
         internal BotMode Mode;
         internal bool Versus;               // fights the other wizards
         internal bool AnswersPrompt = true; // the winner of a match is asked whether to play again
+        internal string Spell = Others[0];  // the button between two blows, if not everything
         internal bool Everything;           // casts what is on each button, dash and signature too, and gets up when its ghost can
         internal Func<IEnumerable<Entity>> Foes = SoakSession.LivingEnemies;
         internal bool Holding => _held != null;
@@ -183,7 +184,7 @@ namespace WolMultiplayer.AutoTest
             if (!_near || now < _nextAttackAt) return;
             string doing = me.fsm.currentStateName;
             if (doing != "Idle" && doing != "Run") return;
-            Press(state, _meleeNext ? "Skill0" : Others[Everything ? _other++ % Others.Length : 0], now);
+            Press(state, _meleeNext ? "Skill0" : Everything ? Others[_other++ % Others.Length] : Spell, now);
             if (_meleeNext) _releaseAt = now + MeleeHoldSec;
             _meleeNext = !_meleeNext;
             Attacks++;
@@ -375,9 +376,27 @@ namespace WolMultiplayer.AutoTest
             for (int i = 0; i < (AllAgain ? 1 : Test.Times); i++)
             {
                 if (Test.Times > 1) MakesWhole();
+                yield return Settled();
                 yield return step();
             }
         }
+
+        // The comparison of the screens judges what is seen and heard only from 4 s after a room is ready until 2 s before the recording ends (Timeline.Steady: a thing may come 2 s later on the
+        // other screen, and both are given 2 s after loading). A step played once lay wholly outside of that, and "0 rows" said nothing: 16 of 81 rehearsals of 31 December
+        // (missile-cloud-versus 2026-12-31_18-15-56: 0 rows, and six with five laps).
+        private const float SettledSec = 4.5f, JudgedToTheEndSec = 2.5f;
+        private float _loadedAt = float.MinValue;
+        private bool _tailShown;
+
+        private void WatchLoading(float now)
+        {
+            bool loads = LoadingScreen.loading || GameController.queuedLevelName != string.Empty;
+            foreach (var guest in LaneLink.Guests.Values) loads |= guest.World.Loading && now - guest.ReceivedAt <= FreshReportSec; // one that left on purpose says nothing any more
+            if (loads) _loadedAt = now;
+        }
+
+        /// <summary>Until what comes now is judged by the comparison. Nothing to wait for if the room has been there for a while.</summary>
+        private object Settled() => Until("room-settled", 60f, () => Time.unscaledTime - _loadedAt >= SettledSec);
 
         // Host. In the whole test a step costs a wizard 50 to 100 health, once. Played ten times over it killed the host's wizard, and nine laps found nobody (shots-meet 2026-12-31_14-08-02).
         private void MakesWhole()
@@ -415,6 +434,17 @@ namespace WolMultiplayer.AutoTest
         protected abstract void Judge(bool isHost);
         // Both roles, every frame from the start of the script on.
         protected virtual void EachFrame() { }
+
+        private Collider2D? _strip;
+
+        // For bots that fight others in a boss's room: they run over the strip at its door, and then the boss fights along (crowd-cost 2027-01-01_19-22-20). In each frame, on every screen.
+        protected void KeepBossAway(string scene)
+        {
+            if (_strip != null || SceneManager.GetActiveScene().name != scene || !(SceneThings.One<BossRoomEventHandler>() is BossRoomEventHandler room) || room == null) return;
+            _strip = room.GetComponent<Collider2D>();
+            _strip.enabled = false;
+        }
+
         // Called by the laps at the points where a test may want to look closer.
         protected virtual IEnumerator After(string moment) { yield break; }
         protected virtual string? CannotRun => null;
@@ -676,6 +706,7 @@ namespace WolMultiplayer.AutoTest
             Invariants.Settled = Say.Settled;
             Unpause(now);
             CountBotDamage();
+            WatchLoading(now);
             if (_step != null)
             {
                 if (!_step.Done())
@@ -700,6 +731,13 @@ namespace WolMultiplayer.AutoTest
 
         private void Conclude()
         {
+            if (!_tailShown && StepNames != null)
+            {
+                _tailShown = true;
+                _step = (Step)Wait(JudgedToTheEndSec);
+                _stepAt = Time.unscaledTime;
+                return;
+            }
             if (!Say.Done)
             {
                 Invariants.Stop();
@@ -840,7 +878,8 @@ namespace WolMultiplayer.AutoTest
             GameController.LoadLevel(scene);
             yield return Until("everybody-in-" + scene, LoadTimeoutSec, () => EverybodyIn(scene));
             Loads++;
-            yield return Wait(2f);
+            _loadedAt = Time.unscaledTime;
+            yield return StepNames != null ? Settled() : Wait(2f);
         }
 
         internal static IEnumerable<Entity> LivingEnemies()
@@ -966,6 +1005,7 @@ namespace WolMultiplayer.AutoTest
         }
 
         // A guest leads with its own wizard, so its game moves it as well (TickFollow).
+        // The move is not counted, so a copy less than 6 units off glides to the new place, and round a wall if one is in between. New tests: HostPlaces.Put (HarnessTests).
         protected void PlaceEverywhere(Player p, Vector2 to)
         {
             to = Ground.For(p, to);

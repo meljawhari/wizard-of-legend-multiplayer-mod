@@ -23,16 +23,20 @@ namespace WolMultiplayer.AutoTest
     //            follow, unless the game's option locks them; presses in the pause menu, or that close it or the ping wheel, make no wizard cast; the
     //            controller is unplugged and plugged in again
     // A failed check is written down and the run goes on; a step that cannot be done ends it.
-    // menus-windows, menus-hub: see MenuWindowsProof.cs.
+    // menus-windows, menus-hub: see MenuWindowsProof.cs. menus-invite: see MenuInviteProof.cs. menus-invited: see MenuInvitedProof.cs. menus-lines: see TitleLinesProof.cs. menus-steam-start: see MenuSteamStartProof.cs.
     [Scenario("menus-devices", 0)]
     [Scenario("menus-devices-versus", 1)]
     [Scenario("menus-windows", 2)]
     [Scenario("menus-hub", 3)]
+    [Scenario("menus-invite", 4)]
+    [Scenario("menus-invited", 5)]
+    [Scenario("menus-lines", 6)]
+    [Scenario("menus-steam-start", 7)]
     internal sealed partial class MenuDevicesProof : IAutoTestScenario
     {
         private const float LimitSec = 780f, TapSec = 0.08f, GapSec = 0.14f, LookSec = 0.4f;
         private const float WalkSec = 0.5f, WalksAtLeast = 1f, StandsWithin = 0.6f, SamePlace = 1.5f; // units
-        private const int OnlineAt = 5;           // place in the title menu
+        private const int OnlineAt = TitleScreenPatch.OnlineAt; // place in the title menu
         private const byte RecorderSetting = 7;   // a switch
         private static readonly string[] Quiet = { "Idle", "Run", "Paused" };
         private static readonly string[] Verbs = { "confirm", "cancel", "up", "right", "down", "left" };
@@ -113,8 +117,9 @@ namespace WolMultiplayer.AutoTest
                 _start = now;
                 SimulatedInput.Start();
                 _host.Note("devices", $"controller: {SimulatedInput.Pad.Buttons}; keyboard: {SimulatedInput.Keys.Buttons}");
-                _driver.Run(_part == 2 ? Windows() : _part == 3 ? InTheHub() : Everything());
+                _driver.Run(_part == 2 ? Windows() : _part == 3 ? InTheHub() : _part == 4 ? Inviting() : _part == 5 ? Invited() : _part == 6 ? TitleLines() : _part == 7 ? SteamStartWindow() : Everything());
             }
+            _steam?.RunCallbacks();
             _driver.Poll(); // only the clock of the script here: nothing reads what it returns
             SimulatedInput.Tick();
             if (_dials && NetManager.State == ConnectionState.Idle && now >= _nextDial)
@@ -256,7 +261,7 @@ namespace WolMultiplayer.AutoTest
 
         private IEnumerator IntoPanel(TitleScreen title, Way way)
         {
-            yield return To(way, "Online Multiplayer", () => title.currentMenuIndex == OnlineAt);
+            yield return To(way, "Online", () => title.currentMenuIndex == OnlineAt);
             yield return Tap(way, "confirm");
             yield return MenuDriver.Until("panel opens", 3f, () => PanelOpen);
             yield return LookSec;

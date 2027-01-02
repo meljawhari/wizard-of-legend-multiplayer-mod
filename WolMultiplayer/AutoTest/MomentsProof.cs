@@ -404,6 +404,11 @@ namespace WolMultiplayer.AutoTest
                 // Icicles of a blizzard: 1 and 0 at the first look, 2 and 1 at the second (2026-12-29_01-33-56, steps.strike.scratch.host).
                 had.AddRange(later.Where(one => MomentRule.HadOnBoth(one) || wrong.Any(before => MomentRule.ChangedSides(before, one))).Select(About));
                 wrong = later.Where(one => !MayBeTheTime(one) || wrong.Any(before => About(before) == About(one))).ToList();
+                // After a standstill of the whole computer a number was wrong, and kept the pillars beside it from being looked at again: they only went out 0.2 to 0.3 s later there
+                // (2026-12-31_23-30-56, steps-signature.strike.stallfriend.guest). The number stays found; the things are looked at once more.
+                if (!_stood || !wrong.Any(IsOfAThing) || wrong.All(IsOfAThing) || !wrong.All(MayBeTheTime)) continue;
+                foreach (string number in wrong.Where(one => !IsOfAThing(one))) found.Add((plain == "" ? "" : "after the plain cast: ") + number);
+                wrong.RemoveAll(one => !IsOfAThing(one));
             }
             foreach (string one in wrong) found.Add((plain == "" ? "" : "after the plain cast: ") + one);
         }

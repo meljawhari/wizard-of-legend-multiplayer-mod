@@ -10,7 +10,7 @@ using WolMultiplayer.Network;
 namespace WolMultiplayer.AutoTest
 {
     // menus-title (2 instances): the title menu and the mod's windows by scripted buttons, on host and guest.
-    //   TitleScreen   "press any button", down to Online Multiplayer, in and out of the panel
+    //   TitleScreen   "press any button", down to Online, in and out of the panel
     //   panel         Multiplayer settings: a switch there and back; the host then chooses Host Game
     //   lobby         through its lines; the guest chooses Ready and takes it back; settings from there
     //   lost          the guest's connection goes while its settings are open: it is back in the lobby, or reads
@@ -22,7 +22,7 @@ namespace WolMultiplayer.AutoTest
     internal sealed class TitleMenusProof : IAutoTestScenario
     {
         private const float StepLimitSec = 150f, SpawnSec = 10f, LobbySec = 60f, BackSec = 100f;
-        private const int OnlineAt = 5; // place in the title menu
+        private const int OnlineAt = TitleScreenPatch.OnlineAt; // place in the title menu
 
         private enum Step { Title, Lobby, Lost, Open, Start, Hub, Done }
 
@@ -138,7 +138,7 @@ namespace WolMultiplayer.AutoTest
 
         private IEnumerator IntoPanel(TitleScreen title)
         {
-            yield return MenuDriver.Repeat("Online Multiplayer in the title menu", 10, () => _driver.Push(Vector2.down), () => title.currentMenuIndex == OnlineAt);
+            yield return MenuDriver.Repeat("Online in the title menu", 10, () => _driver.Push(Vector2.down), () => title.currentMenuIndex == OnlineAt);
             yield return _driver.Tap("Confirm");
             yield return MenuDriver.Until("panel opens", 3f, () => PanelOpen);
         }
@@ -159,6 +159,7 @@ namespace WolMultiplayer.AutoTest
             yield return 1f;
             if (!IsHost)
             {
+                PatchStopCheck.Even(_host);
                 yield return To("Ready", LobbyLine);
                 yield return _driver.Tap("Confirm");
                 yield return MenuDriver.Until("ready", 3f, () => WolMultiplayer.Lobby.OwnReady);

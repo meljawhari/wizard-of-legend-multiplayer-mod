@@ -16,18 +16,18 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             h.Patch(AccessTools.DeclaredMethod(typeof(FireArc), "Start"), postfix: new HarmonyMethod(typeof(ArcBursts), nameof(FliesAnew)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FireArc), "OnTargetHit"), prefix: new HarmonyMethod(typeof(ArcBursts), nameof(MayBurst)));
             GoneThings.Sweep(_burstAt, (arc, _) => arc == null);
         }
 
         private static void FliesAnew(FireArc __instance) => _burstAt.Remove(__instance); // one of a pool is used again
 
-        private static bool MayBurst(FireArc __instance, Entity __0)
+        /// <summary>Asked by BlowBursts as an arc touches somebody. A burst that is refused here is not booked there as shown, so that the word of a real second one of the host's still shows it.</summary>
+        internal static bool MayBurst(FireArc arc, Entity? target)
         {
-            if (!NetManager.IsConnected || NetManager.IsHost || !(__0 is Player wizard) || !(EnemyShots.OwnerOf(__instance) is Enemy)) return true;
-            _burstAt.TryGetValue(__instance, out int at);
+            if (!NetManager.IsConnected || NetManager.IsHost || !(target is Player wizard) || !(EnemyShots.OwnerOf(arc) is Enemy)) return true;
+            _burstAt.TryGetValue(arc, out int at);
             int one = 1 << wizard.playerID;
-            _burstAt[__instance] = at | one;
+            _burstAt[arc] = at | one;
             return (at & one) == 0;
         }
 

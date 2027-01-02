@@ -73,7 +73,9 @@ namespace WolMultiplayer.Diagnostics
         {
             // Of a shot the record of the shot tells; what is thrown spins, and where it lands is compared.
             if (attack.GetComponentInParent<Projectile>() != null || attack.GetComponentInParent<ThrownItem>() != null) return;
-            Add(new Seen { Key = "a" + number, At = attack.transform, OnlySize = LiesAnyWay(attack), Of = attack.GetComponentInParent<Enemy>() });
+            var strike = new Seen { Key = "a" + number, At = attack.transform, OnlySize = LiesAnyWay(attack), Of = attack.GetComponentInParent<Enemy>() };
+            if (attack.GetComponentInParent<Beam>() != null) strike.Launch.Swings(); // each of them, also those that lie still: nothing changes for them
+            Add(strike);
             var rogue = attack.GetComponentInParent<PhantomRogue>();
             if (rogue == null) return;
             _rogues.RemoveAll(one => one.Rogue == null || Time.time - one.Made > RemembersSec);
@@ -198,6 +200,8 @@ namespace WolMultiplayer.Diagnostics
                 prefix: new HarmonyMethod(typeof(TurnRecorder), nameof(Bends)), postfix: new HarmonyMethod(typeof(TurnRecorder), nameof(HasBent))));
             queue.Add("recorder: Sonic Booms, before they are steered", () =>
                 harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), "CreateSonicBoom"), postfix: new HarmonyMethod(typeof(TurnRecorder), nameof(BoomThrown))));
+            queue.Add("recorder: small Chaos Balls, before they set off after somebody", () =>
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), "InitHoming"), postfix: new HarmonyMethod(typeof(TurnRecorder), nameof(SentOff))));
             queue.Add("recorder: a Fire Blast that is steered", () =>
                 harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFireBlastState), "ConcludeSkill"), prefix: new HarmonyMethod(typeof(TurnRecorder), nameof(BlastSteered))));
         }
@@ -246,6 +250,18 @@ namespace WolMultiplayer.Diagnostics
                 return;
             }
             _thrown[boom] = boom.moveVector;
+        }
+
+        // Only the looks begin anew: of one that is written down already nothing is left here, and one that waited in the hand keeps its size (Told).
+        private static void SentOff(Projectile __instance)
+        {
+            for (int i = 0; i < _seen.Count; i++)
+            {
+                if (!ReferenceEquals(_seen[i].Shot, __instance)) continue;
+                var one = _seen[i];
+                if (one.Launch.SentOff(__instance.moveVector)) one.Looked = false;
+                _seen[i] = one;
+            }
         }
 
         private static void BlastSteered(Player.UseFireBlastState __instance)

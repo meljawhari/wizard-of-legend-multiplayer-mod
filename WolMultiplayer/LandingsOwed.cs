@@ -29,7 +29,10 @@ namespace WolMultiplayer
 
         private static bool IsOwn(Player.SkillState cast) => NetManager.SessionActive && cast.parent != null && cast.parent.playerID == NetManager.OwnSlot;
 
-        private static int StrikesOf(Player.SkillState cast) => LateStrikes.KindOf(cast) != null ? LateShots.SentBy(cast) : 0;
+        // Of one that works in steps the strike is a step, and StepShots tells it.
+        private static bool IsOne(Player.SkillState cast) => LateStrikes.KindOf(cast) != null && !StepShots.WorksInSteps(cast);
+
+        private static int StrikesOf(Player.SkillState cast) => IsOne(cast) ? LateShots.SentBy(cast) : 0;
 
         private static void Ends(Player.SkillState __instance)
         {
@@ -45,7 +48,7 @@ namespace WolMultiplayer
         {
             var players = GameController.playerScripts;
             var wizard = players != null && slot >= 0 && slot < players.Length ? players[slot] : null;
-            return wizard != null && wizard.fsm != null && wizard.fsm.currentState is Player.SkillState cast && LateStrikes.KindOf(cast) != null ? cast : null;
+            return wizard != null && wizard.fsm != null && wizard.fsm.currentState is Player.SkillState cast && IsOne(cast) ? cast : null;
         }
 
         /// <summary>Own wizard: what the press of this frame says of the strikes of the cast before it. A signature can begin a frame or two after its press: then that cast still runs.</summary>

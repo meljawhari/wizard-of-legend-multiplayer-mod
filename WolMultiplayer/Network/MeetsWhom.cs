@@ -18,6 +18,12 @@ namespace WolMultiplayer.Network
         /// </summary>
         internal static bool TellsOfPots(Catcher by) => by == Catcher.StormSword || by == Catcher.WindBall || by == Catcher.VacuumFlame || by == Catcher.WaterBall;
 
+        /// <summary>
+        /// A ball that opens as its flight ends, just as at a touch. If the host ends it where its player's screen said that it ended, it is open on both, so a meeting there holds, whomever
+        /// it was with (clear-view-4p 2027-01-02_02-32-46, 67.7 s). What the others make at a touch, such a ball of the host has not made: that is still taken back.
+        /// </summary>
+        internal static bool OpensAtItsEnd(Catcher by) => by == Catcher.WindBall || by == Catcher.VacuumFlame;
+
         /// <summary>No ball meets its own wizard: a word that names that one is about a pot.</summary>
         internal static bool MeansPot(int target, int caster) => target == caster;
     }

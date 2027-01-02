@@ -32,6 +32,9 @@ namespace SyncCompare
                 if (came == null || otherCame == null || otherEnd == null) return false;
                 if (StruckAsItsStepWasDue(sound, here, end, there, otherEnd)) return true;
                 if (sound.T - came.T > otherEnd.T - otherCame.T) return true;
+                // Or in the very picture in which the other one went off: the step or the touch came first in it (clear-view-versus-who 2027-01-02_03-41-23, 80.5 s: 297 ms after it came and gone in
+                // the next picture, and the host's went off after 299).
+                if (sound.T - came.T > otherEnd.T - otherCame.T - FrameMs && end.T - sound.T <= FrameMs) return true;
                 return Between(here.InOrder("pic"), sound.T, end.T + FrameMs).Any(r => r.Key.StartsWith("h", StringComparison.Ordinal) && TurnedInItsRoll(here, r)
                     && sound.T >= new Shown(r).Began && end.T - r.T <= FrameMs
                     && !there.InOrder("pic", r.Key).Exists(p => p.T <= otherEnd.T + FrameMs && TurnedInItsRoll(there, p)));

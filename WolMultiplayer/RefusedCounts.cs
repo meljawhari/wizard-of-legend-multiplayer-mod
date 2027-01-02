@@ -55,7 +55,11 @@ namespace WolMultiplayer
         }
 
         /// <summary>Guest: the host's wizard never began this cast. later: nor any after it with the same press.</summary>
-        internal static void NeverWas(int slot, CastId cast, bool later = false) => Take(slot, cast, true, later);
+        internal static void NeverWas(int slot, CastId cast, bool later = false)
+        {
+            CloneDashes.NeverWas(slot, cast, later);
+            Take(slot, cast, true, later);
+        }
 
         /// <summary>Guest: the host's wizard was stopped in this cast. What the one here began after it with the same press never was.</summary>
         internal static void NoneAfter(int slot, CastId cast) => Take(slot, cast, false, true);

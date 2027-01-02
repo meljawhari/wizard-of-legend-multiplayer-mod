@@ -478,7 +478,18 @@ namespace WolMultiplayer
             WaveGaps.HasBroken(prop);
             if (prop is ExplosiveBarrel barrel && end != PropEnd.Fell) _sliding.Add(new Sliding { Barrel = barrel, Since = Time.time });
             if (Hosting) _toSend.Add(news);
+            if (Hosting && end != PropEnd.Killed) TellBlowBefore(prop);
             return true;
+        }
+
+        // Host: a blow was shown on it in this very picture, and before the game let it die of that, a wizard ran into it. The word says "touched" and no blow:
+        // the guests heard nothing of the air of a dash (smooth 2027-01-02_00-28-27, 20.3 s).
+        private static void TellBlowBefore(Destructible prop)
+        {
+            if (!_dying.TryTake(prop.GetInstanceID(), Time.unscaledTime, out ushort bits, out int slot) || prop.health == null) return;
+            var look = HitLook.Of(bits);
+            if (look.Critical) StruckSync.TellHeavy(prop.health);
+            StruckSync.TellBlow(prop.health, look, slot);
         }
 
         // Guest: it was broken before this screen saw it, and is taken away.
@@ -547,6 +558,7 @@ namespace WolMultiplayer
             // Not at a barrel: it stays until it explodes, so the arc that is on its way still touches it and bursts by itself. One more came from another arc that had
             // passed it, 1.5 units beside it (roles 2027-01-01_03-37-02, 35.7 s).
             if (look.Element == (byte)ElementType.Fire && !look.Shielded && !(prop is ExplosiveBarrel)) BurstOfAnArc(prop);
+            if (look.Element == (byte)ElementType.Water && !look.Shielded && !(prop is ExplosiveBarrel)) DragonFlights.WaterBroke(HitLooks.PlaceOf(prop.health)); // the body, as for an arc
         }
 
         // These two burst at each thing that they strike and fly on. The word broke it a moment before this screen's was there, which then met nothing, and the burst was missing
@@ -564,13 +576,15 @@ namespace WolMultiplayer
             _standing.Changed();
         }
 
-        private const float ArcReach = 2f; // as wide as an arc and a crate
+        // As wide as an arc and a crate. From the body, not from the foot: an icicle's body is 0.75 units above it, and a fire orb that broke one at the far side of it was 2.03 units from the foot
+        // and 1.43 from the body. That icicle fell on a guest without the fire (ward-blows 2026-12-31_05-35-16, 30.0 s).
+        private const float ArcReach = 2f;
 
         private static readonly OwedBursts _owedBursts = new OwedBursts();
 
         private static void BurstOfAnArc(Destructible prop)
         {
-            Vector2 at = prop.transform.position;
+            Vector2 at = HitLooks.PlaceOf(prop.health);
             if (BurstOfTheArcAt(at, ArcReach)) return;
             _owedBursts.Owe(at.x, at.y, NearestArc(at, OwedBursts.ComesFrom, out _, out _), Time.time);
         }
@@ -715,8 +729,11 @@ namespace WolMultiplayer
             else if (NetManager.SessionActive && (object?)___destructibleEntity != null && givenAttackInfo != null && givenAttackInfo.showDamageEffect) // one that shows nothing was not shown
                 _hits[___destructibleEntity.GetInstanceID()] = Time.unscaledTime;
             bool shown = (object?)_blownOn != null && ReferenceEquals(_blownOn, __instance);
-            // If it breaks, that word says it, unless it speaks of another blow of this frame.
-            bool bySelf = !__result || shown && (object?)___destructibleEntity != null && _dying.IsFurther(___destructibleEntity.GetInstanceID(), _blowLook.Bits, Time.unscaledTime);
+            int slot = __state.By != null ? __state.By.playerID : -1;
+            // If it breaks, that word says it, unless it speaks of another blow of this frame, or was said before: a wizard that runs into it breaks it at once,
+            // and the blow that comes in the same step of the physics is shown all the same.
+            bool bySelf = !__result || shown && (object?)___destructibleEntity != null &&
+                (_known.Contains(___destructibleEntity.GetInstanceID()) || _dying.IsFurther(___destructibleEntity.GetInstanceID(), _blowLook.Bits, Time.unscaledTime, slot));
             if ((object?)_heavy != null && ReferenceEquals(_heavy, __instance))
             {
                 _heavy = null;
@@ -725,7 +742,7 @@ namespace WolMultiplayer
             if (shown)
             {
                 _blownOn = null;
-                if (bySelf) StruckSync.TellBlow(__instance, _blowLook, __state.By);
+                if (bySelf) StruckSync.TellBlow(__instance, _blowLook, slot);
             }
             if (__state.Is)
             {
@@ -1360,7 +1377,7 @@ namespace WolMultiplayer
             if (TakesASistersPlace(shot, end, out bool isDone)) return isDone;
             if (!ownWaited && !end.Place.Reached(at.x, at.y)) return false;
             if (lightning != null) CatchAt(lightning, end.At);
-            else EndShot(shot, end.At, end.AtWall);
+            else EndShot(shot, end.At, end.AtWall ? EndedBy.Wall : EndedBy.Touch);
             // A wizard that one ball of a mage has touched is touched by no other of them for a quarter of a second (Attack.attackHistory, sameTargetImmunityTime).
             // A shot that ends by the word has touched nobody here, so the ball next to it ended at that wizard too, and the host's flew on unseen
             // (playthrough-lightning 2026-12-29_05-59-31, 173.9 s, and seven more).
@@ -1372,6 +1389,7 @@ namespace WolMultiplayer
             }
             _endedHere = shot;
             Strikes(shot, end.Wizard);
+            if (end.By >= 0 && !end.AtWall) ArcanaMeets.EndedForItsPlayer(shot);
             // The other guests' copies end there too.
             if (end.By >= 0) NetManager.SendMsg(MsgType.Rebound, ReboundWire.Write(new Rebound { Flight = end.Id, Target = Rebound.Enemy, X = end.At.x, Y = end.At.y, Way = end.AtWall ? Rebound.Wall : (byte)0 }));
             ThrottledLog.Info("prop-shot", $"[Props] {shot.name} ended at ({at.x:F1}, {at.y:F1}), where {(end.By < 0 ? "the host's" : "P" + end.By + "'s own")} hit {(end.Wizard < 0 ? "an enemy or something that is gone here" : "a wizard")}.");
@@ -1411,20 +1429,21 @@ namespace WolMultiplayer
             || shot is IceLance lance && lance.parentEntity is Player && !lance.thrown
             || shot.attackBox != null && !shot.boomerangReturning && !(shot is VacuumShot) && !(shot is ChaosBasic ball && RoomForStroke.StandsStill(ball)) && !ArcanaMeets.HasMetSomebody(shot) && (!shot.attackBox.gameObject.activeSelf || shot.attackBox.collider != null && !shot.attackBox.collider.enabled && shot.moveSpeed * shot.moveVector == Vector2.zero);
 
-        // As Projectile.HandleCollision does, which this copy did not come to: the sound, and it ends with its next update.
+        // As the game ends it on the host, see EndedBy. At a touch it is Projectile.HandleCollision, which this copy did not come to: the sound, and it ends with its next update.
         // At a wall it is Projectile.HandleWallCollision, and that shows a spark: the guests had none (crate-shot 2026-12-29_02-02-22, tree-co-op and tree-versus).
-        internal static void EndShot(Projectile shot, Vector2 at, bool atWall = false)
+        internal static void EndShot(Projectile shot, Vector2 at, EndedBy by)
         {
-            if (shot is Arrow arrow) TouchedSomething(arrow) = true; // or it breaks as one that touched nothing
+            if (shot is Arrow arrow && ShotEnding.HasStruck(by)) TouchedSomething(arrow) = true; // or it breaks as one that touched nothing
             shot.flagForReset = true;
+            if (ShotEnding.IsForced(by)) shot.forcedReturn = true;
             if (!GoesOnAsItEnds(shot)) StoredShots.Stop(shot);
             shot.transform.position = new Vector3(at.x, at.y, shot.transform.position.z);
-            if (atWall)
+            if (ShotEnding.Sparks(by))
             {
                 Vector3 wall = (shot.wallCollider != null ? shot.wallCollider.transform : shot.transform).position;
                 PoolManager.GetPoolItem<HitSparkEmitter>().EmitSingle(HitSparkType.Small, wall, wall, null, null, 0f);
             }
-            if (!string.IsNullOrEmpty(shot.impactAudioID)) SoundManager.PlayAudioWithDistance(shot.impactAudioID, at, null, 24f, -1f, 1f, false);
+            if (ShotEnding.HasStruck(by) && !string.IsNullOrEmpty(shot.impactAudioID)) SoundManager.PlayAudioWithDistance(shot.impactAudioID, at, null, 24f, -1f, 1f, false);
             // A Fire Bounce is moved by its ThrownItem, which puts it back on its own way in the next physics step: it burst up to 1.8 units past the host's, and began one more bounce
             // (far-ends 2026-12-30_13-00-19, host-met-FireBounceBasic-co-op-guest). So it ends at once, as it does in the game at a touch.
             if (shot is FireBounce) shot.ResetProjectile();

@@ -8,10 +8,11 @@ Network/AimReadWire.cs	Nth	whole	Which jump of one cast: three at most.
 Network/ArcanaRestWire.cs	Cast	round	The two bytes of HunterNumbers.cs, compared at once with the cast that is there now.
 Network/AttackRolls.cs	hash	sum	32 bits, the start of the dice. Two alike roll alike, nothing is taken for another.
 Network/AttackTouchWire.cs	Number Arrow State	round	Number: RepeatedNews tells the last 64 apart, each is said three times within 0.1 s; else a small count. Arrow: one of a fan. State: 256 states of an enemy, compared with the one it is in now.
+Network/BlowBurst.cs	Nth	round	The how manieth time one shot strikes one target. It is counted for that shot alone, whose number of 32 bits goes beside it, and forgotten 6 s after its last strike (RecentWords); an orb strikes on its way out and back, far from 255 times.
 Network/CardShuffleWire.cs	Picks	whole	Cards taken from one table, four at most.
 Network/CastRest.cs	Press Number	round	Press: the inputs go round after 18 minutes, the word is about the last cast. Number: 255 casts of one press.
 Network/DeadBodyWire.cs	Id	round	The number of an enemy, given out from EnemyStateSync.DynamicBase to IdLimit before it begins again.
-Network/DragonFlight.cs	Caster Cast Number AgeMs	round	Cast: the two bytes of HunterNumbers.cs, longer than a dragon lives. Caster is a place, Number the how manieth of a cast, AgeMs an age and no name.
+Network/DragonFlight.cs	Caster Cast Number AgeMs CriedMs	round	Cast: the two bytes of HunterNumbers.cs, longer than a dragon lives. Caster is a place, Number the how manieth of a cast, AgeMs and CriedMs are ages in ms of a dragon that lives about eight seconds (65 fit in) and no names; CriedMs 0 is "never".
 Network/EnemyDeath.cs	Id LastState Pieces Attack AttackMs AttackSteps	round	Attack: the number of the state in which it died, compared with the last one that the copy showed. The others are a kind, counts and an age.
 Network/EnemyStatusWire.cs	Ticks	whole	How often a burn has hurt, no name.
 Network/EnemyWire.cs	tick Id TargetId StateSeq lasted LastedMs GoalNumber id	round	tick: ms, round after 65 s, compared as a difference with the newest. StateSeq: 256 states of one enemy, compared as a difference of less than half. GoalNumber: picks within one state. Lasted: an age.

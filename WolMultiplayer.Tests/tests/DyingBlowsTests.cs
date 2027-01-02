@@ -28,6 +28,18 @@ namespace WolMultiplayer.Tests
             T.Check(blows.TryTake(Icicle, 10.3f, out ushort look) && look == Ice, "also after a long picture");
         }
 
+        // smooth 2027-01-02_00-28-27, 20.3 s: a wizard ran into it in the same step. That word names no blow, so the blow is told by itself, as its wizard's.
+        [Test]
+        private static void OfOneThatATouchBrokeTheBlowIsTakenWithWhoseItWas()
+        {
+            var blows = new DyingBlows();
+            blows.IsFurther(Icicle, Air, 10f, 1);
+            T.Check(blows.TryTake(Icicle, 10f, out ushort look, out int slot) && look == Air && slot == 1, "the guest's air");
+            T.Check(!blows.TryTake(Icicle, 10f, out _, out slot) && slot == -1, "once");
+            blows.IsFurther(Other, Ice, 10f);
+            T.Check(blows.TryTake(Other, 10f, out _, out slot) && slot == -1, "no wizard's");
+        }
+
         [Test]
         private static void EachThingHasItsOwnAndAnOldBlowSaysNothing()
         {

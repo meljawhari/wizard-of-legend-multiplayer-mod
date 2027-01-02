@@ -108,8 +108,8 @@ incomplete, or aimed at the wrong thing. NO owner approval is available mid-run.
 
 ## Message protocol  `[1-byte MsgType][payload]` (TCP adds a 4-byte length frame)
 Numbers live in `Network/MsgType.cs`; who may send what, what the host forwards and which byte is
-overwritten with the sender's slot live in `Network/MsgPolicy.cs`. Current protocol: **8**
-(unreleased). h = host, g = guest. Delivery is reliable-ordered unless marked "unreliable".
+overwritten with the sender's slot live in `Network/MsgPolicy.cs`. Current protocol: **9**
+(unreleased; 1.9.0 went out with 8). h = host, g = guest. Delivery is reliable-ordered unless marked "unreliable".
 Guest messages from a connection that has not joined are refused except `Hello`.
 
 | Code | Name | Dir | Payload / purpose |
@@ -128,7 +128,7 @@ Guest messages from a connection that has not joined are refused except `Hello`.
 | 0x0D | PlayerConfig | both, forwarded | [u8 slot][str outfit][u8 bit0 upgraded by the tailor, bit1 altered by the outfit merchant][u8 n] n x [str arcana][u8 bit0 signature, bit1 upgraded], then the spare arcana in the same form, [str relic][str display name][u8 number, counts up with each that this player sends, never 0][u16 the last input that it had sent before, 0 = not said: LoadoutTurn.cs][str whose powers the outfit has, "" = those of its name: OutfitPowers.cs][u8 the dragons that Dragon Grade has taken in, a bit each: DragonNames.cs] |
 | 0x0E | PvpChoice | both, forwarded | match winner's rematch (0) / exit (1); the host accepts it only from the winner |
 | 0x0F / 0x10 | Ping / Pong | both, unreliable | Ping: sender clock (8 bytes). Pong: that clock + responder clock (16 bytes) |
-| 0x11 | EnemyState | h->g, 20 Hz, unreliable | the last two bytes are the host's time in ms (u16, StreamClock.cs; not in the copies inside EnemySpawn and EnemyDied). [u16 tick][u8 n] n x [u16 id][i24 x,y in 1/128 unit][u8 flags][var hp][var maxHp][var shield left x 2, +1: its maximum follows][var that maximum, only where it is not 100][u8 stateSeq][u16 ms the state before lasted, top bit: age follows, bit 13: shots follow; its low 13 bits all set: 8.191 s or more, and a u16 with all of it comes next][u8 age in ms, only while under 255][u8 projectiles made in the state before, only if any][only a new dash, a boss's aim, a stun, an archer that has drawn, an aim at something close by or at no wizard, or a super archer's strafe: i24 x,y of the goal (archer, aim and strafe: the direction x 100), u8 number of the pick (archer: 1, aim: 2, strafe: 5 with the kind in the last byte, a stun: 3, with x = how long as the game counts it), u8 way the target moved (Heading.cs)][u8 name, top bit: the armor of a boss, large or small, is off][str state]: about 17 bytes per enemy. flags: bits 0-2 facing, 3 a boss does its ultimate, 4-6 target slot (7 none), 7 what it had decided (the last boss: his armor is off). var: 7 bits a byte, lowest first. name: number of the state name within this message; the string follows only the first time. Only enemies that changed, and for 5 ticks after; the others every 8th tick (`EnemyStream`). An enemy is in it twice when a dash or the like began and ended since the last message: first that one, as it was at its end. At most 1000 bytes per message |
+| 0x11 | EnemyState | h->g, 20 Hz, unreliable | the last two bytes are the host's time in ms (u16, StreamClock.cs; not in the copies inside EnemySpawn and EnemyDied). [u16 tick][u8 n] n x [u16 id][i24 x,y in 1/128 unit][u8 flags][var hp][var maxHp][var shield left x 2, +1: its maximum follows][var that maximum, only where it is not 100][u8 stateSeq][u16 ms the state before lasted, top bit: age follows, bit 13: shots follow; its low 13 bits all set: 8.191 s or more, and a u16 with all of it comes next][u8 age in ms, only while under 255][u8 projectiles made in the state before, only if any][only a new dash, a boss's aim, a stun, an archer that has drawn, an aim at something close by or at no wizard, or a super archer's strafe: i24 x,y of the goal (archer, aim and strafe: the direction x 100), u8 number of the pick (archer: 1, aim: 2, strafe: 5 with the kind in the last byte, a stun: 3, with x = how long as the game counts it; 12, or beside 3 and 11: a stun with a clock of its own, a boss, a small boss, a pinata or the boss dummy, with x = how long that clock runs from the blow, below 0 if no stars turn), u8 way the target moved (Heading.cs)][u8 name, top bit: the armor of a boss, large or small, is off][str state]: about 17 bytes per enemy. flags: bits 0-2 facing, 3 a boss does its ultimate, 4-6 target slot (7 none), 7 what it had decided (the last boss: his armor is off). var: 7 bits a byte, lowest first. name: number of the state name within this message; the string follows only the first time. Only enemies that changed, and for 5 ticks after; the others every 8th tick (`EnemyStream`). An enemy is in it twice when a dash or the like began and ended since the last message: first that one, as it was at its end. At most 1000 bytes per message |
 | 0x12 | EnemyDied | h->g | `[u16 id][u8 flags][u8 element of the last blow, +32 if the picture of its last attack had made its sound, +64 if its armor had just fallen, +128 if a summoner had brought it][u8 number of the state in which it died][u8 projectiles made in that one]`, unless it is gone `[f32 x][f32 y]` of its body and `[i16 x][i16 y]` of that body's speed in 1/100 unit a second (of a seeker that went off: where it did, and `[u8 which way it flew]`), if it attacked in the 0.25 s before `[u8 number of that state][u16 ms it lasted][u8 steps of a mage's or an archer's volley or of a boss's attack][u8 changes of the notes of an attack, up to 127, +128 if it had done what it is for (`AttackDone`: a rock thrown, a rush over)]`, if a wizard felled it `[u8 slot][str arcana]`, and if a short state had just ended `[u8 length][it as an EnemyState message]` (`EnemyDeath`); empty = new-floor mark |
 | 0x13 | EnemySpawn | h->g | id, prefab key, x, y, parent (kind 4: the guest creates it itself and only binds the id), [u8 bit0 summoning card, bit1 state follows, bit2 called by a super summoner or by the last boss in his ultimate (SummonerOrbs.cs, LaserOrbs.cs), bit3 health follows: var most, var now (SummonedHealth.cs)], then for kind 4 its state as an EnemyState message with one entry (not to who joins), for a part of an enemy that split (kind 5) where it is thrown from and how high; empty = new-floor mark |
 | 0x14 | SurvivalCleared | h->g | int32: index into SpawnData.SurvivalRooms, or ~(place * 100 + order) for a wave that was not generated; place = index of its room + 1, 0 = none. Bits 28 to 30 (`SurvivalWire.cs`): 0 cleared, 1 the room locked, 2 the wave is to be fought again, 3 guardian of the exit room called, 4 to who joins: the exit portal is open |
@@ -151,7 +151,7 @@ Guest messages from a connection that has not joined are refused except `Hello`.
 | 0x27 | FallenState | h->g, 20 Hz and at once when somebody falls, becomes a ghost or gets up, unreliable | [u8 run over][f32 run time][u16 souls taken] ghosts {slot, how, x, y, souls, watched slot} and souls {pool index, x, y}; see FallenState.cs |
 | 0x28 | LobbyState | both, not forwarded | h->g every second and on change: [u8 flags, bit0 host is playing][u8 n]{[u8 slot][u8 flags: ready, away][u16 rtt, 0xFFFF unknown]}; g->h: [u8 ready] |
 | 0x29 | HostLeft | h->g | the host ends the session on purpose; empty |
-| 0x2B | WizardHit | h->g, unreliable, sent 4 times within 0.3 s | [u16 number], then (LEFTPOINTS: right after the input that the wizard had met, u8, how often its basic arcana has begun on the host, see UncastBasics) a hit the host applied to a wizard, with everything decided at random, the way the wizard looks after it (u8, WizardFacing), whether ice from the same frame follows it (IceFollows), whether a relic began the parry (RelicParry, DUEL5), whether the wizard's signature begins out of this stun in the same frame (SignatureFollows, EDGE793B), which of its statuses did nothing beside a stronger one (u8, StrongerStatus), which of the six relics that rest it set off (u8, SetOffRelics), for a parry the place where the relics for parries burst (2 f32, DUELREL), the newest input the wizard had met (StunnedInput) and the button of the arcana it was hit out of, 0xFF = none (CopiedCast); unless none, [u8 shots that cast had made, 0xFF = it goes on][u8 which cast since the press][u16 input with that press] (LateShots) and where the wizard was then (2 f32, DashEndPlace); see WizardHitWire.cs, HitNews.cs A blow of which ice comes (Freeze or IceFollows) says after the place of a parry where the wizard stood, and whether it was in the middle of a leap: [f32 iceX][f32 iceY][u8 0 or 1], see BeginPlaces. |
+| 0x2B | WizardHit | h->g, unreliable, sent 4 times within 0.3 s | [u16 number], then (LEFTPOINTS: right after the input that the wizard had met, u8, how often its basic arcana has begun on the host, see UncastBasics) a hit the host applied to a wizard, with everything decided at random, the way the wizard looks after it (u8, WizardFacing; its bits 6-7: the fire that a Fire Arc (1) or a fire orb (2) made at it, then behind the place of the ice [s8 x][s8 y in 1/16 of a unit from its body][i32 shot][u8 the how manieth time that shot struck it], BlowBurst.cs), whether ice from the same frame follows it (IceFollows), whether a relic began the parry (RelicParry, DUEL5), whether the wizard's signature begins out of this stun in the same frame (SignatureFollows, EDGE793B), which of its statuses did nothing beside a stronger one (u8, StrongerStatus), which of the six relics that rest it set off (u8, SetOffRelics), for a parry the place where the relics for parries burst (2 f32, DUELREL), the newest input the wizard had met (StunnedInput) and the button of the arcana it was hit out of, 0xFF = none (CopiedCast); unless none, [u8 shots that cast had made, 0xFF = it goes on][u8 which cast since the press][u16 input with that press] (LateShots) and where the wizard was then (2 f32, DashEndPlace); see WizardHitWire.cs, HitNews.cs A blow of which ice comes (Freeze or IceFollows) says after the place of a parry where the wizard stood, and whether it was in the middle of a leap: [f32 iceX][f32 iceY][u8 0 or 1], see BeginPlaces. |
 | 0x2C | TrapClock | h->g | [u8 global][u8 altPri][u8 altSec][u8 rapidPri][u8 rapidSec]: floor trap phases, on change |
 | 0x2D | LevelSummary | h->g | 4 slots x 5 i32 (the game's PlayerEndStats) |
 | 0x2E | ExitPortal | h->g | [f32 x][f32 y] of the portal taken |
@@ -179,7 +179,7 @@ Guest messages from a connection that has not joined are refused except `Hello`.
 | 0x44 | FallPlace | h->g | [u8 slot][f32 x][f32 y][u8 number][u8 0][u16 0][f32 0][f32 0]: number 1 as the fall ends: exactly there it comes back. Number 2 as a flight is over by itself (`Blow` names it): guests open its portal then. Number 3 as a wizard was killed in its fall, which begins once more at this place: guests begin it anew too. Number 0 as the fall begins: where this wizard comes back after its fall; outside of versus the place around which the game looks for a free tile (PitReturn.cs) |
 | 0x45 | RunDeeds | g->h | [u16 deeds]: whom of the merchants and helpers this guest has dealt with; for the pictures in the epilogue, see RunDeeds.cs |
 | 0x47 | ShotTarget | h->g | [u8 caster][u8 kind: knight, missile, lancer, archer, orb, missile of a cloud, cloud over, run of a knight ended, Thunder Fan's ball over, an enemy's earth wave hunts another one: there caster is which wave, index the number of the state, pick the step and enemy id whose wave, a knight gone early, the side of a knight's strike: 0 up, 1 right, 2 down, 3 left in place of the wizard, and which way it runs on (SharedRun.Way) in place of the enemy id, a bomb of Magma Bomb Dash, a dragon, a cloud has made another missile, a mage of the Phantom Mage dash, a dash of a clone, a bomb of Magma Bomb Dash bursts, 18 to 21 whom a look or signature took (ShotTargetWire), 22 a bolt of Thunder Fan's ball has just sent lightning back: index is which bolt][u8 index of the cast; the two that are over: missiles or bolts there were; for the ball, turns and enemy id together are 24 bits, one for each bolt whose lightning went back to it; for a cloud the enemy id is CloudCount.Rest: the last cast that made it last longer, and how many missiles there were by then][u8 which cast, see HunterNumbers; of a cloud and its missiles the one that began the cloud; 0 for a wave, bomb or dragon][u8 which pick, 0 for knights and missiles; run ended: strikes left in bits 0 to 2, how far it glides on in bits 3 to 6 (0.15 units each), 0x80 a place on the floor (SharedRun.RoundOf)][u8 wizard or 0xFF enemy][u16 enemy id; run ended: its place seen from the target, two i8 x16], orb, mage, clone and bursting bomb only: [f32 x][f32 y][u8 way, 256 to a turn]; a cloud's next missile only: [i32 the host's clock in ms as it was made], an orb's place as it picks, a mage's as it appears: whom this phantom or homing missile goes for there; wizard 0xFE: a lancer, archer, orb, missile, bomb, dragon or earth wave of the host found nobody; kind 23, a bolt of the enhanced Thunder Fan has sent lightning back: the index is which bolt, 0 to 7 of the first fan, 8 on of the second |
-| 0x46 | HitNumbers | h->g | [u16 number][u8 n]{[u16 enemy id, or 0xFF00 + slot][u8 look][u8 size, 0 = "Guard"][var damage]}*n: the numbers of one frame over those who were hit, and over wizards that were healed (colors 5 and 6) or enemies that heal themselves (5); then [u8 m]{[u16 enemy id][u8 element and critical 16, guarded 32, shielded 64, from a status 128][u8 spark size and direction][u8 1 = armored, no flash; 2 = on its partner][s16 x][s16 y in 1/16 of a unit: where it stood on the host]}*m: how the hits on enemies look. Unreliable, sent 4 times within 0.3 s (HitNumbersWire.cs) |
+| 0x46 | HitNumbers | h->g | [u16 number][u8 n]{[u16 enemy id, or 0xFF00 + slot][u8 look][u8 size, 0 = "Guard"][var damage]}*n: the numbers of one frame over those who were hit, and over wizards that were healed (colors 5 and 6) or enemies that heal themselves (5); then [u8 m]{[u16 enemy id][u8 element and critical 16, guarded 32, shielded 64, from a status 128][u8 spark size and direction][u8 1 = armored, no flash; 2 = on its partner; bits 2-3 its fire, as in WizardHit][s16 x][s16 y in 1/16 of a unit: where it stood on the host](with a fire the same 7 bytes as in WizardHit)}*m: how the hits on enemies look. Unreliable, sent 4 times within 0.3 s (HitNumbersWire.cs) |
 | 0x48 | BroomRoam | h->g | [i32 broom][f32 x][f32 y][i32 seed][f32 way x][f32 way y]: a broom of the hub sets off from there, that way, with these dice for how fast and how long; a guest's broom waits for it |
 | 0x49 | DeathCheated | h->g | [u8 slot][u8 which: 0 IgnoreDeathChance, 1 DeathProofCrown]: this relic has kept the wizard alive; the guest starts its bar and its safe time |
 | 0x4A | VortexCatch | h->g | [u8 slot][u16 enemy id][u8 state]: the air boss's vortex has caught this wizard; a guest's own touches of it do not count |
@@ -195,7 +195,7 @@ Guest messages from a connection that has not joined are refused except `Hello`.
 | 0x54 | StunRecover | h->g | [u16 enemy id][u8 0: stun, 1: ice], stun: [f32 x][f32 y], ice: [u8 number of the state that the enemy is in now][u8 ms that it stood, 100 at most, 0: not for a whole frame]: this enemy is over its stun and shows it there, or its ice breaks; its copies never do so by themselves, and one that was never frozen stands in ice for that long first (EnemyRecovers.cs) |
 | 0x56 | StruckThings | h->g | [u8 flags: 1 new floor, 2 earlier][u8 n]{[u8 0 chest, 1 candle, 2 heavy, 3 leaves][u8 state][f32 x][f32 y]}*n: blows on elemental chests (state = elements solved, 0 = a wrong one) and candles (1 = out), in their order; heavy (state 0): a critical blow on a prop that outlasts it; leaves (state: bits 0-2 color, 3 small, from 4 on whose blow, slot + 1): a tree that a blow did not fell (StruckSync.cs) |
 | 0x57 | ShotMet | h->g | [u8 kind: 0 it met another shot and is over, 1 the same with the spark, 2 taken away, 3 thrown back, 4 a shield breaks, 5 a shield gone without a sight, 6 a ball of wind of the air boss bursts, 7 a wave of rocks hit somebody and stops, 8 a shield took a wave away, 9 a wave met a stronger one, 10 a blow ended the dash that made it, 11 a ball lightning won and lost strikes by it]; 0 to 3 and 6 to 11 [i32 flight, of a wave its number (WaveNumbers): the seed of its dice, for an enemy's charged arrow enemy, state and which one of it][f32 x][f32 y]; 7 to 10 [u8 how many of its rocks had come up]; 11 [u8 how many strikes it lost]; 2 [u8 who wears the relic's shield that took it, 0xFF something else did]; 0 to 2 [u8 1: it was still in its wizard's hand; 2: a shield took a boomerang on its way out; 3 and more: a strike of a Lightning X-Strike that had passed this many corners less three]; 3 [u8 heading]; 3 and 4 [u8 wizard, 0xFF an enemy][u16 enemy id]; 4 [f32 seconds until it is back, 0 = breaks now] (ShotsMeet.cs, ShieldCount.cs, ArrowBalls.cs) |
-| 0x58 | DecoyFell | h->g | [u8 owner, 0xFF an enemy's][f32 x][f32 y][i32 number, 0 the shark's bait][u8 1: struck, 2: it stands, these blows did not break it], struck [f32 from x][f32 from y]; [blows: BlowsWire.cs]: a blow has broken a likeness of ice that stood here, and it strikes back there; a guest's never breaks by itself (IceDecoys.cs) |
+| 0x58 | DecoyFell | h->g | [u8 owner, 0xFF an enemy's][f32 x][f32 y][i32 number, 0 the shark's bait][u8 1: struck, 2: it stands, these blows did not break it, +4: it bursts too], struck [f32 from x][f32 from y], bursts [f32 in s]; [blows: BlowsWire.cs]: a blow has broken a likeness of ice that stood here, and it strikes back there; a guest's never breaks by itself (IceDecoys.cs) |
 | 0x59 | Music | h->g | [str scene][str track, without the album; empty = silence], at most 64 bytes each: what the host's game was asked to play, when it changes and to whoever joins (MusicSync.cs) |
 | 0x5A | TrapSprung | h->g | reliable: [u8 flags: 1 new floor, 2 went off before the guest joined][u8 n], n at most 100, n times [u8 kind: 0 trap, 1 spikes, 2 ice trap][f32 x][f32 y][i32 number, of an enemy's ice trap]: traps that somebody stepped on; a guest's never go off by themselves (ContactTraps.cs) |
 | 0x5B | ArcanaRest | h->g, to who has just taken over the run, to all after a long frame of the host, to a guest after one of its own, and as the cooldown of a cast begins that was under way in one | [u8 wizard][f32 s that the host did not count, 0 = it is not that][u8 n, at most 16]{[str arcana][f32 s][u8 number of its cast, 0 = not known]}*n: how long arcana without charges have to rest yet (ArcanaRest.cs). Then [u8 n]{[str arcana][f32 s]}*n: how long these buffs run yet, only to who has just taken over the run. Then [u16 press], 0 = it is not that: the host's wizard did not cast with it, and the one arcana named rests for so long yet (RefusedPresses.cs). Then [u8], 1 = it did dash with it, but a plain dash (ColdDashes.cs): the one whose number with that press the arcana names, never 0 |
@@ -212,6 +212,7 @@ Guest messages from a connection that has not joined are refused except `Hello`.
 | 0x6B | HealthReturn | h->g, while a wizard's health comes back by itself (outfit Fall) | reliable: [u8 slot][u8 step]: 0 it glows, 1 the sound of a fifth point, 2 it ends, 3 the count is through before the wizard is full (HealthReturnWire.cs) |
 | 0x6C | OwnTouch | g->h, once in a cast | reliable: [u8 slot][u8 whose arcana][u8 target's slot or 0xFF][u16 enemy id][cast: u8 skill, its press and its number, 3 bytes]: the board of a guest's own Frost Surf touched somebody on its own screen; the host ends the ride there too if it can have been so (OwnTouch.cs) |
 | 0x6D | CastRest | h->g, with each cast that the relic OutOfCombatCrit of a wizard hears of | reliable: [u8 slot][cast: u8 skill, its press and its number, 3 bytes][u8 1 = it went off with it, 0 = it rested] (CastRestSync.cs, CastRest.cs) |
+| 0x6E | RingWay | h->g, as the Chaos Weapons around a wizard turn, and again each second while they are there | reliable: [u8 slot][u8 way, 1-255 a full turn]: the way behind which their ring stands (WeaponRing.cs, RingWords.cs) |
 | 0x5C | HitCount | h->g | reliable: [u8 what: 0 the line that counts along, 1 the big text at the end, 2 the same for the practice dummy, 3 the boss breaks out of its stun, 4 to one guest: so many of the row were its own, at least 50][u16 blows, at least 5; for 3 the enemy]: blows in a row on a stunned boss (HitCountSync.cs) |
 | 0x5D | RunRecord | h->g | reliable, before the scene of the epilogue, and before the ending or the epilogue to who joins there: [f32 seconds][u8 n, at most 4]{[u8 slot][u8 outfit upgraded][str outfit][str relic][str basic][str dash][str standard][str signature][str spare arcana][u8 k, at most 32][str arcana]*k[u8 m, at most 32][str relic]*m}*n, ids at most 64 bytes: what the museum shows of the run (MuseumSync.cs) |
 | 0x5E | KeeperUse | both | reliable: [u8 slot][u8 0 none, 1 loadout stand, 2 wardrobe, 3 spell book, 4 relic chest, 5 mirror, 6 jukebox, 7 to 13 the bosses at the ending: fire, earth, ice, final, air, lightning A and B][u8 0 free, 1 talk, 2 open or the jukebox dances, 3 the book at a page][u8 1: it greets, not 5 and 7 to 13]: what the player of this wizard uses, when it changes; the host forwards it and tells it to who joins (RoomKeepers.cs) |
@@ -2581,9 +2582,9 @@ As of 2026-12-28. Whoever freezes a version or finishes a round writes the resul
   - No whole run (`playthrough*`) has been green yet. In most, only the comparison of the screens still finds single differences.
   - The coverage gate has not been run on a frozen version. The limits of the `feel` tests were measured on 2026-12-31 (section FEELLIMITS); no run has been judged by them yet.
   - Many sections below say "not run in the game yet". That was true when they were written; a later run may have shown it.
-- **Not proven by any suite, whatever the rounds show:** no person has played this build; Steam invites have never run against real Steam;
+- **Not proven by any suite, whatever the rounds show:** no person has played this build; Steam invites have run against real Steam once, by hand (2027-01-01: joining by one, and accepting one in Steam's friends window; not our own window on the title screen, nor an invite to a closed game);
   no real controller, Steam overlay or Steam Deck; no Linux or macOS; no two computers. Tougher Enemies: the option reaches the guests
-  (`host-counts`), what it does to the length of a fight (`fight-length`) has not been run.
+  (`host-counts`), what it does to the length of a fight (`fight-length`) has not been run. Since 1.9.2 it is a part of "Group balance" (last chapters).
 
 ### Floor traps (TrapClockSync.cs)
 
@@ -2898,7 +2899,7 @@ The comparer of version 89 named the wrong volley (12.2 s); that of 93 finds the
      (`PressQueue`), and a signature starts from a held button: it began up to a frame early, with the number of the press before, so with other
      dice (`AttackDice`): SummonMeteorStrike 5 to 14 units apart. A button is now held from the turn of its press to that of its release.
   3. **No stars over a stunned enemy.** A guest did not know how long a blow stuns (4 of 4 on the host only). EnemyState's goal now carries
-     `hitStunDurationModifier` while an enemy is Hurt (GoalNumber 3; not bosses and small bosses, which have a clock of their own).
+     `hitStunDurationModifier` while an enemy is Hurt (GoalNumber 3; not bosses and small bosses, which have a clock of their own: since package BOSSSTARSLEFT the host says that too).
   4. Faults of the test: the next step began while a button was down (casts on one screen: ShootFireArc); a cast before the guest had read the
      order did not count (UseFireBeam); FireDash only burns, which was not counted; knights struck in the frame in which they were put elsewhere.
      Now each step ends with "rest": button up, wizards free, nothing burns, and the knights cannot reach until they stand.
@@ -3723,7 +3724,7 @@ So the sweep on difficulty 2 covers what they can do.
 - Measured on the files that need no game: statements 95 % -> 97 %, both sides of a condition 91 % -> 94 %. Changing the code one place at a time:
   of 1620 changes no test noticed 378 -> of 1882 changes 146. What is left has no effect (a limit that is met by the same result), comes from the clock, or is test code.
 - `WireFormats.cs` holds the bytes of one example of each message under its protocol number. A changed format fails
-  `FormatsBelongToTheProtocolNumber`. While protocol 8 is in no release its entry is updated; afterwards the number goes up.
+  `FormatsBelongToTheProtocolNumber`. While a protocol is in no release its entry is updated (now 9); afterwards the number goes up and the old entry stays (`ReleasedWireTests`).
 - Found on the way: a spawn or state message with a broken string length threw FormatException or IOException instead of
   InvalidDataException (`EnemyWire.ReadString`), and `EnemyWire.LooksSame` left out the heading and the place of a boss's aim, so a
   change of only those waited for the next full message.
@@ -8613,7 +8614,7 @@ Runs of combined-408: held-casts-versus (03-07-27_L3) and tutorial-path (03-09-3
 - **tutorial-path: the museum's demonstration** (`MuseumSignatureExample`, a signature every 5 s) is not the tutorial's opening. It runs from
   when a screen loaded the museum. The failing pair is the guest who **joins again** while the host is already there, so the two never load
   together and `ArriveTogether` has no part. It is not sent to the newcomer: it is a decoration that does nothing to anyone. The rules name it
-  (`cycle`): each screen must still show it at its place once in each round of 5 s.
+  (`cycle`, since MUSEUMOWNTIME `MuseumShows.cs`): each screen must still show it at its place once in each round of 5 s.
 - **Tests:** `CompareTests`: the step back in a slowed arm (and six cases that stay mismatches), the spark at a ball's end (four such), the flash
   of a blow of the guest only (three such), the demonstration half a round apart (and three such). The recordings of the two runs pass with these
   rules; for held-casts the `apart arm` records were added to a copy by hand, as the recorder did not write them yet.
@@ -14100,6 +14101,15 @@ A guest that joins, or comes back after a cut line, has seen none of the casts b
   The fields are set twice, before its `Start`, which takes its size and time from them, and two frames later, because `Start` begins every clock anew. The time between is taken off.
 - Held in the same place: a sword that is missing on the host is missing there too, and the next swing sends off the right one. The buff of the swords and of the ring goes on by `RefusedCasts.GoOn`.
 - Relics: how long each clock runs yet. The guest starts the relic's own routine, which also ends it.
+
+**Not told: what is over already** (package ENDEDSHOTSTOLD, on combined-1207). Much of what strikes is over for some tenths of a second to two seconds before the game takes it away: its blow is off and its picture gone, and it says so in a field of its own.
+Its clocks can run on all the same (a fire minion's shot never stops them). Somebody who came back was told of such a shot; the copy was dressed with the same mark, so its `Update` and its end returned at once, and its smoke stood at one
+spot until the next level (moments-rooms 2027-01-01_12-52-22, 97.6 s: on the host the shot burst at 113258 ms, `Told slot 2 what stands: FireMinionProjectile of FF02 for 9.7 s` in the same moment).
+- `Network/EndSigns.cs` names these fields: nine names in every class (`destroyQueued`, `resetQueued`, ...), 26 of single classes, and three that have such a name and are not over (a wave without new columns still stands). Besides, a state machine in `Dead` (Whirling Axe).
+  `StandingThings.IsOver` asks them on the host, and on the guest too: an ended one there no longer counts as one of those that are there.
+- *Not a mark:* `Projectile.flagForReset`. Its end is still to come, the copy ends itself a picture later, and some fly on from it (Arrow, Current Burst, Sword Storm). A Wind Ball in the hand, or one that has struck and goes on striking, is told as before. So is the vortex that has opened.
+- *Guard:* `tools/PatchCheck/Ended.cs`: each of the 108 classes of the game that lie there after their end sets one of the marks as it ends, or stands there with its reason (40).
+- *Tests:* `StandingThingsTests.WhatIsOverSaysSo`; join-held `shots-told`, `shot-that-is-over`, `shot-that-lies`. Not covered: the other kinds one by one, and somebody who comes back in versus (the code is the same).
 
 **Was told already:** the shield of a wizard (in every PlayerState), minions, turrets, seekers and snowmen (`WizardHelpers`), and what runs on the practice dummies of the hub (they have numbers like enemies, and a guest takes over the
 run in the hub too, so `TellOfRunning` includes them).
@@ -21506,6 +21516,28 @@ still compared. `VolleysHeldUpByTheTest`, for the water minion, stays. Tests: `S
   - `SeenForOneDrawing`: a held swing stands at 0.20 for one drawing before it goes to 0, and a blow in that moment left one drawing here and the next one there. (Joined with 915: a Tumble Fist has `StruckInItsFirstDrawings` there, which asks for the blow; this one does now too.)
   - `PutOnSoonAfter`: the kick of a Vine Jump goes from 0.10 to 0.40 as it hits, after two frames or three.
   - `HitAsAChargedOneWasPutOn`: a blow just as a Shock Nova goes off, where the recorder took the place where it was put for its beginning.
+- **Once more with three and four games on one computer (package SLAMOFTHEFOURTH, O1187, on combined-1249; comparison only):** "GroundSlam began at 0.30 of its length on the guest, at 0.00 on the host, 120 to 130 ms apart",
+  five rows in clear-view-4p+fps120 2027-01-01_23-23-04 (63.1, 63.3 s) and 23-27-14 (51.4 s) clear-view-versus-4p+fps120 23-15-03 (52.0 s) and clear-view-versus-4p 23-42-21 (50.1 s). Every screen showed the same: the picture of a Shock Nova goes for some frames, the cast puts it back to 0,
+  holds it there and puts it to 0.30 as it lets go. The recorder writes a hold of up to 50 ms as a beginning at 0.30 and a longer one as a beginning at 0.00, so what counts is how long it was held. The rules above asked that, and each gave up at one condition:
+  - Three rows, without any blow, two of them on a third guest's screen: `HeldAsLong` took the frames in which the picture still WENT before the hold (24, 27 and 45 ms, a slow drawing or two) for the hold itself. It was held for 83 ms on the host and 82 and 60 on the guests, and for 64 and 64.
+    Only a picture that stood counts as a hold before it now, and where it went, both must end alike too (or as far apart as the long frame in which one ended).
+  - The two in versus, ended by a blow: `HitAsAChargedOneWasPutOn` wanted both held equally long to 20 ms. The own wizard had cast 27 ms before the host's (34) and the same blow ended both, so the own one was held for 61 ms and not 26 (50 and 0), and had just been put on.
+    The own wizard, and nobody else's, may be held for longer by as much as its cast began sooner, by the records of its states (`HeldAlikeUntilTheBlow`). The same for one that was held for over 50 ms (`HitAsAChargedOneStruck`). All four arcana of `ChargedAndPutOn`.
+    Not for a held swing: that stands at its place first and then goes back to 0, so one that stands at 0.20 was not let go, and the numbers cannot tell the two apart (`SeenForOneDrawing`). None was seen.
+  - **A sixth row had another cause (package SLAMBEGINSLATE, O1229, on combined-1277; comparison only):** clear-view-versus-4p+fps120 2027-01-02_02-21-00, 50.2 s, the caster's own screen (slot 3): 0.00 and 0.30.
+    The guest cast at once, the host 58 ms later, after a frame of 41 ms; both let go by the same word, 118 and 82 ms after their casts, and the thunder came 18 ms apart. `PutOnAsItWasLetGo` measures just that and allows 50 ms, but it asked
+    for a picture that began again on both screens. The cast puts it back after its first drawing, and that one lasted 8 ms at 120 pictures a second: the recorder takes a step back of under 0.02 of the picture (10 ms) for none. So that screen
+    has one piece from the cast on, and the rule now takes that too. What is measured and how far it may be apart are as before. Only the four of `ChargedAndPutOn` are concerned: a held swing goes back by 40 ms at the least or begins at 0.
+  - **A seventh and an eighth row, and what the repairs before had missed (package SLAMCUTSHORT, O1252, on combined-1299; comparison only):** clear-view-versus-4p+fps120 2027-01-02_04-33-56, 71.8 and 71.9 s, somebody else's wizard (slot 3)
+    on the guests in slots 1 and 2: 0.00, and 0.30 on the host. The nova went off on all four screens (its thunder is in each recording) and one blow ended it there 10 to 34 ms later. The game puts the picture to 0.30 as it goes off; the host drew that once
+    before the blow, those two guests had the blow first. Nothing of the mod, and at most one drawing that a player could see.
+    - *Kind:* a length taken from the recorder's pieces, which are cut by the frames of each game, where the length since the cast was meant. From cast to blow it was 82, 67 and 82 ms; the pieces said 42, 18 and 68. SLAMOFTHEFOURTH allowed for the own wizard's lead and
+      SLAMBEGINSLATE for a missing first piece, each in one rule only.
+    - *Now* both rules for a blow (`HitAsAChargedOneWasPutOn`, `HitAsAChargedOneStruck`) also measure by the clock since each screen's own cast, as `PutOnAsItWasLetGo` does for a picture that no blow ended (`HeldSinceTheCast`): for every wizard and all four arcana of `ChargedAndPutOn`. The
+      one that was put on may be held for longer by as much as it cast sooner. One that was held for longer and not put on, a blow at another time, or a gap between cast and picture stays red.
+    - *Where else:* `HeldAsLong` still goes by the pieces, with its own limits; no row of it is open. Held swings are left out as before (`SeenForOneDrawing`).
+    - *Guard:* `PictureStartsTests.OneBlowEndedBothAndTheHoldCountsFromTheCast`, both rows as recorded and the near cases, each way round.
+  - SLAMBEGIN3 itself repaired something else, whom a Heroic Leap takes along; its rules for a blow in a charged picture came from two recordings with leads under 20 ms.
 - **Rows that stay red on purpose:** the other wizard cast something else (swing-turn-versus 2026-12-30_09-04-39 and 09-35-25), a guest that was some 0.2 s behind (788.3 s and 597.5 s of the soak above, 1017.1 s of
   2026-12-30_08-25-10, after a reconnect in fault-dropout), a slide or a stagger that turned halfway (1092.0 s and 685.4 s of the soaks of 2026-12-29_07-31-13), the fire boss's Ready (871.4 s) and two small blobs (55 ms).
 - **Tests:** `PictureStartsTests` (each rule as recorded and neighbours that stay red); in the game `host-leaves-behind-HeroicLeap-*` (new) and `host-misses-HeroicLeap-*` of arcana-meets and arcana-meets-versus, counter-proof SLAMBEGINOFF.
@@ -23458,6 +23490,13 @@ The guest's own had flown past there and was over at 8.7: "The one that turned a
 - **Tests:** boss-duel-alone-3p `up-by-souls-portal`, and `up-by-souls-no-portal`, in which the host's teleport is refused; boss-duel-3p `duel-no-return-portal` as before.
 - **First rehearsal** (2026-12-30_19-31-01): nothing was tested. The souls came and were taken in the phase Exit as before it (5 by that ghost), but the test's player never let the button go, and a ghost gets up only then (`Ghost.IdleState`). The mod holds nobody back there: both wizards of the playthrough came back in that phase.
 - **Souls after a boss, read in the game:** `LootManager.DropLoot` drops souls while somebody lies there, by the game's LootTable.json. Ordinary enemies and chests have some, the boss's chest and the bosses none, and without a duel the game raises nobody at the exit either (`pvpStarted`). The mod changes neither the table nor `DropLoot` on the host. So a fallen friend mostly waits for the next floor, as in the original; one who has all its souls already can still get up then.
+- **The refusal went past its mark (package SOULSPORTAL, O1223, 2027-01-02, on combined-1271), a fault of the test:** boss-duel-alone-3p 2027-01-02_01-54-26 (1271) had one portal on all three screens in `up-by-souls-no-portal`.
+  The step refused `Player.TeleportToArea` alone. A ghost asks for that first, then for `TeleportToPartner`, and only then is put onto the friend. Since RINGATJOIN2 (1210, `SetDownBeside.cs`) the mod finds the place for the second by itself and does not go
+  through `TeleportToArea`. So the wizard was teleported after all, and the portal on every screen was right. In play both ways fail together, when no place around is free: then `SetDownBeside` leaves it to the game, which refuses.
+  *Now* the step says just that: while that ghost goes back, `Entity.GetAvailableNearbyLocations` finds no place, which every way asks. If the host was never asked, the step fails with "nothing was tested".
+  *The same kind:* the test hooks on methods that the game calls from one that the mod replaces (kind `replaced` in `coverage/skipped.tsv`) were listed. New since 1189 is `TeleportToPartner` alone; the other hook on `TeleportToArea` (`MovedAsideProof`)
+  listens for `TeleportToNearestFloor`, which still goes through it.
+
 ## Arcana that go on taking the aim while they are held (package HELDAIM, O572, 2026-12-30): looked into, nothing to repair
 
 Asked by the authors of SPLASHPLACE3 and BOOMLOOK. No code is changed; `coverage/aims.tsv` has the numbers.
@@ -23527,6 +23566,19 @@ The Blitz's step makes that long frame in every lap. The host's goes on at the l
 - *The mod is not changed.* `AtTheWallAsItsFlightWasOver` (OwnShots.cs) is asked last, only for a spark that has no partner: the same cast on both screens, as long a flight within 34 ms, both ends at the spark, no hit on either
   screen, no wizard or enemy within 1.5 units. In both recordings it excuses one spark and the result is MATCH.
 - *Test:* `WallSparkTests`, both directions, with seven neighbours that stay red.
+
+### Package LANCELIVESLONGER (O1270, 2027-01-02): an Ice Lance that stood in a wall for a moment on one screen only
+- *Seen:* step-ways-3p at 120 pictures a second 2027-01-02_06-02-57 (L3, 1311), 39.3 s: "IceLance of w1 was there for 0.9 s on the host and for 0.5 s" on both guests; 44.4 s the other way about, 0.5 s on the host and on one guest, 0.9 s on the other.
+  Also step-ways 2026-12-30_20-57-31 (L0, 965), 145.0 s, with today's comparison.
+- *Cause:* the race of the clock with the wall that STEPSPARK (above) and `LastWalls` describe. The lance flies 0.4 s, 16 units. `IceLance.HandleWallCollision` shows a spark and gives it 0.35 s more, in the wall (`RefreshFlightTime`); then it bursts.
+  Over before its wall, it bursts where it is. The wall lay just at the end of the flight: in the first case the spark came at 39.80 s on the host and its burst 0.35 s later, and both guests' had burst at 39.78 s, a unit before the wall.
+  Nobody was there and nobody was hit. The spark of that moment was let off already; how long the lance was there is compared only since `ThingsThatLasted`.
+- *The mod is not changed.* No word of the host's can be there in time: the guest's has burst already, or stands in the wall already. To end the flight by a look ahead at the wall was rejected with `LastWalls`: it only moves the edge. Row 145 of the list of what is left on purpose.
+- *The comparison:* `InTheWallAsItsFlightWasOver` (ThingsThatLasted.cs), for an IceLance only: the difference is those 0.35 s (within 0.05), and as long before the end of the longer one there is the spark at its place that `AtTheWallAsItsFlightWasOver` lets off,
+  by all that it asks: the same cast, as long a flight within 34 ms, both ends at the spark, no hit, nobody within 1.5 units. No limit is wider.
+- *The kind:* a shot that goes on for a while at a wall and not at the end of its flight. The short form of the lance stays 0.125 s, below what is told. Others with a work of their own at a wall (Wind Falcon, Vacuum Shot, Twister, Fire Bounce, Fire Mine; stuck chaos swords have the host's word)
+  have shown no such row, and a frost lancer's lance neither: not let off, so they would be told.
+- *Guard:* `ALanceInTheWallAsItsFlightWasOver` (WallSparkTests), both directions, with seven neighbours that stay red.
 
 ### Package SWAPCASTLOST (O564): an arcana that was swapped in under a held button went off on its player's screen only
 - *Seen:* moments-1 2026-12-30_19-02-02 (L1, 954), 207.2 s (steps.strike.swap.guest): the guest swapped its arcana 298 ms into UseChaosSwordStorm and cast ShootFireball in the same frame, by the same
@@ -25761,6 +25813,19 @@ Each was told before under the same words, and each time another cause stood beh
   Only one of them ran with BOOMERANGWAY.
 - **Test:** `PlacesTests.NamesThatMayBeAnywhere`: both names 4 units apart are told now.
 
+### A fire boomerang's sound is judged along its way (package SPINSPLACE, O1116, 2027-01-01, on combined-1207, comparison only)
+
+- **Seen:** enemies-flame 2027-01-01_13-44-48, 24.9 s, the only row: `FireSpinLoop` 1.5 units apart (limit 1.5). By the host's sounds before and after it the guest's boomerang was about 0.1 units from the host's then.
+- **Cause, the comparison's:** `FireBoomerang.PlayAudio` begins the sound anew whenever the last one is over, every 0.17 s, where the boomerang is just then. At 16 units a second the host's own lie up to 2.99 units apart.
+  The guest's boomerang came 73 ms later, so one of its sounds fell midway: 1.50 and 1.51 from the two, and 0.19 off the line between them.
+- **Now** the sound is among `trails`: it counts from the line between two of the host's. After the host's last one a guest's may lie on along that way, as far as it flew in the time between (`PastTheHostsLastOne`; 16 such cases of 1 January, none further, 0.26 units beside at most).
+- **Given up:** a boomerang on the right way but too late is not told by this sound any more.
+- **Judged again, old tool against new:** 18 runs of 1 January (enemies-flame, last-shots-1): the one row is gone, nothing else changed. The fault of O731 stays red as before (enemies-flame+fps120 2026-12-31_11-34-49, playthrough-hard 2026-12-30_14-26-02, four rows each).
+- **The same kind** (188 kept runs): `IgnitionOrbLoop` at most 1.95 units a step, fine. `PoisonEmit` never sounds: `PoisonArrow.PlayAudio` asks only when it has a source, and nothing gives it the first. `StandardSpin` of a poison bolas: up to 7.4 units in 0.53 s, but only one to three a flight, at the same moment of it on
+  every screen; no false row came of it, and the line (300 ms) does not reach from one to the next, so it is left as it was. `TornadoLoop`: no single moving one could be measured, left as it was.
+- **Guard:** `beads` in the rules names such sounds with their shots. If the host's own lie more than 1.75 times the limit apart in one flight, a WARNING says so (`BeadsTooFarApart`). Twice the limit would have missed this very boomerang (2.99).
+- **Tests:** `BeadsOnAFlightTests` (the recorded case, the old fault, beside the way, too far on, after the last one).
+
 ## A signature that was full anew came without its flash (package METERGREETS, O831, 2026-12-31, on combined-1036)
 - **Seen:** at 120 pictures the host's full meter flashed and sounded, and on the guest nothing did, once in 19 (relics-12 2026-12-31_09-08-51, 132.4 s; relics-duel-6 2026-12-31_10-30-38, 154.0 s). The guest's log says "back without a greeting: the host's wizard never used it".
 - **Cause:** the relic test empties the meters on every screen and fills them again soon. A ready signature that is gone here counts as used (`SpentMeter.IsOld`), and the host's news are left aside for 15 inputs, a quarter of a second. All news that the host's meter was empty fell into that time, so the full one after it was taken for the old one, given back.
@@ -25812,6 +25877,26 @@ Each was told before under the same words, and each time another cause stood beh
 - 0.33 units are within what an own wizard may be apart. Nobody was hit; the host decides hits.
 - **Repair:** `GrazedByAnOwnShotBesideTheHosts` (tools/SyncCompare/GrazedByOne.cs).
 - *Test:* `GrazedByOneTests`, the recorded case and near ones that stay red.
+## The smoke of a Vacuum Flame and of a Fire Arc that ended elsewhere on one screen (package SMOKEFROMTHEHAND, O1208, 2027-01-02, on combined-1299; comparison only)
+
+- **Seen, 1:** clear-view-versus-4p 2027-01-02_04-35-51 at 120 pictures a second, 68.7 s, only on the screen of the caster itself: `SmokeEmitter` 4.1 units apart (limit 1.5), two rows.
+- **Cause, 1:** a blow met the host's wizard with the Vacuum Flame still over his head, and the flame went out there. On its player's own screen it had been thrown at the latest 24 ms before the word of that blow came, and it went out
+  where it was by then, 1.7 units on. `VacuumFlame.ResetProjectile` lays four puffs in a square of 2 by 2.4 units and one in the middle; the pairing took the corners that lay nearest and left two that are 4.1 units apart.
+  The other two guests, whose copies still held it, have the smoke where the host has it.
+- **Why the mod stays as it is:** the own cast answers the button at once, and the word of the blow cannot be there sooner. The mod ends the flame as the word comes. Smoke at the hand, where no flame is any more, or a flame that is gone
+  without any would both look wrong to its player.
+- **Seen, 2:** clear-view-cost 2027-01-01_20-53-12, 35.5 s, on all three guests: `SmokeEmitter` 2.8 units apart. Booked as the same, but another cause.
+- **Cause, 2:** slot 1 stood at the side wall of the arena. The host's Fire Arc was made at (11.76, 43.37) and ended in its first picture; the guests' were made 0.08 units to the side, at (11.68, 43.53 to 43.57), and flew on for 2.7 units. That it was
+  the wall is concluded, not read in a log line of that moment (the log leaves out similar lines): the host tells its guests of an arc that a blade or a shot ended, and they had no such word; and arcs made there end at once on every screen (32.2 s, same wizard).
+  A wall ends each copy by itself (coverage/walls.tsv), so a tenth of a unit decides. What the arc strikes is the host's anyway.
+- *Now* the comparison leaves out two things (SmokeOfItsEnd.cs). `SmokeOfAFlameStillInTheHandThere`: only the guest's own flame of that cast, in the hand on the host, thrown here at most 250 ms before, on the way of that throw and at most
+  3 units on, with the same numbered blow in the same picture on both, and only if all five puffs are there on both screens. `SmokeOfAnArcMadeAtAWall`: only the two ends of one and the same arc, made within 0.3 units, over at once on one
+  screen alone, and only if another arc made within 0.75 units of it ended at once on both screens.
+- **Kind:** an end that lies where the thing was, and the thing was elsewhere by a moment or by a tenth of a unit. **Where else:** of the held balls Water Ball has its rule (`DropsRoundABallThatABlowEnded`), Fireball too (`SmokeAsTheBallLeftTheHand`); Wind Ball
+  leaves only a sound. Exploding Boulder (leaves, thorns) and Charged Arrow (a puff of wind) end with an effect at their place as well and could show the same; no run has, so nothing is let off for them.
+- **Guard:** `SmokeOfItsEndTests`, both as recorded, the arc also the other way round, and 17 neighbours that stay red.
+- **Judged again:** the first run is MATCH on all three guests. In the second the smoke rows are gone; its row at 39.8 s (IcicleFormEffect) stays in that old recording, for O1197 repaired the recorder.
+
 ## The smoke of a Fireball that begins just as the ball leaves the hand (package PUFFINHAND, O880, 2026-12-31; comparison only)
 
 - **Seen:** relics-duel-8 2026-12-31_15-58-08 at 120 pictures a second, 105.3 s: `SmokeEmitter` 1.55 units apart (limit 1.5). It is the smoke of the host's own signature Fireball. The same row was in memory-rounds 2026-12-30_16-59-59, 68.6 s, "no repair yet".
@@ -26100,7 +26185,7 @@ Night of 31 December at 120 on version 1029. Each step was looked up in its reco
   *by reading, not measured.* The copy's own aim is set to the other side in this step now, so that only the host's word about the aim can put it right.
 - **stun-edge `dash-signature-apart`:** the guest's pictures are 16 ms long there until its signature began. *Not proven:* that the shorter picture was the reason.
 - **stun-edge `short-stun-slow`:** up to three more laps, each with pictures 16 ms longer, as long as no news ended a stun. All laps count for the verdict. **Open:** why at 120 none of three stuns was ended by the news.
-- **host-quits:** one press on Quit had no effect in one run. The step presses again after half a second, at most five times, and notes each press that had none (`answer-without-effect`). **Open:** why the game did not take it; none was found in its code.
+- **host-quits:** one press on Quit had no effect in one run. The step presses again after half a second, at most five times, and notes each press that had none (`answer-without-effect`). Found on 2027-01-02: the trophy shelf had taken the question away (package GOODBYELOST, below); the step presses once again.
 - **spike-turned was red in its trial of five laps** (2026-12-31_17-40-22): "the guest's wizard on the host's screen moved 129 % unevenly, 105 % where they are played". Not the laps: every run since the word is held back for one frame only has 127 to 130 beside 105 to 110, but was too short to be judged; the two rehearsals with 0.05 s had 115 beside 113. The test lets the copy begin each strike a quarter further round and the mod turns it, so its hop goes around a corner. The test says so now (`SyncRecorder.StrikeTurned`), and those seconds do not say how even that wizard goes (`TurnedByTheTestInThatSecond`; test `ASecondInWhichATestLetACopyBeTurnedDoesNotSayHowEvenItGoes`). By reading and these numbers; no run of the same strikes without the turn was there to compare.
 ### A phantom knight whose target is thrown away just then (KNIGHTSCHASE, O657, 31 Dec, on 1054)
 
@@ -27064,6 +27149,34 @@ Both rows are of moments-random 2026-12-31_20-12-31 (L0).
 - **Tests:** `LaunchWayTests.WhatWasStoppedBeforeItsFirstStepHasNoWay`; `CompareTests.PicturesThatBeginAgain`, from 0.64 and from 0.65.
   The first judges what has no way; that the recorder says so for such a dragon (`TurnRecorder.WayOf`) is proven by reading and by that run only, for it passes with the old recorder too. No step of a test makes the case on purpose.
 
+## Own darts thrown at a slant at a knight who flies along the floor (package DARTSAPART, O1177, 2027-01-01, on combined-1242; the comparison only)
+
+- **Seen:** spells-lightning 2027-01-01_22-21-27 (1238, 60 pictures), `LightningHitEffect` 1.5 units apart at 96.5 s and 3.3 at 96.6 s. The next play was green. The rules of LOOPSTAYED and VOLLEYSPARK do not take them: judged again with 1242, both rows stayed.
+- **What it was:** the last sparks of three darts of the guest's own Shock Volley. Each struck knight 16390 while blows were throwing him, on the guest 86 to 211 ms sooner and 1.5, 2.0 and 3.4 units before the host's. The row at 96.6 s was of two different darts,
+  the host's third and the guest's fourth. From the dart's own place at the blow to its end each pair flew the same way to a quarter of a degree, and as far to within 0.6 units: the same dice, the same one struck.
+- **Why `EndOfADartFromWhereItsTargetWasThen` refused them,** three things:
+  - It took a touch over half a unit beside the dart's line only if it was as far beside on both screens. But a dart at 12 degrees strikes one who flies along the floor the further beside its line the further he has come (0.33 and 0.64 units). Now two flights that are alike do as well.
+  - The fourth dart: the guest's game stood 91 ms (a garbage collection) right after that throw. The host holds the next dart of a volley until the word of it is there (`VolleyShots`, on purpose), threw 103 ms after the guest instead of 30 to 50, and the knight had flown on.
+    Now such a frame between throw and touch counts, for alike flights only.
+  - The guard that no spark is left on one screen alone was asked once for the whole recording: a false end in the next volley, 2.4 s later (LOOPSTAYED knows its kind), kept all darts of the run from being let off. Now it is asked beside each dart, within 0.3 s.
+- **Not repaired in the mod:** the own dart acts at once and strikes the enemy where its player sees him; the host decides the blows. Blows, numbers and health were not told apart in that run.
+- **Judged again:** that run matches. Ten more kept runs of spells-lightning have the same rows as before, also those of 2026-12-31_03-29-32 and 2026-12-30_13-36-15, which were the mod's.
+- **The kind:** Thunder Orb, Volt Splinter, Bouncing Water and Ion Spear go on to a next one too. This rule is for darts only, and no row of theirs is known; they were not looked through in recordings.
+- **Test:** `PlacesTests.AnOwnDartThrownAtASlantAtOneWhoFliesAlongTheFloor`, two let off and seven told; `EachSparkIsComparedWithTheEndOfItsOwnDart` with a spark too many in the next volley (let off) and beside the darts (told). No step in the game, because no line of the mod is changed.
+
+## An own dart that struck a thrown wizard sooner (package VOLLEYSPARK, O1147, 2027-01-01, on combined-1235; the comparison only)
+
+- **Seen:** spells-versus-lightning-guest 2027-01-01_18-03-54 (1207), 202.2 and 204.6 s, and at 120 pictures 21-51-15 (1233), 202.5 and 202.8 s: last sparks of the guest's own Shock Volley 1.5 to 2.6 units apart. Always the dart after one that had thrown the host's wizard.
+- **The blow came sooner.** The guest's own darts are 20 to 50 ms ahead, so they strike a wizard who is being thrown 0.3 to 1.9 units before the place where the host's strike him. 204.6 and 202.8 s: both sprang back alike, and the ends lie as far apart
+  as the blows. `EndOfADartFromWhereItsTargetWasThen` knew that for enemies only.
+- **Ten and fourteen degrees** (202.2 and 202.5 s): the consequence of that same earlier contact, no fault of the flight or of the dice. In versus `Entity.GetAllTargetsInRange` looks among all wizards, and `ShockDart.HandleCollision` leaves out only the one just struck,
+  so the wizard that threw is a target too: within 8 units of a point 3.2 units ahead of the dart, about 5 from that wizard. The guest's struck at 4.7 and 4.8 units and flew back at its own wizard, to within 0.03 units of its body; the host's struck at 5.1 and rolled its way.
+  The darts that struck further off on both screens all sprang alike.
+- **Now** the rule counts a wizard as well, and lets another way pass only if the nearer of the two flew at the wizard that threw it, the other did not, they lie about that reach, and both flew as far. Not repaired in the mod: the own dart acts at once, and the host decides the blows.
+- **Judged again:** ten kept runs of spells-versus-lightning. The four rows are gone, no other row went or came.
+- **The kind:** every shot that goes on to a next target from whom it touched (Thunder Orb, Volt Splinter, Bouncing Water, Ion Spear) picks it by a range in the same way. They were not looked through for this; no row of theirs is known.
+- **Test:** `PlacesTests.AnOwnDartThatStruckAThrownWizardSooner`, two let off and seven told. No step in the game, because no line of the mod is changed.
+
 ## The last sparks of several darts of one volley were paired crosswise (package SPARKSCROSSED, O1005, 2027-01-01, on combined-1123, the comparison)
 
 - **Seen:** spells-lightning 2027-01-01_02-46-41 (1120), 96.4 s: LightningHitEffect at (1.99, 34.16) on the host and at (-2.87, 35.44) on the guest, 5.0 units apart.
@@ -27073,6 +27186,36 @@ Both rows are of moments-random 2026-12-31_20-12-31 (L0).
 - **Now:** each dart's end is first compared with the end of the same dart (`OneToOne`, by the same rule with the same limits). Not if a spark is then left on one screen alone: nothing else would say that it is missing.
 - **A flash that the recorder left out** beside another one is said with its place (`hid`) and counts as the flash of the touch (2026-12-31_23-56-45, 98.4 s, 2.0 units).
 - **Judged again:** those two runs have no such row any more. The rows of 2026-12-30_13-36-15 and 2026-12-31_03-29-32, which were the mod's (SPARKSLEFT, the burst seen twice), stay.
+
+## The hum of Volt Splinter that begins again between the last two splinters (package PINBALLALONE, O1293, 2027-01-02, on combined-1328; the comparison only)
+
+- **Seen:** spells-lightning 2027-01-02_08-01-27 (1327), 337.5 s: `LightningPinball`, 1 of the host's 14 had none on the guest.
+- **What happened:** the signature of the host's wizard, cast at 332.270, six splinters with one hum. On the host five ended at 337.490, the hum began again at 337.504, and the sixth ended at 337.506. The guest's six ended in one picture (337.515).
+- **Who does it: the game, not `LoopSounds`.** `VoltSplinterProjectile.spinAudio` is static. Each splinter that ends stops it (`ResetProjectile`), and the next step of one that still circles begins it again (`PlaySpinAudio`).
+- **How often:** 291 kept recordings with this hum have 1765 beginnings, 526 of them in flight, on hosts and guests alike. 271 came within 40 ms after a splinter had ended. In 12 of them, 8 about 5.2 s after the hum before, the last splinter ended within 20 ms after it.
+  Most were never told, because another hum of the same name lay within 2 s on the other screen.
+- **No repair in the mod:** the game does the same without it. To keep the hum going over the end of a splinter would change how the game sounds.
+- **Now** `HumBetweenTheLastTwoSplinters` (`LastSplinters.cs`), a part of `HumOfTheLastSplinters`. That rule asked for an earlier hum 2 to 3.5 s before, which fits no flight of 5.2 s. The new part asks for the cause: a splinter of the same wizard ended a picture before at most,
+  every one that is left ends within a picture, and the other screen had a hum of that cast. Its old comment said that the hum "runs out"; it is a loop and does not.
+- **Kind:** a rule with a length of time in place of its cause. The other five rules of `KeptAsHarmless.cs` were not gone through for it.
+- **Still told:** a splinter that circles on for 90 ms or more, other splinters that ended long before, none at all, another wizard's, a cast that the other screen never had.
+- **Not known:** 201 beginnings in flight have no splinter's end shortly before them. Something else had silenced the source or taken it. Not looked into.
+- **Judged again,** old rules against new: this run, soak-coop-3p 2026-12-30_08-35-52 and the newest runs of spells-lightning. This row goes, no other changes.
+- **Seen on the way (O1299):** a splinter that ends stops its source also if that plays another sound by then. `LoopSounds.Known` has no row for it.
+- *Test:* `KeptAsHarmlessTests.TheHumBetweenTheLastTwoSplintersMayBeginOnceMore`, seven cases on either screen, one let off and six told. No step in the game, because no line of the mod is changed.
+
+## An own claymore ahead of the host's, and an own dart that showed a false end (package LOOPSTAYED, O1162, 2027-01-01, on combined-1232; the comparison only)
+
+- **Seen:** spells-lightning 2027-01-01_21-37-41 (1232). 222.4 s: `BallLightningLoop`, 1 of the guest's 175 had none on the host. 100.1 s: `LightningHitEffect` at (9.50, 39.03) on the host, at (-3.29, 41.16) on the guest, 13.0 units apart.
+- **Not from 1232** (BURSTUNREAD2, shots that stand with their clocks): neither the claymore nor the dart goes through `FriendShots`, and the times below need no clock that stood.
+- **222.4 s, the guest's own Bolt Claymore beside a knight.** Made at 222.380, hum of its first picture at 222.396, off at 222.446. The host's was made at 222.426 and went off at 222.442, before its first picture, so it never hummed.
+  The guest's went off 4 ms after the host's, as soon as the word can. `HumOfAClaymoreThatWaitedForTheWord` counted from the making: 66 ms, and the own wizard had been 46 ms ahead. For the own one it now counts from the host's strike.
+- **100.1 s, one dart of the guest's own Shock Volley.** It struck a thrown knight at 99.988 and the host's struck the same one at 100.075, 1.7 units further on. Both flew on alike. The host's grazed the next knight at 100.239; the guest's passed him,
+  showed its end at 100.238 (`ReboundSync.ShowsItsEnd`), had the word a moment later ("ShockDart Touch at (2.3, 40.0)" in its log), flew on from there, and both ended at (0.89, 35.18). Two sparks were left, one of the touch and one of that end.
+  New rule `TouchAndEndBeforeTheWordOfTheNextTouch`. Not repaired in the mod: the own dart acts at once; to hold its end back would show every end late.
+- **Judged again:** ten kept runs of spells-lightning. Each of the two lets off one row more, both in this run; the two rows of 2026-12-31_03-29-32, which were the mod's (SPARKSLEFT), stay.
+- **Not the same:** VOLLEYSPARK (O1147, versus). There one dart (204.6 s) met a thrown wizard sooner, which `EndOfADartFromWhereItsTargetWasThen` knows for enemies only; another (202.2 s) left the wizard about ten degrees another way, and why is not known. Open.
+- **Tests:** `AspectsTests.AnOwnClaymoreAheadOfTheHostsHumsUntilTheWordIsThere`, `PlacesTests.AnOwnDartThatShowedItsEndBeforeTheWordOfItsNextTouch` (as recorded, and ten that are still told). No step in the game, because no line of the mod is changed.
 
 ## What a swing touched after a hit had stopped it on the other screen (package SWINGKNOCK, O1013, 2027-01-01, on combined-1124; the comparison only)
 
@@ -27085,6 +27228,32 @@ Both rows are of moments-random 2026-12-31_20-12-31 (L0).
   due to touch, and the same hit ends the swing here within 100 ms. Not if the swing struck anybody or a wizard or another enemy stands at the knock. The sound of the swing is the clock, for slow motion puts the states apart.
 - **Still told:** single knocks that are no such burst, among them 144.9 s of 2027-01-01_01-20-34 and 219.5 s of 2026-12-31_21-10-11, each alone on one screen. They were not looked into.
 - *Test:* `SwingKnocksTests`, ten cases on either screen, two let off and eight told.
+## A swing that sounded before the word of the blow that stopped it was there (package KNIGHTHEARDFIRST, O971, 2027-01-01, on combined-1213; the comparison only)
+
+- **Seen:** spells-earth+fps120 2026-12-31_21-57-32 (1084), 53.4 s, and 22-51-41 (1093), 53.2 s: the guest heard a knight's swing (KnightAttack) that the host did not. A blow of 5 had stopped the host's knight 9 ms before its sound, or in the very frame.
+- **What happened** (times from the host's blow): in the first the guest had the number of the blow after 10 ms, its copy sounded after 24 ms, the stun was there after 33 ms. In the second the copy sounded 3 ms *before* the host's blow, as slow motion
+  had ended 15 ms sooner there, and heard of the stun after 35 ms. The stun goes with the stream of the enemies, 20 times a second; the number goes out at once, but does not say whether the blow stunned.
+- **How often:** in 185 kept runs of 31 December and 1 January 1233 swings of knights were heard on a guest and ended by a blow on both screens; three of them on the guest only (24, 0 and 3 ms from the host's blow, before or after). Of the sounds of other enemies' attacks (rogues, ghouls, blobs,
+  mimics, lancers, archers, mages) none was. In later runs of the same step the swing sounds on both screens 10 ms before the blow, or the blow does not fall there: luck, no repair.
+- **No repair in the mod:** in none of the three was the word of the stun there. To hold a swing back until the next message, up to 50 ms, would make right ones late. It is row 4 of what is left on purpose (a sound of an attack that a blow stopped first).
+  The other way about, a swing that the host's had made and the copy not yet, has been made up for since HELPERS440.
+- **Now** (`SwungBeforeTheWordOfTheBlow`, `SwingsBeforeTheWord.cs`): let off if the same attack was ended by a blow that both screens saw, the copy heard of it after its sound and within 50 ms of the host's blow and one picture (one message of the stream), and the host's picture lacked
+  no more of the sound than that word took. It is for every enemy whose swing sounds by its picture (`Enemy.AttackState`). `OfASwingCutOffAsItSounded` knew only a blow in the frame of the sound.
+- **Who told of it:** the comparison itself does not name these two, as the host's other knight sounded within 2 s. The package SOUNDPARTNER (not saved yet) does, and O974 will make it red.
+- *Test:* `SwingsBeforeTheWordTests`, both as recorded and ten that are still told.
+
+## The row of a picture that a blow ended can come two long frames after it (package KNIGHTSWINGONCE, O1148, 2027-01-01, on combined-1218; the comparison only)
+
+- **Seen:** spells-fire 2027-01-01_18-31-37 (1218), 116.3 s, its only row: a knight's swing (KnightAttack) on the guest and none on the host within 2 s.
+- **What happened** (knight 16389 under the host's Summon Meteor Strike; times from the host's blow): the blow ended the host's swing 304 ms into its picture, just before it sounds. The guest's copy, which lagged, had its own hit at -13 ms, the number at 19, sounded at 41 at 324 ms of its
+  picture, and had the word of the stun at 43, in the frame of the sound. That is what `StruckAtTheSamePicture` and `SwungBeforeTheWordOfTheBlow` (O971) are for.
+- **Why neither took it:** both read from the row of the guest's picture how far it had come, and looked for that row at most 25 ms after the word. It is written at the end of the next frame. The storm made two frames of about 20 ms, too short to be on record as slow, and the word
+  came early in the first: 34 ms. In 60 runs of 31 December and 1 January 6 of 1440 such rows of a guest came later than 25 ms.
+- **Now** the row is also known by what it is (`PictureThatTheWordEnded`, `SwingsBeforeTheWord.cs`): the first after the word, of a picture that was on as the word came, with the stun as the next picture. No limit is wider: how far the two pictures may be apart, and how long the word may take, is as before.
+  It is for every enemy whose swing sounds by its picture (`Enemy.AttackState.PlayAttackAudio`: all of them, blobs and mimics too).
+- **No repair in the mod**, for the reason of O971 (row 4 of what is left on purpose). The host's rows are still looked for within 25 ms (1 of 1980 came later), and so is the picture in `StoodAPictureInSlowMotion`: no run has shown either to fail.
+- *Test:* `SwingsBeforeTheWordTests.TheRowOfThePictureThatTheWordEndedMayComeLate`: as recorded, once by each rule, and seven lone swings that are still told.
+
 ## A whole run is compared, also after a guest left and came back (package WHOLERUN, O1014, 2027-01-01, on combined-1127; the comparison only)
 
 - **Seen:** moments-random-menus was green with 20.9 s of 457 s compared. `scripts/compare-run.ps1` took of a guest that joins again only its newest recording, and of that only what came after the host's last
@@ -27252,6 +27421,17 @@ roles 2027-01-01_03-37-02 (1128), second session, two reds with two causes. No f
 - **The same kind, looked through in the game's code** (everything that calls `Movement.OrbitTarget` and is let go from there): the ice boss's water orbs (`ShotPlaceSync.OrbAims` has them), his water bombs (fly to places around their target, by shared dice), homing missiles (fly at their
   target from wherever they are, so the way differs by no more than their place does), the chaos weapons (`WeaponsGo`). The ball lightning's small ones leave by their number, not by a ring. Found nothing to repair. The metal orbs and the mages do not use this method.
 - *Test:* attack-meets-4 `FinalBoss-ball-sends-hunters`: the guest's ring is turned a quarter round just before the touch.
+## Legs that go slow for a moment longer, after a swing (package LEGSATQUARTER, O1226, 2027-01-02, on combined-1276; comparison only)
+
+- **Seen:** clear-view-versus-4p 2027-01-02_02-15-08 (1274), 63.6 s: the picture Run of the guest's own wizard in slot 3 went 0.29 times through in a second, 0.65 on the host.
+- **Cause, the original's, as in LEGSPACE below:** the game looks only every 0.25 s how fast the legs go. The same slow (2.25 for 9) was on both. The guest's run began some 40 ms earlier and its slow ended some 30 ms later, as worked out from its steps, so the host's second look came just after the
+  end and the guest's just before. The guest's legs stayed slow until the run turned to the side; the wizard itself was as fast as the host's, and at the same places. The refused or cut cast before had nothing to do with it.
+- **Why `LookedAtItsSpeedApart` did not know it:** (1) the recorder looks at the speed every 265 ms, and its last look on the host was still in a swing (2.00, not 2.25), so it took it for another slow; (2) it took the quicker of the two mean paces for the full one, which is right only
+  if one picture was at full pace all along.
+- **Now** how much the slow takes off is read from the speed of a dash, which a swing does not change, and the full pace from how long the picture takes to go through. One look, 0.25 s, is the limit as before. New: neither picture may have gone slower than the slow makes it.
+- **Not mended in the mod:** the game alone does the same after every slow, for at most 0.25 s.
+- **Tests:** `LegsPaceTests.LegsAfterASwingInASlow`, as recorded and the other way round, and five cases that are still told.
+
 ## The legs of a wizard whose slow has just ended (package LEGSPACE, O1030, 2027-01-01, on combined-1141; comparison only)
 
 - **Seen:** versus-match-air 2027-01-01_05-02-59 (1141), 83.2 s: the picture Run of slot 2 went 1.12 times through in a second on client2, 1.67 on the host, for 0.22 s. On client3, its own screen, it was as on client2.
@@ -27432,6 +27612,7 @@ roles 2027-01-01_03-37-02 (1128), second session, two reds with two causes. No f
 - **Taken back:** the comparison's rule `StoppedBeforeItsLateStroke` (package LATESWING), which had called the row of 06-12-12 harmless. It would have hidden this fault. The count of puffs from that package stays.
 - **Test:** swing-cut-next and swing-cut-next-versus: the blow comes in the host's second swing, the guest's copy moves at a fifth of the speed and is in its first.
 - **Not covered:** one press for each swing (the copy cannot know whether the one before had struck), a copy that is two swings behind (one stroke is made, one is missing), and a fall or death instead of a blow. None of them was seen.
+- **Since then:** a copy that is more than one swing behind was seen and is covered (package TOUCHUNSEEN, O1167).
 
 ## The last boss glows on as he falls where the host's does (package GLOWFALL, O1039, 2027-01-01, on combined-1144)
 
@@ -27444,6 +27625,9 @@ roles 2027-01-01_03-37-02 (1128), second session, two reds with two causes. No f
 - **Weight:** looks only. He cannot be hit while he gets up, and the glow warns of nothing there.
 - **Tests:** attack-meets `FinalBoss-glow-stays`, `FinalBoss-glow-goes-out`; `BossFormsTests.HeGlowsAsHeFallsIfTheHostsStoodLongEnough`. Counter-proof GLOWFALLOFF: `LastBossPuppet.Falls` returns at once.
   There the second step has him glow on both screens after 33 ms on the host: the rule of 80 ms is the mod's choice for a case in which the game itself goes one way or the other.
+- **The test read the wrong time** (package GLOWNEAR, O1118, 2027-01-01, on combined-1207; the test only): `FinalBoss-glow-goes-out` was red in attack-meets-4 2027-01-01_14-03-30, "33 ms on the host", and both glowed. The mod was right: he had stood for 82 ms. The guest was asked to get ready
+  once the boss stood in his stance, and the host began to watch when the answer came, 32 to 49 ms later in all runs; the limit was crossed by chance. Now both screens watch from his fall on, the blow falls by the host's own time of the state (`EnemyNetId.StateSince`), and the told number has to agree
+  with what the test saw (25 ms). A try in which either screen is within 10 ms of the 80 does not count; each is named with its numbers, six tries at the most, then the step fails. So that this stays rare the guest holds the news of his fall for 0.1 s: with 0.065 s its copy stood for 67 to 83 ms in 8 of 10 tries at 60 pictures a second. The other steps of attack-meets that measure a time begin the state themselves or watch before it begins.
 ## A dash that ice ends leaves its thing where the word said, on the host too (package ICEENDSDASH2, O1042, 2027-01-01, on combined-1154)
 
 - **Seen** (moments-versus 2027-01-01_05-51-26, 105.6 s, dash.strike.freeze.guest, and 2026-12-29_13-06-24, 97.8 s): a Chained Dash was frozen in its first picture. Its lightning struck six times on the host and on neither guest.
@@ -27570,6 +27754,22 @@ Read out of three plays of versus-match-chaos at once (2027-01-01_06-35-26, 06-4
 - **What a player sees:** the same as in the original game when it stutters: a second blow of the barrage sooner than else. The guest was told of it and showed it. Nothing of the mod to repair.
 - **Now:** the step asks for both: within 0.06 s of the burst, and while the game still spares him (`AutoTest/ShardRow.cs`, the touch: `GroundAimsProof.OrbTouched`). On the guest both times are the same, so what the step is about is as strict as before.
 - **Tests:** `EnemyDeathTests.AShardIsTooSoonOnlyWhileTheGameSparesTheWizard` with the numbers of that run; the step with `NoteTouch` left out of `ShotPlaceSync.NoteTouches` has to fail on the guest.
+
+## The picture of 74 ms before the fifth knight of a thrown target (package KNIGHTASIDE, O1170, 2027-01-01, on combined-1240; test only)
+
+- **Seen:** shots-apart-versus 2027-01-01_22-21-52 (1236), `knights-thrown-guest`: knight 4 of the guest struck 2.0 units beside the host's (limit 1.5).
+- **Cause, the step's and the computer's:** the step lets the guest's knights set out 0.3 s before the host's, longer than one waits for the host's word (0.25 s and a round trip). The later ones therefore strike without it in
+  every cast, about 0.3 s before the host's, and at the same place only as long as the host's come right after and the target has not been thrown on. Two things came together in this cast, both on the host:
+  - its first knight struck one step later than usual, so that its third struck after both second strikes of the first two, and the target flew on outward instead of back (4 of 58 casts of versus);
+  - a picture of 74 ms (garbage collection, 67 ms) came just before its fifth set out. That one struck 0.5 s after the guest's, at 1372 ms instead of 1123 to 1180. The guest's struck where it does in every good run.
+- **How much each makes:** the first alone 1.2 and 1.3 units (2026-12-31_18-58-10, 2027-01-01_07-22-07), the second alone 0.3 to 0.5 (four casts with a staged picture), both 2.0. The first alone stays within the limit by 0.2
+  units in the two casts seen; if it is ever red without a long picture, that lead of 0.3 s is the thing to change.
+- **In a game** no knight is 0.3 s ahead by the line alone: the own cast is ahead by the round trip, and the wait has that on top. Nothing in `KnightRuns` was changed. KNIGHTSWINGONCE (1220) changed the comparison only.
+- **Now** a try is played again, as in `knights-side`, if the host's picture stood for over 45 ms before each of its knights had struck once, and every knight that is apart had struck without the word (`Attempt.PictureMadeIt`).
+  The limit is as before, and the last of three tries is judged as it is. No other step lets a knight set out farther ahead than it waits.
+- **Proof:** the unit test `OnlyALongPictureExcusesWhatKnewNothingOfTheWord`. KNIGHTASIDENAP and KNIGHTASIDEOFF stage both in the first try of shots-apart-versus, with and without the change: as the host's first knight has struck,
+  its third is set back by 0.025 s of its way and the host stands still for 67 ms. Three of four such casts were 1.5 to 1.7 units apart. Without the change `knights-thrown-host` was red; with it both tries were played again and
+  passed. In the fourth, the guest's without the change, the third knight came too late to matter (0.5), and it passed.
 
 ## The third knight that the step put in reach of a thrown target (package THROWNFIRSTTWO, O1063, 2027-01-01; test only)
 
@@ -27887,6 +28087,17 @@ the recorder, which leaves out the same sound within 0.05 s and 1.5 units of the
   It passed for the end of the row. Whether it came within the 50 ms was chance, so the same step was clean in the trial before.
 - **Now:** whatever does not stand beside the shot, seen along its own way, is none of its row.
 - **Tests:** `LongRowsTests.OneSentOnIsNoneOfTheRow` (as recorded; between two lanes and beside the row stay red). Of 20 other guests' recordings of attack-meets-4 and last-boss-3 none changed.
+## Glows that came and went in a step that holds the guest back (package CHARGEGLOWSTAYS, O1142, 2027-01-01, on combined-1214; comparison only)
+
+- **Seen:** attack-meets-4, 2027-01-01_17-16-21_L0 (1213), the only row: "At 185.4 s effect ChaosChargeEffect went on on the guest for longer than 5.0 s, on the host none did", in the step `FinalBoss-erasers-touched`, which passed.
+- **No glow stayed.** `ChaosChargeEffect` is here the glow of a laser orb as it charges (`LaserOrbAttackState`) and of each of the last boss's erasers (`ChaosEraser.FixedUpdate`, once, 0.15 s after it set off). The recorder counts once a second. One life of the
+  erasers' glow, 2.04 to 2.10 s, explains every count on both screens: at 188.5 s the host still had the one of 2.04 s, and the guest seven of 1.93 to 2.02 s.
+- **Cause:** the two numbers were by chance never the same for 5 s, as each screen looks at a moment of its own. The rule for that (`ShortOnesSeenAtOtherMoments`) wants a partner for each within 0.25 s. The step holds the states of the enemies back on the guest for 0.2 s (kind
+  `held`), and with the line the glows came 245 to 267 ms later. And one had none: the guest's second eraser took its wizard after 0.07 s, so it never lit its glow; the host's took its own after 0.24 s.
+- **Not caused** by GLOWNEAR (the test only, another glow) or ENDEDSHOTSTOLD (who joins). No other of the 23 runs of attack-meets-4 that are kept has this row: whether the looks fall so is chance.
+- **Now:** the 0.25 s stay. A later one is the partner if it began as long after a state that the test held back as the host's did after its own (`AsLongAfterAHeldBeginning`), and one without partner is none too few if the shot that lights it ended younger on the other screen
+  (`ItsShotWasOverByThen`). Whatever stays on is told as before.
+- **Tests:** `AspectsTests.GlowsAfterAStateThatTheTestHeldBackBeganAllTheSame` (as recorded; no state held, one later than its state, an eraser that flew on without a glow, a glow beside the way and two that stay are red). Six other guests' recordings did not change.
 ## Looks of enemies that died behind the guest's loading screen (package LOOKSBEHINDLOAD, O1102, comparison only, 2027-01-01, on combined-1197)
 
 - **Seen:** boss-sync-last1, 2027-01-01_12-32-05_L6, second recording, 0.3 to 0.8 s: `Layer.Actor`, `Size` and `Outline` of four laser orbs "0 until the end" on the guest.
@@ -27951,3 +28162,1853 @@ the recorder, which leaves out the same sound within 0.05 s and 1.5 units of the
   so its end is not told (read in the game's code), and LateBursts knows what it owes.
 - **Left for later:** a guest's falcon that ended at a wall before the word comes calls no five (LateBursts has no row for it).
 - **Tests:** `arcana-meets-*` and `arcana-meets-versus-*`, guest-misses-there-Falcon-host and -guest: the word is read while the guest's falcon is at the place and has touched nobody. Counter-proof FALCONFIVEOFF.
+
+## The owner plays on the real save while tests run (package OWNERPLAYS, O1108, 2027-01-01, on combined-1206; tools only)
+
+- **Was:** every run that ended after the real save had changed failed, in the game (`save-untouched`) and from outside (`real-save-changed`). Nobody could play.
+- **Found on the way, worse:** the game saves with `File.Create`, which needs the file alone (read in `GameDataManager.SaveToFile`). Each run read all files of the save, from outside twice and in every test game three times.
+  A save of the owner's that fell into such a moment would have failed. A wider share mode does not help, as the game itself allows none.
+- **Now:** the owner's games are known by the place of the exe (`Get-OwnerGames`). While one runs no file of the save is opened, asked again before each (`Get-RealSaveHashes`); test games go by length and time always. That one ran
+  is known from its process or from its log, which is written from its start to its end (`Test-OwnerPlayed`), so one that came and went between two looks counts too.
+- **How a test game that writes to the real save is still noticed:** it refuses to start without its sandbox, ends itself before it writes elsewhere (`GuardWrite`), and its log names its folder. The last is asked of every run that would
+  pass. A changed save is let off only with that proof of every game, and only for the files that the game, Steam and the mod's backup write (`Get-SaveJudgement`). A test game that changed GameData.gd itself past all three
+  while the owner plays would not be told from the owner.
+- **The window in the registry:** tests write theirs all the time, so the owner's game would have started in 1280x720. The watcher puts the owner's back about once a second, writes nothing while they play, and keeps their choice
+  only if their own window shows it (`Update-OwnerSettings`, `owner-window.ps1`).
+- **How 1280x720 was once taken for theirs (31 December, 02:50):** runs inside and outside the Claude app see two registries and two folders for the copy. The copy from inside, where tests had left their window, was carried over by hand
+  (putcopy.ps1). Guard: a window that tests start with is not taken for the owner's while another of theirs is known (`owner-window.xml`).
+- **Tests:** self-test of run-autotest.ps1 with made-up games and a made-up save, `OwnerPlaysTests`. The watcher was tried on a registry key of its own. Not tried: the owner's real game beside real lanes.
+
+## Test games never sign in to Steam by themselves (package WITHOUTSTEAM, O1125, 2027-01-01, on combined-1208; tests and tools only)
+
+**Seen.** The owner wants to play with Steam's invites while tests run. Every test game called `SteamAPI.Init` as the same game and account.
+Lobbies, invites and packets of Steam belong to account and game, not to a process (inferred, nobody has tried it), so a test game could have taken one.
+
+**Cause.** `SteamManager.Awake` signs in. It is made by `InitialLoad.LoadSteam`, and by the question `SteamManager.Initialized` itself, which
+`GameController.Start` and `AchievementManager.Init` ask.
+
+**Repair.** `AutoTest/SteamAway.cs`, put on by `SaveSandbox`, so only in a test build with a scenario; `tools/WithoutMod` and `tools/BaselineProbe` have it
+too. It uses the game's own switch `InitialLoad.useSteamManager`, takes every call to Steam out of the three methods that have one, and ends the game if a `SteamManager` still appears. The save
+folder has "0" in the place of the account number. At the end of each run `steam-away` fails if there is a `SteamManager`, if `SteamAPI.Init` has succeeded,
+or if Steam's overlay is in the game, which a sign-in brings with it. `steam_api64.dll` itself is in memory all the same: it comes as the patches are put on,
+most likely as `SteamManager.Awake` is compiled for its guard. That is no harm: a lobby, a callback or a packet needs `SteamAPI.Init`, and nobody calls it.
+
+**What it cannot do.** `WizardOfLegend.exe` is wrapped by Valve (its entry point lies in a section `.bind`). Seen on four games: Steam's own log of
+processes names a game about 0.5 s after its start, before the mod runs; the sign-in of the game itself came at 9 s. So Steam shows the game as running
+while tests run, and its Play button is not free. The exe and Steam's files stay as they are. Steam must still run for a test game to start.
+
+**Found in its trial: the proof of the save folder looked for a log that had gone.** `save-isolation` was red by "no proof of its own save folder: L3-i1 waiting".
+Since 1207 `run-autotest.ps1` asks at the end of each run whether the log of every game names its sandbox. `-ThenWithoutMod` starts the same games once more, and
+`Invoke-WithoutMod` takes their logs away at its end. All four logs did hold the line. Now `Get-SandboxProofs` asks the first games before the second start, and each
+game without the mod by its own log: one of the four that does not name its folder makes the run red (five cases in `run-autotest.ps1 -SelfTest`). Of the same kind, by
+reading: the first log was copied and not moved, and after an error in that part the log of the game without the mod was kept under the name of the first one. Both mended.
+
+**What stops it from coming back.** `SteamAwayTests` (players get none of it; every plugin with the sandbox has it) and `Assert-Sandboxed`, which starts no game
+whose plugin is without it.
+
+**No longer seen by any test:** the start with Steam (`SteamManager`, the folder by account number, the list of achievements that Steam is asked for). Real
+invites, the overlay and names from Steam were never tested (`LoopbackSteam`).
+
+## Coils of the last boss that end as he turns or dies (package COILENDS, O1122, the comparison only, 2027-01-01, on combined-1207)
+
+- **Seen:** boss-sync-last2, 2027-01-01_14-31-21, second recording, 11.2 s: four sounds `EnemyDead` 10.7 to 28.2 units apart. boss-sync-last3, 2027-01-01_14-32-00, 19.7 s: a `MortalCoilProjectile` ended 3.8 units behind the host's.
+- **Shown by the recordings, the first:** he left `FinalBossChaosGrab` and turned from the left in the same picture, on both screens. Six coils that had come from the left ended there: the guest's on the left of him, the host's mirrored at his body (within 0.64 units across and 0.34 in height).
+  The coils hang on his body, so they are turned over with it if he turns before they end. That order is inferred: no picture of it is on record. In the four other runs of these two days in which the host's coils ended as he dashed out of the attack he did not turn from the left, and none was mirrored.
+- **The second:** he died with a coil on its way. The host's was 0.43 s old, the guest's 0.32 s, for it had set out later by the way of the news. Same start, same line; 0.11 s at 35 units a second are the 3.8 units.
+- **For a player:** sparks and a sound on the other side of him, on the host's screen; nobody is hurt by it. It is the game's own and stays (LEFT-ON-PURPOSE, 131).
+- **Now** two rules in `tools/SyncCompare/CoilsOfTheLastBoss.cs`, each counted in the report's line "Excused, by rule": `CoilsMirroredAsTheLastBossTurned` (only the sound) and `CoilBehindAsTheLastBossDied` (only the end of the shot). Their conditions stand in the README of the tool. No limit is wider.
+- **Not covered:** the end of a single coil of `FinalBossSuperCoil` that is mirrored would still be told as a shot that ended elsewhere; none was seen.
+- **Tests:** `CoilsOfTheLastBossTests`: both as recorded, and 21 that stay red (no turn, another attack, another enemy or shot, a place not mirrored, no death, off the line, further behind than the delay explains).
+## A coil of the last boss cut on its way is heard where it was (package LASTBOSSCRYPLACE, O1271, the comparison only, 2027-01-02, on combined-1313)
+
+- **Seen:** boss-sync-last2+fps120, 2027-01-02_06-06-10 (1311), second recording, 10.8 s: the sound `EnemyDead` 2.9 units apart.
+- **What cried:** the same coil (`MortalCoilProjectile`, from 21.65, 145.6) on both screens, which ended as he left `FinalBossChaosGrab` for `Dash`. He stood at the same place, looked to the same side and had made the same 15 coils.
+- **Why apart:** the guest's coil set out 155 ms after the host's and ended 59 ms after it. It had flown 96 ms less, on the same line, so it was 2.9 units further from him.
+  In the eight recordings of boss-sync-last1 and -last2 from this year that begin as the guest comes back into the fight his states are 134 to 188 ms late there at first. In seven of them they come down to 57 to 88 ms after some state (in this run after this attack); in one they stayed at about 167 ms.
+  Which step of the state queue lets it catch up was not traced.
+- **For a player:** a coil that would have vanished anyway goes out 2.9 units earlier on its way, with its sound. Who is hurt by it the host says. Nothing in the mod was changed.
+- **Now** `CoilCutOnItsWayAsTheLastBossLeft` (`CoilsOfTheLastBoss.cs`), only for this sound. The end of the shot itself was judged by how long each flew already (`ThingsThatLasted.cs`). Its sound is left to that only if both set out within 150 ms (`JudgedWithWhatItBelongsTo`); here it was 155. That number stays, as it holds for every shot. Conditions: README of the tool. No limit is wider.
+- **The same kind:** a sound at the end of a shot that is cut with its maker's state. It holds for both attacks with coils, for either screen being the shorter one, and for whatever he goes on to, his death included. Other shots keep the plain limit: a row names them.
+- **Not covered:** several coils end in one picture and only one sound of them is recorded. Should the screens keep those of two different coils, it is still told.
+- **Tests:** `CoilsOfTheLastBossTests`: as recorded, the other way round, and 12 that stay red.
+
+## Of several sparks at one spot each screen's recording kept another one (package SPARKATONESPOT, O1123, 2027-01-01, on combined-1207; recorder and comparison only)
+
+- **Seen:** refused-sweep-air 2027-01-01_15-17-17 (1206), 121.7 s: WindWallHitEffect with the turn 20 on the host and 95 on both guests.
+- **Cause:** a guest's Air Sentry burst at a wall, and three of its twelve arrows touched the wall in one frame. Each makes a spark, turned the way it flew. The recorder writes only the first effect of a name within 0.5 units and 50 ms and said nothing of the others.
+  The order of the three was another one on each screen (rows `arrowEnd`). That is the engine's order of touches within one step, which is inferred. The comparison took the spark for the only one there. Players saw the same three sparks everywhere.
+- **How often:** in 6 of 11 runs of that test that hold the burst, at least one guest wrote another spark first. The row came once since looks are judged (1056).
+- **Repair, recorder:** an effect that is left out at the same spot and looks different is a record `also` (name, place, size, turn, colour, layer; `SpotLooks.cs`). At most 16 are looked at for each effect that is written; if there are more, one `also` without a look says so.
+  The header says `also` before its time, so that the comparison knows which recordings have this. Nothing is done in frames without such an effect, and nothing on the wire changes.
+- **Repair, comparison (`SeveralAtOneSpot.cs`):** a look that differs is left out only if the host's look is among the guest's at that spot and the guest's among the host's. For older recordings only this spark, and only if on both screens an arrow that flew the other one's way ended at a wall just there.
+- **The same kind:** `SparkOfAnotherBody` (two bodies struck at one spot) goes by the new record too; its old rule, which asks only for two other flashes, holds for older recordings alone.
+- **Looked at and left:** the other rules that read `hid` ask whether an effect was there and where, not how it looked. They allow for the half unit within which nothing was written (`Places.cs`, `Aspects.ShortOnesSeenAtOtherMoments`), or look for a thing that breaks once.
+  `HowMany` still does not count what was left out at one spot within 50 ms and looked the same.
+- **Tests:** `SeveralAtOneSpotTests` (each with neighbours that stay red), `SpotLooksTests`, `RecordWriterTests`.
+
+## A friend set down inside another, and a second ring at the portal (package RINGATJOIN2, O1105, 2027-01-01, on combined-1207)
+
+- **Seen:** guest-leaves-3p 2027-01-01_12-41-14 (1198), 25.4 s: the sound ExitPortal on the host only. The guest in slot 1 joined again; the host showed SpawnPortal and TeleportEffect at -1,0, the third screen the portal only.
+- **What it was, a fault of the mod:** the host lets the game set down the second wizard (`PlayerCharacterSelectUI.SpawnPlayer`, `TeleportToPartner`). The game draws one of nine places, the first wizard's own included. It asks for walls, pits and
+  obstacles, not for wizards: here wizard 2 had stood at -1,0 for 15 s. A draw of exactly 0,0, where the host stands in the hub, counts as "no place": it draws again and adds the small ring. Guests cannot know of it.
+  The sound sits in the ring's animation and is heard only if a long frame passes it (39 ms here). 21 recordings of 1 January have the double effect. The comparison left it out on purpose (`BesidePortal`).
+- **The same draw elsewhere:** the game sets everybody down with it as a level begins (`LoadingScreen.Disable`). In store-stock+fps120 2027-01-01_03-20-14, 41.5 s, wizards 1 and 2 both stood at 267,-270. By the code two share a place at a level's start in one of nine with two players,
+  31 % with three and 54 % with four, in open space.
+- **Not by it:** slots 2 and 3, and slot 1 that comes back on a floor, were set down by `P2JoinPatch.PlaceNearPartner` already, which looks for the place furthest from everybody. On guests `BossRoomGathering` puts back whom the strip of a boss room moves.
+- **Also by it, found as the package was read again:** the strip of a boss room calls all others to the one who crossed it with the same draw (`BossRoomEventHandler`, `EndingRoomEventHandler`), and who is bought back to life
+  (`HealStoreItem`) or whose ghost does not see its body (`Ghost.MoveOnState`) gets the first of the nine places, always the other wizard's own. A wizard that flies back from a pit to a far friend (`PlayerFallState`) draws by itself and was left as it is.
+- **Now** (`SetDownBeside.cs`): in a session, wherever the game sets a wizard down beside another (`TeleportToPartner`), the free place beside that wizard whose nearest wizard is furthest away (`FairPlaces.Furthest`), with the portal alone. In the open four wizards stand at least a unit apart.
+  Beside a pit or in a corridor only the places that are free count; if there is none the game's own way goes on and the wizard shares the first one's place. As before, nobody asks whether a thin wall lies between.
+  The game's `TeleportToArea` does not run then, so the move is counted here (`WizardMoves.Moved`): without it the guest was not told that its wizard was moved (it was missing in the first draft, found by reading).
+  Where `PlaceNearPartner` finds nothing it shows the small effect alone, as guests do. `BesidePortal` is gone from the comparison: a ring on one screen is told.
+- **Tests:** `FairPlacesTests.NobodyIsSetDownInsideAnother`, `CompareTests.ARingOnTopOfAPortalIsTold`. In the game `set-down-apart` (session-end tests and versus-3p) and `called-apart` (boss-sync): `SetDownWatch` makes the game's draw the unlucky one each time, so it does not go by chance.
+
+## Inviting friends without the Steam Overlay (package INVITEWITHOUT, O1124, 2027-01-01, on combined-1207)
+
+- **Seen:** first real use. Invite Friends said "turn on the Steam Overlay in Steam's settings", though nothing there was off.
+- **Cause:** `InviteFriends` gave up when `SteamUtils.IsOverlayEnabled()` is false, and named a setting that it had not looked at. That a game which Steam
+  did not start has no overlay is inferred from that run.
+- **Now:** without the overlay the lobby window shows our own list (`InviteList`, view `Friends` of `LobbyScreen`): online friends, those in this game first,
+  eight to a page. `SteamMatchmaking.InviteUserToLobby` invites and needs no overlay. The lobby is made at the first invite, as before.
+  With the overlay nothing changed. No setting is named any more.
+- **While it is open** Steam is asked every 2 s, and no line moves: who goes stays as "offline", who comes is added at the end. It is sorted anew as it opens and when the first page
+  comes round. So nobody is invited who has just slipped under the pointer; for the same reason a line that has just changed takes no click for 0.4 s.
+- **A second press** within 10 s sends nothing. Names go through `PlayerNames.Clean` and are fitted; no name and no Steam ID goes into the log.
+- **The calls** (read in the game's Steamworks.NET): each needs only that Steam was initialised, which the game does.
+- **Tests:** `InviteListTests`; `menus-invite` (one game, D-pad, stick, keyboard, mouse, three resolutions, each sentence), `steam-no-overlay` (host and guest, up to the hub), all with
+  `LoopbackSteam`. **Not covered:** real Steam. That the invite reaches the friend, and as what, is inferred from Valve's description.
+
+## A host whose Steam lobby is lost gets a new one (package LOBBYAFTERLOSS, O1141, 2027-01-01, on combined-1231)
+
+- **Found by reading**, never seen with real Steam. When a player's line to Steam breaks, Steam takes them out of their lobby, and a lobby ends with its last member (Valve's documentation).
+- **Cause:** `SteamLobby.Tick` only tried every 10 s to go back into the same lobby and never looked at the answer. For a host who was alone in it there is nothing to go back to. `Owned` stayed true, so neither
+  "Invite Friends" nor the list of friends made another one: no invite until the host closed the game and hosted again.
+- **Who else:** with guests in it the lobby lives on, and the way back works. If Steam itself is away for everybody, all are out and the lobby is gone although the game goes on; then no guest whose line broke
+  later could come back either, because a host outside of its lobby answers nobody. A guest has nothing of its own in the lobby to lose.
+- **Now:** once Steam is back (`ISteamApi.Connected`) the way back is tried at once. If Steam says that the lobby does not exist, or after three tries without success, the host makes a new one by itself
+  (`SteamLobby.Remake`). `Id` and `Owned` stay until the new one is there, so nobody makes a second one; should the old one take us in meanwhile, the new one is left.
+- **Who was in the lost lobby** may go on with this game and dial again until the session ends (`_kept`): invited friends, and the list cannot be read anew. The list of friends calls them "joined" only while they play (`IsHere`),
+  so one who has left can be invited again. *Rejected:* telling guests the new lobby by a message. They need it for nothing, as only the host invites.
+- **What is said:** the window of the lobby and the list of friends say that Steam is away, or that invites are being set up again. If somebody may hold an invite to the lost lobby the host reads that it no longer works,
+  and the marks "invited" go. The friend who follows it reads "This invite no longer works", as before. *Rejected:* sending the invites again by itself: whom the player chose in Steam's window is not told to us.
+- **The kind, what else did not come back after such a loss:** an invite accepted while Steam is away was used up and called one that no longer works. It waits up to 30 s now, then asks to accept it again. The sentences
+  "not connected" and "is set up again" in the list of friends stayed after both were over. Looked at and right: invites chosen while the lobby is made, dialling, packets and sessions (each asks anew).
+  *Cannot be mended here:* Steam's program itself is ended and started again. The game owns that connection and makes it only once.
+- **Beside `LobbyKeep`** (LEFTFORGOOD), which leaves a lobby one second after the last session: a new one is made only for an own lobby, and that exists only while hosting. The ten seconds between two tries of the way back count from
+  the end of a try now: one that Steam never answers takes twenty, the next began in the same picture, and a guest whose session was over would never have been let go (`AGuestWhoseSessionIsOverIsNotHeldByTheWayBack`).
+- **A red check beside it, the test's own fault:** `steam-no-overlay` was red by `patches-in-small-steps` (63 ms in the middle, limit 40). It was not in `StartTogether.OwnPace`, so its games hurried with 60 ms of each picture, and the check from
+  SMOOTHJOIN asked for small steps all the same. A test in a hurry only notes the number now; `menus-title`, `steam-invite` and `steam-no-overlay` join at the pace of players and are asked (`EachWayToJoinIsLookedAtAtThePaceOfPlayers`). The limit is as it was.
+- **The stand-in was too kind:** `LoopbackSteam.Offline` left the account in its lobby. Now it takes it out, and a lobby without members is gone.
+- **Tests:** `SteamTests` (alone, with a guest, all out at once, no way back, leaving meanwhile), `InviteListTests`; in the game `steam-invite` (`steam-away-told`, `lobby-again`, `old-invites-told`, `invite-waits`) and `menus-invite` (`invite.lobby-again`).
+  The loss during a run is covered without the game only: the same code runs in every scene. **Not covered:** real Steam, above all whether it empties the list of members at a loss and answers `DoesntExist`; a person has to try it.
+
+## Accepting a friend's invite without the Steam Overlay (package INVITEACCEPT, O1131, 2027-01-01)
+
+- **Seen:** real Steam, the owner: friends can be invited, but a game without the overlay shows nowhere that a friend invites its player.
+- **Cause:** the mod heard only `GameLobbyJoinRequested_t`, which comes after the player has accepted in one of Steam's windows.
+- **Now** `LobbyInvite_t` is heard too (friend, lobby, game; other games are left out). `ReceivedInvites` keeps the newest invite of each friend, eight at most. At the title menu the
+  lobby window opens by itself (view `Invites`) with Join and Not Now. In a game or another menu only a line tells of it; the window opens once the player is back at the title
+  menu. After Not Now it waits as a line of "Online Multiplayer", which leaves no gap when there is none.
+- **Join goes the old way** (`SteamInvites.Follow`), so a lobby that is gone is told as before. Accepted in Steam's window as well, it joins once: `Followed` takes the invite away and ignores
+  Steam's word of the same one for 10 s, and `FollowInvite` drops a lobby the game is in already.
+- **Presses:** the window opens by itself, so it takes none for 0.4 s, and each invite keeps its own line: the focus stays on it when another comes.
+- **Left out:** who hosts a lobby one could enter. Valve describes a private lobby as one that only an invite leads into, and none is made more open for this.
+- **Tests:** `ReceivedInvitesTests`; `menus-invited` (one game, all devices, no Steam), `steam-no-overlay` (the friend accepts in our window, then in "Steam's" too). **Not covered:** real Steam:
+  that `LobbyInvite_t` reaches a game that Steam did not start, and which game hears it if several run under one account, is not known.
+
+## What is aimed from close by points at its target where each screen has it (package MISSILECLOSE, O1138, 2027-01-01, on combined-1217; comparison only)
+
+- **Seen:** spells-fire 2027-01-01_16-26-20 (1207), 103.3 s: one of ten homing missiles flew 19 degrees another way on the guest. moments-random-versus 2027-01-01_17-06-38 (1213): two more at 320.9 and 322.2 s (24 and 16 degrees), and at 151.7 s the stream of a
+  Current Burst, 24 degrees.
+- **Cause:** no fault of the mod. The sound of a missile as it sets off is written down with its place. From there to the body at which it goes (1 unit over an enemy's feet, 0.85 over a wizard's) is just the way that was recorded, on every screen:
+  (-4.27, 39.08) and (-4.29, 39.15) to (-4.45, 39.0) are -156 and -137 degrees; (23.78, -11.63), (23.84, -11.79) and (23.90, -12.06) to (24.88, -11.53) are 5, 14 and 29. The stream goes at a wizard whom a Wind Ball dragged along at 14 units a second, and each screen's
+  ends at him where that screen has him.
+- **Rule** (`AimedFromCloseBy.cs`, `SetsOffAtTheSameOneCloseBy`): both set off at the same one, within 2.5 units, as near to each other as a shot may appear, and each points at him to 4 degrees (and 0.03 units for what is written in hundredths).
+  `StreamAtOneThatFliesOverIt` now also knows wizards. No limit is wider.
+- **Kind:** an aim from near at what moves. The aim lines of archers, the arrows of a sentry and the stream at an enemy had their rules; homing missiles and the stream at a wizard had none.
+- **Tests:** `TurnsTests.AHomingMissileSetsOffAtOneCloseByWhereEachScreenShowsHim` and `TheStreamOfACurrentBurstAimsAtAWizardThatIsDraggedAlong`, with cases that stay red: past him, too far apart, far away, another shot, a line that ends beside him.
+## A line of lightning that the recorder left out shows all the same where it went (package STREAMATENEMY, O1308, 2027-01-02, on combined-1338; comparison only)
+
+- **Seen:** spells-lightning 2027-01-02_09-10-07 (1334), 107.3 s: the stream of the host's Current Burst was turned 34 degrees another way on the guest.
+- **Cause:** no fault of the mod. Both streams begin at (-5.19, 38.90) and go at the same enemy, which blows throw to and fro beside that place: the host's to (-5.28, 38.96), 145 degrees, the guest's to (-5.70, 38.91), 179. The enemy went the same way on both screens, on the guest's
+  about 0.05 s later, and lost the same health. `StreamAtOneThatFliesOverIt` is for just this, but looked for the two lines among the effects that the recorder wrote in full (`cos`). Both had ended within 1.5 units and 0.1 s of another, so they were there only as `hid`, which has the place too.
+- **Rule:** `LinesDrawn` (`AimedFromCloseBy.cs`) gives the lines of both kinds. The stream at an enemy or a wizard and the lightning of a Thunder Anchor (`LineToItsOwnWizard`) ask it. No limit and no condition is wider: each stroke must still point to the end of its own line, and that line end at the same one.
+- **How often:** in the last five runs of spells-lightning 11 of the 92 streams with a line had it as `hid` only.
+- **Kind:** a rule that asks what was drawn and reads only what was written in full. About twenty rules read both already. Two more ask for a line of lightning (`TipBetweenTwoOnOnePoint`, `LookOfOneThatLivedLonger`): they are about effects and not about aims, no run was red by them, and they were left as they are.
+- **What stops it:** whoever asks where a line of lightning went asks `LinesDrawn`. No check finds a new rule that reads `cos` alone: for many that is right, as they compare the full records themselves.
+- **Tests:** `TurnsTests.TheStreamOfACurrentBurstAimsAtAnEnemyAlsoWhereItsLineWasLeftOut`, with neighbours that stay red (past the end of the line on either screen, a line that ends beside the enemy, an enemy that never was there, another arcana), and a case in `TheLineOfAThunderAnchorGoesToItsWizardWhereEachScreenShowsHim`.
+## A shot that waits for the host's word keeps its clocks, and a dragon cries at what the word broke first (package BURSTUNREAD, O1145, 2027-01-01, on combined-1217)
+
+- **Seen:** moments-random-versus 2027-01-01_17-06-38 (1213), five red rows. Two are the mod's:
+  - 30.5 s: the smoke of a Fire Mine of the host's Fire Mine Dash began at (27.00, -22.01) on client3, at (28.88, -21.71) on the host, 1.9 units apart. The log of client3 says that this mine touched its own wizard there only and
+    flew on (`FriendShots`). It stood for the 0.12 s of the wait. Its flight was made longer by that, but not the clock `FireMine.changeStopwatch`, by which it bends, gets faster from 4 to 32 and then smokes: that ran on.
+  - 115.0 s: the cry AquaWhoosh was missing on client2. The host's Aqua Dragon struck a lamp post and cried (`AquaDragon/AttackState.OnTargetHit` does that also at a thing that breaks). The word broke the post on client2 before its copy
+    of the dragon was there, which then met nothing. On client3 the copy had touched it 7 ms before the word.
+- **Kind:** the copy's touch and the host's word come at different times, and what goes by the one is not put right by the other.
+- **Repair:** `OwnClocks` with `Network/StandingClocks`: while a shot waits, each clock of its kind has as much left as at the touch, and so as it flies on. They are found by how the game names them, no kind is listed. Kinds that count their time in steps:
+  the arrow (its light and its speed) leaves those steps out, as the shuriken did before; a wind slash that gets faster has its speed of before.
+  A dragon owes its cry as an arc of fire owes its burst (`OwedBursts`, the same limits: the host's had cried 1.1 units from the post).
+- **Where else:** all kinds of shot whose touch is the plain one of the game were read; what counts time without a clock is in `HeldClocks.Counted` with its answer. Of the other attacks that show or sound something at the touch of a thing, those that end
+  there are told by `PropSync`. Those that fly on and need nobody but a thing: the arc of fire, Flame Returner and this dragon.
+- **Guard:** PatchCheck `HeldClocks` fails for a clock of such a shot under another name, for one that counts its time otherwise, and if `FriendShots` no longer asks `OwnClocks`. `StandingClocksTests`.
+- **Test:** late-touches (new): `mine-stands`, `arrow-stands`, `slash-stands`, `dragon-cries`, each in co-op and in versus.
+- **The three others are the comparison's** (O1138): two homing missiles that set off a unit from a wizard who was being thrown, and a stream of Current Burst aimed from two units at one whom a Wind Ball dragged at 14 units a second. Each screen's points at where that
+  wizard is there: the missiles' ways reckoned from the places at their release sound are 5, 14 and 29 degrees, as recorded.
+- **Put onto 1228 (BURSTUNREAD2):** how near the dragon comes is measured from the body of the prop, not from its foot, as the arc is since then: an icicle has its body 0.75 units higher.
+
+## A flight's beats are counted until it is home, not until the next throw (package BEATSNEXTTHROW, O1139, 2027-01-01, on combined-1213; comparison only)
+
+- **Seen:** spells-versus-lightning-host at 120 pictures, 2027-01-01_15-45-05 (1207), 154.2 s: `ShockLine` "on the guest only". Both screens had drawn the same lines at the same places.
+- **Cause, the comparison's:** a pair of Shock Boomerangs draws a line every 0.12 s until it is home, and `Beats.cs` counted them until the wizard's next throw. The guest was 88 ms late behind one long frame (83 ms of garbage collection), so its fourth
+  line came after the next throw and the host's before it. Four against three: the host's was let off as the one more that `LastBeatOnOneScreen` allows, and the guest's stood alone.
+- **Repair:** a pair on its way back has its lines and strikes until its own end (`went`), at most until the next pair comes back (`BeatsIn`). Which of the two came first, such a line or the next throw, says nothing either if less than a beat lies between
+  them on both screens (`BeatBesideTheNextThrow`).
+- **An old gap, closed with it:** on a screen that runs late, an EARLIER line that was missing was let off as the last one, as only the times were asked. Now the places are asked too (`AnEarlierOneIsMissing`).
+- **Test:** `TheNextThrowComesBeforeThePairIsHome`, with the recorded numbers, and a missing line before, at and after the next throw, which must still be told.
+- **Not touched:** other arcana that strike in a beat and are thrown anew (`LastBeatOfAWaterBall` already goes by the flight's own end).
+## Both Shock Boomerangs put out right before their last beat (package LASTBEATGONE, O1171, 2027-01-01, on combined-1240; comparison only)
+
+- **Seen:** moments-random-versus 2027-01-01_22-12-56 (1236), client2: `UseShockBoomerang` "at 337.9 s on the host only". Really missing were the pair's last line (338.92 s) and its last burst (339.07 s); the pairs are by kind, so an earlier strike was named.
+- **Cause, from the three recordings and the game's code:** no clock lost a beat. The pair beats every 0.15 s, in whole physics steps, each screen its own (`ShockBoomerang.atkStopwatch`). On the host another wizard's shots put the second boomerang out 2 ms after that line and the first one 1 ms after that burst.
+  Client2 got both ends as the host's word (`ShotsMeet`, EndsBright) 9 and 11 ms later, and its own next beat was due 20 ms after the first of them. Client3's two had met the shots by themselves and stood still for the word (`HostsWord`); its beats came in that wait.
+- **Why it was told:** `Beats.cs` knew one last beat, or one last strike of one of the two. Here each of the two lacks its last one, a beat apart.
+- **Repair, the comparison's:** `LastOfEachOfTheTwo`: the last line with its two strikes and the one burst a beat later. Where they are, each must be at most 40 ms before the end of its boomerang; where they are not, each boomerang must have ended in the same place before its next beat was due, within a picture. All other strikes must have their partner.
+- **Not changed in the mod:** what is missing is one line and one burst beside the spark of the end, on a friend's screen; only the host's strikes hurt (LEFT-ON-PURPOSE 102). Making it up would need the host's count of beats in the word of the end: a changed message for one flash.
+- **The kind:** things in flight that beat by a clock of their own were searched for before (see "a clock that begins anew at each beat"); not again here.
+- **Test:** `LastOfItsOwnTests.EachOfThePairWasPutOutBeforeItsLastBeat`, both ways round, red without the rule; eight neighbours stay told: one that flew on past its beat, ended elsewhere, had its last beat long before its end, or lacks anything more.
+## The small fire of a fire orb or a Fire Arc where only the host's struck (package FIREORBBURST, O727, 2026-12-31, on combined-1024)
+- **Seen:** moments-random 2026-12-31_03-45-31, 94.1 s: "effect FireExplosion" on the host, never on one guest. A friend's fire orb struck an enemy on its way back; on that guest it was home already, and the blow was shown by the host's word at 94.30 s with its number, spark and sound.
+- **Cause (from the game's code):** `FlameReturner.OnTargetHit` and `FireArc.OnTargetHit` make a small fire at each one they strike. The look of a blow (`HitLook`) and the news of one on a wizard (`WizardHit`) said nothing of it. Only things that break had it (`PropSync.BurstOfAnArc`).
+- **Now:** the game calls `OnTargetHit` just before it strikes the same blow, so the host tells of the fire and its place with that blow (`BlowBursts`, `Network/BlowBurst.cs`; two free bits and, only with a fire, seven more bytes in each of the two messages). A guest shows it once its own copy has had 0.15 s for it and made none.
+- **Which fire is meant the word says itself** (`Network/BurstBook.cs`): by the number of the shot, the same on every screen, and the how manieth time it strikes this one, for an orb does so on its way out and back. At first it was told by time, one second for each wizard and kind, and at an enemy by any blow of fire that was seen here: a fan of arcs makes several within that second, so one that only the guest's struck stood for the next one of the host's, whose fire was missing then. Found by reading, for the check of `coverage/word-times.tsv`; `BurstBookTests` have it. A copy that strikes after the word was shown makes no second fire.
+- *Not taken:* `ArcanaMeets`, which tells whom an arcana met: a returning orb meets the same one twice, and there the second touch counts as done.
+- **The same at an icicle:** its rehearsal found one more fire missing on the guest (ward-blows 2026-12-31_05-35-16, 30.0 s): `PropSync.BurstOfAnArc` looked for the orb within 2 units of the icicle's foot, and the orb was 2.03 away from it, 1.43 from its body. It measures from the body now (`HitLooks.PlaceOf`).
+- **Put onto ARCBURSTSONCE (combined-1120):** that one owes the burst at a broken thing until an arc comes by (`OwedBursts`), and lets an enemy's arc burst once at each wizard (`ArcBursts`). The place owed, looked at and burst at is the body too now. `BlowBursts` asks `ArcBursts.MayBurst` first, in one patch: a touch that makes no burst is not booked as a shown one, or a real second burst of the host's at that wizard would be missing. In `arc-burst-high` the guest's arc hangs on the side to which it flies, so that it goes away as the word comes; else the owed burst would hide a wrong measure.
+- *Open:* a target that takes no blow from the touch (it cannot be hurt at that moment) gets the fire on the host and no word of it, as before.
+- **Protocol 9 (package FIREORBBURST4, 2027-01-01, on combined-1207):** the first wire change after 1.9.0. `WizardHit` and `HitNumbers` are as long as before without a fire, and 7 bytes longer with one: [s8 x][s8 y][i32 shot][u8 nth]. At most 43 numbers and looks go in one `HitNumbers` (56 before), so that it fits into a packet with a fire at each. `WireFormats.cs` has an entry of its own for 9; that of 8 stays, and `ReleasedWireTests` now compares the entries of all released protocols with their sums. 1.9.0 and this version refuse each other in both directions, with both versions named (`WholeSessionTests`).
+- **Mended on reading it again (FIREORBBURST4):** the word of a blow whose enemy is gone already showed its fire without asking whether the own orb had made it (two fires): the book knows an enemy by its number too now. And a fire that waited for the own copy was dropped if the enemy went meanwhile: it is shown at its place.
+- *Left as it is:* the book counts the strikes of a shot, not its ways out and back. If only the guest's orb struck on the way out and only the host's on the way back, each screen shows one fire, at different moments. Told apart by the way, the guest would show two for the host's one, and so would an orb that strikes just where it turns.
+- **Tests:** `ward-blows` and `ward-blows-versus`, steps `fire-orb-*` and `fire-arc-*`; `crate-shot`, step `arc-burst-high`; `BurstBookTests`, `HitNumbersTests`, `WizardHitWireTests`.
+
+## The score of versus beside the bar of whoever won (package MAPFACES, O1132, 2027-01-01, on combined-1210)
+
+- **Seen** (owner, 1.9.0, guest in slot 2, versus with three): three round hooded faces hang in the arena and "seem to be stuck".
+- **Not the small map.** `PlayerMinimapPortrait` is a child of its wizard and follows it in each picture. They are the game's score: `PvpController.AddWinToken` hangs up a `WinCountToken` for each round won. The log
+  stood at 1-1-1 after the third round, and a kept picture of versus-3p (2026-12-27_12-16-13, round-1-won, third screen) has one such face in the same place after one round.
+- **Cause, ours:** the game hangs the score up by slot, player 1 at the left and player 2 at the right. Since the own bar is at the left on every screen (`OwnStatusBar`) and the others are in a list (`FriendBars`), the faces beside a guest's own
+  bar were the host's wins, with two players too. The rows of slots 2 and 3 were copies of the second one, 60 units lower and filled from the other end: in the middle of the arena, beside nobody.
+- **Why no test saw it:** versus-3p counted the tokens in each row of the game, which was right, and `LayoutWatch` asks whether things cover each other. Nobody asked beside whose bar a row stands.
+- **Now** (`VersusScore.cs`, `ScorePlaces.cs`): each row goes into a frame that follows the bar of its player: right of the own one, left of a friend's. One place for every round that wins the match, dark with a light rim while it is empty (without the rim it could not be seen where the arena ends in black, in the widest window); the token and its
+  animation are the game's. The place is set by its share of the canvas: the first draft went by way of the camera, which the canvas of versus follows only as it is drawn, and a score placed while the camera moved
+  stayed up to 60 pixels off (rehearsal of 1 January, found by `LayoutWatch`; `score-beside-its-bar-placed-as-the-camera-moves` in layout-versus* places them so each time). It is hidden while the bar is, and under the open equipment. `OwnStatusBar.Box` and `FriendBars.Box` include it, so names, arrows, marks and notices go around bar and score together. Nothing is sent.
+- **The kind:** what the game puts at the left for player 1 and at the right for player 2, while the mod has the own one at the left. The bars, the relic icons, the arcana bar and the buttons at the end of a match are the own ones already
+  (`OwnStatusBar`, `OwnHud`, `InputInjector.OwnPictures`), the title names the winner (`VersusRound.ResultText`), the countdown is in the middle. `coverage/two-players.tsv` did not have `AddWinToken`: it forces the slot into 0 to 1 (`Mathf.Clamp`), which `TwoPlayers.cs` did not look for. Now it does; in the whole game this is the only method that does so.
+- **Tests:** `ScorePlacesTests`. In the game `ScoreCheck` reads the score off the pictures, as a player does: a face counts for the bar that it stands beside. In versus-3p and -4p after each round, in versus-tokens (a newcomer, a return, the next round),
+  at the beginning of each round of the versus matches (so also after a rematch), and in layout-versus* in every shape of window. Co-op has no such score.
+
+## The score of versus was measured on the bar while the picture shook (package SCORESHAKES, O1155, 2027-01-01, on combined-1229)
+
+- **Seen:** versus-match-chaos 2027-01-01_20-46-27, client2, window 1024x768, only the check `layout`: for about a second each friend's bar and the score beside it "cover each other by 13x23". Nobody saw it: in the pictures taken 0.1 s apart right after it the scores stand beside their bars, while the arena behind them moves.
+- **First guess, refuted:** a bar shakes as its wizard is hit, and the score lags behind. The bars stood at their own place, and all three scores were off by the same 18 pixels to the side, with the right size and height.
+- **Cause, the measuring:** the canvas of versus hangs on the camera of the world (`PvpController.Start`), that of the bars does not. Nearly every arcana shakes the camera: `CameraController.Shake` throws it to another place by dice in each picture, after all `Update`. The canvas follows only as the picture is drawn. `LayoutWatch` looks in between and went by way of
+  the camera: the new place of the camera, the old one of the canvas. If some looks in a row meet a throw to the same side, that is an overlap that lasts. The same thing that MAPFACES found as it placed the score (chapter above); it was mended there in `VersusScore.Put` and in `ScoreCheck` only.
+- **Now** `CanvasPlace` is the one way to ask where a part of a canvas is: by its share of the canvas (`CanvasShare`), never by the camera. No pair was allowed in `LayoutRules`.
+- **The kind:** whoever asks the camera for a place on a canvas. Nine places, all changed: the watch (two), three tests, the keyboard window's check, the open equipment, the notice, and `OwnStatusBar.OnScreen`, by which names, arrows and marks go around the bars, the relic icons, and the buttons at the end of a versus match. Only those buttons hang on the camera of the world,
+  so only there could a player have seen something: a name beside them that trembles in a shake. By reading; not seen in a picture. Names, arrows and marks themselves belong to places in the world and rightly go by the camera; nothing else is placed by a bar that moves, as the bars do not move.
+- **What stops it:** `CanvasPlaceTests` fails for every file but `CanvasPlace.cs` that asks for the camera of a canvas, and has the numbers of the run with the old way as the counter-example. In the game `score-measured-in-a-shake` (layout-versus*, also at 1024x768) lets the game shake the picture and measures each score in every frame.
+
+## One picture of Run on a guest as a friend lets go of the stick with the end of a stun (package IDLEFLICKER, O1150, 2027-01-01, on combined-1221; comparison only)
+
+- **Seen:** versus-match 2027-01-01_19-03-43 (1221), its only row: client3, 173.8 s, the host's wizard "flickered". Hurt, Idle, Run (17 ms), Idle, UseEarthAxe, Hurt there; on the host and on client2 the same without the Run.
+- **Cause:** the host's stick was out until input 9673 and at rest from 9674 on. Its stun ended in the frame of 9673, so its wizard stood at its first look at the stick. Client3's copy was free at the same millisecond and looked once (`Player.IdleState.Update`)
+  before 9674 was here, 2 ms later by its recording: one picture of Run, on the spot but for the slide of the blow (0.05 units). On client2 9674 was there before that look. No blow, state word or correction of the mod had a part in it.
+- **Not mended in the mod:** nobody can know of a release that is still on its way. A copy that waited a picture after every stun would begin each run late, to hide one picture now and then. The same decision as for the host's copy of a guest (`RanUntilTheReleaseCame`, LEFT-ON-PURPOSE 31).
+- **Now** `RanUntilItHeard` lets such a run pass, for the count of glimpses only: another player's wizard, right out of a stun or ice that the host's had too, under a glimpse long, ended by the very input (by its number) with which the host's stick came to rest within a frame of the stun's end.
+  `RanOnTheSpot` is about a press that is held back, and refused this one because of the slide; its limit stays.
+- **The same kind:** the guest's wizard on the host has `RanUntilTheReleaseCame`; the host's and a third player's on a guest's screen have this one. A copy that is free while the host's is still stunned does not walk (`PlayerStateSync.IsFreeTooSoon`). After a cast, a fall or a flight the same picture can
+  come, but alone it is one glimpse and no flicker; none was seen to count, so nothing is let off there.
+- **Tests:** `RanUntilItHeardTests`, as recorded and out of ice. Still told: a release that was here before the run, none, another input, a host's stick that was out for longer, no stun on the host, two runs, the player's own screen, a longer run.
+
+## The host's copy of a guest's wizard ran on while that guest's game stood still over the end of a stun (package RUNAFTERSTUN, O1173, 2027-01-01, on combined-1241; comparison only)
+
+- **Seen:** versus-match-chaos 2027-01-01_22-02-21 (1234), client3, 56.5 s, its own wizard: "host entered Run, guest never did". Ten more such rows in the spell sweeps of that evening (WENTALONG): water at 29.6, 31.4 and 34.6 s, chaos at 23.4, 26.3, 29.2 and 40.6 s, chaos again at 30.8 s, lightning at 43.3 and 45.4 s ("in a different order").
+- **Cause:** the guest's game stood for 127 ms, and the stun of its wizard, 221 ms long on the host, ended in that picture. The host's copy was free meanwhile and ran for 105 ms with the last stick it had. With its first picture after that the guest's player cast Shock Touch, and the same cast ended the run on the host.
+  No blow and no cast was lost. In the sweeps the long picture, or two on end, began as the stun or the ice ended, and the next input was the release. `RanUntilTheReleaseCame` wants the release within 60 ms and knows no cast.
+- **Not mended in the mod:** the host cannot know that a guest's game stands (LEFT-ON-PURPOSE 31).
+- **Now** `RanWhileItsPlayerStood` (a file of its own) lets such a run pass, for the player's own wizard only: right out of the same stun or ice on both screens; a long picture of the guest in which it ended, or that began with its end; at most one usual picture (25 ms) from then until the player's next deed;
+  that deed, the release by its number or the same cast, ended the host's run; and the run lasted no longer than the long pictures and one trip (the round trip as measured, two frames, and what the host's own game stood for as the news came: 182 ms at 23.4 s). No limit that was there is wider.
+- **The long picture itself:** 106 of the 127 ms were a garbage collection that `hitchGcMs` puts down to the recorder. That is only the stage in which it came: the four games of this run had 17 of 74 to 118 ms that fell into a stage, 3 of them into the recorder, which makes some 40 to 48 of 1600 to 1900 KB a second there (means of the whole run). TESTGARBAGE (O719) has its share already; nothing new to mend.
+- **Tests:** `RanWhileItsPlayerStoodTests`: the cast as recorded, the release, two long pictures on end, out of ice. Still told: no long picture, one before or after, a run that goes on, no stun on one of the screens, a cast that one screen lost, another cast, a blow, another input, no release, another player's wizard.
+  The recordings, old against new: all eleven rows gone, the other rows of those runs stay; 14 more versus runs without a changed row.
+
+## The spell sweep rests until nothing goes with a wizard any more (package SPHERERESTS, O1117, 2027-01-01, on combined-1207; tests only)
+
+- **Seen:** spells-versus-lightning-guest 2027-01-01_13-44-51 (1204), 154.1 s: `GlassBreakEffectLarge` 4.5 units apart.
+- **Cause, the test's:** a Magnetic Sphere follows its wizard for 4.5 s, longer than the cast and the one after it. Its player's screen began it 26 ms earlier and ended it there, at (27.77, -22). In those 26 ms the host put the wizards back for the next cast,
+  and its sphere ended at (23.25, -22). The same kind as the Volt Splinter of O425.
+- **Repair:** `SpellSweepPlan.Followers` names each arcana whose thing goes with its wizard by a clock of its own, from the game's code: Magnetic Sphere, Volt Splinter, Electric Aura, Aero Ring, Vortex Orbital, Boulder Shield, Ice Chakram, Whirling Axe,
+  Flame Shield, Aqua Dragon (also of Dragon Grade), and the board of Frost Surf, which is gone a second after its burst. A step rests on both screens until none is left, 14 s at most; what is left then is named (`not-over`). Nothing that happens meanwhile is left out of the comparison.
+- **Guard:** `WentAlong` looks at all scripts of the game beside a wizard that is put back from 1.6 units or more. Whatever went there with it fails the check `nothing-went-along`, with its name, so an arcana missing in the list is found.
+- **What the guard found in the first trial** (spells-water 2027-01-01_16-32-06, spells-fire 16-26-20), and the same kind again: the TARGET is put back too. After a Frost Surf a knight was still frozen, and after an upgraded Berserk, which bursts as
+  the next step takes it off, one had just begun to burn. Ice breaks and fire goes out where the target stands. So both the rest and the arming before a put-back wait until no target was frozen, burning or poisoned for 0.25 s (`NoTargetIsHeld`; the rest also until none was struck, as before).
+  Not meant by the guard: the wings of a Frost Wing Dash whose picture has run out (the game keeps one pair at the wizard for the next dash).
+- **Not touched:** minions, seekers and wards (a mind of their own, led by the host), and the other tests that put wizards back (moments, refused-sweep), which wait by rules of their own.
+
+## The spell sweep: a bomb on the other wizard went along (package BOMBWENTALONG, O1296, 2027-01-02, on combined-1328; tests only)
+
+- **Seen:** spells-versus-fire-guest+fps120 2027-01-02_08-07-12 and -host+fps120 08-07-50 (1328): `nothing-went-along`, 1 of 94 and 1 of 91, a `FireBomb` with the wizard that was hit, before the empowered step of Explosive Charge.
+- **Cause, the test's:** each dash of Explosive Charge that hits puts a bomb on whom it hit, with a fuse of 0.75 s. The step rested as soon as the casts were over. In the host run the bomb of the third dash (122.98 s) was on wizard 1, which the next step moved 2.7 units at 123.66 s.
+- **Kind:** what goes with whom an arcana hit, not with its caster. **Where else:** the spike that a hit of Ion Spike calls, added too. Not added: the things of Shock Whip, Shock Spin and Whirlwind are destroyed as the cast ends, Frost Punch is not in the game, and the marker of Chaos Lunge stays with its dot, which is waited for.
+- **Guard:** `nothing-went-along` names whatever else goes along; `SpellSweepTests` has the two.
+
+## The camera stayed with the own body in versus (package VERSUSWATCH, O1135, 2027-01-01, on combined-1210)
+
+- **Seen:** the owner, versus with three, 1 January: once the own wizard was dead its body still skewed the camera.
+- **Cause, by reading:** `CameraFocusPatch` put the camera 65 % of the way from the middle of the others to the own wizard and never asked whether that one lay there. The zoom went by the farthest wizard from it, bodies included, for those who lived too.
+  The game itself leaves the dead out of the middle (`GameController.GetPlayerPositionAverage`), but not out of its zoom (`CameraController.Update`). Who joins in the middle of a round has no wizard and got the middle without any zoom.
+- **Now:** `Network/VersusView.cs` says for place and zoom who counts, `VersusWatch.cs` feeds it once a frame. Whoever lies or only watches sees everybody who lives (the middle between the outermost ones, zoomed out as far as they need with room for names and bars;
+  the game's own size is the least, and the game has no most), or one of them at the game's own size. Interact goes round. If the watched one falls it is the next one.
+- **Every change glides** for 0.6 s: place and zoom keep their distance to the new goal and let it fade, so a goal that moves, or a change in the middle of a glide, makes no jump. By the clock of the world, as the game moves its camera, so also slowly in the slow motion of a death.
+- **The last death of a round, chosen:** the picture stays. The two of the last fight are counted until all are up again, for the winner too, whose camera would else glide off to the winner alone, and zoom in, while the result is announced. Who watched one that fell last sees those two; who watched the winner stays there.
+- **With two players** nothing is changed: the same place and zoom, at once as before (`WithTwoPlayersAllIsAsItWas`). The survivor of a duel of two still zooms by the body.
+- **The press is this screen's alone.** While there are two or more to choose from, Interact of the own player is taken out of what is sent and of what the own device answers (`InputCapture`, `InputInjector`), or a body that lies on an arcana could take it on the host. No message, no change of protocol.
+- **The same kind, looked at:** *The duel after a boss:* the place was right (`GameController.bosses` is emptied only with the next floor, so the game's own middle held, which leaves out the dead), the zoom counted the bodies. Same rule now, same button.
+  *Boss rooms:* the game's middle, right. *Co-op:* the camera shows whom the ghost follows; when that one fell, a guest's went back toward the own body until the host's word of the next one was there. It stays with the fallen friend until then (`Spectate.ShownTo`).
+- **Tests:** `VersusViewTests`; versus-watch-3p and -4p (`guest-falls`, `host-falls`), `fallen-sees-the-living` in versus-3p and -4p, `sees-who-fights` in departure. The duel's zoom and the co-op camera have unit tests or reading only. A press of a real key on the host's own screen goes through a branch that the scripted tests do not take.
+## The last health of enemies that a won round takes away (package LASTHEALTH, O1151, 2027-01-01, on combined-1223)
+
+- **Seen:** versus-match-chaos 2027-01-01_19-15-21 (version 1221), 83.5 s, on all three guests: a Knight and a Ghoul, on one guest two more Knights, lost 7 health on the host and "the guest never showed it until the end".
+- **Cause, from the recordings:** the fourth wizard's ice chakram struck them at 104432 and 104450 ms. In the host's next picture, which took 70 ms, the round was won and the arena took all its enemies away, with health left (`Dead` at 104534). So the new health
+  stood for 36 and 18 ms of ordinary pictures. Each guest showed the number 7 over each of them 15 to 24 ms after the host, then stood in a picture of 60 to 88 ms, and in the next one the enemies were gone. Where a copy still stood in that picture (two Knights, on
+  two guests) it did show the new health: the host's word had come. Nothing stays wrong, the health goes with the enemy.
+- **Why only here:** of the six times that the arena took its enemies away in that run, one came within 0.14 s of a blow; at the others the last blow lay 0.8 s back or more. The comparison knew such an end (an enemy gone alive within `glimpseMs`, 50), but counted the host's long picture as time in which somebody could be told.
+- **Repair, in the comparison:** rule `HealthOfOneThatWasTakenAway` (`ShortLives.cs`). The limit is the old one, counted without long pictures, on both screens: on the host from the blow, on the guest from that blow's number. Only the last health, only above 0, only if the
+  guest had the one before it and showed the number of just that much. No change of the mod: a death that also carries the health would show nobody anything, as the bar goes with the enemy.
+- **The kind:** what an enemy is told of in the stream alone and loses by its death. The other numbers (armor, shield, resistances, statuses) and the signs on its body go through the same lines with a `glimpseMs` of 500, far above such a picture; states are ended by the
+  death itself (`Sequence`). Health was the only one with a short limit.
+- **Guard:** `GoneAliveTests.NobodyIsLeftToShowItsHealth`: one as recorded, and eight in which the health really stays wrong, or could have been shown, that stay red.
+
+## "Online" below Versus (package ONLINELABEL, O1143, 2027-01-01, on combined-1214)
+
+- **Wish of the owner:** the mod's line on the title screen reads "Online" and stands between Versus and Options, no longer before Exit. The window for connecting and the
+  lobby has the same word as its title. The game's own lines keep their words; "Two Players" stays.
+- **The numbers:** the game chooses by `currentMenuIndex` (`ConfirmMenuOption`: 3 Options, 4 Credits, 5 Exit) and keeps 1 and 2 for the lines that need a second controller. All
+  six lines are always there; none is ever hidden or locked. `TitleScreenPatch.OnlineAt` (3) is the only place that knows where the line is: for a line below it the
+  game's method runs with the number one lower and gets the real one back at its end, and the mouse handlers of those lines, which carry a fixed number, are made anew.
+- **Not translated:** everything else of the mod is English too. A change of language loads the title screen anew, so the copied line has the right letters by itself.
+- **Test:** `menus-lines` (`TitleLinesProof.cs`): each line with D-pad, stick, keyboard and mouse opens what it says, and the line is lit again on the way back; order, words, font and
+  places in 16:9, 4:3 and 21:9, in English and Japanese, with a picture of each.
+- **Very wide windows:** at 21:9 the game's own sixth line is cut by the lower edge, and ours pushed one more off the screen (Credits and Quit; before, "Online Multiplayer" itself
+  and Quit). `FitLines` sets the lines closer together, only where the last one would be off the screen, and the fields that hear the mouse get lower with it. At 16:9 and 4:3 they stand as before.
+- **Found on the way:** the click of a line is a `Button` of the game's, the hover an `EventTrigger`. The mod had replaced only the second, so the button still confirmed whatever was lit, so a click on a line while
+  the pointer was hidden confirmed two lines. `Rewire` empties all of them on the lines from "Online" on; `menus-lines` counts that each press confirms once.
+## Nine seconds of stutter while joining (package SMOOTHJOIN, O1129, on combined-1210)
+
+- **Seen:** the owner, 1 January, accepting an invite right after the start: "low fps while i was joining". Their log: 1704 parts in 131 frames, 8859 ms, longest 175. A guest waits for the patches of a session before it dials, and had 60 ms of each picture for them: 15 pictures a second.
+- **Measured** in the logs of 564 test games of that day: 6.1 s of work at best, 8.3 in the middle, 11 in the worst tenth, hosts and guests alike. The clock says nearly the same as the thread's own time, so it is work and not waiting, and a free computer only takes it to about 6 s.
+  By feature: AttackDice 1.1 s, RefusedThings 0.6, RefusedSounds 0.5, CastMakers 0.4; those have the most patches. No single one is dear: the middle part takes 2.3 ms, and most of those above 50 are a garbage collection that came then.
+- **Cause, two things done for nothing.** (1) Harmony puts a method together anew for each patch: 2664 times for 1945 methods, `Player.FixedUpdate` nine times. (2) MonoMod makes three methods for each: the patched one, a copy of the original and a link between hooks. The last two are for hooks of other mods.
+- **Now** (`PatchOnce.cs`): while the queue runs, `harmony.Patch` only writes down. Each method gets a part of its own at the end of the queue and is put together once, in the order in which it was first named (so what `Inlining` in PatchCheck says still holds). Only the patched method is made.
+  If another mod sets a MonoMod hook on such a method, before or after, it goes over to Harmony's own way, and both act. Methods that were patched before the queue, and those of other mods, are as before. If Harmony or MonoMod is built in another way, or something goes wrong, Harmony's own way is taken.
+- **In the game's own Mono, without the game** (test build, three rounds taking turns): 9.0, 10.4 and 10.6 s before; 4.6, 3.5 and 4.3 now.
+- **In the game** (rehearsal of 1 January, steam-invite, the guest, test build, the same lane within four minutes): 10486 ms in 146 pictures before, the longest 138; 4297 ms in 309 now, the longest 89. 2013 of 2139 methods were made without copies.
+- **The picture:** 10 ms of each frame while a guest waits, after six seconds 25 (a slow computer). In the same program the middle step is 11 ms, one in twenty over 30, the longest 56 to 71 (a collection); before 62 and 156. The window says "Getting the game ready... 43 %".
+- **Rejected:** patching behind the game's first loading screen or at the quiet title screen: the types are not ready at the first, and both would cost everybody who plays alone, who has none of these patches today (`alone`). Dialing before the patches are in. Other ways for Harmony to make methods: 13 s (MethodBuilder) and 28 s (Cecil); it has the fastest already.
+- **What the parts do besides patching** (looking for what stands there already) now comes up to some seconds before the hooks are on, at the title screen, where nothing stands. In a game and behind the loading screen all is done in one picture, as before.
+- **The tests' own number:** `StartTogether.CallsAt` is 1600 and no longer 1000: the last 1000 parts are done in a third of the time, and the guest has to come while at least 300 are left.
+- **The kind:** work done once for each of many things that belong together. All patches of the queue go this way, also those of features to come. Not so: the 66 at the start of the game (about 0.3 s, for everybody), left as they are.
+- **Tests:** `PatchQueueTests.WhoWaitsForTheLobbySeesAnEvenPicture`, `TheWindowSaysHowFarItIs`; `tools/PatchCheck/Once.cs` patches real methods with and without another mod's hook, before and after; in the game `patches-once` and `patches-in-small-steps` (`PatchStopCheck`, each scenario that joins through it).
+
+## Whoever leaves for the title screen leaves the Steam lobby too (package LEFTFORGOOD, O1136, 2027-01-01, on combined-1221)
+
+- **Seen:** a guest in versus with three, joined by a Steam invite, 1.9.0: after going back to the title screen sounds were still heard, and it seemed still connected to the old lobby.
+- **From its log:** the session ended at once on the way out, and the title screen was reached (the next join names the scene). Two more "Disconnected." follow: most likely "Online Multiplayer" opened and left again twice, as
+  `CloseNetPanel` calls `Disconnect` without a session too. That is inferred, no line names the caller.
+- **Cause of the lobby, the mod's:** after every end a guest stayed in the host's Steam lobby for 5 minutes (`KeepLobbyMs`), meant for a lost line, also when it had left on purpose, was removed or the host was gone.
+- **Repair:** `LobbyKeep`: it stays only while `ReconnectFlow` dials or a line has just broken, and goes 1 s after anything else. Not at once: if Steam's news came before the goodbye, the host would take it for a lost line and keep the place. That second begins anew with the end of each session (`OnSessionEnd`).
+  Hosting, or joining by address, leaves the old lobby at once, as before.
+- **The sounds were NOT found.** `leave-quiet-versus-3p` leaves a match after rounds in the arena with three endless sounds running: in 0 of 1190 pictures at the title screen did one of the game's sources play. The old music fades for about
+  1 s below the title's, and does so without the mod (`leave-quiet-alone`). 5 s after: title music only, no wizard, enemy or attack, time at 1, no session, thread or window of the mod. A friend's voice or stream programme would sound the same to the
+  player; no log can show that.
+- **The kind (what outlives leaving on purpose):** checks `quiet` and `nothing-goes-on` of `LeaveQuietProof.cs` ask for sounds, things of the old room, time, state, threads and windows, for a guest in versus and in the hub, and for a host;
+  statics have `SessionResidue` and PatchCheck's `Outliving`. `lobby-left` and `goodbye-read` in `steam-invite` ask for the lobby. **No guard:** sounds of other programs, and the friends' own Steam windows.
+- **Tests:** `LobbyKeepTests`; (`leave-quiet-host-3p`: a guest that the host takes along has no menu of its own and counts its sounds as the host's way out reaches it.) `steam-invite` (the guest leaves) and `steam-start` (the host leaves), both red without the repair: the guest is still in the lobby 4 s later; `leave-quiet-*`. **Not covered:** real Steam.
+
+## Arrows that did not point at the friend, and names far from their wizards (package ARROWWAY, O1133, 2027-01-01, on combined-1210)
+
+- **Seen** by the owner in versus with three (1.9.0): "the arrow pointing to where someone is doesnt seem 100% accurate". In the picture the arrow stands 73 pixels beside and 160 below a wizard at the upper edge, and one name 262 pixels beside its wizard.
+- **Cause, arrows** (`OffscreenIndicators`): the arrow was turned by the way from the middle of the screen to the friend. The middle of its column (arrow, name, health) lay on that line, not the arrow, which is some 24 pixels above it, and whatever had to
+  give way (bars, map, notice, marks, scores, equipment, another arrow) kept the old way. In the picture that is about 5 degrees; with everything on the screen and a friend just past the edge over 45 (`EveryArrowPointsAtItsFriendFromWhereItIs`).
+- **Cause, names:** a name on the own bar went to its right side, there onto the face that is the score of the first player, and on to the right side of that. Worked out from the places in the picture the name begins at 568 (+1 for the window's frame); there it is.
+- **Not the cause:** the camera. In versus it stands 65 % of the way from the others to the own wizard, dead or not, and the places in the picture agree with that; names and arrows are placed in `OnGUI`, after the camera has moved. The own wizard gets no sign, also when it is dead.
+  The friend's place on a guest is older by the line (19 ms, a fraction of a unit): the arrow shows where that wizard is on this screen.
+- **Now** the arrow itself is on the line from the middle, and points from where it is drawn at the wizard (`PointsTo`). Whatever finds its place taken goes to the nearest free one, to any side (`NearestPlace`): names, "Paused" and arrows. A name keeps its own
+  wizard's body free, so without room above it goes beside or below it. To leave a place, another one must be better by a little (4 art pixels), so nothing jumps to and fro. `ScreenEdge.Place`, `Stack` and `LeftOf` are gone.
+- **The same kind:** a ping whose spot is beyond the edge was shown there with its picture, an arrow, pointing down. It is turned to the spot now. Expressions of friends out of sight do not point anywhere. There is no other sign that points.
+- **No arrow to a body in versus** (asked for by VERSUSWATCH): it lies there until the next round. In co-op its player can get up, so the arrow stays.
+- **Tests:** `NearestPlaceTests` (every direction, each obstacle and all together, 16:9, 4:3, 21:9 and a low window; a look through all places finds no nearer one; trembling by a pixel). In the game `arrows-3p`, `-4p`, `arrows-versus-3p`, `-4p`:
+  `PointingWatch` measures every arrow and mark from the matrix with which it was drawn, at most 3 degrees, also after the own death, and a name on the bar and on the list stays within 1.9 units of its wizard (1.65 is where it belongs).
+- **Measured in the test game** (three players, 1280x720, worst of each run; without the repair / with it): arrows 36.4 / 0.0 degrees in co-op, 24.6 / 0.0 in versus; pings at the edge 180 / 0; names 3.29 / 1.26 units on the bar and 2.53 / 1.24 on the list in versus,
+  2.04 / 1.53 and 2.49 / 1.21 in co-op. The ring alone never took the right place of an arrow in the arena, so `StandWhereTaken` looks for two places of the floor at which it is taken.
+- **A fault of the first draft, found by the four-player rehearsal** (arrows-4p 2027-01-01_18-51-33, 1344x576): a name that had given way before asked for 8 pixels of room around any other place, so that nothing jumps. Between the own bar and the wizard were 7 to spare. So it stood
+  54 pixels to the side for good, with the place 23 further down free; the three other screens, whose name had given way the other way before, had it there. Now a better place with little room is taken once it was free for 30 pictures in a row (`NearestPlace.Patience`).
+  `NearestPlaceTests.ANarrowPlaceIsTakenAfterAMoment` has the numbers of that run; `WhatWasBeforeKeepsNothingFarAway` looks at every place after four different pasts; `APlaceThatComesAndGoesIsNotTaken` keeps the jumping away.
+- **With VERSUSWATCH (1222)** it shares no line of the mod; the test takes the camera's share and zoom from `VersusView` now.
+
+## The spell sweep waits for what still hunts before it puts its targets back (package MISSILECLOSE2, O1138, 2027-01-01, on combined-1221; tests and comparison only)
+
+- **Seen:** spells-fire 2027-01-01_18-56-58 (1221, with the rule of MISSILECLOSE): homing missiles at 112.4, 112.7 and 260.2 s flew 39, 28 and 39 degrees another way on the guest.
+- **Cause, the test's:** the last ring of the ultimate's missiles still circled as the next step put both targets back, 10 units in one frame (`apart put`, 127.146 s on the host's clock). The host's missiles set off 17 ms later at the new place. The guest still had
+  the enemy at the old one: p260 set off at (-5.70, 40.76) on both screens, to (-3.75, 39.0) there (-42 degrees) and to (4.22, 40.16) here (-3). Same target and same places of the bursts on both. At 260.2 s the guest's enemy was half way in its glide.
+- **Not new, and not by SPHERERESTS:** in all six runs of spells-fire that were looked at (30 December on) missiles were let off 16 to 250 ms after that put. Red or green was luck. `WentAlong` cannot see them: a missile that has set off does not go with its wizard.
+- **Repair:** `SpellSweepPlan.Hunters`: a step rests on both screens until nothing that looks for somebody by itself is left, 14 s more at most. The note `waited-for` of each sweep says what that cost for each kind.
+- **Kind and guard:** PatchCheck `PutBack.cs` takes every kind of the game that looks for somebody from `HelperPlaces.cs` and fails until `coverage/put-back.tsv` says "waits" (and the plan names it) or why not. In the game the check `nothing-hunted-on` counts what was
+  still there at each put.
+- **The rule of MISSILECLOSE stays:** I had taken its half about enemies out, as if its examples were this same put. They are not: those missiles set off seconds before it, and the first rehearsal (TRIAL5, 2027-01-01_19-27-02) has it again without any put: at 28.9 s the
+  knight stands at one place on both screens, 0.2 units from the missile, 168 and -176 degrees. Three things more came out there, all of the comparison:
+  - 32.4 s: ten set off in one picture, and the recording has two sounds of a kind in one picture, so some release places are missing. Such a one is led back along its way to the circle around its wizard (`FromItsCircle`), only if it met somebody at once on both screens.
+  - 42.5 and 42.9 s: "went on turning on the guest". A homing missile turns after whom it goes for, here a knight being thrown; whether two looks say one way is chance (`Homes` in Turns.cs). Where it ends is compared as before.
+  - 59.4 s: a knight was in GoBack for one picture of 81 ms on the host (the garbage collector), so no message had it; the guest heard of a new number only and entered Chase anew (`EnteredAnewWhereTheHostsGoesOn`).
+  - spells-air 2027-01-01_19-53-02, 34.0 s (rehearsal A): an arrow of an Air Sentry, 81 degrees. Each flew at the knight where its screen had it, here 0.064 units away, and the rule for that (`AimsAtTheEnemyAsShownHere`) did not reckon with places written to two digits.
+  With all of them the rows of 18-56-58, which are the put, are red as before.
+- **Cost, seconds waited in the steps of each kind (rehearsals):** fire: homing missiles 10.8, flame seekers 4.5; lightning: Ball Lightning 3.1, dragons 1.5, seekers 0.5; water: Aqua Prison 16.2, Water Bounce 3.8, seekers 1.9; air: arrows 4.7, falcons 3.2, sentries 1.9,
+  seekers 0.5; chaos: phantom knights 17.6, Chaos Eraser 15.5, lancers 5.1, orbs 3.6, archers 3.6; earth: nothing.
+- **Not touched:** minions and wards live ten seconds and longer, and the host says from where and which way they strike. An idle knight that is fetched in the middle of a cast (`FetchTargets`) is put elsewhere too; no difference from that is known.
+## Five rows of versus-match-chaos that were no faults (package RUNBEGANAGAIN2, O1152, 2027-01-01, on combined-1228; comparison only)
+
+Read out of one run of 1225 (2027-01-01_19-42-22) and three plays of 1226 at once (20-01-42, 20-03-57, 20-09-39). Every screen showed what it should; the mod is not changed.
+
+- **A ghoul's run that began again on the host alone** (19-42-22, 31.2 s, "client2"). It went nearly straight up round a corner. `Entity.FindAndTraversePath` turns an enemy by which x is the smaller, its own or that of the next place of its way
+  (`Entity.FaceTarget`), and each turn begins the run anew. So it turned to and fro in nearly every frame for 83 ms: one picture on record, mirrored for half of it and 0.02 far instead of 0.10. No state was entered, no blow came and no frame was long. The host says an
+  enemy's side 20 times a second, and no message told of it: all three guests showed the run to the one side, the other two too. They had no row because the rule only asks a run that had begun 0.3 s before, and theirs had begun 7 and 5 ms too late for that.
+  `TurnedAndBack` knew this, but for pictures of at most 50 ms. Now a longer one counts too if it *looked away* for no longer than that (41 ms here). Counter-cases, still told: away all that time; for longer; it stayed on the other side.
+- **A ghoul with 3 health that the host "never had"** (20-01-42, 130.3 s, all guests). Three blows of 7 struck one with 10 health in one frame. The host tells of a state as it changes, and it changed to Hurt after the first: 3 was true then. The guests showed it until the copy
+  fell, 62 to 82 ms. The recorder looks once a frame. `HealthBetweenTwoBlowsOfOneFrame`: only what the blows of that frame leave one after the other, and not for longer than two messages.
+- **A chase "in a different order"** (20-01-42, 148.6 s, all guests). The whole computer stood still for 430 ms. The host's ghoul had begun its chase right before and was struck right after, the copies had theirs for 12 ms at the end of it. All states were alike on all screens.
+  `StoodInTheSameStandstill`: both games stood still, the host's chase was no longer than that and a glimpse, and the guest's stands right before the same blow.
+- **Two impacts of air 3.6 units apart** (20-03-57, 147.3 s). As CHAOSODDS: an Air Spin struck two bodies, and the sound of one of them was silent on the guest, beside the other. But the host's blow was critical (9) and the guest's was not (6): the host rolls that.
+  `OnTwoBodiesOfOneBurst` takes half as much again for the same blow if one of the two alone was critical.
+- **Two impacts of earth 4.0 units apart** (20-09-39, 111.2 s). A guest waits 0.15 s for its own blow before it shows one that only the host's copy struck (`HitLooks.WaitSec`). The second burst of the guest's Earth Axe came in that time and was its sound. The same burst struck another knight,
+  which the host's never did, as the round was won there; that sound was taken for the partner. `HeardWithTheNextOwnBlow`.
+- **The kind:** what a screen shows between two looks of the recorder or two messages. The rules name no enemy and no arcana: a run that turns (all enemies), health (all enemies), states (all enemies), sounds of blows (all). Not extended to wizards: their turns and blows go other ways, and no such row of theirs was found in the four runs.
+- **Tests:** `PicturesAgainTests.AGhoulThatTurnedToAndFroOnItsWayUpBetweenTwoMessages`, `GoneAliveTests.WhatTheFirstOfSeveralBlowsLeftWasTrueForAMoment`, `GlimpsePairTests.AChaseThatBothScreensHadInOneStandstill`, `LeftOverPiecesTests.TwoSoundsOfOneBurstOnTwoBodiesAreNoPair`
+  and `.TheSoundOfABlowThatCameWithTheNextOwnOne`, each as recorded and with real differences that stay red. Without the rules each of them fails. The four runs compared again: 9 rows before, none after, one excuse for each.
+- **Left:** spells-chaos 2027-01-01_04-44-41 (1137), 198.7 s: a knight that turned to and fro for 0.3 s while it went 0.39 units; `TurnedEachTime` asks for 0.3.
+
+## The end of an own shot that flew on for seconds on the host (package BUBBLEUNPOPPED, O1154, 2027-01-01, on combined-1229; comparison only)
+
+- **Seen:** spells-water 2027-01-01_20-35-56 (1228), 283.7 s, its only row: "effect BubblePopEffect was shown on the host, guest never showed it within 2.0 s".
+- **What happened:** the guest (slot 1) cast its own Bubble Barrage as no signature: ten bubbles, the same ten on both screens. The third one (shot 335, 12 degrees down) touched knight 16390 on the guest after 0.17 s and popped there, with its pop, sound and blow.
+  The host's copy just missed that knight and popped as its five seconds were up, 4.86 s later at (8.4, 36.0): made at 290583, gone at 295586 on the host's clock. Nothing was taken back and nothing went quietly.
+- **Why a row now:** an effect of the host's counts as missing only if none of its name is on the guest within 2 s. Nearly always another bubble pops in that time. Here the second cast had begun, a signature, whose large bubbles burst by a picture of their own, without `BubblePopEffect`.
+  MISSILECLOSE2 did not make the moment; whether its longer rests made it likelier was not measured. The run of 20:01 (1226) was green with the same rule in the mod.
+- **A player sees** the own bubble pop at the knight at once. That is the rule of `FriendShots.cs` (an own shot ends at its own touch; only the host's blow counts) and stands in LEFT-ON-PURPOSE as row 91, which names the bubble. The mod is not changed.
+- **The comparison:** `OwnShotThatTheHostsMissed` knows this, but only for two ends of one moment that are paired, and for flights of up to 5.0 s; a bubble lives 5.003. Now `EndOfAnOwnShotThatWasOverHere` is asked of what the host alone shows: it lies at the end of the host's copy of an own shot;
+  the same shot (the nth of both, from one place, the same way within 5 degrees) ended sooner on the guest, as it touched somebody; and its end there showed or sounded the same. If the guest's shot went without its effect, that stays a row.
+- **The kind:** every shot that bursts with an effect or a sound at its end. The rule names no arcana. It is asked for an effect that is missing, a sound that is missing, and a pair of either at two places.
+- **Tests:** `PlacesTests.TheEndOfTheOwnShotThatFlewOnForSecondsOnTheHost`: as recorded and at another wizard; six real differences that stay red (a friend's shot, no touch, no pop here, not at the end of the host's, another shot of the series, the host's over sooner); each as effect and sound, alone and beside another.
+  The run compared again: 1 row before, none after, one excuse. There is no step in the game, because no line of the mod is changed.
+
+## A flame spirit killed in the frame of its ball (package FLAMEHALF, O1165, 2027-01-01, on combined-1234; comparison only)
+
+- **Seen:** enemies-flame 2027-01-01_21-56-13 (1233), 85.2 s, one of two guests: FlameZoneEnemy, the picture Attack began at 0.00 of its length on the guest and at 0.50 on the host, 163 ms apart. The only red row.
+- **Cause:** the game itself puts it there. `FlameZoneAttackState.ExecuteAttack` puts the picture to 0.50 with each of its balls, 0.35 s apart; it runs out after 258 ms and is then held at 0 until the next ball, for about five frames. The recorder takes a jump
+  after so short a hold for the beginning (`PictureStart`), so a beat reads 0.50. The spirit was killed right as its third ball flew: a frame after it on the host (0.50 to 0.53), 4 ms after it on that guest, whose picture was still held (0.00 to 0.00), and
+  4 ms after it on the other guest, which had just been put on (0.50 to 0.50). All three screens threw the ball, 348 to 349 ms after the one before and to the same place, and had held the picture equally long (66 to 68 ms).
+- **For a player:** one drawing of an enemy in the frame in which it dies. No change in the mod.
+- **Between two rules:** `PutOnByItsStrokes` asks for the same end, `HitAsItStruck` for a beginning at 0 on both. **Now** `KilledAsItsBallFlew`: only this enemy, 0 on one screen and 0.50 on the other, held equally long, dead with the picture on both, and both have thrown the ball
+  just then, at its place. A ball that one screen lacks leaves the row red. No limit is wider.
+- **Where else:** of the spirits only this one holds and strikes again within one attack; the earth spirit strikes once, after a long wind-up, which `HitAsItStruck` covers.
+- *Test:* `LoopRunTests.AFlameSpiritThatIsKilledInTheFrameOfItsBall`, two let off and nine red.
+
+## Installing by hand, for people who are not technical (package EASYGUIDE, O1156, 2027-01-01, on combined-1231; text and a unit test only)
+
+- **Wanted:** support both ways to install, each as easy as possible. By hand the steps stay, but BepInEx is linked and every step explained.
+- **What was wrong:** README linked BepInEx's list of all releases, where version 6 and the files for other systems stand too. The release page only said "install BepInEx 5.4", without a link.
+- **Now:** one page, `docs/INSTALL.md`, with one way through, every click, a picture of the folders, what to do if the line Online is missing, updating and removing. README links it at the top, and each release page does; no second copy of the steps.
+  The unpacked files are copied with Ctrl+A, Ctrl+C, Ctrl+V: whoever unpacks straight into `plugins` gets a folder too many, the usual slip.
+- **Facts looked up:** the file is `BepInEx_win_x64_5.4.23.6.zip` (name and SHA-256 from GitHub's list of the release's files; the same file, by its SHA-256, had been downloaded for this computer's game). `WizardOfLegend.exe` is x64 (machine 0x8664). The loader's own log says 5.4.23.6, so "tested with" is true.
+- **The link on a release page is absolute and names the tag** (`.../blob/vX.Y.Z/docs/INSTALL.md`): a relative one is dead there, and the guide has to fit that version.
+- **Guard:** `ReadmeTests`: the file of the loader and its page are linked, in one version; the picture of the folders and "Removing the mod" name what `make-release.ps1` puts into the zip; README, CHANGELOG and INSTALL have no dead link or heading within the repository; README leads to the guide and has no steps of its own.
+- **Not tried:** nobody who is not technical has gone through it yet. Linux and macOS as before: untested.
+
+## The page of all changes since 1.1.0 (package SINCE110, O1161, 2027-01-01, on combined-1232; text and one unit test class)
+
+- **What:** `docs/CHANGES-SINCE-1.1.0.md`, for players, linked as "full changelog" by the credit line of the mod's page in the store: what is new in ten lines, a table of 1.1.0 against now, the faults of 1.1.0 by area, those left, what is open.
+- **Made, not typed:** a script of the release makes the lists and counts from the private list of faults, and refuses a fault of 1.1.0 without a sentence for players, a new feature that nobody has compared with the top, and anything private. It is made anew as a release gets its number.
+- **Only real pairs:** the table holds what was measured, read or calculated for both versions, and names what is worse in ours. Numbers that compare our own builds stay out, and our own faults are one line, not a gain.
+- **Protection is counted, never described:** some people still play 1.1.0.
+- **Guard:** `ChangesSinceTests`: not more than one release behind the changelog, numbers that fit the lists, a source in each row of the table, no dead link, nothing private.
+
+## The splash of an own blow at one who was being knocked away (package SPLASHHERE, O1160, 2027-01-01, on combined-1232; comparison only)
+
+- **Seen:** moments-random-versus 2027-01-01_21-30-29 (1232), 274.0 s, slot 1, its only row: "effect WaterHitEffect at 26.14, -23.94 in PvPArena was shown on the guest, on the host not within 2.0 s".
+- **What happened:** slot 1's own Water Arc flew on every screen from the same place to the same end (26.04, -23.59), 40 ms earlier on its player's own screen, as own casts act at once. Slot 2 was just being knocked away by two blows of slot 0's minions, and the guest shows a friend where he was
+  about 38 ms ago. So the arc met him at -24.75 on the guest. At the same point of its flight he stood at about -25.3 on the host, half a unit further, and the arc passed him. The host has no blow of slot 1 there. The guest showed no number and his health stayed right.
+- **A player sees** the splash and hears the sound of a hit that did not count, for a moment. Own hits show at once, and only the host's count (LEFT-ON-PURPOSE 91 and 129). The mod is not changed.
+- **Older than 1232:** no shot waited for a word there, which is what BURSTUNREAD2 changed. soak-versus-4p 2026-12-30_15-26-47 (935) had the same at 770.2 s, until now without a cause (O527).
+- **The comparison:** it knew the sound (`OfABlowOfTheGuestsOnly`), the spark and the flash (`LookOfABlowOfTheGuestsOnly`) of such a blow. Water and lightning have a splash of their own beside the sound, made in the same call (`Health.TakeDamage`), and nobody had named those two; the other elements have none.
+  `SplashOfABlowThatTheHostsMissed` takes it only for an own blow that the host never had, at the place of its sound in that frame, with the same attack on the host, and if the one struck was at least 0.3 units elsewhere there at that point of it and had been where the guest shows him within the 0.2 s before.
+- **Against too many of them** the limit for blows that the host never counted stands as before (`hit` in the rules, 6 %).
+- **Not taken, by intent:** a friend's blow (playthrough 2026-12-30_14-26-02, 867.4 s: a friend's familiar), and two splashes at two places.
+- **Tests:** `SplashOfAMissTests`: as recorded, with lightning and at an enemy; eleven real differences that stay red. There is no step in the game, because no line of the mod is changed.
+
+## A package for mod managers, uploaded by itself (package MODMANAGER, O1157, 2027-01-01, on combined-1231; no line of the mod)
+
+- **Wanted:** the mod on Thunderstore, so that a mod manager installs it, and each release there without work by hand.
+- **The package** (`scripts/make-release.ps1`, `thunderstore/`): `for-Thunderstore-only.zip`, from the same build and the same bytes as the zip for players, checked as strictly. The fixed name tells players that it is not theirs, and the workflow which file to take.
+  The mod lies in `plugins/`: managers keep the folders below it (`WolHud`) and empty all others into one. No CHANGELOG.md: the site takes 100,000 characters, ours has 116,000.
+- **The loader** comes as a dependency, `Modding_Council-BepInExPack_of_Legend-5.4.2100`: BepInEx 5.4.21 with version 3 of its starter; players by hand have 5.4.23.6. Harmony, MonoMod and Cecil are the same files. PatchCheck against its files: 0 faults. Its settings open a console window, which the guide names.
+- **The upload** (`.github/workflows/thunderstore.yml`, `.github/scripts/thunderstore.py`): no action of anybody else, contents read only, the key only in the last step and never sent on to another address. It asks for the SHA-256 in the text of the release, so an exchanged file is refused.
+- **Tests:** `thunderstore_test.py` (spoiled packages, a stand-in for GitHub and the site), `make-release.ps1 -SelfTest`, `ReadmeTests` (the four texts, manifest, icon, workflow). In the game: `measure-baseline.ps1 -Loader`, a profile folder with blanks in its name and the loader's arguments.
+- **Not proven:** the workflow never ran on GitHub and nothing was ever uploaded; the site's rules are from its source and documents. No mod manager was tried. The game with this loader was played, see the end of this chapter.
+- **Steam invites** start a closed game without the arguments of a manager, so without the mod. The guide says to start the game from the manager first.
+- **The guide's part about managers** waits in comments until the package is there: a link to a page that does not exist would be the first thing that a new player sees.
+- **Played with the loader 5.4.21** (zip_2027-01-01_21-42-06, lane 10, two games, 1.9.0-trial of 1231): `ZIP: PASS`. Both loaded from the profile folder with a blank in its path, 3 of 3 pictures, no error line.
+  `PatchOnce` took its own way for all 1875 methods, as with our usual loader; the patches took 4.0 s and 3.0 s (the lanes' test builds with 5.4.23.6: 3.7 to 5.6 s, with more patches). So nothing falls back to Harmony's slower way.
+  **New there:** BepInEx 5.4.21 warns that the mod "targets a wrong version of BepInEx (5.4.23.6)", because it is compiled against that one. It loads it all the same. Guide and page say so. It would go if we compiled against the older file, which is not ours to keep here.
+## What is said of Steam invites (package INVITESTRIED, O1157, 2027-01-01, on combined-1237; text only)
+
+- **Wrong:** README, AGENTS.md and "Certification state" still said that invites were never tried with real Steam. The owner did so on 2027-01-01: joining by an invite worked, and accepting one in Steam's friends window.
+- **Still not tried there:** our own window with Join on the title screen, and an invite to a closed game. The texts say that now. The entry of 1.9.0 in the CHANGELOG stays: it was true when that version came out.
+- **Order:** README and the page in the shop now begin "Play together" with the invite, as the easiest way from different homes; address, virtual LAN and port come after it, for when an invite does not work.
+- **No guard:** what people have tried is in no file that a test could compare with. Whoever tries something corrects these three places and the release draft.
+
+## Two lists of MonoMod that looked like something left behind (package DETOURSLEFT, O1163, 2027-01-01, on combined-1233; a test and a tool only)
+
+- **Seen:** host-leaves-tcp at 120, 2027-01-01_21-36-22 (1232), host only: `nothing-left-behind` named `PatchOnce.Detours` (94 -> 96) and `PatchOnce.Hooks` (92 -> 94).
+- **Cause:** both are MonoMod's own lists of detours and hooks. `PatchOnce` holds on to them only to ask whether a method is hooked already. They grew because the test itself patches six methods on the host once it is in the hub (`SetDownWatch.Arm`), after the look
+  "with the patches". Four of those six the mod patches too, so they are put together in `PatchOnce`'s way, which adds nothing. `PlayerCharacterSelectUI.SpawnPlayer` and `LoadingScreen.Disable` the mod leaves alone: Harmony patches them in its own way, one entry each in both lists.
+- **Why here:** it was the first play of a test with that watch and that check since `PatchOnce` came (1223). Neither TCP nor 120 pictures has to do with it: `host-leaves`, `host-leaves-summary` and `run-over-wait` do the same on the host. The guest never arms the watch. In `run-over-wait` it was red too, by one entry in each list: there `ScriptedKeyboard.Apply`, also of the test, patches it in the middle of the run. `roles` (1223, green) does neither.
+  The guards of the save would do the same where they go in after all patches (the order that roles had once in 1122).
+- **For players nothing:** an entry is made once for each method, so nothing grows from session to session, and it is the same that any patch of Harmony makes. The next session and other mods find what is true: that method is patched in Harmony's own way.
+- **Repair:** both have a row in `SessionResidue.Harmless`, as `PatchMemory.Patchers` and `.LookedUp`, which are Harmony's own, have had.
+- **The kind:** statics of the mod that are a list of another library. All statics that are read out of another class were looked at: these four; the others are numbers, a word and a fixed row of the game.
+- **Guard:** PatchCheck `Once.LeftBehind` patches a method late and asks `SessionResidue` itself, for every class of the mod that holds such a list; it also fails if the patch did not reach MonoMod's list.
+- **BepInEx 5.4.21:** its Harmony, MonoMod and Cecil files are the same, byte for byte, as those of 5.4.23.6, and only those are asked.
+
+## A seeker to another side for 49 ms (package SEEKERTURNS, O1180, 2027-01-01, on combined-1245; comparison only)
+
+- **Seen:** clear-view-versus-who 2027-01-01_23-07-18 (1244), 47.9 s, an ice seeker over its target in versus; the same 49 ms in helpers-1 at 120 pictures a second 2026-12-31_10-28-29 (1029), 86.8 s.
+- **Cause:** 49 ms is one interval of the stream of enemies (20 messages a second), from which alone a guest's seeker has its side (`SeekerSync.Turn`). The host's whirled: left 48 ms, down 33, right for one frame of 15, and on; in the other run left 74, right for one frame of 8, down.
+  The message that left in that one frame said "right", and the guest showed it until the next one. No dice, no diagonal, nothing decided by the copy itself. That the message caught that frame is inferred from the times on both screens; messages are not recorded.
+- **Why it was told:** the comparison bears 150 ms to another side if the copy then turns on. Two gaps met. A roll of one frame is left out of the pairs, so the guest's stood beside the host's "down"; and the last roll of a helper is in no recording (only enemies have theirs, `LookWatch.TakeLast`), so nothing showed that the guest's had turned on.
+- **A player sees** a whirling ball three drawings long from the side instead of from the front. Nothing was changed in the mod.
+- **Rule** `CaughtInOneSending` (`Sides.cs`): only a seeker's roll, for no longer than one sending and a frame; only if the host's rolled to that very side for a single frame at most one sending and a trip before; and only if the guest's turned on or lived on afterwards, for it rolls anew only as it turns. No limit was changed.
+- **The kind:** a short look of the host's, held for one sending. *Looked at:* minions, turrets and enemies get the side of each picture told by its number (`EnemyPictures`), so no sending can catch a wrong one; only seekers turn by the stream alone.
+- **Left:** the last roll of a helper is still in no recording (an item of its own). A seeker that is gone while it still shows the caught side stays red; not seen.
+- **Test:** `SidesTests.ASideOfOneFrameThatASendingCaught`: both recordings, and eight neighbours that stay red.
+## A whole swing that a guest's copy never began (package TOUCHUNSEEN, O1167, 2027-01-01, on combined-1236)
+
+- **Seen:** versus-match-chaos 2027-01-01_22-02-21 (1234), 196.1 s, slot 1 only: a Shock Touch of wizard 0 that struck an enemy on the host. The other two guests had it.
+- **Cause, the mod's:** that guest's game made one picture of 121 ms (a garbage collection) in the middle of the copy's first swing, which had struck. Meanwhile the host's wizard struck its second swing and began its third, and was hit 48 ms into it. The blow came in the guest's very next picture.
+  `FinishSwingBefore` (package SWINGOWED) makes a stroke that the copy's running swing still owes. That one owed none, and the second swing had not begun there. The code is the same in 1221 and 1236: no new fault.
+- **A player sees** no lightning and hears none for a blow that took health from somebody. Number and health were right.
+- **Now:** `WizardHitSync.SwingOn`: a friend's copy goes on to the next swings of the held button and strikes each, until it is where the host's was cut (`CastId.OwesNext`). At most three at once, 0.3 s.
+- **The same hole beside it:** if the swing that was cut had struck already, `FinishCast` left as soon as the copy's running swing had struck, though that was an earlier one. One swing behind was enough there. Mended by the same call.
+- **Others of the kind:** every basic arcana goes through these two (all 24 are `MeleeAttackState`), and no other arcana goes on to a next cast within one blow's time. The own wizard is left out: it is ahead of the host's.
+- **Not covered:** a fall or a death that comes without a blow (`LateShots.EndByFall` asks only for the very cast that was cut); a swing that had been charged is made up as a plain one; the darts that one swing throws one after another (only the first is made); more than three swings.
+- **Tests:** swing-cut-third, swing-cut-struck, each also -versus; `UnfiredShotsTests.ACopyOwesTheSwingsThatTheHostsHadStruck`.
+- **The other row of that run** (slot 2's own wizard, 56.5 s, "host entered Run, guest never did") has another cause and is not repaired here: that guest's game stood for 127 ms, 106 of them a garbage collection in the recorder of the test build, as its stun ended.
+  The host's copy was free meanwhile and ran for 105 ms on the last stick it had. The player's own wizard went from the stun straight to its next cast.
+## A Fire Beam "went on turning" on the guest (package FIREBEAMTURNS, O1181, 2027-01-01, on combined-1246; recorder only)
+
+- **Seen:** clear-view at 120 2027-01-01_23-10-59 (1244), 62.8 s, and clear-view-4p 23-11-31, 64.0 s: both beams of slot 1's Fire Beam "turned to 85 and 96 degrees (-24 and -11) on the host, and went on turning on the guest".
+- **Cause, the recorder's:** the beam takes no aim while it burns. `UseFireBeam.FireBeamArc` swings it by a clock of 0.625 s, from a little beside the aim to the other side: 23 degrees a second as it begins. The recorder looks twice, a picture apart, and called it still up to one degree. So a picture of about 40 ms
+  decided: 39.8 ms on the host gave a way, 40.1 ms on the guest none. In the other run the guest in slot 2 had one of 43.3 ms, the one in slot 3 wrote -23 and -12 degrees. No beam ended sooner, and no screen showed it another way. The rule asks only for what lay still each time on the host: mostly Fire Beam does.
+- **Now:** the way of a beam is that of the first look (`LaunchWay.Swings`), as long as it turns by no more than 120 degrees a second. A beam that is thrown round faster is told as before. Its way is compared in each cast now, by the same limit of 15 degrees.
+- **The kind:** a strike that swings slowly by itself from its beginning. In the game's code only beams do so (every method that turns something in each frame was looked through: the others are shots, which `Turning.cs` watches, or pictures). So it holds for everything of the class `Beam`, without a name: Fire Beam, Aqua Beam, which turns
+  after the aim by 86 degrees a second at most, and the beams of the ice boss and the frost lancer. A new one is covered by itself.
+- **Not the beam's:** the FireExplosion 1.7 units apart at 75.9 s of the first run is the burst of a fire weapon of slot 0's Chaos Weapons (`UseChaosWeaponsFire`): it flew for 45 ms on the host, and burst where it began on the guest.
+- **Tests:** `LaunchWayTests.ABeamSaysItsWayHoweverLongThePictureIs` (the three kinds of the arcana, pictures of 8 to 100 ms), `OnlyABeamAndOnlyASlowSwingIsTakenAtItsFirstLook`.
+- **Played:** moments-3 held.strike.stallown.guest with `-Seed 58864` (Fire Beam in all ten rounds), the host at 60 pictures a second and the guests at 20: 40 such rows without the repair, none with it (2027-01-01_23-44-24 and 23-43-16). With the host at 30 it wavers itself (8 of 20 beams without a way), and the
+  comparison asks nothing: that is why the row came so seldom. The signature, the enhanced Fire Beam and the other beams have been tried by the unit test and by reading only.
+
+## The lane after a play with the pack's loader (package LANEFREE, O1157, 2027-01-01, on combined-1241; a script only)
+
+- **Seen:** zip_2027-01-01_22-39-57 (`measure-baseline.ps1 -Loader -ArgumentsTwice`) ended with an error of `setup-lane.ps1`: `WizardOfLegend.exe` of lane 10 was in use. No verdict was printed, although both games had played to the end.
+- **Cause:** the script sets the lane up anew right after it has ended its games. Windows can hold the file of a game a moment longer, and whether the game had ended within its 10 s was not asked. The error was thrown in the last block, before the verdict.
+- **Now:** it waits until the file can be written (up to 60 s). If that or the setup fails, it says that the lane still has the pack's loader, and the verdict comes all the same. Self-test: free, held, free after a while, setup fails.
+- **The kind:** tidying up that can throw away a result. The other calls in that block have their own catch or touch no file of the game.
+- **What that run had shown** (read from its files by hand, as the script would have judged): both games said "Started by a mod manager", with the loader's arguments **given twice**; version 1.9.0 loaded, 3 of 3 pictures, all phases, no error line, the real save unchanged. So version 3 of the loader's starter bears them twice.
+## The burst of a Shield Charge that the next cast cut short on every other screen (package SHIELDUNSEEN, O1168, 2027-01-01, on combined-1236)
+
+- **Seen:** moments-3 2027-01-01_21-45-25 (1232), 224.7 s, `dash.strike.nothing.then-signature.host`: the burst at the end of the host's Shield Charge, with its two sounds, on neither guest. It is the first time in all logs kept that this moment came.
+- **The hop:** the host's shield burst at 237.460 s, and its signature began 16 ms later. Both guests had begun the charge 20 ms after the host; at the press their copies were still a step before the burst. The press said "it had done its work", both copies were made to do it,
+  and both logs say "done here too". Nothing was done.
+- **Cause, the mod's, since `CutCasts` is there (28 December):** it made a copy do its work by one call of `ExecuteSkill`. A Shield Charge needs several, each after a clock; the one call only began the last clock (0.1 s), and the signature came in the next moment. The news of a blow
+  had it right (`LateStrikes.MakeReady`). That a shield waits for its player's word before it goes off (`StepWays`) keeps a copy behind for a little longer, which makes the moment likelier, but is not the cause.
+- **All alike:** every arcana whose `ExecuteSkill` can come back without having done its work, read from the game's code: 38. 25 are counted step by step (`StepShots`), three had `MakeReady`. Four more had the same fault, for a blow, a fall and a death too: the great fist at the end
+  of a Tumble Fist, the blow of a Lightning Fist, the second ball of the signature of Chaos Ball, the last fists of a Blazing Combo. Six need nothing, each with its reason in the check.
+- **Repair:** `CutCasts.FinishCopy` goes by `MakeReady` as the news of a blow does, and `MakeReady` brings these four to their strike, call after call (`CallAfterCall`), with the buttons of that wizard up meanwhile (`StepShots.AtOnce`). The log says so if it did not work.
+- **Guard:** `tools/PatchCheck/InOneCall.cs` walks through every `ExecuteSkill` of the game: who can leave it undone is brought there, counted in steps, or stands there with a reason.
+- **Tests:** landing-cut and landing-cut-versus, `next-` for Shield Charge, Tumble Fist, Lightning Fist and Blazing Combo, and `strikes-` (a blow) for the last three and the signature of Chaos Ball, after whose second ball no dash can follow at once. Shield Charge had been left out of `next-` by name. **Counterproof:** SHIELDUNSEENOFF.
+- **Left:** a Blazing Combo that is cut between two of its fists: the press says only whether all were thrown, so a copy that is behind may lack one. By reading, not seen.
+## The Chaos Weapons around a wizard stood on opposite sides (package WEAPONSSPINFAR, O1166, 2027-01-01, on combined-1244)
+
+- **Seen:** `clear-view` 2027-01-01_21-54-18 (52.0, 53.1, 64.4 s), _21-21-16 (68.8, 69.0 s), `clear-view-4p` 19-49-39 (34.9 s) and 18-39-32 (32.5 s), with the outlines on and off: a weapon that was let go sounded
+  (`StandardSpin`, `StandardSpinSingle`) 2.0 to 3.6 units apart. It starts from there on each screen, and is at one place half a second later: the flight and the strike are the host's (`WeaponsGo`).
+- **Cause, in the game's code and both recordings:** `UseChaosWeapons.WhileBuffActive` asks the body for its speed eight times a second and takes the direction alone (`normalized`), however slow it is; the seven weapons
+  stand on half a ring, 2 units behind that. Enemies push the host's wizard, and a guest's copy is led after it. At 51.7 s the host's went down by 0.2 units and the guest's up by 0.04. Reckoned back from the sounds, the
+  weapons were on their rings on both screens, and the rings stood for 123 and 303 degrees (69.0 s), or 276 and 113 (18-39-32). Where the wizard walked evenly they agreed within 0.1. The frame rate has no part in it: they hover in
+  `FixedUpdate`, by speed. `StepWays.SpeedOf` took the host's word only where the body had no speed at all.
+- **Now** the host says for which way the ring stands as that changes by more than 3 degrees, and again each second (`RingWay` 0x6E, **a new message in protocol 9**); a guest's ring turns as the word comes (`WeaponRing`,
+  `RingWords`). The own wizard goes by its own body while its player walks or dashes and 0.3 s longer, as the host's word is older than that.
+- *The kind:* something arranged by the direction of a speed, without asking how fast. Of all code of the game that reads a body's speed, this is the only one that arranges what hovers after a wizard; the others are in
+  `coverage/aims.tsv`, which PatchCheck keeps complete: bosses that aim ahead (`AimAhead`), and arcana that take only how fast a wizard is. What else follows a wizard (minions, familiars, seekers) is led by `WizardHelpers`.
+- **Tests:** `RingWordsTests`; `shots-apart` and `-versus` `ring-pushed-*`: the wizard is pushed the other way on the guest as its weapons look. Without `WeaponRing.IsTold` all four fail.
+  In the first rehearsal versus failed with the repair too: the order of a test goes through a file and can be there before a word that the host sent in the same picture. Now the weapons look eight times a second while the wizard slides, as in the game.
+- *Left:* a weapon that is let go while it still crosses to the other side of a ring that has just turned can be a piece behind the host's (`WeaponLetGoAsItCaughtUp` in the comparison, unchanged).
+
+## Outlines, to tell the wizards apart in a big fight (package CLEARVIEW, O1144, 2027-01-01, on combined-1228)
+
+**Wish of the owner:** it was hard to see in a fight of many where one is oneself, where the friends are and where the enemies.
+**What it does:** an option of each player's own (id 27, `Players/ClearView`; no message, no other screen sees it): Off, You, Players, Players and Enemies. `ClearView.cs` lays a copy of each
+body, in the game's own palette shader with the body itself made clear, on the layer above all effects, so only its ring shows. The own edge is white with a dark ring and lies on top;
+friends light blue with a dark ring, thinner; opponents in versus orange; enemies red and thin. All matters of taste (`AtFirst`, `Looks`) stand in one place.
+**Two ways of drawing:** the palette shader draws no ring over a body without a palette: minions, seekers, the last boss and some enemies. Those copies use the game's `Chaos/Sprite Diffuse Outline`. First
+the option passed such bodies over, then it laid copies over them that nobody could see, and the test passed, as it asked only whether a copy was there. Now `EdgePixels` draws each copy alone and counts the pixels
+of its colour.
+**Decisions:** the game's own signs at a body (its inner ring) are left clear. Minions have none in co-op; in versus those of others have a thin orange one, at Players and Enemies only, since they
+hurt. Clones and likenesses of ice in versus have exactly the edge of their wizard, or the option would give them away. What hides has none: rogues out of sight, a mimic that lies there as a
+chest, coffins, statues and plants that wait. Another wizard on the own spot has its edge a little further out, so that both are seen.
+**Rejected:** a shader of our own: building one needs the Unity editor.
+**Tests:** `EdgeWatch` looks in every frame of every test, by rules of its own, so joining, leaving, dying, new floors and the title are looked at wherever a test does them.
+`clear-view-who` and `clear-view-versus-who` bring about what is rare and count it; `menus-outlines`: the line and its four choices at 1280x720 and 640x360; `clear-view-cost`: four wizards and
+twenty enemies, off and on in turn, with limits set before the first run; `clear-view*`: pictures for a person.
+**Long pictures, more of them with the option on in the first two plays (20 against 12):** read one by one. 31 of the 32 were the game's own collections of garbage and the last followed one at once. Each screen has
+one every 20 to 28 s, the guests in step with each other, and the halves of 17 s beat against that. The option itself makes no garbage. So each half now begins with a collection on every screen, before it is
+measured; the limits are as before. `outlines-first-drawing` asks besides whether what is made for new enemies, or the switching on, takes long in one picture. It goes by
+`ThreadClock`, as another program can have the processor in the middle of a drawing; the clock on the wall is told beside it.
+**The enemies of these tests strike nobody** (`HarmlessEnemy`; in `clear-view-who` they hide or strike when told to): in an unscripted fight of twenty every play had other rows of the comparison, 66 with the option off
+and 78 with it on. They are for the tests of crowds to find; here they said nothing about outlines. With wizards
+who still fought, rows of their shots were left, and friends' wizards that the crowd pushed moved 62 to 70 % unevenly, as much with the option off as on. So in `clear-view-cost` the wizards cast
+nothing and are put now here, now there, and the crowd walks after them. `ClearView` itself writes to its own copies only.
+**Not measured:** what the graphics card does.
+
+### While the signature is ready, and other rings of the game (package EDGEWHILEREADY, O1205, 2027-01-02, on combined-1260)
+
+- **Seen:** the owner asked whether anything of the game's own conflicts with the outlines. A wizard whose signature is ready, oneself included, had no edge of ours until it was used or ran out. `EdgeWatch` excused just that, so no test was red.
+- **Cause:** `Player.HandleOverdrive` lights both rings of the shader, and `ClearView.Follow` gave way wherever `_OutlineColor2` had any strength.
+- **The game's rings.** The first (1 pixel) carries every sign; the second (2 pixels) is only its shine: signature 0.2 (first pale cyan 0.53), armor 0.23 (first yellow 0.75), last boss 0.1 (first violet 0.6).
+  So ours lies over the second one and gives way to none of them.
+- **The ready ring does not pulse**, though `OverdriveEffects.Update` has code for it (0.15 to 0.65): `Player.Start` hands it `spriteMaterial` before `EquipOutfit` has set it, so it has nothing to write to. It stands at 0.53, in the original too. Left alone.
+- **Our dark ring lay over the first one too** (four copies, each a pixel aside, cover pixels 1 and 3), so no sign of the game at a friend or opponent could be seen. For wizards our top copy now shows the first ring itself (`Copies.Sign`), at 0.72 for the game's 0.53 (`OverDark`): over the dark ring it is then about as bright as the game's on an ordinary floor.
+- **What lights them on a body with an edge of ours:**
+  - signature ready: pale cyan inside, ours outside; the own edge is one pixel wide meanwhile instead of two;
+  - outfits that glow (`PlayerWinItem`, `SevenFlush`): their ring inside in the same way, as long as they are worn;
+  - armor of super enemies and bosses, the last boss's stance: yellow or violet inside, our red outside (before: no red);
+  - an enemy about to strike (`ActivatePowerUpEffect`): cyan inside, red outside, as before; an enemy in hiding has no edge, as before;
+  - minions, seekers, familiars, phantoms: first ring only, seen inside our thin orange one in versus, as before; phantoms have no edge;
+  - Chaos clones (a faint violet first ring) and likenesses of ice: **in versus both show the sign of their wizard**, so our edge is the same on all. A likeness made while the signature was ready keeps a copy of the second ring, so it never had an edge of ours.
+- **Left as the game has it:** the body of a clone is violet and that of a likeness icy, and neither has the aura of a ready signature. Who looks closely tells them without our option too.
+- **Tests:** `EdgeWatch` excuses nobody for the game's second ring, and compares the sign that our edge shows with the wizard's, in every test. `clear-view-who` and `clear-view-versus-who`: `ready-keeps-its-edge` (own, friend, armored enemy; own, opponent, likeness)
+  and `signs-are-to-be-seen` (pixels of the sign's colour in our own copy). Pictures for a person: `recordings_<role>/ready-*.png`.
+### A mask put on while the signature is ready (package SIGNONEFRAME, O1257, 2027-01-02, on combined-1300)
+
+- **Seen:** relics-duel-4 at 120 pictures a second, 2027-01-02_04-44-14 (1299), check `outlines`: 2 wrong looks on the host and 3 on the guest, of about 65000 each. "The edge of Sprite shows the sign" white 0.95 (own) or 0 (opponent), and P0 has (0.71, 0.89, 0.89, 0.53).
+- **Cause:** that colour is the ring of a ready signature (`Player.OutlineColor`), and `Sprite` is the picture of a mask. P0 had just got `DamageUpAtLowHealth`. The game gives a mask the ring of its wizard in the mask's own `LateUpdate` (`Headgear.MirrorParentSprite`). That
+  runs after the mod's stages of the same picture: in the rehearsals a new mask was looked at twice without its ring (12 looks for three masks on two wizards, 4 for one). `ClearView` asked the mask itself for the sign, so for two pictures
+  the edge of the mask was another than that of its wizard, and for one picture whenever a signature became ready or ended under a mask (the fifth wrong look of the counter-proof in versus). The check read both at the same moment and was right.
+- **Repair:** the edge of whatever is worn shows the sign of who wears it. `Follow` has no default for it any more: whoever draws an edge has to say at whose picture the sign is.
+- **Kind: a copy is asked instead of the one it copies.** Looked at: masks and caps of wizards and of likenesses (this repair); likenesses of ice and Chaos clones (asked their wizard already); enemies, their caps, minions and seekers (our edge shows no sign there, `EdgeLook.Dark`).
+  What lights a ring on a wizard is listed above (signature, glowing outfits); all of it goes through the same line. The game's own ring on a new mask comes when the game gives it; our edge lies over it.
+  Not repaired here: by the same order the edge of a mask takes the picture of the mask from before its `SetFacingDirection`, so as its wizard turns it should be one picture late. By reading, never measured.
+- **Tests:** `clear-view-who` and `clear-view-versus-who` put a mask on each wizard (three times; in versus once, as the host tells no guest there of a relic that is gone) while every signature is ready; `new-mask-has-the-sign` counts the pictures in which the game had not given it the ring yet, and is red at 0; `only-who-may` judges what our edge showed in them.
+  `EdgeWatch` looks at it in every other test too.
+
+## Outlines: only a few pictures made in each drawing (package OUTLINESBYAND, O1183, 2027-01-01, on combined-1246)
+
+- **Seen:** `outlines-first-drawing`, clear-view-cost 2027-01-01_23-08-18 on 1244: 6.20 ms of work in the one drawing that made 24 pictures for edges (limit 4), 1.58 to 2.43 ms on the other three screens.
+- **Repair:** one drawing makes at most `EdgeRules.MostAtOnce` (4). Whoever finds none has no edge until one of the next drawings. Wizards and their likenesses are laid first now, so they have the
+  first claim; their sorting numbers still lie above those of enemies and helpers, as before. Once all are made nothing is different.
+- **Tests:** the check says how many were made in one drawing at most, red above the number; `EdgeRulesTests`. `EdgeWatch` and the pictures of `clear-view*` take a missing edge for no fault only in a
+  drawing that made as many as it may and still left somebody out.
+
+## The spell sweep: two more things that went along, and its own searches that made pictures long (package WENTALONG, O1164, 2027-01-01, on combined-1233; tests only)
+
+- **Seen:** spells-versus-water-host 2027-01-01_21-29-39 (1231) and spells-versus-chaos-host 21-31-57 (1232), both at 120 pictures a second: `nothing-went-along`, 1 of 93 and 2 of 47. It was the first play of both with this check (SPHERERESTS, 1221); they had last passed on 1204.
+- **Water, the test's:** an upgraded Aqua Blitz puts a `WaterBlast` around its wizard as a shield (`UseAquaBlitz.CreateShield`, with a `FollowTransform`). As the cast ends it dissolves, and goes along for one second more. It was missing in `SpellSweepPlan.Followers`.
+- **Chaos, the test's:** the poison of a dragon (Dragon Grade). With its last blow (137.504 s on the host's clock) it is no status any more, but its cloud stays with whom it was on for 1.5 s (`PoisonEffect.Disable`). The put-back came at 137.793, the cloud was gone at 139.181. Nothing of it hurts or sounds.
+  `IsHeld` waits for the cloud now as well. Only the poison has such a delay; the burning is gone at once.
+- **The rows "host entered Run, guest never did" are another fault, also the test's.** Since MISSILECLOSE2 a step looks for some 35 kinds of things as soon as both wizards are free. `SceneThings` notes a kind only once it was asked for in 20 pictures; until then it searches the whole scene for each. So both games had some 20 to
+  30 long pictures (60 to 220 ms, 0.1 s apart) in their first dozen steps: 37 to 46 over 50 ms in a sweep, 4 to 10 before. On the guest such a picture began just as its stun ended; its stick was let go in it, so its own wizard never ran, while the host's copy ran on until that word came. The same in spells-versus-lightning-host 2027-01-01_21-59-58 (1233), 43.3 and 45.4 s ("guest did so in a different order"). Now `SceneThings` notes those kinds at the
+  title screen, in the spell sweeps only (`SpellSweepPlan.LookedFor`).
+- **Guards:** the check `nothing-searched-for` on both screens fails if a kind was searched for that could have been noted; `SpellSweepTests` has the shield and the list. Whatever else goes along is found by `nothing-went-along`, as these two were.
+- **Shown in the game** (chosen steps, 120 pictures): without the three changes both checks are red, 41 and 42 long pictures, and the row "Run never" came by itself (22-15-22, 30.8 s); with them 3 and 3, no row (22-14-02). The poison: put back 1.38 s before the cloud was gone without, 0.09 s after it with.
+- **Left:** the sound ChaosBall 4.3 units apart (22.6 s of the chaos run). The guest's big ball waits for the host's word of its touch and flies on meanwhile; a picture of 45 ms lay in between, so the twelve small ones set off 1.2 to 1.7 units further on (0.1 to 0.2 in other runs). That they leave from where they are seen was decided
+  in BALLSLETGO. A run with so many long pictures says nothing about it; the next one does.
+
+## Small Chaos Balls that were let go and set off in one long frame (package BALLTURNSON, O1169, 2027-01-01, on combined-1242; recorder only)
+
+- **Seen:** moments-3 2027-01-01_21-45-25 (1232), held.strike.stallown.guest, slot 2's own screen: two small balls of its Chaos Ball (host p364, p367; 293.6 and 293.7 s) "went on turning on the guest".
+- **Cause, the recorder's:** `ChaosBall.InitHoming` gives a small ball its way as the big one meets somebody, and after 0.125 s to 0.5 s the ball turns after that one. The recorder takes the way from two looks after that. The step makes the guest's game stand for 250 ms. The touch and the first of those waits
+  fell into that one frame, so the first look saw balls that were homing already.
+- **Proof:** the shared dice worked out anew (`AttackRolls` and Unity's generator) give all 20 ways as they were recorded, and the waits. The five shortest, 0.138 to 0.254 s, are the two balls of the rows and the three that had hit before the second look; the next one is 0.282 s, and that ball and all
+  after it were written down as on the host. So every ball was let go alike, and nothing of it is the mod's fault.
+- **A player sees** in such a standstill of the own game that the first balls set off together as the picture comes back. `LostTimeSync` gives the others their whole wait from there. Left as it is: it needs a frame of 0.13 s or more at just that moment, and the host decides whom they hit.
+- **Now:** `TurnRecorder.SentOff` takes the way where the game gives it. The comparison is as strict as before, and judges these balls now where it could not.
+- **The kind:** a shot that is let go and turns by itself later. Of the game's shots only this one waits without a way, is let go and then homes by a clock; the rows of five other classes in `coverage/turning.tsv` gave the same answer as its row and now say what is true of each. PatchCheck (`Turning.cs`) refuses
+  "given once, before the first look" for a class that also turns by itself.
+- **Tests:** `LaunchWayTests.ABallThatSetsOffAfterSomebodyInTheSameFrameSaysHowItWasLetGo` (with the looks alone it says no way, as in the run), `OfABallThatIsSentOffTwiceTheLastWayCounts`, `WhatMetSomebodyBeforeItWasSentOffKeepsThat`.
+- **Played:** moments-3 held.strike.stallown.guest, ten rounds of the Chaos Ball with `-Seed 78032`: 44 such rows without the repair, none with it. Without a seed the cell takes another arcana each run (once Fire Beam, which shows nothing).
+
+## A broken likeness of ice that bursts all the same (package ICEDASHNOTTHERE, O1186, 2027-01-01, on combined-1249)
+
+- **Seen:** clear-view-versus-who 2027-01-01_23-23-08 (120 pictures a second), 23.2 s: an attack IceDash at (26.44, -28.44) and its IceEmitter on the host, neither on the guest. It was no dash and not the arrival: both screens had cast that Ice Dash at 21.7 s. It was the burst of its likeness of ice.
+- **Cause, a race of the game's own:** a blow breaks a likeness, and its picture `Dead` lasts 0.233 s (the clip of the prefab; its mark `DestroySelf` takes it away). `IceDecoy.Update` goes on asking the clock of 1.5 s meanwhile, without asking whether it is broken, and lets it burst as well if that runs out.
+  The host's likeness came at 36.566 s by its clock and broke at 37.829; its time was up just before it was gone. The guest's came 0.034 s later and broke at 37.834: it was gone before its time was up.
+- **A player sees**, only if the blow comes about a quarter of a second before the time of the likeness is up (within a few hundredths, as far as the two clocks are apart), a burst of ice, or none, where the friend's screen has it the other way round; whom the host's burst hits is frozen without a visible reason. In co-op and in versus, for every wizard's likeness, and for a frost rogue's (the sound and the splinters).
+- **Now** the host decides as the blow comes (`LastBurst`): what the clock has left against what the picture still lasts. `DecoyFell` says whether it bursts too and in how many seconds, and every screen keeps to that (`IceDecoys.KeepTo`). The clock is put to 0.05 s before the end of the picture at the latest,
+  because it goes by the steps of the physics. What the host's own game does changes only within the last picture: a likeness whose time ends after the 0.233 s no longer bursts there. Protocol 9 is unreleased, so the addition goes into it.
+- **The kind:** a thing with health that a blow breaks, and whose own clock goes on while it falls apart. Looked at: minions ask whether they are dead first, a turret only goes to its end, a fire likeness and a snowman have no blow that breaks them, wards go by the host's health (`WardHealth`). Only this one.
+- **Rejected:** the host telling the burst as it comes. The guest's likeness can be gone by then, and with it the attack that the burst is made of.
+- **Tests:** `DecoyFellTests.ItBurstsIfItsTimeRunsOutWhileItFallsApart`, `TheNewsSaysWhetherItBurstsToo`. In the game: ice-decoy and ice-decoy-versus `host-breaks-late-*` and `host-breaks-early-*`, where the guest's clock is set on by 0.15 s or back by 0.2 s. The steps of both tests can now be played alone.
+
+## The legs of an enemy that the game turns in every frame (package MAGEHALFPACE, O1172, 2027-01-01, on combined-1244; comparison only)
+
+- **Seen:** clear-view-cost 2027-01-01_22-27-26, 123.1 s: the picture Run of a skeleton mage went 1.03 times through in a second on all three guests, 0.52 on the host. 22-48-29, 156.4 to 157.4 s: an earth mage's, 1.03 and 0.19 to 0.23, and at 161.3 s
+  the guests showed it to the other side for 167 to 180 ms. clear-view 23-09-04, 45.7 s: a rogue's Run to the other side for 204 of 746 ms.
+- **Cause, the original's:** `Entity.PlayAnimOnFaceDirChange` begins the run anew whenever the enemy turns, and `Entity.FaceTarget` turns it by which x is the smaller, its own or its target's. These enemies stood body to body with a wizard (0.5 units), right above or below it, or between two.
+  A hair's breadth decided the side in every frame, and the legs never left their first drawing. The recorder takes only a step back of more than 0.02 for a new beginning (`LookWatch.Back`), and one frame is 0.017, so it wrote one long record with a slow picture. No slow, no pace of the mod.
+- **Shown by the numbers:** time that the picture lacks was spent turning, half of it mirrored, and the rest is one run to one side. 381 ms and 0.20 of the picture make 184 ms of turning; mirrored for 0.78 on record, 0.76 reckoned. The earth mage: 348 ms, 0.07, 0.40 on record, 0.40 reckoned.
+- **Why in these tests:** `HarmlessEnemy` takes away the reach at which an enemy stops (`Enemy.ChaseState` walks up to `attackRadius`), so it presses on to the wizard itself. The crowd and the outlines have no part in it. A guest hears the side 20 times a second, so its copy turns less often and its legs go on between.
+- **Now:** `StoodAsItTurned.cs`. The pace passes only for an enemy's Run that lacks as much time as its mirrored part explains, that stayed in its place, and if the guest's legs went as fast as they should. `TurnedEachTime` takes such a record for turning too, and is also asked where a guest's run looked to another side for a part of its time.
+- **Tests:** `StoodAsItTurnedTests`: as recorded, and with real differences that stay red (it looked one way, mirrored for another part, it went on its way, the guest too fast, the guest's stood, another picture). In `CompareTests.AKnightWhoseTurnsAreHeardFromOneSideOnly` the run that "lasted" for 0.2 s
+  had gone only 0.02 of its picture, which is what turning in every frame looks like; it now goes as far as a run of that length does, and is still told.
+- **Not of this kind:** crowd-cost 23-03-33, 36.2 s, a rogue's Idle that began at 0.03 and 0.16 of its length; clear-view 23-09-04, 62.4 s, a StandardSpinSingle 2.7 units apart.
+
+## The outline tests set wizards down without telling the guests (package FIRSTSECONDSAPART, O1182, 2027-01-01, on combined-1246; tests only)
+
+- **Seen:** every first play of `clear-view-versus` and `clear-view-versus-4p` on 1244 (four runs, 36.4 to 37.0 s): a guest shows the wizard of slot 0, with four players also that of slot 1, 1.6 to 2.8 units from where the host had it, at (-4.25, 3.1 to 3.9) and (-4.1, 4.3).
+- **Cause, the test's:** for the pictures "onespot" it puts all wizards on the middle of the arena, which is in a wall, so `Ground.For` takes (0, 4.25), 5.3 units from where the first two stood. `SoakBot.PlaceEverywhere` does not count such a move (`WizardMoves.Count`).
+  For a guest the host's wizard was then off for no reason, and nearer than `CopyPath.FarOff` (6), so its copy was led back: in about 0.15 s, up along the wall and round its corner. In play the game moves wizards by `TeleportToArea`, which is counted.
+- **Repair:** `ClearViewProof` and `ClearViewWhoProof` use `HostPlaces.Put`, which counts the move and writes it into the recording. The rows do not go by an excuse: the comparison adds the old and the new place to the host's, and the way round the wall is neither.
+- **Its kind:** some forty older files put wizards down by `PlaceEverywhere`. It shows only for 1.5 to 6 units with something in between. They stay as they are, as each would have to pass anew; `HarnessTests.NoNewTestPutsAWizardSomewhereWithoutCountingTheMove` lets no other file begin with it.
+- **Seen in the same runs, not repaired here:** a dash of wind that the host refused had already taken the poison off its wizard on all guests (`SkillState.ApplyStopElement`), and nothing gives it back (23-15-03, 81.6 s).
+
+## The great drill of a friend burst at the wizard (package ROCKDUSTASIDE, O1198, 2027-01-02, on combined-1257)
+
+- **Seen:** moments-3 2027-01-02_00-08-33 (on 1255), 112.7 s, `dash-signature.strike.blow.guest`: stones and dust of a guest's Earth Drill 3.2 units nearer to the wizard on the third screen than on the host's.
+- **Cause:** the three effects are `EarthDrill.Reset`, the burst of the drill that the wizard holds in front. On the host the drill was over by itself (`Player.UseEarthDrill.ExecuteSkill` empties `currentED` and the cast runs on), and the blow came 2 ms later. `DashEndPlace.PlaceOf` found
+  nothing in the hand and named the wizard's place, (0, 47.62). The friend's copy still held its drill, and `DashEndPlace` put it exactly there. The caster's own drill had ended by itself before the word came, so its screen was right.
+- **Now:** the host keeps where the thing was in the last step that had it (`DashEndPlace.KeepPlace`, before `ExecuteSkill`). `PlaceOf` asks for the thing in the hand first, then for that place, then for the wizard.
+- **Its kind:** every cast that lets go of its thing before it ends: Earth Drill, Freezing Lunge, Piercing Shock, Shield Charge. Lightning Fist, Tornado Kick and Frost Surf keep the name of theirs until they end. `PatchCheck/Leaving.cs` reads that from the game's code and fails
+  for a cast that lets go anywhere else than in its steps.
+- **Not the same as** O1194 (package DROPSATFALL): there the ball of the own Water Dash has too little time left; here the host's word itself was wrong.
+- **Tests:** `cut-place` and `cut-place-versus`, steps `leaves-over-*`, one for each of the four.
+## The ball of a Water Dash that was cut short burst short of the host's (package DROPSATFALL, O1194, 2027-01-02, on combined-1253)
+
+- **Seen:** moments-1 2027-01-01_23-47-40, 65.3 s, `dash.strike.fall.guest`: `WaterDropEmitter` 2.4 and 4.1 units apart. The drops are the ring with which the ball ends: (10.41, 38.90) on the host, (7.99, 38.90) on the guest. The wizard itself was at the same place on both.
+- **Cause, the mod's:** the ball's time runs from the press (`hitStopwatchID`, eight beats of 1/16 s), the dash carries it along, and it flies on at 25 units a second from where the dash ends. On the host the fall ended the dash 1 ms after it had begun, on the guest 0.11 s later, as the word was here.
+  The guest's wizard was put back to the host's place, and the ball flew from there with only what was left of its time. If the word comes after the end of the own dash, the ball bursts further on than the host's instead, as the dash is faster than the ball.
+- **What a player sees:** with a long line the ball of the own Water Dash bursts two units and more beside the host's when a fall, a pull or ice ends the dash. A stun and a death take the ball away (`HeldShots.LeftAtTheEnd`), so they are not of this kind, nor is O1134 (`DiedFirst`).
+- **Now:** the word names the press and the newest input that the host's wizard had met, and the guest knows when it sent both (`PositionHistory.TryGetAge`). So it knows how old the host's cast was, and puts the ball where the host's is at the age of its own: `BallAhead`. Its time is not touched.
+  Never further than the ball had come by itself, so a wall that stopped the dash stops it too. No message changed. Friends' copies are left alone: their dash begins by the same line on which the word comes.
+- **Its kind:** something that flies on from where a cast ends, by a clock that runs from the cast's beginning. Of all in `DashEndPlace.Leave` and `HeldShots.AtTheEnd` only the Water Dash lets go of such a thing: the shards of a Frost Wing Dash, the bubbles, traps and decoys begin their time as the dash ends.
+- **Tests:** scenario `dash-ball` (a fall and ice, co-op and versus; over a line of 40 ms the word comes in the dash, of 200 ms after it), `BallAheadTests`, `PositionHistoryTests.HowOldACastWasAtAnInput`.
+- **Comparison:** the ball also gets its second strength where its dash ends, and the own dash ends before the word: up to 5 units from the host's record, which no repair can change. `OwnBallLetGoBeforeTheWord` (`OwnBall.cs`) leaves out that one record, never where the balls burst.
+  `OwnDashUntilTheFallWasTold` knew 150 ms for the word; over a line that takes longer it is now its round trip and two frames. Both judge the runs without the repair as red as before.
+  At 120 pictures (package BALLONECALL, dash-ball 2027-01-02_01-33-24) it refused its own record: it asked whether the end of the dash and that strength lie in one picture, and the one call of the game took 6 ms, over half of one.
+  Now the strength is the first strike written after the end of the dash, by the order of the lines, and at most a picture later. What one call of the game does is never asked with `SameFrame` alone: at 120 half a picture is 4 ms.
+- **Not proven:** the same step of moments-1 with a Water Dash (it deals its dash by the seed, and played another one), a pull out of the dash in the game, a third screen.
+
+## A line for Steam's launch options (package STEAMLINE, O1157, 2027-01-01)
+
+- **Wanted:** whoever has the mod by a mod manager shall be able to follow a Steam invite while the game is closed. Steam then starts the game itself, without the manager's arguments, so without the loader.
+- **Now:** if the loader was given its place by arguments (`--doorstop-...`, as managers do it), "Online" has the line **Set Up Steam Invites**. Its window copies these arguments of this very start and says in three steps where they go. `SteamStart.cs`, `Network/LaunchLine.cs`, view `SteamStart` of `LobbyScreen.cs`.
+- **Only the loader's part** is copied, each argument once, the last one if it stands there twice, paths in quotes. An invite (`+connect_lobby`) of this start must never stand in the options for good. Without a place for the loader, or switched off, there is no line.
+- **Never:** nothing in Steam is changed by the mod; the line holds the name of the Windows user, so it is in no log and no message.
+- **Afterwards the game is started from Steam:** a manager that starts through Steam would give the arguments a second time. Whether the loader minds that is not known; the window and the guide say to use Steam from then on.
+- **Simpler ways, not taken:** writing the option into Steam's own file (Steam must be closed, and we would change somebody else's program); a BepInEx beside the game for everybody (then the manager has no say in its version, and two of them get in each other's way).
+- **Linux:** the copied line alone does not load the starter under Proton; `WINEDLLOVERRIDES="winhttp=n,b" %command%` has to stand before it. Untested, so not in the window.
+- **Tests:** `LaunchLineTests`; scenario `menus-steam-start` (each device, mouse, three window shapes; the text goes to the test, as the clipboard belongs to whoever uses the computer).
+- **Not proven:** the computer's real clipboard, a real manager, and Steam with the line in its options.
+
+## A blow in the step in which a wizard runs into an icicle (package IMPACTUNHEARD, O1202, 2027-01-02, on combined-1258)
+
+- *Seen:* smooth 2027-01-02_00-28-27 at 20.3 s: the sound ImpactAir on the host only, 1 of 18. No enemy: the air of the guest's own Dash at the icicle at (-10, 35).
+- *Cause, the mod:* on the host the air struck the icicle, and in the same picture the guest's wizard ran into it. A blow lets the game break it with the next update, a touch at once (`Destructible.OnTriggerEnter2D`).
+  `PropSync` keeps the first blow of such a picture for the word that the thing was killed (`DyingBlows`, ICESOUNDCHAOS). This word said "touched", which names no blow, so nobody told it. On the guest its wizard was there first, and its air met nothing any more.
+- *Now* a word that is not "killed" has the kept blow told by itself, with whose it was, and with the second sound if it was critical (`PropSync.TellBlowBefore`). The other order too: a blow in the same step at a thing that
+  the touch has broken already was kept for a word that had gone. No message is changed.
+- *The kind:* news kept for a word that may turn out to be another one. In `PropSync` the kept blow was the only such one; it held for a thing that breaks by itself or falls in that moment as well, and both are covered.
+- *Left as it is:* a guest's report "killed" that comes to the host between a blow and its update. The blow can be the host's copy of the very one that is reported, and a third screen would hear it twice.
+- *Tests:* `DyingBlowsTests.OfOneThatATouchBrokeTheBlowIsTakenWithWhoseItWas`; crate-shot `blow-and-touch`, `touch-and-blow`, `heavy-and-touch`. Counter-proof IMPACTUNHEARDOFF. Co-op only: what breaks goes the same way in versus.
+
+## A dropped ball of fire that was "there for 1.1 s and for 0.2 s" (package VACUUMSHORT, O1153, 2027-01-01, on combined-1246; the comparison only)
+
+- **Seen:** clear-view-4p 2027-01-01_19-49-39 (60.9 s) and 19-47-57 (62.5 s), clear-view-versus-4p 23-25-09 (58.4 s): "projectile VacuumFlame of w3 was there for 1.1 s on the host and for 0.2 s on the guest". Only on the screen of its own player (slot 3); the two friends had 1.1 s as well.
+- **Cause:** no touch. The host's wizard was hit 0.11 to 0.13 s into the charge, with the ball still in its hand, and the game dropped it: picture, light, smoke and collider off at once, the object itself taken away one second later (`VacuumFlame.ResetProjectile`). Its own player was some 20 ms ahead and had just thrown it; the
+  word of the blow took it back at once (HeldShots, ShotTakeBack). `EndRecorder.HasGoneOut` writes a ball that the MOD takes back down as gone at that moment, but one that the GAME ends only when the object goes. So one end had two times.
+- **Not so:** that the host had thrown it after all and it burst (the versus run). In the picture of the blow the host has the five puffs of `ResetProjectile` at the ball's place and never the sound of the throw; the VacuumExplosion was 8.6 units away and on all four screens.
+- **Repair:** `ThingsThatLasted.BrokeInTheHand`: for a pair that DroppedShots.cs has found (made in the same cast, dropped with the blow, taken back at its word) the host's counts until the blow. Only if the guest's went with the word; one that stays here is told as before. No limit is wider.
+- **Kind:** every shot that fades for a second after its end and that the mod takes back: Wind Ball has the same, and is covered. Balls of water and the fist of Blazing Combo fade on both screens and are measured as they were. Chaos Eraser and Flame Buster are written down at once too, but no wizard drops them from the hand.
+- **Guards:** `DroppedShotTests.ADroppedBallWasThereUntilTheBlow` (eight counter-cases; red without the rule) and `EachShotThatIsWrittenDownAtOnceIsKnownToFade`, which reads the kinds out of EndRecorder.cs. The older test of the same balls could not see it: its made up session has a slow motion at that moment, which excuses every length.
+- **Left, read in passing:** in 19-47-57 `IcicleFormEffect` is mirrored about its caster on all guests (44.4 and 63.6 s): the caster looked the other way. `ExplosionShort` (59.1 s): an earth mage's boulder that Dragon Breath ended; the guests sounded it at the boulder, the host did not. Neither cause is proven.
+
+## The last line of a Thunder Anchor went to a wizard whom the test had just put elsewhere (package ANCHORTURNED, O1195, 2027-01-02, on combined-1253; comparison only)
+
+- **Seen:** moments-1 2027-01-01_23-47-40, 349.8 s, `shot.strike.heal.guest`: "attack UseThunderAnchor was turned 16 degrees another way on the guest" (limit 15).
+- **Cause:** it is not the anchor that was turned but the fifth and last of its strokes, the lightning from the anchor to its own wizard (`ThunderAnchor.ShootLightningStream`, which aims anew at each stroke). All anchors stood at (0, 48.25), and four strokes went down at -90 degrees everywhere.
+  During the fifth the test put the wizards down for its next cast, slot 1 from (0, 38.5) to (4, 38). The host had him there 55 ms before its stroke (-67 degrees), his own screen led him there and had him at 1.2 as its stroke began (-83), the third screen at 3.5 (-70). Each line ended at him.
+- **How often:** of 2301 such strokes on two screens in 88 runs since 30 December 2280 were alike to a degree, 18 within 15. The others were in soak-versus-4p 2026-12-30_15-26-47 (232.8 to 235.5 s, four rows on three guests, 28 to 51 degrees), which had a wizard half a unit from his anchor whom a blow threw in just that picture.
+  639 strokes of thunder archers' anchors were all alike, so nothing is said for those.
+- **Repair:** `LineToItsOwnWizard` (Turns.cs). Only for a wizard's Thunder Anchor at one place on both screens, if each stroke points along its own line, each line ends at that wizard as that screen has him, and the guest's place is on the way that the host's went within 0.3 s. Where the wizard stands is compared by itself. No limit is wider.
+- **Why not in the test:** the same happens in play to whoever is thrown beside his own anchor, and a wait for the anchor would have hidden only the one in the test.
+- **Tests:** `TurnsTests.TheLineOfAThunderAnchorGoesToItsWizardWhereEachScreenShowsHim`: both recorded cases, and seven that stay red. What stops it: the test of the kind; a new arcana whose line follows its wizard shows up as such a row.
+
+## A lancer's pillar that met somebody on the guest only, among others (package PILLARMEETS, O1175, 2027-01-01, on combined-1246; comparison only)
+
+- **Seen:** spells-versus-chaos-guest 2027-01-01_22-38-28 (1233), 150.7 s: "attack UsePhantomLancers on the guest, on the host not within 2.0 s". The guest's own lancers, eight around the host's wizard, each of which threw it on.
+- **Cause, nothing in the mod:** the pillar at (24.96, -22.09) came up on both screens at the same place. The guest's met the thrown wizard at the edge of its reach, the host's met nobody. A lancer's pillar that meets somebody strikes once more at once, harder, and is over
+  (`ChaosPillar.OnTargetHit` with the one blow that `PhantomLancer.CreatePillar` gives it), and that last blow is written down. The host's struck on: at .775, .891, 1.007 and 1.140 s.
+- **No harm:** the health and the damage numbers are the same on both screens, blow for blow; the guest shows no number for that hit.
+- **Why it was told:** `SecondOfABlowOfTheGuestsOnly` asked that the host has no hit on the same one from the pillar's beginning on. Two others lay there, of the pillars beside it, before this one had struck at all.
+- **Now:** whether the host's pillar met somebody the pillar itself says (`TheHostsPillarStruckOn`, PillarsBeside.cs): it stood at the very same place, struck with the guest's, and struck again an eighth of a second later, which one that has met somebody never does. Only for
+  the guest's own lancers, which act at their own touch. And the guest's last blow needs a hit of its own: each last blow of that moment takes one for itself. No limit is wider than before.
+- **Tests:** `CompareTests.ThePillarThatMetSomebodyOnTheGuestOnlyBesideOthers`. Still told: the host's struck only once; it stood elsewhere; there was none; no hit for it on the guest; two last blows and only one hit; a friend's.
+- **How often:** in 79 kept recordings of spells-chaos and spells-versus-chaos 9 of 626 own pillars met somebody on the guest only, none on the host only.
+- **What a player sees of it:** a spark without a number on somebody at the edge, and the pillar is over up to 0.4 s sooner than on the host (LEFT-ON-PURPOSE 135): the own arcana act at once, and the host's word comes after that last blow.
+
+## A boulder that a blade took sounded its blow on all guests (package BOULDERNEGATED, O1196, 2027-01-02, on combined-1257)
+
+- **Seen:** clear-view-4p 2027-01-01_19-47-57, 59.1 s: the Dragon Breath of player 3 took an earth mage's boulder at (0.1, 30.0). All three guests heard `ExplosionShort` there, the host did not. And the host heard `ImpactNegate` at the breath (1.03, 24.95), the guests at the boulder, 5.1 units aside.
+- **Cause, the mod's:** the game takes a shot away with `Projectile.ForceProjectileToReturn`: its clock stops, and the next update puts it away (`ResetProjectile`; here `ImpactEarthAlt`, heard on all four screens). The sound of a blow (`impactAudioID`) belongs to `HandleCollision` alone.
+  If no blade touches the guest's copy, `ShotsMeet.Show` ended it with `PropSync.EndShot`, which was written after `HandleCollision` and sounded the blow for every end. The game plays `ImpactNegate` where the blade is (`NegateProjectiles.transform`); the guest was told only the shot's place.
+- **Repair:** whoever calls `EndShot` has to say by what the host's ended (`Network/EndedBy.cs`: Touch, Wall, Blade, Nothing; no default). A blade: no blow, marked as taken as the game does it. The word `ShotMet` of a shot taken away also carries the blade's place (protocol 9, 8 bytes more), and `ImpactNegate` is heard there, at the game's own pitch.
+- **Kind, looked at, every caller of `EndShot`:** the loser of two shots does sound its blow (`OnProjectileCollision` calls `HandleCollision`), so that stays. An arrow taken by a blade broke on guests as one that had struck, with `WindWallHitEffect` (`Arrow.collided`): repaired by the same. The second Shock Boomerang that the host never had,
+  and a chaos ball that had no room on the host (there only `ResetProjectile`) go without a blow now. The other places that play `impactAudioID` (`ReboundSync.ShowWall`, `MissilesPast.PutAtEnd`, `LastWalls`) are for walls, where the game plays it.
+- **Guards:** the reason is a parameter without a default, so a new caller does not build without an answer; `ShotMetWireTests.AShotThatABladeTookDoesNotSoundAsIfItHadStruck` and the wire's tests; in the game shots-meet `taken-in-silence-co-op` and `-versus`. Counter-proof BOULDERNEGATEDOFF.
+- **By reading only:** the arrow, the second Shock Boomerang and the chaos ball.
+## A sound of teleporting is no portal (package ARENASOUND, O1179, 2027-01-02, on combined-1247; comparison only)
+
+- **Seen:** spells-versus-chaos-guest 2027-01-01_22-59-14, 55.7 s: "the portal of an arcana stood at 23.25, -22.00 on the guest, on the host at 18.00, -16.50". Both screens had the arena's portal at 18.00, -16.50.
+- **Cause:** `ArenaPortals` took every sound `Teleport` without a picture, in the frame of the sound of the arena's arcana (`DropSpell`), for a portal. The guest's own Chaos Lunge signature sounds so too (`PlayWithDistAndSPR`, its pitch rolled from 0.9 to 1.1), 2 ms before the arena gave an arcana. On the host it sounded 33 ms after.
+- **Now:** a portal is what `SpawnPortal.Spawn` is recorded as: its picture, or the row "hid" where the recorder left it out beside another one. No sound is asked. The stand-in by sound was older than "hid" with a place: one that is far from the last one is written today.
+- **Also:** a portal of the host's that the guest has nowhere was only told if the guest showed no portal at all at that time. It is told now if the guest heard the arcana.
+- **Looked for the same elsewhere:** the other rules that read a sound do so under the sound's own name to excuse at one place; none takes a sound of several makers for a thing whose place it compares.
+
+## A test struck a knight whose body was gone (package STRUCKGONE, O1203, 2027-01-02, on combined-1258; tests only)
+
+- **Seen:** helpers-2 2027-01-02_00-27-24, right after late-shot-UseWindMinion-guest had passed: "a test struck something that is no longer there: TestBlowRules".
+- **Cause:** the minions struck a knight of the step back into a pit (the recording: Fall, no health, dead). `deathProof` holds against blows, not against a fall. Its body was gone when the step got rid of its knights. TestBlows was right.
+- **Repair:** a test asks whether its enemy is still there right before it gets rid of it (`HelpersProof.Kill` and the like places of 17 more files); `EnemyKept.Still` asks too. The steps that shoot again in a new try (`Shots`) set new knights for those that fell.
+- **Kind:** an enemy that a test keeps over a wait and then strikes. Not changed: blows that a step judges by (CaughtProof, DeadBodiesProof, ShotsApartKnights, CoffinBlocks): there a missing enemy has to be loud.
+- **Guard:** TestBlows fails such a run by name. No rule of PatchCheck: which blow only clears away cannot be told from the code at a fair price.
+
+## A dash that the host read one frame before a blow (package DASHNOTONHOST, O1204, 2027-01-02, on combined-1258; the comparison only)
+
+- **Seen:** relics-duel-16 2027-01-02_00-31-13, 18.4 s: the guest's own wizard entered Dash, the host's never did. The only row.
+- **What became of the press:** it was made in a frame of 31 ms on the guest and left at its end, 20 ms after the dash had begun (input 449). The host had it 20 ms later. A press counts from the next frame on, and in that
+  frame the host's own dash struck the wizard first. The host refused it and said so; 66 ms after its beginning the guest's dash was taken back with its channel, trail and both sounds, and its charge came back. The mod did all it should.
+- **Why there was a row:** `CastIntoAStun` and `StillOnItsWay` count from the press and know nothing of the guest's own long frame: 51 ms were allowed, the blow came after 55. *Repair:* `ReadAFrameBefore` goes by the number of the input,
+  which both screens write down when the stick changes with the press: the blow came at most one frame after the host had that very input. No limit is wider.
+- **The kind:** a limit that counts from a press and forgets how long the frame of the press took. The rule sits in `CastIntoAStun`, which all rules for refused casts of the own wizard ask, so it holds for states, attacks, effects and
+  sounds alike. A press without a change of the stick is not written down with its number: such a row would still come up, and is then to be read by hand.
+- **Tests:** `CompareTests.OwnDashThatTheHostReadAFrameBeforeTheBlowMayBeRefused`, with eight counter-cases: two frames after, never there, another input, one that the host let lie, the input of a later frame, pressed earlier, no blow, a friend's wizard.
+
+## The blast of a Dragon Breath without its wizard (package BREATHAFTERBLOW, O1239, 2027-01-02, on combined-1283)
+
+- **Seen:** clear-view-versus-4p+fps120 2027-01-02_02-54-28 (1281), 61.7 s: the caster (slot 2) was hit 475 ms after its cast on its own screen and had the blast 153 ms later; on the host it was hit 435 ms after, on
+  another guest 429 ms after, and neither had one. It hurt nobody.
+- **Cause:** a `DragonBreath` draws in five times, 0.1 s apart, sets its `blastQueued` and goes off 0.15 s later. `UseDragonBreath.OnExit` takes it back only while `blastQueued` is false (and the cast not done). The word of
+  a blow says how many things the cast had made (`LateShots`): one breath on every screen, before and after that moment, so nobody noticed.
+- **Repair:** the moment counts as one thing more. It is a strike of `LateStrikes` (the breath itself says so: `Kind.Has`) and a step of `StepShots`, so the words of a blow, a fall, a death and of the next press tell it, without a
+  change on the wire. A copy that is behind makes its blast certain before the blow is shown (`DragonBreaths.MakeReady`). One that is ahead ends its breath with the game's own `Reset` (`DragonBreaths.TakeBack`), with
+  the sound of the blast if that has come already. The host ends a guest's breath too if its player dashed out before that moment, unless it has gone off: then it has struck.
+- **Kind:** a thing of a cast that goes off alone from some moment on, and the end of the cast asks the thing itself. Of all arcana: the lances of Ice Lance (`thrown`, `HeldShots`), the balls of Aqua Blitz (`activated`,
+  `UnthrownBalls`) and this one. A Tumble Fist is asked only whether it is over. Those that ask a field of the cast (hammer, boulder, Shatter Stone, Lightning Fist, Shock Nova, both swords of Ice Charge) are told already.
+  The breath of a Dragon Grade is taken back by no end of a cast. Guard: PatchCheck `SwungOut.cs`, `Asked`.
+- **Test:** `GoesOffAloneTests`; `landing-cut` and `landing-cut-versus`: `strikes-`, `ahead-` and `dashes-UseDragonBreath`.
+
+## A dragon's cry in the middle of its flight is the host's (package TWOCRIESMISSING, O1220, 2027-01-02, on combined-1269)
+
+- **Seen:** moments-1 2027-01-02_01-33-23 (1267), 284.4 s, cell volley.begin+20.release.host: `AquaWhoosh`, 2 of the host's 25 had none on client2 (slot 1). client3 had both.
+- **Which two:** the heads of client2's own two Aqua Dragons, cast 6.3 s before in the cell shot.begin+1.release.guest, at the knight of the test. On the host both heads touched him at (+-0.98, 41.38), 1.39 units from the middle of his
+  body: a graze (two hits of 5), and no piece of their bodies touched after it.
+- **What client2 showed instead:** no blow of a head. 46 ms later the pieces of the two bodies touched him, four times each (hits of 2), with splash and sound of the blow. The number was the host's 10. Both dragons burst where and when the host's did.
+  Not an early end, not a thing already broken, not a limit of sounds.
+- **Cause:** the game lets a dragon cry only at a touch of its head (`AttackState.OnTargetHit` hangs on the head's attack alone). That the head went by so closely follows from the blows; the recording does not hold the way of a dragon. `DragonFlight` brings a
+  guest's dragon near the host's way, not onto it, and a little decides at a graze. Nothing told a cry in the middle of a flight: O701 tells one of the last 0.15 s, O689 makes sure that it attacks, O1145 is for things that the word broke first. None of them covers a living target.
+- **Repair:** the word of where each dragon is (`DragonFlight`, ten times a second) also says how old it was as it last cried (protocol 9). A guest's that is 0.1 s older than that, and has not cried itself in the 1.5 s before or since, cries then (`DragonEnd.Owes`), and is silent after it as
+  long as the game wants. A cry over 1 s old is not made up: who joins later does not hear it. Said again with each word, so a lost one does no harm.
+- **The kind:** what is heard of a touch, where only the target and not the touch is told. The methods in `coverage/touch.tsv` that play a sound themselves were listed from the game's code: of those that fly on, this was the only one whose answer was the choice of the target alone. The dragons of Dragon Grade are the same
+  class and go the same way. The other way round (a guest's own dragon cries at a graze that the host's did not have) cannot be taken back once it is heard, and stays.
+- **Guard:** `coverage/touch.tsv` and `shown-by.tsv`; the step below.
+- **Tests:** `DragonFlightTests.ACryInTheMiddleOfTheFlightIsHeardOnce`; shots-apart and shots-apart-versus, `dragon-mid-cry-host` and `-guest`: the host's dragon is put on the target for two steps a second before its end, the guest's stays away.
+
+## A Dragon Breath beside the host's strikes at nobody (package HITSUNKEPT, O1201, 2027-01-02, on combined-1258)
+
+- **Seen:** clear-view-4p 2027-01-02_00-26-27, slot 2, from 51.4 s: 21 of the guest's own 287 hits on enemies never were one on the host (7.3 %, limit 6 %).
+- **Not the ordinary rate:** 19 of the 21 are of one cast, a Dragon Breath (51.26 s), on four to five enemies in each of its strokes. The other 14 guests of the clear-view tests kept since 1 January have 0.2 to 4.2 %. One more has the same: 23-27-14 at 120 pictures, slot 2, 7 of its 8, one cast.
+- **Cause:** the wizard was carried along as it cast: on the host from 51.2 s, on its own screen a trip later. The breath is set down 1.375 units before the wizard 0.1 s after the press, hangs on nobody and never moves: 1.21 units apart (0.96 in the other run). It stands for 0.7 s and strikes six times,
+  so the guest's struck whom the host's did not reach. No blow, refusal or death had to do with it. What carried the wizard was not looked for: that it gets there a trip later is so for every push.
+- **What a player sees:** the dragon a good step beside where it strikes; spark, sound and flash on enemies that lose nothing.
+- **Now** it is one of the things of `SetDowns.cs`: the host says where it began, and a guest's goes there in 0.15 s, with the place towards which it pulls (`startPosition`). Once its last blast is out it stays. That of a Dragon Grade too, which is found as it begins. No new message.
+  The first one or two strokes can still be beside: they come before the word.
+- **The kind:** `coverage/helper-places.tsv` had it as "follows", part of a blow that is where the body is. Nobody had looked whether it hangs on the body. PatchCheck (`HelperPlaces.StandAlone`) now finds what an arcana makes without a parent and whose own code never moves it: such a row needs the host's word, or "stands alone" and how often
+  it was measured apart. Six more came up (FlamePunch, PiercingShock, TumbleFist, VineJumpWhip, WaterBlast, WindSlam), measured in 522 casts of guests: 5 more than 0.5 units apart, and no hit of the guest's alone in any of them. They stay.
+- **The check stays as it is:** 6 % found a real fault. Proposed, not done: it could name the arcana and the cast with the most of them, and count a cluster (five or more of one cast) also below the limit and below 200 hits; the run of 23-27-14 passed with 3.3 %.
+- **Tests:** helpers, `set-down-UseDragonBreath-co-op` and `-versus`. Not tested: the breath of a Dragon Grade, and the upgraded one that makes two.
+
+## A flame opened at an enemy that had just died on the host (package FLAMEMETTHEDEAD, O1211, 2027-01-02, on combined-1264; comparison only)
+
+- **Seen:** clear-view-4p 2027-01-02_00-57-04, 64.9 s: an attack of the own Vacuum Flame at (-3.21, 37.64) on the screen of player 4, none on the host.
+- **Cause:** the own flame flies off at once. It touched an enemy that a friend's tornado had killed on the host 25 ms before; the word of that came 4 ms after the touch. `ArcanaMeets` took the touch back, and the flame flew on and burst where the host's did.
+  Had the word been there, the flame would have gone past (`EnemyStateSync.IsDeadOnHost`, package GONEMEETS). Nothing could be known at the touch. What the player sees: the flame stands open for a moment, without a number, and goes on.
+- **Why it was told:** a touch that is taken back writes no record for what flies on, and the opening gives the same shot new attack data (`ChangeAttackInfoLevel`).
+- **Now:** `MetOneThatHadDiedThere`. Only the guest's own wizard; the strike is new data of a shot that was flying; the nearest one it struck died on the host before, and the word came after the touch and no later than the line; the shot went away from there and ended where the host's did.
+- **Kind:** of the arcana that `ArcanaMeets` lets fly on, Vacuum Flame and Wind Ball give themselves new data at a touch (read in the game's code). The rule names none. The other things that are taken back write a record of their own (`gone`, `back`).
+- **Tests:** `KeptAsHarmlessTests.AFlameMayOpenAtOneThatHadJustDiedOnTheHost`, with nine cases that stay red (alive there, word here before, word too late, not taken back, flown elsewhere, a living one nearer, nobody struck, beside the body, a friend's screen).
+- **Left:** the flame stands open until the patience for the host's word is over, though the word of the death is there sooner. Not changed here.
+
+## A player's own flame that opened twice (package FLAMETWICE, O1234, the mod's, serious, 2027-01-02, on combined-1278)
+
+- **Seen:** clear-view-4p 2027-01-02_02-32-46_L3, 67.7 s, on the thrower's own screen: its Vacuum Flame opened at (6.04, 34.21), as the host's did 43 ms later, flew on all the same and opened once more 4.6 units away.
+- **Cause:** the guest's flame touched something there and opened, and its blast broke two icicles 2 to 3 units away. The report of an icicle names the shot, so the host ended its own flame at that place
+  (`PropSync.IsOver`, `EndShot`). The game opens a flame that ends with `OnTargetHit(null)`, as at the end of its flight: it has met nobody, so `ArcanaMeets` told nobody of a meeting, and after its patience the guest took its own back (`TouchUndo.GoOn`).
+  Whom it touched first no recording names. The body of an enemy that had died 0.8 s before lay at (6.21, 34.19), nobody else was near, and there was no blow. For the repair it does not matter.
+- **Now:** if the host ends a ball that opens as its flight ends at its player's word, it tells of a meeting too, as for a pot: the word names the caster (`ArcanaMeets.EndedForItsPlayer`, TargetCaught 0x3D, no change of the wire).
+  It carries the number of the ball, so it settles the meeting of that very ball, whomever it was with. Friends' copies hear it too: they can have touched somebody by themselves.
+- **The kind:** a shot that the host ends at its player's word, while that player's screen waits for a word of a meeting. Read for all kinds of `ArcanaMeets`: only those with `fliesOn` can go on and open twice, and of these only Wind Ball and Vacuum Flame
+  open at their end as at a touch (`MeetsWhom.OpensAtItsEnd`); the touch of a pot marks only the flame as used up, so today only the flame is reported. What the others make at a touch (swords, whirls, pools) the host's has not made when it is ended so, and taking it back is right.
+- **A step that had it all along:** guest-meets-pot-VacuumFlame-guest ended the host's flame by the report too and asked for the flight on, so it was green by the fault. It now asks for the opposite; the one with the host's flame stays as it was, as nobody reports that one.
+- **Tests:** guest-meets-pot-VacuumFlame-guest in arcana-meets and, new, in arcana-meets-versus (red without the repair); `MeetingBookTests.AWordThatNamesTheWizardSettlesTheMeetingOfThatVeryBall`;
+  `LateEndsTests.ABallThatOpensAsItsFlightEndsIsNotTakenBackAfterThat` fails for a new ball that opens at its end (coverage/late-word.tsv) and is not named in `MeetsWhom`.
+- *Not covered:* the step has two players; that a third screen's copy does not open twice is read in the code only.
+
+## The ice of a frost knight's shield "on the mirrored side" (package ICICLEOTHERSIDE, O1197, 2027-01-02, on combined-1255; recorder and comparison only)
+
+- **Seen:** clear-view-4p 2027-01-01_19-47-57 (44.4 and 63.6 s) and clear-view-cost 20-53-12 (39.8 s): `IcicleFormEffect` 1.64 units apart on all guests. clear-view-cost 20-49-06 (33.3 s): `IcicleBreakEffect` 1.8 apart.
+- **No wizard's:** it is the ice shield of a frost knight (state `FrostKnightIceShield`), which grows at his left hand, 0.82 to one side of him in the last picture of a swing upwards. Nothing flies, nothing hits. No dice and no aim: he looked to the left on every screen, in the same picture.
+- **Cause of the first:** the host's knight takes its state in `Entity.Update`, which mirrors the body right after, so the ice begins at the turned hand. A guest's copy takes it after all updates, and its body waits one picture for the mirror on purpose (`LateMirror`). There the ice begins at the
+  hand of the picture before. In the next update the body is mirrored, and `IceBarrier` and `IcicleFormEffect` go with the hand in every `LateUpdate`. At 15 flakes a second that one picture holds a quarter of one. The recorder wrote down the place of the beginning, which nobody sees. The host's was no better: the next picture is the guard, whose hand is on the other side,
+  so both had written down a hand at which the ice never stood for longer than a picture (rehearsal of `knight-ice` without the repair: begun at 0.82 on the host and -0.82 on the guest, seen at -0.75).
+- **Repair:** what goes with the hand of an enemy is written down one picture later, where the hand is then (`Diagnostics/HandEffects.cs`). The time in the recording is that picture's, on every screen.
+- **Cause of the second:** the knight was struck twice in one moment: on guard, and stunned 19 ms (host) or 26 to 31 ms (guests) later. The host had drawn the guard, the guests had not; the ice breaks at the hand where each screen last had it. So the sparks are where the ice was, on every screen.
+  `IceOfAGuardTooShortToBeSeen` (tools/SyncCompare/IceInTheHand.cs): only the same knight at one place, and a guard of 50 ms at most on both.
+- **Its kind:** all effects that go with a hand: the twisters of the air boss's slide, the thunder knight's sparks, both ices of the frost knight. One rule covers them. What goes with the whole body does not change its side.
+- **Guards:** PatchCheck `Placing.cs`: a hooked effect with a field for whom it goes with is known in `HandEffects.GoesWith`, or stands in `NeverAHand` with why not. `IceInTheHandTests` (five near cases stay red).
+- **Test:** `knight-ice`, steps `left` and `right`: where the ice is seen and where the recording has it, on both screens.
+
+## A friend's flame opened at its own touch (package FLAMEWAITS, O1241, 2027-01-02, on combined-1285)
+
+- **Seen:** clear-view-4p+fps120 2027-01-02_03-07-11, 77.9 s: a player's Vacuum Flame opened on all three guests at (11.06, 33.7), and 0.95 s later once more where the host's did, at (-2.04, 42.49).
+- **Cause:** at the throw that wizard stood 0.7 to 0.8 units further down on every guest than on the host (`FireballCast` at y 34.06 there; 33.27 on its player's screen, 33.37 on the two others). So the guests' flames flew into a knight and the host's flew past it.
+  `ArcanaMeets` took each touch back when the word did not come (`TouchUndo.GoOn`), but the burst had been seen and heard. The places are within what a wizard's may be apart (limit 2.0); why they were apart by that much was not looked into.
+- **Now** a friend's Vacuum Flame and Wind Ball do nothing at their own touch of somebody and wait for the host's word (`copiesWait`), as the charged arrow does. A friend's copy runs behind the host's, so the word comes with the touch.
+  The own one opens at once as before: to hold it would cost its player the round trip at every right hit.
+- **The comparison:** the own flame's first burst is excused by `MetOneThatTheHostsFlewPast` only if it was taken back and ended where the host's did, the enemy nearest to it lived, the host's way led at least 0.3 units further past that one than the own way, and the host's wizard did not strike it there.
+- **Kind:** what stops and bursts at a touch and then flies on: Vacuum Flame, Wind Ball and the charged arrow, which waited already. The others that fly on do not stop there (Boulder, Water Ball, Current Burst, Falcon); they stay as COPYTOUCH left them.
+- **Left:** a pot that only a friend's screen touches still opens the flame there, and it is taken back (`guest-meets-pot-VacuumFlame-host`); and the own flame can open once too often (LEFT-ON-PURPOSE 137).
+- **Guards:** PatchCheck `MetOther`: a row "it stops there" that is taken back needs `copiesWait`. Steps `host-misses-VacuumFlame-host` and `host-misses-WindBall-host` of arcana-meets and arcana-meets-versus ask that the copy waits. `KeptAsHarmlessTests.AFlameMayOpenAtOneThatTheHostsFlewPast`, with nine cases that stay red.
+
+## The stars over a stunned boss go by the host's clock (package BOSSSTARSLEFT, O1111, 2027-01-01, on combined-1218)
+
+- **Seen:** last-boss-3 2027-01-01_13-19-48, 48.0 s: the last boss stood stunned on one guest for 2.4 s without stars. The host and the other guest had them.
+- **Cause:** the host struck him at 58.839 and 58.903 s. The second guest heard both, the third got them as one (58.953). A boss's stun has a clock of its own, which each further blow sets on by half a stun, a third, a quarter and so on; the
+  third guest's copy counted one blow, and its stars went out after 0.97 s, the length of one. No later blow brought them back: the game gives stars that have gone out a new time, but does not turn them on.
+  `StunShows` told the length of a stun only for those without such a clock.
+- **Now** each blow at one with such a clock says how long the host's clock runs from it and whether stars turn (`StunClock`, `BossStars`): goal number 12, or x beside the numbers 3 and 11, which say something else of the same blow. The form of the
+  message is as before, only the meaning is new, so it is in protocol 9 without a new entry in `WireFormats`. A guest gives its copy that clock, forgets stars that have gone out, and keeps them until the stun ends, which the host says.
+- **Kind:** a look with a clock of its own on each screen, which goes by how many blows that screen has heard of. Four stuns of the game are so: boss, small boss, pinata and boss dummy. The last two had not been named in the item.
+  Looked at besides: ordinary enemies (`PrepareStun`, `ShowStars`), wizards (`GoWithTheStun`), the ice and the sign that a stun is over (`StunRecover`), the big number of blows (`HitCountSync`) go by the host already.
+- **The last boss's first form** never had it: there each stun has its full length from the first blow on, so a blow that is not heard shortens nothing. From his second form on he is like the others.
+- **Guard:** `tools/PatchCheck/StunStars.cs` finds every stun of the game that shows stars by itself and asks for it in `BossStars`.
+- **Lengths** are not touched, and no method of the game is newly patched: the host's clock is read after its stun has begun, so a longer or shorter one (package GROUPSCALE) is followed whatever made it.
+- **Tests:** `boss-stars` (the boss dummy, a small boss, FireBoss and FinalBoss in his second form: two blows in one frame and a third; and a blow after the host's stars have gone out), `EnemyStreamTests`.
+  **Not covered in the game:** the pinata, which the game can only place with its room; it goes the same way through the code.
+- *Open:* two blows that come as one are also heard as one: the second cry of hurt, 64 ms after the first, is missing on that guest.
+
+## What a refused cast's thing claps and burns after its first moment goes with it (package FIELDONGUESTONLY, O1191, 2027-01-02, on 1251)
+
+- **Seen:** clear-view-versus-4p at 120 pictures (2027-01-01_23-44-52 L1), 69.7 s: `LightningField` on the screens of slots 1 and 3, `Shockwave` on that of slot 3, nothing on the host. Slot 2, whose cast it was, had both as well.
+- **Cause (times of the four recordings):** slot 2 pressed Thunder Drop (press 3483). The host had the press at 79.891 and passed it on; a blow of slot 0 (number 324) hit its wizard at 79.900, before that could cast, and the press was refused.
+  Slot 2's own screen had begun at 79.887. The two friends began at 79.904 and read the blow 1 ms later in the same frame; the refusal came at 79.913 and 79.916, and the bolt was taken back.
+- **Not to be avoided:** that the cast begins there at all. The press was on its way before the blow was struck. To hold each press of a friend back until the host's wizard has cast would make every cast of a friend later. The field is begun and ended in one frame.
+- **Ours:** the bolt claps and burns its mark from its picture, 10 ms after it came. `RefusedSounds` and `RefusedLooks` knew only what a thing sounds and shows in its `Start`. On slot 3's screen the bolt went in the very frame of its clap, and clap and mark stayed.
+- **Now:** whatever the own code of a thing sounds or shows is noted with it (`RefusedSounds.Works`), and goes with it if the host never had it. What a host's thing did that came as far as to break stays (`brokeThere`, `hostHadIt`).
+- **Kind:** a thing that goes out leaves what it did after its first moment. The methods are read from the game's code for every kind in the lists of makers, so a new thing needs no line. Not covered: what a coroutine of a thing shows, and hits and ends that all shots share (`Projectile`).
+- **Comparison:** `FieldOfAFriendsCastThatTheBlowMet`: only the field of a Thunder Drop in the frame of its cast, ended within a frame by the very blow (its number) that the host had struck before, never cast on the host, its bolt taken back. The clap is not let off.
+- *Tests:* `ShownUntilToldTests` (ten near cases stay red); `refused-sweep-*` ask of each thing that goes out whether something of it is still heard or seen. In co-op only: the sweep has no versus form, and the code asks for no mode.
+
+## What a step does right after loading, or last of all, was never judged (package EDGEOUTSIDE, 2026-12-31, on combined-1068; the tests, the recorder, the comparison, and one repair of the mod)
+
+- **Seen:** missile-cloud-versus had 0 rows in a rehearsal with one lap (18-15-56_L4) and six in the trial with five (18-57-50_L2). The first and last laps of those five are not among the rows either.
+- **Cause:** the comparison looks at what passes (looks, sounds, shots) only from 4 s after a room is ready until 2 s before the recording ends. It has to: such a thing may come 2 s later on the other screen, and both get 2 s after loading.
+  `Load` waited 2 s before a step, and the recording ended with the last step (half of the runs ended less than 0.2 s after the last thing).
+- **How often:** of the 81 runs of the last 50 rehearsed packages, 17 had not one look, sound or shot judged (one of them, a test in which a player leaves, is meant so). In 77 the first thing came less than 4 s after the room was ready, in 70 the last one less than 2 s before the end.
+- **Now:** `SoakBot.Settled`: a test with steps waits until its room has been ready for 4.5 s, after `Load` and before each lap of a step, and the test goes on for 2.5 s after its last step. It costs at most two hours of one lane for all 624 whole tests together.
+  Soaks and playthroughs have no steps and are as they were. The limits of the comparison were not touched; what it leaves out since 2027-01-01 stands below.
+- **For packages on an older version** the tool that reads a rehearsal (`edge.py`) says NOT JUDGED IN THE EDGE instead of PASSED if nothing of the run was judged.
+- *Not covered:* a test that loads a room without `Load`, or a step that is not played through `Only` or `EachTime`.
+- *Seen on the reported case:* missile-cloud-versus with one lap shows two rows (20-11-55_L4: 32 of 34 looks, sounds and shots judged) where it had shown none (18-15-56: none of 30 judged). The rows are the step's, not the mod's: it forces a touch at two places, and that touch showed a burst.
+  The package CLOUDENDSFAST3 takes that burst away in the step; the missile's own end is at one place on both screens.
+- *To expect:* 12 of 200 whole tests without a row have one or more if the edges of their recordings are judged too (a scratch copy of the comparison, never saved, that also looks nearer to loading and to the end). Some of those may be things of the loading itself.
+- **First trial of it (missile-cloud-versus 2027-01-01_15-50-02_L4, all steps passed, five rows at 59.7 to 60.3 s):** the steps past-a-blade-that-is-off and fallen-target-flies-on make one missile each on the guest ALONE, last of all. `StepApart` names a step beside a row and excuses nothing, so their rows
+  had only been hidden by the edge. The mod left nothing standing: the first missile still circles within its natural flight as the recording ends, the second one ends at a wall by itself.
+- **Now** such a step names the very shot: `SyncRecorder.MadeHere(shot, why)` writes its number, name and reason, and `tools/SyncCompare/TestMade.cs` leaves out that shot, its strike and the looks of its own end (same picture, same place, nobody near), and prints it. What the second one shows as it sets off (smoke, sound, the blast of the word; seen first as the step was played alone) the step names with `StepApart` and `StepOver`. `TestMadeTests` holds what stays red: a missile that
+  the test did not make, one that strikes somebody, looks elsewhere, and a word that fits no shot.
+- **Its kind:** the newest whole run of 314 tests was compared with and without the edges, the code of the steps that set a screen apart was read. One more step of that kind had a hidden row, and that one is a fault of the mod:
+- **A wizard that dies over a pit at the end of a Water Dash (last-cast 2027-01-01_05-52-53_L0, 33.6 s, step ball-after-a-death; the same in both older co-op runs with recordings that reach it, 2026-12-30_21-52-40 and 22-46-54).** The ball of a guest's copy that was a moment ahead flew on for 6.9 units and burst there; the host's burst at once.
+  The dead wizard falls before it lies there, the news of the fall comes first, and a fall was told apart from a death by that word alone. The game breaks the ball only at a stun or a death. Now the first news of a fall is asked for the health (`Network/DiedFirst.cs`): without any, the wizard had died before, and the cast ends as by a death.
+  That goes for everything that asks which of the two it was (ball of a Water Dash, burst of a Fire Dash, arrows that still hang, lances). Tests: `DiedFirstTests`; last-cast, ball-after-a-death. In versus there was no pit below, and both screens agreed; the step lays one there now, on both screens. last-cast had its steps in one piece, so it got no longer end and none of them could be played alone; it names them now (`StepNames`). Played alone it dashed down, where the floor is, and showed nothing (rehearsal 2027-01-01_19-15-25, the repair taken out, green): it is put beside the pit now, and fails if the wizard does not fall. Put by `HostPlaces.Put`, which counts the move (package EDGEOUTSIDE3: the guard of FIRSTSECONDSAPART is newer than the base of this work, and turned it away at its entry).
+- **With the longer end of last-cast (2027-01-01_23-08-22, 36.3 s) the comparison told of a dead wizard of size 0 for 1.5 s on the guest.** It was whole as the fall ended, as on the host. A size is written down after 0.5 s of the game's time, and the slow motion of the death put that off. Such a size counts from the death now, if it was written
+  as soon as it could be (`WholeSinceItsDeath`; `ASizeThatTheSlowMotionOfTheDeathPutOff` holds the cases that stay red).
+- **A hundredth less than whole (last-cast 2027-01-02_01-47-58, 36.0 s).** The wizard was back from a pit and fell again half a second later: the recorder writes a size that stayed that long, as it is in that look, and the host's look had the first
+  step of the shrinking (0.99, in hundredths). The wizard did not stay so: it was 1.00 again after its death. Such a size, written while the wizard falls, counts as whole (`WholeAsItsFallBegins`; `AWizardThatBeginsToFallAsItsSizeIsWrittenIsWhole`).
+
+## LANELOADER (O1224, 2 Jan): a mod manager's loader in the game folder
+
+- Seen: from 1.9.2 on the owner's own game gets the mod through Gale, which puts the pack's `winhttp.dll` (loader version 3) into the game folder.
+- Cause (read in the IL and the files): `setup-lane.ps1` copied `winhttp.dll` from that folder. Version 3 calls `Main` of the preloader; BepInEx 5.4.23.6
+  has only `Doorstop.Entrypoint.Start`. A lane set up then would start without the mod, on the real save; `Assert-Sandboxed` asked only whether the files are there.
+- Repair: `Get-LoaderFault` (version by the argument names in `winhttp.dll`, needed version by the preloader's names, the settings of that version) is asked
+  by setup-lane before anything is made, by both setup-p2 scripts, by `Assert-LaneReady`, by `Assert-Sandboxed` right before every start, and by
+  launch-instance for a profile. Lanes take the loader from `LoaderDir`. `Test-OwnerPlayed` reads the logs of Gale's profiles too.
+- Tests: `SetupScriptTests.NoLaneGetsALoaderThatWouldNotLoadTheMod`, and profile cases in the self-test of run-autotest.ps1.
+- Left: a start without any mod writes no log, so a run during which the owner did that fails (the safe way). `launch-second-instance.ps1` starts
+  `C:\WoL-P2` as it is (a copy for playing by hand, not a test).
+
+## A status that a refused cast had washed off (package POISONGIVENBACK, O1188, 2027-01-01, on combined-1249)
+
+- **Seen:** clear-view-versus-4p 2027-01-01_23-15-03, 81.6 s: the poison on slot 2's wizard was gone on all three guests and ticked on at the host. clear-view-versus 23-41-59, 81.6 s: the same on the guest's own wizard.
+- **Cause:** a cast washes a status off its wizard (`Player.SkillState.ApplyStopElement`, `DoTManager.ApplyStopElement`): fire a slow, water a burn, air poison, earth a shock, chaos all four. The host's wizard was hit before it met the press (4174, a wind dash; 4131, a tornado). The guests had begun the cast, took
+  it back at the host's word, and nobody gave the poison back. In the second run the guest's tornado began at 90.320 s of the recording, was taken back at 90.354, and the host's poison hurt again at 90.705 and 92.213.
+- **Now:** `StatusesBack` notes what each cast is about to wash off, and how much of it is left (`Network/WashedOff.cs`). Each way of taking a cast back (`LateShots`) asks it, and the status goes on with the time that it would have by then. It stays away if it would be over, if another cast that the host did make washes it
+  off too, if a blow has brought a new one, if the host says that it is over, or if the wizard is dead. A plain dash washes nothing off, so a dash that was one on the host gives back as well, and so does a ward, a fire blast or a buff that a blow ended on the host before its work. No message: each guest knows what it took off.
+  What a status takes from a wizard is the host's blows alone, as before.
+- **Found beside it:** poison and chaos have a sound as they begin, from `InitDotVars`, which `PatchCheck` (`Statuses.cs`) had not looked into. Somebody who joined heard it for one that had run for long. Neither that nor one that comes back is heard now.
+- **A second fault, found by the step:** burn, poison and shock begin with a hit at once. `SetClock`, which sets how long one that runs already still has (for who joins, and now for one that comes back), left that hit in the clock: one hit came too early on that guest, and the status was over one hit before
+  the host's (poison 0.88 s, a burn 0.26 s). The first hit is taken out now.
+- **Rejected:** the host saying again and again what each wizard has. It would cover causes that nobody has seen, needs a message, and leaves the gap of a round each time.
+- **Guards:** `TakenAlong.cs` asks each way of taking a cast back for `StatusesBack`, compares what the game's elements wash off, finds whoever does it later than at his beginning or past the one method, and now also knows the relics that are told of a cast that cuts another one short.
+- **Left:** O1190, the relic `DashCancelLowersCD` after a refused dash. Lightning and chaos also end the ice around a wizard. While it is frozen only a buff that runs on can do that; what happens if the host refused that buff was not looked at in the game.
+- **A third, of this repair itself** (trial of POISONGIVENBACK, clear-view-versus 2027-01-02_01-38-38, 61.1 s; POISONGIVENBACK2 on combined-1270): the guest's poison lasted 1.5 s longer than the host's. The refused tornado began in the frame in which a hit of the poison was due. `ChaosStopwatch.GetRemainingIntervals` still has that hit
+  (the charge that nobody has taken yet), and the time left goes to the one after it, so the note said two hits where one was to come. `HowLong` takes the charge off, for joiners too. The other callers of that number were read: `AttackTouchSync` and `AttackBeats` ask whether a blow has been dealt, and `ArrowEnds` asks for the charge beside it.
+- **Tests:** `WashedOffTests`; in the game `statuses-back` and `-versus`, three screens: poison, a burn and slowness after a refused dash, poison after a dash that began in the frame of a hit (`due-poison`) and after one that both made; `statuses-back-plain` and `-versus`: poison after a dash that was a plain one on the host, not compared, as `refused-cold`, for the two dashes look different. Shock is in the unit test only: it stuns at each of its hits, so a shocked wizard begins no dash. Without the repair (POISONGIVENBACKOFF) the rounds fail, and the comparison has the very
+  row of the two runs: guest PoisonDotEffect 0.00, host 1.00.
+
+## A minion that bursts beside the host's (package MINIONBURST, O1174, 2027-01-01, on combined-1242)
+
+- **Seen:** spells-versus-water-host at 120, 2027-01-01_22-33-27, 211.7 s: the burst of a wizard's water minion and its sound at (21.56, -20.90) on the host and (23.13, -21.14) on the guest, 1.6 apart. Shot from the same place on both.
+- **Cause, the mod's:** its wizard's next cast ended it (`LimitToMaxMinions`, `DestroyMinion`) 119 ms after its shot, while the recoil still threw it back with 18 units a second. A guest shows a death at once and the body a message or more behind. `EnemyStateSync.Die`
+  knew that: the host tells where a body on a fast way died, and the copy stands there while "Dead" begins; then it goes back and glides. But nothing in the code of "Dead" calls `WaterMinion.PlayDeadEffects`. The picture of the death does, and on the guest that was looked at
+  one picture later (death 222.215, burst 222.222 s), when the body was back.
+- **And a second cause, the one that made it rare to be right:** the word of that place (`LetOff`) was handed out with the other messages at stage 650, and deaths are shown at 620. If word and death came in one frame, as they mostly do on a quick line, the word was read after the death.
+  Two rehearsals with the first half alone showed it: bursts of deaths shown 36 ms and more after the host's were right, those shown within 7 to 16 ms were up to 1.37 units beside. In the red run it was 7 ms. So for enemies too: one that died on a fast way showed its death where the guest's body was.
+- **The long picture of 78 ms on the host** (the test's own watch, `layout watch`) is not the cause. It let the body get further between two messages; the same happens with every water minion that goes within about 0.2 s of its shot, mostly by less than a unit
+  (28 of 146 deaths in the kept runs came that early, up to 0.91 apart).
+- **A player sees** a splash and hears it up to one and a half units beside, for a moment. Nothing is hurt by it.
+- **Now:** `DeathPictures` lets what the picture of a death lets off come from the told place, in the frame of the death and the next (`Network/DeathPlace.cs`). Later the gliding body counts, as before.
+- **The word comes first now:** `LetOff` goes through `NetManager.HandleAhead`, which was made for this (`AttackTouch`). A word about an enemy whose spawn came in the same frame waits until that is there. The host tells no place of a body less than 0.75 units from its last message but one (`SentPlaces.Far`). For the death of a wizard's minion that is 0.2 now (`FarForABurst`): one that came against a wall burst 0.32 units beside with no word (helpers-1 2027-01-02_00-49-44). An ordinary enemy keeps the 0.75, so what shows at its death may be that far beside.
+- **The same hole beside it:** a fire, earth or wind minion bursts in `DestroyMinion`, before "Dead", and `Die` called that before it put the body there; a turret, seeker or familiar entered "Dead" in that call, so its body was never put there at all. The place now comes first for all.
+- **Others of the kind:** every method of an enemy or helper that only a picture calls was looked at (15 that burst or sound). Of a death: the water minion and the floating thunder enemy, both mended, and the pinata's show of lights, which goes on for a while and goes by the gliding body.
+  A lightning minion bursts in the code of its "Dead", which was right; a chaos minion shows nothing there but its picture; a snowman has no states and bursts in its own next update, from where it stands.
+- **Guard:** `tools/PatchCheck/PictureCalls.cs`: each such method is in `DeathPictures.Marks` or has its reason; a new one is a fault. The order in `Die` is read by `StrikeHoldTests.TheGameAsksForWhateverBeginsOnAFastWay`, and `StrikeHoldTests.WhatTheStatesOfEnemiesAskForIsThereBeforeThem` fails for a handler of a message that gives `EnemyStateSync` something and is not handed out ahead, unless it says why.
+- **Tests:** `DeathPlaceTests`; in the game `bursts-UseWaterMinion-<host|guest>` and `bursts-UseFireMinion-host`, and in versus `bursts-UseWaterMinion-<host|guest>-versus` and `bursts-UseFireMinion-guest-versus` (BurstStep.cs, helpers-1 to -5). Only a minion whose body stood 0.35 units or more beside as its death came counts.
+- **Not covered by a step:** earth and wind minions (the same line of code as fire), the floating thunder enemy, turrets and seekers.
+
+## A swing left out as a button was gone without a release (package SWINGLEFTOUT, O1207, 2027-01-02, on combined-1260)
+
+- **Seen:** clear-view-4p+fps120 2027-01-02_00-40-40 (1260), 68.0 s, slot 2 only: the second Wind Slash of wizard 1 (press 3241). Its own screen, the host and slot 3 had two swings, slot 2 one. No blow, no stun, no other order of presses.
+- **Cause, the mod's:** the button was gone from the inputs of slot 1 without a release: all enemies had died, and the test's bot holds nothing without a target. In play a menu does the same (`InputCapture.CaptureAndSend` empties the input). The receivers let go by themselves then
+  (`InputStreams.LetGo`), but that release says 0 casts, which means "not told", so nothing was owed (`PressQueue.CastsOwed`). Slot 2 had a picture of 116 ms (garbage collection) just as the second swing was due: the button was up there before the copy asked for it.
+- **Once more:** clear-view-4p 2027-01-02_00-57-04 (1255), 65.7 s, client2: the third Wind Slash of wizard 3 (press 3225). No long picture was needed: the copy was 52 ms behind, the button was up there at 82.28 s and the swing due at 82.30.
+  The row at 64.9 s in that run is another matter: on its own player's screen a Vacuum Flame met a foe that had died on the host 25 ms before, and the mod took the meeting back.
+- **A player sees** one swing of a friend less, without its sound; on the host, if that one is behind, the swing would also hurt nobody.
+- **Now** `NetManager.SendInput` lets go itself of a skill button that the others still hold and that the input no longer has (`InputState.GoneUnsaid`), with the number of casts, as with any release. No change of the wire. Interact and Confirm stay as they were: the game's menus act on their release.
+- **Others of the kind:** every arcana that casts again while held, and a swing too many (`EndExtraCasts`) after a menu: both ask for the same number. The release that a receiver makes up stays for one that fell out of a full outbox, whose number nobody knows.
+- **Tests:** swing-unsaid and -versus; `WholeSessionTests.AButtonThatIsGoneWithoutAReleaseIsLetGoOnce`, `ThatReleaseSaysHowManyCastsThereWere`. Counter-proof SWINGLEFTOUTOFF: without the line with `LetGoUnsaid`.
+- **Then the host's picture (found by the trial of this package, clear-view-4p at 120 2027-01-02_01-23-42, 56.4 s):** slot 3's own screen made two swings, and all others had begun a third. Told "2", they ended it (`PlayerStateSync.EndExtraCast`).
+  In the same frame `PressFacing.ComeToStand` turned the host's copy to the right. The animator still showed ForehandDown, so `WizardFacing.Turn` found no picture of that stand to change; IdleDown came up after it and stayed for 6.5 s. Guests look
+  at the picture with each news (`MendPicture`), the host had nobody who did. Older than this package: any release that comes after the next swing has begun can do it. Now the host looks too, in every frame, at each copy that stands (`WizardFacing.MendStanding`).
+- **Others of that kind:** `Turn` is called in two places. `Follow` runs on guests only, each time with `MendPicture`; `ComeToStand` is the other. `StandAsItLooks` plays the picture whatever is shown.
+- **Tests:** extra-swing-look and -versus (`stands-as-its-player`, on the host). Counter-proof SWINGLEFTOUTOFF: also without the line with `MendStanding`.
+
+## A box of the game's pool that was put away switched on (package WHIRLPOOLLEFT, O1219, 2027-01-02, on combined-1269)
+
+- **Seen:** moments-1 2027-01-02_01-33-23 (1267), `leap-signature.strike.grab.guest` with Whirlpool: an `AttackGeneric` of slot 1 was active on both guests at all fourteen looks, seconds after the cast, and not on the host.
+- **Cause:** the game strikes with 60 boxes in a ring (`PoolManager.GetPoolItem<AttackGeneric>`). `AttackGeneric.EnableForOneFrame` and `EnableForSeconds` begin with "if a collider is on, log RECYCLED and end", and
+  then nobody calls `Reset`. `RefusedAttacks.End` switched a box of a refused cast off with `SetActive(false)` and left its collider on (both guests' logs: "AttackGeneric(Clone) goes out", press 949 of a Vine Pull Dash).
+  When its turn came again it stayed active, collider on, at the place of that stroke, and the same at each later turn until the scene ended. A Whirlpool takes some 22 boxes, so it met the bad one easily.
+- **Repair:** `RefusedAttacks.End` puts such a box away with the game's own `AttackGeneric.Reset`.
+- **Kind:** a thing of a pool that is put away in another way than the game does it. Of the pools' kinds that strike, meteors go by their own `Reset` already; icicles and frost wings by `SetActive(false)`, as in the game.
+  The guard: `AutoTest/StoredBoxes.cs` looks through the pool, as an invariant of every test that has them and after each row of the `refused-sweep` tests, whatever the arcana.
+- **The moment that was not reached** is no fault: the wizard cannot be touched in that part of a leap's signature. Such cells are listed under `moments-reached` ("not touchable then"); `moment-came` was red only because the cell had a finding as well.
+- **Test:** `refused-box`, `refused-box-versus`.
+
+## NEWADDRESS (2 Jan): the repository stands by itself, with a new name
+- The owner detached the fork and renamed it `meljawhari/wizard-of-legend-online-multiplayer`. The package for mod managers takes the address from
+  `<REPOSITORY>` (make-release.ps1 asks git), so only AGENTS.md and BUILDING.md named the old one. Links to the original 1.1.0 stay.
+- README opens with the icon (`docs/icon.png`, drawn by `draw-icon.ps1 -Size 512`), one sentence of what it is, and answers to what people search for.
+  The page in the shop links the repository above its first step.
+
+## A wizard's size around its falls is taken from its state (package SIZEBYSTATE, O1232, 2027-01-02; comparison only)
+
+- **Seen:** the third row "a size never shown" of last-cast (2027-01-02_02-30-34, 35.9 s), after 2027-01-01_23-08-22 (36.3 s) and 2027-01-02_01-47-58 (36.0 s). Not the mod's: both screens left the fall within 12 ms and fell again within 28 ms; the game makes the wizard whole as a fall ends (`FallState::OnExit`).
+- **Common:** the recorder writes a size only after half a second, and about so long is there between two falls and before and in the slow motion of a death. Which screen writes, and when, is chance.
+- **Now:** one rule, `SizeByState`, in place of `WholeAsItsFallBegins`, `WholeSinceItsDeath` and `WithoutBetweenFalls` (the sections above on them are history). Its words and its limits stand in the code; what stays told is in `ASizeComesFromTheWizardsStateNotFromWhenItWasWritten`, `ASizeThatStoodJustHalfASecondBetweenTwoFalls`, `ASizeThatOnlyOneScreenCouldWriteBeforeTheEnd` and `ASizeThatTheSlowMotionOfTheDeathPutOff`.
+- **One case of the last one changed:** a fall that ends standing counts like one that ends in death, as the game makes the wizard whole after any. And the slow motion is now left out of the game's time also where it begins before or ends after the time asked about.
+
+## A fire weapon that burst as it set off, 1.7 units from the host's (package WEAPONBURSTATSTART, O1193, 2027-01-02, on combined-1266)
+
+- **Seen:** clear-view+fps120 2027-01-01_23-10-59, 75.9 s: a fire weapon of slot 0's Chaos Weapons burst at (10.11, 41.23) on the host and at (11.75, 41.68) on the guest, one millisecond after its flight had begun there.
+- **Not so:** that the host's word of the end was there too early and ended the copy where it stood. The guest's recording has the small spark of a wall (`Projectile.HandleWallCollision`) in front of the blast, no blow and no sound of a word; the host's has no spark.
+  The guest's weapon met the edge of the arena.
+- **Cause, in the game:** around its wizard a weapon is carried by the speed of its body (`Movement.MoveToTarget`). Let go, it is only put from place to place, and nothing takes that speed from it. In the step in which its flight begins its colliders go on,
+  and its body slides on by the old speed. In this run the recorded first steps are 0.10 units long on both screens and lead different ways: (+0.08, +0.06) on the host and (+0.10, -0.01) on the guest for one weapon, (+0.08, +0.06) on the guest for this one, against its flight.
+  Which way depends on where the ring of weapons hovered last, so on each screen another one. Beside a wall that decides whether it bursts at once.
+- **Repair:** `WeaponsGo.IsLetGo` takes the speed away as a weapon is let go, in a session, on the host and on guests. No message is new. It sets off exactly at the place that the host told.
+- **Kind:** "carried by a speed, then moved in another way, and the old speed stays". All callers of `Movement.MoveToTarget` and `MoveToMoveVector` that are things and no bodies were read: Magma Bomb, the swords of Lightning Sword, Ice Fist, Stone Wall, Lightning Shadow, Earth Axe,
+  Earth Wheel and Volt Splinter set their speed anew or end their movement as they change over. Only the Chaos Weapon keeps it.
+- *Guard:* `weapon-slides-*` of shots-apart and shots-apart-versus: the guest's weapon hovers fast to the side as it is let go (0.7 units a step) and has to be on the host's line after the first step of its flight. `weapon-beside-*` is
+  measured there too now: at the end the host's word can have put the copy onto the host's place, and in co-op that hid the fault in the first counter-proof. No list guards the kind: the game gets no new things, and the callers were read.
+- **Not told by the host:** a friend's shot that meets a wall which the host's just passed still ends there by itself (`coverage/walls.tsv`).
+
+## A number over a blow goes along with nobody (O1245, test only)
+
+`nothing-went-along` of the spell sweeps looks what went with a wizard that the test put back. It named a damage number once in 93 times: the game draws numbers from a pool in turn, and one
+from before was used anew for a blow at the new place. A number has two fixed places and follows nobody (read in the IL of `LerpPosition`; `activeTransform` is only ever written), so the check leaves it out.
+
+## A clone that meets the corner of a rock stops where the host's does (package CLONEAPART, O1225, 2027-01-02, on combined-1275)
+
+- **Seen** (clear-view-versus-who 2027-01-02_02-11-32, 60.05 to 61.7 s): a clone of the guest's own Chaos Clone Dash began its second way at (34.57, -12.38), the host's at (34.60, -12.38), both the same way. A rock lay there. The guest's
+  was held on top of it and faded at (33.53, -15.92); the host's slid past its corner and faded at (34.20, -17.84). After the slide they stood 4.7 units apart for a second and a half, until the word about the next dash put the guest's right.
+  The picture was apart, not the sound only. Nobody was hurt by it: the damage is the host's.
+- **Cause:** the host said where each dash of a clone begins and which way it goes (`CloneDashes.cs`), never where it stops. That is enough in the open and at a wall, and not at a corner: a few hundredths of a unit decide there on which side it goes past.
+- **Repair:** the host also says where each dash and each slide stopped (`ShotTarget` kind 24, protocol 9). A guest's clone whose way goes by a corner (`Network/CloneStops.cs`: 0.15 units to the left it meets something else than to the right) stands still at its stop until that word
+  is here, and fades and slides on from there. The copy of a friend's clone has the word already. Any other clone goes on at once, as before, and is put right if the word names a place more than 0.25 units away. If its wizard dashes meanwhile, the clone stops waiting and dashes along.
+- **Put right once:** the words of where a slide stopped and of where the next dash began name the same place, and a clone that was off went there twice: 0.7 units too far, after a picture of 90 ms at the
+  cast (first trial, clear-view-versus-who 2027-01-02_03-09-16, 49.5 s). The beginning of the dash now goes along with the first word (`CloneStops.BeginsThere`). Step `aside-guest`.
+- **Guard:** `clone-corner` and `clone-corner-versus` (suite default): each screen has a rock of its own in the way, the host's a little aside. Unit tests: `CloneStopsTests`.
+
+## A guest's spark at one that had just died on the host (package SPARKOFTHEDEAD, O1240, 2027-01-02, on combined-1284; the comparison only)
+
+- **Seen:** clear-view-4p 2027-01-02_03-03-03 (1284), 66.9 s, client2 and client3: `LightningHitEffect` at (4.47, 40.03) on the host, at (1.31, 40.72) on the guest, 3.2 units apart.
+- **The guest's spark** is wizard 3's nova at enemy 16409, which another wizard's blow killed on the host 14 ms before the nova was due at it there. The guest's nova struck it 14 to 24 ms before that death, and 16417 alike.
+  A blow at one that had just died on the host (LEFT-ON-PURPOSE 129 is its own-spell form). Nobody is hurt by it.
+- **The host's spark** is the same nova's next blow at enemy 16427, which the first blow had thrown. The guests have it at (1.92, 39.22) and (2.16, 39.29): their copy flies a moment behind. It is matched, and the mod is not at fault.
+  Their spark was taken as the partner of the host's first spark at that enemy (1.2 units), so the host's second stood alone and was paired with the extra one.
+- **Now:** `OnOneThatWasGoneThere` (`LongRuns.cs`), which already took out the spark and sound of a blow that came up to 150 ms after the death, before sparks are paired, also takes one that came just before it: a wizard's blow in that
+  frame, beside the body, the host's enemy dead at most 50 ms from it, and no hit of that wizard at it on the host. It now knows the splash of water or lightning too, only under those conditions and at its sound. No limit changed.
+- *Test:* `SparkOfTheDeadTests`, by the run's numbers: one let off, seven told. No step in the game, as no line of the mod is changed.
+
+## The step of a seeker in the picture of its end (package SEEKERLASTSTEP, O1246, 2027-01-02, on combined-1291; the comparison only)
+
+clear-view-versus-who 2027-01-02_03-41-23, 80.5 s: a flame seeker of the host's wizard rolled on the guest's screen and went off in the same picture, 297 ms after it had come. The host's went off after 299 ms, without the sound of
+that step. `LastStepOfASeeker` let such a step off only if it came later than the other one ever was, to the millisecond; both moments are known to one picture. Now a step counts as the same moment if the other one went off
+within a picture of it and the seeker is gone in the next one here. *Test:* `LoopRunTests.AStepOfASeekerInThePictureOfItsEnd`.
+
+## The gust of a dash that the host never did (package DASHBLOWBURST, O1243, 2027-01-02, on combined-1287)
+
+- **Seen:** clear-view-versus-who 2027-01-02_03-09-16, 44.8 s: slot 1's own Ice Dash began on its screen (57405 in the recording) and the host's blow showed 1 ms later, in the same picture. The host's wizard had been hit
+  before it met the press and never dashed. The sound of the dash was cut off after 33 ms with the word of that, its `DashAirBurst` stayed on that screen alone.
+- **Cause, read in the code and the game's:** not the order within the picture. The dash was a plain one, during its cooldown, and only such a dash shows the gust (`BaseDashState.OnEnter`). `RefusedLooks` noted a gust only if it came with a throw (`Puffed`), and
+  `RefusedLooks.TakeBack`, which the word of a refused cast calls, ended pictures and bursts of chaos but no gust. So it stayed after every refused plain dash; it was rare because a press during the cooldown has to meet a blow on the host.
+- **Repair:** `RefusedLooks.Stands` names the looks that are a class of their own in the game's pool: the gust, the crack in the floor, the ice that forms, the blast of lightning, the whirl of a Rising Dragon. Each is noted as it
+  begins, with its cast or with the thing that showed it, and ended with that. If the host's wizard did a plain dash the gust stays, for the host's had it too; so does what a thing showed in its Start if the host's had made that thing.
+- **Kind:** a look of a cast that no list names. All effects that the recorder writes down were gone through. `RefusedLooksTests` fails for one that `RefusedLooks` does not end and that has no reason there.
+- **Left:** the few grains of dust of the same dash, and the sparks of a signature: they come out of the wizard's own emitter, which pours its other dust too, have been seen, and fade by themselves.
+- *Test:* `refused-dash-gust` in refused-cold and refused-cold-versus. The guest's screen keeps the host's blow back until its dash begins, so both are in one picture. Not in -3p: there the copy meets the press only after the blow; the
+  same code ends the portal there (`refused-dash-portal`).
+
+## Ice that a foot broke there and a blade here, which met an enemy too (package FOOTANDBLADE, O1247, 2027-01-02, on combined-1291; the comparison only)
+
+clear-view-4p 2027-01-02_03-52-19, 76.8 s: wizard 1 ran into an icicle on the host in the frame in which its blade came; on its own screen the blade broke it. The rule for that (`BrokenByAFootOnOneScreen`) was there and did not
+see it: the blade had met an enemy in the same frame, so its one sound lay there and its spark at the ice was only noted as left out (`hid`), and the host's blade is written one millisecond behind the ice. Both count now: a spark left out
+at the thing, and an attack of the same frame. *Test:* `FireLeftTests.AnIcicleThatTheBladeMetBesideAnEnemy`.
+
+## The clones of a guest whose game stood still at its cast begin where the host's do (package CLONETURN, O1242, 2027-01-02, after CLONEAPART)
+
+- **Seen** (clear-view-versus-who 2027-01-02_03-09-16, 49.5 s): the first dash of both clones of the guest's own Chaos Clone Dash went 18 and 21 degrees another way than the host's. The word of the host turned them in the middle of it.
+- **Cause:** no clock was lost: the slide before it took 304 ms on both screens. The guest's game had a picture of 90 ms in the frame of its cast, so the press went out only after it. The host's wizard walked on meanwhile and cast 0.74 units
+  further on. The guest's wizard was put right within a few frames, its clones were not, and they dash to their wizard. The host's first word about them is that of their first dash, and that began 0.1 s later there than here.
+- **Repair:** the host says where a clone is made and which way it slides first: `ShotTarget` kind 16 with round 0 (protocol 9, no new kind). A guest's takes that up in its slide, which has 0.3 s to go. After a picture of about a third of a second
+  and more the slide is over inside that picture. Such a clone (`CloneStops.CameInALongPicture`: fewer than six pictures, and no word) stands still for the word, some hundredths of a second, and then slides once more from the host's place, so it
+  dashes when the host's does. First tried was to put it over in the middle of its dash: the blow then began 3.4 units beside the host's (rehearsal clone-late 2027-01-02_03-40-02).
+- **Rejected:** to wait for the word of the dash would hold each dash of a guest's own clones back for the way there and back, in every cast. To set the slide's clock back leaves the place wrong.
+- **Kind:** what a cast makes at its wizard's place, and the host's word about it comes only with its next deed. What is set down is told as it is made (`SetDowns.cs`), phantoms too. The clones had no row in `coverage/helper-places.tsv`, as
+  `HelperPlaces.cs` looked for a clock and an attack of the thing itself, and theirs lie in their states and in a thing that they hold. It sees such kinds now.
+- **Guard:** `clone-late` and `clone-late-versus` (suite default), steps `late-guest` (150 ms) and `longer-guest` (400 ms, since STANDTOOLONG 330). Unit tests: `CloneStopsTests`.
+
+## Clones dashed along with a dash that the host's wizard never did (package CLONESOFCUTDASH, O1278, 2027-01-02, on combined-1318)
+
+- **Seen** (clear-view-versus-who 2027-01-02_06-37-15, 51.6 to 51.9 s): both wizards dashed at the same moment, and w0's blow came first on the host, so w1's wizard never made the cast there. On the guest's screen two
+  clones of w1 set off with it and faded at (34.21, -18.33) and (33.96, -12.38); the host's set off 105 and 171 ms later from the same places and faded at (31.46, -21.46) and (29.83, -24.69), up to 13 units away.
+- **Cause:** they were the clones of w1's cast before (press 2215), which stood at rest. The game tells each clone of every dash of its wizard (`ChaosClone.OnParentDash`), and it dashes along. The refused dash (press 2411) was a plain
+  one and made no clones. Everything that it had made was taken back 35 ms later, but nobody undid what it had set off in things of an earlier cast. The host's clones rested until their own clock was over and then dashed to their
+  wizard. The host's word of that dash came 70 ms after the refusal, in the middle of the guest's, and turned it.
+- **Repair:** a guest notes how a clone is right before it dashes along: place, way, number of dashes, what is left of its rest or slide (`Network/CloneBefore.cs`). With the word that the cast never was (`RefusedCounts.NeverWas`, through which
+  every way of refusing goes) it is as before, its clock as if it had run on, its dice too, and the sound of that dash ends. If the host's clone has begun the same dash by its own clock by then, it goes on by the host's word. No message changed.
+- **Rejected:** to let a guest's clones wait for the host's word at each dash of their wizard: they would start late by the way there and back in every cast, for a rare case.
+- **Kind:** something of an earlier cast that the game tells of a cast which the host never had. All eight that listen to `skillExecEventHandlers` were gone through; the other seven were right already. The guard `TakenAlong.cs` asked only those
+  who hear that a cast begins or ends, and the reason for the clones in `BeforeTheWork.cs` was true for a cut dash only. Now each has a row "works" in `coverage/taken-along.tsv`, and a new one fails without.
+- **Left:** for the time of the way there and back the guest sees its clones set off and return; no word can come sooner. A spark of theirs at somebody whom they met in that time stays. The damage is the host's. The reverse
+  (the host's wizard dashes and the guest's never does) was not seen: there a guest's clones would rest until their own clock is over.
+- **Guard:** step `cut-guest` in `clone-late` and `clone-late-versus`; `CloneBeforeTests`.
+
+## clear-view-versus-who: "no-body-twice" counted a ring in another colour as a body (O1244, HELPERRING, 2027-01-02)
+
+- **Seen:** "Chaos/Sprite Diffuse Outline Helper: ring 13, other 36" (run 2027-01-02_03-09-16_L5) and "ring 13, other 37" (01-24-05), after 6 and 3 looks with fewer than 12 ring pixels; 18 runs had ring 50, other 0.
+- **Cause:** `EdgePixels` took every pixel that had not the ring's colour for the body. The copy's own material is set by the mod and never by the minion's animation (full flash in a clear colour:
+  no body), and 13+36 and 13+37 are the 50 pixels of the whole ring: a body would add its area. The copy over a body without a palette is drawn with "Chaos/Sprite Diffuse Outline", which by its name
+  is lit by the scene's lights. That the colour came from a light is a reading; the count and colour of such pixels stand in the check's message from now on.
+- **Repair (test):** the copy is drawn with both rings, without the inner one's colour and without both (`AutoTest/EdgeCount.cs`). Body: what is there without both, whatever its colour (12 pixels are
+  enough now; before it had to be more than the ring). Ring: what is there only with them, bright enough to be seen, if the material holds the edge's colour.
+- **Guard:** new check `no-body-twice-can-tell`: for each way of drawing, the flash is taken off once, and the count has to find the body. `EdgeCountTests`.
+## Group balance (package GROUPSCALE, 2027-01-01)
+
+- **Asked:** three wizards could hold a boss in its stun and shared what the game makes for two. The owner: everything that belongs to the size of the group goes into 1.9.2; the number of floors stays.
+- **Now** the host option "Group Balance" sets six values: health, number of enemies, rooms, boss stuns, loot, gold. Presets Original, By Group (default), Harder, Easier, and Custom as soon as one
+  value is changed. Every number is in `Network/BalanceTable.cs`, the hooks in `GroupBalance.cs`. "Tougher Enemies" (id 17) is gone into it; its id is not used again.
+- **Host only, no message.** Guests get rooms by the layout, enemies by their spawns and states, loot by `FloorLootSync`. A guest's copy of a boss keeps the game's own longer clock and leaves its stun by the
+  host's state.
+- **A floor keeps** the values and the number of wizards that it began with; only boss stuns and the health of enemies that begin later go by who is there now.
+- **Health and number:** ordinary enemies get health divided by number, or a room would be three times as long for four (1.5 x 2). Bosses get the whole factor.
+- **Boss stuns:** blow n adds the first time divided by n, at most twice the first is left. Three strike more often, so their stun lasted 3.4 s against 3.0 s for two (calculated; 26 stuns of bots: 3.3 to 3.6 s). Both
+  numbers are made smaller for the length of the game's own call, so a boss form that sets them anew needs nothing.
+- **Loot:** the amount is changed in the game's table as it is read (`TreasureChest*`, `MimicEnemy*`). Two things of one chest are never alike: the game takes what it drops off its list.
+- **Gold:** the game steers the gold of a floor towards a goal; the goal grows along, or it would take the added gold back.
+- **The settings list** has more lines than the window (17), so it scrolls; a sign shows where it goes on. `settings-smoke` asked that all lines stand on the screen at once; now it asks that each does with the focus on it.
+
+- **The first rehearsal** did not start at all: `GroupBalance` had looked up two static fields of `LootManager` as it started. That runs that class's static constructor, which makes relics and loads their prefabs
+  before the bundle is open; no loot was left in that game. Now they are looked up with the first gold that falls. The kind: PatchCheck (`StartsTheGame.cs`) refuses every such lookup at the start of a class of the
+  mod if the game's class loads something in its own; eight others were looked at, none does.
+- **The second** ended at the same class by another way: the test hooked `LootManager.DropGold` in its constructor, and Harmony starts a class as it patches it. The hooks go in after the first level now. The same
+  check refuses a patch on such a class in `Init`, `Awake`, a static constructor, by attribute or in a scenario's constructor: 621 calls and 45 attributes read, this one was the only one.
+  `crowd-cost` had measured nothing: its bots ran over the door strip, and the ice boss fought along. The strip is off in it now.
+- **The health of bosses did nothing,** and neither had "Tougher Enemies" in any release (`group-balance` 2027-01-01_20-09-38: 1500 instead of 1875). `Boss.InitComponents` and `MiniBoss.InitComponents` set it by a
+  modifier of the kind Override, after which `VarStat.Recalculate` asks no other. The group's is an Override itself now, always the first, and multiplies the one that would have counted (`EnemyScaling.OfABoss`), so it also
+  holds for the later forms of the last boss, which bring their own. No other enemy sets its health so. A super blob is no `MiniBoss` by its class, but counts as one. Guarded by three steps for each preset: large boss,
+  later form, small boss.
+- **Rooms, measured** (`floor-build` 2027-01-01_19-23-37, 126 floors of all five areas): with the game's 12, with 13 and with 14 rooms 1, 2 and 5 of 42 floors were begun anew, they took 10.1, 11.3 and 12.5 s (the longest
+  15.9, 19.3, 23.1) and had 51, 56 and 60 enemies. None was left unfinished. The limits set before were one in ten begun anew and 1.5 s longer: 13 keeps them, 14 does not. So three and four wizards get one more.
+  Two more are only for a host who chooses Harder or More, and the option says that it loads longer; more than two was never measured and is not offered.
+- **Why a floor is begun anew** (`LevelGenerator.Generate`, read in the game's code): no open door is left, or laying the rooms took 1.75 times as long as the last floors did (a running mean, `failsafeTime`). The
+  one play that logs it had only the clock. Four plays together (two floors left out in which the computer stood still): 10 of 153 floors with 12 rooms, 10 of 152 with 13, 16 of 151 with 14; a fifth: 3, 0 and 6 of 34; one on 1258: 3 of 35, 3 of 34
+  and 5 of 34. Worst wait: 25.7 s with 12 rooms, 28.4 s with 13, 30.2 s with 14 (begun three times). A guest gives a floor
+  up after 90 s (`GuestFloor.TimeLimit`), the first thing of all that does: floor-build fails there.
+- **How that is judged:** a play has about 36 floors of each number, and the limits from before were red by chance in one play of five. Now the floors built in one go and those begun anew are judged apart
+  (`FloorRule.cs`, `FloorRuleTests`). 13 rooms take 1.1 s longer, each area against itself (0.7 to 1.4 in the four plays, each give or take 0.4). The limit of 1.5 s stays, and red is what is over it by more than
+  chance makes. Begun anew may be as many as chance makes of the usual rate, 7 of 36. One play finds four times the rate in three of four plays, twice the rate seldom.
+- **Tried and dropped:** several tries of the generator in one picture for floors with more rooms. Such floors came faster, but that shortened the running mean, and in its play 13 of 41 floors with the game's own
+  12 rooms were begun anew.
+- **A whole boss fight** (`boss-fight`, bots, ice boss, 2 plays for each size, 3 for three; two wizards have the same numbers with both presets, so four fights): two 50 s, 22 % of it stunned. Three: Original 29 s, 25 %;
+  By Group 43 s, 23 %. Four: Original 24 s, 29 %; By Group 46 s, 23 %. Two wizards' own fights went from 19 to 29 %. The ice boss, because the fire boss's shurikens fly through the wall on the host (O1159).
+- **Ordinary enemies** (`fight-length`, four waves, with the larger number By Group; middle): two 24.8 s (6), three 15.9 s (4) then 24.6 s (3), four 12.7 s (4) then 23.0 s (3).
+- **What more enemies cost the host** (`crowd-cost`, four wizards, 8 / 10 / 12 enemies, all alive, twelve rounds a play; the median of the differences within a round against 8): with 10 (three By Group)
+  +0.34, +0.57, -0.37 and +0.38 ms, with 12 (four) +0.28, +0.53, +0.70 and +0.77 ms, on 6.5 to 8.1 ms of work in a picture of 16.7. Limit: over 1 ms and over a tenth (`CrowdRule.cs`, `CrowdRuleTests`). The
+  counter-proof, whose host works 1 ms more for each two added enemies, is red: +2.17, +2.37, +2.53. Plays: 2027-01-02 02-01-29, 02-24-44, 02-46-04, 02-53-03. Only the last had no other red: the one before
+  it had rows, the first too much traffic.
+- **What one guest gets** (the same plays): 211 to 225 kbit/s with 8 enemies, 218 to 241 with 10, 225 to 251 with 12 (the test's limit: 256). In the last one with 8 / 12: PlayerState 82 / 82, InputState 73 / 73,
+  WizardHit 35 / 51, EnemyState 22 / 30, HitNumbers 3 / 4, the line itself 9 / 10. Traffic goes by the blows more than by the number of enemies: a party that was struck together at a wall for two minutes got
+  288 kbit/s each.
+- **Older figures of `crowd-cost` do not count:** in all plays before one or more enemies had come down in a pit and were dead at once, and two long turns of each number let chance decide (-1.1 to +2.1 ms).
+- **A part of a group is no group:** group-balance 2027-01-02 03-08-35 and 03-10-24 were red with "6>9 4>4" and "8>10 4>4". The game places the last enemies of a survival room's group, those around it, by calling
+  `PlaceEnemyGroup` again from within (`SpawnSurvivalRoom`). The mod rightly leaves that call out, as the group has grown already; the test counted it as a group of its own, and its enemies twice. With one enemy around the
+  room rounding hid it. Now such a part has to be the unchanged end of its group, by the test's own count of the calls and by the mod's (`EnemyGroupRule.cs`, `EnemyGroupRuleTests`); every other group has to grow as before.
+- **That run broke off nothing but its own count:** 101 floors without the hub between, and a guest refuses a stage over 100 (`WireRead.MostStages`, unit test beside `WireRead.Text`). In play it counts anew with each
+  loop (`LoopNpc.LoadLoop`). The test goes back to the hub in each lap now.
+
+DECISION LOG: (0) the number of rooms gave way to the limits and not the limits to the number (the lead). (1) relics and arcana By Group x2 for three as well as for four, always, no dice (the owner's table); rejected: x1.5 with a half by chance. (2) More rooms and enemies instead of more floors (the owner).
+(3) On by default, as the original co-op is too easy for three; whoever wants that chooses Original.
+
+## A blow at a likeness of ice that had just burst on the host (package TWOLIKENESSES, O1248, 2027-01-02, on combined-1294; the comparison only)
+
+- **Seen:** clear-view-versus-who 2027-01-02_04-03-58 (1290), 43.5 s, slot 1's screen: `ImpactIce` at (21.82, -25.46) on the guest only, and a hit spark there.
+- **What happened:** two likenesses of Ice Dash stood side by side. On the host both burst in one picture, wizard 0's first. On the guest the own one burst 66 ms before the friend's, and its burst struck the friend's.
+- **The mod does this on purpose** (`ThingHits`): spark, sound and red flash of a blow that meets the thing on this screen show at once; whether it breaks is the host's alone (`IceDecoys`). To wait would show every blow at a likeness or ward late.
+- **Now** (`AtALikenessGoneOnTheHost`, `LikenessGone.cs`): the guest's impact sound and hit spark are let off only at the place of a likeness that burst here within 100 ms after, and on the host at most 50 ms before the same attack was due
+  there, with no such sound or spark on the host. No limit changed.
+- **Not covered:** wards. A ward does not burst with a sound of its own in the recording, and no row of one is known.
+- *Test:* `LikenessGoneTests`, by the run's numbers: one let off, six told.
+
+## An own shot at one that another blow throws past it (package FLUNGAWAY, O1250, 2027-01-02, on combined-1294; the comparison only)
+
+spells-chaos 2027-01-02_03-54-29 (1291), 46.8 s: the burst of a guest's own fire weapon (`UseChaosWeaponsFire`) lay 3.6 units from the host's. The other wizard's Chaos Beam was throwing the knight off; the guest's weapon met it 33 ms after that blow,
+the host's caught up with it further along. Both flew on one line, and both screens have the same blow with the same damage. This is the known price of an own shot that bursts at once at whom it meets (package CHAOSPLACE), no fault of the mod.
+- **Why it was told:** `OwnShotMetTheSameOneEarlier` knows this, but asked for a record of the host's enemy within half a unit of where the guest's shot met it. The enemy flew 1.3 units between two records, and that place (8.4) lay between them (7.7 and 9.0).
+- **Now** (`ThrownPast.cs`) the way between two records counts as well, but only what a blow threw the enemy along: on both screens from the same one, before both bursts, the place at most 0.3 units beside that way and passed after the host's blow.
+- **The burst's effect and sound** were excused before: they lie as far from the enemy on both screens (`BesideABodyThatIsOff`), and a sound at its attack is judged with that (`JudgedWithWhatItBelongsTo`). So only the attack was told, and only its rule changed.
+- **Kind:** a rule that asks for a record at a place which something fast only passes. *Left:* the same with a wizard in versus instead of an enemy is not excused (the rule names enemies only), and has not been seen for such a shot.
+- *Tests:* `ThrownPastTests`, each condition with a case that stays red.
+
+## CIRCLEONEGUEST (O1227, and O1228, 2 Jan): the circle of a refused Shock Nova, and a Fire Beam that ended a round later
+
+- Seen: clear-view-versus-4p 2027-01-02_02-21-00 (120 pictures a second). 82.6 s: a CastingCircle that the host never had. It was on all three guests; the comparison told of one only, as the
+  circle went 44 ms after the nova on the other two and 97 ms after it on the third, which had a frame of 54 ms in between. 72.1 s: the host's wizard in slot 1 stood for 64 ms between two casts, its copy on one guest not at all.
+- Cause of the first (the mod's): the blow for which the host refused the cast stuns the copy first. `UseShockNova.OnExit` lets the nova go of its circle (`ShockNova.StopEffects`: `Reset(false)`, the field is null from then on),
+  which then fades by itself. The word of the refusal takes the nova back in the same frame, and `CastThings.StopHeldBy` finds no circle in it.
+- Repair: `RefusedLooks` notes each circle with the thing or the cast that drew it (`CastingCirclePool.Spawn`) and ends it with `Reset(true)` as that is taken back, whoever holds it by then. So for every thing of a wizard, and for
+  Grasping Earth, whose state lets go of its circle in the same way. Circles of enemies go by `EnemyStrikes`, which notes them itself. Where the host had the thing too, the circle fades as it does there.
+- Test: `refused-nova-circle` in refused-cold, refused-cold-versus and their -3p forms.
+- **The hum of a nova that the host's wizard held (found in this package's trial, clear-view-versus-4p 2027-01-02_03-15-36 at 120, 80.9 s).** The host's wizard charged its nova too and lost it to a blow. The guests cut off its hum (`BallLightningLoop`) after 32 to 57 ms,
+  though the host's went on, and with the repair above they took its circle away at once as well. `HeldShots.NeverSetOff` is for a guest's copy that had gone off already: four strokes that the host never had. Since the sounds that a thing makes after its Start are noted too (`RefusedSounds.Works`), all of them were cut, also those of the charging.
+  Now each sound and look is noted with whether the nova had gone off by then (`HeldShots.HasGoneOff`, the game's `isReleased`), and of one that the host's wizard held only what came after that goes (`wasHeld`). Shock Nova is the only arcana in `HeldShots.SetOff`; shots that were held have `hostHadIt`. Test: `held-nova-hums`, in the same four tests.
+- **Three rows more in the next trial, on one guest (clear-view-versus-4p 2027-01-02_03-43-12 at 120), no wrong picture in any of them.** 51.0 s: a friend's nova had gone off 50 ms before the word of the blow that took the host's from its wizard; clap and strokes went with the word, as they should.
+  The clap was told as never on the host: how long it was heard goes by the beginnings of the frames, and the word came 25 ms into a frame of 44 ms. `MadeAt` asked only for frames over 50 ms; for what the mod cut off or wiped it asks for every slow one now (not for all: `TheLinesOfBeamsTakenBackInALongFrameGoWithThem` showed what would be hidden), and the two rules for sounds that were cut off reckon with it too (`ASoundThatWasCutOffInTheMiddleOfALongFrame`).
+  Of its strokes the mod told only the last one of each emitter of the pool: `RefusedLooks.Note` forgot the others of the same frame, as it must not for a ring of drops either. All are told now (check `strokes-told` in cast-back-nova and -versus).
+  48.8 s: the field of an own Thunder Drop that the host's wizard never began, struck 24 ms after the press here. The two rules there are for a word in the frame of the cast; `FieldOfAnOwnCastThatTheBlowMet` is for one a round trip later, if the bolt was taken back (`AnOwnThunderDropThatTheBlowMetOnItsWay`).
+- Cause of the second (the comparison's): a Fire Beam begins the last part of its picture again every 75 to 100 ms, and plays the round that runs as the beam ends to its end. The copy was in a round that began 74 ms after the host's.
+  `PassedOver` had counted only how much later the cast began (2 ms); now also how much later that last round did (`LaterInTheLastRoundOfItsPicture`), if both pictures say so. Test: `AFireBeamWhosePictureBeganOnceMoreOnTheCopy`.
+## Looks of a cast that never was, which nobody took back (package FIELDLEFTBEHIND, O1259, O1260, O1261, 2027-01-02, on combined-1304)
+
+clear-view-versus-4p 2027-01-02_05-06-31 (1304, 60 pictures a second): three faults of one kind of moment, a blow that the host's wizard got before its cast and the guest's after it.
+
+- **The field of a Thunder Drop (slot 2, 47.8 s), a fault of the mod.** `UseThunderDrop.OnEnter` begins it with `ParticleEffect.Play`: it goes on until the arcana stops it. `RefusedLooks` heard of `Play` only for
+  buffs, so its bolt and its mark went with the host's word and the field did not (88 ms of it).
+- **Sparks of a blow (slot 3, 50.1 and 73.7 s), a fault of the mod.** The guest's own Shock Nova had gone off and struck; `HitEffects` shows such a blow at once. The nova was taken back, the sparks out of
+  `Health.TakeDamage` were nobody's.
+- **Repair (`RefusedLooks`):** what goes on is noted for every arcana and thing, and stops pouring as it is taken back. Whoever began it keeps it until its own end, or the pool would give it to somebody else first. A
+  spark of a blow that this screen shows by itself is noted with what struck, and goes with that thing or its cast. What later steps of an arcana show is noted as well, and a refused cast takes back particles that
+  have been seen too, except the dust out of the wizard's own emitter.
+- **The own wizard 2.08 units off for one look (47.9 s), an honest difference:** it had leapt for 50 ms before the word came, and was led back in 0.2 s, as it should be. `OnTheWayOfALeapThatTheBlowMet` in the comparison
+  takes exactly that: the same blow on both screens, no such cast on the host, its bolt told as taken back, and back within a quarter of a second.
+- **The release pose of a Shock Nova (slot 3, 73.6 s), an honest difference:** the host's wizard was hit in a frame of 81 ms before its nova went off, the guest's own had gone off 69 ms before. `HeldSinceTheCast` wants
+  the one that was put on to have been held for longer; here it was the other (104 and 136 ms). `WentOffOnlyHere` takes it only for the own wizard, if what that cast had made was told as taken back with that very
+  blow, and if the host's was held for longer by no more than its long frame.
+- **The kind: a look of a cast that `RefusedLooks` does not hear of.** All calls of arcana, shots and things on looks were gone through. Left, and NOT repaired here: a fire blast (`FireExplosion`) burns out by itself, for
+  what gives it back to its pool lies in the prefab, not in the code; it has its own item. Small vines of a refused Vine Pull Dash draw themselves in. The sound of such a blow plays to its end.
+- **Guard:** `tools/PatchCheck/ShownByCasts.cs` with `coverage/shown-by-casts.tsv`: a method of a look that casts call, and that is neither patched by `RefusedLooks` nor in the list, fails the check.
+- **Tests:** `refused-drop-field` (refused-cold, -versus), `sparks-go` (cast-back-nova, -versus), `RefusedLooksTests`; for the comparison `PictureStartsTests.TheGuestsOwnWentOffAndWasTakenBack` and
+  `ShownUntilToldTests.TheLeapOfAThunderDropThatNeverWas`. The old run judged again has only the field and the sparks left: its recordings cannot say that they were taken back.
+
+## A standstill of a test that the comparison can follow by chance only (package STANDTOOLONG, O1251, 2027-01-02, on combined-1297)
+
+- **Seen** (clone-late-versus 2027-01-02_04-21-55, 23.8 s): the stroke, the portal and the clone of the guest's cast 3.3 units beside the host's. Both steps had passed: the clones' first dashes began at the same place on both screens, 3 ms apart.
+- **Cause, the test's:** the three are of the cast itself, before its press had gone out, and the wizard was as far off. `BesideABodyThatIsOff` leaves such things to the rule of the bodies, but draws no line over more than 500 ms between two entries of
+  a body (`LongestSampleGapMs`). A wizard is written down each 116 ms. Here the last entry was 116 ms old as the game stood still for 400 ms: 518 ms in all. In the runs that passed it was 16 to 36 ms old.
+- **Repair:** `longer-guest` stands still for 330 ms. The game counts at most 333 ms of a picture, so the slide of 300 ms is over inside it as before, and the mod goes the same way. No limit of the comparison is changed.
+- **Kind and guard:** a nap of 360 to 500 ms in a test is judged or not by chance. No other test has one. `NapTests` fails for a new one.
+
+## "Are you sure?" vanished before the answer (package GOODBYELOST, O1255, 2027-01-02, on combined-1300)
+
+- **Seen:** host-quits at 120, 2027-01-02_04-48-36 (1299): both guests read that the host had left 2081 and 2090 ms after the host's last press, allowed are 1500. Before that once 4096 and 4099 ms (2026-12-31_08-33-25).
+- **No goodbye was lost.** The host's game did not quit at all: five answers, half a second apart, had no effect (`answer-without-effect` 1 to 4), and the runner closed it 4 s after the first, 2 s after the last. From there on the goodbye
+  took about 0.1 s, as always.
+- **Cause:** `TrophyShelf.OnTriggerStay2D` of the game closes the run history in every physics step in which anything is in front of the shelf while the pause menu is open. `RunHistoryUI.Toggle(false)` ends with
+  `ConfirmHandlerUI.ForceQuitConfirmation`, which takes away whatever question is on the screen. In the original game time stands still behind the menu, so that never comes. In a session the world goes on. What the menu said of itself
+  (no question, static answer "yes", own answer "no", focus back) is what this leaves. The last sounds of the hub's broom in all 19 host-quits runs with a recording: in the two red ones it swept at about (10 to 11.4, 1 to 1.4), in no green one.
+- **For players:** whoever stood at the trophies, or had a friend or the broom there, could not choose Quit or Title Screen: the question was gone at once. It is the same for guests and for a question of the options.
+- **Now** (`MenuQuestion.cs`): the run history closes as before, but leaves a question alone that the pause menu or its options asked. Only in a session.
+- **The test had hidden it:** it gave the answer up to five times and noted "nobody knows why". Now it answers once. The host stands at the trophies, the question stays open for 0.5 s (`question-stays`; the trophies must have closed their
+  list meanwhile, or nothing was tested), and then `told-at-once` counts from the one press. No limit changed.
+- **Kind:** code of the game that counts on time standing still behind the pause menu. *Looked at:* every caller of `ForceQuitConfirmation` (the two menus as they close, and the run history), of `TogglePause`, everything that writes the
+  menu's focus, and all that read `paused`: only this one runs on and touches the menu. *Other ways to leave:* Title Screen asks the same question, for host and guest; closing the window or Alt+F4 asks none.
+- **What stops it from coming back:** host-quits and host-quits-tcp; the patch does not apply, and the harness fails the run, if the game's method changes.
+
+## Two arrows of phantom archers were taken for one another (package ARROWSSWAPPED, O1284, 2027-01-02, on combined-1322; the comparison only)
+
+- **Seen:** spells-chaos 2027-01-02_07-09-17 (1321), 72.5 s: two `PhantomArrow` of slot 1 "flew 132 and 130 degrees another way on the guest than on the host".
+- **What happened:** each arrow flew as its own on the other screen. The left archer's, from (-2.16, 40.55) on the host and (-2.03, 40.44) on the guest: -158 and -157 degrees. The right one's, from (1.73, 41.97) and (1.73, 41.98): -27 and -26.
+- **Cause, the comparison's:** shots of one kind and owner are paired in the order of time. The host's two left in one picture, the guest's 84 ms apart and in the other order. `ShotsTurned` lets shots change partners by their way only if the guest's are
+  at most 50 ms apart. Two arrows of the same test 0.45 s earlier stood crosswise too, but there the guest's were 17 ms apart.
+- **Now** (`EachFromItsPlace`, `EachFromItsPlace.cs`): where shots that left within 0.2 s on each screen stand crosswise by where they began, each goes with the one from its own place before its way is judged. Only whole exchanges, in which every shot
+  comes at least 0.75 units nearer and to within the limit of 1.5. No limit changed, and nothing is excused: a shot that flew elsewhere is told, also beside its sister.
+- **Kind:** things of one sort that several helpers let go by the clock of each screen, paired by time. The rule stands where all projectiles are paired, so it serves sentries, minions, clones, missiles and enemies too. *Looked at:* attacks (`AttackPlaces`)
+  are paired by place and way already, effects and sounds by place (`Places.cs`).
+- *Left:* helpers that stand under 0.75 units from one another are still told apart by time, and by their way within 50 ms.
+- *Guard:* `EachFromItsPlaceTests`: as recorded, two sentries, an enemy's, one unit apart, three in a round; told: one that flew elsewhere (left, right), each the other's way, one that began elsewhere, a second apart, a volley from one hand.
+
+## The arrow of a phantom archer at an enemy that a blow throws off close by (package ARROWATCLOSE, O1253, 2027-01-02, on combined-1300; the comparison only)
+
+- **Seen:** spells-chaos 2027-01-02_04-40-00 (1299), 69.4 s: a `PhantomArrow` of slot 1 flew at -157 degrees on the host and at 179 on the guest.
+- **What happened:** the archer points its drawn bow at its target in each picture until it lets go (`PhantomArcher.AimTowardsTarget`). From 2.8 units away a blow of 25 threw the enemy off at 19 units a second. The host's archer let go about 0.07 s into
+  that throw, the guest's 0.05 s sooner, as the throw had just begun there. Each arrow points, within 4 degrees, at the enemy where its own screen had it. The damage is the host's.
+- **Not repaired in the mod:** the host's way would lead a guest's arrow past the enemy that its player sees.
+- **Now** (`ArrowAtOneThrownCloseBy`, `ArrowAtOneThrown.cs`): let off only if the same enemy is being struck on both screens, each arrow points at it from at most 4 units, and the host's enemy was within 0.15 s where the guest's arrow went. No limit changed.
+- **Kind:** an aim taken anew on each screen at somebody who is being thrown close by, as with the Air Sentry (`AimsAtTheEnemyAsShownHere`), homing missiles (`SetsOffAtTheSameOneCloseBy`) and Current Burst (`StreamAtOneThatFliesOverIt`). *Left:* a wizard as target in
+  versus is not excused, and has not been seen for these arrows.
+- *Test:* `ArrowAtOneThrownTests`, by the run's numbers: one let off, seven told.
+
+## What was written as a slow frame began was counted to the frame before (package FRAMEEDGE, O1258, 2027-01-02, on combined-1303; the comparison only)
+
+- **Seen** (cast-back-flak-early+fps120 2027-01-02_04-57-34, 12.4 s): `atk UseFlakField` on the guest, on the host not within 2.0 s. The guest's shot was taken back, rightly, and `WithAShotTakenBack` excuses the attack of such a shot if both are of one frame.
+- **Cause, the comparison's:** the attack (12450) and its shot (12460) lie in one frame of 39.49 ms whose `slowMs` row stands at 12490, so reckoned from 12450.51 on. Entries have whole milliseconds, each from a clock read of its own: the attack lay half a millisecond "before" its frame, `InOneFrame` said no, and 10 ms are more than half a usual picture.
+- **Repair** (`Recording.cs`): `InOneFrame` and `OfItsFrame` count a moment up to `OneCallMs` (2, there already) before a slow frame's reckoned beginning as in it; `InOneFrame` only if the stretch is no longer than that frame was (else the picture before it showed it all through the long one: `AFriendFreeOnTheHostThatNoCopyCouldShowIsNoDifference`, 85 ms against 84, went green without this bound). No other limit.
+- **Kind:** a reckoned moment asked with an exact edge. *Where else:* all questions of "one frame" go through these two (`SameFrame`, `DrewBetween`, `NotBefore`, `NotAfter`, the direct callers of `InOneFrame`), so all are mended in one place. `SlowFrames` itself is unchanged: `InSlowFrames`, `AtMostAFrame`, `LongestFrame` and `HeldUp` add up or compare durations, where half a millisecond moves no answer but at their own limit. `LongestFrameAround` allows two frames already. *Left:* rules that reckon `T - ms` of a long frame themselves keep their own allowances and were not changed.
+- **Guard:** `WindowsTests.WhatWasWrittenOneCallBeforeAFramesReckonedBeginningIsOfThatFrame`, with 3.5 ms before and no slow frame staying apart. No rule can stop a new exact edge in a rule of its own.
+
+## The ring of drops of a Water Ball in the hand on the host is narrower than that of the one thrown here (package DROPSATTHEHAND, O1263, 2027-01-02, on combined-1307; the comparison only)
+
+- **Seen** (cast-back-water+fps120 2027-01-02_05-11-21, 12.5 s): `WaterDropEmitter` 3.3 units apart (limit 1.5). The host's ball was still at the hand as the blow came and burst there; on its player's own screen it had been thrown 1.8 units, was taken back and burst there. Each ring is right for its own ball.
+- **Cause, the comparison's:** `DropsRoundABallThatABlowEnded` asked for a ring of 0.95 on both screens. The ring is as wide as the ball, which grows while it is charged: `Lerp(0.5, 1.25, charge)` (`WaterBallProjectile.Update`). The host's was charged less: 0.88.
+- **Now** (Flights.cs, the same rule): 0.95 on both as before. A ring of another width from 0.5 to 1.25 only for the guest's own ball of that cast, in the hand on the host, thrown here at most 250 ms before and gone up to 3 units on the way of that throw, with the same numbered blow and all three recorded drops on both screens. No limit of places changed, no line of the mod.
+- **Kind:** what a held shot leaves around itself where it ends, as the smoke of the Vacuum Flame (O1208). *Where else,* by the game's `ResetProjectile`: Fire Ball, Wind Ball, Exploding Boulder and Charged Arrow lay no ring of water drops; Boulder and Arrow leave single effects at their place, Fire Ball and Wind Ball showed no emitter there. None of them has been seen apart in this way, and no rule is made ahead: 1.8 units would be told.
+- **Guard:** `FlightsTests.ABallInTheHandThereHasANarrowerRingThanTheOneThrownHere`, the recorded numbers and eleven near cases that stay told. Nothing general guards other kinds: a rule that lets off any effect around any shot would hide real ones.
+
+## Two shards of a Frost Wing Dash ended 4.4 units beside the host's, by the test's own word (package SHARDSENDFAR, O1262, 2027-01-02, on combined-1307; the test and PatchCheck only)
+
+- **Seen:** shard-hangs at 120 pictures a second (2027-01-02_05-17-07, 12.5 s) 4.4 units, shard-hangs-versus (05-17-09, 16.3 s) 6.0 units, both on 1306. Both had passed on 1029.
+- **Cause, the test's:** it gives the guest a made-up word that two shards have hit somebody at the place where they hang just then. The guest ends them there, as it should; the host's fly on to the end of their way. The recording said nothing of it.
+- **Why it passed before:** on 1029 the shards ended at the same places, apart by the same 4.4 and 6.0 units, and the comparison only warned. It has judged where a thing ends since then (`ThingsThatLasted`). Today's comparison finds the old green runs
+  red by the same rows, also one at 60 pictures. The mod, the rate and the slow frame of 49 ms have no part in it.
+- **Repair:** the test says it (`StepApart`). With that one line put into the recordings of five runs, each goes from MISMATCH to MATCH. Since the ends are not judged then, the test asks for them itself: `told-shards-end-there` fails if one of the two is seen more than
+  1 unit beyond the place that the word named, or is still there at the end. No limit changed.
+- **Kind:** a test that hands the mod a word as from the host, and does not say so. *Looked at:* every call of a method of the mod in a test that takes such a word. The early words of last-shots, the missile of the cloud and the balls of sister-balls say it or have things of their own. The bolt of
+  attack-meets gives the host's real words late, after its copy has ended, which shows nothing: a line in `coverage/set-apart.tsv`.
+- **Guard:** `SetApart.cs` of PatchCheck takes such a call on a guest for a change on one screen only ("word:"). It knows the word by its type: `Rebound`, or a name that ends in Message, News or Word. It does not see a word given as bytes or as single values.
+
+## The last state of an enemy's to and fro was shorter than its way to the guests (package GHOULFLICKER, O1269, 2027-01-02, on combined-1311; the comparison only)
+
+- **Seen:** versus-match-chaos at 120 pictures a second, 2027-01-02_05-46-41 (1310), all three guests: "At 172.6 s enemy 16478 (Ghoul): host flickered: it entered Surround and more states for under 50 ms each, only there".
+- **Cause, the original game's and the comparison's:** the host's ghoul went between Chase and Surround 7 times in 135 ms, the to and fro for which there is a rule with a warning (`TornBetween`). That rule wants the guest to show the state in which it ended, and looked for it at two moments:
+  half a second after the end, and as the host's went on. The last Chase lasted 55 ms, and client2 showed it 62 ms after the host's, 7 ms after that had gone on to Surround. So neither moment met it, though every guest showed Chase, Surround and Attack in the host's order.
+- **Now** (`GuestShowsIt` in Comparer.cs): also if the guest entered that last state and, as its very next one, the host's next, each after the host's and within the time that every state has. It is still a warning in the run. No limit changed.
+- **Kind:** a rule that asks what a screen shows at one moment, where the state is shorter than its way there. *Elsewhere:* the same lines serve the to and fro with GoBack and with Attack. The short ones (`AsSent`, `BackAndOn`, `WithoutAGoBackThatWasNotTold`) ask for a span, not for a moment.
+- **Guard:** `CompareTests.TheLastOfSuchABurstMayBeShorterThanItsWay`, the recorded times and three near cases that stay told. Two of the run's three guests are MATCH now, client2 keeps its row about the own wizard (O1268); 17 other recordings of 13 recent runs give the same words with the old and the new build.
+
+## One rule for every to and fro of a walking enemy (package TOANDFROKIND, O1280, 2027-01-02, on combined-1321; the comparison only)
+
+- **Seen:** versus-match-chaos at 120 pictures a second, 2027-01-02_06-55-02 (1320), all three guests: "At 54.4 s enemy 16411 (Ghoul): host flickered: it entered Surround and more states for under 50 ms each, only there", and at 55.5 s enemy 16403.
+- **Cause, the original game's and the comparison's:** the host's ghouls went between Chase and Surround 19 and 17 times in about half a second, each state 10 to 105 ms long. An enemy's state goes out 20 times a second (`EnemyTrack.SendInterval`), so a guest shows some of the turns,
+  each time others, and for 16411 only Chase, again and again under a new number. Every guest showed what it was told, in order and in time. The rule for it (`TornBetween`) had a longest time of 300 ms, from the recordings known then.
+- **Third red by one kind** after GOBACKINORDER (1300) and GHOULFLICKER (1314), each of which let off one form. Both are gone; `ToAndFro.cs` covers them and this one by what is meant: what the guest entered in a stretch of walking (Chase, Surround, GoBack) has to be a part of what the
+  host's entered, in the same order, each no earlier than the host's and no later than a message takes (`SameStepMs` and the usual lag of the run). Only turns shorter than two sendings and a picture of each game may be missing, and only where the enemy comes back to what it did before.
+  The state after the stretch has to come in time. If all that holds, those turns are left out on both sides and the other rules judge the rest, with the same warning as before. An attack, a blow, a leap or a stand ends the stretch and is never left out.
+- **If it does not hold,** the older rules judge as before, and two things are told that they took for a glimpse: a walk that the host's was not in for as long as a message takes, and another walk than the host's when that one has been in its own for longer than that.
+- **Now let off and told before:** a to and fro with Surround of more than 300 ms, two within a second, and single turns of 50 to about 120 ms that no guest showed, if the guest's order fits. A fault of the mod that sends the host's own enemy to and fro is a warning only; its guests would be right.
+- **Kind:** a rule made from the one form that was seen (so many turns, so long, ending so), where what is right can be said for all. *Elsewhere:* the "Attack" of a mage that only looks whether it may strike stays with `TornBetween`, as an attack is none of the walks. `AsSent`, `BackAndOn` and
+  `TornBetween` stay for stretches whose next state the guest rightly lacks (an attack cut by a blow) or that began behind a late stun. The own to and fro of wizards (`wst`) has other rules and other causes, and was not looked at.
+- **Guard:** `ToAndFroTests`: both enemies as recorded with four broken copies; 120 made-up spans with fixed seeds (turns of 8 to 110 ms; messages 20 and 60 times a second, trips of 20 to 80 ms, one in twenty lost, two in one picture) of which none is told, and five broken copies of each
+  (a state that the host's never had, a long one left out, the next one late or missing, an attack swallowed) of which each is told. A long one left out counts only where the copy was in another state before it: else both look the same. Once with 1000 spans, the same result.
+- **Old tests that moved,** each to what a guest can show: `ABlowPartsTwoOfThem` (an Idle that both show), `ALoneGoBackThatNoMessageToldIsNoStepOutOfOrder` (90 ms let off, 150 told), `AnEnemyTornBetweenChaseAndSurroundIsOnlyAWarning` (0.5 s), `ShortBurstsOfGoBackAreOneGlimpseEach` (turns of 45 ms let off, of 130 told),
+  `TheLastOfSuchABurstMayBeShorterThanItsWay` (a Chase of 55 ms not shown), `TwoBurstsOfSurroundWithinASecondAreTheHostsToo` (was `...AreAFlicker`).
+- **Judged again, old build against new:** this run is MATCH on all three guests; the runs of the two earlier rules and about 30 more, 12 of them with such turns, have the same rows as before. Only the warnings and the counts of the rules differ.
+
+## A crackle at the wall and one at an icicle of the same fan (package CRACKLERING, O1273, 2027-01-02, on combined-1314; comparison only)
+
+- **Seen:** spells-chaos 2027-01-02_06-10-53 (1313), 70.2 s: ChaosLightningCrackle at (-11.85, 43.18) on the host and (-9.60, 38.39) on the guest, 5.3 units apart. The only row of the run.
+- **Cause:** fifteen phantom arrows in three fans. Five of them, one fan, flew 9 degrees another way on the guest (a shot may differ by 15); the other ten flew alike. The host's crackle is where the second arrow of that fan met the wall; the
+  guest's arrow met it 1.9 units beside, with its own crackle. The guest's is where the third arrow broke an icicle, which broke on the host 0.2 s later. Each was just too far from its own partner, and the two were paired.
+- **Why some ends are silent:** nothing is dropped, by the game's limit, by its pool of sources or by the recorder. An arrow that meets a wall makes a spark, a burst and a crackle in one picture; one whose time is over before that only bursts.
+  Here four ended so on the host and seven on the guest. The three of the guest's that met a wall on the host were heard at the host's place, by its word (`LastWalls`).
+- **Nothing for a player to notice,** and no change in the mod: the same icicles broke on both screens, and each arrow ended at most 1.9 units from the host's (up to 3 are allowed, `WhereShotsEnded`).
+- **Repair:** `EachAtItsArrowThatBrokeAnIcicle` takes each of the two at its icicle, as before, or where its arrow met a wall: spark and burst at the crackle in the same picture, the arrow's end there, and the same arrow of the other screen, no
+  further another way than a shot may, ended with a burst too. No limit is wider.
+- **Kind:** the sounds of many equal shots, each at its own shot, paired across shots. *Where else:* a crackle of such an arrow at an enemy is not let off by this rule. SOUNDPAIRSFAST and CRACKLEICICLE were the same kind with
+  other causes. No rule for every sound: 30 recent runs have no other row of this kind, and a rule without a cause would hide real ones.
+- *Guard:* `PlacesTests.ACrackleAtTheWallAndOneAtAnIcicleOfTheSameFan`, with the places of this run: one let off, eight told (another wizard's arrows, another way, nothing at the place, a burst alone, a spark alone, no burst on the guest,
+  an icicle that broke on one screen only, a wall where no arrow ended).
+## A stunned wizard shook on its own player's screen under a super coffin's block (package COFFINBLOCKPUSHES, O1312, 2027-01-02, on combined-1342)
+
+- **Seen:** enemies-super-1 at 120 pictures a second, 2027-01-02_08-31-20 (1330), client2, 57.1 s: "the guest's own wizard went 8 steps back in a second on its own screen, on the host it was calm". Its way was 3.40 units, on the host 0.54. Afterwards it stood 0.14 units off until the test moved it.
+- **Cause:** a block (`ThrownCoffinBlock`) came down ON the stunned wizard. Its `FloorContact` is a solid box of 1.5 by 0.75 units on a body 200 times as heavy as a wizard (read in the prefabs), and it landed at (272.28, -274.00) on both screens: the middle of the wizard's feet was inside it, 0.28 from its right edge.
+  The wizard stood in the corner of two walls (by its place, their faces are at x = 273.00 and y = -274.00), so there was no room for both. On the host it was pushed to the right for a moment (273.01), came back to the wall and stayed at (272.75, -273.87). On the guest it was pushed 0.14 down, towards the lower wall,
+  put back by the next news, and pushed again until the stun was over. The second block, at (273.00, -272.78), does not reach it. Why the physics settles this squeeze in another way on the two screens is not proven; it needs no answer, as the host's place is the only one that a stunned wizard has.
+- **Kind:** the third of one kind, after STEPSBACKINSPIN (living enemies) and SHAKESUNSTUNNED (dead ones): the news puts the wizard on the host's place while something solid on this screen pushes it out.
+- **Repair** (`BodyOverlaps.LookAtThings`): no third list. While a wizard goes with the host's, whatever is solid, touches its feet and has a body that moves (dynamic or kinematic) lets it pass, whatever it is. What has no body or a static one is the level and stays solid. Enemies, wizards and the pillars of the earth boss keep their own lines;
+  the explosive barrel stays solid, as a wizard pushes it along.
+- **Risk, and what is done about it:** the stun can end while the wizard is inside the thing. Then it goes on passing until it is out but for 0.05 units, so nothing throws it out, and its own legs take it no further into the thing than the host's wizard gets (`WalksAgainst`, seen from the host's place).
+  If the host's is in the middle of the thing too, its legs are free, as nothing says which way out the host's takes. A thing that a led wizard would have pushed along on a guest stands still there now; the things that the rule reaches and that stand about are 30 to 200 times as heavy as a wizard.
+- **What stops it:** `coverage/solids.tsv`, all of the game's solid things that move with what happens at each. PatchCheck (`Solids.cs`) reads them out of the game's prefabs and fails for one without an answer. It does not see what stands in a scene file or is put together in code.
+- **Test:** `stunned-under-a-block` of moved-aside and moved-aside-versus: such a block comes down on a stunned wizard on the guest, the own one and the copy of the host's, and stays there over the end of the stun. Unit tests in `OverlapTests` for who passes and who is held up at the edge.
+
+## moved-aside put the guest's wizard into a wall without a word (package TAKENALONGSTUCK, O1321, 2027-01-02, on combined-1347)
+
+- **Seen:** moved-aside at 120 pictures a second, 2027-01-02_10-48-25 (1347), 145.7 s: "guest shows it at (-11.98, 37.42), 2.1 units from where the host had it within 0.3 s (limit 2.0)". On the host the wizard seemed to be carried to the left, to and fro.
+- **Cause: the test.** Before `stuck-in-the-wall` it looks for the wall: every 0.05 s the host put the guest's wizard half a unit further to the left, with `HostPlaces.PutQuietly`, of which the guest hears no move. From x = -12 on that is inside the wall, which pushes it back (-13.50, -12.36, -14.00, -12.29 ...):
+  the to and fro. Put at -15.00 it comes out at (-17.05, 37.14), where it stays. The guest's wizard is led after it, and the same wall stops it at -11.8, as it has to; the mod then puts it on the host's place.
+  That took 0.16 to 0.24 s after the host's came there in four older runs (30 and 31 December, and the one of COFFINBLOCKPUSHES), and 0.26 s here, where a picture of 70 ms on the host swallowed the way from -13.3 to -17. The comparison looks back 0.3 s. So neither COFFINBLOCKPUSHES nor SHAKESUNSTUNNED brought it: the runs before them show the same.
+- **Repair:** the search tells each place (`HostPlaces.Put`), as the step itself does, also where the wall has pushed the wizard to. No limit changed, neither in the mod nor in the comparison.
+- **Kind:** a test that moves a wizard to where it cannot walk and says nothing. *Elsewhere:* of all calls of `PutQuietly` only these two went into a wall; the two others that could (a wizard that is held or carried, in every frame) are short steps over open floor.
+- **What stops it:** `PutQuietly` takes no wall and no pit any more, it always looks for floor; whoever wants one has to tell it with `Put`. A push in every frame has its own name, `HostPlaces.Push`. `GroundTests` holds both, and names who may push.
+- **Test:** `stuck-in-the-wall` can be played alone now, with the search before it.
+
+## A stunned wizard shook on its own player's screen over the body of a dead enemy (package SHAKESUNSTUNNED, O1295, 2027-01-02, on combined-1328)
+
+- **Seen:** versus-match-chaos at 120 pictures a second, 2027-01-02_08-05-10 (1328), client2, 36.9 s: "the guest's own wizard went 9 steps back in a second on its own screen, on the host it was calm". The longest was 0.16 units; its way was 5.21 units, on the host 3.64. The two other guests showed the same wizard without a step back.
+- **Cause:** the one of STEPSBACKINSPIN, with a body that its repair did not ask. Ghoul 16400 had died at 35.3 s and lay at (30.59, -12.38). Three blows of Shock Touch (35.93, 36.02, 36.17 s) drove the wizard over it. A dead enemy stays as solid as a living one for 0.7 s (until its picture of dying is nearly over; looked at in the game for knight and ghoul), and two bodies
+  touch at 0.6 units; the wizard was 0.45 to 0.24 from it. From 35.90 to 36.00 s the news moved it 0.5 units in all, and it came 0.18 further: between two news it was pushed away from the body, 0.08 units or so each time (at 35.936 s it stood at 31.07, the host's at 30.98).
+  The host's ghoul had died 0.11 s earlier and was solid until 35.98 s: the host's wizard stood before it at 30.85 until then, and went on. The guest's was solid until 36.09 s. So this can last for a part of a second only.
+  A stunned wizard passed through living enemies (`EnemyStateSync.Puppets`) and through bodies on their last way (`Gliding`), but one that has come to lie is in neither. Neither the time after the stun nor the beginning of Air Spin had to do with it.
+- **Repair** (`BodyOverlaps.cs`): while a wizard goes with the host's (stunned, held, shoved or led back), the bodies that lie near it are asked too (`EnemyStateSync.Fallen`). One that walks by itself is held up by them as on the host. No limit changed, neither here nor in the comparison.
+- **Kind:** two that put one body in two places by turns. *Elsewhere:* friends' copies go by the same lines. The bodies of fallen wizards are asked already (`LookAtFriend` goes through all wizards). Minions and other helpers are left out on purpose (`HoldsNobody`).
+  Left as it is: `IsBodyNear`, by which an own wizard that a body held on one screen glides back instead of waiting to be put, asks living enemies only.
+- **What stops it:** the step `stunned-on-the-dead` of moved-aside and moved-aside-versus: a stunned wizard is brought to a knight that has died 0.15 s before, 0.2 units deep, and is looked at for as long as the body is solid. The guest's test holds that body
+  where it lies, as the wizard would push it out of its way within a few steps and then nothing were tested.
+  No unit test: what pushes is the game's physics. The comparison's own row stays as it is and guards every run.
+
+## A stunned wizard shook on its own player's screen beside an enemy that the same blow had flung (package STEPSBACKINSPIN, O1268, 2027-01-02, on combined-1311)
+
+- **Seen:** versus-match-chaos at 120 pictures a second, 2027-01-02_05-46-41 (1310), client2, 121.4 s: "the guest's own wizard went 14 steps back in a second on its own screen, on the host it was calm". Up to 0.11 units each; its way was 9.05 units, on the host 5.31.
+- **Cause:** not the Air Spin, which a blow had ended before. Two blows of Earth Axe (120.53 and 120.87 s) flung the wizard and the knights beside it the same way. In the stun the wizard is put on the host's place by each news (`OwnActionPrediction.Follow`). The
+  copy of knight 16450 stood 0.36 to 0.44 units from it there, where two bodies touch at 0.6 (on the host 0.57 to 0.65): about 0.2 deep, less than the 0.3 from which two pass through each other (`Overlap.Deep`). So the physics pushed the wizard out after each
+  news and the next news put it back: from 120.895 to 121.056 s the news moved it 3.3 units in all, and it came 1.2 units further. At 60 pictures nearly every picture has a news, so it is hardly seen there.
+- **Repair** (`BodyOverlaps.cs`): a wizard that goes with the host's because it is stunned, held or shoved there passes through enemies and other wizards that touch it, as one that is led back does already (`GoesWithHosts` in OwnActionPrediction.cs and WizardCopies.cs).
+  It has no place but the host's, and the host's has met those bodies already. Once that is over, the two are solid again as soon as they are apart, and a run or lunge at the enemy is stopped as before (`StopsLunges`). No limit changed.
+- **Kind:** two that put one body in two places by turns, the mod by each news and the physics in each step. *Elsewhere:* a friend's copy in a stun, which glides to the host's place in every step and was held beside it: the same rule. Led back: passes already. Pillars that
+  rise: `RisingPillars`. Enemies: their place is set by the host's stream and they have no speed of their own. Not looked into: minions and other helpers of a wizard, and the bodies of fallen wizards.
+- **Test:** `stunned-in-a-body` of moved-aside and moved-aside-versus: a knight stands 0.2 units deep in a stunned wizard, the guest's own and the copy of the host's. Counted in every physics step, so at any picture rate. It says "nothing was tested" if they were not that deep in each other.
+  Without the repair (rehearsal STEPSBACKINSPINOFF) the own wizard was pushed up to 0.19 units off its place and the copy of a friend 0.19 too, in co-op and in versus; with it 0.00. A knight that came through the wizard instead of from the far side was deeper than 0.3 on its way
+  and passed for good, and then the step was green without the repair too.
+  No unit test: what pushes is the game's physics. The comparison's own row ("went N steps back") stays as it is and guards every run.
+
+## The look at the watching line came before the line (package WATCHLINELATE, O1256, 2027-01-02, on combined-1300; the test only)
+
+- **Seen:** departure at 120 pictures a second, 2027-01-02_04-44-04 (1299), `joined-round-as-it-is` on client2: all as it should be, but `line=''`.
+- **Cause:** the check wants to look 3 s after the arena is there again. It looked at most 0.5 s after the loading screen had gone (gone at 100.68 s, looked before the arcana drop at 101.19 s), and the line comes 1 s after the guest's "into round 2",
+  so at about 101.1 s, as `WaitLine.AfterSec` has it on purpose. The 3 s had begun in the arena that the guest was leaving: for a frame after the end of its session that arena and both wizards still stood, and the time once noted was never set back.
+  By the order of the log and the times of the recording; the mod did nothing wrong, and a player has the line.
+- **Now** `AutoTest/HereFor.cs` counts for how long the arena stands without a gap, and begins anew after one. The check asks what it asked before, and its text says after how many seconds it looked.
+- **Kind:** a time that a test notes once, where it leaves a place and comes back to the same one. *Elsewhere:* the other times in `AutoTest/` that are noted once (`if (_x < 0f) _x = now`) were looked through: each belongs to one stay, or
+  to one step that is not entered again. Only `departure` comes back into the same scene within one look.
+- **What stops it:** the guest leaves only once its arena stands, and asks for it there too, so every run of departure goes through the case; with a time that is not set back the check fails with the same words (rehearsal WATCHLINELATEOFF). *Unit test:* `HereForTests`.
+
+## A held water shot was pushed out of a wall, by the test's own choice of a place (package HELDSHOTSLIPS, O1267, 2027-01-02, on combined-1311; the test only)
+
+- **Seen:** ground-aims-versus at 120 pictures a second, 2027-01-02_05-41-17 (1309), `held-shots-fly-on`: the water shot went 0.99 units while `HostsWord` held it (limit 0.1, 0.00 in every play before), by the same amount on both screens.
+- **Cause, the test's:** it made its shots 6 units above the host's wizard without asking what is there. The steps before had left that wizard at 23|-14, for the first time, and at 23|-8 stands something solid. A water shot has a solid body, so the physics pushed it out, straight down: made at
+  -8.00, recorded at 23.00|-8.57 in its first look on both screens. Then it flew its usual 3.00 to the right: the root of 3.00^2 + 0.99^2 is 3.16, the fourth number of that run. It neither began too early nor flew too long, and nothing of the hold had changed since 1287 (HostsWord, EarlyTime, FriendShots, FriendTouch are the same files).
+- **Repair:** `Ground.ForAShot` gives the nearest place from which a shot flies so far without meeting anything that is solid for it. The step asks it, and the log names the place and what stood in the way. Without a place it says that nothing was tested. The limit of 0.1 is as before.
+- **For a player nothing is wrong:** whatever makes a shot inside a wall has it pushed out by the game, held or not.
+- **Kind:** a step that makes a thing at a distance from a wizard that the steps before have moved. *Looked at:* every `Instantiate` in `AutoTest/`. The others that go by a wizard's place have no solid shot in flight (the hanging ball of hurt-relics has its edges off; the boxes, shelves and the magma bomb do not fly); most use the middle of a room that the step chose.
+- **Guard:** the step asks for its place itself. Nothing general: whether a place is free is known only in the game, and a rule by the text of the sources would not see a place kept in a variable, as this one was. *Proof:* copies that begin at 23|-8, HELDSHOTSLIPSWALL with the search and HELDSHOTSLIPSOFF without it.
+
+## A phantom knight that the game cuts short in its last run (package CHARGEELSEWHERE, O1254, 2027-01-02, on combined-1300)
+
+- **Seen:** spells-chaos 2027-01-02_04-40-00 (1299), 82.8 s: `ChaosChargeEffect`, the puff with which a phantom knight of a signature vanishes, at (7.39, 38.70) on the host and at (4.75, 37.90) on the guest, 2.8 units apart.
+- **Cause:** `PhantomKnight.Update` ends a knight in the frame in which its target is gone and no other is found, also one that has struck for the last time and only runs on. The host's enemy had died, its body went at 82.388 s, and three
+  such knights vanished at once. `KnightRuns.IsGone` told only of knights that still had a strike to come. On the guest the body stayed for another knight, so these three ran on for 0.17 to 0.3 s.
+- **Now** the host tells that too, with the word it has for the others (`KnightOver`, `SharedRun.EndsEarly`). No message changed.
+- **One rule for the guest's** (`CutRun`): it ends where it was as long after its own last strike as the host's ran after that one's. That time is the one between the host's two words (last strike, gone), so the trip does not count. The
+  rule was first "end as the word comes", and three rehearsals and trials were red by one knight each, 1.7 to 1.8 units off. What a guest's knight can know, and what it does:
+  | as the word "gone" comes | seen | it |
+  |---|---|---|
+  | it has not struck yet, or only just | struck 57 ms after the host's (shots-apart 2027-01-02_05-13-32) | runs as long as the host's did, then ends |
+  | it is past that place and runs | 58 ms before (shots-apart-versus 05-26-03) | ends and goes back by what it ran too far |
+  | its own run (0.15 s) is over, it vanishes (0.35 s) | about 100 ms before (shots-apart 05-36-30) | goes back the same way |
+  | the word of the last strike never came | never seen; both go by the same reliable line | ends where it is |
+  | it is gone | never seen; it would have to strike some 0.4 s before the host's, and `CatchUp.IsEarly` holds one that is ahead | nothing: 1.8 units stay |
+- **Kind:** an end that the game brings early in a part of the way where nothing was told, as the end was thought to come by itself. *Looked at:* phantom lancers, archers and orbs say "nobody" at each pick. The other way round, a guest's body gone before the
+  host's: a guest hears of the death after the host, so its body goes later; not repaired, as it was never seen.
+- *Guards:* `knights-cut-host` and `-guest` of shots-apart and shots-apart-versus (the host's knights are ended 0.05 s into the last run: at most 1.14 units apart, the worst of the trial, limit 1.5; 2.1 and more without the repair); unit tests `AKnightCutShortInItsLastRunIsToldAndEndsTheGuests` and `AGuestsLastRunEndsWhereTheHostsWasCutShortWhoeverStruckFirst` (all orders, by time).
+## Orbs made late in a long frame got up as soon as the host's (package ORBIDLETWICE, O1277, 2027-01-02, on combined-1317; comparison only)
+
+- **Seen:** last-moments at 120 pictures 2027-01-02_06-30-29 (1316), 53.5 s, six orbs of a super summoner: "the picture Idle began 925 ms after Idle did on the guest, 0 ms on the host (limit 50)".
+- **Why ORBIDLEFAST's rule did not answer it:** it is saved, but it counts from when the orb was made (`AsLongAfterItWasMade`). The guest had a frame of 109 ms (100 of it garbage collection) among the seven orbs and made six of them 96 to 124 ms after the host.
+  Their cards would have opened as much later. But the host's orbs got up and roamed for 8 ms, and the guest's cards open at once at that word (`CardOpening`; the log: "the card of enemy 16410 opens now: it got up on the host"). So they got up 47 ms after the host's:
+  925 ms after they were made, and 1002 on the host.
+- **No fault of the mod:** until it gets up such a body is inactive and nobody sees it. It got up in the same picture, with the same state and picture, within the limit. The word of the host took back what the long frame had cost.
+- *Now* (`GotUpAsSoon`): the first picture of an enemy may also be counted from its getting up (`wake`), if it came with that on both screens (20 ms), it was in one state since it was made, and both the picture and the getting up are no further apart than the limit of 50 ms.
+- **The kind:** a time counted from a moment that nobody sees. In `Clips.cs` this is the only place that counts a picture from its state; it holds for every enemy that a card brings, not for orbs alone. One that gets up more than 50 ms apart is told as before.
+- **Guard:** `AnewAtOnceTests.AnOrbThatWasMadeLateGotUpAsSoon`, as recorded and six neighbours that stay red.
+
+## GAMEPLAYGIF (O1236, 2 Jan): a GIF of play for the README and the mod page
+
+- Wanted: scenes of co-op and versus, most with three or four players, each with other made-up names.
+- `AutoTest/GameplayClips.cs` (test build only) stages them with scripted inputs, the way the game takes a player's, and keeps a picture every 0.06 s. It writes the
+  pictures after the scene, on the thread of `BackgroundSave`. `tools/GifMaker` joins them: no packages, only .NET.
+- Result: `docs/gameplay.gif`, 640 x 360, 15 s, 7.7 MB. Floor, boss, versus, a friend who gets up (four wizards each), a duel (two).
+- Both pages show it since 2 Jan (the owner's yes): `README.md`, and `thunderstore/README.md` by its absolute address on GitHub (`main`), so the shop shows it once the file is
+  there. Neither zip for players holds it.
+- Learned: the outfit Pride lets its wearer fall at the first blow. A palette by frequency alone spends its colors on the floor; weighted by color and brightness, 36 colors do.
+- Tests nothing of the mod, so it is in no suite (`coverage/not-synced.tsv`). `GifMaker check` writes GIFs, reads them back and compares.
+- Open: an outfit put on a dead wizard by the test showed a full health bar while it lay there. Not looked into; probably from the test's way of dressing.
+- *Guards:* `knights-cut-host` and `-guest` of shots-apart and shots-apart-versus (the host's knights are ended 0.05 s into the last run: at most 0.5 units apart, 2.1 and more without the repair); unit tests `AKnightCutShortInItsLastRunIsToldAndEndsTheGuests` and `AGuestsLastRunEndsWhereTheHostsWasCutShortWhoeverStruckFirst` (all orders, by time).
+
+## A ward's cluster flew past a wizard just as the test put that one back (package CLUSTERWENTALONG, O1283, 2027-01-02, on combined-1322; test only)
+
+- **Seen:** spells-chaos 2027-01-02_07-09-17 (1321), the host's check `nothing-went-along`: 1 of 52, `ChaosCluster` with wizard 1, before the step Chaos Weapons and Chaos Cluster.
+- **Cause, the test's:** the cluster was no Chaos Cluster of that wizard. The Chaos Ward of the step before (the host's) lives on and throws one about every 1.5 s. It threw at 148.199 s from (-3.25, 38) at (1.43, 37.9), 0.2 s long; the wizards were put back at about 148.29, in the middle of that flight.
+  Wizard 1 went some three units to the right, and the cluster flew on about as far and the same way until it struck at 148.414, where it was thrown. The check compares two looks and took that for going along. In the game's code a thrown thing (`ThrownItem`) is put in each step onto a line between two fixed places and asks for no wizard;
+  a cluster is made anew each time and comes from no pool, so it is not the kind of O1245. FIELDLEFTBEHIND (1321) has no part in it: the ward and its throw are the game's, and the moment is chance.
+- **Repair:** `WentAlong` notes for what is in the air where its own flight takes it. If it is there, it flew by itself (note `flew-on`, with its name). If it is off its way, or its throw has other places than before, it is told as before.
+- **Kind:** two looks at something that moves by itself. The same could meet every thrown thing (their common base is asked, no names) and every shot with a speed of its own (`Projectile`: place and speed at the first look), so both are asked. What steers or hunts is waited for (`SpellSweepPlan.Hunters`), numbers are left out (O1245).
+  Not covered: a helper's body that walks by itself has its own mind and was never meant.
+- **Guard:** `SpellSweepTests.AThrownThingOnItsOwnLineDidNotGoAlong`, with the numbers of the run, and the same thing taken along, in the air and landed, which has to be told.
+
+## A copy that trembles in a notch because the host's wizard does (package NOTCHSHAKE, O1274, 2027-01-02, on combined-1314; test only)
+
+- **Seen:** moved-aside 2027-01-02_06-18-45 (1314, 60 pictures a second), `in-a-notch`: the copy of the host's wizard in its second notch 0.037 units off, 0.026 in the last 0.4 s, 3 steps back then (limit 2). In the 11 other plays with the repair of LOSSYSTEPS 0 or 1.
+- **Cause, the step's.** The physics of the game pushed the host's own wizard to and fro in that notch for half a second, x -0.75, -0.80, -0.77, -0.81, -0.78 (113.1 to 113.6 s), and nothing of the mod steers that one. Its copy went after it, -0.78, -0.79, -0.78, -0.79, and stood when it stood.
+  The same trembling (0.02 units) is in the recordings of plays that were good, in versus at 120 pictures for as long as the pillars stood (2026-12-31_07-57-57). The same kind as TREMBLESPOT (O1084), there in the comparison.
+- **Why so rarely:** calculated with `CopyPath`: a copy goes after such a host at 0.6 units a second, 0.006 in a step of the physics. A picture has one or two of them, and the step counts from 0.01 on: 0.012 is a step back, 0.006 is none.
+- **Not repaired in the mod:** the copy shows, smaller, what the host's wizard does. A pixel of the game's pictures is 0.0625 units (16 to a unit, read in the assets).
+- **Why the size is no measure:** the steps of the fault that this step looks for are as small, 0.012 to 0.033 units (calculated with `Overlap.cs` of 868), and the guest's own wizard was red by them alone: 0.13 to 0.14 off, 21 and 22 steps back (2026-12-31_10-59-24). Counting from a pixel on would have lost that.
+- **Now** (`AutoTest/StepsBack.cs`) a step back of a copy does not count if the host's wizard, by its news, stepped back within the 0.1 s before. It is written beside the others. A guest's own wizard does not go after the host's, so each of its steps counts as before. The limits 0.15 and 2 stay.
+- `in-a-notch` can be played alone now, in co-op and in versus.
+- **Kind:** a limit on the guest that also counts what the game itself does on the host. *Looked at:* whatever else counts steps back: `smooth` and the recorder's rows `move` have `MotionMeter` on both screens (the comparison has `TremblesWhereBothRunOnTheSpot`), and `OwnShakesAlone` asks that the host's stands.
+- **Left open:** while the host's wizard trembles, a copy that shakes by a fault of ours and stays within 0.15 units of it would pass. Each play has three laps, and the host's stands still in most.
+- **Rehearsed** (2027-01-02, 06:38): good in co-op at 60 and in versus at 120. In the first lap in co-op the copy stepped back 5 times, each after the host's own, and never by itself: the old count would have been red again.
+  With `Overlap.cs` of 868 each wizard was red in each of the 12 laps: 16 to 22 steps back of its own, none after the host's.
+- **Tests:** `OverlapTests.ACopyInANotchGoesAfterAHostThatTrembles`, `OnlyAStepBackAfterTheHostsIsNoStepBack`.
+
+## A friend's wizard that was free while the word of it waited in a standstill of the host (package STUNTOOLONG, O1288, 2027-01-02, on combined-1324; comparison only)
+
+- **Seen:** versus-match-chaos at 120 pictures 2027-01-02_07-35-18 (1323), client2, 34.4 s, its only row: the host let the wizard in slot 3 go for 97 ms between two stuns, the guest's was held all along. On client3 it was free only 84 ms after the host's; its own player's screen had it free after 7 ms.
+- **What ends a friend's stun on a guest:** the host's word (`PlayerStateSync.StunEnds`, `StunnedInput.StaysLonger`); its own clock only 0.25 s after that. The own wizard goes by its own clock, so its player lost nothing. The three blows, their length and slow motion have no part in it: each came within 11 ms on every screen.
+- **Why the word was late:** the host sends its wizards 60 times a second, and a picture at 120 a second can lie between two sendings. Its wizard was free at 34412, that picture was drawn at 34415, and the next one stood from 34428 to 34510 (82 ms, a garbage collection in it). The word left within that picture (client3 has it at 34496, together with the health
+  that the host's row has at 34495), and the next blow was in the same picture, at 34508. client3 drew one picture between the two, client2 (17 ms a picture, at 34494 and 34508) none. That the picture of 34412 sent nothing is concluded from both guests; no row says when a message left.
+- **How often:** in the 1170 kept versus runs wizards were free for 18 to 200 ms between two stuns 41802 times, counted for each guest that watched. 30 of these lay like this one, and once a guest never showed it: here.
+- **Not mended in the mod:** to send at once when a stun ends would have helped here, but changes when every wizard's state leaves, for something seen once; a standstill that begins with the stun's end (HURTGAP) would stay as it is.
+- **Now** `FreeWhileItsWordWaitedInAStand` (WordInAStand.cs): all of the freedom after the next sending (17 ms) lay in one long picture of the host's, the wizard only stood or walked, the blow before was in time, and the next one came no later than that one and one picture of this guest. The order of states knows it too. No limit is wider.
+- **The kind:** a word that waits for the next sending, and the sending stands still. Enemies have it in `FreeBetweenTwoSendings` (50 ms and the longest picture); ice goes by the same rule as a stun; a standstill in the very picture of the freedom is `StoodStillUntilTheBlow`; one of the guest's is `FreeWhileTheGuestStoodStill`.
+- **What stops it:** the rule answers by the recorded standstill. A copy held too long without one is told as before.
+- **Checked:** 14 versus matches of 1 and 2 January (42 comparisons) with the rules before and after: this row is gone, every other result and row is the same.
+- **Test:** `WordInAStandTests`, four cases that pass and six that are still told (no standstill, one that began three pictures later, for a short and a longer freedom, a picture after it, a cast, a next blow that came late).
+
+## A friend's copy ran for three pictures after its stun, until the cast of the host's wizard was there (package RUNBEFORECAST, O1282, 2027-01-02, on combined-1322; comparison only)
+
+- **Seen:** clear-view-versus-who 2027-01-02_07-12-43 (1322), its only row: client2, 20.2 s, the host's wizard: "guest entered Run, host did so in a different order". Both got out of the same stun at 20198 ms. The host's wizard cast Flame Seekers in its next picture (20215); the copy ran from 20213 on and cast at 20262, 47 ms after it. All after that is the same, as much later.
+- **Cause:** the trip of the press, and up to one picture of a wait that the mod has on purpose. The press (input 576) was made on the host in the picture in which the stun ended. It was known on the guest by its picture of 20232 and could have been a cast in the one of 20247; it was one in that of 20262.
+  A press that comes right after a stun waits until the host has said that its wizard met it free (`StunnedInput.Of`): without that word copies cast what the host's wizard never did. Which part of the 47 ms was that wait follows from the pictures and the code; no log line says it. Until then the copy did what the stick said that it had heard of last: it ran.
+- **Why it was told:** a run of under 50 ms is a glimpse and is left out. This one is 49 ms by the guest's own clock. The comparison sets each record on the host's clock by the offsets measured around it, and those differ by a millisecond: 50, and no glimpse any more. `RanUntilThePressCame` has the same case for the guest's wizard on the host only, `RanUntilItHeard` and `RanOnTheSpot` want a stand after the run, `BehindByItsLongFrames` wants long frames.
+- **Not mended in the mod:** the wait is what keeps a cast away that never was. To shorten it by a picture the host's word would have to go with the press itself, a change to how presses are replayed, for a run of three pictures that is right by all that the guest knows.
+- **Now** `RanBeforeItsCastCame` (a file of its own) lets such a run pass: another player's wizard, right out of the same stun or ice on both screens, both up within a picture, the host's in its cast after one picture at most, the copy in that same cast, and its stick out as it began to run.
+  The cast may be as late as `RanUntilThePressCame` has it (the round trip as measured and 52 ms: 66 here), and the run as long as the cast is late, and one picture, as the copy can look at the stick that much before the host's wizard casts. No limit that was there is wider.
+- **The kind:** what a copy does between getting up and a cast that is still on its way. The guest's wizard on the host: `RanUntilThePressCame`. Another player's on a guest: this one, for the host's and for a third player's. A copy that stands instead of running has the same state as the host's, so nothing is left over. After a cast instead of a stun: `StoodUntilThePressCame`, standing only;
+  a run there was not seen to count, and nothing is let off.
+- **What stops it:** it is the way of the line and comes again; the rule answers for it by its meaning and not by its length. A wait that grew would be told: the cast is then later than the limit.
+- **Tests:** `RanBeforeItsCastCameTests`: as recorded, out of ice, as late as it may be. Still told: later than that, a run longer than the cast was late, another cast, a host's that stood for longer, a copy that got up long before, a stick at rest, the player's own screen.
+
+## Two short parts of one motion are judged together (package EVENTOGETHER, O1286, 2027-01-02, on combined-1322; the comparison only)
+
+- **Seen:** refused-sweep-chaos+fps120 2027-01-02_07-23-57 (1322): "nothing can be said of how evenly they moved. 19 s are left beside the host's copies and 2 s beside their players' own screens, 20 are needed".
+- **Cause:** package of 2026-12-31 (moments-random-refused) splits a friend's motion in two parts with two originals and asked each for `leastSeconds` alone. The run has 21 s in all, so nothing was wrong but the test is short.
+- **Now** (`MovesInRefusedCasts`): if neither part has `leastSeconds` and both together have, the copies of both are held against one original, the host's copies and in the refused seconds the players' own screens, with `unevenMore`. One sum over the seconds (each by its way), no mean of percentages. Without the players' recordings "nothing can be said" stays. A part that is long enough alone: as before. The line under "How evenly they moved" says that they were judged together.
+- **Not in it:** the allowance for games held at different frame rates, which the rest alone gets, is not added (the part of refused casts never had it).
+- **Kind:** a rule that splits its material and then says too few. Looked at: the other least counts of tools/SyncCompare; no other one reports "too few" after a split.
+- **Guard:** `RefusedTests.TwoPartsThatAreEachTooShortAreJudgedTogether`, as recorded (19 and 2 s) and four neighbours.
+
+## An icicle that broke at the wall beside the hand, and flew out through it on the host (package ICICLEATHAND, O1287, 2027-01-02, on combined-1323; comparison only)
+
+- **Seen:** swap-press-versus at 120 pictures, 2027-01-02_07-31-12, 24.3 s: the first icicle of the guest's own Frost Fan broke 18 ms after it was made, with a spark at (40.15, -20.45); the host's flew its 8.7 units. The fifth one did the same 90 ms later (its spark is in the recording as `hid`: the recorder leaves out a second effect of a name within 0.1 s and 1.5 units).
+- **What it met:** the wall at the edge of the arena. The guest's log names it: `ended at the wall WallColliders of PvPRooms, at (40.1, -20.5)`. Nobody stood there (the host's wizard was at 34.81), no shot was there, and the test had put nothing in the way.
+- **Why not on the host:** the recoil of the cast slid the wizard to 39.02 on the guest and to 39.05 on the host, so the icicle began at 39.89 there and at 39.92 here. The game notices a wall only as a shot comes to its outline. One that begins past it flies out through the wall.
+  In the whole run every icicle that began at 39.82 to 39.89 ended within its first step, on both screens, and from 39.92 on they flew out, on both, but for a few in one cast at 34 s, when a wizard stood right there. So the line lies within those 0.03 units.
+- **No fault of the mod's ending:** no rule of the mod ended this shot; the game itself did, at its own wall. The guest cannot know in time: its icicle is gone before the host's is made (34 ms later).
+- **How often:** 1 cast in the 700 newest recorded runs (64,878 shots on guests), looked for by a script: gone within 45 ms at its start with a spark, while the other screen's, begun within 0.3 units, flew over a unit. It named 17 more rows of other shots; the other screen's began 0.15 to 0.27 units apart or at the very same place, so they are not of this cause. They were not followed.
+- **Not repaired:** to hold every own shot at a wall until the host's word would show each one standing in the wall for a round trip, at every wall, for this one moment.
+- **Now** the comparison lets such a spark pass, on either screen (`AtAWallThatTheOthersBeganPast`, PastTheWallAtTheHand.cs): only a spark of the colour that a wall gives, only of a wizard's shot that was gone within its first step where it began, only if the other screen's of that cast began at most 0.05 units away, further along its flight, and flew on over a unit, and only if nobody was hit, and nobody else and no other shot was within 1.5 units.
+- **Kind:** two screens that stand a hair apart, with an edge between them. *Looked at:* the same for the end of a flight is `AtTheWallAsItsFlightWasOver`; things that are left out at a wall are in `coverage/wall-checks.tsv`. *What stops it:* the rule names no arcana, and each use is counted in `compare.txt` under "Excused, by rule", so a run in which it grows shows it.
+- **A player sees** it as an entry of the list of what is left on purpose.
+- **Tests:** `PastTheWallAtTheHandTests`, both ways round, with eight neighbours that stay red, and one in which only the spark is missing. The recording judged again: MATCH. Eight other versus runs, old build against new: the same verdicts, no line different.
+
+## The sound with which a summoner's familiars end their rush, heard further back after a long frame (package TORNADOWAY, O1292, 2027-01-02, on combined-1327; comparison only)
+
+- **Seen:** enemies-people-2 at 120 pictures, 2027-01-02_07-49-49 (1325), client3, 80.0 s: three sounds `TornadoEnd` at other places than the host's, one of them told, 3.7 units off. The other guest had them 0.8 to 1.2 units off.
+- **Whose:** no tornado. The game plays this sound as the rush of an `OrbChargeFamiliar` is over (`OrbChargeAttackState.FixedUpdate`); three of them, called by one summoner, rushed at once at 42 units a second, straight on, the way told by the host (`SlashAims`). Two of them flew on one line, 4 units behind each other.
+- **Cause:** client3 stood still for 171 ms in the middle of the rush (garbage collection of 150 ms). The rush is counted in steps of the physics, and its steps all came in that one frame. The sound was made where the picture before it had shown the orbs: orb 16404 at x 267.28, which it had reached 159 ms after it set off.
+  21 ms later all three were on the host's way again, and they came to rest within 0.01 units of the host's. All seven blows were at the same wizards on all three screens, with the same numbers.
+- **Not the pairing:** by the numbers of the orbs the three are 4.4, 3.7 and 4.4 units back, each on its own line. That two of them fly one behind the other only hid one: the hindmost of the host's (262.85) lay beside the foremost of the guest's (263.28).
+- **Not mended in the mod:** the game does the same by itself on any screen that stands still just then, the orb hurts by the host's word, and sound and dust are over in a moment.
+- **Now** `EndOfAChargeInALongFrame` (Places.cs), which knew only the dust of that end, answers for its sound too: same limits, at the body instead of a unit above it.
+- **The kind:** what one end shows and what it plays, and a rule that knows only one of the two. *Looked at:* the other rules of Places.cs for effects in a long frame (snow of a lance, smoke of a fireball, drops of an Aqua Prison, drops of the ice boss's ring, the museum's blast, leaves of a bolas), by their text only: the bolas has one for its sound beside the leaves, and for the others no sound that stood elsewhere is known.
+- **What stops it:** each use is counted in `compare.txt` under "Excused, by rule". No list can name such a gap beforehand at a fair price: whether a sound belongs to an effect stands only in the game's code of each thing.
+- **Test:** `SoundOfARushTests`, as recorded, and five that are still told (no long frame, one too short, beside the way, another enemy, another sound).
+- **Checked:** the run judged again is a MATCH; ten other runs of 2 January (20 comparisons), rules before and after: the same verdicts and rows. The whole set of tools/SyncCompare passed.
+
+## A stroke that one screen has in two parts is held against both together (package FOREHANDHALF, O1290, 2027-01-02, on combined-1327; comparison only)
+
+- **Seen:** fault-wan-200 at 120 frames 2027-01-02_07-46-55 (1324), client3, 70.5 s: the air boss's picture FlyingForehand "began at 0.00 of its length on the guest, at 0.50 on the host, 177 ms apart".
+- **Cause:** nothing is missing and no frame was long. While the boss waits for his first twister, the game begins that stroke anew each time it is past a third, and the throw sets the same one on to its half (`AirBossTwisterSlideState.ExecuteSkill`, iltool). On the host and on client2 the new beginning came a frame before the throw: for the recorder two pictures, 0.00 to 0.34 in 234 ms and 0.50 to 0.61 in 89. On client3 the throw came first: one picture, 0.00 to 0.60 in 314 ms, which is 96 ms less than that way takes, so it was set on from about 0.34. It lay nearer in time to the host's second part (68 ms) than to the first (173), and was paired with that.
+- **Now** (`tools/SyncCompare/PutOnInTwoParts.cs`): the two parts are put together before anything is paired, if the other screen's one picture itself says that it was set on, from where the first part ends (35 ms) and to where the second ends. Then start, length, speed and side of the whole are judged as those of any other picture; no limit is changed.
+- **Kind:** one motion in two records on one screen and in one on the other. *Looked at:* `SetBackByTheTwister` and `BothSetBackByTheTwister` (the same stroke; they stay, for the lengths and for two parts on both screens), `PairedWithItsSecondPart` (set back a little, not on). *What stops it:* the rule names no enemy and no attack, so it holds for every enemy's picture that is set on so. Not in it: wizards, whose held swings have rules of their own.
+- **A player sees** nothing of it: one frame of the stroke's beginning, on one screen.
+- **Tests:** `PutOnInTwoPartsTests`, as recorded and for another attack, both ways round, with five neighbours that stay red (not set on, set on from much earlier, ended elsewhere, stood at its beginning for long, set back), and one in which the whole looks the other way. Old build against new on this run and thirteen others in which the air boss slid: this row is gone, no other line of differences changed; put together in two of the others, green there before and after.
+
+## A run of 45 ms that the friend's screen could not show, left alone by the rule that let off the stand after it (package SHORTRUNUNSEEN, O1298, 2027-01-02, on combined-1328; comparison only)
+
+- **Seen:** spells-versus-fire-guest at 120 pictures 2027-01-02_08-07-12 (1328), 185.4 s: "wizard in slot 0: host entered Run, guest never did within 0.5 s".
+- **What happened:** the host's wizard stood from 185202, ran from 185407 to 185452 and stood again until a blow at 187031. client2 was in one frame of 127 ms from 185335 to 185462 (a garbage collection of 115 ms), so it drew no picture in all that time. It has both words of the stick, at 185444 and 185463. Its copy stood 0.29 units beside the host's wizard after that frame, glided there and was at the same place 0.4 s later (limit 1.5). No screen could have shown that run.
+- **Why it was told:** a fault of the comparison. `LostInAStall` knows such a run and the stand after it. That stand had no partner, was longer than a glimpse and led to a blow, so it was left out before the states are paired (the early pass that `RunLostBeforeABlowTests` belongs to). The run was left out with it only if it was no glimpse itself. This one was (45 ms, 50 is the limit): it stayed, and without its stand it reached to the blow, 1.6 s later. So it was no glimpse any more, and not in one frame either.
+- **Now** `GoesWithItsStand` (RunWithItsStand.cs): if the stand after a run is let off, the run goes with it, but only if `LostInAStall` explains that run by itself too and nothing of the other screen was paired with it. No limit is changed.
+- **Kind:** a rule that takes one state out of a row makes the one before it look longer, so that it is judged as what it never was. *Looked at:* the other rules in `Comparer.cs` that take states of a wizard out before the pairing. Before what they take stands a blow, a cast, or a state that the other screen shows too, so nothing is left alone. One could do the same: `OneTooManyThatEnded`, if a run of under 50 ms came right before a cast too many. That was not seen and is left as it is. This pass had the gap both ways, also for the guest's own wizard in a frame of the host's; both are mended.
+- **Seen on the way, not changed:** for a step of up to 100 ms `LostInAStall` asks for a long frame anywhere in the time in which the copy stood, not for one that lies over the step. A run of 66 ms passes with a frame of 127 ms that was over 100 ms before it. That was so before; the new rule only takes runs of under 50 ms, which are never told by themselves.
+- **What stops it:** the two tests, and each use is counted in `compare.txt` under "Excused, by rule".
+- **Tests:** `RunWithItsStandTests`, as recorded and the other way round. Still told: a run longer than the frame; one of 66 ms without a long frame, or with one that was over before the copy stood or began after it had stood; and a copy that ran for 0.3 s after the frame. A run of under 50 ms without a long frame is a glimpse and was never told.
+## The sign of an own stun just before the word of its death, and a spin that ended before its sound (package STARSBEFOREDEATH, O1300, 2027-01-02, on combined-1329; comparison only)
+
+- **Seen:** versus-match-chaos at 120, 2027-01-02_08-14-41 (1328). 189.5 s, client3: `StunRecoverEmote` and its sound over the guest's own wizard, none on the host. 206.0 s, client4: one `StandardSpin` of the host's has none.
+- **The stars:** a tick of fire killed the host's wizard in its stun at 189551; the game lets one die a picture later (189570). On its player's own screen the stun ended by its own clock at 189570, with sign and sound.
+  The word of the tick came at 189572, that of the death at 189587. So that screen showed the sign 2 ms before it could know anything.
+- **Not repaired in the mod:** the sign of every own stun, or its end, would have to wait for the host's word, by the ping, so that it never comes for one that is dead in that moment.
+  How often: 3 of 1181 deaths of own wizards in 773 guest recordings of versus (1 and 2 January; 2, 17 and 51 ms before the death). An entry of the list of what is left on purpose.
+- **Now** `StunOverBeforeTheWordOfItsDeath` (a file of its own) lets it pass: only the player's own wizard, only if the host's went from the same stun into death, the blow of it had fallen there before the sign came here,
+  and the word of the death came within the round trip and two pictures. It is the kin of `StunOverAsTheNextBlowCame`, where both lie in one picture.
+- **The spin is no silence of the mod's:** the game begins `StandardSpin` in `AirSpinner.FixedUpdate`, and all spinners share one source (`AirSpinner.spinAudio`, static), so two that are made together have one loop. On client4 both spinners were
+  made (206041) and the word of the blow that ended them came in the same picture (206045), before any step of the physics. The host's had sounded for 1 ms as its blow came. `LoopSounds.cs` has no part in it.
+- **Why it was told:** `OfASpinnerCutOffAsItCame` is for exactly this, but asked for "the same picture" with 2 ms, and it was 3 in a picture of 43 ms. It asks `Recording.SameFrame` now, as all rules should.
+- **Kind:** a length in milliseconds where "the same picture" is meant. *Looked at:* the other uses of that number (`Comparer.SameFrameMs`) by their lines; most mean two entries of one call or the edge of a long frame. None was changed.
+- **Guard:** `WindowsTests` asks for a reason for each such number, but not for each use of one. `StunOverBeforeItsDeathTests`: both as recorded; still told: the tick fell after the sign, no tick, a late word, no death, the host's was free too,
+  the sign over somebody else; a spinner that was struck a picture later, was not struck, or was never made.
+## A wind archer's arrow that struck on the host and flew on without a whirl of air on guests (package AIRBURSTUNSEEN, O1291, 2027-01-02, on combined-1328)
+
+- **Seen:** fault-bandwidth-256k at 120 pictures, 2027-01-02_07-49-38 (1325), 56.5 s: wizard 2 was hurt three times more by the charged arrow of a wind archer. On the host the arrow stood and whirled at each strike (`SpinningAirBurst`, `WindArcherChargedArrow.CreateSpinEffect`); on both guests it flew past to the wall, and the three hurts came out of nothing.
+- **Cause:** a guest's copy of such an arrow touches nobody by itself and waits for the host's word (`TargetCaught`). The guest's archer is about 0.1 s behind the host's, so the word was here while the arrow was still on the bow. `ArcanaMeets` looked for the arrow as the word came, found it on the bow, where it can meet nobody, and looked again 0.1 s later (`SharedSearch.EverySec`, as a search of the scene is slow). This arrow had 94 to 107 ms to the wall. That the next search came too late follows from the code and these times; no log line says so.
+- **How often:** all recorded runs since 31 December with such an arrow that met somebody: 114 views by guests in 66 runs. Four showed no whirl: two arrows, each on both guests, both in this run, with 62 to 107 ms to the wall. Wherever any came, all came. The others began up to 0.2 s after the arrow left the bow: they waited for the search too, but flew for longer.
+- **Now:** a word that waits asks in each frame, by the number of its shot (`AttackDice.TryFindShot`, no search), whether that shot is there and flies, and then the scene is searched at once (`ArcanaMeets.LookAtOnce`). The arrow does as the word says one picture after it has left the bow.
+- **Beside it, by reading (seen in no run):** if the word comes only when the copy is over, as after a lost packet, `LateBursts` makes what follows. It did so for wizards' shots only; now also for those of enemies of which the host tells. The key of its list has room for that owner.
+- **Kind:** a word that is here before its thing can take it. *Looked at:* every kind of `ArcanaMeets` that flies goes through the same place, so the rule names none: wizards' balls and arrows that are still in the hand are found at once too. What has no number, and what is no `Projectile` (pillars, beams, swords), is still searched for every 0.1 s: those stand for longer than that. Rogue and Vine searched in each frame already. The eraser, prison and ball of `TargetCaughtSync` were not looked at.
+- **What stops it:** arcana-meets-1 and arcana-meets-versus-1, `enemy-arrow-at-once` (the scene was searched right before the arrow left the bow: it does as the word says at most three pictures later) and `enemy-arrow-at-end` (the word comes when the arrow is over).
+## The number of a versus round on a guest whose line was cut as the host began to count (package ROUNDINDROPOUT, O1301, 2027-01-02, on combined-1330; comparison only)
+
+- **Seen:** fault-dropout-2s-on-mid-load-versus at 120 pictures, 2027-01-02_08-22-55 (1328): the number of the first round came 0.70 s (client2) and 0.82 s (client3) after the host's.
+- **Cause:** the test cuts the line for 2 s as the arena is loaded, from 10.63 to 12.64 s. All three arenas stood at 11.05 to 11.09 s, and the host began to count at 11.13 s, inside the cut. Its word of that was lost, and a guest without it keeps "ready" on the screen up to 2 s longer (`RoundCountdown.WithoutWordSec`).
+  The word was sent again 0.18 and 0.30 s after the line was back, and the guests went on with the host's count at once: number at 12.83 and 12.95 s, "fight" within 3 ms of the host's (14.13 s), the bell within 1 ms (14.37 s).
+- **Why it is red only now:** in the two plays on 1029 the guests did not wait for the word and had the number half a second before the host's, and the bell 0.1 s before it. Nothing judged that then. The test cuts there in every play, so it would have been red each time.
+- **What a player gets:** "ready" stands longer, the number shorter. Nobody loses time in the fight: all stand still until the bell, and it is the host's for all. The loading screens wait for everybody (`ArriveTogether`) and lifted at 13.22 to 13.26 s on all three screens, 1.1 s before the bell; usually it is 2.8 s (half of 997 beginnings since 2026-12-31; the shortest are the three plays of this test).
+- **Should the host wait with the countdown until all lines are there?** Not for this: the loading screens do wait, and one bad line would hold up every round. Read, not seen: the count runs on behind the loading screen, which stays for up to 5 s after the host is ready (`ArrivalGate.LimitSec`). If somebody loads over 3 s longer than the host, the bell rings behind it: nobody sees a countdown then, all alike. It is in the list of what is left on purpose.
+- **Now** (`tools/SyncCompare/CountBeganInTheSilence.cs`): if the guest's own socket got nothing for at least a second (`lineSocketMs`) and the host began to count in that time, a word that was due meanwhile may come until the news must be there: 550 ms, the longest that LiteNetLib waits before it repeats a message (25 ms and 2.1 round trips, a lost ping counted as 250 ms), and half a round trip after the line is back. What is due later keeps its 0.1 s, and a word that comes too early is told as before.
+- **The kind:** a rule that asks the usual record of a silent line (`lineSilentMs`), which is not written behind a loading screen. *Looked at:* the other users of `_breaks` and `lineSilentMs` in tools/SyncCompare. They judge what is seen after loading, where that record is written, so nothing else was changed. *What stops it:* nothing can name such a gap beforehand at a fair price; each use is counted in `compare.txt` under "Excused, by rule".
+- **Tests:** `CountBeganInTheSilenceTests`, both guests as recorded and a longer cut, and nine that are still told (no silence, the host's record only, another record, back before the beginning, cut only after it, too short, later than the word can be, too early, "fight" and the bell late).
+## A shot let go in the moment in which a boss takes its wizard along (package SECONDARCAPART, O1302, 2027-01-02, on combined-1330; comparison only)
+
+- **Seen:** fault-dropout-on-death at 120, 2027-01-02_08-25-27 (1329), client3, 77.0 s: the second `ShootFireArc` of its own wizard began at (2.47, 45.03) on the host and at (3.80, 47.65) on the guest, 2.9 units apart.
+- **What happened:** one press, two arcs. The air boss dashed (`AirBossAirRail`) from 76.91 s on at 37 units a second and took the host's wizard of slot 2 along at 24 to 34. The guest's own wizard came after it
+  by the same way (`BodyShoves`), within 0.1 s. Its second arc left 39 ms before the host's. Each arc left at the same place of its wizard and the same way. The line was not cut then: that was from 42.7 to 45.7 s; its sticks came through in 33 to 39 ms.
+- **Blows:** one on each screen, by the second arc; the number is the host's (15, critical), and the boss had 1974 left on both.
+- **Not changed in the mod:** the guest cannot know of the dash sooner. Letting the host's arc go from the guest's place would throw it from where the host's wizard is not any more.
+- **Now** `LetGoAsTheHostsWasTakenAlong` (TakenAlongAtTheShot.cs): only the guest's own wizard; an enemy rushed along within 1.5 units of the host's, the same way, both at 12 units a second or more; both left at the same place of their
+  wizard; and the guest's stood where the host's had been within a trip and came after it within a trip. No limit changed.
+- **Kind:** what leaves a wizard that something moves fast, told a trip later. *Looked at:* `BodiesOffBy` knows that two wizards are apart, but only by the places written every 0.1 s before the attack: 1.9 units of these 2.9. An own dash
+  that a fall cut short has its rule (`OwnBallLetGoBeforeTheWord`). The new rule holds for every arcana and every enemy that rushes. *Left:* blows and pulls that throw a wizard are not excused by it. *What stops it:* each use is counted in
+  `compare.txt` under "Excused, by rule".
+- **Test:** `TakenAlongAtTheShotTests`, by the run's numbers; still told: no boss, a boss four units aside, a guest's wizard that never came after, an arc beside its wizard or further back, another player's wizard.
+
+## The rocks of a friend's Earth Rebound that burst two units beside whom they had struck (package REBOUNDAHEAD, O1297, 2027-01-02, on combined-1328)
+
+- **Seen:** spells-versus-earth-host at 120 pictures, 2027-01-02_08-07-01 (1328), 112.6 and 114.4 s. The host's wizard struck the guest's with three (upgraded: four) rocks and leapt back. As it landed the rocks burst, on the guest's screen 1.6 to 2.1 units further on than on the host's. The blows agreed in number and damage.
+- **Where a burst comes up:** a rock that has met somebody hangs on that one's body until the caster lands, and bursts where the body is then. So the place hangs on the moment of the landing: the host's landing blow throws the wizard, and whoever lands later bursts the rocks further along that flight.
+- **Cause:** the guest's copy landed 103 and 113 ms after the host's blow was here; of that, 75 to 80 ms were lost at one point. The host's blow with the last rock had thrown the wizard before that rock was there on the guest, so it touched nobody by itself. The word about it (`TargetCaught`) was here, but `ArcanaMeets` looks for things only every 0.1 s (`SharedSearch.EverySec`). The rock was found as its 0.1 s were just over, and the wizard leapt 100 ms after the rock had been thrown, the host's 22 ms after it.
+- **Not a change since 1029,** the last pass: the rule is the same there. In that run the pictures were shorter (9 ms, here 12 to 17), the copy's last rock was there before the blow and touched by itself.
+- **Now:** as such a thing begins (`Start`), whoever waits for one looks at once (`ArcanaMeets.ThingIsHere`). The rock does as the word says one or two pictures after it has appeared, and the leap begins as on the host. No new message.
+- **Left:** the copy still begins as late as the way of the news and a picture or two, so the burst can stand a few tenths of a unit further on.
+- **Kind:** a word that is here before its thing. Shots have it since `OneIsHere`, those still in a hand or on a bow with package AIRBURSTUNSEEN. *Looked at:* all others in the table of `ArcanaMeets`: rocks, beams, pillars, circles, swords, traps, spikes, tendrils, the earth wheel, the lunge. The rule takes each of them from the table, by its type and without a name. Rogues and vines are searched in every frame. `TargetCaughtSync` and `ShotPlaceSync` look at once when one of theirs begins.
+- **What stops it:** the rule covers whatever is added to the table, and a type without a `Start` fails as the patches are made. In the game: `guest-rocks-at-once-ReboundRock-*` of arcana-meets and arcana-meets-versus (the guest's cast stands until the words are here, its rocks touch nobody by themselves, and the scene was searched right before each: each must do as the word says within three pictures).
+
+## Two swords of a Sword Storm that the host's long picture took at the next cast (package STORMONEMORE, O1309, 2027-01-02, on combined-1338; comparison only)
+
+- **Seen:** spells-versus-chaos-host at 120 pictures, 2027-01-02_09-17-18 (1337), its only row: at 92.4 s a sword of the host's Sword Storm at (23.88, -22.00) on the guest only.
+- **Facts:** the storm that ends there, a signature from 89.4 s, has the same 149 swords on both screens. The two without a partner are the last of the storm BEFORE it, at 89.394 and 89.427 s on the guest. The host let its
+  last old sword fall at 89.338 s, then had one picture of 72 ms, and in it cast the signature (89.412 s). The guest was 23 ms behind and cast 15 ms later. So both swords were due on the host inside that picture. The cast empties the game's
+  list of hanging swords (`SpawnSwords`), and it comes before the falling, so they never fell there. That is the original's own rule (LEFT-ON-PURPOSE has it); `StormPace` and `StormTurns` had no part in it.
+- **Why the row stood three seconds later:** pairs are made by time, and with one sword too many each goes to the next one, until the rain ends. The time in such a row is the end of the series, not the place of the fault.
+- **Why it was not known:** `ForgottenByTheNextStorm` lets off one sword for each cast, `BetweenTheTwoCasts` more of them only if they fell after the other screen's cast. The first of the two fell 18 ms before it.
+- **Repair:** `SwordsDueAtTheCast.cs`: also those that were due on the other screen in the long picture that ends with its cast. The last old sword that both have says how far apart the storms were; only what follows it counts. No limit is wider.
+- **Kind:** something that is forgotten at a new cast and was due in the long picture before it. Only the Sword Storm has such a rule in the comparison; the other arcana were not searched for it.
+- **Test:** `SwordsDueAtTheCastTests`, both ways round; five neighbours stay red: no long picture, one that was over before the cast, a sword due before it, one missing in the middle of the old storm, one missing in the new storm.
+
+## The values of a floor's Group Balance were left after a session, and the guard did not see it (package BALANCESTEPSLEFT, O1306, 2027-01-02, on combined-1330)
+
+Seen: run-over-wait+fps120 2027-01-02_08-33-43 (1330), host, nothing-left-behind: GroupBalance._steps 0,0,0,0,0,0 before the session and 1,1,1,1,1,1 after it.
+No effect on play (Works asks for _wizards > 0, and each floor copies the values anew). Repair: OnSessionEnd empties the array.
+Why PatchCheck did not name it: for an array Outliving.Use counted only stelem, ldelema, Array.Clear and Set as a change. This one is filled by Array.Copy, so it
+counted as never changed. Kind: a static that a call fills which is handed the array. Array.Copy, ConstrainedCopy, Buffer.BlockCopy and CopyTo count now, by the place
+of the static among the arguments (what is only copied from is not named). With that, of the whole mod only GroupBalance._steps is named. Guard: the sample of
+Outliving.FindsFaults has one static for each of these calls, one that is only read and one that is emptied.
+Not followed: other calls that fill an array (NonAlloc searches, GetContacts). Those in the mod are buffers of which only the count just returned is read.
+
+## A weapon that burst at a health crystal as another one broke it, and flew on past it on its player's own screen (package WEAPONPASTGLASS, O1305, 2027-01-02, on combined-1332; comparison only)
+
+- **Seen:** step-ways+steps 2027-01-02_08-28-01 (1328, a rehearsal of DRILLLOOKSBACK, whose change has no part in it), 55.46 s: the plain one of the guest's own Chaos Weapons burst at (-0.29, 10.94) on the host and at (-0.29, 13.34) on the guest.
+- **Cause:** the water weapon had burst beside the health crystal at (0, 11) and broke it, on both screens 0.28 s after the plain one had set off (host 55451, guest 55405: the guest is ahead by the way of the press). On the host the plain one touched the crystal in that very picture and burst; on the guest it came one picture later, found nothing, and burst as its flight of 0.35 s was over. Which of the two it is hangs on one step of the physics.
+- **Not repaired in the mod:** the host does tell of a shot that ended on a broken thing together with another one (`EndsOnProps`), but the guest's weapon had burst at 55472 and the host's at 55461: with any ping the word comes after that. To have it in time the own weapons would have to wait at their end for the host's word, by the ping, at every cast.
+- **Nothing serious:** blows, damage and what breaks are the host's. The own screen may show the burst, and sparks on somebody beside it, up to the rest of that flight further on; the number and the health come from the host. An entry of the list of what is left on purpose.
+- **Now** `FlewPastWhatHadJustBroken` (`PastABrokenThing.cs`) lets the place of such a burst pass: both set off at one place, flew one way at one pace, the same thing broke on both screens as long after that to one step of the physics, the one burst beside it in the very picture in which it broke, and the other one was past it in a later picture. Either screen may be the one that flew past.
+- **Kind:** two own things that meet one breakable thing within a step. *Looked at:* `OnWhatOneOfTheWeaponsBroke` (the sounds of the same moment), `EndedAtWhatWasGoneOnTheOther` (effects at bars that fall), `BrokenByAnotherShotOnOneScreen` (sounds at an icicle); the place of the attack was the part that no rule knew. The rule names no arcana, but it needs a burst that is an attack with the name of its cast, as these weapons have.
+- **Guard:** `PastABrokenThingTests`: as recorded, on either screen. Still told: nothing broke where it flew past, another thing broke, it broke after the weapon was past or long before the burst, the weapon set off elsewhere, flew another way or was far too slow.
+
+## The second dash of an Earth Drill was turned round on its player's own screen (package DRILLLOOKSBACK, O1294, 2027-01-02, on combined-1328)
+
+- **Seen:** spells-versus-earth-guest at 120 pictures, 2027-01-02_08-01-35 (1327), 91.35 s, client2, the guest's own wizard: the drill of the second dash came out one unit to the left and the wizard looked left for some 65 ms, then drill, wizard and dash went to the right.
+- **Cause:** nobody took two ways at once; the whole dash was turned. An empowered Earth Drill takes the aim anew as its second dash begins (`OnEnterVars`). The guest's game did so at 91.349 s: its copy of the opponent stood at 31.17, its wizard at 31.23, so the test's aim pointed left.
+  The host's wizard was 67 ms behind, as a picture of 85 ms had come at the press. By then its opponent stood at 31.41 and its wizard at 30.88: right. The host's word (`AimReadSync`, "the host decides") then turned the guest's drill, picture and way, before the wizard had set off.
+- **Could a player see it?** Yes, though seldom, and not with an aim at rest. It needs an aim that turns by over 10 degrees while the two games are apart: a stick or mouse that moves as the second dash begins, or a pointer close to the wizard, whose way to it changes as the camera follows.
+  Then the own drill turned after it had begun, as much later as the line is long. In the logs of 1 and 2 January `[AimRead]` turned something in 1 of 6 runs of spells-earth and spells-versus-earth; the other 24 lines are swing-turn, which makes it on purpose.
+- **What is right:** the player's own aim at that moment on the player's own screen, as for every step of a signature. **Now** that dash is a step of `StepWays`: the player's screen names its way (`InputState.Shot`, no change on the wire), and the host and the other guests begin it with that word, for which they wait `HoldSec` at most, once.
+  `AimReadSync` stays for the case in which the word is not there in time: then the host's way counts, as before.
+- **The kind:** an arcana that asks for the aim again in the middle of a cast, with the host as judge although the player has seen it already. *Looked at:* all methods of `coverage/aims.tsv` and `AimReadSync`, the one place where the host's aim turned a player's own cast. The steps in `StepWays` were told already. The last drill of Earth Drill's signature asks for no aim.
+  The later leaps of an **Earth Jump** signature are told too (`SwingWays.BeginThemselves`), but the host does not wait for that word. In the last six whole swing-turn runs, which give the two games opposite answers, 5 of 12 such leaps of the guest still went the host's way and were turned in the first 0.15 s. **Left as it is:** no other run shows it, a leap follows its landing in the
+  same picture, and a copy that waits there stands over whatever it landed on, a pit too. It is in the list of what is left on purpose.
+- **What stops it:** `coverage/aims.tsv` has a row for `OnEnterVars`, and the steps below.
+- **Tests:** `ways-UseEarthDrill-guest` and `-host` in step-ways and step-ways-versus (the way as the dash begins and as it ends, while the aim on the other screen is the opposite one); `aim-drill-guest` in swing-turn and swing-turn-versus now also fails if the player's own drill was turned.
+
+## The air boss goes a quarter faster on one screen, from his entrance to his first stun (package FOREHANDTOEND, O1303, 2027-01-02, on combined-1330)
+
+- **Seen:** fault-wan-200 at 120 frames 2027-01-02_08-28-29 (1330), client2, 84.0 s: the air boss's picture FlyingForehand "began again on the guest, on the host it went on". The rule for a stroke in two parts (FOREHANDHALF) did not join it, as the picture took 547 ms there and 683 on the host.
+- **Cause, a fault of the mod:** from 82.0 to 89.3 s every picture of his went at 1.25 times its pace on both guests. He laughs twice as he comes in, the second time at 1.25 (`AirBossIntroState.Update`, iltool), and only the picture after that sets the pace back. The room ends his entrance, not he. The host's word of that came about 30 ms after the second laugh had begun on both guests, and on the host it ended 130 ms before it. Nothing set the pace back until his first stun (`AnimSpeedHandler`).
+- **How often:** in 6 of 242 recorded fights with him some screens had the quick boss and others not, in 2 more all had him. Alone the game can do it too, if a player is through with his speech in that second.
+- **Repair** (`EntrancePace.cs`): in a session the pace ends with the entrance, on every screen, as the game does it itself at the end of his rest and his vortex.
+- **The stroke itself:** the parts are the same on both screens once the pace is: 170 ms and then on from the half on the guest, set on after about 168 ms on the host. The rule of FOREHANDHALF takes it as it is and was not widened: another length is the fault, not a detail of the picture.
+- **The comparison told nothing of 7 s at another pace**, as a quarter faster is 20 % apart and the limit for one picture is 25 %. Now it does (`tools/SyncCompare/PaceOfPictures.cs`): three pictures of an enemy in a row at the same other pace, for a second in all. In the 500 newest runs that was this boss alone; of the 35 other stretches at another pace none had more than two pictures (a slow or a stun that comes a moment later).
+- **Kind:** a state changes something of its body and takes it back only in a later part of itself. *Looked at:* every method of the game that sets the pace of an animator (61): those of the air boss's rest and vortex take it back as they end, the others set that of an effect, a shot or a thing for its whole life. By `AnimSpeedHandler` the rush of an enemy takes it back whatever ends it; a super blob goes at its own pace from a leap to its landing and would do so until its next landing if the leap were cut: no recorded run shows that, left as it is. *What stops it:* PatchCheck `Paces.cs` (a state that sets its body's pace takes it back in its own OnExit, or EntrancePace does), and the new rule of the comparison.
+- **The second row, 97.1 s:** the guest's own wizard, Run 0.73 times through in a second there, 1.04 on the host. Honest: a slow (9.00 to 5.63) ended about 0.2 s before its next swing, and the legs follow the speed only at a look every 0.25 s (`RunState.HandleAnimSpeed`). The own wizard swings earlier by the way of the line, and no look fell in between. `LookedAtItsSpeedApart` knows that, but asked for the same speed of walking after the slow on both, and the recorder's first look on the guest was in the swing (4.00 instead of 9.00). Now, if that look was in a basic arcana, only how much the slow takes off has to be the same (`LegsPace.cs`).
+- **Tests:** `boss-entrance` (co-op; versus has no bosses), `PaceOfPicturesTests`, `LegsPaceTests` (as recorded, both ways round, four neighbours that stay red).
+- **Played:** `boss-entrance` passed (2027-01-02_08-59-03); with the repair out (FOREHANDTOENDOFF) it failed, he was at 1.25 on both screens (09-03-19). The comparison's whole set passed; old build against new on twelve other and the red run: new rows only in the two runs that had the fault. The red run with the guests' pictures reckoned at his own pace has no row left.
+
+## The step for Sonic Booms judged by a throw that no word tells of (package BOOMSASIDEAGAIN, O1310, 2027-01-02, on combined-1339; test only)
+
+- **Seen:** step-ways 2027-01-02_09-20-46 (1338, 60 pictures): `ways-UseSonicBoom-guest`, the copy's first booms 0.16 units less far aside than the player's in the middle of nine casts, limit 0.13. The turned aim had gone out at once (AIMATONCE).
+- **Cause, from the recordings:** the measure took the first throw: five booms at once, by the press, of which no word is told. The throws are 0.05 s apart, just three pictures at 60 a second, and in nearly each cast one of them takes a fourth picture, on
+  each screen another one. In the first cast the player's screen needed 63 ms to the second throw and the copy's 47. All later throws and the turn follow the player's words, so only the first booms lay one picture (0.2 units) off. The fourth throw, the last before the turn, lay 0.02 off in the middle.
+- **No change of the mod:** BoomSteering, AimTrail, SteeredAim and VolleyShots are the same in 1191 and in 1338. The place of the wizards and the order of the steps have no part in it: the booms fly free there.
+- **Measured** over the step-ways runs since 30 Dec (two games): the first throw at 60 spreads by 0.16 (288 casts), and drawing nine casts at random from them fails the old limit in 7 of 100 steps; the fourth spreads by 0.12, and nine of them are over 0.10 once in 800. At 120 (since AIMATONCE) 0.10 and 0.08.
+- *Repair:* the step says each throw, and judges the last one before the turn, with a limit of 0.10 and not 0.13 (`AutoTest/BoomsAside.cs`). The first booms may be one picture further off than that, by the rate of the run.
+- *Tests:* `BoomsAsideTests` with the nine casts of the red run: good now, too far aside by the old measure; one picture late or early is still red. Counter-proof BOOMSASIDEAGAINOFF (the aim looked up 1.5 pictures too far back, O452).
+- *Played* (rehearsals at 60, co-op and versus): all eight steps good, the middle of the last throw 0.00 to 0.05 off. The counter-proof red in all four, 0.29 and 0.31 (co-op), 0.23 and 0.28 (versus).
+- **The kind:** a limit on a place, asked of something that begins by the press and is compared with something that goes by words. In the same file the other steps compare ways, or places that do not go by the clock.
+- **Left:** a friend's first five booms may turn one picture earlier or later than the player saw, 0.2 units. Both games count 0.05 s in whole pictures, and the first throw cannot wait for a word without being late.
+
+## Two blows of one frame of the host that came in two frames of the guest (package HURTSIDEONALINE, O1313, 2027-01-02, on combined-1343; comparison only)
+
+- **Seen:** leap-strike at 120 pictures a second 2027-01-02_10-02-45 (1342), 110.4 s: "the guest shows Hurt to another side for 58 ms", both wizards (slot 0 right, on the host left; slot 1 left, on the host right).
+- **Blow by blow:** numbers 72 to 87 are the same on both screens and in the same order. 82 and 85 (slot 0), 83 and 84 (slot 1) fell into one frame of the host (110.457 and 110.458 s), and the two of each wizard turned it to different sides.
+  So the host drew only the side of the last one. The guest heard the first ones at 110.454 s and the last ones at 110.476 s, in its next frame: 21 ms of the first side, then the host's. The long frame of 120 ms at 110.237 s has no part in it.
+- **Why 58 ms:** the second blow began the picture again before it had moved on, so the recorder has one picture, 49 % of it to the left, and the comparison takes the side of the greater part. `MirroredLateForAFrame` knows such a frame up to 20 ms; this was 21.
+- **The mod is right as it is:** the word of a blow carries the side (`WizardHit.Faces`) and the guest shows it at once. The host sends each blow without waiting for the end of its frame, on purpose, so that a blow is not late by the rest of a long frame.
+  Holding them back until the frame is over would save a picture of the first side now and then, and make every blow later.
+- **Repair:** `UntilTheLastBlowOfItsFrameCame` (`tools/SyncCompare/SplitBlows.cs`), by the numbers of the blows: the host had the guest's blow and a later one in one frame and its picture began with the last, the last one came in the
+  guest's next frame, and the guest's was to the other side no longer than until then. No limit is wider.
+- **Tests:** `SplitBlowsTests`: both wizards as recorded, and five that stay told (the host drew the first one too; the second never came, or came two frames later; wrong for longer than until the word, or to the end).
+- **The kind:** things of one frame on the host that reach a guest in two. *Looked at:* `BlowsInOneMoment` (three blows in 50 ms), `AsAtTheSameBlow` (the host took two in one long frame), `NotOnRecord` and `LookedThereAllTheWhile` ask for other cases
+  of it. If the sides differ up and down and not left and right, each is a picture of its own and one frame of it is below the limit already. Enemies have no numbers for their blows, so nothing is left out for them.
+- **Checked:** the comparison's whole set (1393 passed). Twelve recorded runs judged by the old build and the new (four of leap-strike, two of ground-aims, two of moments-random-versus, two of versus-match-chaos, enemies-super-1, last-shots-1):
+  the two rows above are gone, the rule was used for them alone, and all other results are the same. So it is rare: one frame in twelve runs. No game was played for it.
+
+## The fires of the museum's wizard were seen twice by a guest that came later (package FIREHALFMORE, O1314, 2027-01-02, on combined-1343)
+
+- **Seen:** tutorial-path at 120 pictures, 2027-01-02_09-57-35 (1341), its only row: effect FireExplosion 84 times on the host and 126 on the guest, the first at 6.9 s, in the tutorial's museum.
+- **Who makes them:** a wizard of the scene (`NpcWizard.ArcanaPracticeLoop`) who throws six Fire Arcs at two dummies about every 4.2 s. Each arc makes a fire at whom it strikes and one at its end. Each screen plays him for itself, from when it loaded the museum.
+- **Cause, a fault of the mod:** the host told the fire of each of his blows (`BlowBursts`, FIREORBBURST4, protocol 9) by the number of the arc. The guest of tutorial-path leaves the museum and joins again. Its wizard begins anew and counts his arcs from the start, the host's goes on, so the numbers of the host's arcs were unknown there: in each round six fires more than its own, at the places of the host's, without an arc.
+  On 1029, the last pass at 120, there was no `BlowBursts`. In the first half of the same run (59 to 61), and in tutorial-far, -behind, -path-3p and -path-host, everybody loads the museum together: the arcs have the same numbers, and the book knows that the fire was there. In -3p the third player joins again only in the wake-up room.
+- **Repair:** nothing is told of his arcs; each screen shows its own. His number, and the health of the dummies, are the host's as before. Not taken: a number of its own for each screen (the two would differ in their dice also when they begin together), and telling a joiner where his round stands (a decoration that does nothing to anyone, as `MuseumSignatureExample`).
+- **Kind:** a word that names a thing by its number, for something that each screen plays for itself. *Looked at:* whoever throws a Fire Arc or a returning orb: wizards, enemies and what they make have numbers by the press or by the host's id, which a joiner shares; he alone was numbered from when the scene was loaded. The museum's other show, `MuseumSignatureExample`, makes no such blow.
+  `helper-places.tsv`, `put-back.tsv` and `distances.tsv` said that nothing ever creates him. That is true of the game's code, but the scene has him: mended. The other rows of that wording were not looked up in the scenes.
+- **Test:** `museum-show` in tutorial-path: none of the host's blows of fire makes a second fire on the guest that came back. Co-op only; versus has no tutorial.
+
+## A water shot that came off a wall beside the host's, and burst ten units from it (package BOUNCEDINASTALL, O1311, 2027-01-02, on combined-1339)
+
+- **Seen:** spells-versus-water-host at 120 pictures, 2027-01-02_09-35-23 (1339), 198.7 s: the first of four shots of the host wizard's Water Bounce burst at (8.35, -23.43) on the host and 57 ms earlier at (14.63, -15.79) on the guest.
+- **Cause,** by the recordings, the log and the code; where a flying shot is in each picture is not recorded, so the block is read from the places of other hits. The fourth contact was the upper wall: (16.22, -11.37) on the host, (17.10, -11.40) on the guest. The host's word about it came and was answered with nothing to do:
+  `FlightLog.ToldBounce` took two bounces less than a unit apart, with ways less than 3 degrees apart, for the same. So the guest's flew on some 0.75 units beside the host's line, most likely into the block whose lower side is at y = -16.8 between x = 14 and 16, which the host's flew past. That was its fifth contact, and its last.
+  It lay there unseen from about 198.12 s and waited for the host's word, but only for half a second and a round trip (`Deadline`). The host's still flew for longer than that.
+- **The long picture of 108 ms** is not the cause: it came right after the contact, and the other two shots that met walls around it ended where the host's did. Any shot that comes off a wall up to a unit aside does the same.
+- **Now** (1) a shot that walls throw back, or one that left by a roll, is put onto the host's line by the word of a bounce if it is over 0.3 units beside it (`FlightLog.IsBeside`), also if it flies the same way; how far along the line says nothing, as each place is that of a picture's end. What it has flown since counts from its own bounce.
+  (2) A copy that is over first waits unseen until the host's time is up and its word can be here (`FlightEnd.WaitsUntil`): the host tells of every end of such a shot.
+- **How often:** in 415 kept runs of water, rebound and moments this is the one red row of its kind; three runs of spells-water warn of a Water Bounce that was over 0.3 to 0.6 s early and 13 to 20 units away.
+  One older run, judged anew, has the second half alone: at-rest-9 2026-12-31_01-36-40 (998), a shot among icicles was over at (7.17, 44.14), gave up and burst there 52 ms before the host's ended 10 units away. Why it was over early is another matter: most likely a graze of an icicle that only the guest's counted.
+- **The kind:** (a) a place that counts as "the same" although what follows from it differs; (b) a wait for a word that is shorter than what the word is about. *Looked at:* every shot of the game that a wall throws back (`Collision2D.contacts`, `Vector2.Reflect`): Water Bounce, cast by wizards or made by its relic (the ice boss's are a picture only),
+  and the bubbles, which nothing of the mod leads in flight (`coverage/walls.tsv`); they are left as they are. Shots that go on to somebody aim anew at each contact, so a place a little beside does not stay. The waits of darts, spears and splinters (`AwaitsItsEnd`) are left as they are: a dart flies for a quarter of a second, and a splinter turns home.
+- **What stops it:** `FlightLogTests.AShotThatBouncedBesideTheHostsFliesOnAlongTheHostsLine`, `FlightEndTests.OneThatIsOverFirstWaitsForAsLongAsTheHostsCanFly`; rebound-*: `bounces-beside-*` and `over-early-*`, in co-op and in versus.
+
+## The museum's shows are compared by their own rounds if the guest came later (package MUSEUMOWNTIME, O1318, 2027-01-02, on combined-1346; comparison only)
+
+- **Seen:** tutorial-path, second pair of recordings, the guest had left and come back: "effect DashAirBurst at (9.16, -53.51) had the turn 0 on the host and 104 on the guest" at 120 pictures (2027-01-02_10-29-44, 1345), and four such rows at 60 (10-30-29).
+- **Cause, no fault of the mod:** the tutorial's museum shows four things over and over, on each screen from when it loaded the scene (from the game's code): a figure that dashes in a zigzag (`NpcWizard.DashPracticeLoop`, every 3.5 s), the wizard with his fire arcs (`ArcanaPracticeLoop`, 4.2 s),
+  a signature (`MuseumSignatureExample`, 5 s) and a card (`MuseumTutorial.ArcanaDisplayLoop`, 3 s). The guest's ran 0.7 s behind, so the last dash of the host's zigzag was laid beside the fourth of the guest's, which is 1.5 units beside it in place and turned the other way.
+- **Decided: each screen goes on playing its own.** To join at the host's moment a guest would need a word with where each of the four loops stands, and a way into the middle of the game's coroutines. Nobody has a part in the shows, they hurt nobody but the practice dummies, whose health is the host's, and two players
+  only notice it with their screens side by side.
+- **Now** (`tools/SyncCompare/MuseumShows.cs`): only while both are in the museum and did not load it together (one was there before, or over 0.5 s apart; together it was 8 to 72 ms) what the four shows make at their places (effects, sounds, attacks, shots and how they turned) is judged by the shows' own rounds: each thing has one of its name on the other
+  screen within one round, of the dashes and the card at the same place and turned alike, and neither screen has more than a round and a quarter more of them. Everything else is compared as before: health, numbers, states and portals of the dummies, and whatever is near a player's wizard that does more than walk. No limit is wider.
+  The older rule `cycle`, which knew three names of the signature only, and also when both had loaded it together, is gone.
+- **Not counted:** sparks, flashes and sounds of blows at a dummy. A guest shows those of its own arcs and, by the host's word, the host's that its own did not land (38 and 48 flashes on one dummy). That each is there in its round is asked all the same.
+- **Passed by chance alone until then:** the arcs, their fires and smoke, the card, the signature's smoke and its sounds, as long as a show was less than two seconds off or another show had an effect of the same name then. The guest's shows of the red recording put off by 0.3 to 4.1 s more, as a slower join would have them: the old build tells 1 to 18 rows (at 1.4 s the signature's smoke, 4 to 8 units apart), the new one none.
+  At 2 s and more both tell of two `ImpactPhysicalHeavy` at the dummies. Those are no show's: in the recording they came 10 ms apart on the two screens, so there it is the shifting that is wrong.
+- **The kind:** something of the scene that each screen plays from when it loaded it, compared by the clock. *Looked at:* the code that starts the loops (`MuseumTutorial` alone) and where the recordings have the shows (the tutorial only, not the epilogue). Brooms, book, door and jukebox have rules or words of their own.
+  What else the museum makes by itself is the crowd's murmur (`ownPractice`) and footsteps (a warning only).
+- **Tests:** `MuseumShowsTests`: the dashes of a guest 0.3 to 3 s behind, all four shows half a round apart, and what stays told: a dash missing in each round, elsewhere or turned another way, the host's fires beside the own (FIREHALFMORE), no arcs, no smoke, an effect at no show, a show that is late though both loaded the museum together, and a player who dashes there.
+- **Checked:** the comparison's whole set (1398 passed). 15 recorded runs with 23 pairs of recordings judged by the old build and the new (13 of tutorial-*, a journey, a talk-sweep-versus): the five rows are gone, the red run of FIREHALFMORE (2027-01-02_09-57-35) stays red by its 161 fires for 96, everything else is as before. No game was played for it.

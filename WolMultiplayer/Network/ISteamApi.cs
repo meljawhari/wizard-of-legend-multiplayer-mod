@@ -9,9 +9,11 @@ namespace WolMultiplayer.Network
     internal interface ISteamApi
     {
         ulong Self { get; }
-        bool OverlayEnabled { get; }
+        bool OverlayEnabled { get; } // false also in a game that Steam did not start
+        bool Connected { get; }      // to Steam's servers
 
         Action<ulong>? JoinRequested { get; set; }    // the player accepted an invite; arg: lobby
+        Action<ulong, ulong>? InviteReceived { get; set; } // a friend invites the player into this game; args: friend, lobby
         Action<ulong>? SessionRequested { get; set; } // a user wants to send us packets; ignoring it refuses
 
         Action<ulong>? SessionFailed { get; set; }    // packets do not get through to a user; Steam waits up to 20 s before it says so
@@ -22,7 +24,10 @@ namespace WolMultiplayer.Network
         void GetMembers(ulong lobby, ICollection<ulong> into);        // nobody if we are not in it
         bool SetLobbyData(ulong lobby, string key, string value);     // lobby owner only
         string GetLobbyData(ulong lobby, string key);                 // "" if missing
+        string NameOf(ulong user);                                    // "" if unknown
         void OpenInviteWindow(ulong lobby);
+        void GetFriends(ICollection<SteamFriend> into);               // those who are online
+        bool InviteUser(ulong lobby, ulong user);                     // needs no overlay; false: not sent
 
         // False: refused, too large or too much waiting. Sending to a user also accepts them.
         bool Send(ulong user, byte[] data, bool reliable);

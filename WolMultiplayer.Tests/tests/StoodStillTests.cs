@@ -90,6 +90,18 @@ namespace WolMultiplayer.Tests
             T.Check(steps >= 3, $"finds only {steps} such steps: a name has changed");
         }
 
+        // shots-apart-versus 2027-01-01_22-21-52, knights-thrown-guest: a picture of 74 ms on the host, and the guest's fifth knight, which knew nothing yet, struck 2.0 units aside.
+        // Without the repair in KnightRuns the first two are 3.7 and 4.1 units aside in every cast, and no picture is long.
+        [Test]
+        private static void OnlyALongPictureExcusesWhatKnewNothingOfTheWord()
+        {
+            T.Check(Attempt.PictureMadeIt(0.074f, 0.045f, new[] { true }), "the picture of that run");
+            T.Check(!Attempt.PictureMadeIt(0.018f, 0.045f, new[] { true, true }), "no picture was long: the mod's fault");
+            T.Check(!Attempt.PictureMadeIt(0.074f, 0.045f, new[] { true, false }), "one had heard the word and struck aside all the same");
+            T.Check(!Attempt.PictureMadeIt(0.074f, 0.045f, new bool[0]), "nothing is apart: something else is wrong");
+            T.Check(!new Attempt(3, 3).Again("x"), "the last try is judged as it is");
+        }
+
         // attack-meets-1 2026-12-29_17-54-13: the mage's first wave went on for 3.1 s, a spike every 0.15 s, and each new try took the next spike of it for its own.
         [Test]
         private static void ATryBeginsOnlyWhenThePartsOfTheOneBeforeAreOver()

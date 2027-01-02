@@ -84,6 +84,8 @@ namespace WolMultiplayer.Network
         public byte From; // where the attacker is, one of 64 directions
         public short X, Y; // where the one that was hit stood on the host, in 1/16 of a unit. Not in Bits: a thing of the room stands still
 
+        public BlowBurst Burst; // the fire that a Fire Arc or a fire orb made there. Not in Bits: for a thing of the room see PropSync.BurstOfAnArc
+
         internal const float PerUnit = 16f; // so up to 2047 units from the middle; the largest floors have some hundred
 
         internal static short Told(float place) => (short)System.Math.Round(WireFit.Within("place of a hit", place * PerUnit, short.MinValue, short.MaxValue));
@@ -137,13 +139,13 @@ namespace WolMultiplayer.Network
     //                          of a heal 1 = only its sound. Color 7: over the enemy's partner, and its color follows: [u8 color]]
     //                          [u8 size, 1 to 255; 0 = the word "Guard"][var damage, unless "Guard"]
     //   [u8 m], then m x, one for each hit on an enemy: [u16 enemy][u8 bits 0-3 element, 4 critical, 5 guarded, 6 shielded,
-    //                          7 from a status effect][u8 bits 0-1 spark, 2-7 from where][u8 bit 0 armored, 1 on its partner]
-    //                          [s16 x][s16 y] where it was hit, in 1/16 of a unit
+    //                          7 from a status effect][u8 bits 0-1 spark, 2-7 from where][u8 bit 0 armored, 1 on its partner, 2-3 its burst (BlowBurst.Kind)]
+    //                          [s16 x][s16 y] where it was hit, in 1/16 of a unit ([s8 x][s8 y][s32 shot][u8 nth] of its burst, if any)
     internal static class HitNumbersWire
     {
         // As HitNews: the spark and the sound of a hit or a heal come with it too, and a line can pause for longer than 0.1 s.
         internal static readonly float[] RepeatSec = { 0.03f, 0.1f, 0.3f };
-        internal const int Most = 56; // of each in one message, which has to fit into one packet
+        internal const int Most = 43; // of each in one message, which has to fit into one packet, also with a burst at every one
         private const int StopsBit = 0x80; // n is never that large
         private const int MaxSlot = 3, OnPartner = 7, ShieldBit = 8, CriticalBit = 16, LeftBit = 32, IconShift = 6;
         private static readonly WireReader _reader = new WireReader(); // a fight has a message in nearly every frame, and each comes four times
@@ -172,9 +174,10 @@ namespace WolMultiplayer.Network
                 w.Write(look.Enemy);
                 w.Write((byte)(look.Element | (look.Critical ? 16 : 0) | (look.Guarded ? 32 : 0) | (look.Shielded ? 64 : 0) | (look.FromStatus ? 128 : 0)));
                 w.Write((byte)((int)look.Spark | look.From << 2));
-                w.Write((byte)((look.Armored ? 1 : 0) | (look.Partner ? 2 : 0)));
+                w.Write((byte)((look.Armored ? 1 : 0) | (look.Partner ? 2 : 0) | look.Burst.Kind << 2));
                 w.Write(look.X);
                 w.Write(look.Y);
+                if (look.Burst.Kind != BlowBurst.None) look.Burst.Write(w);
             }
             return _writer.Message();
         }
@@ -222,8 +225,9 @@ namespace WolMultiplayer.Network
                     Shielded = (what & 64) != 0, FromStatus = (what & 128) != 0, Spark = (SparkSize)(spark & 3), From = (byte)(spark >> 2), Armored = (who & 1) != 0,
                     Partner = (who & 2) != 0, X = r.ReadInt16(), Y = r.ReadInt16()
                 };
-                if (enemy >= HitNumber.Wizards || look.Element > HitLook.MostElement || who > 3)
+                if (enemy >= HitNumber.Wizards || look.Element > HitLook.MostElement || who >> 2 > BlowBurst.Last)
                     throw new InvalidDataException($"look of a hit on {enemy}, element {look.Element}");
+                if (who >> 2 != BlowBurst.None) look.Burst = BlowBurst.Read(r, who >> 2);
                 looks.Add(look);
             }
             if (!_reader.AtEnd) throw new InvalidDataException("hit numbers: bytes left over");

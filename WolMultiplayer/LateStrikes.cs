@@ -25,10 +25,13 @@ namespace WolMultiplayer
             public Action<Player, Player.SkillState> Strike = null!;
             public Action<Player.SkillState, Func<bool>>? First; // what it makes on the way there, one after the other as long as some are missing
             public Type? Stands; // what the strike leaves there for a second or so, see TakeAhead
+            public Func<Player.SkillState, bool>? Has; // instead of a field of the cast: what it made says so
+            public Action<Player.SkillState>? TakeBack; // the strike itself can still be taken back
             public FieldInfo? Says;
             public MethodInfo Game = null!;
 
-            internal bool HasStruck(Player.SkillState cast) => Says != null && (bool)Says.GetValue(cast) == Struck;
+            internal bool Knows => Says != null || Has != null;
+            internal bool HasStruck(Player.SkillState cast) => Has != null ? Has(cast) : Says != null && (bool)Says.GetValue(cast) == Struck;
         }
 
         private static readonly List<Kind> _kinds = new List<Kind>
@@ -52,6 +55,8 @@ namespace WolMultiplayer
             new Kind { State = typeof(Player.UseChaosScytheBasic), Method = "FixedUpdate", Flag = "atkCompleted", Struck = true, Strike = SpinLast },
             new Kind { State = typeof(Player.UseShatterStone), Method = "Update", Flag = "shatterComplete", Struck = true, Strike = Shatter },
             new Kind { State = typeof(Player.UseMortalCoil), Method = "Update", Flag = "retAnimPlayed", Struck = true, Strike = EndCoil, Stands = typeof(ChaosCircle) },
+            // It strikes when its breath can no longer be stopped. The breath comes to that by itself (DragonBreaths.cs), and at the latest the cast does, with its last step.
+            new Kind { State = typeof(Player.UseDragonBreath), Method = "ExecuteSkill", Struck = true, Has = DragonBreaths.IsCertain, Strike = DragonBreaths.Strike, TakeBack = DragonBreaths.TakeBack },
             // One swirl after the other.
             new Kind { State = typeof(Player.UseFlameSwirl), Method = "StartFlameSwirl", Strike = Swirl },
             // These two strike whom they met on the way. A copy that met nobody has nothing to strike: see ArcanaMeets.
@@ -106,7 +111,7 @@ namespace WolMultiplayer
 
         private static void After(Player.SkillState __instance, bool __state)
         {
-            if (!__state || !(KindOf(__instance) is Kind kind) || kind.Says != null && !kind.HasStruck(__instance)) return;
+            if (!__state || !(KindOf(__instance) is Kind kind) || kind.Knows && !kind.HasStruck(__instance)) return;
             int slot = __instance.parent == null ? -1 : __instance.parent.playerID;
             if (slot >= 0 && slot < _struckAt.Length)
             {
@@ -117,8 +122,12 @@ namespace WolMultiplayer
             if (slot >= 0 && slot < Struck.Length) Struck[slot]++;
 #endif
             if (!kind.Counted) LateShots.HasStruck(__instance);
+            StepShots.HasStruck(__instance);
             _noted = true;
         }
+
+        /// <summary>What the cast made has come to its strike, and not the cast itself.</summary>
+        internal static void HasStruck(Player.SkillState cast) => After(cast, true);
 
         private static readonly float[] _struckAt = new float[NetManager.MaxSlots]; // by wizard: its last strike of this kind, unscaled time
         private static readonly int[] _struckIn = new int[NetManager.MaxSlots];     // the same, the frame
@@ -132,6 +141,7 @@ namespace WolMultiplayer
             int slot = wizard.playerID;
             if (cast.Skill < 0 || cast.Skill >= wizard.assignedSkills.Length || !(AttackDice.CastBy(wizard, cast.Skill, cast.Press) is Player.SkillState arcana) || !(KindOf(arcana) is Kind kind)) return;
             RefusedSounds.StrikeNeverCame(slot, cast, _struckIn[slot]);
+            if (cast.Equals(AttackDice.LastCast(slot, cast.Skill))) kind.TakeBack?.Invoke(arcana);
             if (!(kind.Stands is Type stands)) return;
             int gone = RefusedThings.TakeOfCast(slot, cast, stands, false, since: _struckAt[slot]);
             if (gone > 0) ThrottledLog.Info("strike-ahead", $"[Shots] P{slot}: {arcana.skillID} struck here, and the host's wizard was stopped before it; {stands.Name} goes out");
@@ -161,7 +171,7 @@ namespace WolMultiplayer
                 Owing = false;
             }
             // Shatter Stone and Mortal Coil are struck without that step.
-            if (!_noted && kind.Says != null && kind.Struck && kind.HasStruck(cast)) After(cast, true);
+            if (!_noted && kind.Knows && kind.Struck && kind.HasStruck(cast)) After(cast, true);
 #if DEBUG
             MadeUp[wizard.playerID] += Struck[wizard.playerID] - before;
 #endif
@@ -307,7 +317,7 @@ namespace WolMultiplayer
         /// How many swirls a Flame Swirl had made nobody says.</summary>
         internal static void StrikeBeforeTheEnd(Player wizard, int skill)
         {
-            if (!(wizard.fsm.currentState is Player.SkillState cast) || !(KindOf(cast) is Kind kind) || kind.Says == null) return;
+            if (!(wizard.fsm.currentState is Player.SkillState cast) || !(KindOf(cast) is Kind kind) || !kind.Knows) return;
             StrikeOwed(wizard, skill, () => kind.Struck ? !kind.HasStruck(cast) : LateShots.SentBy(cast) == 0);
         }
 
@@ -369,6 +379,7 @@ namespace WolMultiplayer
                 foreach (string done in new[] { "dashStarted", "dashCompleted", "explodeStarted" }) Field(type, done).SetValue(cast, true);
                 foreach (string wait in new[] { "formStopwatch", "explodeStopwatch" }) Stop(cast, wait);
             }
+            else if (cast is Player.SummonTumbleFistState || cast is Player.UseLightningFist || cast is Player.UseBlazingCombo || cast is Player.UseChaosBall && cast.isUltimate) StepShots.AtOnce(cast, () => CallAfterCall(cast));
             else if (cast is Player.UseEarthRebound)
             {
                 // One rock after the other, then the leap.
@@ -379,6 +390,23 @@ namespace WolMultiplayer
                     cast.ExecuteSkill();
                 }
                 Stop(cast, "attackStopwatch");
+            }
+        }
+
+        private const int MostCalls = 12; // a Blazing Combo needs the most: its first step, a fist each time, and the end
+
+        // These do their work in several calls of ExecuteSkill too, each after a picture or a clock: the great fist at the end of a Tumble Fist, the blow of a Lightning Fist, the second ball of the
+        // signature of Chaos Ball, and the fists of a Blazing Combo. One call more did nothing of it.
+        private static void CallAfterCall(Player.SkillState cast)
+        {
+            var type = cast.GetType();
+            if (cast is Player.SummonTumbleFistState || cast is Player.UseLightningFist) cast.animExecTime = 0f; // these two only ask whether the picture is there
+            for (int i = 0; i < MostCalls && !cast.skillExecuted; i++)
+            {
+                if (cast is Player.SummonTumbleFistState && Field(type, "currentTF").GetValue(cast) is TumbleFist small && small != null) small.attackCompleted = true;
+                else if (cast is Player.UseBlazingCombo) Stop(cast, "delayStopwatch");
+                else if (cast is Player.UseChaosBall) ChaosStopwatch.Stop((int)Field(type, "ultStopwatchID").GetValue(cast));
+                cast.ExecuteSkill();
             }
         }
 

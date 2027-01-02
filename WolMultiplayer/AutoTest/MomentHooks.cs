@@ -89,6 +89,10 @@ namespace WolMultiplayer.AutoTest
             return wizard != null && !wizard.IsDead && (wizard.fsm.currentStateName == "Idle" || wizard.fsm.currentStateName == "Run");
         }
 
+        /// <summary>A blow that throws nobody and stuns so many times as long as an ordinary one.</summary>
+        internal static bool Stun(int slot, float times) =>
+            CanBeHit(slot) && Hit(GameController.playerScripts[slot], new AttackInfo { canHitStun = true, hitStunDurationModifier = times });
+
         private static bool Hit(Player wizard, AttackInfo hit)
         {
             int before = wizard.health.CurrentHealthValue;

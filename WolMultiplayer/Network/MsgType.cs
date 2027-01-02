@@ -117,6 +117,7 @@ namespace WolMultiplayer.Network
         DeadBody       = 0x6A, // h->c: where the body of an enemy that has just died is, see DeadBodyWire
         OwnTouch       = 0x6C, // g->h: the own wizard's arcana has met somebody and is over with that, see OwnTouchWire
         CastRest       = 0x6D, // h->c: whether a relic that rests between casts went off with this one, see CastRest.cs
+        RingWay        = 0x6E, // h->c: for which way the Chaos Weapons around a wizard stand, see RingWords.cs
         SecondPress    = 0x69, // both ways: a second press set the own wizard's arcana off, see SecondPress.cs
         WardHealth     = 0x63, // h->c: what a blow has left of a ward's health, see WardHealthWire
     }

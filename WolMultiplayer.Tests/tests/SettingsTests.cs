@@ -349,7 +349,10 @@ MaxPlayers = 3
             "1 Network/MaxPlayers", "2 Network/Password", "3 Network/UseUDP", "4 Network/HostIP", "5 Fairness/OwnSnapThreshold",
             "6 Fairness/InputDelayEqualization", "7 Diagnostics/FeelRecorder", "8 Session/RejoinGraceSeconds",
             "9 Diagnostics/SaveProblemKey", "11 Players/Name", "12 Players/OffscreenArrows", "13 Players/FriendHealth",
-            "14 Network/ConnectionDisplay", "16 Social/PingAndEmotes", "17 Session/TougherEnemies",
+            "14 Network/ConnectionDisplay", "16 Social/PingAndEmotes", 
+            // 17 was Session/TougherEnemies until 1.9.0.
+            "20 Balance/GroupBalance", "21 Balance/EnemyHealth", "22 Balance/EnemyNumber", "23 Balance/RoomsPerFloor",
+            "24 Balance/BossStuns", "25 Balance/Loot", "26 Balance/Gold", "27 Players/ClearView",
         };
 
         [Test]

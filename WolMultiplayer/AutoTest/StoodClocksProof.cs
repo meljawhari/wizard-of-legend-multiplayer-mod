@@ -19,6 +19,9 @@ namespace WolMultiplayer.AutoTest
     //          For that alone: in Network/LostTime.cs let WhatTheHostSays return Told.NotMet when the cooldown runs here. Expected then: cooldown-UseThunderSeekers fails, 1.3 s apart.
     // And one whose cooldown begins as its cast ends, while it is cast. Without the fix: in ArcanaRest.cs let Tick begin with "return;". Expected then: both of UseSonicBoom are 0.3 s apart, at the edge of what is allowed;
     //          with "return;" in LostTimeSync.OweCast as well cooldown-UseSonicBoom fails, 1.2 s apart.
+    // And one that is cast as the signature (UseChaosCluster), whose cooldown begins with the cast: a game stands still in the cast, once its slow motion is over. Without the fix: in LostTimeSync.cs let Of(arcana) leave out the clock
+    //          of the cooldown while arcana.isUltimate, and in ArcanaRest.cs let Rests return false then. Expected then: cooldown-UseChaosCluster-guest fails, 1.2 s apart.
+    //          The other one passes then too: as the host's word comes the guest's cast is over, and its clock counts again. It guards only.
     // -told-early: no game stands still. What the guest's arcana made lasts LateSec longer on its own screen, and the host says how long the arcana rests while it is still out there,
     //          as after a standstill (2026-12-29_14-47-59: the word came in the one frame before the game began the whole cooldown of a Void Shift). Also a buff, whose cooldown begins as it ends.
     //          Seekers go by the host's word on every screen, so theirs cannot be late. Without the fix: in LateCooldowns.cs let IsOut return false. Expected then: all of -told-early fail, about 1 s apart.
@@ -42,8 +45,8 @@ namespace WolMultiplayer.AutoTest
     [Scenario("stood-clocks-versus")]
     internal sealed class StoodClocksProof : SweepSession, IAutoTestScenario
     {
-        private static readonly string[] Arcana = { "UseWhirlingAxe", "UseVoidShift", "UseVortexOrbital", Seekers, InItsCast, Buff };
-        private const string InItsCast = "UseSonicBoom";
+        private static readonly string[] Arcana = { "UseWhirlingAxe", "UseVoidShift", "UseVortexOrbital", Seekers, InItsCast, AsSignature, Buff };
+        private const string InItsCast = "UseSonicBoom", AsSignature = "UseChaosCluster";
         private const string Seekers = "UseThunderSeekers";
         private const string Buff = "Berserk"; // the last: its glow would go on in the next step
         private const int Slot = 2;               // where CaughtProof.Equip puts it
@@ -342,7 +345,7 @@ namespace WolMultiplayer.AutoTest
             yield return Until("armed", ArmSec, () => HostSays("ready") && GuestSays() == "ready");
             Order("cast", id);
             yield return Within(CastSec, () => IsOut(id));
-            if (when != AtTheEnd && id != InItsCast) yield return Wait(IntoSec);
+            if (when != AtTheEnd && id != InItsCast && id != AsSignature) yield return Wait(IntoSec);
             bool met = IsOut(id);
             if (hosts) LaneLink.Nap(StallMs);
             else if (when == ToldEarly)
@@ -376,7 +379,7 @@ namespace WolMultiplayer.AutoTest
         private static readonly string[] Whens = { "", "-guest", AtTheEnd, ToldEarly };
 
         // No clock of the guest's ends seekers, and of a Sonic Boom nothing is out. A buff in a standstill goes by its own clock, as the moments show.
-        private static bool IsPlayed(string id, string when) => id == Buff ? when == ToldEarly : when != AtTheEnd && when != ToldEarly || id != Seekers && id != InItsCast;
+        private static bool IsPlayed(string id, string when) => id == Buff ? when == ToldEarly : when != AtTheEnd && when != ToldEarly || id != Seekers && id != InItsCast && id != AsSignature;
 
         private static float Number(string text) => float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) ? number : -1f;
 
@@ -385,7 +388,12 @@ namespace WolMultiplayer.AutoTest
             ? ChaosStopwatch.GetRemainingTime(cooldown.remainingTimeStopwatchID) : 0f;
 
         private static bool IsOut(string id) => Wizard(Guest)?.assignedSkills[Slot] is Player.SkillState arcana && arcana.skillID == id
-            && (id == InItsCast ? ReferenceEquals(Wizard(Guest)!.fsm.currentState, arcana) && arcana.cooldownRef.Ready : id == Buff ? LateCooldowns.IsOut(arcana) : arcana is Player.UseWhirlingAxe ? OldAxes.Of(arcana).Any() : SpellSweepProof.CooldownIsToCome(Wizard(Guest)));
+            && (id == InItsCast ? ReferenceEquals(Wizard(Guest)!.fsm.currentState, arcana) && arcana.cooldownRef.Ready : id == AsSignature ? IsPastTheSlowMotion(arcana) : id == Buff ? LateCooldowns.IsOut(arcana) : arcana is Player.UseWhirlingAxe ? OldAxes.Of(arcana).Any() : SpellSweepProof.CooldownIsToCome(Wizard(Guest)));
+
+        // The signature's cast goes on, its cooldown runs, and its slow motion is over. In the first moment of the cast the time stands almost still, and a standstill there counts as none
+        // (LostTime.Of): that is another fault, and hid this one (stood-clocks 2027-01-01_03-30-08: 1.19 s apart with the repair and without it).
+        private static bool IsPastTheSlowMotion(Player.SkillState arcana) =>
+            arcana.isUltimate && ReferenceEquals(arcana.parent.fsm.currentState, arcana) && !arcana.cooldownRef.Ready && Time.timeScale >= 1f;
 
         protected override void Obey(string[] order, bool isNew, float now)
         {
@@ -404,9 +412,11 @@ namespace WolMultiplayer.AutoTest
                     {
                         _armed = false;
                         Diagnostics.SyncRecorder.EndFile(); // the standstills would be all that is compared
-                        if (guests) CaughtProof.Equip(order[2]);
+                        if (guests) CaughtProof.Equip(order[2], signature: order[2] == AsSignature);
                     }
+                    if (!guests && !_armed) wizard.OverdriveProgress = order[2] == AsSignature ? 100f : 0f; // the meter is the host's
                     if (_armed || !IsFree(wizard) || wizard.assignedSkills[Slot]?.skillID != order[2] || SpellSweepProof.CooldownIsToCome(wizard)) return;
+                    if (order[2] == AsSignature && !(wizard.overdriveReady && wizard.assignedSkills[Slot].isSignature)) return; // isUltimate comes with the cast itself (Player.HandleOverdrive)
                     _armed = true;
                     wizard.cooldownManager.ResetCooldowns();
                     Answer(order, "ready");

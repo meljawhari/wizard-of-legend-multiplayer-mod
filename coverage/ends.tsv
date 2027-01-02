@@ -22,16 +22,16 @@ FireShuriken	open	its touches, its place and its end at a blade, a shield or ano
 FlakFieldProjectile	word	FarBursts: the host says where its time was up, and a copy that had met somebody elsewhere bursts there too (far-ends)
 HomingMissile	word	MissilesPast: the host says where and when it ended, and a guest's ends there; it sets off only at the host's word (missile-cloud)
 IgnitionOrb	same	58 pairs in 49 runs of 28 to 30 December, all less than 0.5 units apart; a touch is told by PropSync
-PoisonBolasProjectile	takenback	a touch of the own one that the host's did not have is taken back (ArcanaMeets, TouchUndo), a friend's copy waits for the word (copiesWait), and LateBursts shows what a late touch makes
+PoisonBolasProjectile	takenback	a touch of the own one that the host's did not have is taken back (ArcanaMeets, TouchUndo), a friend's copy waits for the word (copiesWait). One that has ended stays for a moment and still makes the signature's pool; its crack is where it ended (late-word.tsv)
 ShockDart	word	ReboundSync: whom it touched, where to it goes on, and where it was over
 Shuriken	open	as FireShuriken
 ThunderFanBall	same	8 pairs in 49 runs of 28 to 30 December, all less than 0.5 units apart, though each beside a long frame; FanShots says what is thrown from it
 ThunderOrbProjectile	word	ReboundSync.OrbEnds: the host says where its time was up, and an orb that was over elsewhere bursts there too
 VoltSplinterProjectile	word	ReboundSync: whom it touched, where to it goes on, and where it was over
 WaterArcProjectile	word	its number: AttackDice.Table. FarBursts: the host says where its time was up, and a copy that had met somebody elsewhere bursts there too (far-ends)
-WaterBallProjectile	takenback	a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and LateBursts shows what a late touch makes
+WaterBallProjectile	takenback	of a dash that was cut short: DashEndPlace puts it where the host's is at that age (dash-ball); a touch that the host's did not have is taken back (ArcanaMeets, TouchUndo), and LateBursts shows what a late touch makes
 WaterBounceProjectile	word	ReboundSync: each bounce, and the wall that ended it
 WindArrowBall	word	ArrowBalls: the host says which ball bursts into arrows, one whose time is up ends quietly
-WindFalcon	takenback	a touch that the host's did not have is taken back (ArcanaMeets), and FalconTurns says where it turns. 93 pairs in the runs of 28 to 30 December, 5 apart: 2 in arcana-meets, which makes such a touch, 2 by 1.6 and 2.2 units, 1 by its time alone
+WindFalcon	takenback	a touch that the host's did not have is taken back (ArcanaMeets), one that had ended before the host's word is made anew (LateBursts), and FalconTurns says where it turns. 93 pairs in the runs of 28 to 30 December, 5 apart: 2 in arcana-meets, which makes such a touch, 2 by 1.6 and 2.2 units, 1 by its time alone
 WindLance	word	ShotPlaceSync: the host says where a lancer's lance bursts, and a guest's waits for that
 WindShuriken	word	WindShurikens: the host says whom it turns to and from where, and whom it touches; ShotsMeet: its end at a blade, a shield or another shot, with whether it had turned

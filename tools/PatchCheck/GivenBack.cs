@@ -40,6 +40,7 @@ namespace WolMultiplayer.PatchCheck
             { "BossFightJoin._read", "raised on a guest alone, whose session ends with its connection, and that empties it" },
             { "LateBlows._silent", "raised on a guest alone, whose session ends with its connection, and that empties it" },
             { "RefusedLooks._leaves", "raised on a guest alone, whose session ends with its connection, and that empties it" },
+            { "RefusedLooks._strikes", "raised on a guest alone, whose session ends with its connection, and that empties it" },
             { "VersusRound._showing", "raised on a guest alone, and taken anew from the host's news as each round ends" },
         };
 

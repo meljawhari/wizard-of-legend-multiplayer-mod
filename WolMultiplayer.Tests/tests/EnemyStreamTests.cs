@@ -498,6 +498,45 @@ namespace WolMultiplayer.Tests
                 }
         }
 
+        // last-boss-3 2027-01-01_13-19-48, 48.0 s: two blows at a boss came as one, and what the second had added to the time of his stars was missing.
+        [Test]
+        private static void ABlowAtABossSaysHowLongTheClockOfItsStunRuns()
+        {
+            foreach (byte number in new[] { EnemyStateEntry.ClockGoal, EnemyStateEntry.StunGoal, EnemyStateEntry.ArmorGoal })
+                foreach (bool stars in new[] { true, false })
+                {
+                    var e = Enemy(1, 0);
+                    (e.State, e.HasGoal, e.GoalNumber, e.GoalX) = ("Hurt", true, number, new StunClock().Said(4, 77, 1.5f, stars));
+                    var read = new List<EnemyStateEntry>();
+                    foreach (byte[] message in EnemyWire.WriteState(1, new List<EnemyStateEntry> { e }, 1000)) EnemyWire.ReadState(message, read);
+                    T.Check(read.Count == 1 && read[0].SaysAClock && StunShows.LengthOf(read[0].GoalX) == 1.5f && StunShows.HasStars(read[0].GoalX) == stars, $"{number}, stars {stars}: {read[0].GoalX}");
+                    T.Check(read[0].BreaksArmorAgain == (number == EnemyStateEntry.ArmorGoal), "the other news of that blow stays: " + number);
+                }
+            T.Check(!new EnemyStateEntry { State = "Hurt" }.SaysAClock && !new EnemyStateEntry { State = "Hurt", HasGoal = true, GoalNumber = EnemyStateEntry.ArmorGoal }.SaysAClock, "nothing was said");
+            T.Check(!new EnemyStateEntry { State = "Attack", HasGoal = true, GoalNumber = 1, GoalX = 2f }.SaysAClock, "an aim is no clock");
+        }
+
+        [Test]
+        private static void TheClockOfAStunIsNewsOncePerBlow()
+        {
+            var told = new StunClock();
+            T.Check(told.Said(4, 77, 1f, true) == 1f, "the first blow");
+            T.Check(told.Said(4, 77, 0.6f, true) == 1f && told.Said(4, 77, 0.99f, false) == 1f, "the same while it runs, and as its stars go out with it");
+            T.Check(told.Said(5, 78, 1.4f, true) == 1.4f, "the next blow");
+            T.Check(told.Said(6, 78, 0.7f, true) == 0.7f, "a blow that leaves the clock as it is: what is left of it");
+            T.Check(told.Said(6, 79, 2f, true) == 2f, "the clock was set anew without a blow");
+            T.Check(told.Said(7, 80, 1f, false) == -1f, "the host's stars had gone out before the blow");
+            T.Check(StunShows.HasStars(told.Said(8, 81, 0f, true)), "a clock that is up at once still says that there are stars");
+        }
+
+        [Test]
+        private static void ABosssStarsStandAsLongAsItIsStunnedHere()
+        {
+            T.Check(StunShows.GoWithTheClock(true, true), "their time is up, and the host's stun goes on: they stay");
+            T.Check(!StunShows.GoWithTheClock(false, true), "they are not those of this stun");
+            T.Check(!StunShows.GoWithTheClock(true, false), "one that the host knows nothing of: as the game has it");
+        }
+
         // playthrough 2026-12-28_14-43-34, 201.0 s: a long stun and a short one in one frame. The stars stayed on the host, and what was said of the length gives none.
         // The next blow came 166 ms after the last on the host and was heard of after 215 ms, and the stun was 200 ms long (spells-chaos 2026-12-29_03-29-24, 113427).
         [Test]

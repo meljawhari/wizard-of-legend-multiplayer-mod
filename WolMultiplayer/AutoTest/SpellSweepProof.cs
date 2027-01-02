@@ -174,6 +174,12 @@ namespace WolMultiplayer.AutoTest
     //   spell-<id>-<caster>  came out in every form on both screens, each form took health, and the guest saw that health go. A form that took none is
     //                        cast once more, in co-op with the other wizard casting nothing, so that nothing of its can disturb it. Which arcana hurt
     //                        nobody by themselves, and why, says SpellSweepPlan
+    //   nothing-hunted-on    as the targets were put back for the next cast, nothing that looks for somebody by itself was still there (SpellSweepPlan.Hunters). Without the fix, StillHunt
+    //                        not asked in Rests: the last ring of homing missiles sets off right after it, in each of six runs of spells-fire
+    //   nothing-searched-for what a step waits for is noted from the title screen on, so no search of the whole scene falls into the end of a cast. Without the fix: in
+    //                        SpellSweepPlan.LookedForBy return none.
+    //   nothing-went-along   as the wizards were put back for the next cast, nothing that an arcana had made went with one of them (WentAlong): the
+    //                        step waits for those in SpellSweepPlan.FollowsItsWizard. Without the fix: an empty list there
     //   all-cast             the number of arcana in the list, none left out
     //   stuns-shown          versus: hits stopped the target, on both screens
     //   seeker-strikes       versus, lightning: the thunder seekers struck as often on both screens
@@ -221,10 +227,7 @@ namespace WolMultiplayer.AutoTest
         private const int BasicSlot = 0, DashSlot = 1, ArcanaSlot = 2;
         private const float ArmLimitSec = 15f;     // the chaos weapons of the last step stay for 10 s
         private const float PlaceLimitSec = 1.5f;
-        private const float RestLimitSec = 4f;      // the longest press and the longest burning
-        private const string Splinter = "UseVoltSplinter";
-        private const float SplinterLimitSec = 14f; // it circles its wizard for ten seconds: put back before that, the wizard took it along at another moment on each screen (spells-lightning 2026-12-30_10-44-02, 165.3 s)
-        private const float CalmSec = 0.25f;       // no blow has moved the knights for so long
+        private const float CalmSec = 0.25f;       // no blow has moved the targets, and no ice, fire or poison was on them, for so long
         private const float NearEnough = 0.7f;
         private const float CastLimitSec = 5f;      // longer than anything needs to its first hit
         private const float ShortSec = 0.6f;        // for the end of a projectile's flight
@@ -250,6 +253,7 @@ namespace WolMultiplayer.AutoTest
         // Host
         private readonly Enemy?[] _enemies = new Enemy?[2];
         private readonly HarmlessEnemy.Ways[] _ways = new HarmlessEnemy.Ways[2]; // of the enemies
+        private readonly WentAlong _along = new WentAlong();
         private readonly bool[] _unhurt = new bool[2];  // nothing burned the target as the step began
         private readonly Vector2[] _middle = new Vector2[2]; // between caster and target
         private readonly BoolVarStatMod _survive = new BoolVarStatMod("SpellSweep", true, 0);
@@ -404,16 +408,25 @@ namespace WolMultiplayer.AutoTest
             if (!Versus) yield return KeepTargets(casts);
             string[] what = Describe(casts);
             Order("arm", what);
-            yield return Within(ArmLimitSec, () => { FillMeters(casts); return _dressed && GuestSays() == "ready"; });
+            // What is taken off here can strike once more: an upgraded Berserk bursts, and its target burned as it was put back (spells-fire 2027-01-01_16-26-20, 19.8 s).
+            yield return Within(ArmLimitSec, () =>
+            {
+                FillMeters(casts);
+                bool free = NoTargetIsHeld();
+                return _dressed && GuestSays() == "ready" && free;
+            });
             bool dressed = _dressed, guestDressed = GuestSays() == "ready";
             // The knights went after their wizards and pushed them on, up to four units. If the guest's picture was not right within a moment, it never was, and the
             // casts began wherever the wizards were by then (spells-earth 2026-12-29_00-43-43, 202.5 s; spells-water 00-44-04, 178.2 and 198.7 s).
             for (int tried = 0; tried < 2; tried++)
             {
+                _along.Look(Enumerable.Range(0, 2).Select(slot => Wizard(slot)).ToArray(), Enumerable.Range(0, 2).Select(slot => PlaceOf(casts, slot)).ToArray());
+                LookForHunters(string.Join(" ", what));
                 PutInPlace(casts);
                 HoldKnights(true);
                 yield return Within(PlaceLimitSec, () => { FillMeters(casts); FetchStrays(casts); return GuestStandsRight(casts, 0) && GuestStandsRight(casts, Guest); },
                     orNot: "they are put there once more, and then it is a problem of the arcana below");
+                _along.Judge(string.Join(" ", what));
                 if (GuestStandsRight(casts, 0) && GuestStandsRight(casts, Guest)) break;
             }
             var placed = new[] { GuestStandsRight(casts, 0), GuestStandsRight(casts, Guest) };
@@ -473,19 +486,49 @@ namespace WolMultiplayer.AutoTest
             // An enemy that strikes as it is put beside its wizard strikes on the guest's screen while it slides there.
             if (!Versus) foreach (var enemy in _enemies) if (enemy != null) HarmlessEnemy.Make(enemy);
             Order("rest", what);
-            float calmSince = Time.unscaledTime;
-            yield return Within(casts.Any(cast => cast.Id == Splinter) ? SplinterLimitSec : RestLimitSec, () =>
+            _stirredAt = Time.unscaledTime;
+            yield return Within(SpellSweepPlan.RestSec(casts.Select(cast => cast.Id).ToArray()), () =>
             {
                 EmptyMeters(casts);
-                if (IsStruck(0) || IsStruck(1)) calmSince = Time.unscaledTime;
-                return _rest && Rests() && GuestRests() && !Suffers(TargetOf(0)) && !Suffers(TargetOf(1))
-                    && Time.unscaledTime - calmSince >= CalmSec;
+                bool calm = TargetsAreCalm();
+                return _rest && Rests() && GuestRests() && calm;
             }, orNot: "the cast is judged by now, and the next one waits until both are ready");
+            if (StillHunt().Length > 0) yield return Within(SpellSweepPlan.LongestFollowerSec, () =>
+            {
+                EmptyMeters(casts);
+                bool calm = TargetsAreCalm();
+                return _rest && Rests() && GuestRests() && calm;
+            }, orNot: "what hunts on is named below, and by nothing-hunted-on");
+            string left = string.Join(", ", StillFollow().Concat(StillHunt()).ToArray());
+            if (left != "") Test.Note("not-over", $"{left} still there after {SpellSweepPlan.RestSec(casts.Select(cast => cast.Id).ToArray()):F0} s ({string.Join(" ", what)})");
         }
 
         // A knight that is still held or struck must not be put elsewhere: what holds it pulls it back, and strikes that
         // follow it (UseLightningSword) come down at the old place on one screen and at the new one on the other.
         private bool IsStruck(int slot) => !Versus && _enemies[slot] != null && _enemies[slot]!.fsm.currentStateName == "Hurt";
+
+        // Its ice breaks and its fire goes out where it stands, a moment later on the other screen (the calm is longer than that moment). After a Frost Surf a knight
+        // was still frozen as it was put back (spells-water 2027-01-01_16-32-06, 41.9 s).
+        private bool IsHeld(int slot)
+        {
+            Entity? on = Versus ? Wizard(1 - slot) : _enemies[slot];
+            return on != null && (Suffers(on) || on.fsm.currentStateName == "Frozen" || SceneThings.All<PoisonEffect>().Any(cloud => cloud.entity == on));
+        }
+
+        private float _stirredAt, _heldAt;
+
+        private bool TargetsAreCalm()
+        {
+            for (int slot = 0; slot < 2; slot++) if (IsStruck(slot)) _stirredAt = Time.unscaledTime;
+            return NoTargetIsHeld() && Time.unscaledTime - _stirredAt >= CalmSec;
+        }
+
+        // Blows alone end at no place: a ward or a shark that strikes on for ten seconds is not waited for here.
+        private bool NoTargetIsHeld()
+        {
+            for (int slot = 0; slot < 2; slot++) if (IsHeld(slot)) _heldAt = Time.unscaledTime;
+            return Time.unscaledTime - _heldAt >= CalmSec;
+        }
 
         // The vine takes hold of the game's enemies only. In the original game too it never touches the other player.
         private const string EnemiesOnly = "VinePullDash";
@@ -504,8 +547,55 @@ namespace WolMultiplayer.AutoTest
             return true;
         }
 
-        // On this screen: the button is up, nobody casts, and no splinter circles its wizard any more.
-        private bool Rests() => _held == null && IsFree(Wizard(0)) && IsFree(Wizard(Guest)) && !SceneThings.All<VoltSplinterProjectile>().Any(one => one.gameObject.activeInHierarchy);
+        // On this screen: the button is up, nobody casts, and nothing that these arcana made goes with its wizard any more.
+        private bool Rests() => _held == null && IsFree(Wizard(0)) && IsFree(Wizard(Guest)) && StillFollow().Length == 0 && StillHunt().Length == 0;
+
+        // Put back before such a thing is over, a wizard takes it along, and it ends at the old place on one screen and at the new one on the other.
+        private string[] StillFollow()
+        {
+            // Two of them have no Awake to be noted by, and a search in every frame is dear.
+            if (Time.unscaledTime - _lookedAt < 0.1f) return _still;
+            _lookedAt = Time.unscaledTime;
+            return _still = _casts.SelectMany(cast => SpellSweepPlan.FollowsItsWizard(cast.Id ?? "")).Distinct().Where(name => SceneThings.All(ThingOf(name)).Length > 0).ToArray();
+        }
+
+        // The same with what hunts a target by itself. Asked only when everything else is at rest: what the sweep then still waits is the price of it (note waited-for).
+        private string[] StillHunt()
+        {
+            float since = Time.unscaledTime - _huntedAt;
+            if (since < 0.1f) return _hunts;
+            if (since < 0.3f) foreach (string kind in _hunts) _waited[kind] = (_waited.TryGetValue(kind, out float before) ? before : 0f) + since;
+            _huntedAt = Time.unscaledTime;
+            return _hunts = HuntersNow();
+        }
+
+        private static string[] HuntersNow() => SpellSweepPlan.Hunters.Where(name => SceneThings.All(ThingOf(name)).Any(one => one.gameObject.activeInHierarchy)).ToArray();
+
+        // Just before the targets are put back.
+        private void LookForHunters(string step)
+        {
+            _targetsPut++;
+            var there = HuntersNow();
+            if (there.Length > 0) _huntedOn.Add($"{string.Join(", ", there)} before {step}");
+        }
+
+        private float _huntedAt = -1f;
+        private string[] _hunts = new string[0];
+        private readonly Dictionary<string, float> _waited = new Dictionary<string, float>();
+        private readonly List<string> _huntedOn = new List<string>();
+        private int _targetsPut;
+
+        private float _lookedAt = -1f;
+        private string[] _still = new string[0];
+
+        private static readonly Dictionary<string, Type> _thingOf = new Dictionary<string, Type>();
+
+        private static Type ThingOf(string name)
+        {
+            if (!_thingOf.TryGetValue(name, out var type))
+                _thingOf[name] = type = typeof(GameController).Assembly.GetType(name) ?? throw new ArgumentException("SpellSweepPlan: the game has no " + name);
+            return type;
+        }
 
         // It burns, is poisoned or the like.
         private static bool Suffers(Entity? target) => target != null && target.dotManager.ActiveDotCount > 0;
@@ -1041,6 +1131,9 @@ namespace WolMultiplayer.AutoTest
 
         protected override void Judge(bool isHost)
         {
+            var searched = SceneThings.SearchedInVain(SpellSweepPlan.LookedFor);
+            Test.None("nothing-searched-for", searched.Length, SpellSweepPlan.LookedFor.Length,
+                $"kinds that a step waits for were searched for in the whole scene, which makes pictures long{(searched.Length == 0 ? "" : ": " + string.Join(", ", searched))}");
             if (!isHost)
             {
                 if (SyncWatch.Compared > 0) Test.Pass("compared-all-along", $"{SyncWatch.Compared} comparisons with the host");
@@ -1050,6 +1143,11 @@ namespace WolMultiplayer.AutoTest
                     Versus && _element == ElementType.Chaos ? null : "no lunge hits a wizard here");
                 return;
             }
+            Test.None("nothing-went-along", _along.Found.Count, _along.PutBack, $"times that a wizard was put back, something of an arcana went with it{_along.Said}",
+                Test.OnlySome ? "no wizard was put back from far" : null);
+            if (_along.FlewOn.Count > 0) Test.Note("flew-on", $"by themselves, as far as a wizard was put back: {string.Join("; ", _along.FlewOn.Take(6).ToArray())}");
+            Test.None("nothing-hunted-on", _huntedOn.Count, _targetsPut, $"times that the targets were put back, something of an arcana still looked for one{(_huntedOn.Count == 0 ? "" : ": " + string.Join("; ", _huntedOn.Take(6).ToArray()))}", null);
+            Test.Note("waited-for", _waited.Count == 0 ? "nothing that hunts" : string.Join(", ", _waited.OrderByDescending(one => one.Value).Select(one => $"{one.Key} {one.Value:F1} s").ToArray()));
             if (Test.OnlySome) return; // what follows counts the whole sweep
             int wanted = _expected * (Versus ? 1 : 2);
             if (_expected > 0 && _results.Count == wanted) Test.Pass("all-cast", $"{_expected} arcana of {_element}, {_results.Count} results");

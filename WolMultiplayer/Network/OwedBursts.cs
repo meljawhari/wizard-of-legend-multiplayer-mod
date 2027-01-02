@@ -6,6 +6,7 @@ namespace WolMultiplayer.Network
     /// <summary>
     /// An arc of fire bursts at each thing that it strikes and flies on. The host's word breaks the thing on a guest's screen while the guest's own arc is still on its way there: it was 2.0 to 2.2
     /// units off, where the host's had been 1.0 to 1.2 as it burst (ground-aims 2026-12-31_22-55-03, 19.2 s: three icicles, no burst). So the burst is owed until an arc is there.
+    /// The same for the cry of an Aqua Dragon at a thing that it breaks (DragonFlights).
     /// </summary>
     internal sealed class OwedBursts
     {

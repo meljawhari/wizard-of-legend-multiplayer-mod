@@ -33,9 +33,9 @@ namespace SyncCompare
         private Rec? HostsOf(Rec cut, Rule rule)
         {
             string slot = cut.Key.TrimStart('w');
-            long began = cut.T - (long)Math.Round(cut.Num(1) * 1000);
-            var here = Between(_guest.InOrder("snd"), began - SameStartMs, began + SameStartMs + 1).Where(s => s.F[0] == cut.F[0] && AtWizard(_guest, s, slot) != null)
-                .OrderBy(s => Math.Abs(s.T - began)).FirstOrDefault();
+            double heardMs = cut.Num(1) * 1000;
+            var here = Between(_guest.InOrder("snd"), (long)MadeAt(cut, heardMs) - SameStartMs, cut.T + 1).Where(s => s.F[0] == cut.F[0] && OffItsMaking(cut, heardMs, s.T) <= SameStartMs && AtWizard(_guest, s, slot) != null)
+                .OrderBy(s => OffItsMaking(cut, heardMs, s.T)).FirstOrDefault();
             if (here == null || !Time.Steady(here.T, rule.WithinMs) || CastOf(_guest, slot, here) is not { } cast || AtWizard(_guest, here, slot) is not { } way) return null;
             return Between(_host.InOrder("snd"), here.T - rule.WithinMs, here.T + rule.WithinMs + 1).FirstOrDefault(s => s.F[0] == cut.F[0] && AsLoud(s, here)
                 && CastOf(_host, slot, s) is { } its && its.F[0] == cast.F[0] && Math.Abs((s.T - its.T) - (here.T - cast.T)) <= SameStartMs

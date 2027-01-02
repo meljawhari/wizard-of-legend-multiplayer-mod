@@ -119,6 +119,9 @@ namespace WolMultiplayer
         /// <summary>Guest: a friend's wizard that is being brought back to where the host's is.</summary>
         internal static bool IsLed(int id) => IsCopy(id) && _paths[id].IsLed;
 
+        /// <summary>That, or it goes where the host's is stunned, held or shoved.</summary>
+        internal static bool GoesWithHosts(int id) => IsLed(id) || IsCopy(id) && _follows[id] && Time.unscaledTime - _heardAt[id] < GrabFollow.LateSec;
+
 #if DEBUG
         /// <summary>By the last news of the host's wizard.</summary>
         internal static Vector2 HostsPlace(int id) => _host[id];

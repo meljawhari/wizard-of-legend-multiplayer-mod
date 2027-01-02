@@ -13,6 +13,10 @@ namespace WolMultiplayer
     // without such a jump (soak-versus-4p 2026-12-29_22-02-09, 532.6 s; what differed there is not traced). So the host says where each one burst, and the pieces of its body with it, and a guest's flies on until that word
     // is there (DragonEnd). The blows of a dragon are over as it bursts, but those of one that waits were not: in its last step it touched a wizard whom the host's, 0.3 units short of that, never
     // reached, and cried (moments-random-versus 2026-12-31_01-57-21, 41.2 s). So at its end a guest's touches nobody, and the word of the end says whether the host's did.
+    // A dragon also cries at a thing that it breaks. The host's word broke a lamp post on a guest's screen while the guest's own dragon was still on its way there: it met nothing and was silent
+    // (moments-random-versus 2027-01-01_17-06-38, 115.0 s). So that cry is owed, like the burst of an arc of fire (OwedBursts).
+    // And it cries in the middle of its flight, and there a touch can be a graze: the host's two dragons brushed a knight with their heads, 1.4 units from his middle, and cried. On the guest the heads
+    // just missed him and the bodies behind them struck, which the game lets happen in silence (moments-1 2027-01-02_01-33-23, 284.4 s). So the word of where each one is says when it last cried.
     [ModFeature]
     internal static class DragonFlights
     {
@@ -29,20 +33,25 @@ namespace WolMultiplayer
             public DragonEnd? End;      // guest: the host's has burst
             public bool IsPast;         // guest: it touches nobody any more
             public float CriedAt = -DragonEnd.CryRestSec; // at a touch
+            public float CriedAge;      // how old it was then; 0: never
+            public float HostCried;     // guest: how old the host's was
         }
 
         private static readonly List<Flying> _all = new List<Flying>();
         private static readonly List<DragonPlace> _places = new List<DragonPlace>(); // host
         private static readonly AccessTools.FieldRef<AquaDragon, Vector2> Heads = AccessTools.FieldRefAccess<AquaDragon, Vector2>("currentVector");
         private static readonly AccessTools.FieldRef<AquaDragon, int> Life = AccessTools.FieldRefAccess<AquaDragon, int>("lifeStopwatchID");
+        private static readonly System.Type Hunting = AccessTools.Inner(typeof(AquaDragon), "AttackState"); // before those that look into it
+        private static readonly AccessTools.FieldRef<AquaDragon, FSM?> States = AccessTools.FieldRefAccess<AquaDragon, FSM?>("fsm");
+        private static readonly OwedBursts _owedCries = new OwedBursts();
+        private static readonly System.Reflection.MethodInfo Strikes = AccessTools.DeclaredMethod(Hunting, "OnTargetHit");
         private static float _next;
 #if DEBUG
-        internal static int CriesTold; // for shots-apart: heard at the end by the word
+        internal static int CriesTold; // for shots-apart: heard by the word
 #endif
         private const int Tells = 3; // the word is not repeated when it is lost
         private static readonly List<KeyValuePair<int, byte[]>> _ends = new List<KeyValuePair<int, byte[]>>(); // host: how often still
         private static readonly AccessTools.FieldRef<AquaDragon, Attack> Blow = AccessTools.FieldRefAccess<AquaDragon, Attack>("attack");
-        private static readonly System.Type Hunting = AccessTools.Inner(typeof(AquaDragon), "AttackState");
         private static readonly System.Reflection.FieldInfo CryRests = AccessTools.Field(Hunting, "audioStopwatch");
         private static readonly AccessTools.FieldRef<AquaDragon, Tuple<Transform, Attack>[]> Pieces = AccessTools.FieldRefAccess<AquaDragon, Tuple<Transform, Attack>[]>("atkTransArr");
 
@@ -67,7 +76,7 @@ namespace WolMultiplayer
             GoneThings.Sweep(_all, dragon => dragon.It == null);
             h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon), "FixedUpdate"), prefix: new HarmonyMethod(typeof(DragonFlights), nameof(Step)));
             h.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(AquaDragon), "DeadState"), "OnEnter"), prefix: new HarmonyMethod(typeof(DragonFlights), nameof(Bursts)));
-            h.Patch(AccessTools.DeclaredMethod(Hunting, "OnTargetHit"), prefix: new HarmonyMethod(typeof(DragonFlights), nameof(Touches)), postfix: new HarmonyMethod(typeof(DragonFlights), nameof(Touched)));
+            h.Patch(Strikes, prefix: new HarmonyMethod(typeof(DragonFlights), nameof(Touches)), postfix: new HarmonyMethod(typeof(DragonFlights), nameof(Touched)));
         }
 
         // The game cries at a touch, but not again so soon.
@@ -75,7 +84,24 @@ namespace WolMultiplayer
 
         private static void Touched(State<AquaDragon> __instance, bool __state)
         {
-            if (__state && _all.Count > 0 && _all.Find(f => ReferenceEquals(f.It, __instance.parent)) is Flying one) one.CriedAt = Time.time;
+            if (__state && _all.Count > 0 && _all.Find(f => ReferenceEquals(f.It, __instance.parent)) is Flying one) HasCried(one);
+        }
+
+        private static void HasCried(Flying one)
+        {
+            one.CriedAt = Time.time;
+            if (AgeOf(one.It) is float ran) one.CriedAge = ran + one.Waited;
+        }
+
+        // Guest: the host's touched somebody in the middle of its flight, and this one went by.
+        private static void CriesAsTheHosts(Flying one)
+        {
+            HasCried(one);
+            if (CryRests.GetValue(States(one.It)!.GetState("Attack")) is ChaosQuickStopwatch rests) rests.IsRunning = true; // as the game does it: a touch right after this is silent
+            SoundManager.PlayWithDistAndSPR("AquaWhoosh", one.It.transform.position, 1f);
+#if DEBUG
+            CriesTold++;
+#endif
         }
 
         // Guest, in each step of the physics. One whose clock is set back, as after a standstill of the host's game, strikes again.
@@ -99,6 +125,7 @@ namespace WolMultiplayer
             _all.Clear();
             _places.Clear();
             _ends.Clear();
+            _owedCries.Clear();
             _next = 0f;
 #if DEBUG
             CriesTold = 0;
@@ -157,8 +184,37 @@ namespace WolMultiplayer
             if (one != null) one.End = end;
         }
 
+        /// <summary>Guest: the host's word has broken something here with a blow of water.</summary>
+        internal static void WaterBroke(Vector2 at)
+        {
+            if (_all.Count > 0) _owedCries.Owe(at.x, at.y, NearestHunter(at, out _), Time.time);
+        }
+
+        private static void CryAsOwed() => _owedCries.Look(Time.time, (x, y) => NearestHunter(new Vector2(x, y), out _), (x, y) =>
+        {
+            // With nobody it is as at a thing that breaks: the dragon looks for its target anew, and cries if it has not just done so.
+            if (NearestHunter(new Vector2(x, y), out var one) <= OwedBursts.Passes) Strikes.Invoke(States(one!.It)!.currentState, new object?[] { null });
+        });
+
+        // How far off the head of the nearest one is that strikes what it meets.
+        private static float NearestHunter(Vector2 at, out Flying? nearest)
+        {
+            nearest = null;
+            float least = float.MaxValue;
+            foreach (var one in _all)
+            {
+                if (one.It == null || one.IsPast || !Hunting.IsInstanceOfType(States(one.It)?.currentState)) continue;
+                float away = Vector2.Distance(one.It.transform.position, at);
+                if (away >= least) continue;
+                least = away;
+                nearest = one;
+            }
+            return least;
+        }
+
         private static void WaitForTheEnd()
         {
+            if (_owedCries.Any) CryAsOwed();
             if (_all.Count == 0 || !NetManager.IsConnected || NetManager.IsHost) return;
             foreach (var one in _all)
             {
@@ -193,7 +249,8 @@ namespace WolMultiplayer
                 _places.Add(new DragonPlace
                 {
                     Caster = one.Caster, Cast = one.Cast, Number = one.Number, AgeMs = WireFit.Ms("age of a dragon", age),
-                    X = at.x, Y = at.y, Way = SharedRun.Way(way.x, way.y)
+                    X = at.x, Y = at.y, Way = SharedRun.Way(way.x, way.y),
+                    CriedMs = one.CriedAge > 0f ? WireFit.Ms("age of a dragon at its cry", one.CriedAge) : (ushort)0
                 });
             }
             if (_places.Count > 0) NetManager.SendMsg(MsgType.DragonFlight, DragonFlightWire.Write(_places));
@@ -202,7 +259,12 @@ namespace WolMultiplayer
         private static void Hear(List<DragonPlace> places)
         {
             foreach (var place in places)
-                _all.FindLast(f => f.It != null && f.Caster == place.Caster && f.Cast == place.Cast && f.Number == place.Number)?.Way.Hears(place);
+            {
+                var one = _all.FindLast(f => f.It != null && f.Caster == place.Caster && f.Cast == place.Cast && f.Number == place.Number);
+                if (one == null) continue;
+                one.Way.Hears(place);
+                one.HostCried = Mathf.Max(one.HostCried, place.CriedMs / 1000f);
+            }
         }
 
         private static void Step(AquaDragon __instance)
@@ -213,6 +275,7 @@ namespace WolMultiplayer
             EndBlows(one);
             if (!(AgeOf(__instance) is float ran)) return;
             float age = ran + one.Waited;
+            if (DragonEnd.Owes(one.HostCried, one.CriedAge, age)) CriesAsTheHosts(one);
             Vector2 at = one.Body.position, way = Heads(__instance);
             one.Way.Is(age, at.x, at.y, Mathf.Atan2(way.y, way.x));
             one.Way.Step(out float x, out float y, out float turn);

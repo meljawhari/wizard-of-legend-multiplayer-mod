@@ -37,6 +37,12 @@ tutorial-far          profiles=fresh,cleared timeout=600
 tutorial-path-3p    3 profiles=fresh,cleared,cleared timeout=600
 mirror-probe-early-join
 coop-hub-3          3 timeout=420
+# Group Balance: what two, three and four wizards get (GroupBalanceProof.cs).
+group-balance         timeout=600
+group-balance       3 timeout=600
+group-balance       4 timeout=600
+group-balance-versus 3 timeout=480
+menus-balance       1 nocompare=too-short timeout=420
 versus-2p
 versus-3p           3 timeout=420 window=4:3
 versus-duel           timeout=420

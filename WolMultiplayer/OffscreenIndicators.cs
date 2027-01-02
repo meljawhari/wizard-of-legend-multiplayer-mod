@@ -20,6 +20,8 @@ namespace WolMultiplayer
         private const float PausedHeight = 2.75f; // PauseHud's "Paused" sits here, as the game's own prompts do
         private const float PausedLine = 1.2f;    // its height, in font sizes
         private const float FallenHeight = 1f;    // just above a body on the floor
+        // What of a wizard its own name keeps free when it gives way: units over the feet, and to each side.
+        private const float FallenTop = 0.9f, StandingTop = 1.6f, BodySide = 0.4f;
         private const float NameRefreshSec = 0.5f;
         private static readonly bool[] FallenFirst = { true, false };
 
@@ -52,29 +54,26 @@ namespace WolMultiplayer
         internal static int ArrowsOnMap;   // must stay 0
         internal static int ArrowsOffMap;  // that would have been on it
         internal static int ArrowsOffRelics; // the same for the own relics
+        internal static int ArrowsAside; // that stood elsewhere than the edge point that is right, for whatever was there
+        internal static bool IsAside(int slot) => _hud != null && _hud._tagPlaces.IsAside(slot); // the name of this one
         internal static int ArrowsOffBossBar; // that would have been on the boss's bar, whether or not it gave way
 
         private static Rect OnScreen(UnityEngine.UI.Graphic part)
         {
-            var corners = new Vector3[4];
-            part.rectTransform.GetWorldCorners(corners);
-            var canvas = part.canvas;
-            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-            Vector2 low = RectTransformUtility.WorldToScreenPoint(camera, corners[0]);
-            Vector2 high = RectTransformUtility.WorldToScreenPoint(camera, corners[2]);
-            return Rect.MinMaxRect(low.x, Screen.height - high.y, high.x, Screen.height - low.y);
+            ScreenBox box = CanvasPlace.Box(part.canvas, part.rectTransform);
+            return Rect.MinMaxRect(box.Left, box.Top, box.Right, box.Bottom);
         }
 #endif
 
         private readonly string[] _names = new string[NetManager.MaxSlots]; // as they fit
         private readonly int[] _nameSizes = new int[NetManager.MaxSlots];
         private readonly bool[] _away = new bool[NetManager.MaxSlots];
-        private readonly TagStack _stack = new TagStack(NetManager.MaxSlots);
+        private readonly NearestPlace _tagPlaces = new NearestPlace(NetManager.MaxSlots), _arrowPlaces = new NearestPlace(NetManager.MaxSlots);
         private readonly List<ScreenBox> _placed = new List<ScreenBox>(NetManager.MaxSlots); // tags, then arrows
-        private readonly List<ScreenBox> _taken = new List<ScreenBox>(NetManager.MaxSlots * 2 + 3); // the same and the game's bars, for the arrows
+        private readonly List<ScreenBox> _taken = new List<ScreenBox>(NetManager.MaxSlots * 4 + 8); // what the next name or arrow goes around
         private readonly GUIContent _content = new GUIContent();
         private static OffscreenIndicators? _hud;
-        private struct Sign { public Player Wizard; public int Slot; public ScreenBox Box; public bool Arrow; public Vector2 Way; }
+        private struct Sign { public Player Wizard; public int Slot; public ScreenBox Box; public bool Arrow; public Vector2 Target; }
         private readonly List<Sign> _signs = new List<Sign>(NetManager.MaxSlots); // of this frame, names first
         private int _placedFrame = -1;
         private bool _any, _health;
@@ -146,12 +145,10 @@ namespace WolMultiplayer
             _signs.Clear();
             _placed.Clear();
             _taken.Clear();
-            _stack.Clear();
             // All of this and the words "Paused" are placed first, so tags and arrows have to go around them.
-            ReserveScreen(camera, _stack, Room * _pixel);
+            AddScreen(camera, _taken);
             PlacePaused(camera, _fontSize);
-            ReservePaused(_stack);
-            ScreenBox? notice = Notice();
+            _taken.AddRange(_words);
             for (int slot = 0; slot < NetManager.MaxSlots && slot < players.Length; slot++)
             {
                 var wizard = players[slot];
@@ -167,21 +164,24 @@ namespace WolMultiplayer
                 for (int slot = 0; slot < NetManager.MaxSlots && slot < players.Length; slot++)
                     if (slot != own && players[slot] != null && players[slot].gameObject.activeInHierarchy && !_away[slot] && players[slot].IsDead == fallen)
                         PlaceTag(camera, players[slot], slot);
-            _taken.AddRange(_placed);
-            _taken.AddRange(_fixed);
-            _taken.AddRange(_words);
-            PingEmoteHud.AddMarks(camera, _taken);
             ScreenBox? map = null, boss = null, relics = null;
+            bool looked = false;
             for (int slot = 0; arrows && slot < NetManager.MaxSlots && slot < players.Length; slot++)
             {
-                if (!_away[slot]) continue;
-                map ??= SmallMap();
-                // Only arrows go around it: names, words and expressions stay with their wizard. In a wide, low window the game's bars
-                // reach further down than ScreenEdge.TopBars (attack-meets 2026-12-28_05-09-56: to 14 % of 1398x586).
-                if (boss == null && (boss = NoticePlace.BossBar()) is ScreenBox bar) _taken.Add(bar);
-                // The own relics lie under the health bar, below ScreenEdge.TopBars too (playthrough-air 2026-12-28_13-56-11: to 19 % of 1280x720).
-                if (relics == null && (relics = OwnStatusBar.Relics) is ScreenBox row) _taken.Add(row);
-                PlaceArrow(players[slot], slot, ToGui(BodyOf(camera, players[slot])), map, notice, relics);
+                // A body in versus lies there until the next round: nobody has to find it. In co-op its player can get up again.
+                if (!_away[slot] || players[slot].IsDead && CameraFocus.IsVersus()) continue;
+                if (!looked)
+                {
+                    looked = true;
+                    // Only arrows go around these: names, words and expressions stay with their wizard. In a wide, low window the game's bars
+                    // reach further down than ScreenEdge.TopBars (attack-meets 2026-12-28_05-09-56: to 14 % of 1398x586).
+                    // The own relics lie under the health bar, below ScreenEdge.TopBars too (playthrough-air 2026-12-28_13-56-11: to 19 % of 1280x720).
+                    if ((map = SmallMap()) is ScreenBox shown) _taken.Add(shown);
+                    if ((boss = NoticePlace.BossBar()) is ScreenBox bar) _taken.Add(bar);
+                    if ((relics = OwnStatusBar.Relics) is ScreenBox row) _taken.Add(row);
+                    if (EquipmentPanel.Box is ScreenBox panel) _taken.Add(panel);
+                }
+                PlaceArrow(players[slot], slot, ToGui(BodyOf(camera, players[slot])), map, boss, relics);
             }
             return true;
         }
@@ -189,61 +189,56 @@ namespace WolMultiplayer
         // -- What is on the screen already. Whatever is drawn for a wizard goes around all of it: names, "Paused", arrows and,
         // through ReserveScreen, expressions. A new thing on the screen belongs in LookAround, and nowhere else.
 
-        private static ScreenBox? _bar, _friends; // with room to stay beside them while a name is raised
-        private static readonly List<ScreenBox> _scores = new List<ScreenBox>(NetManager.MaxSlots); // of versus, with room
         private static readonly List<ScreenBox> _fixed = new List<ScreenBox>(NetManager.MaxSlots + 4); // all of them as they are
         private static readonly List<ScreenBox> _words = new List<ScreenBox>(NetManager.MaxSlots); // "Paused"
         private static int _lookedFrame = -1;
 
         // Once a frame.
-        private static void LookAround(float room)
+        private static void LookAround()
         {
             if (_lookedFrame == Time.frameCount) return;
             _lookedFrame = Time.frameCount;
             _fixed.Clear();
-            _scores.Clear();
-            _bar = Around(OwnStatusBar.Box, room);
-            _friends = Around(FriendBars.Box, room);
-            Around(ConnectionHud.Box, room);
-            foreach (ScreenBox score in VersusScreen.Scores) _scores.Add(Around(score, room)!.Value);
-            Around(VersusScreen.Prompt, room); // in the middle of the screen: a name goes above it, not beside it
+            Add(OwnStatusBar.Box);
+            Add(FriendBars.Box);
+            Add(ConnectionHud.Box);
+            _fixed.AddRange(VersusScreen.Scores);
+            Add(VersusScreen.Prompt);
         }
 
-        private static ScreenBox? Around(ScreenBox? thing, float room)
+        private static void Add(ScreenBox? thing)
         {
-            if (!(thing is ScreenBox box)) return null;
-            _fixed.Add(box);
-            return new ScreenBox(box.Left - room - 1f, box.Top, box.Right + room + 1f, box.Bottom);
+            if (thing is ScreenBox box) _fixed.Add(box);
         }
 
-        /// <summary>The marks, the game's notice, the bars, the connection display and the scores.</summary>
-        internal static void ReserveScreen(Camera camera, TagStack stack, float room)
+        // The marks, the game's notice, the bars, the connection display and the scores.
+        private static void AddScreen(Camera camera, List<ScreenBox> boxes)
         {
-            LookAround(room);
-            PingEmoteHud.ReserveMarks(camera, stack);
-            if (Notice() is ScreenBox line) stack.Reserve(line);
-            foreach (ScreenBox thing in _fixed) stack.Reserve(thing);
+            LookAround();
+            PingEmoteHud.AddMarks(camera, boxes);
+            if (Notice() is ScreenBox line) boxes.Add(line);
+            boxes.AddRange(_fixed);
         }
 
-        internal static void ReservePaused(TagStack stack)
+        /// <summary>The same and the words "Paused", for the expressions.</summary>
+        internal static void ReserveScreen(Camera camera, TagStack stack, int fontSize)
         {
+            PlacePaused(camera, fontSize);
+            _around.Clear();
+            AddScreen(camera, _around);
+            foreach (ScreenBox thing in _around) stack.Reserve(thing);
             foreach (ScreenBox word in _words) stack.Reserve(word);
         }
 
-        // Beside the bars and scores, then on top of what else is in the way. x: the middle. Returns how far up it went.
-        private static float Clear(ref float x, ref float bottom, float half, float height, TagStack stack, int slot, float room)
+        private static ScreenBox WholeScreen => new ScreenBox(0f, 0f, Screen.width, Screen.height);
+
+        // The wizard itself: what is written for it goes around it as well, and comes to stand beside or below it where there is no room above.
+        private static ScreenBox OwnBody(Camera camera, Player wizard)
         {
-            ScreenBox? ping = ConnectionHud.Box; // at the top right
-            x = ScreenEdge.LeftOf(x, half, bottom - height, bottom, ping);
-            var box = new ScreenBox(x - half, bottom - height, x + half, bottom);
-            ScreenEdge.Beside(ref box, _bar, Screen.width);
-            ScreenEdge.Beside(ref box, _friends, Screen.width);
-            ScreenEdge.BesideAll(ref box, _scores, Screen.width);
-            x = Mathf.Round(box.Left + half);
-            float up = stack.Place(slot, x - half, x + half, bottom - height, bottom, room);
-            bottom -= up;
-            x = Mathf.Round(ScreenEdge.LeftOf(x, half, bottom - height, bottom, ping)); // raised into it
-            return up;
+            Vector3 feet = wizard.transform.position;
+            Vector2 low = ToGui(camera.WorldToViewportPoint(feet + Vector3.left * BodySide));
+            Vector2 high = ToGui(camera.WorldToViewportPoint(feet + new Vector3(BodySide, wizard.IsDead ? FallenTop : StandingTop)));
+            return new ScreenBox(low.x, high.y, high.x, low.y);
         }
 
         private static Vector3 BodyOf(Camera camera, Player wizard) =>
@@ -255,13 +250,14 @@ namespace WolMultiplayer
             return body.x >= 0f && body.x <= 1f && body.y >= 0f && body.y <= 1f;
         }
 
-        private static readonly TagStack _pausedStack = new TagStack(NetManager.MaxSlots);
+        private static readonly NearestPlace _pausedPlaces = new NearestPlace(NetManager.MaxSlots);
+        private static readonly List<ScreenBox> _around = new List<ScreenBox>(NetManager.MaxSlots * 4 + 8); // what the next word goes around
         private static readonly Vector2?[] _paused = new Vector2?[NetManager.MaxSlots];
         private static int _pausedFrame = -1;
 
         /// <summary>
         /// Where the word "Paused" stands above a wizard: the bottom middle of it. All of it stays on the screen, and it goes around
-        /// what a name goes around, and on top of the one of a wizard beside it. Null: there is none.
+        /// what a name goes around, and the one of a wizard beside it. Null: there is none.
         /// </summary>
         internal static Vector2? PausedPlace(Camera camera, int slot, int fontSize)
         {
@@ -274,21 +270,22 @@ namespace WolMultiplayer
         {
             if (_pausedFrame == Time.frameCount) return;
             _pausedFrame = Time.frameCount;
-            _pausedStack.Clear();
+            _around.Clear();
             _words.Clear();
             var players = GameController.playerScripts;
             float half = PausedWidth * fontSize / 20f, height = fontSize * PausedLine, room = Room * fontSize / 10f;
-            ReserveScreen(camera, _pausedStack, room);
+            AddScreen(camera, _around);
             for (int slot = 0; slot < _paused.Length; slot++)
             {
                 _paused[slot] = null;
                 if (slot == SessionLoadout.OwnSlot || slot >= players.Length || players[slot] == null || !players[slot].gameObject.activeInHierarchy) continue;
                 if (!PauseSync.IsMenuOpen(slot) || !IsOnScreen(camera, players[slot])) continue;
                 Vector2 at = TagPlace(camera, players[slot], PausedHeight);
-                float x = Mathf.Round(ScreenEdge.Inside(Screen.width, at.x, half)), bottom = Mathf.Max(at.y, height);
-                Clear(ref x, ref bottom, half, height, _pausedStack, slot, room);
-                _paused[slot] = new Vector2(x, bottom);
-                _words.Add(new ScreenBox(x - half, bottom - height, x + half, bottom));
+                _around.Add(OwnBody(camera, players[slot]));
+                ScreenBox word = _pausedPlaces.Find(slot, new ScreenBox(at.x - half, at.y - height, at.x + half, at.y), _around, WholeScreen, room);
+                _around[_around.Count - 1] = word; // the others go around the word, not around the wizard
+                _paused[slot] = new Vector2((word.Left + word.Right) * 0.5f, word.Bottom);
+                _words.Add(word);
             }
         }
 
@@ -347,12 +344,7 @@ namespace WolMultiplayer
             }
             if (low.x > high.x) return null;
             float unit = 1f / text.pixelsPerUnit;
-            var root = text.canvas.rootCanvas;
-            var camera = root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
-            Vector2 one = RectTransformUtility.WorldToScreenPoint(camera, text.rectTransform.TransformPoint(low * unit));
-            Vector2 other = RectTransformUtility.WorldToScreenPoint(camera, text.rectTransform.TransformPoint(high * unit));
-            return new ScreenBox(Mathf.Min(one.x, other.x), Screen.height - Mathf.Max(one.y, other.y),
-                Mathf.Max(one.x, other.x), Screen.height - Mathf.Min(one.y, other.y));
+            return CanvasPlace.Box(text.canvas, text.rectTransform.TransformPoint(low * unit), text.rectTransform.TransformPoint(high * unit));
         }
         private static FieldInfo? _noticeField;
 
@@ -388,18 +380,15 @@ namespace WolMultiplayer
             float barSpace = _health ? (BarHeight + Gap) * _pixel : 0f;
             float height = barSpace + _fontSize;
             float half = Mathf.Ceil(WidthOf(slot) * 0.5f);
-#if DEBUG
-            float middle = at.x;
-#endif
-            at.x = Mathf.Round(ScreenEdge.Inside(Screen.width, at.x, half));
-            bottom = Mathf.Max(bottom, height);
-            float up = Clear(ref at.x, ref bottom, half, height, _stack, slot, Room * _pixel);
-            var box = new ScreenBox(at.x - half, bottom - height, at.x + half, bottom);
+            _taken.Add(OwnBody(camera, wizard));
+            ScreenBox box = _tagPlaces.Find(slot, new ScreenBox(at.x - half, bottom - height, at.x + half, bottom), _taken, WholeScreen, Room * _pixel);
+            _taken.RemoveAt(_taken.Count - 1); // the other names do not go around this wizard
             if (EquipmentPanel.Hides(box)) return; // so is the wizard
+            _taken.Add(box);
 #if DEBUG
             TagOf[slot] = box;
-            if (Mathf.Abs(ScreenEdge.Inside(Screen.width, middle, half) - middle) > 1f) HeldInTags++;
-            if (up != 0f) RaisedTags++;
+            if (Mathf.Abs(ScreenEdge.Inside(Screen.width, at.x, half) - at.x) > 1f) HeldInTags++;
+            if (_tagPlaces.IsAside(slot)) RaisedTags++;
             foreach (ScreenBox other in _placed)
                 if (box.Left < other.Right && box.Right > other.Left && box.Top < other.Bottom - 0.5f && box.Bottom - 0.5f > other.Top) CoveredTags++;
             if (box.Left < -1f || box.Right > Screen.width + 1f) CutTags++;
@@ -433,36 +422,24 @@ namespace WolMultiplayer
         }
 
         // One column at the screen edge: arrow, name, health.
-        private void PlaceArrow(Player wizard, int slot, Vector2 target, ScreenBox? map, ScreenBox? notice, ScreenBox? relics)
+        private void PlaceArrow(Player wizard, int slot, Vector2 target, ScreenBox? map, ScreenBox? boss, ScreenBox? relics)
         {
-            float width = WidthOf(slot);
+            float width = Mathf.Ceil(WidthOf(slot));
             float arrow = ArrowSize * _pixel;
             float height = arrow + Gap * _pixel + _fontSize + (_health ? (Gap + BarHeight) * _pixel : 0f);
+            float margin = EdgeMargin * _pixel;
 
-            var middle = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-            Vector2 way = target - middle;
-            ScreenEdge.Place(Screen.width, Screen.height, way.x, way.y, width, height, EdgeMargin * _pixel, map,
-                out float centreX, out float centreY);
-            float left = Mathf.Round(centreX - width * 0.5f), top = Mathf.Round(centreY - height * 0.5f);
-            var box = new ScreenBox(left, top, left + width, top + height);
-#if DEBUG
-            ScreenEdge.Place(Screen.width, Screen.height, way.x, way.y, width, height, EdgeMargin * _pixel, out float outX, out float outY);
-            if (Mathf.Abs(outX - centreX) + Mathf.Abs(outY - centreY) > 1f) ArrowsOffMap++;
-#endif
-
-#if DEBUG
-            if (relics is ScreenBox own && box.Overlaps(own)) ArrowsOffRelics++;
-#endif
-            ScreenEdge.Beside(ref box, relics, Screen.width);
-            ScreenEdge.Beside(ref box, EquipmentPanel.Box, Screen.width);
-#if DEBUG
-            if (NoticePlace.BossBar() is ScreenBox under && box.Overlaps(under)) ArrowsOffBossBar++;
-#endif
-            ScreenEdge.Stack(ref box, _taken, map, Screen.width, Screen.height, notice);
+            Vector2 way = target - new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            ScreenBox right = ScreenEdge.AtEdge(Screen.width, Screen.height, way.x, way.y, width, height, arrow * 0.5f, margin);
+            ScreenBox box = _arrowPlaces.Find(slot, right, _taken, ScreenEdge.ForArrows(Screen.width, Screen.height, margin), Room * _pixel);
             _placed.Add(box);
             _taken.Add(box);
-            _signs.Add(new Sign { Wizard = wizard, Slot = slot, Box = box, Arrow = true, Way = way });
+            _signs.Add(new Sign { Wizard = wizard, Slot = slot, Box = box, Arrow = true, Target = target });
 #if DEBUG
+            if (_arrowPlaces.IsAside(slot)) ArrowsAside++;
+            if (map is ScreenBox small && right.Overlaps(small)) ArrowsOffMap++;
+            if (relics is ScreenBox own && right.Overlaps(own)) ArrowsOffRelics++;
+            if (boss is ScreenBox under && right.Overlaps(under)) ArrowsOffBossBar++;
             Rect icons = OnScreen(GameUI.goldIcon);
             if (GameUI.goldIcon.isActiveAndEnabled && box.Overlaps(new ScreenBox(icons.xMin, icons.yMin, icons.xMax, icons.yMax))) ArrowsOnMoney++;
             if (GameUI.goldIcon.isActiveAndEnabled && way.y > 0f && box.Left < icons.xMax && box.Right > icons.xMin) ArrowsAboveMoney++;
@@ -475,16 +452,19 @@ namespace WolMultiplayer
             Player wizard = sign.Wizard;
             int slot = sign.Slot;
             ScreenBox box = sign.Box;
-            Vector2 way = sign.Way;
             float arrow = ArrowSize * _pixel;
             float x = Mathf.Round((box.Left + box.Right) * 0.5f);
             var icon = new Rect(x - arrow * 0.5f, box.Top, arrow, arrow);
             Matrix4x4 upright = GUI.matrix;
-            GUIUtility.RotateAroundPivot(Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg, icon.center);
+            // From where it stands: whatever had to give way is not on the line from the middle of the screen to the wizard.
+            GUIUtility.RotateAroundPivot(PointsTo.Degrees(icon.center.x, icon.center.y, sign.Target.x, sign.Target.y), icon.center);
             Color tint = Color.Lerp(wizard.capeColor, Color.white, 0.35f);
             tint.a = 1f;
             GUI.color = tint;
             GUI.DrawTexture(icon, _arrow!);
+#if DEBUG
+            AutoTest.PointingWatch.Arrow(wizard, slot, icon, GUI.matrix, box);
+#endif
             GUI.matrix = upright;
 
             float nameTop = icon.yMax + Gap * _pixel;

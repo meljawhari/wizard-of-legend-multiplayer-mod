@@ -35,10 +35,10 @@ LightningSword::OnEntityHit	over:TouchUndo.SwordsGoFor	back	the swords that it c
 PhantomRogue::OnTargetHit	over:HeldTarget.GoOver	short	it strikes at whom it met, twice, and is gone. A friend's copy waits for the word (copiesWait)
 PoisonBolasProjectile::OnTargetHit	over:HeldTarget.GoOver	short	it glides to the first one that it met and strikes there once; the signature's pools are taken back (TouchUndo.PutOut). A friend's copy does nothing before the word (copiesWait)
 Twister::OnTargetHit	nobody	waits	an enemy's: a guest's counts the touches of the host's
-VacuumFlame::OnTargetHit	nobody	back	it stops there and opens; it flies on if the host's met nobody (TouchUndo.GoOn)
+VacuumFlame::OnTargetHit	nobody	back	it stops there and opens; it flies on if the host's met nobody (TouchUndo.GoOn), but not if the host ended it at that very place at its player's word (ArcanaMeets.EndedForItsPlayer). A friend's copy waits for the word (copiesWait)
 WaterBallProjectile::OnTargetHit	nobody	back	it flies on more slowly; as fast as before if the host's met nobody (TouchUndo.GoOn)
 WindArcherChargedArrow::OnTargetHit	nobody	back	it stops there and strikes; it flies on if the host's met nobody (TouchUndo.GoOn). A friend's copy waits for the word (copiesWait)
-WindBall::OnTargetHit	nobody	back	it stops there and blows; it flies on if the host's met nobody (TouchUndo.GoOn)
+WindBall::OnTargetHit	nobody	back	it stops there and blows; it flies on if the host's met nobody (TouchUndo.GoOn), but not if the host ended it at that very place at its player's word (ArcanaMeets.EndedForItsPlayer). A friend's copy waits for the word (copiesWait)
 IonSpike::OnTargetHit	noted	back	three spikes around each one that it met, and each is told; the list is only asked who had them already (TouchUndo.PutOut)
 WindFalcon::OnTargetHit	over:TouchUndo.FalconsGoFor	back	it dives at whom it met, again and again (TouchUndo.GoOn, PutOut)
 CreepingTendril::OnTargetColHit	over:TouchUndo.GrowsAgain	back	the next one grows from whom it met (ArcanaMeets.TurnNext, TouchUndo.PutOut)

@@ -18,6 +18,10 @@ Attack.onHitAtkInfo	Attack.ExecuteAttack	only a memory of the last blow; the nex
 Attack.targetHealth	Attack.ExecuteAttack	only a memory of the last blow; the next one writes it
 AxeSticks.LandsHere set_enabled	-	on a Whirling Axe, which is made anew for each cast
 BlobSplitSync.GuestSplit SetParent	-	the parts of a blob are enemies, which are made anew
+ClearView.MakeOne SetParent	-	our own picture, from no store of the game
+ClearView.Follow set_localScale	-	our own picture, from no store of the game
+ClearView.Make SetParent	-	our own picture, from no store of the game
+ClearView.SetLayer set_layer	-	our own picture, from no store of the game
 EnemyTarget.PlaceOf set_parent	-	on an object that the mod has just made
 EntitySpawnSync.Create set_localScale	-	on an object that the mod has just made
 EveryoneSummary.Fit set_localScale	-	our own window or a line of the game's screens, from no store
@@ -53,6 +57,7 @@ ParticleEffect.reqFollowTrans	ParticleEffect.Stop	as ShockSpear.Start: the glow 
 ParticleEffect.followTransform	ParticleEffect.Stop	as Player.HandleHealthRegen: the glow stops at its end, and stopping lets go of whom it follows
 Projectile.boomerangReturning	Projectile.ResetProjectile	the end of each flight sets it
 Projectile.calculatedDamage	Projectile.UpdateCalculatedDamage	Projectile.Start calls it, and a shot from a store is started for each use
+Projectile.disableOnHit	-	on a Wind Falcon, which is made anew each time (Projectile.CreateProjectile)
 Projectile.flagForReset	Projectile.ResetProjectile	the end of each flight sets it
 Projectile.flyTime	-	only on the spells and shots of wizards, minions or small enemies, which are made anew each time
 Projectile.forcedReturn	Projectile.ResetProjectile	the end of each flight sets it
@@ -69,6 +74,13 @@ Projectile.ricochetCounter	-	only on the spells and shots of wizards, minions or
 Projectile.rotationVector	Projectile.Start	a shot from a store is started for each use
 Projectile.updateVelocity	HostsWord.GiveBack	when it goes on, and when it comes out of the store (HostsWord.ComesUp); ShotPlaceSync does it for an orb that bursts
 PvpWinTokenWidenPatch.Prefix SetParent	-	our own window or a line of the game's screens, from no store
+PvpWinTokenWidenPatch.RowFor SetParent	-	our own row of the score, made anew for each arena, from no store
+PvpWinTokenWidenPatch.RowFor set_layer	-	our own row of the score, made anew for each arena, from no store
+VersusScore.Fill SetParent	-	a row of the score, ours or the arena's own, which goes with the arena, from no store
+VersusScore.Fill set_localScale	-	a row of the score, ours or the arena's own, which goes with the arena, from no store
+VersusScore.Follow set_localScale	-	our own frame of the score or a place in it, made anew for each arena, from no store
+VersusScore.Part SetParent	-	our own frame of the score or a place in it, made anew for each arena, from no store
+VersusScore.Part set_layer	-	our own frame of the score or a place in it, made anew for each arena, from no store
 RailBursts.Burst set_radius	-	the circle is made anew for each burst
 ReboundSync.Rest set_enabled	ReboundSync.Wake	it follows only spells that are made anew, and Wake shows them again
 ReboundSync.Rest set_simulated	ReboundSync.Wake	it follows only spells that are made anew, and Wake switches them on again

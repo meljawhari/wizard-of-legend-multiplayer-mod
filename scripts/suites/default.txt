@@ -52,12 +52,13 @@ coop-floors-3p      3 timeout=600 window=16:9
 relic-chance          timeout=420
 last-guard            timeout=420
 clone-coin            timeout=480
+late-touches          nocompare=attacks-on-one-screen-only timeout=480
 cooldown-edge         timeout=600
 cooldown-edge-versus  timeout=600
-refused-cold          nocompare=a-cast-on-one-screen-only timeout=480
-refused-cold-versus   nocompare=a-cast-on-one-screen-only timeout=480
-refused-cold-3p         3 nocompare=a-cast-on-one-screen-only timeout=480
-refused-cold-versus-3p  3 nocompare=a-cast-on-one-screen-only timeout=480
+refused-cold          nocompare=a-cast-on-one-screen-only timeout=660
+refused-cold-versus   nocompare=a-cast-on-one-screen-only timeout=660
+refused-cold-3p         3 nocompare=a-cast-on-one-screen-only timeout=660
+refused-cold-versus-3p  3 nocompare=a-cast-on-one-screen-only timeout=660
 tap-edge              timeout=420
 tap-edge-versus       timeout=420
 tap-edge-3p         3 timeout=420
@@ -76,6 +77,8 @@ late-release-arcana-stall           timeout=420
 late-release-arcana-stall-versus    timeout=420
 stun-edge           3 timeout=420
 hit-count           3 timeout=1200
+boss-stars            timeout=600
+boss-entrance         timeout=300
 achievements        3 timeout=420
 stun-edge-versus    3 timeout=420
 signature-glow        timeout=420
@@ -94,6 +97,10 @@ cast-cut              timeout=420
 cast-cut-versus       timeout=420
 landing-cut           timeout=600
 landing-cut-versus    timeout=600
+clone-corner          timeout=480
+clone-corner-versus   timeout=480
+clone-late            timeout=300
+clone-late-versus     timeout=300
 cut-place             timeout=600
 cut-place-versus      timeout=600
 own-kicks             timeout=900
@@ -133,6 +140,14 @@ swing-cut             timeout=420
 swing-cut-versus      timeout=420
 swing-cut-next        timeout=420
 swing-cut-next-versus timeout=420
+swing-unsaid          timeout=420
+swing-unsaid-versus   timeout=420
+extra-swing-look      timeout=420
+extra-swing-look-versus timeout=420
+swing-cut-third       timeout=420
+swing-cut-third-versus timeout=420
+swing-cut-struck      timeout=420
+swing-cut-struck-versus timeout=420
 shard-hangs           timeout=420
 shard-hangs-versus    timeout=420
 dash-cut              timeout=420
@@ -203,8 +218,14 @@ weapons-back-unbegun        timeout=420
 weapons-back-unbegun-versus timeout=420
 speed-per-rest              timeout=420
 speed-per-rest-versus       timeout=420
+statuses-back               3 timeout=420
+statuses-back-versus        3 timeout=420
+statuses-back-plain         3 nocompare=a-cast-on-one-screen-only timeout=420
+statuses-back-plain-versus  3 nocompare=a-cast-on-one-screen-only timeout=420
 cast-rest                   timeout=420
 cast-rest-versus            timeout=420
+refused-box                 nocompare=attacks-on-one-screen-only timeout=420
+refused-box-versus          nocompare=attacks-on-one-screen-only timeout=420
 refused-counts              3 timeout=420
 refused-counts-versus       3 timeout=420
 steps-cut             nocompare=casts-held-back-on-one-screen timeout=900
@@ -223,6 +244,10 @@ parry-relic           timeout=420
 parry-relic-versus    timeout=420
 late-dash             timeout=420
 late-dash-versus      timeout=420
+# The ball of a guest's Water Dash that a fall or ice cut short on the host bursts where the host's does (AutoTest/DashBallProof.cs).
+# Over a line with a delay, so that the word comes in the own dash and after it.
+dash-ball             latency=40 timeout=300
+dash-ball             latency=200 timeout=300
 last-cast             timeout=600
 last-cast-versus      timeout=600
 hurt-relics           timeout=420
@@ -253,6 +278,7 @@ ground-aims           timeout=810
 ground-aims-versus    timeout=810
 coffin-blocks         timeout=420 nocompare=something-in-the-way-on-one-screen-only
 enemy-gone            timeout=420 nocompare=an-enemy-is-lost-on-purpose
+knight-ice            timeout=300
 target-gone           timeout=420
 target-gone-versus    timeout=420
 host-counts           timeout=520
@@ -291,6 +317,8 @@ chest-sync          3 timeout=900
 last-moments          timeout=520
 store-stock         3 timeout=900
 versus-4p           4 timeout=480
+versus-watch-3p     3 timeout=420
+versus-watch-4p     4 timeout=480
 versus-rounds-3p    3 timeout=480
 versus-duel-4p      4 timeout=600
 

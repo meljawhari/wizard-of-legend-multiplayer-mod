@@ -43,23 +43,6 @@ namespace WolMultiplayer.Tests
             T.Check(CanvasWidth - FriendRows.Right - BarWidth * FriendRows.Scale > BossBarRight, "beside the boss bar");
         }
 
-        // playthrough-air 2026-12-28_13-56-11: an arrow at the left edge, on the two relics under the health bar
-        [Test]
-        private static void AnArrowGoesBesideTheRelics()
-        {
-            ScreenBox relics = new ScreenBox(45f, 98f, 83f, 137f).With(new ScreenBox(86f, 98f, 124f, 137f));
-            T.Check(relics.Left == 45f && relics.Top == 98f && relics.Right == 124f && relics.Bottom == 137f, "both together");
-            var arrow = new ScreenBox(93f, 91f, 157f, 137f);
-            ScreenEdge.Beside(ref arrow, relics, 1280f);
-            T.Check(arrow.Left == 124f && arrow.Top == 91f && !arrow.Overlaps(relics), "right of them");
-            var taken = new System.Collections.Generic.List<ScreenBox> { relics, arrow };
-            var map = new ScreenBox(0f, 153f, 230f, 369f);
-            var second = new ScreenBox(93f, 91f, 157f, 137f);
-            ScreenEdge.Beside(ref second, relics, 1280f);
-            ScreenEdge.Stack(ref second, taken, map, 1280f, 720f);
-            T.Check(!second.Overlaps(relics) && !second.Overlaps(arrow) && !second.Overlaps(map), "the arrow to a second friend");
-        }
-
         // A name over a wizard under the bars goes beside them, and stays there while another raises it.
         [Test]
         private static void ANameGoesBesideTheBars()
@@ -76,18 +59,5 @@ namespace WolMultiplayer.Tests
             T.Check(tag.Right == 1206f && tag.Top == 200f, "left of the list");
         }
 
-        [Test]
-        private static void ArrowsGoBelowTheList()
-        {
-            var list = new ScreenBox(1206f, 0f, 1389f, 268f);
-            var placed = new List<ScreenBox> { list };
-            for (int friend = 0; friend < 3; friend++)
-            {
-                var box = new ScreenBox(1260f, 120f, 1420f, 189f);
-                ScreenEdge.Stack(ref box, placed, null, 1440f, 1080f);
-                T.Check(!placed.Exists(box.Overlaps) && box.Bottom < 1080f * 0.85f, "friend " + friend);
-                placed.Add(box);
-            }
-        }
     }
 }

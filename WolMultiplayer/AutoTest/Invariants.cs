@@ -116,6 +116,7 @@ namespace WolMultiplayer.AutoTest
             CheckErrors();
             CheckThrows();
             CheckPatches();
+            CheckBoxes();
             CheckFrameRate();
             CheckMemory();
             CheckKept();
@@ -156,6 +157,17 @@ namespace WolMultiplayer.AutoTest
             // One whose load went wrong is still seen after the game counts it as over.
             float sec = Lasting("loading", LoadingScreen.loading || ScreenShown);
             if (sec > LoadingLimitSec) Breach("loading", $"the loading screen has been up for {sec:F0} s");
+        }
+
+        private static float _nextBoxes;
+
+        // One that is put away with its box on strikes for good from its next use on.
+        private static void CheckBoxes()
+        {
+            if (Time.unscaledTime < _nextBoxes) return;
+            _nextBoxes = Time.unscaledTime + 0.5f;
+            string wrong = StoredBoxes.Wrong();
+            if (wrong != "") Breach("box of the pool", wrong);
         }
 
         private static int _unnumberedBefore;

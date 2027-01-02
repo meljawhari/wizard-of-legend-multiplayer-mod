@@ -1,4 +1,4 @@
-// The arrows to friends out of sight.
+// Things that stay on the screen or go beside a window. The arrows to friends out of sight: NearestPlaceTests.
 using System;
 using System.Collections.Generic;
 using WolMultiplayer;
@@ -7,21 +7,7 @@ namespace WolMultiplayer.Tests
 {
     internal static class ScreenEdgeTests
     {
-        private const float Wide = 960f, High = 720f, Width = 60f, Height = 46f, Margin = 12f;
-
-        private static void Place(float wayX, float wayY, out float x, out float y) =>
-            ScreenEdge.Place(Wide, High, wayX, wayY, Width, Height, Margin, out x, out y);
-
-        [Test]
-        private static void ArrowsTouchTheEdgeTheyPointTo()
-        {
-            Place(5000f, 0f, out float x, out float y);
-            T.Check(Math.Abs(x - (Wide - Margin - Width / 2f)) < 0.01f && y == High / 2f, "right");
-            Place(0f, 5000f, out x, out y);
-            T.Check(x == Wide / 2f && Math.Abs(y + Height / 2f - (High * 0.85f - Margin)) < 0.01f, "above the arcana and money");
-            Place(0f, -5000f, out x, out y);
-            T.Check(x == Wide / 2f && Math.Abs(y - Height / 2f - (High * 0.1f + Margin)) < 0.01f, "below the health bars");
-        }
+        private const float Wide = 960f, High = 720f;
 
         [Test]
         private static void ANameAtTheSideStaysWhole()
@@ -98,18 +84,6 @@ namespace WolMultiplayer.Tests
             T.Equal(High - 30f, ScreenEdge.Inside(High, 5000f, 57f, 30f), "and less below it");
         }
 
-        // layout-2: the name of a wizard in the top right corner ran under the connection display.
-        [Test]
-        private static void ANameStaysClearOfTheConnectionDisplay()
-        {
-            var ping = new ScreenBox(1289f, 4f, 1402f, 36f);
-            T.Equal(1239f, ScreenEdge.LeftOf(1330f, 50f, 0f, 40f, ping), "under it: left of it");
-            T.Equal(1330f, ScreenEdge.LeftOf(1330f, 50f, 36f, 80f, ping), "below it");
-            T.Equal(1200f, ScreenEdge.LeftOf(1200f, 50f, 0f, 40f, ping), "beside it");
-            T.Equal(1330f, ScreenEdge.LeftOf(1330f, 50f, 0f, 40f, null), "none shown");
-            T.Equal(700f, ScreenEdge.LeftOf(900f, 700f, 0f, 40f, ping), "wider than the room left of it: never off the screen");
-        }
-
         // journey 18-03-02: the name of the third wizard, high up, lay on the score of the second player.
         [Test]
         private static void ANameGivesWayToTheScoresOfVersus()
@@ -150,20 +124,6 @@ namespace WolMultiplayer.Tests
             T.Check(!rows.Exists(tag.Overlaps) && tag.Right == 1100f, $"{tag.Left}..{tag.Right}");
         }
 
-        // And an arrow, which keeps clear of the top bars but not of the third and fourth row.
-        [Test]
-        private static void ArrowsGoBelowTheScoresOfVersus()
-        {
-            var rows = new List<ScreenBox>
-            {
-                new ScreenBox(Wide - 200f, 20f, Wide - 120f, 90f), new ScreenBox(Wide - 200f, 95f, Wide - 120f, 165f),
-            };
-            var box = new ScreenBox(Wide - 190f, High * 0.1f, Wide - 130f, High * 0.1f + 40f);
-            var placed = new List<ScreenBox>(rows);
-            ScreenEdge.Stack(ref box, placed, null, Wide, High);
-            T.Check(!rows.Exists(box.Overlaps) && box.Top == 165f, $"below them: {box.Top}");
-        }
-
         [Test]
         private static void ARowShrinksOnlyIfItIsTooWide()
         {
@@ -171,55 +131,6 @@ namespace WolMultiplayer.Tests
             float shrink = ScreenEdge.Shrink(100f, 300f, 200f);
             T.Equal(200f, 100f + (300f - 100f) * shrink, "ends at the limit");
             T.Equal(1f, ScreenEdge.Shrink(250f, 300f, 200f), "a pivot past the limit: shrinking cannot help");
-        }
-
-        [Test]
-        private static void EveryDirectionStaysClearOfTheBars()
-        {
-            for (int degrees = 0; degrees < 360; degrees++)
-            {
-                double angle = degrees * Math.PI / 180.0;
-                float wayX = (float)Math.Cos(angle) * 3000f, wayY = (float)Math.Sin(angle) * 3000f;
-                Place(wayX, wayY, out float x, out float y);
-                T.Check(x - Width / 2f > Margin - 0.1f && x + Width / 2f < Wide - Margin + 0.1f, "sides at " + degrees);
-                T.Check(y - Height / 2f > High * 0.1f && y + Height / 2f < High * 0.85f, "bars at " + degrees);
-                T.Check(Math.Abs((x - Wide / 2f) * wayY - (y - High / 2f) * wayX) < 3000f, "direction at " + degrees);
-            }
-        }
-
-        // The game's small map: at the left, and as large as its option makes it (Minimap.SetSizePercentage).
-        private static ScreenBox Map(float size)
-        {
-            float bottom = 1f - (0.788f - 0.6f * size * 0.5f), height = 0.3f * size; // of the screen's height, from the top
-            return new ScreenBox(Wide * 0.018f, High * Math.Max(0f, bottom - height), Wide * (0.018f + 0.19f * size), High * bottom);
-        }
-
-        private static ScreenBox Box(float x, float y) => new ScreenBox(x - Width / 2f, y - Height / 2f, x + Width / 2f, y + Height / 2f);
-
-        [Test]
-        private static void NoArrowLiesOnTheMap()
-        {
-            foreach (float size in new[] { 0.5f, 1f, 1.5f, 2f })
-            {
-                var map = Map(size);
-                int moved = 0;
-                for (int degrees = 0; degrees < 360; degrees++)
-                {
-                    double angle = degrees * Math.PI / 180.0;
-                    float wayX = (float)Math.Cos(angle) * 3000f, wayY = (float)Math.Sin(angle) * 3000f;
-                    Place(wayX, wayY, out float edgeX, out float edgeY);
-                    ScreenEdge.Place(Wide, High, wayX, wayY, Width, Height, Margin, map, out float x, out float y);
-                    string where = $"at {degrees}, map {size}";
-                    T.Check(!Box(x, y).Overlaps(map), "on the map " + where);
-                    T.Check(Math.Abs((x - Wide / 2f) * wayY - (y - High / 2f) * wayX) < 3000f
-                            && (x - Wide / 2f) * wayX + (y - High / 2f) * wayY >= 0f, "direction " + where);
-                    if (x == edgeX && y == edgeY) continue;
-                    moved++;
-                    T.Check(Box(edgeX, edgeY).Overlaps(new ScreenBox(map.Left - Margin, map.Top - Margin, map.Right + Margin, map.Bottom + Margin)),
-                        "moved without need " + where);
-                }
-                T.Check(moved > 0, "some arrows had to give way, map " + size);
-            }
         }
 
         [Test]
@@ -239,59 +150,5 @@ namespace WolMultiplayer.Tests
             T.Check(box.Left == 576f, "none is open");
         }
 
-        [Test]
-        private static void ArrowsTogetherStayApartAndOffTheMap()
-        {
-            foreach (float size in new[] { 0.5f, 1f, 1.5f, 2f })
-                for (int degrees = 0; degrees < 360; degrees++)
-                {
-                    var map = Map(size);
-                    double angle = degrees * Math.PI / 180.0;
-                    var placed = new List<ScreenBox>();
-                    for (int friend = 0; friend < 3; friend++)
-                    {
-                        ScreenEdge.Place(Wide, High, (float)Math.Cos(angle) * 3000f, (float)Math.Sin(angle) * 3000f, Width, Height, Margin, map, out float x, out float y);
-                        var box = Box(x, y);
-                        ScreenEdge.Stack(ref box, placed, map, Wide, High);
-                        T.Check(!box.Overlaps(map), $"friend {friend} on the map at {degrees}, map {size}");
-                        T.Check(!placed.Exists(box.Overlaps), $"friend {friend} on another at {degrees}, map {size}");
-                        T.Check(box.Left >= 0f && box.Right <= Wide && box.Top >= 0f && box.Bottom <= High, $"friend {friend} on the screen at {degrees}, map {size}");
-                        placed.Add(box);
-                    }
-                }
-        }
-
-        [Test]
-        private static void ArrowsLeaveTheBossBarFreeInAWideLowWindow()
-        {
-            // attack-meets 2026-12-28_05-09-56: the arrow was at (740,71)-(806,117), 9 pixels up on the bar.
-            var bar = new ScreenBox(556f, 29f, 842f, 80f);
-            var taken = new List<ScreenBox> { bar };
-            for (int friend = 0; friend < 3; friend++)
-            {
-                ScreenEdge.Place(1398f, 586f, 300f, -800f, 66f, 46f, 12f, null, out float x, out float y);
-                var box = new ScreenBox(x - 33f, y - 23f, x + 33f, y + 23f);
-                T.Check(box.Overlaps(bar), "the test needs an arrow that would cover the bar");
-                ScreenEdge.Stack(ref box, taken, null, 1398f, 586f);
-                T.Check(!taken.Exists(box.Overlaps) && box.Top >= bar.Bottom && box.Bottom < 293f, $"friend {friend}: {box.Left},{box.Top}");
-                taken.Add(box);
-            }
-        }
-
-        [Test]
-        private static void ArrowsLeaveTheGamesLineOfNoticesFree()
-        {
-            var notice = new ScreenBox(Wide * 0.5f - 40f, High * 0.108f, Wide * 0.5f + 40f, High * 0.13f);
-            var placed = new List<ScreenBox>();
-            for (int friend = 0; friend < 3; friend++)
-            {
-                Place(0f, -5000f, out float x, out float y);
-                var box = new ScreenBox(x - Width / 2f, y - Height / 2f, x + Width / 2f, y + Height / 2f);
-                T.Check(box.Overlaps(notice), "the test needs an arrow that would cover the notice");
-                ScreenEdge.Stack(ref box, placed, null, Wide, High, notice);
-                T.Check(!box.Overlaps(notice) && !placed.Exists(box.Overlaps), $"friend {friend}: {box.Left},{box.Top}");
-                placed.Add(box);
-            }
-        }
     }
 }

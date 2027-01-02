@@ -205,7 +205,7 @@ namespace WolMultiplayer
             return wizards != null && met.Wizard < wizards.Length ? wizards[met.Wizard] : null;
         }
 
-        internal static void Tell(ShotMetKind kind, Projectile shot, Entity? owner = null, byte wornBy = 0, byte step = 0)
+        internal static void Tell(ShotMetKind kind, Projectile shot, Entity? owner = null, byte wornBy = 0, byte step = 0, NegateProjectiles? blade = null)
         {
             Vector2 at = shot.transform.position;
             var met = new ShotMet
@@ -217,6 +217,11 @@ namespace WolMultiplayer
                     : kind < ShotMetKind.Negated && shot.boomerang && !shot.boomerangReturning ? ShotMet.Outward : step
             };
             if (met.IsOver && shot is WindShuriken star) met.Step = ShotMet.AtCorner(WindShurikens.TurnsOf(star));
+            if (blade != null)
+            {
+                met.BladeX = blade.transform.position.x;
+                met.BladeY = blade.transform.position.y;
+            }
             if (kind == ShotMetKind.Reflected && (met.Way == 0 || !NameOwner(owner, ref met))) return;
             NetManager.SendMsg(MsgType.ShotMet, ShotMetWire.Write(met));
         }
@@ -375,7 +380,7 @@ namespace WolMultiplayer
             if (!__state.Forced && shot.forcedReturn)
             {
                 // Here that a shield did it, and there where it turned: in this order, so that a guest knows of the shield as its copy turns.
-                if (Hosting && !IsArrow(shot)) Tell(ShotMetKind.Negated, shot, null, WornBy(__instance), __state.Outward ? ShotMet.Outward : (byte)0);
+                if (Hosting && !IsArrow(shot)) Tell(ShotMetKind.Negated, shot, null, WornBy(__instance), __state.Outward ? ShotMet.Outward : (byte)0, __instance);
                 if (shot.boomerang) ReboundSync.TurnedBack(shot);
             }
             else if (__instance.parentObject != null && shot.parentObject == __instance.parentObject && shot.parentObject != __state.Owner)
@@ -422,7 +427,7 @@ namespace WolMultiplayer
                 {
                     TargetCaughtSync.Release(late);
                     if (late is WindShuriken star) WindShurikens.EndsNow(star);
-                    PropSync.EndShot(late, late.transform.position);
+                    PropSync.EndShot(late, late.transform.position, ShotEnding.Of(word.Met.Kind));
                 }
                 ThrottledLog.Info("shots-meet", $"[ShotsMeet] {word.Met.Kind} at ({word.Met.X:F1}, {word.Met.Y:F1}): none came there");
             });
@@ -465,7 +470,7 @@ namespace WolMultiplayer
             if (!Taken(shot, met, null) || !shot.forcedReturn)
             {
                 PoolManager.GetPoolItem<HitSparkEmitter>().EmitSingle((HitSparkType)2, shot.transform.position, shot.transform.position, null, null, 0f);
-                SoundManager.PlayWithDistAndSPR("ImpactNegate", shot.transform.position, 1f);
+                Knock(shot, met);
                 CameraController.ShakeCamera(0.25f, false); // as the game does for each
                 shot.ForceProjectileToReturn();
             }
@@ -485,12 +490,16 @@ namespace WolMultiplayer
             ThrottledLog.Info("shots-meet-home", $"[ShotsMeet] {shot.name}: a shield took the host's on its way out at ({met.X:F1}, {met.Y:F1}), so it goes straight home", burst: 5);
         }
 
+        // Two shots sound where they meet, but a blade where it is itself: that of a Dragon Breath 5 units from the boulder that it took (clear-view-4p 2027-01-01_19-47-57, 59.0 s).
+        private static void Knock(Projectile shot, ShotMet met) =>
+            SoundManager.PlayAudioWithDistance("ImpactNegate", met.Kind == ShotMetKind.Negated ? new Vector2(met.BladeX, met.BladeY) : (Vector2)shot.transform.position, null, 24f, -1f, 1f, false);
+
         // Only an ordinary turn makes a second Shock Boomerang.
         private static void EndSecond(ShockBoomerang shock)
         {
             var second = Partner(shock) != null ? Partner(shock)!.GetComponent<Projectile>() : null;
             Partner(shock) = null;
-            if (second != null && second.gameObject.activeInHierarchy) PropSync.EndShot(second, second.transform.position);
+            if (second != null && second.gameObject.activeInHierarchy) PropSync.EndShot(second, second.transform.position, EndedBy.Nothing);
         }
 
         // What its turn began here and the host's never did. The stroke with which it turned has been seen by then.
@@ -615,7 +624,7 @@ namespace WolMultiplayer
                 if (met.Kind != ShotMetKind.Ends && !_sparked.Remove(shot))
                 {
                     PoolManager.GetPoolItem<HitSparkEmitter>().EmitSingle((HitSparkType)2, shot.transform.position, shot.transform.position, null, null, 0f);
-                    SoundManager.PlayWithDistAndSPR("ImpactNegate", shot.transform.position, 1f);
+                    Knock(shot, met);
                 }
                 if (met.Kind == ShotMetKind.Negated)
                 {
@@ -625,7 +634,7 @@ namespace WolMultiplayer
 #endif
                     ThrottledLog.Info("shots-meet-gone", $"[ShotsMeet] {shot.name}: the host's was taken away at ({met.X:F1}, {met.Y:F1}), but no blade or shield is there on this screen: spark and sound only", burst: 5);
                 }
-                PropSync.EndShot(shot, shot.transform.position);
+                PropSync.EndShot(shot, shot.transform.position, ShotEnding.Of(met.Kind));
             }
             return true;
         }

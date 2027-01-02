@@ -23,12 +23,14 @@ ColdDashes.cs	_saidPlain	moment	Set as each dash begins.
 CursedRelicSale.cs	_turn	hook	OnPeerLeft ends the turn, with the price that was allowed.
 CutCasts.cs	_begunIn	moment	Only whether a cast began in this very picture: the number of the picture is in the row.
 DashEndPlace.cs	_ends	moment	Holds for a moment after a dash, and only for its cast object.
-DashEndPlace.cs	_held	moment	Host: read only for the very cast that it names, right after that has ended.
+DashEndPlace.cs	_held	moment	Host: read only for the very cast that it names, after that has let go of its thing or has just ended.
 BeginPlaces.cs	_ice _fell _fellAt	moment	The ice counts for the next picture only. A fall is written with each news of it and used up by the flight back; a new scene clears both.
 Departures.cs	_away _awayUntil _kept _sheltered	hook	This is where a place is freed: GiveUp and OnPeerJoined set all four.
 Diagnostics/SyncRecorder.cs	_wizards	moment	Written anew in each picture of the recording.
+DragonBreaths.cs	_wentOffAt	moment	When its last Dragon Breath went off. Asked only for a breath that has gone off and still stands, so that blast has just set it. Only the recording uses it.
 EvenRuns.cs	_runs	moment	Holds for 0.15 s within one picture: MoveOnInput sets it anew in each picture of a run, and any other state of the wizard clears it.
 FriendBars.cs	_slots _there	moment	Filled anew in each picture from the wizards that are there.
+VersusScore.cs	_frames	moment	Only where the score of this place is drawn: its wins hang in the row of the game, which VersusRound empties for a newcomer.
 GhostEmotes.cs	_dances	wizard	PlayerStateSync.ForgetWizard calls ForgetSlot.
 GrabSync.cs	_heldUntil _nextLog	moment	Until a time that is less than a second away; the other one spares the log.
 GrassSync.cs	_reported	hook	OnPlaceFreed: the newcomer may cut as much as anybody (O382).
@@ -55,10 +57,11 @@ MenuStance.cs	_entered	moment	For the menu that is open now: set by whether that
 MeterHeal.cs	_shown	moment	Counts for a second and a half (ShownOnce.SameSec).
 Network/NetManager.cs	RemoteInputs _blow _blowAtMs _fairLastMs _gameVersions _leftNotRaised _leftOnPurpose _pressIgnored _presses _releases _slotToken _standstills _takers _toldHands _toldShots _toldSwings	number	By the inputs, whose numbers go on (InputStreams.Before). LetGoOfInput empties buttons and queue as the player goes; the Hello of the next one sets token and version; standstills begin with its first message; a blow counts for BlowNewsMs; _releases is emptied as the next one gets its place.
 Network/PlayerConfigSync.cs	_remotes	hook	OnPlaceFreed, on the host and on every guest (O382): name, looks and arcana of the one before.
-Network/PlayerStateSync.cs	HasStreamPos HostFalls HostFree LastHeading LastStreamPos _absentSince _aimInput _aliveSince _arrivals _castFirst _casts _charges _copyFalls _falls _hostCasting _lastSpawnAttempt _met _metInput _metStunned _neverCast _owed _ownAligned _shotAims _shots _stuns _wasBusy _wasStunned	number	Stuns, casts, aims and shots go by the numbers of inputs, which go on. Charges, places and what the host said last are in every news, and a copy stands only after its first one. ForgetWizard and a new wizard empty the rest. _owed names one cast by its press and is only compared with the one in question. _arrivals holds the moment at which each wizard appeared in this scene, set anew as the next one appears. _wasBusy is made anew with every news.
+Network/PlayerStateSync.cs	HasStreamPos HostFalls HostFree LastHeading LastStreamPos _absentSince _aimInput _aliveSince _arrivals _castFirst _casts _charges _copyFalls _diedFirst _falls _hostCasting _lastSpawnAttempt _met _metInput _metStunned _neverCast _owed _ownAligned _shotAims _shots _stuns _wasBusy _wasStunned	number	Stuns, casts, aims and shots go by the numbers of inputs, which go on. Charges, places and what the host said last are in every news, and a copy stands only after its first one. ForgetWizard and a new wizard empty the rest. _owed names one cast by its press and is only compared with the one in question. _arrivals holds the moment at which each wizard appeared in this scene, set anew as the next one appears. _wasBusy is made anew with every news.
 Network/PlayerStateSync.cs	_told	number	Names one signature by its press, and the numbers of a place go on; it is owed for half a second at most (ToldSignature.Comes).
 NpcOwnershipPatch.cs	_bankerAnswers	hook	AnswerAgain with isBack false, as somebody joins who does not come back.
-OffscreenIndicators.cs	_paused _pausedStack	moment	Filled as the pause menu opens.
+PingEmote.cs	_turned	moment	Whether the mark was turned to its spot in the picture before; the next mark decides it anew in its first picture.
+OffscreenIndicators.cs	_paused _pausedPlaces	moment	Filled as the pause menu opens.
 OutfitUpgrade.cs	_upgraded	wizard	Compared with the wizard itself.
 OwnActionPrediction.cs	_filledIn _hostMayUse _mayUse _meters _uses	wizard	ForgetSlot, from PlayerStateSync.ForgetWizard; the count of uses is only compared with the one before, and it goes on in the place. The meters go by the numbers of inputs, which go on too (SpentMeter.FarApart).
 OwnOutfit.cs	_worn	wizard	A new wizard gets a new row.
@@ -84,12 +87,14 @@ StandingStill.cs	_still	hook	OnPeerLeft on the host; on the guests any other new
 StepShots.cs	_casts _counts _owed _settingUp	number	By the name of the cast.
 StepShots.cs	_madeBy _waitsFrom _waitsIn	number	_waitsIn is the name of a cast and _waitsFrom counts for that one only; _madeBy is asked only for steps that the present cast has made here, and each of them has written its own place.
 StepWays.cs	_rows _waits	number	By the step of a cast; begins anew with each.
+WeaponRing.cs	_words	moment	The way for which the Chaos Weapons of the place stand on the host: holds for 2.5 s and is said again each second, so a newcomer never meets the word about the one before.
 StormPace.cs	_began	moment	Set as each storm begins, and asked only of a storm that falls (ClocksOf): a wizard that never cast one has none.
 SurvivalRoomSyncPatch.cs	_pulls	hook	OnPeerLeft; the newcomer counts from 0 too.
 SwingWays.cs	_casts _counts _patience _swings	number	By the name of the swing, made of the press.
 TutorialSyncPatch.cs	_lastTalk	hook	LookForAsker clears the row of whoever is not connected, in each picture.
 UnthrownBalls.cs	_never	wizard	PlayerStateSync.ForgetWizard calls ForgetSlot.
 UpgradeWaits.cs	_waits	wizard	By the ID of the clock of one arcana object.
+VersusWatch.cs	_view _wizards	moment	Made anew from the wizards in every picture; whom it counts ends with the round.
 VersusRound.cs	_freed _inRound	hook	Leave, as the player goes; _score and the wins of the arena: EmptyFreed, once the place is free (JOINGAPS3).
 VolleyShots.cs	_counts _dueSince	number	Begins anew with each volley, by its cast.
 WhipLashes.cs	_books	number	Begins anew with each cast of the whip, by the number of its press.

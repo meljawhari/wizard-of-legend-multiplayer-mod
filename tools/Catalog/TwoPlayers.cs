@@ -6,6 +6,7 @@
 //   - takes the second of the list of players, or a member named after the second player (p2..., P2..., player2)
 //   - compares how many players there are with 1 or 2
 //   - asks about "both players"
+//   - forces a whole number into 0 to 1, as the score of versus does with the slot (the third and fourth wizard become the second)
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -57,6 +58,7 @@ internal static class TwoPlayers
             if (Is(i - 1, Number) && (op.FlowControl == FlowControl.Cond_Branch && op.StackBehaviourPop == StackBehaviour.Popi
                                       || (zero || one) && compared)) return true;
             if (Is(i - 1, Count) && (one || two) && compared) return true;
+            if (i > 1 && member != null && member.EndsWith("Mathf::Clamp") && code[i - 1].Code == OpCodes.Ldc_I4_1 && code[i - 2].Code == OpCodes.Ldc_I4_0) return true;
             if (Is(i - 1, Players) && one && next == OpCodes.Ldelem_Ref) return true;
             if (Is(i - 3, Players) && code[i - 2].Code == OpCodes.Ldlen && (one || two) && compared) return true;
             if (member == null || !ofTwo.Contains(member)) continue;

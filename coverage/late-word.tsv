@@ -1,0 +1,62 @@
+# The host says that an arcana met somebody, and this screen's copy has just ended without a touch: does what follows come here all the same? Somebody is hurt by something unseen if not.
+# A guest's own shot is ahead of the host's by the round trip, so its flight, its roll or its time is over that much earlier. One row for each kind that the host names (Catcher in
+# Network/TargetCaughtWire.cs). Guard: LateEndsTests, which refuses a kind without a row. By reading the game's code and the mod's, unless a step of arcana-meets is there (guest-hears-at-end-*, guest-hears-late-*).
+# kind<TAB>verdict<TAB>why
+#   late     the mod shows it after the end: the third field begins with the file that does
+#   there    one that has ended is still there for a while and takes the word
+#   itself   the end does the same as a touch
+#   nothing  a touch makes nothing that could be missing
+#   open     it does not come: the third field begins with the item, and says what a player sees
+Eraser	late	TargetCaughtSync.cs: GoesOn lets one that has just ended go on at whom the host's caught
+Prison	open	O1127: TargetCaughtSync keeps only erasers in mind. Whom the host's holds is struck in a bubble that this screen does not show
+Ball	open	O1127: as the prison
+Rock	late	GripSync.cs: a guest makes the rock only at the word, whatever became of its wave
+PiercingShock	late	LateMeets.cs: Bolts makes the bolts without the cast
+TeleStrike	late	LateMeets.cs: the cast is taken up again, or Strikes makes its strikes without it
+ShockWhip	late	LateMeets.cs: Shocks makes the slam and its strikes without the cast
+EarthRebound	late	LateMeets.cs: Rocks; the cast that still stands in its pose leaps back after all
+FlameWolf	late	LateMeets.cs: WolfBurst. One that ran to its end has burst there by itself
+TornadoKick	late	LateMeets.cs: Tornado makes the whirl without the cast
+ShieldCharge	itself	its shield bursts as its dash is over, touch or not; one that waits for that bursts where the host's does (LateMeets.BurstsThere)
+ExplosiveCharge	late	ArcanaMeets.cs: Late.StillDo, the bomb is put at whom the word names, also after the cast
+EarthDrill	late	LateMeets.cs: Drill bores on without the cast
+FrostSurf	late	LateMeets.cs: the burst of the board, at the host's place
+BlazingBlitz	late	LateMeets.cs: Combo makes its strikes without the cast
+HeroicLeap	itself	it leaps as its dash is over, touch or not; where it lands is the host's (LeapPlaces)
+CupidArrow	late	ArcanaMeets.cs: Late.StillDo, the charm is put on whom the word names, also after the cast
+ReboundRock	late	ArcanaMeets.cs: LateMeets.MeetsAfterItsEnd, one that has crumbled bursts as its wizard lands, or at once if that is over
+Boulder	late	LateBursts.cs: its cracks
+WindBall	itself	the game opens it at the end of its flight and at a wall as at a touch (WindBall.ResetProjectile), and the word puts it to the host's place while it blows
+VacuumFlame	itself	as the Wind Ball (VacuumFlame.ResetProjectile); the signature's small flames come there too
+Twister	there	only those of enemies are told. A guest's runs behind the host's by the way of the word, so it is not over before
+ChargedArrow	late	LateBursts.cs: its whirls of air, also of a wind archer's
+WaterBall	late	LateBursts.cs: the signature's bursts
+CurrentBurst	late	LateBursts.cs: its lightning
+ChaosBall	late	LateBursts.cs: the small balls turn back
+Rogue	there	it crouches for a moment after a dash that met nobody, and a friend's runs behind the host's by the way of the word
+Bolas	open	O1126: one that has ended stays for a moment, so the signature's pool still comes where the host's is; but it cracks where it ended and not around whom the host's met
+ChaosPillar	late	LateBursts.cs: it goes on in the same place
+LightningSword	late	LateBursts.cs: the swords that it calls
+ScalesHelp	there	the ring stays after its blow, and the word is done by it (FollowScales)
+ScalesSlow	there	as ScalesHelp: the ring stays after its blow
+Lunge	late	LateBursts.cs: its marks
+IonSpike	there	the game takes it away a quarter of a second after its last blow, and until then it puts its three spikes. The host's word is later than that only with a round trip of over 250 ms
+FlameTrap	there	it lies for eight seconds and for half a second after them, and goes off at the word
+Falcon	late	LateBursts.cs: one is made anew with its number at the host's place, and dives there; the signature's calls its five
+Tendril	open	O1126: the next one, which grows from whom the host's met, does not come; only its blows are felt
+DragonStomp	nothing	a touch only slows it down; one that is over has nothing left to slow
+EarthWheel	open	O1126: the game destroys it as its roll ends. The host's grinds on ten times at whom it met, and nothing is to be seen of it
+Claymore	itself	the game lets it go off at the end of its flight and at a wall too (BoltClaymore.ResetProjectile); that can be as far beside the host's as it flies in a round trip
+AirTrap	itself	it goes off as its time is over (AirSlideTrap.Update)
+StormSword	itself	it is let go and breaks as its time is over, as after its last strike
+ChaosBeam	late	LateBursts.cs: it burns on in the same place
+ChaosCircle	late	LateBursts.cs: it burns on in the same place
+FlamePunch	itself	it leaps back as its dash is over, touch or not; where it lands is the host's (LeapPlaces)
+Vine	late	ArcanaMeets.cs: LeapsLate, the wizard is taken to whom the vine touched
+BlazingCombo	itself	its fists burst as its dash is over, touch or not
+FreezingLunge	itself	a touch only ends the lunge a little sooner
+Vacuum	itself	whom it carries along only the host moves (GrabSync), and it bursts at the wall by itself
+Leap	nothing	no touch: where a leap comes down
+RogueStrikes	nothing	no touch: which way a rogue strikes
+RogueStrikesAgain	nothing	no touch: which way a rogue strikes
+VineTrap	open	O1128: one whose time is over withers and closes no more. Only in the last round trip of its life, and how long it lives was not measured

@@ -20,6 +20,19 @@ namespace WolMultiplayer.Tests
         }
 
         [Test]
+        private static void WhatIsOverSaysSo()
+        {
+            T.Equal(true, EndSigns.OverAt("FireMinionProjectile", "destroyQueued") == true, "a burst shot of a fire minion");
+            T.Equal(true, EndSigns.OverAt("WindBall", "destroyQueued") == true, "a Wind Ball that has blown itself out");
+            T.Equal(true, EndSigns.OverAt("WindBall", "targetHit") == null, "one that has struck goes on striking");
+            T.Equal(true, EndSigns.OverAt("Projectile", "flagForReset") == null, "a shot that ends with the next picture, or flies on from there: a copy does the same");
+            T.Equal(true, EndSigns.OverAt("Wave", "destroyQueued") == null, "a wave without new columns still stands");
+            T.Equal(true, EndSigns.OverAt("Ward", "destroyQueued") == true, "the same name in another class");
+            T.Equal(true, EndSigns.OverAt("Beam", "beamActive") == false, "a beam is over while it is not active");
+            T.Equal(true, EndSigns.OverAt("GravityVortex", "detonated") == null, "one that has opened pulls for a while yet");
+        }
+
+        [Test]
         private static void AClockLastsForAllItsRounds()
         {
             Near(8f, StandingThingsMessage.Lasts(new Clock { Left = 8f }), "one time");

@@ -7,10 +7,12 @@
 #   alike    it does, and on the host's screen as well
 #   nobody   no creature's body: a shot, an attack box, a trigger, a picture
 # Enemies need no line: a guest's copy of one has no speed of its own (EnemyStateSync.RunState, ShowBody).
-BodyOverlaps.Look	IgnoreCollision	stopped	StopsLunges: a run, a cast's step and a lunge end at the enemy where the host's do; a dash goes through enemies on the host too; a dead body stops nobody
-BodyOverlaps.LookAtFriend	IgnoreCollision	alike	two wizards push each other along and hold nobody up, so the one that runs goes on on the host too, only slower; they pass only while one of them is led and until they are apart
+BodyOverlaps.Look	IgnoreCollision	stopped	StopsLunges: a run, a cast's step and a lunge end at the enemy where the host's do; a dash goes through enemies on the host too; a dead body stops nobody; one that is stunned, held or shoved has its speed taken away in every step
+BodyOverlaps.LookAtFriend	IgnoreCollision	alike	two wizards push each other along and hold nobody up, so the one that runs goes on on the host too, only slower; they pass only while one of them is led, stunned, held or shoved and until they are apart
+BodyOverlaps.LookAtThings	IgnoreCollision	stopped	WalksAgainst: who is still in a thing as its stun ends does not walk further into it than the host's wizard can; nearly out of it, it is solid again; a wizard that is stunned, held or shoved has its speed taken away in every step
 BodyOverlaps.BeforeStep	IgnoreCollision	none	makes the two solid again
 BodyOverlaps.OnSessionEnd	IgnoreCollision	none	makes them solid again
+ClearView.SetLayer	layer	nobody	a picture of our own over a body, without a collider
 RisingPillars.BeforeStep	IgnoreCollision	stopped	WalksAgainst: a run, a cast's step and a lunge end at the pillar where the host's do; a dash goes through on the host too
 RisingPillars.StandsAgain	IgnoreCollision	none	makes them solid again
 TrainingDummies.SetSolid	ToggleFloorContact	alike	in a session every screen, the host's too, lets all wizards walk through the dummies
@@ -49,6 +51,8 @@ SpawnApplier.ApplySurvivalRoom	enabled	nobody	the trigger of a room's later wave
 RunChoiceSync.StartLoop	enabled	nobody	where one can talk to somebody, a trigger
 TutorialSync.LetTalkAgain	enabled	nobody	where one can talk to somebody, a trigger
 FriendBars.NewRow	layer	nobody	a picture beside the health bars
+PvpWinTokenWidenPatch.RowFor	layer	nobody	a row of the score on the screen, no body
+VersusScore.Part	layer	nobody	the frame of the score on the screen, no body
 LobbyScreen.Build	layer	nobody	a window, no creature
 OnScreenKeyboard.Build	layer	nobody	a window, no creature
 SettingsMenu.Build	layer	nobody	a window, no creature

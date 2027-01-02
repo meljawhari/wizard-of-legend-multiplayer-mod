@@ -29,6 +29,7 @@ namespace WolMultiplayer
         private static readonly AccessTools.FieldRef<DoTEffect, float> IntervalOf = AccessTools.FieldRefAccess<DoTEffect, float>("damageInterval");
         private static readonly AccessTools.FieldRef<DoTEffect, Entity> AttackerOf = AccessTools.FieldRefAccess<DoTEffect, Entity>("attackEntity");
         private static readonly AccessTools.FieldRef<DoTEffect, int> ClockOf = AccessTools.FieldRefAccess<DoTEffect, int>("damageStopwatchID");
+        private static readonly AccessTools.FieldRef<DoTEffect, bool> IsFirstHit = AccessTools.FieldRefAccess<DoTEffect, bool>("firstHit");
         private static readonly AccessTools.FieldRef<DoTEffect, bool> HitsOf = AccessTools.FieldRefAccess<DoTEffect, bool>("useInterval");
         private static readonly AccessTools.FieldRef<ElementalWeaknessDotEffect, ElementType> ElementOf = AccessTools.FieldRefAccess<ElementalWeaknessDotEffect, ElementType>("element");
         private const float WeakBy = 0.2f, HarmBy = 0.1f; // as Ward and ChaosWard have them
@@ -242,18 +243,49 @@ namespace WolMultiplayer
             foreach (var running in RunningOn(on.dotManager).Values)
             {
                 if (!((on is Destructible prop ? OfProp(running, prop) : Describe(running, id)) is EnemyStatus status)) continue;
-                int clock = ClockOf(running);
-                bool hits = HitsOf(running);
-                status.Runs = true;
                 status.OnWizard = onWizard;
-                status.Ticks = hits ? WireFit.Byte("hits an effect has left", ChaosStopwatch.GetRemainingIntervals(clock)) : (byte)0;
-                status.Sec = Mathf.Max(0f, ChaosStopwatch.GetRemainingTime(clock));
-                if (hits ? status.Ticks == 0 : status.Sec <= 0f) continue; // as good as over
+                if (!HowLong(running, ref status)) continue;
                 NetManager.SendToSlot(slot, MsgType.EnemyStatus, EnemyStatusWire.Write(status));
                 _told.Add(new Told { Slot = slot, On = on, Id = running.ID, Status = status });
                 told++;
             }
             return told;
+        }
+
+        // False: it is as good as over.
+        private static bool HowLong(DoTEffect running, ref EnemyStatus status)
+        {
+            int clock = ClockOf(running);
+            bool hits = HitsOf(running);
+            status.Runs = true;
+            // The game's number still has the hit that is due in this very frame. Sec goes to the one after it, so with it the status lasted one hit too long (clear-view-versus 2027-01-02_01-38-38, 61.1 s).
+            status.Ticks = hits ? WireFit.Byte("hits an effect has left", ChaosStopwatch.GetRemainingIntervals(clock) - ChaosStopwatch.GetRemainingCharges(clock)) : (byte)0;
+            status.Sec = Mathf.Max(0f, ChaosStopwatch.GetRemainingTime(clock));
+            return hits ? status.Ticks > 0 : status.Sec > 0f;
+        }
+
+        /// <summary>What is left of a status on this wizard, as a joiner is told of it; null: nothing. RootSec: the time between two of its hits.</summary>
+        internal static EnemyStatus? LeftOf(DoTEffect running, int slot)
+        {
+            if (!(Describe(running, slot) is EnemyStatus status) || !HowLong(running, ref status)) return null;
+            status.OnWizard = true;
+            return status;
+        }
+
+        /// <summary>Guest: a status that a cast had washed off this wizard goes on. False: the wizard has died, or has another one of that kind by a blow since.</summary>
+        internal static bool GoOn(Player wizard, EnemyStatus status)
+        {
+            if (!CanHave(wizard)) return false;
+            foreach (var running in RunningOn(wizard.dotManager).Values)
+                if (KindOf(running) == status.Kind)
+                {
+                    if (LeftOf(running, wizard.playerID) != null) return false;
+                    EndFirst(wizard.dotManager, running); // washed off in this very frame: the game has not put it away yet
+                    break;
+                }
+            status.HeardMs = NetManager.HeardAtMs;
+            Show(status);
+            return true;
         }
 
         /// <summary>The clocks of all statuses that run on somebody.</summary>
@@ -322,6 +354,7 @@ namespace WolMultiplayer
 
         private static void Show(EnemyStatus status)
         {
+            if (status.IsOver && status.OnWizard) StatusesBack.IsOver(status.Enemy, status.Kind);
             Entity? on = status.OnProp ? PropSync.StandingAt(new Vector2(status.PropX, status.PropY))
                        : status.OnWizard ? WizardOf(status.Enemy) : EnemyStateSync.EntityOf(status.Enemy);
             if (!CanHave(on))
@@ -341,7 +374,8 @@ namespace WolMultiplayer
             // The host tells of one only if nothing stronger ran there. Here it can run a moment longer, and the game would then leave this one out (StrongerStatus).
             // Not of what a joiner is told on a wizard: a stronger one there can be from a blow since.
             if (!(status.Runs && status.OnWizard) && RunningOn(on!.dotManager).TryGetValue(added.ID, out var before) && before.skillLevel > added.skillLevel) EndFirst(on.dotManager, before);
-            if (status.IsNoBeginning && status.Kind == StatusKind.Burn) PropSync.Quietly(() => on!.dotManager.AddDot(added)); // the only one with a sound for its beginning (PatchCheck)
+            // These three have a sound for their beginning (PatchCheck). That of poison and chaos is heard each time they are made longer as well, on the host too.
+            if (status.IsNoBeginning && status.Kind == StatusKind.Burn || status.Runs && (status.Kind == StatusKind.Poison || status.Kind == StatusKind.Chaos)) PropSync.Quietly(() => on!.dotManager.AddDot(added));
             else on!.dotManager.AddDot(added);
             if (status.Runs) SetClock(on!, added, status);
             if (!RunningOn(on!.dotManager).TryGetValue(added.ID, out var runs)) return;
@@ -365,6 +399,9 @@ namespace WolMultiplayer
             int clock = ClockOf(running);
             if (HitsOf(running))
             {
+                // Burn, poison and shock begin with a hit at once, and that one was long ago: with it the status hurt here too early, and was over one hit before the host's.
+                while (ChaosStopwatch.CheckInterval(clock, true) == StopwatchState.Ready) { }
+                IsFirstHit(running) = false;
                 ChaosStopwatch.RefreshIntervals(clock, status.Ticks);
                 ChaosStopwatch.Refresh(clock, status.Sec - IntervalOf(running)); // the game adds an interval
             }

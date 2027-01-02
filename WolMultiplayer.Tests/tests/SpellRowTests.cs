@@ -77,6 +77,63 @@ namespace WolMultiplayer.Tests
                 }
         }
 
+        // spells-chaos 2027-01-02_04-40-00, 82.8 s: the body of its target was gone 0.05 s into the last run of the host's knight.
+        [Test]
+        private static void AKnightCutShortInItsLastRunIsToldAndEndsTheGuests()
+        {
+            T.Check(SharedRun.EndsEarly(1, true), "in its last run");
+            T.Check(SharedRun.EndsEarly(1, false) && SharedRun.EndsEarly(3, true) && SharedRun.EndsEarly(3, false), "before that");
+            T.Check(!SharedRun.EndsEarly(0, true) && !SharedRun.EndsEarly(0, false), "at the end of its way: nothing to tell");
+            int word = SharedRun.Progress(1, true);
+            T.Check(SharedRun.IsOver(SharedRun.Progress(1, true), word), "the guest's runs no further");
+            T.Check(!SharedRun.IsOver(SharedRun.Progress(1, false), word), "one that is behind strikes first");
+            T.Check(!SharedRun.IsOver(SharedRun.Progress(2, true), word), "and makes its run before");
+        }
+
+        // Red in turn as the guest's had struck 57 ms after the host's, 58 ms and about 100 ms before it (shots-apart 2027-01-02_05-13-32, 05-26-03, 05-36-30). Every order of the strike here, the two
+        // words and the end of its own run, at several frame rates and pings: it lies where the host's was cut short.
+        [Test]
+        private static void AGuestsLastRunEndsWhereTheHostsWasCutShortWhoeverStruckFirst()
+        {
+            const float Own = 0.15f, Gone = 0.5f; // its run, and that and its vanishing
+            float Far(float sec) => 4.4f * (1f - (float)Math.Exp(-12f * Math.Max(0f, Math.Min(sec, Own)))) / (1f - (float)Math.Exp(-12f * Own));
+            int late = 0, past = 0, over = 0;
+            foreach (float picture in new[] { 1f / 144, 1f / 60, 1f / 30 })
+                foreach (float cut in new[] { 0.03f, 0.05f, 0.1f })
+                    foreach (float trip in new[] { 0f, 0.02f, 0.1f })
+                        for (float strikes = -0.25f; strikes <= 0.25f; strikes += 0.01f) // how long after the host's it strikes
+                        {
+                            float after = strikes;
+                            var run = new CutRun();
+                            bool struck = false, told = false, gone = false, ended = false;
+                            float ends = -1f, back = 0f;
+                            for (float now = -0.3f; now < after + Gone && !ended; now += picture)
+                            {
+                                if (!told && now >= trip) { told = true; run.HostStruckLast(1000); }
+                                if (!gone && now >= trip + cut) { gone = true; run.HostIsGone(1000 + (int)Math.Round(1000 * cut)); }
+                                if (!struck && now >= after) { struck = true; after = now; run.Strikes(picture); }
+                                if (!struck) continue;
+                                bool vanishes = now - after >= Own;
+                                if (!run.Ends(picture, Far(now - after), vanishes, out back)) continue;
+                                ended = true;
+                                ends = Far(now - after) - back;
+                                if (vanishes) over++;
+                                else if (back > 0.1f) past++;
+                                else late++;
+                            }
+                            T.Check(ended && Math.Abs(ends - Far(cut)) <= 0.5f, $"struck {after:0.00} s after the host's, cut after {cut}, trip {trip}, picture {picture:0.000}: {ends:0.00} instead of {Far(cut):0.00}");
+                        }
+            T.Check(late > 50 && past > 50 && over > 50, $"each kind came: {late} late, {past} past it, {over} over already");
+            var blind = new CutRun();
+            blind.HostIsGone(1000);
+            blind.Strikes(0.01f);
+            T.Check(blind.Ends(0.01f, 1f, false, out float none) && none == 0f, "without the word of the strike it ends where it is");
+            T.Check(!blind.Ends(0.01f, 2f, true, out _), "once");
+            var alone = new CutRun();
+            alone.Strikes(0.01f);
+            for (int i = 0; i < 30; i++) T.Check(!alone.Ends(0.01f, 1f, i > 15, out _), "the host's ran to its end: nothing is said, nothing is done");
+        }
+
         // spells-chaos 2026-12-28_06-16-24, 85.0 s: the host's knight found nobody any more, the guest's struck twice more.
         [Test]
         private static void AKnightIsGoneWhereTheHostsWas()

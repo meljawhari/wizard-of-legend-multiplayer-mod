@@ -129,6 +129,14 @@ namespace WolMultiplayer
             return ghost != null && ghost.otherPlayer != null && !ghost.otherPlayer.IsDead ? ghost.otherPlayer : null;
         }
 
+        /// <summary>Whom the camera shows to the player of this slot while dead, or null. Also one who has just fallen, until the host names the next one: in
+        /// between the camera of a guest went back toward its own body, and then on to the next one.</summary>
+        internal static Player? ShownTo(int slot)
+        {
+            Ghost? ghost = GhostOf(slot);
+            return ghost != null && ghost.otherPlayer != null ? ghost.otherPlayer : null;
+        }
+
         internal static Ghost? GhostOf(int slot)
         {
             foreach (GameObject item in GameController.ghosts)
@@ -197,11 +205,18 @@ namespace WolMultiplayer
 
         // As on the player's keyboard or gamepad; the game itself only has pictures of the buttons. Its
         // options change keys and mouse buttons only, so a gamepad's button is always the same.
-        private static string InteractName()
+        internal static string InteractName()
         {
-            if (WizardOf(InputCapture.LocalSlot)!.inputDevice.inputScheme == ChaosInputDevice.InputScheme.Keyboard)
+            if (UsesKeyboard())
                 return KeyName(GameDataManager.gameSettings.inputSettings.GetKeyStr("Interact"));
             return GameUI.switchGamepad ? "Y" : GameUI.psGamepad ? "Square" : "X";
+        }
+
+        // Somebody who watches a round of versus without a wizard of their own has no device yet.
+        private static bool UsesKeyboard()
+        {
+            Player? own = WizardOf(InputCapture.LocalSlot);
+            return own != null ? own.inputDevice.inputScheme == ChaosInputDevice.InputScheme.Keyboard : !InputInjector.LastUsedIsGamepad;
         }
 
         // From Unity's name of a key ("Alpha1", "LeftShift"); empty if no key is set.

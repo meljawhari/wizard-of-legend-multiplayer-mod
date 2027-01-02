@@ -4,7 +4,7 @@ namespace WolMultiplayer.Network
 {
     internal struct ShotTarget
     {
-        internal const byte Knight = 0, Missile = 1, Lancer = 2, Archer = 3, Orb = 4, CloudMissile = 5, CloudOver = 6, KnightRun = 7, FanOver = 8, WaveHunts = 9, KnightOver = 10, KnightSide = 11, Bomb = 12, Dragon = 13, CloudMade = 14, Mage = 15, Clone = 16, BombBursts = 17, Strike = 18, Wave = 19, Vine = 20, Rock = 21, FanStream = 22, FanBack = 23, Nobody = 0xFE, Enemy = 0xFF;
+        internal const byte Knight = 0, Missile = 1, Lancer = 2, Archer = 3, Orb = 4, CloudMissile = 5, CloudOver = 6, KnightRun = 7, FanOver = 8, WaveHunts = 9, KnightOver = 10, KnightSide = 11, Bomb = 12, Dragon = 13, CloudMade = 14, Mage = 15, Clone = 16, BombBursts = 17, Strike = 18, Wave = 19, Vine = 20, Rock = 21, FanStream = 22, FanBack = 23, CloneStop = 24, Nobody = 0xFE, Enemy = 0xFF;
 
         public byte Caster;    // the wizard whose it is; WaveHunts: which wave of the attack
         public byte Kind;      // a phantom knight, lancer, archer or orb, or a homing missile, also one of the ultimate's cloud
@@ -12,10 +12,10 @@ namespace WolMultiplayer.Network
         public ushort Cast;    // which cast, see HunterNumbers.Cast; of a cloud and its missiles CloudCount.First; WaveHunts: 0
         public byte Round;     // which of its picks, for those that pick again and again; Knight: how many strikes are still to come, KnightRun: SharedRun.RoundOf; Archer: see ShotTargetWire.Pick; KnightOver: see SharedRun.Progress; KnightSide: how many it has left, this strike too; WaveHunts: from which step on; CloudMade: the place in the circle of the last one
         public byte Target;    // the wizard it goes for, or Enemy; all that look for somebody also Nobody: the host's found none; KnightRun: which way it runs on, see SharedRun.Way; KnightSide: see StrikeSides
-        public float X, Y;     // Orb: where it was as it picked; Mage: where it stands; Clone: where its dash began; BombBursts: there; Lancer: where it jumps to; Archer: where it stands as it picked. Only these have them, see HasPlace
+        public float X, Y;     // Orb: where it was as it picked; Mage: where it stands; Clone: where its dash began; CloneStop: where it stopped; BombBursts: there; Lancer: where it jumps to; Archer: where it stands as it picked. Only these have them, see HasPlace
         public byte Way;       // Orb, Mage: which way it goes or shoots, SharedRun.Way
 
-        internal bool HasPlace => Kind == Orb || Kind == Lancer || Kind == Archer || Kind == Mage || Kind == Clone || Kind == BombBursts;
+        internal bool HasPlace => Kind == Orb || Kind == Lancer || Kind == Archer || Kind == Mage || Kind == Clone || Kind == CloneStop || Kind == BombBursts;
 
         /// <summary>Is it about this one? A signature needs no cooldown, so the phantoms of two casts can be there at once, numbered alike.</summary>
         internal bool IsOfCloud => Kind == CloudMade || Kind == CloudOver;
@@ -44,14 +44,15 @@ namespace WolMultiplayer.Network
     // 0xFF is then neither a wizard nor told who. In the round of an archer 0x80 says that it dashes nearer first. 10: a knight is gone before its last strike, 11: to which side one strikes, 0 to 3, and in place of the enemy id which way it runs on (KnightRuns).
     // 12: the bomb of Magma Bomb Dash, 13: a dragon of Aqua Dragon or Dragon Grade. In these index is the cast and round which one of it (HunterSync).
     // 14: the caster's cloud has made another missile. 15: where a mage of the Phantom Mage dash stands and which way it shoots (PhantomMages).
-    // 16: where a dash of a clone began and which way it goes, round is which of its dashes (CloneDashes).
+    // 16: where a dash of a clone began and which way it goes, round is which of its dashes, 0: where it was made and which way it slides first (CloneDashes).
     // 17: the bomb of Magma Bomb Dash bursts, and where; index and round as 12.
     // 18: whom a look of Tele Strike found, index is which look of the cast; 19, 20, 21: whom the signature of Ice Wave, Vine Pull Dash and Grasping Earth took, index is which of them, round how
     // many. An enemy without a number has the id 0xFF00 + the way to it (Heading, ReachWords, InReach).
     // 22: a bolt of the caster's Thunder Fan has just sent lightning back to its ball, where it was in doubt whether it would; index is which bolt, from 0 (FanShots).
     // 23: a bolt of the caster's enhanced Thunder Fan has just sent lightning back to its wizard; index is which bolt, FanCount.FirstOf and on (FanLightning).
+    // 24: where a clone stopped after a dash or a slide, round is which stop (CloneStops, CloneDashes).
     // A lancer, archer, orb, missile, bomb, dragon or earth wave of the host that finds nobody says so: wizard 0xFE. A phantom then ends.
-    //   [u8 caster][u8 kind][u8 index][u8 cast][u8 round][u8 wizard or 0xFF enemy or 0xFE nobody][u16 enemy id], orb, lancer, archer, mage, clone and bursting bomb: [f32 x][f32 y][u8 way],
+    //   [u8 caster][u8 kind][u8 index][u8 cast][u8 round][u8 wizard or 0xFF enemy or 0xFE nobody][u16 enemy id], orb, lancer, archer, mage, clone (16, 24) and bursting bomb: [f32 x][f32 y][u8 way],
     //   a cloud's next missile: [i32 the host's clock in ms]
     // Uses no Unity type.
     internal static class ShotTargetWire
@@ -142,7 +143,7 @@ namespace WolMultiplayer.Network
                 {
                     Caster = r.ReadByte(), Kind = r.ReadByte(), Index = r.ReadByte(), Cast = r.ReadUInt16(), Round = r.ReadByte(), Target = r.ReadByte(), EnemyId = r.ReadUInt16()
                 };
-                if (target.Caster > (target.Kind == ShotTarget.WaveHunts ? MaxWave : MaxSlot) || target.Kind > ShotTarget.FanBack) throw new InvalidDataException($"shot {target.Kind} of slot {target.Caster}");
+                if (target.Caster > (target.Kind == ShotTarget.WaveHunts ? MaxWave : MaxSlot) || target.Kind > ShotTarget.CloneStop) throw new InvalidDataException($"shot {target.Kind} of slot {target.Caster}");
                 if (target.Kind != ShotTarget.KnightRun && target.Target > MaxSlot && target.Target != ShotTarget.Enemy
                     && !(target.Target == ShotTarget.Nobody && MayFindNobody(target.Kind))) throw new InvalidDataException($"shot goes for slot {target.Target}");
                 if (target.HasPlace)

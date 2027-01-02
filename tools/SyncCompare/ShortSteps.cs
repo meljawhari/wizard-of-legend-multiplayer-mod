@@ -208,6 +208,28 @@ namespace SyncCompare
             return kept;
         }
 
+        // While a Fire Beam shoots, the game begins the last part of its picture again and again, every 75 to 100 ms, and when the beam is over the round that runs then is played to its end. So by which
+        // side of that moment a round ends the cast is a whole round longer or not. Both casts began together, and the copy's last round 74 ms after the host's: the copy was still in it as the next press
+        // came, the host's wizard had stood for 64 ms (clear-view-versus-4p 2027-01-02_02-21-00, 72.1 s; its player's own stood for 9). How much later that round began, if both pictures say so:
+        // the same part of the same one, begun again on both, played for as long, and ended with the cast.
+        private long LaterInTheLastRoundOfItsPicture(Rec stood, Rec next)
+        {
+            const int SameLengthMs = 20;
+            static (long Began, double Round, Rec Last)? LastRound(Recording game, string wizard, long ended)
+            {
+                var pictures = game.InOrder("pic", wizard);
+                int i = pictures.FindIndex(p => p.T >= ended);
+                if (i < 1 || !game.SameFrame(ended, pictures[i].T)) return null;
+                Rec last = pictures[i], round = pictures[i - 1];
+                long began = last.T - (long)last.Num(4);
+                return last.Num(1) > 0 && round.F[0] == last.F[0] && round.F[1] == last.F[1] && round.Num(4) < last.Num(4) && game.SameFrame(round.T, began) ? (began, round.Num(4), last) : null;
+            }
+            if (LastRound(_host, "w" + stood.Key, stood.T) is not { } there || LastRound(_guest, "w" + next.Key, next.T) is not { } here) return 0;
+            if (there.Last.F[0] != here.Last.F[0] || there.Last.F[1] != here.Last.F[1] || Math.Abs(there.Last.Num(4) - here.Last.Num(4)) > SameLengthMs) return 0;
+            long later = here.Began - there.Began;
+            return later > 0 && later <= Math.Max(there.Round, here.Round) + SameLengthMs ? later : 0;
+        }
+
         // The game asks twice how far the wizard is, once from the enemy and once from the place beside the wizard. Where the two disagree, a chase stops for one picture and goes on
         // (versus-match-chaos 2026-12-30_00-37-58, 143.6 s: four times in half a second). The picture of the enemy is the same, a run. The mod has no part in it on the host, and no guest is
         // told: it hears 20 times a second. Only if the chase goes on for longer than a glimpse each time (else TornBetween judges it), and the guest's is in one of the two as well.

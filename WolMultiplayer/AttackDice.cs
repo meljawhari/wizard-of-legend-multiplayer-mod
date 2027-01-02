@@ -665,6 +665,18 @@ namespace WolMultiplayer
             }
         });
 
+        /// <summary>How often this part of it has rolled.</summary>
+        internal static int UsesOf(object who, string part)
+        {
+            if (!(RollsOf(who) is AttackRolls rolls)) return 0;
+            int before = rolls.GoTo(part, 0);
+            rolls.GoTo(part, before);
+            return before;
+        }
+
+        /// <summary>It was taken back to an earlier use, and did that once more: its next use is the nth all the same.</summary>
+        internal static void NextUseIs(object who, string part, int nth) => RollsOf(who)?.GoTo(part, nth);
+
         /// <summary>In the midst of an attack: its number, and how many things it has made.</summary>
         internal static void WhereItStands(out int seed, out int things)
         {

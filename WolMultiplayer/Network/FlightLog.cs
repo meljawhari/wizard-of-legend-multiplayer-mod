@@ -25,6 +25,7 @@ namespace WolMultiplayer.Network
         internal float NearTurn = Near;
         private const double SameWay = 0.966;       // cosine of 15 degrees: a target stands a little beside its place
         private const double NearlySame = 0.9986;   // of 3 degrees: a way goes over the line in steps of 1.4
+        internal const float Beside = 0.3f;         // so far beside the host's line a shot that walls throw back may fly on
 
         /// <summary>
         /// The water shot. An enemy without another one near by throws it back as a wall does, so a wizard that casts 0.1 units aside sends it 12 to 14 degrees another way. After
@@ -60,6 +61,9 @@ namespace WolMultiplayer.Network
         private byte _way;
         private int? _byWord; // whom it touched last, if that was by the host's word and not by itself
         private float _due; // when to look at the times again, 0: nothing waits for the host's word
+        /// <summary>After a word about a bounce with Steer: where the own one was as it bounced. What it has flown since counts from there.</summary>
+        internal float BouncedX { get; private set; }
+        internal float BouncedY { get; private set; }
         private bool _lost; // the last own touch was refused, and no word has come since
         private int _ahead; // own touches since the last word that came to nothing
         private readonly Dictionary<int, float> _struck = new Dictionary<int, float>(); // whom it touched, and when
@@ -219,8 +223,10 @@ namespace WolMultiplayer.Network
                 {
                     _bounces[at] = word;
                     if (at + 1 < _bounces.Count) return FlightFix.None;
+                    BouncedX = own.X;
+                    BouncedY = own.Y;
                     // A little off is no reason to take back whom it has struck since.
-                    if (IsSameWay(own.Way, turn.Way)) return IsALittleOff(own.Way, turn.Way) && !Waits ? FlightFix.Steer : FlightFix.None;
+                    if (IsSameWay(own.Way, turn.Way)) return (IsALittleOff(own.Way, turn.Way) || IsBeside(dx, dy, turn.Way)) && !Waits ? FlightFix.Steer : FlightFix.None;
                     ForgetUntoldTouches();
                     return FlightFix.Steer;
                 }
@@ -320,6 +326,17 @@ namespace WolMultiplayer.Network
         /// <summary>For tests: the furthest that it was from an own touch while the host's word about that one was still to come.</summary>
         internal float Strayed;
 #endif
+
+        /// <summary>
+        /// The same way, but beside the host's: from a wall it flies on like that, and past the next corner or into it. 0.88 units further along the wall a guest's met a block that the host's flew past, and was over
+        /// with that, 10 units from where the host's ended (spells-versus-water-host 2027-01-02_09-35-23, 198.7 s). How far along the line the two places are apart says nothing: each is that of a frame's end.
+        /// </summary>
+        private bool IsBeside(float dx, float dy, byte way)
+        {
+            if (!(Reflects || Rolled) || way == 0) return false;
+            Heading.Read(way, out float x, out float y);
+            return Math.Abs(dx * y - dy * x) > Beside;
+        }
 
         private bool IsALittleOff(byte a, byte b) => (Reflects || Rolled) && !IsSameWay(a, b, NearlySame);
 

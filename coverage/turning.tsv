@@ -4,10 +4,10 @@
 # class.method<TAB>why the two looks are right without a hook
 AirSentry.CreateArrow	the way of a shot that it lets go: given once, before the first look
 Arrow.ResetProjectile	puts the shot back into the pool, or makes it ready there: it is over, or not yet looked at
-BallLightning.CreateSecondaryBallLightnings	the way of a shot that it lets go: given once, before the first look
+BallLightning.CreateSecondaryBallLightnings	the way out of a small ball as it is made, which it keeps until all come together: nothing turns it in between
 BallLightning.HandleConverge	homes, circles or comes back by itself, in every frame or step: its kind goes on turning on every screen, and the record says so
 ChaosBall.FixedUpdate	homes, circles or comes back by itself, in every frame or step: its kind goes on turning on every screen, and the record says so
-ChaosBall.InitHoming	the way of a shot that it lets go: given once, before the first look
+ChaosBall.InitHoming	hooked by name (TurnRecorder.SentOff): let go from its ring, it turns after somebody after 0.125 s or more, and that can be over in the same long frame
 ChaosBall.Update	homes, circles or comes back by itself, in every frame or step: its kind goes on turning on every screen, and the record says so
 ChaosEraser.CreateContinuation	the way of a shot that it lets go: given once, before the first look
 ChaosEraser.ResetProjectile	puts the shot back into the pool, or makes it ready there: it is over, or not yet looked at
@@ -28,14 +28,14 @@ IceBoomerang.FixedUpdate	homes, circles or comes back by itself, in every frame 
 IceBoomerang.Update	homes, circles or comes back by itself, in every frame or step: its kind goes on turning on every screen, and the record says so
 IceShard.ReleaseIceShard	the way of a shot that it lets go: given once, before the first look
 LightningXStrike.FixedUpdate	homes, circles or comes back by itself, in every frame or step: its kind goes on turning on every screen, and the record says so
-LightningXStrike.InitStrike	the way of a shot that it lets go: given once, before the first look
+LightningXStrike.InitStrike	the first way as it is made: it goes over to its other one in turns by a clock, and flies straight in between
 Projectile.CallOnDisable	puts the shot back into the pool, or makes it ready there: it is over, or not yet looked at
 Projectile.HandleBoomerang	homes, circles or comes back by itself, in every frame or step: its kind goes on turning on every screen, and the record says so
-ShockBoomerang.CreatePartnerBoom	the way of a shot that it lets go: given once, before the first look
+ShockBoomerang.CreatePartnerBoom	the partner is on its way back from the first, and turns in each step from then on, on every screen
 ShockBoomerang.FixedUpdate	homes, circles or comes back by itself, in every frame or step: its kind goes on turning on every screen, and the record says so
 ShockBoomerang.SetReboundVars	a turn at a time of its own, long after the second look
 ShockDragon.FixedUpdate	homes, circles or comes back by itself, in every frame or step: its kind goes on turning on every screen, and the record says so
-ShockDragon.Init	the way of a shot that it lets go: given once, before the first look
+ShockDragon.Init	the aim as it is made: it bends from its first step on, on every screen, and SyncCompare does not ask (FliesAnArc)
 Shuriken.HandleHomingMovement	homes, circles or comes back by itself, in every frame or step: its kind goes on turning on every screen, and the record says so
 SwordStorm.ResetProjectile	puts the shot back into the pool, or makes it ready there: it is over, or not yet looked at
 SwordThrowProjectile.FixedUpdate	homes, circles or comes back by itself, in every frame or step: its kind goes on turning on every screen, and the record says so
@@ -44,9 +44,9 @@ ThunderFanBall.ShootThunderFan	the way of a shot that it lets go: given once, be
 ThunderOrbProjectile.ResetProjectile	puts the shot back into the pool, or makes it ready there: it is over, or not yet looked at
 WaterArcProjectile.Update	homes, circles or comes back by itself, in every frame or step: its kind goes on turning on every screen, and the record says so
 WaterBarrage.Release	the way of a shot that it lets go: given once, before the first look
-WindArcherChargedArrow.Create	the way of a shot that it lets go: given once, before the first look
-WindArcherChargedArrow.Start	the way of a shot that it lets go: given once, before the first look
-WindArcherChargedArrow.Update	homes, circles or comes back by itself, in every frame or step: its kind goes on turning on every screen, and the record says so
+WindArcherChargedArrow.Create	the way as it is made: Start puts it away if the arrow has to wait, and Update gives the same one back
+WindArcherChargedArrow.Start	takes the way from an arrow that has to wait, which is then looked at until it flies
+WindArcherChargedArrow.Update	gives an arrow that has waited its way back, once, and it flies straight
 WindArrowBall.CreateArrow	the way of a shot that it lets go: given once, before the first look
 WindFalcon.Dive	a turn at a time of its own, long after the second look
 WindFalcon.Reposition	a turn at a time of its own, long after the second look

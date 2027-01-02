@@ -82,7 +82,7 @@ namespace WolMultiplayer.AutoTest
                 Check(FireBoomerangs, both && apart <= SameCurve, $"{apart.ToString("F2", CultureInfo.InvariantCulture)} units apart {AfterTurnSec} s after it turned, at most {SameCurve} ({BoomerangText()} on the host, {GuestSays()} on the guest)");
             }
             archer.health.deathProof.RemoveMod(_survive);
-            archer.health.TakeDamage(new AttackInfo { skillID = "ShotsApart", damage = 99999 });
+            if (archer != null) archer.health.TakeDamage(new AttackInfo { skillID = "ShotsApart", damage = 99999 });
             yield return Wait(ArcherLivesSec);
         }
     }

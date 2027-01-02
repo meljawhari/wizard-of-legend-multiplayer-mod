@@ -14,16 +14,29 @@ namespace SyncCompare
         private bool AsLongAfterItWasMade(string key, Shown host, Shown guest, long limitMs)
         {
             if (key[0] != 'e' || !host.IsFirst || !guest.IsFirst) return false;
-            return After(_host, host) is long there && After(_guest, guest) is long here && Math.Abs(there - here) <= limitMs;
+            return StoodSinceItWasMade(key, _host, host) is long there && StoodSinceItWasMade(key, _guest, guest) is long here && Math.Abs(there - here) <= limitMs;
+        }
 
-            // null too if it was in another state for longer than a glimpse: then the state itself came at another time, and that is told (a knight that began to peck 0.26 s late).
-            long? After(Recording game, Shown first)
-            {
-                if (game.InOrder("esp", key[1..]).FindLast(r => r.T <= first.Began) is not { } made) return null;
-                var states = Between(game.InOrder("est", key[1..]), made.T, first.Began + ClipJoinMs).ToList();
-                bool stood = states.Count > 0 && states.Select((r, i) => r.F[0] == first.State || i + 1 < states.Count && states[i + 1].T - r.T < _rules["est"].GlimpseMs).All(same => same);
-                return stood ? first.Began - made.T : null;
-            }
+        // A guest's card opens at the host's word if it is late (the mod's CardOpening). A long frame made six orbs 96 to 124 ms after the host's, the word brought them up 47 ms after those, so their picture came 925 ms
+        // after they were made and 1002 on the host (last-moments 2027-01-02_06-30-29, 53.5 s). Until it gets up nothing of a body is seen: only the first picture, if it came with the getting up on both screens, and
+        // both the picture and the getting up no further apart than the limit.
+        private bool GotUpAsSoon(string key, Shown host, Shown guest, long limitMs)
+        {
+            if (key[0] != 'e' || !host.IsFirst || !guest.IsFirst || Math.Abs(host.Began - guest.Began) > limitMs) return false;
+            return StoodSinceItWasMade(key, _host, host) != null && StoodSinceItWasMade(key, _guest, guest) != null
+                && GotUp(_host, host) is long there && GotUp(_guest, guest) is long here && Math.Abs(there - here) <= limitMs;
+
+            long? GotUp(Recording game, Shown first) => game.InOrder("wake", key[1..]).Find(r => Math.Abs(r.T - first.Began) <= StillMs)?.T;
+        }
+
+        // How long after it was made the first picture of a body came;
+        // null too if it was in another state for longer than a glimpse: then the state itself came at another time, and that is told (a knight that began to peck 0.26 s late).
+        private long? StoodSinceItWasMade(string key, Recording game, Shown first)
+        {
+            if (game.InOrder("esp", key[1..]).FindLast(r => r.T <= first.Began) is not { } made) return null;
+            var states = Between(game.InOrder("est", key[1..]), made.T, first.Began + ClipJoinMs).ToList();
+            bool stood = states.Count > 0 && states.Select((r, i) => r.F[0] == first.State || i + 1 < states.Count && states[i + 1].T - r.T < _rules["est"].GlimpseMs).All(same => same);
+            return stood ? first.Began - made.T : null;
         }
     }
 }

@@ -161,6 +161,7 @@ OwnPrompts	the button over something to use, and what it is
 Unlock	"unlocked"
 CooldownReady	an arcana can be cast again
 # What the mod draws
+Outlines	an edge around wizards and enemies above all spells, for whoever switched it on
 Names	the names over the wizards
 Arrows	arrows to friends out of sight
 Expressions	pings and expressions

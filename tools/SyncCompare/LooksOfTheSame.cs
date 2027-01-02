@@ -38,6 +38,13 @@ namespace SyncCompare
             ["WaterDropTrailEmitter turn"] = "from the end of a tendril to its target, some hundredths of a unit: the angle of nothing (CreepingTendril.OnDestroy)",
         };
 
+        private static bool LooksAlike(Rec h, Rec g, int look)
+        {
+            string a = h.F[3 + look], b = g.F[3 + look];
+            return a == b || a != "-" && b != "-" && (look == 0 && Math.Abs(h.Num(3) - g.Num(3)) <= SizePart * Math.Abs(h.Num(3))
+                || look == 1 && Math.Abs((h.Num(4) - g.Num(4) + 540) % 360 - 180) <= TurnDegrees);
+        }
+
         private void EffectLooks()
         {
             Dictionary<string, List<Rec>> LeftOut(Recording game) => game.InOrder("hid").GroupBy(r => r.F[0]).ToDictionary(g => g.Key, g => g.ToList());
@@ -54,16 +61,16 @@ namespace SyncCompare
                     for (int i = 0; i < _looks.Length; i++)
                     {
                         string a = h.F[3 + i], b = g.F[3 + i];
-                        if (a == b || a != "-" && b != "-" && (i == 0 && Math.Abs(h.Num(3) - g.Num(3)) <= SizePart * Math.Abs(h.Num(3))
-                            || i == 1 && Math.Abs((h.Num(4) - g.Num(4) + 540) % 360 - 180) <= TurnDegrees)) continue;
+                        if (LooksAlike(h, g, i)) continue;
                         if (_looksOfTheirOwn.ContainsKey(name + " " + _looks[i])) By(h, true, "LooksOfItsOwn");
-                        else if (By(h, name == Spark && BodyBeside(_host, h) != BodyBeside(_guest, g), "SparkOfAnotherBody") || By(h, AtAStepApart(h.T), "LooksAtAStepApart")) continue;
+                        else if (By(h, AnotherOneAtThisSpot(h, g)) || By(h, name == Spark && !BothKeepLooks && BodyBeside(_host, h) != BodyBeside(_guest, g), "SparkOfAnotherBody")
+                            || By(h, _looks[i] == "turn" && !BothKeepLooks && SparkOfAnotherArrow(h, g), "SparkOfAnotherArrow") || By(h, AtAStepApart(h.T), "LooksAtAStepApart")) continue;
                         else Report("cos", h.T, $"effect {name} at ({h.F[1]}, {h.F[2]}) had the {_looks[i]} {a} on the host and {b} on the guest");
                     }
                 }
             }
 
-            // Two bodies struck in one moment at one place: the recorder writes the first spark only, red on a wizard and white on an enemy, and each screen had another one first
+            // Two bodies struck in one moment at one place: a recorder without the kind "also" writes the first spark only, red on a wizard and white on an enemy, and each screen had another one first
             // (moments-random 2026-12-31_14-49-19, 340.4 s).
             static string BodyBeside(Recording game, Rec spark) => Between(game.InOrder("cos"), spark.T - OneMomentMs, spark.T + OneMomentMs)
                 .Where(r => game.SameFrame(r.T, spark.T) && r.F[0].StartsWith("Flash.", StringComparison.Ordinal)).OrderBy(r => Math.Abs(r.Index - spark.Index)).FirstOrDefault()?.F[0] ?? "";

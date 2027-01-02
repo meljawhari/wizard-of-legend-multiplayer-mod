@@ -42,6 +42,33 @@ namespace WolMultiplayer.PatchCheck
             { "UseShieldCharge.currentSC", "it explodes or is reset before the arcana lets go of it" },
         };
 
+        // And an arcana whose OnExit asks the thing itself whether it may still stop it: from some moment on the thing goes off without its wizard, and how many things the cast has made says nothing
+        // of that moment. A Dragon Breath blew up on its player's screen alone (clear-view-versus-4p 2027-01-02_02-54-28, 61.7 s). Each with what tells the moment.
+        private static readonly Dictionary<string, string> Asked = new Dictionary<string, string>
+        {
+            { "SummonTumbleFistState TumbleFist.attackCompleted", "the fist is over by then and strikes no more: the game only does not stop it twice" },
+            { "TeleStrikeState PlayerMarker.isActive", "the circle under the wizard itself, which its touch asks for and not its end" },
+            { "ThrowIceLance IceLance.thrown", "HeldShots.cs: the host says how many lances its wizard still held" },
+            { "UseAquaBlitz AquaBlitzBall.activated", "UnthrownBalls.cs: a ball counts as it is thrown" },
+            { "UseDragonBreath DragonBreath.blastQueued", "LateStrikes.cs and DragonBreaths.cs: the moment counts as a strike and as a step of the cast" },
+        };
+
+        private static List<string> AskedByTheEnd(ModuleDefinition game)
+        {
+            var found = new HashSet<string>();
+            foreach (var state in game.GetType("Player").NestedTypes.Where(type => Comes(type, "SkillState")))
+                foreach (var step in Steps(state, "OnExit"))
+                    if (step.OpCode == OpCodes.Ldfld && step.Operand is FieldDefinition field && field.FieldType.MetadataType == MetadataType.Boolean
+                        && field.DeclaringType.DeclaringType == null && Comes(field.DeclaringType, "MonoBehaviour") && !Comes(field.DeclaringType, "Entity") && field.DeclaringType.Name != "Health") // its own body and whom it struck
+                        found.Add(state.Name + " " + field.DeclaringType.Name + "." + field.Name);
+            return found.OrderBy(name => name, StringComparer.Ordinal).ToList();
+        }
+
+        private static IEnumerable<string> Unanswered(ICollection<string> found, ICollection<string> known) =>
+            found.Where(one => !known.Contains(one)).Select(one => $"{one}: as it ends, this arcana asks its thing whether it may still stop it. A blow before that moment on the host and after it on a guest leaves the thing on one screen: "
+                    + "count the moment (LateStrikes.cs, Kind.Has), and name it in Asked in tools/PatchCheck/SwungOut.cs")
+                .Concat(known.Where(one => !found.Contains(one)).Select(one => $"{one} is asked by no end of a cast: take it out of Asked in tools/PatchCheck/SwungOut.cs"));
+
         internal static List<string> Faults(Assembly mod, string managed)
         {
             const BindingFlags All = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -57,6 +84,9 @@ namespace WolMultiplayer.PatchCheck
                 var letGo = LetGo(game);
                 Console.WriteLine($"{letGo.Count} things that an arcana lets go of as it does its work and stops before: {letGo.Count(one => arcana.Contains(one.Split('.')[0]))} taken back after a blow, {letGo.Count(Harmless.ContainsKey)} with a reason");
                 faults.AddRange(Compare(letGo, letGo.FindAll(one => arcana.Contains(one.Split('.')[0])), Harmless.Keys));
+                var asked = AskedByTheEnd(game);
+                Console.WriteLine($"{asked.Count} things that an arcana asks as it ends whether it may still stop them");
+                faults.AddRange(Unanswered(asked, Asked.Keys));
                 return faults;
             }
         }
@@ -123,6 +153,7 @@ namespace WolMultiplayer.PatchCheck
             if (Compare(sword, none, none).Count != 1) return "SwungOut: a thing that nobody lists is no fault";
             if (Compare(sword, sword, none).Count != 0) return "SwungOut: a thing that is listed is a fault";
             if (Compare(sword, sword, sword).Count != 1) return "SwungOut: a reason too many is no fault";
+            if (Unanswered(sword, none).Count() != 1 || Unanswered(none, sword).Count() != 1 || Unanswered(sword, sword).Any()) return "SwungOut: a thing that is asked as a cast ends is not seen, or a good one is a fault";
             return Compare(none, none, none).Count == 1 ? null : "SwungOut: nothing found is no fault";
         }
     }

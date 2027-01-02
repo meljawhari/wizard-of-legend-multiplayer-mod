@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Makes docs/gameplay.gif of the pictures of the scenarios gameplay-*. No packages.
+       dotnet run -c Release, with this folder as the project: list.txt out.gif; its own test: check -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+
+</Project>

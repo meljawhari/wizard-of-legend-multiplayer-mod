@@ -13,6 +13,10 @@ namespace WolMultiplayer
     // The same for those that a cast lets go: that cast has the same way everywhere (StepWays), but the weapon goes from where its wizard's body is at that moment. A guest's
     // own wizard is ahead, and a friend's is drawn a little behind: 0.3 to 0.7 units, and up to 3 degrees. On one screen it then met a barrel or the edge of a wall that the
     // host's flew past, and burst up to 12.6 units before it (playthrough-earth 2026-12-30_17-08-13, 729.4 and 913.8 s).
+    // Around its wizard a weapon is carried by a speed, and the game never takes that from it as it is let go: it draws back by being put from place to place, and in the one
+    // step in which its flight begins, its colliders on already, it slid on by the old speed, 0.1 units in whatever direction it had hovered last. That is another one on
+    // each screen. A friend's fire weapon slid into the edge of the arena and burst as it set off, and the host's flew on and burst 1.7 units away
+    // (clear-view 2027-01-01_23-10-59, 75.9 s). So in a session it has no speed left once it is let go, on every screen.
     [ModFeature]
     internal static class WeaponsGo
     {
@@ -44,6 +48,7 @@ namespace WolMultiplayer
 
         private static void IsLetGo(ChaosWeapon __instance)
         {
+            if (NetManager.IsConnected) __instance.rigidbody2D.velocity = Vector2.zero;
             if (NetManager.IsConnected && NetManager.IsHost) Tell(__instance);
             else if (_words.Count > 0 && _words.Take(AttackDice.SeedOf(__instance), Time.time, out var word)) GoesAsTheHosts(__instance, word);
         }

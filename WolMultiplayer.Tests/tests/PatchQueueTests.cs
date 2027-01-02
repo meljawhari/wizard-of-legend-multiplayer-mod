@@ -87,15 +87,15 @@ namespace WolMultiplayer.Tests
         [Test]
         private static void AFriendWhoIsEarlyDoesNotStopTheHostsPicture()
         {
-            double Share(bool connected = false, bool justCame = false, bool hosts = true, bool atTitle = true, bool loading = false, bool behindIt = false, bool waits = false) =>
-                PatchQueue.Share(connected, justCame, hosts, atTitle, loading, behindIt, waits);
+            double Share(bool connected = false, bool justCame = false, bool hosts = true, bool atTitle = true, bool loading = false, bool behindIt = false, bool waits = false, double waited = 0, bool hurries = false) =>
+                PatchQueue.Share(connected, justCame, hosts, atTitle, loading, behindIt, waits, waited, hurries);
             T.Equal(PatchQueue.PerFrameMs, Share(), "alone in the lobby");
             T.Equal(PatchQueue.WithAGuestMs, Share(connected: true), "a guest is there: faster, and never all in one frame");
             T.Equal(0d, Share(connected: true, justCame: true), "the picture in which it comes is full");
             T.Equal(PatchQueue.All, Share(connected: true, justCame: true, atTitle: false, loading: true, behindIt: true), "behind the loading screen nobody waits for a picture");
             T.Equal(PatchQueue.WhileWaitingMs, Share(waits: true), "a guest that has not dialed");
             T.Equal(0d, Share(hosts: false), "nobody hosts or types");
-            T.Equal(0d, Share(hosts: false, waits: true), "nor for a test in a hurry: alone plays without them first");
+            T.Equal(0d, Share(hosts: false, hurries: true), "nor for a test in a hurry: alone plays without them first");
             foreach (bool connected in new[] { false, true })
             {
                 T.Equal(0d, Share(connected, atTitle: false, loading: true), "the loading screen is drawn first");
@@ -103,6 +103,54 @@ namespace WolMultiplayer.Tests
             }
             T.Equal(PatchQueue.All, Share(connected: true, justCame: true, atTitle: false), "in a game they have to be there");
             T.Equal(0d, Share(atTitle: false), "neither");
+        }
+
+        // The owner's game, 1 January 2027: 1704 parts in 131 frames of some 68 ms, 15 pictures a second for nine seconds, as they came to a friend by an invite.
+        [Test]
+        private static void WhoWaitsForTheLobbySeesAnEvenPicture()
+        {
+            double Share(double waited, bool hurries = false) => PatchQueue.Share(false, false, true, true, false, false, true, waited, hurries);
+            T.Equal(PatchQueue.WhileWaitingMs, Share(0), "at first");
+            T.Equal(PatchQueue.WhileWaitingMs, Share(PatchQueue.PatientSec - 0.1), "for six seconds");
+            T.Equal(PatchQueue.LongWaitMs, Share(PatchQueue.PatientSec), "a slow computer: sooner done, and still a picture in which something moves");
+            T.Equal(PatchQueue.InAHurryMs, Share(0, hurries: true), "a test");
+            T.Check(PatchQueue.WhileWaitingMs + 5 < 1000 / 60.0, "with the title screen's own 5 ms there is a picture each sixtieth of a second");
+            T.Check(PatchQueue.LongWaitMs + 5 < 1000 / 30.0, "... each thirtieth");
+
+            // 1773 parts of 0.4 ms that write down, 1945 methods of 1.7 ms: as measured in the game's Mono.
+            double now = 0;
+            var queue = new PatchQueue(() => now);
+            for (int i = 0; i < 1773; i++)
+            {
+                bool first = i < 1772;
+                int methods = first ? 1 : 1945 - 1772;
+                queue.Add("p", () => { now += 0.4; for (int m = 0; m < methods; m++) queue.Add(PatchQueue.PutsTogether + "m", () => now += 1.7); });
+            }
+            double shown = 0;
+            int percent = 0;
+            while (queue.Left > 0)
+            {
+                queue.Run(Share(shown / 1000));
+                shown += System.Math.Max(queue.LongestFrameMs, 10) + 5;
+                T.Check(queue.Percent >= percent, "what the window says never goes back: " + percent + ", " + queue.Percent);
+                percent = queue.Percent;
+            }
+            T.Equal(100, percent, "done");
+            T.Check(queue.MiddleFrameWorkMs < 12, "the middle picture: " + queue.MiddleFrameWorkMs);
+            T.Check(shown < 7000, "over after so many ms: " + shown);
+            T.Equal("methods put together,p", string.Join(",", queue.CostMs.Keys.OrderBy(k => k).ToArray()), "one line for all methods in the log");
+        }
+
+        [Test]
+        private static void TheWindowSaysHowFarItIs()
+        {
+            double now = 0;
+            var queue = new PatchQueue(() => now);
+            queue.Add("a", () => { now++; queue.Add("put x", () => now++); });
+            queue.Add("b", () => { now++; queue.Add("put y", () => now++); });
+            var said = new List<int> { queue.Percent };
+            while (queue.Left > 0) { queue.Run(1); said.Add(queue.Percent); }
+            T.Equal("0,10,20,60,100", string.Join(",", said), "writing down is a fifth, the methods are the rest");
         }
 
         [Test]

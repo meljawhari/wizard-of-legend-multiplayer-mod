@@ -36,6 +36,31 @@ namespace WolMultiplayer.AutoTest
             return null;
         }
 
+        /// <summary>The nearest place from which a shot can fly so far without meeting anything solid: a shot with a body of its own that is made in a wall is pushed out of it, also while it is held
+        /// (ground-aims-versus 2027-01-02_05-41-17: 0.99 units). Null: none within Farthest. Over a pit it flies all the same.</summary>
+        /// <param name="inTheWay">What stood in the way at the place itself; empty: nothing.</param>
+        internal static Vector2? ForAShot(GameObject prefab, Vector2 at, Vector2 way, float far, float radius, out string inTheWay)
+        {
+            int solid = ChaosCollisions.layerAllWallAndObst;
+            foreach (var body in prefab.GetComponentsInChildren<Collider2D>(true)) if (!body.isTrigger) solid |= Physics2D.GetLayerCollisionMask(body.gameObject.layer);
+            inTheWay = InTheWay(at, way, far, radius, solid);
+            if (inTheWay == "") return at;
+            for (float away = Step; away <= Farthest; away += Step)
+                for (int i = 0; i < Ways; i++)
+                {
+                    Vector2 there = at + (Vector2)(Quaternion.Euler(0f, 0f, 360f / Ways * i) * (away * Vector2.up));
+                    if (InTheWay(there, way, far, radius, solid) == "") return there;
+                }
+            return null;
+        }
+
+        private static string InTheWay(Vector2 at, Vector2 way, float far, float radius, int solid)
+        {
+            foreach (var hit in Physics2D.CircleCastAll(at, radius, way, far, solid)) // one that it begins in counts too
+                if (!hit.collider.isTrigger) return $"{hit.collider.name} ({LayerMask.LayerToName(hit.collider.gameObject.layer)})";
+            return "";
+        }
+
         /// <summary>For whoever puts wizard number slot there. The place where it then stands: wanted itself if the step wants what is under it.</summary>
         internal static Vector2 For(Player wizard, Vector2 wanted, Under under = Under.Floor)
         {

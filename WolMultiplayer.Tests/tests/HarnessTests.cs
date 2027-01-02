@@ -21,6 +21,26 @@ namespace WolMultiplayer.Tests
             T.Equal("PropSync.cs ThingHits.cs WizardHitSync.cs", string.Join(" ", byBody), "files that play the heavy sound where the body is by now");
         }
 
+        // The outline tests in versus set a wizard down 5.3 units further on, and nobody told the guests that it was put there: its copy glided round the wall in between, up to 2.8 units from
+        // where the host ever had it (clear-view-versus 2027-01-01_23-11-33, 36.8 s). HostPlaces.Put counts the move. The older tests keep their way, and no other file begins with it.
+        private const string PutUncounted = "ArcanaMeetsProof.cs BlowOwnerProof.cs CaughtProof.cs ClearViewCostProof.cs CrateShotProof.cs CutPlaceProof.cs CutStrikesProof.cs DeadBodiesProof.cs " +
+            "FarEndsProof.cs HelpersProof.cs LandingCutProof.cs MenuMomentsProof.cs MenuSweepProof.cs NoAimProof.cs OwnKicksProof.cs OwnKicksTornado.cs " +
+            "RailBurstsProof.cs ReboundProof.cs RelicKindsProof.cs RoomNpcsProof.cs RoomNpcsTogether.cs ShotsMeetProof.cs ShurikensProof.cs SlamLandsProof.cs " +
+            "SoakBot.cs SpikeTurnedProof.cs StunEdgeDash.cs StunEdgeProof.cs StunEdgeShort.cs SwingTurnProof.cs ThrowsLandProof.cs VersusWatchProof.cs " +
+            "WardBlowsProof.cs WaveGapsProof.cs WavesMeetProof.cs WhipLashesProof.cs WindShieldProof.cs";
+
+        private static bool PutsUncounted(string code) => Regex.IsMatch(code, @"^(?!\s*//).*\bPlaceEverywhere\(", RegexOptions.Multiline);
+
+        [Test]
+        private static void NoNewTestPutsAWizardSomewhereWithoutCountingTheMove()
+        {
+            var files = Directory.GetFiles(Path.Combine(Repository(), "WolMultiplayer", "AutoTest"), "*.cs").Where(file => PutsUncounted(File.ReadAllText(file))).Select(Path.GetFileName).ToList();
+            T.Check(files.Contains("SoakBot.cs"), "the method is there");
+            T.Equal("", string.Join(" ", files.Except(PutUncounted.Split(' '))), "use HostPlaces.Put");
+            T.Equal("", string.Join(" ", PutUncounted.Split(' ').Except(files)), "no longer does, take it out of the list");
+            T.Check(PutsUncounted("foreach (int slot in Party()) PlaceEverywhere(wizard, at);") && !PutsUncounted("    // PlaceEverywhere(wizard, at)") && !PutsUncounted("HostPlaces.Put(wizard, at);"), "what counts as a use");
+        }
+
         [Test]
         private static void AFileThatCannotBeWrittenHoldsNobody()
         {
@@ -145,6 +165,22 @@ namespace WolMultiplayer.Tests
             T.Check(names.Length > 5, $"{names.Length} names");
             foreach (string name in names)
                 T.Check(all.Contains($"[Scenario(\"{name}\"") && Regex.IsMatch(suites, $@"(?m)^{Regex.Escape(name)}\s"), name + " is a test and in a suite");
+        }
+
+        // steam-no-overlay hurried, 60 ms of each picture, and was asked for small steps of 40 all the same: red at its first play after that check had come.
+        [Test]
+        private static void EachWayToJoinIsLookedAtAtThePaceOfPlayers()
+        {
+            string tests = Path.Combine(Repository(), "WolMultiplayer", "AutoTest");
+            string Read(string file) => File.ReadAllText(Path.Combine(tests, file));
+            string own = Regex.Replace(Regex.Match(Read("StartTogether.cs"), @"OwnPace =\s*\{(.*?)\};", RegexOptions.Singleline).Groups[1].Value, "//.*", "");
+            foreach (string way in new[] { "menus-title TitleMenusProof.cs", "steam-invite SteamJoinProof.cs", "steam-no-overlay SteamJoinProof.cs" })
+            {
+                string name = way.Split(' ')[0], source = Read(way.Split(' ')[1]);
+                T.Check(own.Contains($"\"{name}\"") && source.Contains($"[Scenario(\"{name}\"") && source.Contains("PatchStopCheck."), name + " joins at the pace of players and is asked");
+            }
+            string check = Read("PatchStopCheck.cs");
+            T.Check(check.IndexOf("if (StartTogether.HostHurries) host.Note(") is int at && at > 0 && at < check.IndexOf("host.Pass(\"patches-in-small-steps\""), "a test in a hurry is not asked");
         }
 
         // A test that wants the host unprepared must not wait for it to be prepared, and must call its guest at a count, not at a time.

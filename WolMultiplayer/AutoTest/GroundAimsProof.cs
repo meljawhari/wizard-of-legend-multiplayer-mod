@@ -364,7 +364,7 @@ namespace WolMultiplayer.AutoTest
             string[] said = GuestSays().Split(' '); // attacks seen, of these ended by a blow, frames to the wrong side
             Check(TurnedStep, turned == Blows && said.Length == 3 && said[1] == Blows.ToString(CultureInfo.InvariantCulture) && said[2] == "0",
                 $"{turned} of {Blows} blows turned it on the host; the guest's struck {said[0]} times, {(said.Length == 3 ? said[1] : "?")} ended by a blow, {(said.Length == 3 ? said[2] : "?")} frames of its attack to the left");
-            ghoul.health.TakeDamage(new AttackInfo { skillID = "GroundAimsTest", damage = 99999 });
+            if (ghoul != null) ghoul.health.TakeDamage(new AttackInfo { skillID = "GroundAimsTest", damage = 99999 });
             yield return Wait(1f);
         }
 
@@ -707,7 +707,7 @@ namespace WolMultiplayer.AutoTest
             }
             yield return Within(StateSec, () => !EnemyKept.Attacks(orb.fsm.currentState));
             Enemy.PreventSkills(orb.GetType(), _noSkills, false);
-            orb.health.TakeDamage(new AttackInfo { skillID = "GroundAimsTest", damage = 99999 });
+            if (orb != null) orb.health.TakeDamage(new AttackInfo { skillID = "GroundAimsTest", damage = 99999 });
         }
 
         // Whoever changes its place or flees looks for a way like the orb, and goes on in the next frame if there is none: too short for its picture to tell.
@@ -784,7 +784,7 @@ namespace WolMultiplayer.AutoTest
             }
             yield return Within(StateSec, Rests);
             Enemy.PreventSkills(enemy.GetType(), _noSkills, false);
-            enemy.health.TakeDamage(new AttackInfo { skillID = "GroundAimsTest", damage = 99999 });
+            if (enemy != null) enemy.health.TakeDamage(new AttackInfo { skillID = "GroundAimsTest", damage = 99999 });
             yield return Wait(OrbSec);
         }
 
@@ -866,7 +866,7 @@ namespace WolMultiplayer.AutoTest
             }
             string words = $"{said[0]} touches of a wizard on the guest, {said[1]} burst, and {said[2]} once more at the second touch";
             Enemy.PreventSkills(mage.GetType(), _noSkills, false);
-            mage.health.TakeDamage(new AttackInfo { skillID = "GroundAimsTest", damage = 99999 });
+            if (mage != null) mage.health.TakeDamage(new AttackInfo { skillID = "GroundAimsTest", damage = 99999 });
             if (said[0] == "0") Check(ArcsStep, false, "nothing was tested, no arc touched a wizard: " + words);
             else Check(ArcsStep, said[1] != "0" && said[2] == "0", words);
             yield return Wait(OrbSec);
@@ -1247,12 +1247,14 @@ namespace WolMultiplayer.AutoTest
             yield return Until("shots-are-over", LimitSec, () => ShotsHeld.Said != "");
             yield return Until("guest-says-how-they-flew", LimitSec, () => GuestSays() != "");
             Check(HeldStep, ShotsHeld.AreGood(ShotsHeld.Said) && ShotsHeld.AreGood(GuestSays()),
-                (GuestSays() == "" || ShotsHeld.Said == "" ? "nothing was tested, a screen has not made its shots: " : "") + $"ways: of a shard of a pool that had ended while it was held, of one held before its Start, of a water shot held before its Start while it was held and after: {ShotsHeld.Said} on the host, {GuestSays()} on the guest");
+                (new[] { GuestSays(), ShotsHeld.Said }.Any(said => said == "" || said == ShotsHeld.NoRoom) ? "nothing was tested, a screen has not made its shots: " : "") + $"ways: of a shard of a pool that had ended while it was held, of one held before its Start, of a water shot held before its Start while it was held and after: {ShotsHeld.Said} on the host, {GuestSays()} on the guest");
         }
 
         private sealed class ShotsHeld : MonoBehaviour
         {
             internal static string Said = "";
+            internal const string NoRoom = "no-room";
+            private const float WayNeeded = 5f, RoomAround = 0.75f; // the shards fly up to 4 units
             private bool _makes;
             private Projectile? _made;
             private HostsWord.Flight _flight;
@@ -1279,7 +1281,16 @@ namespace WolMultiplayer.AutoTest
 
             private IEnumerator Start()
             {
-                Vector2 at = (Vector2)Wizard(0).transform.position + 6f * Vector2.up;
+                Vector2 wanted = (Vector2)Wizard(0).transform.position + 6f * Vector2.up;
+                // The water shot has a solid body. Where the steps before had left the wizard there was a wall here: it was pushed out sideways while it was held, and that counted as its way.
+                if (!(Ground.ForAShot(WaterBounceProjectile.Prefab, wanted, Vector2.right, WayNeeded, RoomAround, out string inTheWay) is Vector2 at))
+                {
+                    Plugin.Log.LogInfo($"[AUTOTEST] note no-room-for-the-shots around {wanted}: {inTheWay}");
+                    Said = NoRoom;
+                    Destroy(gameObject);
+                    yield break;
+                }
+                Plugin.Log.LogInfo($"[AUTOTEST] note shots-are-made-at {at}" + (inTheWay == "" ? "" : $", not at {wanted}: {inTheWay} is in the way"));
                 var shard = Instantiate(IceShard.ArrowPrefab, at, Quaternion.identity).GetComponent<IceShard>();
                 shard.destroyOnDisable = false;
                 Release(shard, at);
@@ -1750,8 +1761,8 @@ namespace WolMultiplayer.AutoTest
                 yield return Within(OverdueBy + SettleSec, () => Lives(false), orNot: "it only keeps it alive for that long");
                 yield return Within(StateSec, () => Lives(!EnemyKept.Attacks(enemy.fsm.currentState)));
             }
-            enemy.health.TakeDamage(new AttackInfo { skillID = "GroundAimsTest", damage = 99999 });
-            if (held) Enemy.PreventSkills(enemy.GetType(), _noSkills, false);
+            if (enemy != null) enemy.health.TakeDamage(new AttackInfo { skillID = "GroundAimsTest", damage = 99999 });
+            if (held) Enemy.PreventSkills(enemy!.GetType(), _noSkills, false);
             yield return Wait(1.5f);
             Order(Say_, mode);
             yield return Until("guest-says-where", LimitSec, () => GuestSays() != "");

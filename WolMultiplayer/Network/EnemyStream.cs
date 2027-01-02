@@ -200,6 +200,12 @@ namespace WolMultiplayer.Network
         /// frame had been a long one, still had them (boss-sync-last3 2026-12-30_00-26-30, 20.1 s).
         /// </summary>
         internal static bool GoWithTheStun(bool overAWizard, bool stunned, bool ofThisStun) => overAWizard && stunned && ofThisStun;
+
+        /// <summary>
+        /// Guest: the stars of a boss, a small boss, a pinata or a boss dummy. On the host one clock ends both stun and stars, and the copy's stun ends by the host's word: while it goes on,
+        /// the host's may have got more time by a blow that is on its way (last-boss-3 2027-01-01_13-19-48, 48.0 s).
+        /// </summary>
+        internal static bool GoWithTheClock(bool ofThisStun, bool isTheHosts) => ofThisStun && isTheHosts;
     }
 
     /// <summary>

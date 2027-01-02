@@ -64,8 +64,9 @@ namespace WolMultiplayer.Diagnostics
 
         internal static string Line(long hostMs, string body) => Int(hostMs) + "\t" + body;
 
+        // "also" says that this recorder writes that kind (SpotLooks): without it the comparison cannot tell that nothing was left out.
         internal static string Header(string role, int slot, string modVersion, int protocol, string scenario, DateTime utc) =>
-            Body("hdr", "-", role, Int(slot), modVersion, Int(protocol), scenario,
+            Body("hdr", "-", role, Int(slot), modVersion, Int(protocol), scenario, "also",
                  utc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
 
         // The time in the name is UTC, so it does not tell where the player lives.

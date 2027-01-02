@@ -5,6 +5,102 @@ Every player in a session needs the same version of the mod.
 
 ## [Unreleased]
 
+## [1.9.2] - 2027-01-02
+
+Everyone in a session needs this version; it refuses to connect to 1.9.0 and older.
+
+### Added
+- **For players with a mod manager:** "Set Up Steam Invites" under Online copies a line for Steam's launch options, and says where it goes. Steam then
+  starts the game with the mod, also when you accept an invite while the game is closed. If you installed by hand, you need none of this and do not see it.
+- **Watching in versus** with 3 or 4 players: once you have fallen, **Interact** goes from everyone who is still fighting to one of them,
+  to the next, and back to everyone. A line names whom you are watching. Whoever joins in the middle of a round can do the same.
+- **Outlines**, a new option for each player's own screen: an outline above all spells and effects, so that you find yourself and the others in a big fight. Choose Off, You,
+  Players (at first) or Players and Enemies. You are white, friends light blue, opponents in versus orange, enemies red. What hides stays hidden, and a clone looks like its wizard.
+- **A friend's Steam invite** shows on the title screen, with Join and Not Now, so it can be accepted without the Steam Overlay too.
+  During a game a line tells you of it, and it waits on the title screen.
+- **Group Balance** (host option): the game is made for two wizards, and three or four had everything that it makes for two. Now
+  it grows with the group. **By Group** is on for everyone from the start:
+
+  | | 2 wizards | 3 wizards | 4 wizards |
+  |---|---|---|---|
+  | Health of bosses | as before | x1.5 | x2 |
+  | Number of enemies | as before | x1.25 | x1.5 |
+  | Health of other enemies | as before | x1.2 | x1.33 |
+  | Rooms on a floor | as before | 1 more | 1 more |
+  | How long blows hold a boss | as before | x0.9 | x0.83 |
+  | Relics and arcana from chests and bosses | as before | x2 | x2 |
+  | Gold | as before | x1.5 | x2 |
+
+  The number of floors stays the same. **Original** is the game as it was in 1.9.0; **Harder** and **Easier** go further (Harder has one room
+  more again, and floors take a little longer to load), and each of the
+  six lines can be set by itself. Nothing changes in versus or when you play without a session.
+- It takes the place of **Tougher Enemies**. That option never reached bosses, whose health stayed as it was. By Group does, and other enemies
+  get less each than with that option, as there are more of them.
+  If you had it off and want the game as it was, choose Original.
+- The settings list scrolls, and a small arrow shows where it goes on.
+
+### Changed
+- **A new installation guide**, [docs/INSTALL.md](docs/INSTALL.md): it explains every click, links the right BepInEx file itself, and says what to do
+  if it does not work, how to update and how to remove the mod.
+- A release can have a second file, `for-Thunderstore-only.zip`. It is meant for the site Thunderstore, which mod managers use. If you install by hand, leave it.
+- The title screen says **Online** instead of "Online Multiplayer", right below Versus.
+- In a very wide window every line of the title screen can be seen, Quit too.
+
+### Fixed
+- In the tutorial's museum, whoever joined later saw extra bursts of fire around the practice dummies. Only those of the fire that flies there are seen now.
+- When a super coffin's block came down on your stunned wizard, it could shake on a guest's screen until the stun was over. It now stays where it is on the host's.
+- When blows drove your wizard over the body of a dead enemy, it could shake on a guest's screen for a moment. It now glides over it as it does on the host's.
+- When a blow flung your wizard and an enemy beside it the same way, your wizard could shake on a guest's screen until the stun was over. It now glides along as it does on the host's.
+- The second dash of an empowered Earth Drill goes where you aim as it begins. On a guest's own screen the drill and the wizard could turn round right after they had begun, if the aim turned at that moment.
+- When a friend opened a menu in the middle of a combo, the last swing could be missing on a screen that was a moment behind.
+- When a friend's Earth Rebound struck you, its rocks could burst a moment late and up to two steps away from where they had hit you. They now burst with the blow.
+- On a guest's screen the charged arrow of a wind archer could fly past a wizard close to a wall, who was then hurt several times by nothing to be seen. The arrow now stays and whirls there as on the host's.
+- A friend's Vacuum Flame or Wind Ball no longer bursts for a moment at an enemy that it then flies past.
+- On a guest's screen a shot of Water Bounce could come off a wall a little beside the real one, hit a corner that the real one flew past, vanish and burst far from where it should. It now follows the real one after each wall and bursts where that does.
+- On a guest's screen the field of lightning of a Thunder Drop, or the sparks of a Shock Nova's hit, could be seen although a blow had stopped the cast before it counted. They now go with it.
+- In the hub, "Are you sure?" after Quit or Title Screen could vanish at once, so that you could not leave: whenever you or a friend stood at the trophies, or just the broom swept by there. It now stays until you answer.
+- A friend who stopped in the middle of a combo could stand turned another way on the host's screen than on everybody else's, until the next step.
+- The air boss could attack a quarter faster on one player's screen than on the others', from his entrance until he was first stunned. He now goes at the same pace for everybody.
+- A clone of the Chaos Clone Dash that met the corner of a rock could stop up to 5 units from where it did on the host's screen, until it dashed again. It now stops in the same place for everybody.
+- After a short hitch of a guest's game at the cast, the clones of its Chaos Clone Dash came beside the place where the others saw them, and dashed another way. They now go the same way for everybody.
+- When a blow stopped a guest's dash right at its start, the clones of an earlier Chaos Clone Dash had already dashed along on that guest's screen, up to 13 units from where the others saw them. They now stay, and dash when and where the host's do.
+- In a crowd the Chaos Weapons around a wizard could hover on the other side of it on a friend's screen, and set off up to 3.6 units from where they did on the host's. They hover on the same side for everybody.
+- On a guest's screen a water dragon that only just brushed an enemy could strike it without its cry. The cry is now heard whenever the host's dragon cries.
+- A guest's own Vacuum Flame could burst where it hit, fly on and burst a second time a few units further. It bursts once.
+- On a guest's screen the ball of your own Water Dash burst too early or too far on if a fall, a pull or ice had ended the dash. It now bursts where everyone else sees it.
+- Poison, fire, shock or slowness no longer disappears from a guest's screen when a blow stops the dash or arcana that would have washed it off.
+  It went on hurting there without being seen.
+- Burning and poison that somebody who joins finds on a wizard or an enemy end when the host's do, no longer one hit early.
+- In versus and in the duel after a boss with 3 or 4 players, fallen wizards no longer pull the camera toward them or make it zoom out.
+  It glides to those who are still fighting and keeps all of them in the picture.
+- **Outlines:** a wizard whose signature is ready keeps its outline, yourself included; the game's own ring is seen inside of it. Enemies and bosses with armor keep theirs too.
+- If you cast Dragon Breath while something carried you along, the dragon stood up to 1.2 units from where it really struck, and most of its sparks and sounds
+  on your screen were hits that did no damage. It now moves to its true place at once.
+- When a spell struck an icicle or a pot in the moment in which a wizard ran into it, friends did not hear or see the hit.
+- When an attack such as Dragon Breath took an enemy's shot out of the air, the other players could hear that shot strike, and the clang came from the wrong place.
+- When the likeness of ice that Ice Dash leaves behind was broken just before its time was up, it could burst on one screen and not on the other.
+- In co-op, when the friend your ghost follows falls, the camera no longer swings back to your own body before it goes on to the next friend.
+- After a cast that the host did not let count, an invisible blow of a later spell could stay lying on a guest's screen until the next floor, and show hits there that did no damage.
+- When a blow hit a friend just as the drill of Earth Drill ended, the drill burst at the friend instead of in front of them. The same held for Freezing Lunge, Piercing Shock and Shield Charge.
+- When a friend cast a signature right after Shield Charge, the burst at the end of the charge was missing on the other screens. The same held for the last
+  strike of Tumble Fist, Lightning Fist, Blazing Combo and the Chaos Ball signature, also when a blow came right after it.
+- **Versus:** the rounds won stand beside the health bar of whoever won them, on every screen, with an empty place for each round still missing. Before, a guest had
+  the host's wins beside its own bar, and the faces of the third and fourth player hung in the middle of the arena.
+- **Steam invites come back by themselves** after Steam was away for a moment. Before, a host who was still alone could not
+  invite anybody any more until they hosted again. The window says so while Steam is away.
+- The stars over a stunned boss no longer go out early on a guest's screen while the boss is still stunned.
+- **Invite Friends** works without the Steam Overlay too, for example when the game was not started by Steam: the lobby
+  lists your Steam friends who are online, and choosing one invites them. Before, it only told you to turn on the overlay.
+- **Leaving a game joined by a Steam invite** also takes you out of its Steam lobby. Before, you stayed in it for five more minutes.
+- After a reconnect in the middle of a fight, the smoke of a fireball that had already burst no longer stays at one spot until the next level.
+- **Fire Orb and Fire Arc:** where only the host's struck somebody, guests now see its small burst of fire too, not only the damage.
+- **Arrows to friends out of sight** point exactly at them, also where the arrow had to make room for a bar, the small map or another arrow. In versus none points at a
+  fallen wizard any more.
+- **Names** stay by their wizards. Near your own health bar, the score or the list of friends a name could end up four steps beside its wizard.
+- A **ping** beyond the edge of the screen points to its place instead of down at the edge.
+- Accepting an invite right after the start of the game no longer makes it stutter for nine seconds: the preparation takes less than half the work, the picture goes on meanwhile,
+  and the window says how far it is.
+
 ## [1.9.0] - 2027-01-01
 
 Everyone in a session needs this version; it refuses to connect to 1.1.0.
@@ -173,6 +269,7 @@ Everyone in a session needs this version; it refuses to connect to 1.1.0.
 - When a friend is hit or frozen during Flame Punch, you still see the last punch if it came before that.
 - A friend's fire minion flares up before the same attacks on your screen as on theirs.
 - In slow motion a guest sees a friend's water or lightning minion shoot from where it stood, not from where its shot had thrown it back to.
+- A friend's water minion that goes while its own shot throws it back bursts in the same place on every screen; so does a fire, earth or wind minion that goes while something carries it along.
 - The same for the dashes of rogues and knights and for moves of the last, fire and air bosses: what they leave or shoot as they set off begins where the host's does, also in slow motion or after a hitch.
 - The burst and the flares of the fire boss at the end of his dashes begin where the host's do, also in slow motion or after a hitch.
 - The fire boss no longer jumps back for a moment when his dash hits somebody, on a guest's screen.
@@ -632,6 +729,7 @@ Everyone in a session needs this version; it refuses to connect to 1.1.0.
 - When a blow stops a guest's cast, the Chaos Weapon that the cast had let go comes back to its wizard, as the shot of that cast went out already. It flew off on the guest's own screen only,
   and the guest saw too few around itself from then on.
 - Chaos Weapons whose time is up fly the same way for everybody, also when their wizard has fallen or turns round in that moment. They could strike up to 28 units apart.
+- A Chaos Weapon that is let go beside a wall no longer bursts right there on one screen while it flies on for the others.
 - Chaos Weapons that a cast lets go fly along the same line for everybody. They set off up to 0.7 units apart, so that one could burst at a barrel or the edge of a wall that it flew past
   on the other screens, up to 12 units further.
 - A Shock Whip that missed on the host's screen no longer slams down on a guest's.

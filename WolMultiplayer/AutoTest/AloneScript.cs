@@ -198,7 +198,7 @@ namespace WolMultiplayer.AutoTest
         {
             var title = SceneThings.One<TitleScreen>();
             var entries = ((Text[])AccessTools.Field(typeof(TitleScreen), "menuTextOpts").GetValue(title)).Select(text => text.text).ToList();
-            Sheet["title.entry-of-the-mod"] = entries.Remove("Online Multiplayer") ? "yes" : "no";
+            Sheet["title.entry-of-the-mod"] = entries.Remove("Online") ? "yes" : "no";
             Sheet["title.menu"] = string.Join(", ", entries.ToArray());
         }
 

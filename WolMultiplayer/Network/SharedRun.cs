@@ -42,6 +42,10 @@ namespace WolMultiplayer.Network
         /// <summary>How far it has come, less with each strike and each end of a run.</summary>
         internal static int Progress(int left, bool struck) => Math.Max(0, 2 * left - (struck ? 1 : 0));
 
+        /// <summary>Host: a knight that vanishes there has not come to the end of its way, and the guests are told. In its last run it strikes no more, but the game cuts that run short too, in the
+        /// frame in which the body of its target is gone. The guest's ran on by itself and vanished 2.8 units further on (spells-chaos 2027-01-02_04-40-00, 82.8 s).</summary>
+        internal static bool EndsEarly(int left, bool struck) => Progress(left, struck) > 0;
+
         /// <summary>The host's knight was gone at that point of its way, and this one has come as far.</summary>
         /// <param name="hosts">Below 0: the host's was not gone early.</param>
         internal static bool IsOver(int here, int hosts) => hosts >= 0 && here <= hosts;
@@ -245,5 +249,68 @@ namespace WolMultiplayer.Network
 
         private static float InReach(float v) => Math.Max(-Reach, Math.Min(Reach, v));
         private static int Byte(float v) => (int)Math.Round(InReach(v) * 16f) & 0xFF;
+    }
+
+    /// <summary>
+    /// Guest: the last run of a phantom knight whose host's was cut short in it. One rule, whoever struck first and whenever the word comes: it ends where it was as long after its own last strike as the
+    /// host's ran after that one's. Whether the knight is late (struck after the host's, or as the word is here already), ahead (past that place as the word comes) or at the end of its own run, which
+    /// takes 0.15 s, and vanishing, which takes 0.35 s: what it ran too far it goes back. The host's time is that between its two words, so the way of the words does not count.
+    /// Left over: a knight that is gone as the word comes, so one that struck over 0.4 s sooner. No Unity types: the unit tests link this file.
+    /// </summary>
+    internal sealed class CutRun
+    {
+        private readonly System.Collections.Generic.List<float> _secs = new System.Collections.Generic.List<float>(), _far = new System.Collections.Generic.List<float>(); // picture by picture
+        private int? _hostStruckMs;
+        private float? _hostsSec;
+        private float _sec;
+        private bool _runs;
+
+        internal void HostStruckLast(int heardMs) => _hostStruckMs = heardMs;
+
+        /// <summary>Without the word of its strike nobody knows how long it ran: the one here ends where it is.</summary>
+        internal void HostIsGone(int heardMs) => _hostsSec = _hostStruckMs is int struck ? Math.Max(0f, (heardMs - struck) / 1000f) : 0f;
+
+        /// <summary>It strikes for the last time.</summary>
+        /// <param name="picture">How long this picture is: it is counted right after this, and the run begins with it.</param>
+        internal void Strikes(float picture)
+        {
+            _secs.Clear();
+            _far.Clear();
+            _sec = -picture;
+            _runs = true;
+        }
+
+        /// <summary>In each picture. True, once: it ends now, and goes back by so much.</summary>
+        /// <param name="sec">How long this picture is, at the pace of the knight.</param>
+        /// <param name="far">How far it is from where it struck.</param>
+        /// <param name="vanishes">Its own run is over.</param>
+        internal bool Ends(float sec, float far, bool vanishes, out float back)
+        {
+            back = 0f;
+            if (!_runs) return false;
+            if (!vanishes)
+            {
+                _sec += sec;
+                _secs.Add(_sec);
+                _far.Add(far);
+            }
+            if (!(_hostsSec is float hosts) || !vanishes && _sec < hosts) return false;
+            _runs = false;
+            if (hosts > 0f) back = Math.Max(0f, far - FarAfter(hosts, far));
+            return true;
+        }
+
+        private float FarAfter(float hosts, float now)
+        {
+            float sec = 0f, far = 0f;
+            for (int i = 0; i < _secs.Count; i++)
+            {
+                if (_secs[i] <= 0f) continue;
+                if (_secs[i] >= hosts) return far + (_far[i] - far) * (hosts - sec) / (_secs[i] - sec);
+                sec = _secs[i];
+                far = _far[i];
+            }
+            return now; // it never ran as long
+        }
     }
 }

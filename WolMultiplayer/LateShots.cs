@@ -214,6 +214,7 @@ namespace WolMultiplayer
                 RefusedSounds.TakeBack(slot, 0, last.Press, false, last.Number - back);
                 WeaponsBack.Refused(wizard, 0, last.Press, false, last.Number - back);
                 SpeedPerRest.NeverWas(wizard, 0, last.Press, false, last.Number - back);
+                StatusesBack.NeverWas(wizard, 0, last.Press, false, last.Number - back);
                 CastRestSync.NeverWas(wizard, 0, last.Press, false, last.Number - back);
                 RefusedCounts.NeverWas(slot, new CastId { Skill = 0, Press = last.Press, Number = (byte)(last.Number - back) });
             }
@@ -425,6 +426,7 @@ namespace WolMultiplayer
 #endif
             WeaponsBack.Refused(wizard, skill, press, later);
             SpeedPerRest.NeverWas(wizard, skill, press, later, 1);
+            StatusesBack.NeverWas(wizard, skill, press, later, 1);
             CastRestSync.NeverWas(wizard, skill, press, later, 1);
             ArcanaMemory.Refused(slot, skill, press, later);
             RefusedCounts.NeverWas(slot, new CastId { Skill = skill, Press = press, Number = 1 }, later);
@@ -491,6 +493,7 @@ namespace WolMultiplayer
             WeaponsBack.Refused(wizard, cast.Skill, cast.Press, false, cast.Number);
             ArcanaMemory.NeverBegan(slot, cast);
             SpeedPerRest.NeverWas(wizard, cast.Skill, cast.Press, false, cast.Number);
+            StatusesBack.NeverWas(wizard, cast.Skill, cast.Press, false, cast.Number);
             CastRestSync.NeverWas(wizard, cast.Skill, cast.Press, false, cast.Number);
             RefusedCounts.NeverWas(slot, cast);
         }
@@ -515,8 +518,10 @@ namespace WolMultiplayer
         internal static bool TakeSurplus(Player wizard, Player.SkillState arcana, int made, string next)
         {
             var cast = CastOf(arcana);
-            if (NetManager.IsHost || !cast.IsKnown) return false;
+            if (!cast.IsKnown) return false;
             int slot = wizard.playerID;
+            if (_made[slot].MadeBy(cast) > made) LateStrikes.TakeAhead(wizard, cast); // on the host too: what has not gone off yet has hurt nobody
+            if (NetManager.IsHost) return false;
             const string Why = "was in its next cast before it";
             var held = HeldShots.Of(arcana, next);
             var shots = _shots[slot].BeyondTheCut(cast, made, Time.unscaledTime);
@@ -540,6 +545,7 @@ namespace WolMultiplayer
             RefusedThings.TakeBack(slot, skill, press, false, number);
             RefusedAttacks.TakeBack(slot, skill, press, false, number);
             RefusedCasts.WasPlain(wizard, skill, press, number);
+            StatusesBack.NeverWas(wizard, skill, press, false, number);
             RefusedSounds.TakeBack(slot, skill, press, false, number, wasPlain: true);
         }
 
@@ -632,12 +638,13 @@ namespace WolMultiplayer
         /// Guest: the host's wizard is falling. With every news of that and before the fall is shown: the own wizard can go on
         /// casting for a moment (OwnFall), and what it fires meanwhile goes out too. Or it has died, once before that is shown.
         /// </summary>
-        internal static void EndByFall(Player wizard, CutCast cut, string by)
+        /// <param name="died">The fall came after the death, see DiedFirst.</param>
+        internal static void EndByFall(Player wizard, CutCast cut, string by, bool died = false)
         {
             int slot = wizard.playerID;
             _basics[slot].Lose();
             if (!cut.Cast.IsKnown) return;
-            DashEndPlace.Cut(wizard, cut.Cast, cut.X, cut.Y);
+            DashEndPlace.Cut(wizard, cut.Cast, cut.X, cut.Y, cut.Met);
             if (cut.Fired && !cut.Cast.Equals(_finished[slot]) && cut.Cast.Equals(AttackDice.LastCast(slot, cut.Cast.Skill)))
             {
                 _finished[slot] = cut.Cast;
@@ -647,7 +654,7 @@ namespace WolMultiplayer
             // (moments-4 2026-12-28_13-43-03, shot.strike-1.death.guest, 0 against 4.1 s). As after a blow (WizardHitSync).
             if (slot != NetManager.OwnSlot && by != Pull && _paid[slot].Owes(cut.Cast, AttackDice.LastCast(slot, cut.Cast.Skill))) PlayerStateSync.PayForCast(wizard, cut.Cast.Skill);
             EndCast(wizard, cut, by == "fall" ? "had begun to fall" : by == Pull ? "was pulled away" : "had died",
-                isNewest: by != Pull, next: by == "fall" || by == Pull ? "" : "Dead"); // the own one flies as soon as it hears of it, and can cast anew while the host still tells of the pull
+                isNewest: by != Pull, next: !died && by == "fall" || by == Pull ? "" : "Dead"); // the own one flies as soon as it hears of it, and can cast anew while the host still tells of the pull
         }
 
         private static void EndCast(Player wizard, CutCast cut, string what, bool isNewest, string next)
@@ -688,7 +695,7 @@ namespace WolMultiplayer
             if (HeldShots.LeftAtTheEnd(arcana, next) is Type kind && !(ReferenceEquals(wizard.fsm.currentState, arcana) && AttackDice.LastCast(slot, cast.Skill).Equals(cast)))
                 RefusedThings.TakeOfCast(slot, cast, kind, brokeThere);
             if (cut.MadeNothing) RefusedSounds.WorkNeverCame(slot, cast);
-            if (HeldShots.NeverSetOff(arcana, cut.Fired) is Type inTheHand) RefusedThings.TakeOfCast(slot, cast, inTheHand, false);
+            if (HeldShots.NeverSetOff(arcana, cut.Fired) is Type inTheHand) RefusedThings.TakeOfCast(slot, cast, inTheHand, false, wasHeld: true);
             if (!cast.Equals(_cutBefore[slot]) && CutBefore.TakeBack(wizard, cut))
             {
                 _cutBefore[slot] = cast;
@@ -715,6 +722,7 @@ namespace WolMultiplayer
             if (cast.Equals(AttackDice.LastCast(slot, cast.Skill)) && _made[slot].MadeBy(cast) < cut.Made) LateStrikes.StrikeOwed(wizard, cast.Skill, () => _made[slot].MadeBy(cast) < cut.Made);
             else if (_made[slot].MadeBy(cast) > cut.Made) LateStrikes.TakeAhead(wizard, cast);
             if (cast.Equals(AttackDice.LastCast(slot, cast.Skill))) HeldShots.HadShotOff(wizard, arcana, next, cut.Made);
+            StatusesBack.NeverWorked(wizard, arcana, cut);
             WeaponsBack.Cut(wizard, cut, andLater);
             ArcanaMemory.CutThere(wizard, cut);
             if (andLater) RefusedCounts.NoneAfter(slot, cast);
@@ -773,7 +781,7 @@ namespace WolMultiplayer
                     else if (shot != null) SyncRecorder.ProjectileTakenBack(shot, wizard, Time.unscaledTime - at, there);
                 }
                 if (dropped) _droppedInHand[shot!] = ""; // recorded once, and still not to be ended by RefusedAttacks, which comes next (IsDropped)
-                if (there) RefusedSounds.GoesOut(slot, shot, hostHadIt);
+                if (there) RefusedSounds.GoesOut(slot, shot, hostHadIt, brokeThere);
                 if (shot == null || !there || dropped) continue;
                 Plugin.Log.LogInfo($"[Shots] P{slot}: {shot.name} goes out, the host's wizard {why}");
 #if DEBUG

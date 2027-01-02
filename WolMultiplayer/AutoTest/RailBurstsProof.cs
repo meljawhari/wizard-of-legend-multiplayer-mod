@@ -160,7 +160,7 @@ namespace WolMultiplayer.AutoTest
                 foreach (var knight in knights)
                 {
                     knight.health.deathProof.RemoveMod(_survive);
-                    knight.health.TakeDamage(new AttackInfo { skillID = "RailBurstsTest", damage = 99999 });
+                    if (knight != null) knight.health.TakeDamage(new AttackInfo { skillID = "RailBurstsTest", damage = 99999 });
                 }
                 yield return Within(LimitSec, () => Knights().Length == 0);
             }

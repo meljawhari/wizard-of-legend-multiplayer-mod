@@ -5,12 +5,17 @@
 
 param(
     [string]$GameDir = "D:\SteamLibrary\steamapps\common\Wizard of Legend",
+    [string]$LoaderDir = "",   # winhttp.dll and its settings; default: <LoaderDir> in local.props, else the game folder
     [string]$P2Dir   = "C:\WoL-P2",
     [string]$AppId   = "445980"
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "lane-common.ps1")
+if (-not $LoaderDir) { $LoaderDir = Get-LoaderDir $GameDir }
+# Before anything is made or copied. A game folder without BepInEx gives a copy without a mod, and nothing to fit.
+if (Test-Path -LiteralPath "$GameDir\BepInEx") { Assert-LoaderFits $LoaderDir $GameDir }
 
 if (-not (Test-Path "$GameDir\WizardOfLegend.exe")) { Write-Error "Game not found: $GameDir"; exit 1 }
 
@@ -28,7 +33,11 @@ if (-not (Test-Path $dataLink)) {
 Write-Host "Linked: WizardOfLegend_Data"
 
 foreach ($item in @("winhttp.dll", "doorstop_config.ini", ".doorstop_version", "BepInEx")) {
-    if (Test-Path "$GameDir\$item") { Copy-Item "$GameDir\$item" "$P2Dir\$item" -Recurse -Force; Write-Host "Copied: $item" }
+    $src = $(if ($item -eq "BepInEx") { "$GameDir\$item" } else { "$LoaderDir\$item" })
+    if (Test-Path -LiteralPath $src) {
+        Copy-Item $src "$P2Dir\$item" -Recurse -Force
+        Write-Host "Copied: $item"
+    }
 }
 
 Write-Host ""

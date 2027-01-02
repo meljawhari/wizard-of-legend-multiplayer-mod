@@ -1,5 +1,6 @@
 #if DEBUG
 using System.Linq;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using WolMultiplayer.Network;
@@ -14,6 +15,8 @@ namespace WolMultiplayer.AutoTest
     //   museum            the session is in the tutorial
     //   left-by-menu      (2 players) the guest leaves through "Title Screen" in the pause menu, its save
     //                     is as before and it can come back: guest-left on the host, back-in-museum
+    //   museum-show       the guest that came back sees only its own fires of the wizard who shows fire arcs there, not the host's beside them
+    //                     Without the fix: in BlowBursts.cs "private static bool IsShownEverywhere(FireArc arc) => false;"
     //   arcana-shared     every wizard got the four arcana from that one player's talks
     //   cutscene-once     the cutscene ran exactly once here
     //   wake-up           this player read both dialogues and can move again
@@ -87,6 +90,9 @@ namespace WolMultiplayer.AutoTest
         private readonly bool[] _moved = new bool[NetManager.MaxSlots];
         private bool _lateLeft, _lateBack;
 
+        // museum-show, since this guest was at the title screen: the host's blows of fire that it was told of, and the fires that its own screen made.
+        private static int _toldOfFire, _ownFires;
+
         // Scripted input for this frame.
         private string? _tap;
         private bool _walk;
@@ -111,6 +117,28 @@ namespace WolMultiplayer.AutoTest
             _bootstrap = new F4HostBootstrapper(host, "started");
             DebugMarkers.Ensure(host.ScenarioName, _isHost ? "host" : "client");
             InputCapture.SetScriptedProvider(PollInput);
+            if (!_guestLeaves || _isHost) return;
+            _toldOfFire = _ownFires = 0;
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HitLooks), "Receive"), postfix: new HarmonyMethod(typeof(TutorialPathProof), nameof(ToldOfABlow)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireArc), "OnTargetHit"), postfix: new HarmonyMethod(typeof(TutorialPathProof), nameof(ArcStruck)));
+        }
+
+        private static void ToldOfABlow(HitLook __0)
+        {
+            if (__0.Element == (byte)ElementType.Fire) _toldOfFire++;
+        }
+
+        private static void ArcStruck(FireArc __instance)
+        {
+            if (__instance.parentEntity is NpcWizard) _ownFires++;
+        }
+
+        // The end of its first session has set BlowBursts.ShownForHost to 0. Nobody else makes a fire in the museum.
+        private void CheckShow()
+        {
+            const string check = "museum-show";
+            if (_ownFires == 0) _host.Fail(check, "proves nothing: the wizard of this screen's museum struck nobody");
+            else _host.None(check, BlowBursts.ShownForHost, _toldOfFire, $"blows of fire of the host's museum made a second fire here, beside {_ownFires} of its own");
         }
 
         private static string Scene => SceneManager.GetActiveScene().name;
@@ -309,6 +337,7 @@ namespace WolMultiplayer.AutoTest
                     && !ReconnectFlow.Active && !LobbyScreen.IsOpen;
                 if (!Held(left, 4f, now)) { TimedOut("left-by-menu", $"state={NetManager.State} reconnecting={ReconnectFlow.Active}", now); return; }
                 _atTitle = true;
+                _toldOfFire = _ownFires = 0;
                 _host.Pass("left-by-menu", "at the title screen, no connection and no message");
                 CheckSave("save-as-before");
             }
@@ -353,6 +382,7 @@ namespace WolMultiplayer.AutoTest
             if (Scene == WakeUpScene)
             {
                 if (!_arcanaSeen) _host.Fail("arcana-shared", "the museum was left without the four arcana on every wizard");
+                if (_guestLeaves && !_isHost) CheckShow();
                 int played = TutorialSync.CutscenesPlayed;
                 if (played == 1) _host.Pass("cutscene-once", "ran once");
                 else _host.Fail("cutscene-once", $"ran {played} times");

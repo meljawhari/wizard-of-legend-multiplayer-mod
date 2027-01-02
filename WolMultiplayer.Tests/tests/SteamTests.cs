@@ -522,6 +522,167 @@ namespace WolMultiplayer.Tests
             T.Check(host.Lobby.Owned, "still the host's lobby");
         }
 
+        // Steam ends a lobby with its last member, so a host who was alone has none to go back to.
+        [Test]
+        private static void AHostWhoWasAloneGetsANewLobbyByItself()
+        {
+            using var world = new World();
+            var host = Host(world);
+            ulong old = host.Lobby.Id;
+            int remade = 0;
+            host.Lobby.Remade = () => remade++;
+            host.Steam.Offline = true;
+            T.Check(world.Until(() => host.Lobby.Lost), "the loss is noticed");
+            world.Skip(60000);
+            world.Run(50);
+            T.Check(host.Lobby.Owned && host.Lobby.Id == old && !host.Lobby.Busy, "nothing is asked of Steam while it is away");
+            host.Steam.Offline = false;
+            T.Check(world.Until(() => host.Lobby.Inside), "in a lobby again, at once");
+            T.Check(host.Lobby.Id != old && host.Lobby.Owned && !host.Lobby.Lost, "a new one, and its own");
+            T.Equal(1, remade, "times told");
+            T.Equal(1, host.Steam.OwnLobbies, "lobbies left");
+
+            var late = world.Add();
+            string? answer = "pending";
+            late.Lobby.Join(old, failure => answer = failure);
+            T.Check(world.Until(() => answer != "pending") && answer == "DoesntExist", "an invite from before: " + answer);
+            Joins(world, host, Guest(world, host));
+        }
+
+        [Test]
+        private static void ALobbyWithAGuestInItIsGoneBackTo()
+        {
+            using var world = new World();
+            var host = Host(world);
+            ulong old = host.Lobby.Id;
+            Enter(world, world.Add(), old);
+            host.Steam.Offline = true;
+            T.Check(world.Until(() => host.Lobby.Lost), "the loss is noticed");
+            host.Steam.Offline = false;
+            T.Check(world.Until(() => host.Lobby.Inside), "back");
+            T.Equal(old, host.Lobby.Id, "the lobby, so invites from before stay good");
+            T.Equal(1, host.Steam.OwnLobbies, "lobbies");
+        }
+
+        // Steam itself is away for everybody: the lobby is gone, the game goes on, and a guest whose line breaks later still comes back.
+        [Test]
+        private static void WhoPlayedBeforeTheLossStaysAndMayComeBack()
+        {
+            using var world = new World();
+            var host = Host(world);
+            var guest = Guest(world, host);
+            int conn = Joins(world, host, guest);
+            ulong old = host.Lobby.Id;
+            host.Steam.HoldMemberNews = guest.Steam.HoldMemberNews = true; // both go in the same moment, neither hears of the other
+            host.Steam.Offline = guest.Steam.Offline = true;
+            T.Check(world.Until(() => host.Lobby.Lost && guest.Lobby.Lost && host.Steam.OwnLobbies == 0), "all are out");
+            host.Steam.HoldMemberNews = guest.Steam.HoldMemberNews = false;
+            host.Steam.Offline = guest.Steam.Offline = false;
+            T.Check(world.Until(() => host.Lobby.Inside && host.Lobby.Id != old), "the host has a new lobby");
+            world.Skip(5000);
+            host.Net.Send(conn, MsgType.LootEvent, new byte[] { 1 }, DeliveryMode.ReliableOrdered);
+            guest.Net.Send(guest.Connected[0], MsgType.InputState, new byte[] { 1 }, DeliveryMode.ReliableOrdered);
+            T.Check(world.Until(() => host.Messages.Count == 1 && guest.Messages.Count == 1), "the game goes on");
+            T.Equal(0, host.Gone.Count + guest.Gone.Count, "connections lost");
+            T.Check(host.Lobby.IsHere(guest.Steam.Self), "the list of friends calls the guest joined");
+
+            guest.Connected.Clear();
+            guest.NewNet();
+            guest.Net.StartClient(HostedBy(host));
+            Joins(world, host, guest);
+            T.Equal(2, host.Connected.Count, "connections, the second after the loss");
+            var stranger = world.Add();
+            stranger.Net.StartClient(HostedBy(host));
+            world.Run(700);
+            T.Equal(2, host.Connected.Count, "nobody who never was in a lobby of this host");
+            host.Lobby.Leave();
+            T.Check(!host.Lobby.IsMember(guest.Steam.Self), "forgotten with the session");
+        }
+
+        [Test]
+        private static void ALobbyThatNoLongerTakesUsIsReplacedAfterAFewTries()
+        {
+            using var world = new World();
+            var host = Host(world);
+            ulong old = host.Lobby.Id;
+            Enter(world, world.Add(), old); // it lives on
+            T.Check(world.Until(() => host.Lobby.Inside), "in it");
+            host.Steam.RefuseBack = "NotAllowed";
+            host.Steam.Offline = true;
+            T.Check(world.Until(() => host.Lobby.Lost), "the loss is noticed");
+            host.Steam.Offline = false;
+            world.Run(100);
+            T.Equal(old, host.Lobby.Id, "after one no");
+            for (int i = 0; i < 2; i++) { world.Skip(10000); world.Run(100); }
+            T.Check(host.Lobby.Inside && host.Lobby.Id != old, "a new one after three");
+        }
+
+        [Test]
+        private static void LeavingWhileTheNewLobbyIsMadeLeavesNone()
+        {
+            using var world = new World();
+            var host = Host(world);
+            ulong old = host.Lobby.Id;
+            host.Steam.Offline = true;
+            T.Check(world.Until(() => host.Lobby.Lost), "the loss is noticed");
+            host.Steam.Offline = false;
+            bool told = false;
+            host.Lobby.Remade = () => told = true;
+            host.Steam.Creating = host.Lobby.Leave; // as the wish for the new one goes out
+            world.Run(200);
+            T.Check(host.Steam.Creating == null, "a new one was being made");
+            T.Check(host.Lobby.Id == 0 && !host.Lobby.Owned && !host.Lobby.Busy && !told, "left for good");
+            T.Equal(0, host.Steam.OwnLobbies, "lobbies left behind");
+        }
+
+        // The two rules of a lobby together, asked as SteamInvites.Tick asks them: LobbyKeep lets go of one that no session needs, and
+        // SteamLobby goes back into a lost one or makes a new one.
+        private static bool Lets(LobbyKeep keep, Account who, bool session, World world)
+        {
+            if (!keep.IsOver(who.Lobby.Id == 0 || who.Lobby.Busy || session, false, world.Now)) return false;
+            who.Lobby.Leave();
+            return true;
+        }
+
+        [Test]
+        private static void ALobbyMadeAgainStaysWhileHostingAndNoneIsMadeAfterwards()
+        {
+            using var world = new World();
+            var host = Host(world);
+            ulong old = host.Lobby.Id;
+            var keep = new LobbyKeep();
+            host.Steam.Offline = true;
+            T.Check(world.Until(() => host.Lobby.Lost), "the loss is noticed");
+            host.Steam.Offline = false;
+            T.Check(world.Until(() => { Lets(keep, host, true, world); return host.Lobby.Inside; }) && host.Lobby.Id != old, "a new one");
+            for (int i = 0; i < 20; i++) { world.Skip(500); world.Frame(); T.Equal(false, Lets(keep, host, true, world), "left while hosting"); }
+            host.Steam.Offline = true;
+            T.Check(world.Until(() => host.Lobby.Lost), "lost once more");
+            host.Lobby.Leave(); // the session ends: SteamInvites.OnSessionEnd
+            host.Steam.Offline = false;
+            for (int i = 0; i < 20; i++) { world.Skip(1000); world.Frame(); Lets(keep, host, false, world); }
+            T.Check(host.Lobby.Id == 0 && host.Steam.OwnLobbies == 0, "none without a session");
+        }
+
+        [Test]
+        private static void AGuestWhoseSessionIsOverIsNotHeldByTheWayBack()
+        {
+            using var world = new World();
+            var host = Host(world);
+            var guest = world.Add();
+            Enter(world, guest, host.Lobby.Id);
+            guest.Steam.Offline = true;
+            T.Check(world.Until(() => guest.Lobby.Lost), "the guest is out");
+            host.Steam.Dispose(); // from now on nobody answers
+            host.Loading = true;
+            guest.Steam.Offline = false;
+            var keep = new LobbyKeep();
+            bool left = false, tried = false;
+            for (int i = 0; i < 60 && !left; i++) { world.Skip(500); world.Frame(); tried |= guest.Lobby.Busy; left = Lets(keep, guest, false, world); }
+            T.Check(tried, "it was on its way back");
+            T.Check(left && guest.Lobby.Id == 0, "left at the latest after one try without an answer");
+        }
+
         [Test]
         private static void LateAndMissingAnswers()
         {

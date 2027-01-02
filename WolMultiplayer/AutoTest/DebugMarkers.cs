@@ -18,6 +18,7 @@ namespace WolMultiplayer.AutoTest
 
         // Pushed by the scenario every tick; rendered by the component.
         internal static string StatusText = "";
+        internal static bool Hidden; // clear-view: pictures for people
 
         // Idempotent: safe to call from scenario construction on both roles.
         internal static void Ensure(string scenario, string role)
@@ -55,6 +56,7 @@ namespace WolMultiplayer.AutoTest
 
             private void OnGUI()
             {
+                if (Hidden) return;
                 if (_style == null)
                 {
                     _style = new GUIStyle { fontSize = 14, alignment = TextAnchor.UpperLeft };

@@ -6,6 +6,7 @@
 # "File.cs: Debug only: ...": the test build must have it, and the players' build must not.
 # tools/PatchCheck finds them (LeadsBack.cs, which says what it cannot follow) and fails for one that is not here.
 ChaosBeam.StopBeam	LateBursts.BeamEnds	once	LateBursts.cs: only noted here; it burns on at a later word of the host, and a beam that has met somebody is not noted
+WindFalcon.ResetProjectile	LateBursts.FalconEnds	once	LateBursts.cs: only noted here; at a later word of the host one is made anew that has met somebody, and such a one is not noted. Those of the five that it ends are noted and make nothing
 EarthAxe.ThrowToTargetVector	AxeLanding.MayLeap	mark	AxeLanding.cs: _goal and _alone are set around the call and asked first
 FSM.ChangeState	SceneEnemySync.ChangeStatePrefix	other	EnemyStateSync.cs: only an ice lance gets there, which breaks itself as it goes out: its own states, and it is off the enemy's list (Made) before that
 FSM.ChangeState	StepShots.MakesWay	mark	StepShots.cs: _makingFor is set before the cast makes its step, asked first here, and keeps the buttons up
@@ -17,3 +18,4 @@ ThunderFanBall.ResetProjectile	FanShots.Ends	mark	FanShots.cs: Count.Ends comes 
 ThunderFanBall.Start	FanShots.Started	other	FanShots.cs: what goes out are bolts of a ball, no new ball of a fan begins
 FSM.ChangeState	CastHands.Entered	mark	CastHands.cs: Cast.Entered and Cast.Settled are set before the word of a plain dash is taken, and asked first; what a dash leaves behind is taken back once
 DoTManager.AddDot	WizardHitSync.MayAdd	once	EnemyStatusSync.cs: the status that ends had its clock stopped just before, so it goes without another hit, and is off the list then
+ChaosClone.OnParentDash	CloneDashes.WizardDashes	once	CloneDashes.cs: the clone only goes over from its dash to its slide, and that asks for no dash of its wizard

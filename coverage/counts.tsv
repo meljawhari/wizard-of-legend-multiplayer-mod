@@ -9,6 +9,13 @@
 # Not found by the check: a count that is the length of a list, and a total that is only taken over (gold, the bonus of a relic: SignatureBonusSync).
 Anchor.Beats	word	how often an anchor of a thunder archer has sent lightning, against the number in the news of that archer's death (AnchorBeats)	before=kept until the archer is gone, and an anchor that lands here later begins at 0; after=nothing comes after its death, and a throw before the last one is over by then: the next is seconds later
 Aimed._count	word	which aim of a state of an ordinary enemy; ShotPlace names enemy, state and aim (AimWait)	before=kept in AimWait until that aim, for KeepSec; after=the state has another number
+AtOne.Struck	word	the how manieth time this shot strikes this one; BlowBurst.Nth names it, with the shot (BurstBook)	before=a word about a strike that this screen has not made yet is shown by the word, and the own one then shows nothing more; after=a strike of an earlier count has been shown already, and another shot has another number
+ClearView.DrawnOf	here	Debug only: how many edges of each kind were drawn in this frame, for clear-view
+ClearView.WizardOf	here	no count: it reads whose clone it is out of the game's own field
+EnemyStatus.Ticks	here	how many hits of a status are left: told once to who joins, as the number that the clock there begins with, and counted down here only for the time that a status was washed off (WashedOff.After)
+ClearView.LeftOut	here	Debug only: the bodies and hats of this drawing that found no picture, for the tests of the outlines
+ClearView._made	here	the pictures for edges made in this drawing, at most EdgeRules.MostAtOnce, begun anew in each; how many a screen has made is its own matter
+ClearView._used	here	the pictures laid over bodies in this frame: where the next one stands in the list, begun anew in each frame
 EvadeRolls._struck	name	strikes of one blow at one target that may evade; with the blow (shot, cast, or the enemy's state) and the target it is what the dice of the evade hang on. Begins at 0 with every blow, on every screen alike. Of an attack that strikes several times, a strike that one screen misses puts the later ones off there, as all were before
 FleeingTarget._count	here	places of its target that this screen has kept: where the next one goes in the ring
 PropSync.BallCharge	here	the game's own count of the strikes that a ball of lightning still makes (BallLightning.currentCharge); CatchAt takes off the one of its touch, as the game does, and no word carries it
@@ -45,6 +52,7 @@ Cast.Next	name	which place of the row of one cast; the number of the place is ma
 RunRestore._floor	word	which floor the run was told for; RunStateTaken answers with that number	before=cannot: it is an answer; after=another floor: a newer one is on its way
 ShotTargetSync._next	word	missiles of a cloud, held against CloudMade and CloudOver, which name the cast that began the cloud and the last one that made it last (CloudCount); as the number of a knight or missile its name, with the cast	before=a missile more is made up for by the next word; a target is kept for its missile (_early); after=another cloud: left out (CloudCount.InOwn says null)
 ShotsOfCast._made	word	shots of the cast with this CastId, against Made of a cut, which names the cast	before=MadeBy says 0 for a cast that has not fired; after=another CastId: 0
+SteamLobby._tries	here	how often in a row this computer has tried to go back into the lobby that Steam took it out of; no word carries it
 SteamLobby._call	word	calls to Steam; the answer belongs to the call with that number	before=cannot: it is an answer; after=an old call's answer is left out
 SurvivalRoomSync._pulls	word	pulls of a wizard into a locked room; the word has the number, the guest says which was the last it met	before=the number is that of the pull, whether it can fly here or not; after=the last number counts
 ToldBeats._beats	word	beats of a held arcana, held against the word of its player's screen; which cast: that word begins with no beat, and those beginnings are counted (ToldBeats.Count)	before=the number of beginnings is one more than at the last cast here: the word is of this one; after=the word is unchanged and no cast has begun since: it is of the last one, and the own clock goes on
@@ -110,6 +118,7 @@ InputRelayStats._sent	here	for the log
 InputRelayStats._sentWithEdges	here	Debug only: for the log
 InputStreams.Dropped	here	for the log
 InputStreams.Recovered	here	for the log
+LateStrikes.MadeUp	here	Debug only: those of them that a copy made up for, for the tests
 LateStrikes.Struck	here	Debug only: strikes of each wizard, for the tests
 LeftBehind._ticks	here	ticks of the host that have arrived; an enemy is held against the tick in which it was last named
 MotionMeter.BackSteps	here	for the measurements
@@ -119,6 +128,7 @@ PurchaseDepth.Calls	here	how deep a purchase is in another one
 NumberRows._shown	here	numbers over one target in this frame
 PatchQueue.Frames	here	for the log
 PatchQueue.Parts	here	for the log
+Plugin.MethodsPut	here	for the log and a check of the tests, once for each start of the game
 PatchQueue._done	here	parts patched so far, once for each start of the game
 Pending.Repeats	here	how often a message was sent again
 PickupSyncPatch._appliedByKind	here	for the log and tests
@@ -130,6 +140,7 @@ RollCall._more	here	the host only: ticks in which it still speaks
 Run.Count	here	equal tiles in a row in one message
 SetDowns._piece	name	the place of a chess piece in its row of four (SetDowns), sent as ShotPlace.Heading: from 0 with each cast, and counted also where a wall takes the piece away
 SettingsMenu._firstLine	here	the first line shown of a long menu
+InviteList._page	here	the page of the own list of friends that is shown
 ShotAims._inputs	here	inputs that arrived, kept in a ring with their numbers
 ShotHolds._gaveUp	here	for the log
 ShotHolds._held	here	for the log
@@ -138,11 +149,13 @@ Standstill.Answers	here	Debug only: answers to pings while the game stood still
 StartGeneratorSyncPatch._attempts	here	the host only: tries to build a floor
 StreamClock._heard	here	messages heard so far, for the average
 TitleScreenPatch._netIndex	here	the line of the title menu
+TitleScreen.currentMenuIndex	here	the game's own number of the line of the title menu; one lower only while the game's method runs for a line below "Online". Nothing is sent or matched by it
 ToldHands._heard	here	words kept in a ring, found by their names
 ToldSwings._heard	here	words kept in a ring, found by their names
 TutorialSync.Requests	here	Debug only: the host only: a guest has asked, once or again
 UdpTransport._proofs	here	how often the host asked this guest for a proof of its address; after some it gives up
 VersusRound._score	here	the wins as the host said them, a whole row each time; a rematch empties it
+VersusView._living	here	how many wizards live as this screen sees them, counted anew in each picture, for its own camera
 WaitedFrames._seen	here	the frames of this screen in which the end of a cast has waited for that cast
 WavePieces._inside	here	how deep a call is in another one
 Window.Shown	here	for the log

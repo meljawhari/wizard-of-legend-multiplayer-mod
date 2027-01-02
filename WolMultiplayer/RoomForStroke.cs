@@ -52,7 +52,7 @@ namespace WolMultiplayer
             if (NetManager.IsHost || word.HadRoom || !AttackDice.TryFindShot(word.Flight, out var shot) || !(shot is ChaosBasic ball) || ball == null || !Shrunk(ball) || ball.flagForReset) return;
             Note(ball, "is over after all", word); // it has struck here, and the host's has not
             if (SyncRecorder.On && ball.parentEntity is Player owner) SyncRecorder.StrokeEndedByTheWord(owner.playerID, "UseChaosBasic", new Vector2(word.X, word.Y));
-            PropSync.EndShot(ball, ball.transform.position);
+            PropSync.EndShot(ball, ball.transform.position, EndedBy.Nothing); // the game only puts the host's away
         }
 
         private static bool RoomHere(ChaosBasic shot)

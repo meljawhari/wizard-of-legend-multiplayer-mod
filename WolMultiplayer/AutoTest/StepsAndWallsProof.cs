@@ -27,6 +27,9 @@ namespace WolMultiplayer.AutoTest
     //                             "if (!RowsBegun(__instance)) return true;". Expected then: both ways-UseEarthCascade-* fail with the first number, and each-step-told.
     //                        ThrowIceLance and ShootBallLightning are tapped: the button is up before the arm is. Without the fix: in HeldWays.cs let WayThere begin with
     //                             "way = Vector2.zero; return false;". Expected then: ways-ThrowIceLance-* and ways-ShootBallLightning-* fail.
+    //                        UseEarthDrill, empowered: the way of the second dash as it begins and as it ends, and then the side to which the wizard looks. So a drill that the host's word turns on
+    //                             its player's own screen shows too. On the other screen the aim is the opposite one just then. Without the fix: in StepWays.cs let AsTold begin with "return way;" and SecondDrillMayGo with
+    //                             "return true;". Expected then: ways-UseEarthDrill-* fail, 1800 apart.
     //                        UseSonicBoom: on the screen that is not its player's all booms seem to have struck at once, and the aim turns away one frame before the end (BoomSteering.NoneFlies). Without the fix: in BoomSteering.cs let
     //                             StillSteers begin with "return;". Expected then: ways-UseSonicBoom-* fail, 900 on its player's screen and 0 on the other.
     //                             The numbers before the last two are the ways of the twelve throws; on the other screen the aim is the opposite one as each comes. Without the fix: in
@@ -37,8 +40,8 @@ namespace WolMultiplayer.AutoTest
     //                             MayThrow leave out "StepWays.Face(__instance.parent, told);". Expected then: ways-UseSonicBoom-* fail, the sides after "looks" differ.
     //                             After "looks" stands for each throw from the second on, as its picture begins: the side of the wizard's picture (0 up, 1 right, 2 down, 3 left), then the
     //                             way of the throw in tenths of a degree (0 right, 900 up). So 1:0 is right, and 0:0 a picture upwards of a throw to the right, never "no picture yet".
-    //                             And the first booms of the copy come as far to the right before they turn as the player's own, in the middle of nine casts (SameAside). Without the fix: in
-    //                             Network/AimTrail.cs let CopyThrows add 0.025f. Expected then: ways-UseSonicBoom-* fail as a rule ("further aside").
+    //                             And the last boom that the copy throws before the turn comes as far to the right as the player's own, in the middle of nine casts (BoomsAside). Without the fix: in
+    //                             Network/AimTrail.cs let CopyThrows add 0.025f. Expected then: ways-UseSonicBoom-* fail ("further aside").
     //                             The aim turns in a picture in which no input is due, and goes out in that very one. Without the fix: in Network/SteeredAim.cs let GoesOut be asked by nobody
     //                             (InputCapture.SendIsDue). Expected then at 120 pictures a second: "the turned aim did not go out at once", and the copy's booms come further aside.
     //                        UseSonicBoomFlicked: the aim is at rest, but for one frame in which it points up, and the other screen does not see that (PressFacing.MissedAim). The words of the throws and of the end say
@@ -95,18 +98,17 @@ namespace WolMultiplayer.AutoTest
         private const float TurnsPerSec = 1.5f, SameDegrees = 1f;
         private const int WrongAt = 0x15; // the first, third and fifth place of a cast
 
-        private static readonly string[] InSteps = { "SummonTornado", Fireball, Cascade, Hammer, Weapons, "ThrowIceLance", "ShootBallLightning", Boom, Flicked };
+        private static readonly string[] InSteps = { "SummonTornado", Fireball, Cascade, Hammer, Weapons, "ThrowIceLance", "ShootBallLightning", Boom, Flicked, Drill }; // the drill last: it let a ring of weapons go that was still up (2027-01-02_08-28-01)
         private const string Weapons = "UseChaosWeapons", Hammer = "UseHammerThrow", Boom = "UseSonicBoom", Cascade = "UseEarthCascade";
+        private const string Drill = "UseEarthDrill";
+        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, Vector2> DrillWay = AccessTools.FieldRefAccess<Player.UseEarthDrill, Vector2>("drillVector");
         private const int RowWordsLateMs = 50; // three frames, of the 250 that a copy waits
         private const string Flicked = "UseSonicBoomFlicked", TapStep = "look-after-a-tap-", Tap = "tap", ByFriend = TapStep + "friend";
         private const float TapWalkSec = 0.06f, TapLooksSec = 1f; // the guest puts its own wizard right after 0.15 s and the way there
         private const float TapsAfterSec = 0.1f; // whoever misses its side has to know of the tap before the stick of it comes
         private const int StandsWrongFrames = 3;     // of the copy. The host's news turns it after 0.1 s, six pictures, and the way there
         private static readonly string[] Held = { "ThrowIceLance", "ShootBallLightning" };
-        // The copy looked up the aim 1.5 frames too far back, and its first booms came 0.11 to 0.47 units further to the right than their player's, in the middle of three casts.
-        // One frame of the steering is 0.13 units, and by so much a cast can be off because the frames of two screens fall otherwise.
-        // So the middle one of BoomCasts counts: of three, a sound state failed one step in 16 (24 casts of the rehearsals of 2026-12-30 lay 0.22 to the left to 0.16 to the right).
-        private const float SameAside = 0.13f;
+        // The middle one of so many counts (BoomsAside): of three, a sound state failed one step in 16 (rehearsals of 2026-12-30).
         private const int BoomCasts = 9;
         private const string AsideOf = "; aside ";
         private const string UnsaidOf = "; turn unsaid "; // on the caster's own screen: in how many pictures its turned aim did not go out, and how many ms it waited
@@ -199,6 +201,8 @@ namespace WolMultiplayer.AutoTest
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), "HandleWallCollision"), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(HostsDragonAtWall)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), "CreateDropBurst"), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DragonStrikes)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), "Update"), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DragonRises)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthDrill), "OnEnterVars"), postfix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DrillBegins)) { priority = Priority.Last });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthDrill), "OnExit"), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DrillEnds)));
             GuestClaims.BelieveAll = true;
             StepWays.Untold = StepWays.Told = 0;
             StepWays.LooksAway = BoomSteering.NoneFlies = !_walls;
@@ -213,9 +217,9 @@ namespace WolMultiplayer.AutoTest
         }
 
         // Flame Trap and the weapons are cast as no signature. The others work in steps, or with a storm, only as one; a boulder is the same in both.
-        private static bool AsSignature(string id) => id != "UseFlameTrap" && id != "UseThrowBoulder" && id != Weapons && id != Hammer && id != Boom && Array.IndexOf(Held, id) < 0 && Array.IndexOf(Plain, id) < 0 && id != Dragon;
+        private static bool AsSignature(string id) => id != "UseFlameTrap" && id != "UseThrowBoulder" && id != Weapons && id != Hammer && id != Drill && id != Boom && Array.IndexOf(Held, id) < 0 && Array.IndexOf(Plain, id) < 0 && id != Dragon;
 
-        private static RunArcana Wanted(string id) => new RunArcana { Id = id, Signature = AsSignature(id), Upgraded = AsSignature(id) };
+        private static RunArcana Wanted(string id) => new RunArcana { Id = id, Signature = AsSignature(id), Upgraded = AsSignature(id) || id == Drill };
 
         private string[] Mine => _walls ? AtWalls.Concat(Reaching).Concat(new[] { Dragon, PastWall, NoWall }).ToArray() : InSteps;
         private static int[] CastersOf(string id) => id == NoWall ? new[] { 0 } : new[] { Guest, 0 };
@@ -510,7 +514,7 @@ namespace WolMultiplayer.AutoTest
             var wrong = new List<string>();
             string last = "";
             int same = 0;
-            var asides = new List<float>();
+            var asides = new BoomsAside();
             var unsaid = new List<string>();
             bool lastAtWall = _walls && id == Spikes;
             int casts = IsBoom(id) ? BoomCasts : lastAtWall ? Casts + 1 : Casts;
@@ -546,9 +550,7 @@ namespace WolMultiplayer.AutoTest
                     : _walls ? mine == guests && mine.IndexOf(' ', 4) > 0 : SameWays(mine, guests) && SameLooks(id, _mine, GuestSays());
                 if (IsBoom(id))
                 {
-                    float own = AsideIn(caster == 0 ? _mine : GuestSays()), copys = AsideIn(caster == 0 ? GuestSays() : _mine);
-                    if (own < 0f || copys < 0f) wrong.Add($"cast {cast}: too few booms were seen, nothing was tested: {last}");
-                    else asides.Add(copys - own);
+                    if (!asides.Add(AsideIn(caster == 0 ? _mine : GuestSays()), AsideIn(caster == 0 ? GuestSays() : _mine))) wrong.Add($"cast {cast}: too few booms were seen, nothing was tested: {last}");
                     string turn = UnsaidIn(caster == 0 ? _mine : GuestSays());
                     unsaid.Add(turn);
                     if (!turn.StartsWith("0:", StringComparison.Ordinal)) wrong.Add($"cast {cast}: the turned aim did not go out at once, pictures:ms {turn}");
@@ -568,9 +570,9 @@ namespace WolMultiplayer.AutoTest
             string name = NameOfStep(id, caster), further = "";
             if (IsBoom(id) && asides.Count > 0)
             {
-                float middle = asides.OrderBy(one => one).ElementAt(asides.Count / 2);
-                further = $", the copy's first booms further aside by {string.Join(" ", asides.Select(Hundredths).ToArray())}, the turn went out late by pictures:ms {string.Join(" ", unsaid.ToArray())}";
-                if (Mathf.Abs(middle) > SameAside) wrong.Add($"the middle cast{further}: more than {Hundredths(SameAside)}");
+                further = $", {asides.Said}, the turn went out late by pictures:ms {string.Join(" ", unsaid.ToArray())}";
+                string tooFar = asides.Wrong(Application.targetFrameRate);
+                if (tooFar != "") wrong.Add($"the middle cast{further}: {tooFar}");
             }
             if (casts > 0 && same == casts && wrong.Count == 0) Test.Pass(name, $"{same} casts{further}, the last: {last}");
             else Test.Fail(name, string.Join("; ", wrong.ToArray()) + (further != "" && !wrong.Any(one => one.Contains(further)) ? "; of all casts" + further : ""));
@@ -629,8 +631,7 @@ namespace WolMultiplayer.AutoTest
 
         private static string Hundredths(float number) => number.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
 
-        private static float AsideIn(string said) => said.IndexOf(AsideOf, StringComparison.Ordinal) is int at && at >= 0
-            && float.TryParse(Before(said.Substring(at + AsideOf.Length), UnsaidOf), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float aside) ? aside : -1f;
+        private static string AsideIn(string said) => said.IndexOf(AsideOf, StringComparison.Ordinal) is int at && at >= 0 ? Before(said.Substring(at + AsideOf.Length), UnsaidOf) : "";
 
         private static string UnsaidIn(string said) => said.IndexOf(UnsaidOf, StringComparison.Ordinal) is int at && at >= 0 ? said.Substring(at + UnsaidOf.Length) : "?";
 
@@ -649,7 +650,7 @@ namespace WolMultiplayer.AutoTest
         private static bool SameLooks(string id, string here, string there)
         {
             string[] a = LooksOf(here), b = LooksOf(there);
-            if ((id == Fireball || id == Boom) && a.Length == 0) return false; // no step turned its wizard: nothing was tried
+            if ((id == Fireball || id == Boom || id == Drill) && a.Length == 0) return false; // no step turned its wizard: nothing was tried
             return a.Length == b.Length && a.Zip(b).All(p =>
             {
                 string[] mine = p.Key.Split(':'), theirs = p.Value.Split(':');
@@ -783,6 +784,14 @@ namespace WolMultiplayer.AutoTest
             _running._turns += ___arcCounter;
         }
 
+        // The second argument is false for the second dash only. What the game goes by, not what the mod wrote down.
+        private static void DrillBegins(Player.UseEarthDrill __instance, bool __1)
+        {
+            if (!__1) StepWays.NoteWay(__instance.parent.playerID, DrillWay(__instance));
+        }
+
+        private static void DrillEnds(Player.UseEarthDrill __instance) => StepWays.NoteWay(__instance.parent.playerID, DrillWay(__instance));
+
         private static void DragonStrikes(ShockDragon __instance, Vector2 __0)
         {
             if (IsOfTheCaster(__instance)) _running!._strikes.Add(__0.x);
@@ -795,15 +804,27 @@ namespace WolMultiplayer.AutoTest
             return Vector2.Distance(from, _dragonFrom) <= WallWithin && Mathf.Abs(TestWall.Ahead(from, LooksFar) - WallAhead) <= WallWithin;
         }
 
-        private bool StandInTheClear(float now)
+        // Free ground for a dash to the right and one back, some way up or down; the other wizard stands behind.
+        private Vector2 DrillsFrom => Versus ? new Vector2(24f, -22f) : (Vector2)_room!.transform.Find("BossSpawnPosition").position;
+        private static readonly Vector2 DrillsPast = new Vector2(-5f, 0f);
+        private const float DrillTurnsAfterSec = 0.15f, DrillSwings = 30f; // the aim is back by then, and goes up and down by so many degrees as fast as the others turn
+
+        private static Vector2 DrillAim(float since)
+        {
+            if (since < DrillTurnsAfterSec) return Vector2.right;
+            float aside = Mathf.PingPong(360f * TurnsPerSec * since, 2f * DrillSwings) - DrillSwings;
+            return Quaternion.Euler(0f, 0f, aside) * Vector2.left;
+        }
+
+        private bool StandInTheClear(float now, Vector2 from, Vector2 past)
         {
             var other = Wizard(_caster == 0 ? Guest : 0);
             bool Stands(Player wizard, Vector2 at) => Vector2.Distance(wizard.transform.position, at) <= WallWithin;
-            if (Stands(Wizard(_caster), BoomsFrom) && Stands(other, BoomsPast)) return true;
+            if (Stands(Wizard(_caster), from) && Stands(other, past)) return true;
             if (!Test.IsHostRole || now - _putAt < 1f) return false;
             _putAt = now;
-            HostPlaces.Put(other, BoomsPast);
-            HostPlaces.Put(Wizard(_caster), BoomsFrom);
+            HostPlaces.Put(other, past);
+            HostPlaces.Put(Wizard(_caster), from);
             return false;
         }
 
@@ -896,7 +917,8 @@ namespace WolMultiplayer.AutoTest
                 if (!PlayerConfigSync.Is(wizard.assignedSkills[ArcanaSlot], wanted) || Slots.Any(slot => !IsFree(Wizard(slot)))) return;
                 if (_id == Stone && !HasRoom(wizard, now)) return;
                 if (_id == Dragon && !StandsBeforeTheWall(wizard)) return;
-                if (_id == Boom && !StandInTheClear(now)) return;
+                if (_id == Boom && !StandInTheClear(now, BoomsFrom, BoomsPast)) return;
+                if (_id == Drill && !StandInTheClear(now, DrillsFrom, DrillsFrom + DrillsPast)) return;
                 // The chaos weapons cool down only when their time is over, and until then they cannot be cast again.
                 if (new[] { 0, Guest }.Count(slot => SpellSweepProof.CooldownIsToCome(Wizard(slot)) || SpellSweepProof.HasBuff(Wizard(slot))) > 0) return;
                 wizard.cooldownManager.ResetCooldowns();
@@ -936,7 +958,7 @@ namespace WolMultiplayer.AutoTest
                 _castAt = now;
             }
             if (_entered && now - _castAt > (_walls && _id == Storm ? StormSec : AfterSec) && _mine == "") Reply(order, "saw " + (_past ? $"{_rises.Count} rise after {_turns} turns" + (_noWall ? " met " + _met : "") : _id == Dragon ? _touches.ToString() : Array.IndexOf(Reaching, _id) >= 0 ? WallReach.LastLength.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)
-                : _walls ? WallPlaces.Stood(_caster) : Ways(_caster)) + (_walls ? Stood() : Looked + string.Join(" ", StepWays.Looks[_caster].ToArray()) + (_id == Boom ? AsideOf + Hundredths(BoomSteering.Aside(_caster)) + UnsaidOf + InputCapture.TurnsUnsaid + ":" + Mathf.RoundToInt(InputCapture.TurnWaitedSec * 1000f) : "")));
+                : _walls ? WallPlaces.Stood(_caster) : Ways(_caster)) + (_walls ? Stood() : Looked + string.Join(" ", StepWays.Looks[_caster].ToArray()) + (_id == Boom ? AsideOf + BoomSteering.Aside(_caster) + UnsaidOf + InputCapture.TurnsUnsaid + ":" + Mathf.RoundToInt(InputCapture.TurnWaitedSec * 1000f) : "")));
         }
 
         private string Ways(int slot) =>
@@ -975,6 +997,7 @@ namespace WolMultiplayer.AutoTest
                 _turnsNow |= over > 0f && (InputCapture.SlotInSec > SlotIsOffSec || over > TurnsAtLatestSec);
                 state.AimVector = _turnsNow ? Vector3.up : Vector3.right;
             }
+            if (_id == Drill) state.AimVector = DrillAim(_pressed ? now - _pressedAt : 0f);
             if (_flicks && _pressed)
             {
                 bool flick = !_flicked && now - _pressedAt > BoomTurnsAfterSec;

@@ -23,6 +23,9 @@ namespace WolMultiplayer.Tests
             var things = new UnfiredShots<string>();
             foreach (byte number in new byte[] { 1, 2 })
                 foreach (string kind in new[] { "wall", "burst" }) things.Fired(kind + number, 1, -1, 0, 0, 1f, Of(number), UnfiredShots<string>.OfARelic);
+            T.Equal("none", things.FindOfCast(Of(1), 1.1f, one => one == "nothing of it") ?? "none", "found only what is asked for");
+            T.Equal("wall1", things.FindOfCast(Of(1), 1.1f, one => one == "wall1") ?? "none", "and it stays in the list: it is taken below");
+            T.Equal("none", things.FindOfCast(Of(1), 9f, one => one == "wall1") ?? "none", "not one too old");
             string Bursts(CastId cast, float now) => string.Join(",", things.OfCast(cast, now, one => one.StartsWith("burst")).ToArray());
             T.Equal("", Bursts(default(CastId), 1.1f), "no cast is known");
             T.Equal("burst2", Bursts(Of(2), 1.1f), "the second one, and not its wall");
@@ -54,6 +57,19 @@ namespace WolMultiplayer.Tests
             T.Check(Of(60, 1).ComesAfter(Of(50, 3)) && !Of(50, 3).ComesAfter(Of(60, 1)), "with a later one");
             T.Check(Of(3, 1).ComesAfter(Of(65530, 1)), "the numbers start over");
             T.Check(!Of(60, 1).ComesAfter(Of(50, 1, 3)) && !Of(60, 1).ComesAfter(Of(0, 1)) && !Of(0, 1).ComesAfter(Of(50, 1)), "another button, or not known");
+        }
+
+        // versus-match-chaos 2027-01-01_22-02-21, 196.1 s: the copy had struck its first swing, and the host's wizard was hit in its third. The second was never seen.
+        [Test]
+        private static void ACopyOwesTheSwingsThatTheHostsHadStruck()
+        {
+            CastId Of(byte number, ushort press = 8145, int skill = 0) => new CastId { Skill = skill, Press = press, Number = number };
+            T.Check(Of(1).OwesNext(Of(3), false), "the second one, which the host's had struck before it began the third");
+            T.Check(!Of(2).OwesNext(Of(3), false), "not the third, which the blow cut before it struck");
+            T.Check(Of(2).OwesNext(Of(3), true) && Of(1).OwesNext(Of(2), true), "but if that one had struck too");
+            T.Check(!Of(3).OwesNext(Of(3), true) && !Of(4).OwesNext(Of(3), true) && !Of(4).OwesNext(Of(3), false), "none beyond the one that was cut");
+            T.Check(!Of(1).OwesNext(Of(3, 8200), true) && !Of(1).OwesNext(Of(3, 8145, 2), true) && !Of(0).OwesNext(Of(3, 0), true), "another press, another button, or not known");
+            T.Check(!Of(255).OwesNext(Of(1), false) && Of(255).OwesNext(Of(1), true) && Of(254).OwesNext(Of(1), false), "the numbers start over after 255 and leave out 0");
         }
 
         [Test]

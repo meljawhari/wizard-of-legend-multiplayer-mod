@@ -108,6 +108,15 @@ namespace WolMultiplayer.Network
             _hostHad = seq;
         }
 
+        /// <summary>How long after this press that input went out, in seconds: so old was a cast on the host that ended as its wizard had met that input. False: not known any more.</summary>
+        internal bool TryGetAge(ushort press, ushort met, out float sec)
+        {
+            sec = 0f;
+            if (press == 0 || met == 0 || !Knows(press) || !Knows(met)) return false;
+            sec = System.Math.Max(0f, SentAt(met) - SentAt(press)); // a blow in the frame of the press can name the input before it
+            return true;
+        }
+
         private float SentAt(ushort seq) => _sec[seq % Size] + _late[seq % Size];
 
         /// <summary>Where the wizard's own steps had led it at that input, without any correction. False if it did not just run.</summary>

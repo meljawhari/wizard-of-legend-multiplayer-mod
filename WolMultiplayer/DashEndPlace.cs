@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 using WolMultiplayer.Network;
@@ -16,6 +18,11 @@ namespace WolMultiplayer
     // 3.2 units from the host's, behind the wizard (soak-versus-4p 2026-12-30_15-26-47, 1260.1 s). So for these the host names the place of the thing itself: nothing else counts as they end.
     // Ice ends a cast a picture after the blow, and the word goes out with the blow. The host's own dash was a step further by then: the two posts of a Chained Dash that was frozen as it began
     // stood 0.39 apart on the host and in one place on the guests, and the lightning between them struck on the host only (moments-versus 2027-01-01_05-51-26, 105.6 s). So the host's ends where its word said, too.
+    // A cast can let go of its thing by itself and run on for a moment. A blow in that moment found nothing in the host's hand and named the wizard's place, and a friend's copy, which still held
+    // the thing, let it burst there: the great drill of Earth Drill 3.2 units from the host's (moments-3 2027-01-02_00-08-33, 112.7 s). So the host keeps where the thing was in the last step of its cast.
+    // The ball of a Water Dash flies on from where the dash ends, and its time runs from the press. The own dash of a guest ran on until the word was here, and the ball then flew from the host's place
+    // for what was left of its time: it burst 2.4 units short of the host's (moments-1 2027-01-01_23-47-40, 65.3 s). Or the dash was over already, and the ball burst further on than the host's. So it is
+    // put where the host's is at the same age (Network/BallAhead.cs), and its time stays as it is.
     // Which arcana ask for a place as they end, PatchCheck reads in the game's code (Leaving.cs): a new one needs a row here or a reason there.
     [ModFeature]
     internal static class DashEndPlace
@@ -30,6 +37,8 @@ namespace WolMultiplayer
             { typeof(Player.UseShieldCharge), "currentSC" }, { typeof(Player.UseTornadoKick), "currentTK" }, { typeof(Player.UseLightningFist), "curLightningFist" },
             { typeof(Player.UseFrostSurf), "curSurfboard" }
         };
+
+        private static readonly Dictionary<Type, FieldInfo> Holds = Leave.Where(row => row.Value != "").ToDictionary(row => row.Key, row => AccessTools.DeclaredField(row.Key, row.Value));
 
         private const float SoonSec = 0.1f; // ice begins in the wizard's next frame
 
@@ -48,7 +57,10 @@ namespace WolMultiplayer
             public Vector2 At;
         }
 
-        private static readonly Held[] _held = new Held[NetManager.MaxSlots]; // host: what the last cast of each wizard held as it ended, and where
+        private static readonly Held[] _held = new Held[NetManager.MaxSlots]; // host: where the last thing that each wizard held was, in the last step of its cast or as that ended
+
+        private static readonly AccessTools.FieldRef<Player.WaterDash, WaterBallProjectile?> Ball = AccessTools.FieldRefAccess<Player.WaterDash, WaterBallProjectile?>("currentWB");
+        private static BallAhead _ball; // guest: of the own wizard's last Water Dash that was cut on the host
 
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
@@ -58,11 +70,27 @@ namespace WolMultiplayer
                 yield return () => h.Patch(AccessTools.DeclaredMethod(one, "OnExit"), prefix: new HarmonyMethod(typeof(DashEndPlace), nameof(ToThePlace)),
                     finalizer: new HarmonyMethod(typeof(DashEndPlace), nameof(AndBack)));
             }
+            // Only there does a cast let go of its thing before it ends (PatchCheck, Leaving.cs).
+            foreach (var step in Holds.Keys.Select(type => AccessTools.DeclaredMethod(type, "ExecuteSkill")).Where(step => step != null))
+            {
+                var one = step;
+                yield return () => h.Patch(one, prefix: new HarmonyMethod(typeof(DashEndPlace), nameof(KeepPlace)));
+            }
         }
 
         /// <summary>What goes along with the wizard in this cast and stays where it ends, or null.</summary>
         internal static Component? HeldBy(Player.SkillState cast) =>
-            Leave.TryGetValue(cast.GetType(), out string field) && field != "" && AccessTools.DeclaredField(cast.GetType(), field).GetValue(cast) is Component thing && thing != null ? thing : null;
+            Holds.TryGetValue(cast.GetType(), out var field) && field.GetValue(cast) is Component thing && thing != null ? thing : null;
+
+        // Host, every picture of such a cast: this step may be the one that lets go.
+        private static void KeepPlace(Player.SkillState __instance)
+        {
+            if (!NetManager.IsConnected || !NetManager.IsHost) return;
+            var wizard = __instance.parent;
+            if (wizard != null && wizard.playerID >= 0 && wizard.playerID < _held.Length && HeldBy(__instance) is Component its) Keep(__instance, its);
+        }
+
+        private static void Keep(Player.SkillState cast, Component its) => _held[cast.parent.playerID] = new Held { Cast = LateShots.CastOf(cast), At = its.transform.position };
 
         private static void OnSceneLoaded(string scene) => Clear();
 
@@ -70,17 +98,18 @@ namespace WolMultiplayer
         {
             Array.Clear(_ends, 0, _ends.Length);
             Array.Clear(_held, 0, _held.Length);
+            _ball = default(BallAhead);
         }
 
-        /// <summary>Host: from where this cast ends: the place of what it holds, or of the wizard. Ice comes a frame after the news of it: where that is now.</summary>
+        /// <summary>Host: from where this cast ends: the place of what it holds or held last, or of the wizard. Ice comes a frame after the news of it: where that is now.</summary>
         internal static Vector2 PlaceOf(Player wizard, int skill)
         {
             var arcana = wizard.assignedSkills[skill];
             if (arcana != null)
             {
+                if (ReferenceEquals(wizard.fsm.currentState, arcana) && HeldBy(arcana) is Component thing) return thing.transform.position;
                 var cast = LateShots.CastOf(arcana);
                 if (cast.IsKnown && _held[wizard.playerID].Cast.Equals(cast)) return _held[wizard.playerID].At;
-                if (ReferenceEquals(wizard.fsm.currentState, arcana) && HeldBy(arcana) is Component thing) return thing.transform.position;
             }
             return wizard.transform.position;
         }
@@ -95,11 +124,34 @@ namespace WolMultiplayer
         private static void OnSessionEnd() => Clear();
 
         /// <summary>Guest: before the blow, the fall, the pull or the death is shown. Only of the very cast that it ended on the host.</summary>
-        internal static void Cut(Player wizard, CastId there, float x, float y)
+        /// <param name="met">The newest input that the host's wizard had met then.</param>
+        internal static void Cut(Player wizard, CastId there, float x, float y, ushort met)
         {
+            BallIsCut(wizard, there, new Vector2(x, y), met);
             if (!there.IsKnown || !(wizard.fsm.currentState is Player.SkillState cast) || !Leave.ContainsKey(cast.GetType()) || PlayerStateSync.CastingSlot(wizard) != there.Skill) return;
             if (!AttackDice.LastCast(wizard.playerID, there.Skill).Equals(there)) return;
             _ends[wizard.playerID] = new End { Cast = cast, At = new Vector2(x, y), Until = Time.unscaledTime + SoonSec };
+        }
+
+        // The word of a fall comes with every news of it, and the wizard is led back in between: the first one counts.
+        // Only the own wizard is ahead by more than a picture or two: a friend's copy begins its dash by the same line on which the word comes.
+        private static void BallIsCut(Player wizard, CastId there, Vector2 at, ushort met)
+        {
+            if (NetManager.IsHost || wizard.playerID != NetManager.OwnSlot || !there.IsKnown || _ball.Cast.Equals(there)) return;
+            if (!(AttackDice.CastBy(wizard, there.Skill, there.Press) is Player.WaterDash dash) || !AttackDice.LastCast(wizard.playerID, there.Skill).Equals(there)) return;
+            if (!OwnActionPrediction.TryGetAge(there.Press, met, out float age)) return;
+            bool rides = ReferenceEquals(wizard.fsm.currentState, dash);
+            var ball = rides ? Ball(dash) : RefusedThings.MadeByCast(wizard.playerID, there, typeof(WaterBallProjectile)) as WaterBallProjectile;
+            if (ball == null || !ball.gameObject.activeInHierarchy) return;
+            Vector2 from = at + (Vector2)(wizard.attackOriginTrans.position - wizard.transform.position), way = rides ? dash.inputVector : ball.moveVector;
+            _ball = new BallAhead { Cast = there, HostsAge = age, FromX = from.x, FromY = from.y, Reach = Vector2.Dot((Vector2)ball.transform.position - from, way) };
+            if (!rides && AttackDice.CastAgo(dash) is float ago) PutBall(ball, way, ago); // else as the dash ends, which is now or in the next picture
+        }
+
+        private static void PutBall(WaterBallProjectile ball, Vector2 way, float ago)
+        {
+            Vector2 to = new Vector2(_ball.FromX, _ball.FromY) + _ball.Ahead(ago, ball.moveSpeed) * way;
+            BodyMoves.By(ball.transform, ball.rigidbody2D, to - (Vector2)ball.transform.position);
         }
 
         /// <summary>Host: the word of a blow whose ice ends this cast in the next picture has named this place.</summary>
@@ -121,7 +173,9 @@ namespace WolMultiplayer
             __state = null;
             var wizard = __instance.parent;
             if (wizard == null || wizard.playerID < 0 || wizard.playerID >= _ends.Length) return;
-            if (NetManager.IsHost && HeldBy(__instance) is Component its) _held[wizard.playerID] = new Held { Cast = LateShots.CastOf(__instance), At = its.transform.position };
+            if (NetManager.IsHost && HeldBy(__instance) is Component its) Keep(__instance, its);
+            if (!NetManager.IsHost && wizard.playerID == NetManager.OwnSlot && __instance is Player.WaterDash dash && Ball(dash) is WaterBallProjectile ball && ball != null
+                && _ball.Cast.IsKnown && LateShots.CastOf(dash).Equals(_ball.Cast) && AttackDice.CastAgo(dash) is float ago) PutBall(ball, dash.inputVector, ago);
             var end = _ends[wizard.playerID];
             if (!ReferenceEquals(end.Cast, __instance)) return;
             _ends[wizard.playerID] = default(End);

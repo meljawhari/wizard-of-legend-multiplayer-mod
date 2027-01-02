@@ -13,6 +13,15 @@
          Must be outside the game folder. Default C:\WoL-Lanes. -->
     <!-- <LaneRoot>D:\WoL-Lanes</LaneRoot> -->
 
+    <!-- Optional: a folder with the loader's own files (winhttp.dll, doorstop_config.ini, .doorstop_version) for the test games.
+         Default: the game folder. Name one when a mod manager replaces those files there (Gale does): test games beside a
+         loader that does not fit the game folder's BepInEx are neither set up nor started. -->
+    <!-- <LoaderDir>D:\WoL-backup\loader</LoaderDir> -->
+
+    <!-- Optional: where Gale keeps its profiles for this game, to know that you played with one while tests ran.
+         Default %APPDATA%\com.kesomannen.gale\wizard-of-legend\profiles. -->
+    <!-- <GaleProfiles>D:\Gale\wizard-of-legend\profiles</GaleProfiles> -->
+
     <!-- Optional: set to false to stop Debug builds from deploying into the game. -->
     <!-- <DeployOnBuild>false</DeployOnBuild> -->
   </PropertyGroup>

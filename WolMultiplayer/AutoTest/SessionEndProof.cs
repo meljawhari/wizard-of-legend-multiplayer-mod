@@ -20,6 +20,8 @@ namespace WolMultiplayer.AutoTest
     //   guest-leaves-3p    the same, and the guest who stays reads the same notice on its own screen
     //   host-quits (3)     the host chooses Quit in the pause menu, which kills its game: the guests
     //                      know at once, as in host-leaves, and the host's save on the disk is whole
+    //                      It stands at the trophies of the hub then. question-stays: "Are you sure?" waits for the answer. Without the fix (MenuQuestion.cs)
+    //                      the trophy shelf takes it away at once, as it did when the broom swept by there
     //   host-leaves-tcp, host-quits-tcp (3)   the same over TCP, and each guest is behind with reading as the host goes (SlowReader). It still reads
     //                      that the host left. Without the fix (TcpTransport.Send notes the goodbye) its line just ends, and it dials for the whole Rejoin Time
     //   run-over-wait      after a lost run the guest confirms the summary, several times: it stays and
@@ -67,6 +69,9 @@ namespace WolMultiplayer.AutoTest
         private readonly StageFile _file = new StageFile("session-end");
         private readonly StageFile _quit = new StageFile("session-end-quit"); // when, which save file, what is in it
         private PauseMenuChoice? _menu;
+        private const float TrophiesSec = 1f, ThinksSec = 0.5f;
+        private float _trophiesAt = -1f, _askedAt = -1f; // host-quits, host: it was put in front of the trophies; the menu asked
+        private int _keptBefore;
 
         private static readonly FieldInfo NextDial = AccessTools.Field(typeof(ReconnectFlow), "_nextDial");
 
@@ -76,7 +81,7 @@ namespace WolMultiplayer.AutoTest
         private int _graceBefore, _platinum;
         private string? _tapped;
         private int _guestPresses;
-        private bool _acted, _seen, _left;
+        private bool _acted, _seen, _left, _watched;
         private bool _presses, _resumed;  // the guest chooses Resume while the summary waits
         private float _menuAt;
         private bool _stays; // guest-leaves-3p: the guest who does not leave
@@ -203,6 +208,7 @@ namespace WolMultiplayer.AutoTest
                     Await("joined", F4Mesh.Joined(IsHost, Guests), Step.Hub, now, LimitSec);
                     break;
                 case Step.Hub:
+                    if (IsHost && !_watched) { _watched = true; SetDownWatch.Arm(); } // not earlier: patching wizards before the game's data is there breaks them
                     if (IsHost && _boot.Pump(now) == F4HostBootstrapper.Status.Failed) { Finish(); return; }
                     if (!InHub || !AllWizards) { Limit("hub", now, LimitSec); return; }
                     Gate gate = ScenarioGates.PollHub(_host, now, Finish);
@@ -260,6 +266,7 @@ namespace WolMultiplayer.AutoTest
                 case Step.NewFriend: TickNewFriend(now); break;
                 case Step.Hold:
                     if (now - _start <= SettleSec) break;
+                    if (IsHost) Check("set-down-apart", SetDownWatch.Wrong == "" && SetDownWatch.Joined > 0 && (_case != Case.RunOver || SetDownWatch.Begun > 0), $"{SetDownWatch.Joined} times joined, {SetDownWatch.Begun} levels begun;{SetDownWatch.Wrong}");
                     if (_ledger != null)
                     {
                         string foreign = _ledger.Judge(_host);
@@ -399,20 +406,46 @@ namespace WolMultiplayer.AutoTest
 
         // ---- host ----
 
-        // Quit kills the process, so everything this game reports comes before the last press. One without
-        // effect is given again; were none taken, the runner would close the game 4 s later: too late for the guests' check, whose clock starts with the last press.
+        // The host stands at the trophies of the hub, whose shelf closes its list behind the open menu, and thinks about the answer for a moment.
+        private bool StandsAtTrophies(float now)
+        {
+            if (_trophiesAt < 0f)
+            {
+                var shelf = SceneThings.One<TrophyShelf>();
+                if (shelf == null || !(Ground.Inside(shelf) is Vector2 front)) { Abort("question-stays", "no place in front of the trophies was found"); return false; }
+                Vector2 at = HostPlaces.Put(Wizard(0)!, front);
+                _host.Note("at-trophies", $"{at}, looks {Wizard(0)!.facingDirection}");
+                _trophiesAt = now;
+            }
+            return now - _trophiesAt >= TrophiesSec;
+        }
+
+        // Quit kills the process, so everything this game reports comes before the press.
         private void QuitByMenu(float now)
         {
+            if (!StandsAtTrophies(now)) return;
             _menu ??= new PauseMenuChoice("pauseMenu-quit");
-            if (!_menu.Asked(now)) { Limit("quit-asked", now, StepSec); return; }
+            bool asked = _menu.Asked(now);
+            if (_askedAt < 0f)
+            {
+                if (!asked) { Limit("quit-asked", now, StepSec); return; }
+                _askedAt = now;
+                _keptBefore = MenuQuestion.Kept;
+            }
+            if (!asked) { Abort("question-stays", $"nobody answered, and the question was gone after {now - _askedAt:F2} s"); return; }
+            if (now - _askedAt < ThinksSec) return;
             if (!GuestsAreBehind(now)) return;
             string save = SaveSandbox.FileOnDisk + "\n" + SaveSandbox.ReloadFromDisk();
             _quit.Write(ClockMs + "\n" + save);
             if (_quit.Read() == "") { Limit("quit-asked", now, StepSec); return; }
             _host.Pass("quit-asked", "the pause menu asks before it quits");
+            int kept = MenuQuestion.Kept - _keptBefore;
+            Check("question-stays", kept > 0, kept > 0 ? $"open for {now - _askedAt:F2} s, and the trophies closed their list {kept} times meanwhile"
+                : "nothing was tested: the trophies never closed their list while the question was open");
             Finish();
             SaveSandbox.FlushLog();
-            PauseMenuChoice.ConfirmUntilTaken(() => _quit.Write(ClockMs + "\n" + save));
+            _quit.Write(ClockMs + "\n" + save);
+            PauseMenuChoice.ConfirmAndWatch();
         }
 
         private void HostWatch(float now)
@@ -607,17 +640,15 @@ namespace WolMultiplayer.AutoTest
         private void CheckLineOnScreen()
         {
             var line = (UnityEngine.UI.Text)AccessTools.Method(typeof(RunOverWait), "ConfirmLabel").Invoke(null, null);
-            var canvas = line.canvas.rootCanvas;
-            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
             float left = float.MaxValue, right = float.MinValue;
             foreach (var corner in line.cachedTextGenerator.verts)
             {
-                float x = RectTransformUtility.WorldToScreenPoint(camera, line.transform.TransformPoint(corner.position / line.pixelsPerUnit)).x;
+                float x = CanvasPlace.Pixel(line.canvas, line.transform.TransformPoint(corner.position / line.pixelsPerUnit)).x;
                 left = Mathf.Min(left, x);
                 right = Mathf.Max(right, x);
             }
             var title = ((UnityEngine.UI.Image)AccessTools.Field(typeof(DeathSummaryUI), "statTopDivider").GetValue(GameUI.deathSummary)).rectTransform;
-            float margin = RectTransformUtility.WorldToScreenPoint(camera, title.TransformPoint(title.rect.min)).x;
+            float margin = CanvasPlace.Pixel(line.canvas, title.TransformPoint(title.rect.min)).x;
             float letters = Screen.width * 0.01f; // a letter is not drawn exactly as wide as the text counts it
             Check("line-on-screen", line.text == RunOverWait.WaitingText && left >= 0f && right > left && margin > 0f
                 && right <= Screen.width - margin + Mathf.Min(letters, margin),

@@ -24,6 +24,9 @@ namespace WolMultiplayer
 
         internal static bool Showing(Health target) => ReferenceEquals(target, _showing);
 
+        /// <summary>A blow is being shown here ahead of the host's word.</summary>
+        internal static bool ShowsOne => !ReferenceEquals(_showing, null);
+
         /// <summary>False: hits on enemies must be suppressed completely (EnemySyncPatch).</summary>
         internal static bool Active { get; private set; }
 

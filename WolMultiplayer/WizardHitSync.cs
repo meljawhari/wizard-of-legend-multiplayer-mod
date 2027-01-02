@@ -387,6 +387,7 @@ namespace WolMultiplayer
                 Stun = stunned ? run.Wizard.hitStunDurationModifier : given.hitStunDurationModifier,
                 RootSec = given.rootDuration,
                 FreezeSec = given.freezeDuration,
+                Burst = BlowBursts.Take(health),
                 Category = given.skillCategory ?? "",
                 Skill = given.skillID ?? ""
             };
@@ -564,7 +565,7 @@ namespace WolMultiplayer
             if (isNewest && holds && !outlasted) LateShots.TakeNeverBegun(wizard, hit.Met, hit.Begun, hit.Cut == WizardHit.NoCast ? default(CastId) : new CastId { Skill = hit.Cut, Press = hit.Press, Number = hit.Cast });
             if ((hit.Flags & HitFlags.Stunned) != 0 || (hit.Effects & HitOutcome.Freeze) != 0)
                 UnthrownBalls.Blow(wizard, hit.Cut == WizardHit.NoCast ? default(CastId) : new CastId { Skill = hit.Cut, Press = hit.Press, Number = hit.Cast });
-            if (hit.Cut != WizardHit.NoCast) DashEndPlace.Cut(wizard, new CastId { Skill = hit.Cut, Press = hit.Press, Number = hit.Cast }, hit.CutX, hit.CutY);
+            if (hit.Cut != WizardHit.NoCast) DashEndPlace.Cut(wizard, new CastId { Skill = hit.Cut, Press = hit.Press, Number = hit.Cast }, hit.CutX, hit.CutY, hit.Met);
             string queued = wizard.fsm.queuedState;
             // A blow turns towards the attacker. One that the host's wizard got before the press of the cast that goes on here
             // turned it first, and the cast then turned it by the aim. Here the cast was first (moments-versus 2026-12-28_12-30-43,
@@ -575,6 +576,7 @@ namespace WolMultiplayer
             bool lookedRight = wizard.isFacingRight;
             if ((hit.Flags & HitFlags.Stunned) != 0) Diagnostics.SyncRecorder.BlowTold(hit.Slot, hit.Number, "stuns");
             Show(wizard, hit, stunned);
+            BlowBursts.Told(wizard.health, hit.Burst, Time.unscaledTime);
             if (outlasted) OwnActionPrediction.PushInCast(wizard, InfoOf(hit));
             else if ((hit.Flags & HitFlags.Stunned) != 0) OwnActionPrediction.Thrown(wizard);
             if (castTurnsAfter)
@@ -722,7 +724,11 @@ namespace WolMultiplayer
             _hadWorked[wizard.playerID] = cut;
             if (PlayerStateSync.CastingSlot(wizard) != cut.Skill || !(wizard.fsm.currentState is Player.SkillState cast)) return;
             ArcanaMeets.HearNow(cast); // one that had met nobody here thinks that it is done
-            if (SwingWays.HasWorked(cast)) return;
+            if (SwingWays.HasWorked(cast))
+            {
+                SwingOn(wizard, cut, struckThere: true);
+                return;
+            }
             var here = AttackDice.LastCast(wizard.playerID, cut.Skill);
             // The one that was cut has done its work here, and this is the next. The copy of the host's wizard had just begun it, and a second ball flew that
             // the host never threw (moments-2 2026-12-28_13-30-48, volley.strike.grab.host).
@@ -732,6 +738,7 @@ namespace WolMultiplayer
                 // A held button swings on: one that the host's wizard had not come to must not strike.
                 if (!here.Equals(cut) && !cut.IsLaterThan(here)) return;
                 SwingWays.StrikeNow(swing);
+                SwingOn(wizard, cut, struckThere: true);
             }
             else
             {
@@ -752,9 +759,31 @@ namespace WolMultiplayer
         private static void FinishSwingBefore(Player wizard, CastId cut)
         {
             if (wizard.playerID == NetManager.OwnSlot || PlayerStateSync.CastingSlot(wizard) != cut.Skill || !(wizard.fsm.currentState is Player.MeleeAttackState swing)
-                || SwingWays.HasWorked(swing) || !cut.IsLaterThan(AttackDice.LastCast(wizard.playerID, cut.Skill))) return;
-            SwingWays.StrikeNow(swing);
-            ThrottledLog.Info("swing-owed", $"[WizardHit] slot {wizard.playerID}: {swing.skillID} had gone on to its next swing on the host before the hit; this one strikes here too");
+                || !cut.IsLaterThan(AttackDice.LastCast(wizard.playerID, cut.Skill))) return;
+            if (!SwingWays.HasWorked(swing))
+            {
+                SwingWays.StrikeNow(swing);
+                ThrottledLog.Info("swing-owed", $"[WizardHit] slot {wizard.playerID}: {swing.skillID} had gone on to its next swing on the host before the hit; this one strikes here too");
+            }
+            SwingOn(wizard, cut, struckThere: false);
+        }
+
+        private const int MostOwed = 3; // swings of 0.1 s: a longer standstill than that is no matter of one picture
+
+        // The copy has struck the swing it is in, and the host's went on to others that struck before the blow. This game had stood still for 121 ms in the middle of the first swing, and the blow
+        // came in the next picture: the second one, which had hit an enemy and a wizard, was never seen (versus-match-chaos 2027-01-01_22-02-21, 196.1 s).
+        private static void SwingOn(Player wizard, CastId cut, bool struckThere)
+        {
+            if (wizard.playerID == NetManager.OwnSlot) return;
+            for (int more = 0; more < MostOwed; more++)
+            {
+                if (!(wizard.fsm.currentState is Player.MeleeAttackState swing) || !swing.isBasic || !SwingWays.HasWorked(swing)
+                    || !AttackDice.LastCast(wizard.playerID, cut.Skill).OwesNext(cut, struckThere)) return;
+                wizard.fsm.ChangeState(wizard.fsm.currentStateName, true); // as the game goes on to the next one of a held button
+                if (!(wizard.fsm.currentState is Player.MeleeAttackState next) || SwingWays.HasWorked(next)) return;
+                SwingWays.StrikeNow(next);
+                ThrottledLog.Info("swing-made-up", $"[WizardHit] slot {wizard.playerID}: {next.skillID} was a whole swing behind the host's as that one was hit; the next one strikes here too");
+            }
         }
 
         private static void Show(Player wizard, WizardHit hit, bool stunnedThere)

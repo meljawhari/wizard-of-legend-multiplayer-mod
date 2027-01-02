@@ -115,6 +115,8 @@ namespace WolMultiplayer.AutoTest
     // cast-back-spinner: the host has not met the press at all when the blow comes, and the guest's wizard is out of its cast. Without LateShots.TakeNeverBegun ("return false;")
     // "taken-back" fails: the spinner goes round the guest's wizard alone.
     // cast-back-nova: the host's nova is still charging, the guest's has begun to strike. Without the line with HeldShots.NeverSetOff in LateShots.EndCast "taken-back" fails.
+    // It strikes a practice dummy of the hub, or the host's wizard in versus: the sparks of that blow, which the guest's screen shows at once, go with the nova (clear-view-versus-4p
+    // 2027-01-02_05-06-31, 50.1 and 73.7 s). Without them in RefusedLooks.Note ("if (false && effect is ParticleEffect") "sparks-go" fails.
     // cast-back-combo: the host's fist of a Blazing Combo is in the hand, the guest's has flown. Without its row in HeldShots.Droppers "taken-back" fails.
     // cast-back-ball-bent-versus: the host's wizard has a magnetic sphere around it, and the guest throws its ball within it: the sphere takes the ball from its wizard, before the
     // blow is known. Without SameShot.IsStill ("active && itsMakers") "taken-back" fails: the ball flies on for the guest alone. In versus only: the game's sphere leaves a friend's shots alone.
@@ -206,7 +208,7 @@ namespace WolMultiplayer.AutoTest
         private readonly bool _waitsForField;
         private readonly StageFile _guestSays = new StageFile("cast-back-guest"); // "open": it sees the field. "thrown": its shot has left the hand
         private int _thereFrame = -1, _framesGone = -1; // when the thing was there last, and for how many frames it had not been as the blow came
-        private int _quietBefore, _madeBefore, _backBefore, _soundsBefore, _looksBefore, _roarsBefore;
+        private int _quietBefore, _madeBefore, _backBefore, _soundsBefore, _looksBefore, _laterBefore, _roarsBefore;
         private readonly bool _isVolley, _isRock, _loses;
         private Player.SkillState? _cooling; // its wizard may lose it
         private float _chanceBefore;
@@ -268,6 +270,13 @@ namespace WolMultiplayer.AutoTest
         }
 
         // The shot itself is counted, not what it makes.
+        private const int StrokesOfANova = 8;
+        private const float StruckAt = 1.5f; // well within the nova, and beside what it strikes
+        // The word at the nova's first stroke came 9 ms later, before the next step of the physics in which it strikes somebody (2027-01-02_05-38-33).
+        private const float StrikesWithin = 0.4f;
+        private const string Sparks = "LightningHitEffect";
+        private int _sparksBefore;
+
         private int Made => _new == Nova || _new == Whirl ? RefusedThings.Made[Thrower] : _isMadeByAShot || _fromTheHand || _new == Hammer ? LateShots.Made[Thrower] : _byRefusal ? RefusedThings.Made[Thrower] : LateShots.ThingsMade[Thrower];
         private int Back => _new == Nova || _new == Whirl ? RefusedThings.TakenBack[Thrower] : _isMadeByAShot || _fromTheHand || _new == Hammer || _new == Spinner || _isArc ? LateShots.TakenBack[Thrower] : _byRefusal ? RefusedThings.TakenBack[Thrower] : LateShots.ThingsTakenBack[Thrower];
 
@@ -301,11 +310,18 @@ namespace WolMultiplayer.AutoTest
                 if (!IsHost) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MagSphere), "HandleBiasMoveVector"), postfix: new HarmonyMethod(typeof(CastBackProof), nameof(Takes)));
                 if (IsHost) HostPlaces.Put(GameController.playerScripts[Thrower], (Vector2)GameController.playerScripts[0].transform.position + Vector2.right * BesideIt);
             }
+            if (_new == Nova && IsHost)
+            {
+                var beside = Host.ScenarioName.EndsWith("-versus", System.StringComparison.Ordinal) ? (Component)GameController.playerScripts[0] : SceneThings.All<TrainingDummy>().FirstOrDefault(one => one.gameObject.activeInHierarchy);
+                if (beside != null) HostPlaces.Put(GameController.playerScripts[Thrower], (Vector2)beside.transform.position + Vector2.right * StruckAt);
+            }
+            _sparksBefore = RefusedLooks.EndedSparks;
             _madeBefore = Made;
             _backBefore = Back;
             _soundsBefore = RefusedSounds.EndedWithThings;
             _roarsBefore = RefusedSounds.EndedWithWork;
             _looksBefore = RefusedLooks.Ended;
+            _laterBefore = RefusedLooks.EndedOfLater;
             _quietBefore = QuietEnds.Count;
             if (_hangs && !IsHost) Projectile.projectileSpawnEvent += Hang;
             _running = this;
@@ -473,6 +489,8 @@ namespace WolMultiplayer.AutoTest
         private bool SeesTheThrow() => _isRock ? SceneThings.All<DashAirBurst>().Length > 0 : SceneThings.All<ParticleEffect>().Any(e => e.name.StartsWith(_isVolley ? Trail : ThrowBurst, System.StringComparison.Ordinal)
             && e.GetComponentsInChildren<ParticleSystem>().Any(p => p.particleCount > 0));
 
+        private static bool SeesSparks() => SceneThings.All<ParticleEffect>().Any(e => e.name.StartsWith(Sparks, System.StringComparison.Ordinal) && e.GetComponentsInChildren<ParticleSystem>().Any(p => p.particleCount > 0));
+
         // Its clocks run by now.
         private void Hang(Projectile shot)
         {
@@ -536,7 +554,7 @@ namespace WolMultiplayer.AutoTest
                 _guestSays.Write("open");
             }
             if (there && !_thrown && !IsHost && (_isArc || _fromTheHand && throwing != null && (_new == Combo ? Made > _madeBefore && HeldShots.Of(throwing, "Hurt").Count == 0 : HasLeft(throwing)))
-                && (!_isBent || IsNobodys()))
+                && (!_isBent || IsNobodys()) && (_new != Nova || SeesSparks() || now - _enteredAt >= StrikesWithin))
             {
                 // A fist flies for less than a tenth of a second.
                 if (_new == Combo) foreach (var one in SceneThings.All(typeof(BlazingComboProjectile))) HostsWord.StandStill((Projectile)(object)one, DoneAt);
@@ -544,7 +562,7 @@ namespace WolMultiplayer.AutoTest
                 _guestSays.Write("thrown");
             }
             _seen |= there;
-            if (!IsHost && _fromTheHand && _thing != typeof(IceLance) && SeesTheThrow())
+            if (!IsHost && _fromTheHand && _thing != typeof(IceLance) && (_new == Nova ? SeesSparks() : SeesTheThrow()))
             {
                 if (_hurtAt == 0f) _portals = true;
                 else _portalsAfter = Mathf.Max(_portalsAfter, now - _hurtAt);
@@ -626,9 +644,21 @@ namespace WolMultiplayer.AutoTest
                         : $"{RefusedSounds.EndedWithThings - _soundsBefore} sounds of what the host's wizard held too were cut off");
                 if (_thing == typeof(PhantomLancer))
                 {
-                    int looks = RefusedLooks.Ended - _looksBefore, roars = RefusedSounds.EndedWithWork - _roarsBefore;
-                    Check("looks-end", _portals && looks == PartsOfALancer * made && _portalsAfter <= GoneWithin, $"{looks} pictures of {made} lancers went with them; portals were seen={_portals}, and for {_portalsAfter:F2} s after the blow");
+                    // A lancer may just have begun to jump as the blow came: that flash goes too, and is counted by itself (2027-01-02_01-23-37: 12 and 1).
+                    int later = RefusedLooks.EndedOfLater - _laterBefore;
+                    int looks = RefusedLooks.Ended - _looksBefore - later, roars = RefusedSounds.EndedWithWork - _roarsBefore;
+                    string left = string.Join(", ", RefusedThings.AfterTheWord.Where(one => one.EndsWith(" of the " + nameof(PhantomLancer))).ToArray());
+                    Check("looks-end", _portals && looks == PartsOfALancer * made && left.Length == 0 && _portalsAfter <= GoneWithin,
+                        $"{looks} pictures with which {made} lancers came went with them, and {later} of what they did then; left over: {(left.Length == 0 ? "nothing" : left)}; portals were seen={_portals}, and for {_portalsAfter:F2} s after the blow");
                     Check("roar-ends", roars == 1, $"{roars} sounds of the work that the host's wizard never did were cut off");
+                }
+                // One stroke along each of the eight sides of the ring, and the recording is told of each. Without "|| _looks[i].Later" in RefusedLooks.Note only the last one of each emitter is.
+                if (_new == Nova) Check("strokes-told", RefusedLooks.EndedOfLater - _laterBefore >= StrokesOfANova, $"{RefusedLooks.EndedOfLater - _laterBefore} strokes of the nova were told as taken away, its ring has {StrokesOfANova}");
+                if (_new == Nova)
+                {
+                    int sparks = RefusedLooks.EndedSparks - _sparksBefore;
+                    Check("sparks-go", _portals && sparks >= 1 && _portalsAfter <= GoneWithin, _portals ? $"{sparks} sparks of its blows went with the nova; {Sparks} was seen for {_portalsAfter:F2} s after the host's blow"
+                        : "nothing was tested: the nova struck nobody here before the blow");
                 }
                 if (_new == Water) Check("ends-as-there", _drops == 1, $"{_drops} rings of drops as the ball went, one on the host's screen");
                 if (_new == Swords) Check("ends-as-there", _broken == 1, $"{_broken} swords broke here, one on the host's screen");

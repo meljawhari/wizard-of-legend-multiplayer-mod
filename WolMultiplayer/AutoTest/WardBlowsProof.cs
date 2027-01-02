@@ -21,6 +21,8 @@ namespace WolMultiplayer.AutoTest
     // frame on that it stands, for the guest's can have fallen by the host's word before its own turn to be struck (2026-12-29_05-04-39).
     //   one-spark-<caster>     a ward, and one-spark-enemy (co-op) a knight: the guest's game is in slow motion as at a signature, the host's blow is shown by its word, and only then does
     //                          the guest's copy land it. It must be heard and seen once. Without the fix: in LateBlows.cs begin ShownByWord with "return;". Expected then: 2 sounds
+    //   fire-<orb or arc>-<caster>   a wizard throws a fire orb or fire arcs at a knight (co-op) or at the other wizard (versus), and on the guest they meet nobody. The small fire that each makes at
+    //                          whom it strikes must be there all the same, once for each blow and at the host's place. Without the fix: in BlowBursts.cs begin Show with "return;". Expected then: 0 on the guest
     // Without the fix: in WardHealth.cs, Tick, begin with "return;": host-hurts-* and host-breaks-* fail. Appeared without AddMod and Tick without its
     // line for a guest: guest-hits-* fails. ThingHits.Number with "return true;" at the top: guest-hits-*; Show with "return;": the others.
     [Scenario("ward-blows")]
@@ -29,7 +31,7 @@ namespace WolMultiplayer.AutoTest
     {
         private const string RoomScene = "IceBossLevel", Blow = "WardBlowsTest";
         private const string HostHurts = "host-hurts", GuestHits = "guest-hits", HostBreaks = "host-breaks";
-        private const string Outlives = "outlives", OneSpark = "one-spark", OnAnEnemy = "one-spark-enemy", Knight = "Knight", SparkWard = "UseEarthWard";
+        private const string Outlives = "outlives", OneSpark = "one-spark", FireOf = "fire", OnAnEnemy = "one-spark-enemy", Knight = "Knight", SparkWard = "UseEarthWard";
         private const float CopyAfterSec = 0.1f, Near = 1.5f, KnightSec = 1.5f; // CopyAfterSec: of the real time, once the host's blow is shown
         private const int Skill = 2, Part = 10, All = 99999, Said = 8;
         private const int AttackLayer = 29; // of 760 of the game's 789 attack boxes
@@ -50,9 +52,21 @@ namespace WolMultiplayer.AutoTest
         {
             InputCapture.SetScriptedProvider(Poll);
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosWard), "CreateChaosCluster"), postfix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Throws)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(FireExplosion), "SpawnExplosion"), prefix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Burns)));
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayWithDistAndSPR"), postfix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Heard)));
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(HitSparkEmitter), "EmitSingle"), postfix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Sparks)));
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), "AnnounceTakeDamageEvent"), prefix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Counted)));
+        }
+
+        // fire-*: the fires at the one that is struck, on this screen. Those at the end of an arc have other numbers of sparks.
+        private static readonly string[] FireArcana = { "UseFlameReturner", "ShootFireArc" };
+        private static readonly List<Vector2> _fires = new List<Vector2>();
+        private static int _fireSparks; // 0: no such step
+        private const float FireSec = 2.5f, FireNear = 1f, FromTarget = 3f;
+
+        private static void Burns(Vector3 __0, float __1, int __3, int __4)
+        {
+            if (_fireSparks > 0 && __1 == 0.5f && __3 == _fireSparks && __4 == _fireSparks) _fires.Add(__0);
         }
 
         // Guest, one-spark: what this screen played and showed of blows at the one that is struck, whatever made it.
@@ -102,7 +116,84 @@ namespace WolMultiplayer.AutoTest
                 }
             foreach (int caster in new[] { 0, Guest }) yield return Only($"{OneSpark}-{NameOf(caster)}", () => Once($"{OneSpark}-{NameOf(caster)}", caster.ToString(), SparkWard));
             if (!Versus) yield return Only(OnAnEnemy, OnceOnAnEnemy);
+            foreach (int caster in new[] { 0, Guest })
+                foreach (string arcana in FireArcana) yield return Only(FireName(arcana, caster), () => Fires(arcana, caster));
             yield return Only(OutlivesIt, Outlast);
+        }
+
+        private static string FireName(string arcana, int caster) => $"{FireOf}-{(arcana == FireArcana[0] ? "orb" : "arc")}-{NameOf(caster)}";
+
+        private Vector2? _firesAt;
+
+        private IEnumerator Fires(string arcana, int caster)
+        {
+            // Not where the last step left the wizards: they had drifted so far that the knight stood over a pit (2026-12-31_05-35-16, 40.5 s).
+            // In versus the same place in every lap: wizard 0 is the one that is struck when the guest casts, so from its place it went 3 units on each time.
+            Vector2 at = Versus ? _firesAt ??= Wizard(0).transform.position : Vector2.zero;
+            // Nobody falls: the arcs of five laps killed the other wizard, and the next lap put the dead one back in its place (2026-12-31_16-41-40).
+            foreach (int one in new[] { caster, 1 - caster }) Wizard(one).health.CurrentHealthValue = (int)Wizard(one).health.healthStat.ModifiedValue;
+            PlaceEverywhere(Wizard(caster), at);
+            Entity target = Wizard(1 - caster);
+            if (Versus) PlaceEverywhere(Wizard(1 - caster), at + FromTarget * Vector2.right);
+            else
+            {
+                PlaceEverywhere(Wizard(1 - caster), at + FromTarget * Vector2.left);
+                var knight = Enemy.Spawn(Knight, at + FromTarget * Vector2.right, Level.levelContainer, false, true, false, true, false);
+                HarmlessEnemy.Make(knight);
+                knight.GetComponent<Rigidbody2D>().constraints = RigidbodyConstraints2D.FreezeAll; // it ran into the wizards and pushed both along, down to the icicles
+                yield return Wait(KnightSec);
+                knight.health.invulnerable = false;
+                target = knight;
+            }
+            string slot = caster.ToString();
+            Vector2 stands = at + FromTarget * Vector2.right;
+            Order("arm", FireOf, slot, arcana);
+            yield return Until("armed", LimitSec, () => HostSays("ready") && GuestSays() == "ready");
+            bool isThere = Versus ? !Wizard(1 - caster).IsDead : target != null && target.health.CurrentHealthValue > 0 && Vector2.Distance(target.transform.position, stands) < 1f;
+            Order("go", FireOf, slot, arcana);
+            yield return Within(2f * FireSec + StandsSec, () => _seen != "" && GuestSays() != "");
+            string here = _seen, there = GuestSays();
+            var host = PlacesIn(here);
+            var guest = PlacesIn(there);
+            string problem = !isThere ? (Versus ? "the other wizard has fallen, so nothing is tested" : "the knight does not stand at its place, so nothing is tested")
+                : host.Count == 0 ? "the host's struck nobody, so nothing is tested"
+                : host.Count != guest.Count ? "not as many fires on the guest"
+                : host.Exists(one => !guest.Exists(other => Vector2.Distance(one, other) < FireNear)) ? "a fire is elsewhere on the guest" : "";
+            string seen = $"{arcana}, places of the fires: host {here}; guest {there}";
+            if (problem == "") Test.Pass(FireName(arcana, caster), seen);
+            else Test.Fail(FireName(arcana, caster), $"{problem}: {seen}");
+            if (!Versus && target != null) UnityEngine.Object.Destroy(target.gameObject);
+        }
+
+        private static List<Vector2> PlacesIn(string said) => said.Split('/').Select(one => one.Split(',')).Where(xy => xy.Length == 2)
+            .Select(xy => new Vector2(float.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture))).ToList();
+
+        // Both screens. On the guest these meet nobody.
+        private void Burn(string arcana, int caster, string[] order)
+        {
+            if (!Test.IsHostRole)
+            {
+                foreach (var orb in SceneThings.All<FlameReturner>()) MeetsNobody(orb);
+                foreach (var arc in SceneThings.All<FireArc>()) MeetsNobody(arc);
+            }
+            if (!_hit)
+            {
+                _hit = true;
+                _hitAt = Time.time;
+                _fires.Clear();
+                _fireSparks = arcana == FireArcana[0] ? 5 : 4;
+            }
+            _cast = caster == InputCapture.LocalSlot && Time.time - _hitAt < TapSec; // one press
+            if (Time.time - _hitAt < FireSec) return;
+            _fireSparks = 0;
+            if (_seen == "") _seen = _fires.Count == 0 ? "none" : string.Join("/", _fires.Select(at => at.x.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + "," + at.y.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)).ToArray());
+            Answer(order, _seen);
+        }
+
+        private static void MeetsNobody(Projectile shot)
+        {
+            Diagnostics.SyncRecorder.StepApart("the guest's fire orbs and fire arcs touch nobody");
+            if (shot.attackBox != null && shot.attackBox.collider != null) shot.attackBox.collider.enabled = false;
         }
 
         private IEnumerator OnceOnAnEnemy()
@@ -189,7 +280,8 @@ namespace WolMultiplayer.AutoTest
         }
 
         private const string OutlivesIt = "outlives-its-wizard";
-        public override Func<IEnumerable<string>> StepNames => () => new[] { 0, Guest }.SelectMany(caster => new[] { HostHurts, GuestHits, HostBreaks }.Select(who => $"{who}-{NameOf(caster)}")).Concat(new[] { 0, Guest }.Select(caster => $"{OneSpark}-{NameOf(caster)}")).Concat(Versus ? new string[0] : new[] { OnAnEnemy }).Concat(new[] { OutlivesIt });
+        public override Func<IEnumerable<string>> StepNames => () => new[] { 0, Guest }.SelectMany(caster => new[] { HostHurts, GuestHits, HostBreaks }.Select(who => $"{who}-{NameOf(caster)}")).Concat(new[] { 0, Guest }.Select(caster => $"{OneSpark}-{NameOf(caster)}")).Concat(Versus ? new string[0] : new[] { OnAnEnemy })
+            .Concat(new[] { 0, Guest }.SelectMany(caster => FireArcana.Select(arcana => FireName(arcana, caster)))).Concat(new[] { OutlivesIt });
 
         private IEnumerator Outlast()
         {
@@ -263,6 +355,11 @@ namespace WolMultiplayer.AutoTest
                 if (!IsFree(Wizard(caster)) || !PlayerConfigSync.Is(Wizard(caster).assignedSkills[Skill], new RunArcana { Id = arcana }) || SceneThings.All<Ward>().Length > 0) return;
                 Wizard(caster).cooldownManager.ResetCooldowns();
                 Answer(order, "ready");
+                return;
+            }
+            if (who == FireOf)
+            {
+                Burn(arcana, caster, order);
                 return;
             }
             var ward = Standing;

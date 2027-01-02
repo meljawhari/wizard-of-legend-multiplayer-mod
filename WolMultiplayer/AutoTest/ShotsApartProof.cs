@@ -42,6 +42,8 @@ namespace WolMultiplayer.AutoTest
     //   knights-last-<caster>   for its last strike each knight of the guest stands a quarter turn round its target: it runs on the same way as the host's all the same,
     //                           and so vanishes near it. Without the way in KnightRuns (FaceToStrike and HostsSide without RunsOn) it runs off 90 degrees beside.
     //                           The word comes 0.1 s after that strike: without GoesOver there only the rest of the run is turned
+    //   knights-cut-<caster>    the host's knights vanish 0.05 s into their last run, as when the body of their target is gone then: the guest's run no further either.
+    //                           Without SharedRun.EndsEarly (ToCome > 0, as before) they run on for 2 units and more
     //   knights-early-<caster>  the guest casts so late that the host's words about the first strikes are here before its knights, and the knights of a cast with the same number are gone:
     //                           each first strike knows the word. Without the look at p.Knight in KnightRuns.Of the words go to those that are gone
     //   knights-wall-<caster>   after its first run each knight of the guest stands before a wall, and its target seems to be further inside, as one that
@@ -99,6 +101,7 @@ namespace WolMultiplayer.AutoTest
     //                           Without DragonFlights.EndBlows (return at once) it touches the target, which the host's never reached
     //   dragon-last-cry-<caster>  the host's touches the target in its last two steps, the guest's stays away: its cry is heard on the guest's screen too. Without
     //                           DragonEnd.CriesNow (false) it is not
+    //   dragon-mid-cry-<caster>  the same a second before its end, and the host's flies on. Without DragonEnd.Owes (false) the cry is not heard on the guest's screen
     //   vine-order-<caster>     co-op: Vine Pull Dash and the signature of Ice Wave take one enemy after the other, and the guest's list of enemies is
     //   wave-order-<caster>     turned round for the cast: four enemies are taken in the same order on both screens. Without AttackDice.OneTarget
     //                           (return at once) the guest's order is the host's backwards. With more enemies than places others are taken
@@ -125,8 +128,12 @@ namespace WolMultiplayer.AutoTest
     //                           the host's does. Without PhantomTargetSync.EndsAt (return at once) it bursts 2 units aside. orbs-<caster> had such an orb by chance
     //   weapon-beside-<caster>  a cast lets a chaos weapon go while its wizard's body is 0.7 units aside on the guest's screen: it flies along the host's line on both.
     //                           Without WeaponsGo.Tell (nobody calls it) or WeaponsGo.Show (false): 0.7 units beside it
+    //   weapon-slides-<caster>  the same, but it is let go at the same place and had hovered fast to the side on the guest's screen: without the line in WeaponsGo.IsLetGo
+    //                           that takes its speed away it slides 0.7 units aside in the step in which its flight begins
     //   ring-<caster>           something carries the wizard along on the host: the Chaos Weapons around it would stand behind it on both screens. Without
     //                           StepWays.SpeedOf (return body.velocity at once) they stand beside it on the guest
+    //   ring-pushed-<caster>    the same, and the wizard is pushed the other way on the guest's screen as its weapons look: they stand as the host's do. Without WeaponRing.IsTold
+    //                           (false) they stand on the opposite side, 4 units away
     //   mages-<caster>          the two phantom mages stand 1.5 units aside on the guest's screen as they appear: they shoot from where the host's stand.
     //                           Without PhantomMages.Put (return at once) they shoot from there
     //   lancers-<caster>        each phantom lancer picks a place 3 units aside for its first jump on the guest's screen: it comes down where the host's does.
@@ -154,10 +161,10 @@ namespace WolMultiplayer.AutoTest
             Streams = "fan-stream", StreamsLate = "fan-stream-late", Aura = "aura", AuraAlone = "aura-alone", Storm = "storm", StormStone = "storm-stone", StormAgain = "storm-again", StormPaced = "storm-paced",
             Stutters = "storm-stutters", HostStands = "storm-host-stands", GuestStands = "storm-guest-stands", Nap = "nap",
             GapBeam = "gap-beam", GapVacuum = "gap-vacuum", GapChess = "gap-chess", GapDrop = "gap-drop",
-            LancersStopped = "lancers-stopped", Archers = "archers", Nearer = "archers-nearer", Shoot = "archers-shoot", LateArchers = "archers-late", Weapon = "weapon", Bomb = "bomb", Dragon = "dragon", Wanders = "dragon-wanders", Splash = "dragon-bursts", PastEnd = "dragon-past-its-end", LastCry = "dragon-last-cry", Vines = "vine-order", Waves = "wave-order", Boulders = "boulders", Orbs = "orbs", OrbsAlone = "orbs-alone", OrbsNobody = "orbs-nobody", Mages = "mages", Lancers = "lancers", Stands = "archers-stand", Ring = "ring";
+            LancersStopped = "lancers-stopped", Archers = "archers", Nearer = "archers-nearer", Shoot = "archers-shoot", LateArchers = "archers-late", Weapon = "weapon", Bomb = "bomb", Dragon = "dragon", Wanders = "dragon-wanders", Splash = "dragon-bursts", PastEnd = "dragon-past-its-end", LastCry = "dragon-last-cry", MidCry = "dragon-mid-cry", Vines = "vine-order", Waves = "wave-order", Boulders = "boulders", Orbs = "orbs", OrbsAlone = "orbs-alone", OrbsNobody = "orbs-nobody", Mages = "mages", Lancers = "lancers", Stands = "archers-stand", Ring = "ring", RingPushed = "ring-pushed";
         private const float LimitSec = 20f, NearEnough = 0.7f, ArmsSec = 1f;
         private const int Bolts = 11, EndsEarly = 5, Uncut = 99;                    // the ball shoots 13 or 14 in its flight, one every 0.125 s
-        private const string WeaponOver = "weapon-over", WeaponBeside = "weapon-beside";
+        private const string WeaponOver = "weapon-over", WeaponBeside = "weapon-beside", WeaponSlides = "weapon-slides";
         private const float BesideBy = 0.7f, OnOneLine = 0.25f;
         private const float FanBehindSec = 0.4f, FlightSec = 4f;     // the guest's ball begins later: the host's word is there when it ends
         private const float KnightsBehindSec = 0.1f, KnightsAheadSec = 0.16f, StrikesSec = 12f, GoneSec = 3f;
@@ -209,7 +216,7 @@ namespace WolMultiplayer.AutoTest
 
         private static readonly Dictionary<int, Vector2> _lastFrom = new Dictionary<int, Vector2>(), _lastWays = new Dictionary<int, Vector2>(); // knight -> where it struck last, how far it ran on from there
         private static readonly HashSet<int> _turned = new HashSet<int>(); // guest: knights that were put round their target
-        private const string LastRun = "knights-last", EarlyWords = "knights-early", Ahead = "knights-ahead", Thrown = "knights-thrown";
+        private const string LastRun = "knights-last", CutRun = "knights-cut", EarlyWords = "knights-early", Ahead = "knights-ahead", Thrown = "knights-thrown";
         private const float FarBehindSec = 0.3f; // knights-early: longer than the host's first strikes take from its cast (0.11 to 0.4 s)
         private const float WayDegrees = 25f, LeastRun = 0.5f;
         private static readonly Dictionary<int, string> _sides = new Dictionary<int, string>(); // as _strikes: to which side, and to which it would by itself; "?": without the host's word
@@ -235,6 +242,7 @@ namespace WolMultiplayer.AutoTest
         private static readonly AccessTools.FieldRef<PhantomArcher, TargetInfo?> ArchersTarget = AccessTools.FieldRefAccess<PhantomArcher, TargetInfo?>("targetInfo");
 
         private static ChaosWeapon? _weapon;
+        private static bool _seenAsItSetsOff; // _burst is where the weapon was after the first step of its flight
         private static Vector2 _weaponWay; // where to it flew as it burst
         private static bool _byItself;     // its time is up: nobody lets it go
         private static readonly AccessTools.FieldRef<ChaosWeapon, Vector2> WeaponFlies = AccessTools.FieldRefAccess<ChaosWeapon, Vector2>("relVec");
@@ -276,8 +284,8 @@ namespace WolMultiplayer.AutoTest
         private static Vector2? _dragonAt; // at that age
         private static Vector2? _dragonBurst;
         private static bool _asideAgain;
-        private const float ShortSec = 2f, HostLongerSec = 0.3f, CriesSec = 0.04f, OutOfReach = 7f; // DragonEnd.WaitSec is longer than the second, LastSec than the third
-        private static string _dragonsEnd = "";      // PastEnd or LastCry
+        private const float ShortSec = 2f, HostLongerSec = 0.3f, CriesSec = 0.04f, MidSec = 1f, OutOfReach = 7f; // DragonEnd.WaitSec is longer than the second, LastSec than the third
+        private static string _dragonsEnd = "";      // PastEnd, LastCry or MidCry
         private static float _dragonEnds;            // by its own clock, before anything was added
         private static int _dragonPut, _dragonTouched, _criesBefore; // steps on the target, touches
         private static readonly AccessTools.FieldRef<AquaDragon, FSM> DragonStates = AccessTools.FieldRefAccess<AquaDragon, FSM>("fsm");
@@ -326,6 +334,7 @@ namespace WolMultiplayer.AutoTest
             h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), "CreateProjectile"), prefix: Own(nameof(ArcherShoots)));
             h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "HandleCollision"), prefix: Own(nameof(WeaponTouches)));
             h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWeapon), "ResetProjectile"), prefix: Own(nameof(WeaponBursts)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWeapon), "FixedUpdate"), prefix: Own(nameof(WeaponHasSetOff)));
             h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), "Update"), prefix: Own(nameof(BombFindsNobody), Priority.First));
             h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), "FixedUpdate"), prefix: Own(nameof(LetBombFly)));
             h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), "Detonate"), prefix: Own(nameof(BombBursts), Priority.Last));
@@ -526,6 +535,7 @@ namespace WolMultiplayer.AutoTest
             NotesRun(__instance, __state);
             NotesOut(__instance);
             NotesGlide(__instance, __state);
+            CutsLastRun(__instance);
             // Up to where it vanishes: the host's word can come at the end of its run.
             if (left == 0 && _lastFrom.TryGetValue(NumberOf(__instance), out Vector2 from)) _lastWays[NumberOf(__instance)] = __instance.rigidbody2D.position - from;
             if (left == 0 && __state == 1 && NumberOf(__instance) % 2 == 1) LooksAnew(__instance);
@@ -801,6 +811,13 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
+        // The line on which it flies is seen after the first step of its flight. At its end the host's word can have put the guest's onto the host's place: in co-op
+        // weapon-slides-* passed without the repair (2027-01-02_00-26-08), as the host's weapon had met somebody.
+        private static void WeaponHasSetOff(ChaosWeapon __instance)
+        {
+            if (_seenAsItSetsOff) WeaponBursts(__instance);
+        }
+
         // Guest: the game looks only when this clock stands.
         private static void BombFindsNobody(MagmaBomb __instance)
         {
@@ -879,11 +896,12 @@ namespace WolMultiplayer.AutoTest
                 life.endTime = now + ShortSec + (_dragonsEnd == PastEnd && NetManager.IsHost ? HostLongerSec : 0f);
                 _dragonEnds = life.endTime;
             }
-            bool there = _dragonsEnd == PastEnd ? !NetManager.IsHost && now >= _dragonEnds : NetManager.IsHost && _dragonEnds - now <= CriesSec;
+            float left = _dragonEnds - now - (_dragonsEnd == MidCry ? MidSec : 0f);
+            bool there = _dragonsEnd == PastEnd ? !NetManager.IsHost && now >= _dragonEnds : NetManager.IsHost && left <= CriesSec && (_dragonsEnd == LastCry || left > 0f);
             Vector2 at = target.hurtBoxTransform != null ? target.hurtBoxTransform.position : target.transform.position;
             if (there && _dragonPut++ == 0)
             {
-                Diagnostics.SyncRecorder.StepApart("the dragon is put on the target at its end");
+                Diagnostics.SyncRecorder.StepApart(_dragonsEnd == MidCry ? "the dragon is put on the target" : "the dragon is put on the target at its end");
                 DragonTarget(dragon) = Entity.GetTargetInfoFromObject(target.gameObject, 0f);
                 DragonStates(dragon).ChangeState("Attack", false); // else it hears of no touch
             }
@@ -1030,7 +1048,7 @@ namespace WolMultiplayer.AutoTest
             _dragonAt = null;
             _dragonBurst = null;
             _asideAgain = false;
-            _dragonsEnd = how == PastEnd || how == LastCry ? how : "";
+            _dragonsEnd = how == PastEnd || how == LastCry || how == MidCry ? how : "";
             _dragonEnds = 0f;
             _dragonPut = _dragonTouched = 0;
             _criesBefore = DragonFlights.CriesTold;
@@ -1111,9 +1129,19 @@ namespace WolMultiplayer.AutoTest
                     Vector2 from = Wizard(caster).transform.position;
                     _weapon = (ChaosWeapon)AccessTools.DeclaredMethod(arcana.GetType(), "CreateChaosWeapon").Invoke(arcana, new object[] { from + aim, 0 });
                     // The arcana gives it as long as it has itself, and that is 0 until it is really cast: it burst as it appeared, on both screens.
-                    _byItself = how == WeaponOver || how == WeaponBeside;
+                    _byItself = how == WeaponOver || how == WeaponBeside || how == WeaponSlides;
+                    _seenAsItSetsOff = how == WeaponBeside || how == WeaponSlides;
                     _weapon.flyTime = how == WeaponOver ? WeaponOverSec : WeaponLives;
                     if (how == WeaponBeside) _weapon.FireWeapon(from + (NetManager.IsHost ? Vector2.zero : BesideBy * new Vector2(-aim.y, aim.x)), aim);
+                    else if (how == WeaponSlides)
+                    {
+                        if (!NetManager.IsHost)
+                        {
+                            Diagnostics.SyncRecorder.StepApart("a chaos weapon had hovered to the side on this screen");
+                            _weapon.rigidbody2D.velocity = BesideBy / Time.fixedDeltaTime * new Vector2(-aim.y, aim.x);
+                        }
+                        _weapon.FireWeapon(from, aim);
+                    }
                     else if (_byItself) _weapon.UpdateOffset(NetManager.IsHost ? aim : -aim); // as in each frame, by where its wizard goes
                     else _weapon.FireWeapon(from, aim);
                 }
@@ -1198,12 +1226,13 @@ namespace WolMultiplayer.AutoTest
         }
 
         public override Func<IEnumerable<string>> StepNames => () => new[] { 0, Guest }.SelectMany(caster =>
-            new[] { "fan-surplus", "fan-missing", "fan-late", Streams, StreamsLate, Knights, Quick, Ahead, Anew, Gone, Waits, Side, Thrown, LastRun, EarlyWords, Wall, Stutter, Glide, Far, Nearer, Shoot, Weapon, Ring, Bomb, Dragon, Orbs, OrbsAlone, OrbsNobody, Mages, Lancers, LancersStopped, Stands, Boulders, Storm, StormStone, StormAgain, Stutters, HostStands, GuestStands, GapBeam, GapVacuum, GapChess, GapDrop, Aura, AuraAlone }
+            new[] { "fan-surplus", "fan-missing", "fan-late", Streams, StreamsLate, Knights, Quick, Ahead, Anew, Gone, Waits, Side, Thrown, LastRun, CutRun, EarlyWords, Wall, Stutter, Glide, Far, Nearer, Shoot, Weapon, Ring, RingPushed, Bomb, Dragon, Orbs, OrbsAlone, OrbsNobody, Mages, Lancers, LancersStopped, Stands, Boulders, Storm, StormStone, StormAgain, Stutters, HostStands, GuestStands, GapBeam, GapVacuum, GapChess, GapDrop, Aura, AuraAlone }
                 .Concat(new[] { LateArchers })
-                .Concat(new[] { PastEnd, LastCry })
+                .Concat(new[] { PastEnd, LastCry, MidCry })
                 .Concat(new[] { BombEarly, BombUnformed, Versus ? BombLate : Dead }).Concat(Versus ? new string[0] : new[] { TargetFell }).Concat(caster == 0 && !Versus ? new[] { Vines } : new string[0])
                 .Select(how => $"{how}-{NameOf(caster)}")
-                .Concat(new[] { $"{WeaponOver}-{NameOf(caster)}", $"{WeaponBeside}-{NameOf(caster)}" })).Concat(new[] { FireBoomerangs });
+                .Concat(new[] { $"{WeaponOver}-{NameOf(caster)}", $"{WeaponBeside}-{NameOf(caster)}" })
+                .Concat(new[] { $"{WeaponSlides}-{NameOf(caster)}" })).Concat(new[] { FireBoomerangs });
 
         protected override IEnumerator Play()
         {
@@ -1239,7 +1268,7 @@ namespace WolMultiplayer.AutoTest
                 yield return Until("enemy-has-a-number", 5f, () => enemy.GetComponent<EnemyNetId>() != null);
             }
             foreach (int caster in new[] { 0, Guest })
-                foreach (string how in new[] { Knights, Quick, Ahead, Anew, Gone, Waits, Side, Thrown, LastRun, EarlyWords, Wall, Stutter, Glide, Far })
+                foreach (string how in new[] { Knights, Quick, Ahead, Anew, Gone, Waits, Side, Thrown, LastRun, CutRun, EarlyWords, Wall, Stutter, Glide, Far })
                 {
                     yield return Only($"{how}-{NameOf(caster)}", () => UntilTested($"{how}-{NameOf(caster)}", enemy, middle + 1.5f * way, attempt => PhantomKnights(attempt, how, caster, middle, way)));
                 }
@@ -1256,15 +1285,17 @@ namespace WolMultiplayer.AutoTest
                     yield return Only(how + of, () => With(enemy, middle + 1.5f * way, () => PhantomArchers(how, caster, middle, way)));
                 yield return Only(Weapon + of, () => UntilTested(Weapon + of, enemy, middle + 0.5f * WeaponsWay * way, attempt => ChaosWeapons(attempt, caster, middle, way)));
                 yield return Only(WeaponOver + of, () => With(enemy, middle - 5f * way, () => WeaponsTimeIsUp(caster, middle, way)));
-                yield return Only(WeaponBeside + of, () => With(enemy, middle - 5f * way, () => WeaponBesideTheHosts(caster, middle, way)));
-                yield return Only(Ring + of, () => Rings(caster, middle, way));
+                yield return Only(WeaponBeside + of, () => With(enemy, middle - 5f * way, () => WeaponBesideTheHosts(WeaponBeside, caster, middle, way)));
+                yield return Only(WeaponSlides + of, () => With(enemy, middle - 5f * way, () => WeaponBesideTheHosts(WeaponSlides, caster, middle, way)));
+                yield return Only(Ring + of, () => Rings(Ring, caster, middle, way));
+                yield return Only(RingPushed + of, () => Rings(RingPushed, caster, middle, way));
                 yield return Only(Bomb + of, () => With(enemy, middle + 0.5f * BombAway * way, () => MagmaBombs(caster, middle, way, false, enemy)));
                 yield return Only(BombEarly + of, () => With(enemy, middle + 0.5f * BombAway * way, () => MagmaBombs(caster, middle, way, false, enemy, true)));
                 yield return Only(BombUnformed + of, () => With(enemy, middle + 0.5f * BombAway * way, () => MagmaBombs(caster, middle, way, false, enemy, unformed: true)));
                 if (Versus) // in co-op the target is near enough at once
                     yield return Only(BombLate + of, () => With(enemy, middle + 0.5f * BombAway * way, () => MagmaBombs(caster, middle, way, true, enemy)));
                 yield return Only(Dragon + of, () => With(enemy, middle + 0.5f * BombAway * way, () => AquaDragons(caster, middle, way)));
-                foreach (string how in new[] { PastEnd, LastCry })
+                foreach (string how in new[] { PastEnd, LastCry, MidCry })
                     yield return Only(how + of, () => With(enemy, middle + 0.5f * BombAway * way, () => DragonsEnd(how, caster, middle, way)));
                 yield return Only(Orbs + of, () => With(enemy, middle + 1.5f * way, () => Phantoms(Orbs, Orbs, OrbCount, OrbsSec, caster, middle, way)));
                 yield return Only(OrbsAlone + of, () => With(enemy, middle + 1.5f * way, () => Phantoms(Orbs, OrbsAlone, OrbCount, OrbsSec, caster, middle, way)));
@@ -1414,15 +1445,21 @@ namespace WolMultiplayer.AutoTest
             }
             if (how == Thrown) Throws(caster, way);
             if (how == Quick || how == Ahead || how == Side || how == Thrown) yield return Wait(how == Thrown ? ThrownAheadSec : KnightsAheadSec);
-            float behind = Time.unscaledTime - ordered, longest = 0f;
+            float behind = Time.unscaledTime - ordered, longest = 0f, untilAllStruck = 0f; // the second: until each of the host's has struck once
             HoldsBoth();
             // The host's own knights stand where they stand: only the guest's are put on the other side.
             Cast(Knights, caster, way, Uncut, how);
             _flip = false;
             int wanted = how == Far ? StrikesOfSignature : KnightCount * (how == Gone ? StrikesUntilGone : Strikes);
+            bool allStruck = false;
             yield return Within(StrikesSec, () =>
             {
                 longest = Mathf.Max(longest, Time.unscaledDeltaTime);
+                if (how == Thrown && !allStruck) // also the picture that ended with the last of these strikes
+                {
+                    untilAllStruck = longest;
+                    allStruck = AllStruckOnce();
+                }
                 if (how == TargetFell && _firstTarget != 0) LetsBothGo();
                 if (how == Dead && _strikes.Count >= KnightCount || how == TargetFell && _firstTarget != 0) EndsItsLife(way);
                 return _strikes.Count == wanted;
@@ -1463,7 +1500,12 @@ namespace WolMultiplayer.AutoTest
             }
             if (how == Thrown)
             {
-                JudgesThrown($"{how}-{NameOf(caster)}", attempt, said, here, there, way);
+                JudgesThrown($"{how}-{NameOf(caster)}", attempt, said, here, there, way, untilAllStruck);
+                yield break;
+            }
+            if (how == CutRun)
+            {
+                JudgesCut($"{how}-{NameOf(caster)}", said);
                 yield break;
             }
             if (how == LastRun)
@@ -1927,48 +1969,54 @@ namespace WolMultiplayer.AutoTest
                 $"it flew {_weaponWay} and burst at {_burst} on the host, and on the guest: {GuestSays()} (place and way); its wizard went {way} on the host and the other way on the guest");
         }
 
-        private IEnumerator WeaponBesideTheHosts(int caster, Vector2 middle, Vector2 way)
+        private IEnumerator WeaponBesideTheHosts(string how, int caster, Vector2 middle, Vector2 way)
         {
             yield return Places(caster, middle - 0.5f * WeaponsWay * way, middle - (0.5f * WeaponsWay + 3f) * way); // nobody stands in its way
-            Order(Weapon, caster.ToString(), Text(way.x), Text(way.y), "0", WeaponBeside);
-            Cast(Weapon, caster, way, Uncut, WeaponBeside);
+            Order(Weapon, caster.ToString(), Text(way.x), Text(way.y), "0", how);
+            Cast(Weapon, caster, way, Uncut, how);
             yield return Within(WeaponSec, () => _burst != null);
             yield return Wait(1f);
-            Order(Count, WeaponOver); // it tells the same: where it burst, and the way
+            Order(Count, WeaponOver); // it tells where it was after its first step, and the way
             yield return Within(LimitSec, () => GuestSays() != "");
             string[] said = GuestSays().Split(':');
             Vector2? there = said.Length == 4 ? new Vector2(Number(said[0]), Number(said[1])) : (Vector2?)null;
-            // Along its way it can be a step of the physics further, 0.7 units. Beside it nothing may be left.
-            bool bothBurst = _burst != null && there != null && _weaponWay != Vector2.zero;
-            float aside = bothBurst ? Mathf.Abs(Vector2.Dot(there!.Value - _burst!.Value, new Vector2(-_weaponWay.y, _weaponWay.x))) : 99f;
-            Check($"{WeaponBeside}-{NameOf(caster)}", bothBurst && aside <= OnOneLine,
-                (bothBurst ? "" : "nothing was tested, it did not burst on both screens: ") + $"{aside:0.00} units beside the host's line, let go {BesideBy} beside it; it flew {_weaponWay} and burst at {_burst} on the host, and on the guest: {GuestSays()} (place and way)");
+            // Beside the way nothing may be left.
+            bool bothFlew = _burst != null && there != null && _weaponWay != Vector2.zero;
+            float aside = bothFlew ? Mathf.Abs(Vector2.Dot(there!.Value - _burst!.Value, new Vector2(-_weaponWay.y, _weaponWay.x))) : 99f;
+            Check($"{how}-{NameOf(caster)}", bothFlew && aside <= OnOneLine,
+                (bothFlew ? "" : "nothing was tested, it did not set off on both screens: ") + $"{aside:0.00} units beside the host's line, {(how == WeaponSlides ? "let go with a speed to the side of" : "let go beside it by")} {BesideBy}{(how == WeaponSlides ? " a step" : "")}; it flew {_weaponWay} and was at {_burst} after its first step on the host, and on the guest: {GuestSays()} (place and way)");
         }
 
         // What a wizard that is carried along has around it.
-        private IEnumerator Rings(int caster, Vector2 middle, Vector2 way)
+        private IEnumerator Rings(string how, int caster, Vector2 middle, Vector2 way)
         {
             yield return Places(caster, middle, middle - 3f * way);
             var wizard = Wizard(caster);
             // Not the way it looks: that is what the game takes for one that stands.
             Vector2 looks = Entity.GetFacingDirectionVector(wizard.facingDirection), goes = new Vector2(-looks.y, looks.x);
-            float since = Time.unscaledTime;
+            float since = Time.unscaledTime, nextLook = 0f;
+            // The weapons look eight times a second, as in the game. The order comes through a file and may be there before a word of the same picture, which goes over the line.
             Func<bool> slides = () =>
             {
                 float sec = Time.unscaledTime - since;
                 wizard.rigidbody2D.velocity = sec < RingLongestSec ? RingSpeed * goes : Vector2.zero;
+                if (sec < RingLongestSec && sec >= nextLook)
+                {
+                    nextLook = sec + 0.125f;
+                    RingOf(caster);
+                }
                 return sec >= RingSec;
             };
             yield return Within(LimitSec, slides, what: "the wizard slides");
             Vector2 here = RingOf(caster);
-            Order(Count, Ring, caster.ToString());
+            Order(Count, how, caster.ToString(), Text(goes.x), Text(goes.y));
             yield return Within(LimitSec, () => slides() && GuestSays() != "");
             wizard.rigidbody2D.velocity = Vector2.zero;
             string[] said = GuestSays().Split(':');
             Vector2 there = said.Length == 2 ? new Vector2(Number(said[0]), Number(said[1])) : Vector2.zero;
             bool all = here != Vector2.zero && there != Vector2.zero && Vector2.Angle(here, goes) <= RingDegrees;
-            Check($"{Ring}-{NameOf(caster)}", all && Vector2.Angle(here, there) <= RingDegrees,
-                $"the wizard looks {looks} and is carried {goes}; the weapons take {here} for its way on the host, {GuestSays()} on the guest");
+            Check($"{how}-{NameOf(caster)}", all && Vector2.Angle(here, there) <= RingDegrees,
+                (here != Vector2.zero && Vector2.Angle(here, goes) <= RingDegrees ? "" : "nothing was tested, the host's weapons do not go by that push: ") + $"the wizard looks {looks} and is carried {goes}; the weapons take {here} for its way on the host, {GuestSays()} on the guest" + (how == RingPushed ? ", where something pushed it the other way" : ""));
         }
 
         private static Vector2 RingOf(int caster)
@@ -1976,6 +2024,18 @@ namespace WolMultiplayer.AutoTest
             var weapons = (Player.UseChaosWeapons)Wizard(caster).skillsDict["UseChaosWeapons"];
             AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), "WhileBuffActive").Invoke(weapons, null);
             return RingWay(weapons);
+        }
+
+        // Guest: the crowd pushes the wizard here the other way than on the host, just as its weapons look which way it goes.
+        private static string PushedRingText(int caster, Vector2 goesThere)
+        {
+            Diagnostics.SyncRecorder.StepApart("the wizard is pushed the other way");
+            var body = Wizard(caster).rigidbody2D;
+            var before = body.velocity;
+            body.velocity = -RingSpeed * goesThere;
+            string text = RingText(caster);
+            body.velocity = before;
+            return text;
         }
 
         private static string RingText(int caster)
@@ -2068,7 +2128,7 @@ namespace WolMultiplayer.AutoTest
             string[] ours = here.Split(':'), theirs = GuestSays().Split(':');
             string wrong = theirs.Length != 3 ? "the guest says nothing"
                 : how == PastEnd ? theirs[0] == "0" || theirs[0] == "1" ? "proves nothing: the guest's did not wait" : ours[1] != "0" ? "proves nothing: the host's touched it" : theirs[1] != "0" ? "the guest's touched it at its end, the host's never did" : ""
-                : ours[1] == "0" ? "proves nothing: the host's did not touch it" : theirs[1] != "0" ? "proves nothing: the guest's touched it itself" : theirs[2] != "1" ? "the host's cried at its end, and nobody heard it on the guest's screen" : "";
+                : ours[1] == "0" ? "proves nothing: the host's did not touch it" : theirs[1] != "0" ? "proves nothing: the guest's touched it itself" : theirs[2] != "1" ? $"the host's cried {(how == MidCry ? "on its way" : "at its end")}, and the guest's screen let it be heard {theirs[2]} times" : "";
             Check($"{how}-{NameOf(caster)}", wrong == "", $"{wrong}{(wrong == "" ? "" : "; ")}{here} on the host, {GuestSays()} on the guest (steps on the target, touches, cries by the word)");
         }
 
@@ -2184,10 +2244,11 @@ namespace WolMultiplayer.AutoTest
                         : order[2] == Archers ? (_archersDid.Count == 0 ? "none" : string.Join(",", _archersDid.ToArray())) + (_archersLate ? ";" + _wordsHeld : "")
                         : order[2] == Orbs || order[2] == Mages || order[2] == Lancers || order[2] == Stands ? EndedText()
                         : order[2] == Ring ? RingText(int.Parse(order[3]))
+                        : order[2] == RingPushed ? PushedRingText(int.Parse(order[3]), new Vector2(Number(order[4]), Number(order[5])))
                         : order[2] == Dragon ? $"{_dragonHunts}:{_dragonAfterMs}"
                         : order[2] == Wanders ? DragonText()
                         : order[2] == Splash ? BurstText()
-                        : order[2] == PastEnd || order[2] == LastCry ? EndText()
+                        : order[2] == PastEnd || order[2] == LastCry || order[2] == MidCry ? EndText()
                         : order[2] == Storm ? LetGoText()
                         : order[2] == StormStone ? $"saw {_swordsSeen}, {SwordsLeft} left"
                         : order[2] == StormAgain ? CellsText()

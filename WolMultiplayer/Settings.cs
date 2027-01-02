@@ -37,8 +37,8 @@ namespace WolMultiplayer
         //   1 MaxPlayers   2 Password                3 UseUDP        4 HostIP
         //   5 OwnSnapThreshold   6 InputDelayEqualization   7 FeelRecorder   8 RejoinGraceSeconds
         //   9 SaveProblemKey   11 Name   12 OffscreenArrows   13 FriendHealth   14 ConnectionDisplay
-        //   16 PingAndEmotes   17 TougherEnemies
-        //   The next new one: 20. 10, 15, 18 and 19 were set aside once and are not used.
+        //   16 PingAndEmotes   20 GroupBalance   21 EnemyHealth   22 EnemyNumber   23 RoomsPerFloor   24 BossStuns   25 Loot   26 Gold   27 ClearView
+        //   The next new one: 28. 10, 15, 18 and 19 were set aside once and are not used. 17 was TougherEnemies until 1.9.0 (now 21).
         private const string InSessionReason = "Can't be changed while hosting or connected.";
         private const int DefaultTextLength = 64;
         private const float FloatWireScale = 1000f;

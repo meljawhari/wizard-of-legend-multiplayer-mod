@@ -84,6 +84,178 @@ namespace SyncCompare.Tests
             }
         }
 
+        // spells-lightning 2027-01-02_09-10-07, 107.3 s: an enemy is struck to and fro beside the ball, and the recorder left out the lines of both streams, as others had just ended close by.
+        [Test]
+        private static void TheStreamOfACurrentBurstAimsAtAnEnemyAlsoWhereItsLineWasLeftOut()
+        {
+            var hosts = new[] { (-0.149, -4.99, 37.98), (-0.098, -5.68, 37.91), (-0.050, -5.90, 37.88), (0.017, -5.19, 37.97), (0.050, -4.99, 37.90), (0.115, -5.66, 37.73) };
+            var guests = new[] { (-0.148, -4.81, 38.00), (-0.050, -5.81, 37.89), (-0.017, -5.81, 37.89), (0.050, -5.20, 37.97), (0.098, -5.16, 37.80) };
+            var never = new[] { (-0.149, -5.28, 37.96), (0.115, -5.28, 37.96) };
+            foreach (var (what, way, there, hostX, hostY, here, guestX, guestY, skill, clean) in new[]
+            {
+                ("as recorded", hosts, "145", -5.28, 38.96, "179", -5.70, 38.91, "UseCurrentBurst", true),
+                ("the guest's points past the end of its line", hosts, "145", -5.28, 38.96, "-160", -5.70, 38.91, "UseCurrentBurst", false),
+                ("the host's does", hosts, "120", -5.28, 38.96, "179", -5.70, 38.91, "UseCurrentBurst", false),
+                ("the guest's line ends beside the enemy", hosts, "145", -5.28, 38.96, "179", -6.90, 38.93, "UseCurrentBurst", false),
+                ("the host's enemy never was there", never, "145", -5.28, 38.96, "179", -6.10, 38.91, "UseCurrentBurst", false),
+                ("another arcana", hosts, "145", -5.28, 38.96, "179", -5.70, 38.91, "UseShockNova", false),
+            })
+            {
+                var s = new Session(0);
+                foreach (var (side, at, places, turn, x, y) in new[] { (s.Host, 50.0, way, there, hostX, hostY), (s.Guest, 50.019, guests, here, guestX, guestY) })
+                {
+                    foreach (var (after, itsX, itsY) in places) side.Add(New(at + after, "ene", "901", Session.N(itsX), Session.N(itsY), "127", "Hurt", "1", "Hurt"));
+                    side.Add(New(at, "atk", "9000", "w0", skill, "-5.19", "38.90"));
+                    side.Add(New(at + 0.015, "hid", "-", "LightningLine", Session.N(x), Session.N(y)));
+                    side.Add(New(at + 0.034, "turn", "a9000", turn, "1.00"));
+                    side.ByTime();
+                }
+                var found = Compare(s).Mismatches.Where(m => m.Kind == "atk").Select(m => m.Text).ToList();
+                T.Check(found.Count == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", found)}");
+            }
+        }
+
+        // moments-random-versus 2027-01-01_17-06-38, 151.7 s: a stream of Current Burst begins at 20.58, -16.93, and the wizard whom it strikes is dragged down at 18.8.
+        [Test]
+        private static void TheStreamOfACurrentBurstAimsAtAWizardThatIsDraggedAlong()
+        {
+            foreach (var (what, there, here, hostEndY, guestEndY, speed, skill, clean) in new[]
+            {
+                ("as recorded", "149", "125", -15.82, -14.52, 14.0, "UseCurrentBurst", true), ("the guest's points past the end of its line", "149", "100", -15.82, -14.52, 14.0, "UseCurrentBurst", false),
+                ("the host's had never been there", "149", "125", -15.82, -14.52, 0.0, "UseCurrentBurst", false), ("another arcana", "149", "125", -15.82, -14.52, 14.0, "UseShockNova", false),
+                ("the guest's line ends beside him", "149", "125", -15.82, -13.52, 14.0, "UseCurrentBurst", false),
+            })
+            {
+                var s = new Session(0);
+                foreach (var (side, endY, feetY, at, way) in new[] { (s.Host, hostEndY, -16.67, 50.055, there), (s.Guest, guestEndY, -15.37, 50.0, here) })
+                {
+                    side.RemoveAll(r => r.Kind == "wiz" && r.Key == "1");
+                    for (int i = -40; i <= 40; i++) side.Add(New(at + 0.016 + i * 0.1, "wiz", "1", "18.80", Session.N(feetY - Math.Clamp(i, -3, 0) * 0.1 * speed), "379", "Hurt", "2"));
+                    side.Add(New(at, "atk", "9000", "w0", skill, "20.58", "-16.93"));
+                    side.Add(New(at + 0.016, "cos", "9100", "LightningLine", "18.80", Session.N(endY), "-", "-", "-", "-"));
+                    side.Add(New(at + 0.035, "turn", "a9000", way, "1.00"));
+                    foreach (var e in side.Where(e => e.Kind == "cos" && e.F.Length == 3)) e.F = e.F.Concat(new[] { "1.00", "90", "4-4-4-4", "Default" }).ToArray();
+                    var sorted = side.OrderBy(e => e.T).ToList();
+                    side.Clear();
+                    side.AddRange(sorted);
+                }
+                var found = Compare(s).Mismatches.Where(m => m.Kind == "atk").Select(m => m.Text).ToList();
+                T.Check(found.Count == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", found)}");
+            }
+        }
+
+        // moments-1 2027-01-01_23-47-40, 349.8 s: the last line of a Thunder Anchor at 0.00, 48.25, as the test put its wizard from 0.00, 38.50 to 4.00, 38.00; and soak-versus-4p 2026-12-30_15-26-47, 234.3 s.
+        [Test]
+        private static void TheLineOfAThunderAnchorGoesToItsWizardWhereEachScreenShowsHim()
+        {
+            var put = new[] { (-0.3, 0.0, 38.5), (-0.09, 0.0, 38.5), (-0.05, 4.0, 38.0), (0.3, 4.0, 38.0) };
+            var glides = new[] { (-0.3, 0.0, 38.5), (-0.066, 0.0, 38.5), (0.002, 1.59, 38.3), (0.034, 4.0, 38.0), (0.3, 4.0, 38.0) };
+            var stays = new[] { (-0.3, 4.0, 38.0), (0.3, 4.0, 38.0) };
+            var thrown = new[] { (-0.3, 39.75, -31.87), (0.036, 39.75, -31.87), (0.053, 39.74, -31.09), (0.136, 39.74, -31.67), (0.3, 39.74, -31.67) };
+            var thrownHere = new[] { (-0.3, 39.75, -31.87), (-0.057, 39.75, -31.87), (-0.046, 39.74, -31.38), (0.3, 39.74, -31.38) };
+            foreach (var (what, skill, whose, atX, atY, guestAtX, hostWay, guestWay, there, endX, endY, here, guestX, guestY, clean) in new[]
+            {
+                ("as recorded", "UseThunderAnchor", "w1", 0.0, 48.25, 0.0, put, glides, "-67", 4.0, 38.85, "-83", 1.19, 39.20, true),
+                ("the recorder left both lines out", "UseThunderAnchor", "w1", 0.0, 48.25, 0.0, put, glides, "-67", 4.0, 38.85, "-83", 1.19, 39.20, true),
+                ("half a unit away, as he is thrown", "UseThunderAnchor", "w1", 39.25, -30.87, 39.25, thrown, thrownHere, "-17", 39.75, -31.02, "34", 39.74, -30.54, true),
+                ("the guest's stroke goes past its line", "UseThunderAnchor", "w1", 0.0, 48.25, 0.0, put, glides, "-67", 4.0, 38.85, "-95", 1.19, 39.20, false),
+                ("the host's does", "UseThunderAnchor", "w1", 0.0, 48.25, 0.0, put, glides, "-60", 4.0, 38.85, "-83", 1.19, 39.20, false),
+                ("the guest's line ends beside him", "UseThunderAnchor", "w1", 0.0, 48.25, 0.0, put, glides, "-67", 4.0, 38.85, "-95", -0.80, 39.20, false),
+                ("the host's never was there", "UseThunderAnchor", "w1", 0.0, 48.25, 0.0, stays, glides, "-67", 4.0, 38.85, "-83", 1.19, 39.20, false),
+                ("the anchor stands elsewhere", "UseThunderAnchor", "w1", 0.0, 48.25, 0.5, put, glides, "-67", 4.0, 38.85, "-86", 1.19, 39.20, false),
+                ("another arcana", "UseShockNova", "w1", 0.0, 48.25, 0.0, put, glides, "-67", 4.0, 38.85, "-83", 1.19, 39.20, false),
+                ("another wizard's anchor", "UseThunderAnchor", "w0", 0.0, 48.25, 0.0, put, glides, "-67", 4.0, 38.85, "-83", 1.19, 39.20, false),
+            })
+            {
+                var s = new Session(0);
+                foreach (var (side, way, x, turn, lineX, lineY) in new[] { (s.Host, hostWay, atX, there, endX, endY), (s.Guest, guestWay, guestAtX, here, guestX, guestY) })
+                {
+                    side.RemoveAll(r => r.Kind == "wiz" && r.Key == "1");
+                    for (int i = 0; i < way.Length; i++)
+                    {
+                        var (at, atHisX, atHisY) = way[i];
+                        // A look every 0.1 s, as the recorder's, until the next place.
+                        for (double t = at; t < (i + 1 < way.Length ? way[i + 1].Item1 : at + 0.01) - 0.001; t += 0.1)
+                            side.Add(New(50 + t, "wiz", "1", Session.N(atHisX), Session.N(atHisY), "500", "Idle", "0", "IdleUp"));
+                    }
+                    side.Add(New(50, "atk", "9000", whose, skill, Session.N(x), Session.N(atY)));
+                    side.Add(what.StartsWith("the recorder left") ? New(50.001, "hid", "-", "LightningLine", Session.N(lineX), Session.N(lineY))
+                        : New(50.001, "cos", "9100", "LightningLine", Session.N(lineX), Session.N(lineY), "-", "-", "-", "-"));
+                    side.Add(New(50.035, "turn", "a9000", turn, "1.00"));
+                    foreach (var e in side.Where(e => e.Kind == "cos" && e.F.Length == 3)) e.F = e.F.Concat(new[] { "1.00", "90", "4-4-4-4", "Default" }).ToArray();
+                    var sorted = side.OrderBy(e => e.T).ToList();
+                    side.Clear();
+                    side.AddRange(sorted);
+                }
+                var found = Compare(s).Mismatches.Where(m => m.Kind == "atk").Select(m => m.Text).ToList();
+                T.Check(found.Count == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", found)}");
+            }
+        }
+
+        // The same run, 320.9 s, and spells-fire 2027-01-01_16-26-20, 103.3 s: where a homing missile set off, by its sound, and where the one stood at whom it went.
+        [Test]
+        private static void AHomingMissileSetsOffAtOneCloseByWhereEachScreenShowsHim()
+        {
+            foreach (var (what, who, fromX, fromY, guestX, guestY, atX, atY, guestAtX, there, here, shot, clean) in new[]
+            {
+                ("as recorded", "w1", 23.78, -11.63, 23.90, -12.06, 24.88, -12.38, 24.86, "5", "29", "HomingMissile", true),
+                ("0.2 units away", "e901", -4.27, 39.08, -4.29, 39.15, -4.45, 38.00, -4.45, "-156", "-137", "HomingMissile", true),
+                ("the guest's points past him", "w1", 23.78, -11.63, 23.90, -12.06, 24.88, -12.38, 24.86, "5", "45", "HomingMissile", false),
+                ("the host's points past him", "w1", 23.78, -11.63, 23.90, -12.06, 24.88, -12.38, 24.86, "-10", "29", "HomingMissile", false),
+                ("it set off much too far from the host's", "w1", 23.78, -11.63, 24.88, -13.00, 24.88, -12.38, 24.88, "5", "90", "HomingMissile", false),
+                ("he is far away", "w1", 23.78, -11.63, 23.90, -12.06, 30.88, -12.38, 30.86, "1", "29", "HomingMissile", false),
+                ("another shot", "w1", 23.78, -11.63, 23.90, -12.06, 24.88, -12.38, 24.86, "5", "29", "Fireball", false),
+            })
+            {
+                var s = new Session(0);
+                foreach (var (side, x, y, itsX, way) in new[] { (s.Host, fromX, fromY, atX, there), (s.Guest, guestX, guestY, guestAtX, here) })
+                {
+                    side.RemoveAll(r => r.Kind == "wiz" && r.Key == "1");
+                    for (int i = -40; i <= 40; i++)
+                        side.Add(who[0] == 'w' ? New(50 + i * 0.1, "wiz", "1", Session.N(itsX), Session.N(atY), "450", "Hurt", "2") : New(50 + i * 0.1, "ene", "901", Session.N(itsX), Session.N(atY), "150", "Hurt", "3", "Hurt"));
+                    side.Add(New(49.7, "prj", "9000", "w0", shot, "22.00", "-12.00"));
+                    side.Add(New(50, "snd", "9200", "HomingMissile", Session.N(x), Session.N(y), "1", "0", "0", "-1.00", "1.00"));
+                    side.Add(New(50.018, "turn", "p9000", way, "1.00", "cut"));
+                    var sorted = side.OrderBy(e => e.T).ToList();
+                    side.Clear();
+                    side.AddRange(sorted);
+                }
+                var found = Compare(s).Mismatches.Where(m => m.Kind == "prj").Select(m => m.Text).ToList();
+                T.Check(found.Count == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", found)}");
+            }
+        }
+
+        // spells-fire 2027-01-01_19-27-02, 32.4 s: ten set off in one picture, and the sound of this one is not in the recording.
+        [Test]
+        private static void AMissileWithoutASoundSetsOffFromItsCircle()
+        {
+            foreach (var (what, there, here, atX, guestAtX, cut, clean) in new[]
+            {
+                ("as recorded", "144", "161", -4.42, -4.41, true, true), ("the guest's went far past him", "144", "-60", -4.42, -4.41, true, false),
+                ("he stands across the circle, and it went another way", "144", "161", -6.42, -6.41, true, false), ("nobody was met", "144", "161", -4.42, -4.41, false, false),
+                ("he is out of the circle", "0", "20", -2.50, -2.49, true, false),
+            })
+            {
+                var s = new Session(0);
+                foreach (var (side, itsX, way) in new[] { (s.Host, atX, there), (s.Guest, guestAtX, here) })
+                {
+                    side.RemoveAll(r => r.Kind == "wiz" && r.Key == "0");
+                    for (int i = -40; i <= 40; i++)
+                    {
+                        side.Add(New(50 + i * 0.1, "wiz", "0", "-6.25", "38.00", "450", "Idle", "2"));
+                        side.Add(New(50 + i * 0.1, "ene", "901", Session.N(itsX), "38.00", "150", "Hurt", "3", "Hurt"));
+                    }
+                    side.Add(New(49.7, "prj", "9000", "w0", "HomingMissile", "-7.00", "38.00"));
+                    side.Add(cut ? New(50.018, "turn", "p9000", way, "1.00", "cut") : New(50.018, "turn", "p9000", way, "1.00"));
+                    var sorted = side.OrderBy(e => e.T).ToList();
+                    side.Clear();
+                    side.AddRange(sorted);
+                }
+                var found = Compare(s).Mismatches.Where(m => m.Kind == "prj").Select(m => m.Text).ToList();
+                T.Check(found.Count == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", found)}");
+            }
+        }
+
         // spells-air 2026-12-29_03-10-53, 256.0 s: both arrows of a sentry begin at 8.40, 39.14, and the enemy that is being thrown stands at 9.20, 37.25 on the host, at 8.45, 37.70 here.
         [Test]
         private static void AnArrowOfASentryFliesAtItsEnemyWhereEachScreenShowsIt()
@@ -94,6 +266,8 @@ namespace SyncCompare.Tests
                 ("as recorded", true, "-66.7", "-88", 8.45, 37.70, false, 0.0, true), ("the guest's flies past it", true, "-66.7", "-125", 8.45, 37.70, false, 0.0, false),
                 ("the host's flies past it", true, "-10", "-88", 8.45, 37.70, false, 0.0, false), ("no sentry's", false, "-66.7", "-88", 8.45, 37.70, false, 0.0, false),
                 ("the guest's is much too far from the host's", true, "-66.7", "-152.5", 6.40, 38.10, false, 0.0, false), ("at another one that is there too", true, "-66.7", "-88", 8.45, 37.70, true, 0.0, false),
+                // spells-air 2027-01-01_19-53-02, 34.0 s: 0.064 units from the sentry, where the two digits of a place say 129 degrees for 122
+                ("as good as on it", true, "55.2", "122", 8.36, 39.19, false, 0.0, true), ("as good as on it, and past it", true, "55.2", "100", 8.36, 39.19, false, 0.0, false),
                 // 04-18-39: 1.9 apart at 122.6 s, thrown at 20 units a second, and 0.4 units from the sentry at 254.9 s
                 ("the host's was there a moment ago", true, "-66.7", "-152.5", 6.40, 38.10, false, 20.0, true), ("close by", true, "55.2", "166", 8.04, 39.23, false, 0.0, true), ("it aimed two pictures before", true, "-66.7", "-88", 8.45, 37.70, false, 0.0, false),
             })

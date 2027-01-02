@@ -39,6 +39,9 @@ namespace SyncCompare
                 Restarts += (int)r.Num(7);
             }
 
+            /// <summary>These seconds in motion, and with what they say of how even it was also what the other part says: one sum over the seconds of both, each by its way.</summary>
+            internal Motion HowEvenWith(Motion part) => new() { Seconds = Seconds, SaidSeconds = SaidSeconds + part.SaidSeconds, _said = _said + part._said, Uneven = Uneven + part.Uneven };
+
             internal double BacksAMinute => Seconds == 0 ? 0 : Backs * 60.0 / Seconds;
             internal double Unevenness => _said > 0 ? Uneven / _said : 0;
 
@@ -164,7 +167,8 @@ namespace SyncCompare
         // is home again, and only how even the second is that a part of it falls into. Those seconds are held against the player's own screen, which showed the same casts.
         private bool InARefusedCast(Rec r) => Refused.Spans.Exists(s => r.Key == "w" + s.Slot && s.From <= r.T && s.Until >= r.T - MoveRowMs);
 
-        // Of the copies of the other guests' wizards. What is left beside the host's is judged as in every run, if it is long enough; if neither part is, that is told.
+        // Of the copies of the other guests' wizards. What is left beside the host's is judged as in every run, if it is long enough. If neither part is but both together are, they are judged
+        // together: refused-sweep-chaos+fps120 2027-01-02_07-23-57 has 21 s, 19 beside the host's and 2 in refused casts. Without the screens of their players that is told instead.
         private void MovesInRefusedCasts(Motion rest, Motion restOfHosts, Rule rule, Func<Rec, bool> judged)
         {
             bool OfAnother(Rec r) => r.Key[0] == 'w' && r.Key != "w0" && r.Key != "w" + _guest.Slot;
@@ -173,16 +177,26 @@ namespace SyncCompare
             Motion copy = new(), own = new(), hosts = new();
             foreach (var r in shown) copy.Add(r, false);
             foreach (var r in _host.InOrder("move").Where(r => OfAnother(r) && judged(r) && InARefusedCast(r))) hosts.Add(r, false);
-            foreach (var player in _others?.Value.Where(o => o.Role != "host" && o.Slot != _guest.Slot) ?? Array.Empty<Recording>())
+            var players = _others?.Value.Where(o => o.Role != "host" && o.Slot != _guest.Slot).ToList() ?? new List<Recording>();
+            foreach (var player in players)
                 foreach (var r in player.InOrder("move", "w" + player.Slot).Where(r => judged(r) && InARefusedCast(r))) own.Add(r, false);
             int left = Math.Min(rest.SaidSeconds, restOfHosts.SaidSeconds), here = Math.Min(copy.SaidSeconds, own.SaidSeconds);
-            InRefusedCasts = FormattableString.Invariant($"of these beside a cast that the host refused: {copy.Unevenness:0} % uneven ({copy.SaidSeconds} s), on their players' own screens {own.Unevenness:0} % ({own.SaidSeconds} s); {left} s are left to hold against the host's copies{(left < rule.LeastSeconds ? $", too few to judge (at least {rule.LeastSeconds})" : "")}");
+            InRefusedCasts = FormattableString.Invariant($"of these beside a cast that the host refused: {copy.Unevenness:0} % uneven ({copy.SaidSeconds} s), on their players' own screens {own.Unevenness:0} % ({own.SaidSeconds} s); {left} s are left to hold against the host's copies{(left < rule.LeastSeconds ? $", too few to judge alone (at least {rule.LeastSeconds})" : "")}");
             if (!rule.Compare || rule.UnevenMore <= 0) return;
             const string Whose = "other guests' wizards on the guest's screen, in the seconds of casts that the host refused";
             if (here >= rule.LeastSeconds)
             {
                 if (copy.Unevenness > own.Unevenness + rule.UnevenMore)
                     Report("move", Time.Start, $"{Whose}: moved {copy.Unevenness:0} % unevenly, {own.Unevenness:0} % on their players' own screens (at most {rule.UnevenMore} points more; {copy.Seconds} s in motion)");
+            }
+            // One original for both parts: the host's copies, and in the seconds of refused casts the screens of their players.
+            else if (left < rule.LeastSeconds && own.SaidSeconds > 0 && shown.TrueForAll(r => players.Exists(p => "w" + p.Slot == r.Key))
+                && Math.Min(rest.SaidSeconds + copy.SaidSeconds, restOfHosts.SaidSeconds + own.SaidSeconds) >= rule.LeastSeconds)
+            {
+                Motion all = rest.HowEvenWith(copy), played = restOfHosts.HowEvenWith(own);
+                InRefusedCasts += FormattableString.Invariant($"; neither part is long enough alone, they were judged together: {all.Unevenness:0} % uneven ({all.SaidSeconds} s) beside {played.Unevenness:0} % ({played.SaidSeconds} s)");
+                if (all.Unevenness > played.Unevenness + rule.UnevenMore)
+                    Report("move", Time.Start, $"other guests' wizards on the guest's screen, judged together in and out of casts that the host refused: moved {all.Unevenness:0} % unevenly, {played.Unevenness:0} % where they are played (the host's copies and, in those casts, their players' own screens; at most {rule.UnevenMore} points more; {all.Seconds} s in motion)");
             }
             // Else the run is as short as those that were never judged.
             else if (left < rule.LeastSeconds && Math.Min(rest.SaidSeconds + copy.SaidSeconds, restOfHosts.SaidSeconds + hosts.SaidSeconds) >= rule.LeastSeconds)

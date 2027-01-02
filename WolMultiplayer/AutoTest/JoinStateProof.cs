@@ -62,6 +62,10 @@ namespace WolMultiplayer.AutoTest
     //   helpers-in-their-form  that minion is an upgraded one, and it called a Chaos Minion by a signature and an upgraded flame seeker too: the guest, which saw none of those casts, has all three
     //                      like that. Without the fix (WizardHelpers.Create goes by the guest's own arcana) none of them is.
     //   helpers-stay       the host: the three were there all that time, and the seeker could not go off at a monster. Without KeepFromHunting it fails: "sees 10.00 units far"
+    //   shots-told         the host: as it told the guest what stands, one shot of a fire minion's kind had just burst and lay there for its last half second, and another one
+    //                      lay there and could still strike
+    //   shot-that-is-over  the guest has no copy of the first, and no smoke of it. Without the fix (StandingThings.IsOver always false): there for good, "1 that is over"
+    //   shot-that-lies     it has one of the second, with its blow and its smoke. Fails if StandingThings left out more than what is over
     //   The recordings end as the guest leaves: until the copy begins, some tenths of a second, the screens differ by design.
     //
     // The host writes its state to a file in the temp folder and the guest compares itself with
@@ -88,6 +92,7 @@ namespace WolMultiplayer.AutoTest
         private readonly StageFile _blow = new StageFile("join-state-blow"); // the number of the last one that stunned the host's wizard
         private readonly StageFile _forms = new StageFile("join-state-forms"); // which is which of those
         private readonly StageFile _helpers = new StageFile("join-state-helpers"); // the host's own
+        private readonly StageFile _overOnHost = new StageFile("join-state-over"); // how many shots that were over lay there as the guest was told
         private readonly StageFile _guestSaw = new StageFile("join-state-guest"); // the stage it compared last
 
         private readonly IScenarioHost _host;
@@ -131,6 +136,11 @@ namespace WolMultiplayer.AutoTest
             }
             _host = host;
             _isHost = host.IsHostRole;
+            if (_held && _isHost)
+            {
+                _shots = this;
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(StandingThings), "Tell"), prefix: new HarmonyMethod(typeof(JoinStateProof), nameof(BeforeTold)));
+            }
             _bootstrap = new F4HostBootstrapper(host, "hub");
             _solo = new F4HostBootstrapper(host, "bars-alone", alone: true);
             DebugMarkers.Ensure(host.ScenarioName, _isHost ? "host" : "client");
@@ -142,6 +152,7 @@ namespace WolMultiplayer.AutoTest
                 _shielded.Clear();
                 _blow.Clear();
                 _helpers.Clear();
+                _overOnHost.Clear();
                 _forms.Clear();
                 if (!Asks) return;
                 _builds = this;
@@ -450,6 +461,8 @@ namespace WolMultiplayer.AutoTest
                 _helper = arcana.SummonMinion();
                 arcana.SetEmpowered(false, EmpowerStatMods.DefaultEmpowerMod);
                 CallTheOthers(me);
+                _bursts = PutShot(me);
+                _lies = PutShot(me);
                 return;
             }
             var id = _helper.GetComponent<EnemyNetId>();
@@ -490,6 +503,74 @@ namespace WolMultiplayer.AutoTest
             _seeker.SetTransforms(me.transform, me.transform, me.playerSummonsList);
             _seeker.health.invulnerable = true;
         }
+
+        // ---- shots that stand there as the guest is told (join-held) ----
+
+        private const string Burst = "a shot of a fire minion bursts on the host as the guest is told what stands";
+        private static readonly AccessTools.FieldRef<FireMinionProjectile, bool> IsSpent = AccessTools.FieldRefAccess<FireMinionProjectile, bool>("destroyQueued");
+        private static readonly AccessTools.FieldRef<FireMinionProjectile, ParticleEffect> SmokeOf = AccessTools.FieldRefAccess<FireMinionProjectile, ParticleEffect>("smokeEmitter");
+        private static JoinStateProof? _shots;
+        private FireMinionProjectile? _bursts, _lies;
+        private float _burstAt = -1f;
+        private string _shotsTold = "the guest was told of nothing";
+
+        // As FireMinionAttackState.FireProjectile makes one, but it does not move, and its clocks run until the guest is back.
+        private static FireMinionProjectile PutShot(Player me)
+        {
+            var shot = (FireMinionProjectile)Globals.ChaosInst<Projectile>(FireMinionProjectile.Prefab, null, me.transform.position, Quaternion.identity);
+            shot.parentEntity = me;
+            shot.parentObject = me.gameObject;
+            shot.attackBox.SetAttackInfo(me.skillCategory, "UseFireMinion", 1, false);
+            shot.flyTime = shot.lifeTime = StatusSec;
+            shot.moveVector = Vector2.right;
+            shot.moveSpeed = 0f;
+            shot.Show();
+            return shot;
+        }
+
+        // Host: a burst shot lies there for half a second, so it bursts in this very moment, as one of a minion that goes on shooting may.
+        private static void BeforeTold()
+        {
+            var test = _shots;
+            if (test == null || test._phase != Phase.ServeCleared || test._burstAt >= 0f) return;
+            test._burstAt = Time.unscaledTime;
+            if (test._bursts == null || test._lies == null)
+            {
+                test._shotsTold = $"the one that bursts is {(test._bursts == null ? "gone" : "there")}, the one that lies is {(test._lies == null ? "gone" : "there")}";
+                return;
+            }
+            WolMultiplayer.Diagnostics.SyncRecorder.StepApart(Burst, more: "snd/FireArcEnd,cos/FireExplosion");
+            test._bursts.ResetProjectile();
+            float left = ChaosStopwatch.GetRemainingTime(test._bursts.flyStopwatchID);
+            bool good = IsSpent(test._bursts) && left > 2f && !IsSpent(test._lies);
+            test._shotsTold = $"{(good ? "" : "not as it should be: ")}one {(IsSpent(test._bursts) ? "over" : "not over")}, its clock runs for {left:F0} s yet; one {(IsSpent(test._lies) ? "over" : "that lies")}";
+            test._shotsGood = good;
+            if (good) test._overOnHost.Write("1;end");
+        }
+
+        private bool _shotsGood;
+
+        private void TellOfShots()
+        {
+            if (_shotsGood) _host.Pass("shots-told", _shotsTold);
+            else _host.Fail("shots-told", "nothing was tested: " + _shotsTold);
+        }
+
+        // Guest, some seconds after it was told.
+        private void CheckShots()
+        {
+            var all = SceneThings.All<FireMinionProjectile>().Where(shot => shot != null).ToList();
+            int over = all.Count(shot => IsSpent(shot)), lie = all.Count - over;
+            int onHost = _overOnHost.Read() == "1;end" ? 1 : 0;
+            if (onHost == 0) _host.Fail("shot-that-is-over", "nothing was tested: none was over on the host as it told of what stands");
+            else if (onHost > 0 && over == 0) _host.Pass("shot-that-is-over", $"no copy of the {onHost} that was over on the host");
+            else _host.Fail("shot-that-is-over", $"{over} that is over, its smoke {string.Join(", ", all.Where(shot => IsSpent(shot)).Select(SmokeIs).ToArray())}");
+            string detail = lie == 0 ? "none" : string.Join(", ", all.Where(shot => !IsSpent(shot)).Select(shot => $"its blow {(shot.attackBox.gameObject.activeInHierarchy ? "on" : "off")}, its smoke {SmokeIs(shot)}").ToArray());
+            if (detail == "its blow on, its smoke on") _host.Pass("shot-that-lies", detail);
+            else _host.Fail("shot-that-lies", $"{lie} there: {detail}");
+        }
+
+        private static string SmokeIs(FireMinionProjectile shot) => SmokeOf(shot) != null && SmokeOf(shot).followTransform == shot.transform ? "on" : "off";
 
         private const float SeesNobody = 0.01f; // units
 
@@ -954,6 +1035,7 @@ namespace WolMultiplayer.AutoTest
             string saw = _guestSaw.Read();
             WatchHold();
             if (_held && _phase == Phase.ServeCleared) KeepFromHunting();
+            if (_burstAt >= 0f && Time.unscaledTime - _burstAt > 1f) WolMultiplayer.Diagnostics.SyncRecorder.StepOver(Burst);
             if (_held && _phase == Phase.ServeCleared && _hold < 0 && NetManager.PeerSlotCount == 0 && saw != StageCleared) Hold(0, HeldBasic);
             if (_phase == Phase.ServeNext && saw == StageHeld) EndHold(HeldBall);
             if (saw != _stage)
@@ -974,7 +1056,11 @@ namespace WolMultiplayer.AutoTest
                 return;
             }
             CoverageProbe.Hit("JS.rejoin-cleared");
-            if (_held) TellWhoStayed();
+            if (_held)
+            {
+                TellWhoStayed();
+                TellOfShots();
+            }
             EndHold(HeldBasic);
             GameController.LoadLevel(Floor);
             Enter(Phase.NextFloor, now);
@@ -1224,6 +1310,7 @@ namespace WolMultiplayer.AutoTest
             string forms = string.Join("; ", _formSeen.Select(one => one ?? "not there").ToArray());
             if (_formRight.All(right => right)) _host.Pass("helpers-in-their-form", forms);
             else _host.Fail("helpers-in-their-form", forms);
+            CheckShots();
             _guestSaw.Write(StageCleared);
             _awaited = StageNext;
             Leave(now);

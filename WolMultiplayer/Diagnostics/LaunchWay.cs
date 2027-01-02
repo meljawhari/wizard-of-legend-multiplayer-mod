@@ -30,7 +30,7 @@ namespace WolMultiplayer.Diagnostics
         /// </summary>
         internal const float SettledAfterSec = 0.0125f;
 
-        private bool _looked, _thrown, _touched, _steered, _steps;
+        private bool _looked, _thrown, _touched, _steered, _swings, _steps;
         private Vector2 _first, _untilThen;
 
         /// <summary>It is about to touch somebody. Only the first time counts.</summary>
@@ -55,6 +55,19 @@ namespace WolMultiplayer.Diagnostics
             if (!_touched) this = default;
         }
 
+        /// <summary>
+        /// It was let go this way, and goes after somebody by itself as soon as a clock is over. A small ball of a Chaos Ball waits 0.125 s or more for that, and the looks came long before. But in one frame of
+        /// 250 ms five balls were let go and had set off after their target by its end: two of them "went on turning", and all twenty had been let go as the host's (moments-3 2027-01-01_21-45-25, 293.6 s).
+        /// </summary>
+        /// <returns>False if what it met before says enough. Else the looks begin anew.</returns>
+        internal bool SentOff(Vector2 way)
+        {
+            if (_touched && !_thrown || way.x == 0f && way.y == 0f) return false;
+            this = default;
+            Thrown(way);
+            return true;
+        }
+
         /// <summary>It has no way yet and may still get one: a ball in the hand. It is looked at until it has one, or is over.</summary>
         internal bool Waits => Unsent && !_touched;
 
@@ -63,6 +76,16 @@ namespace WolMultiplayer.Diagnostics
         /// (spells-air 2026-12-29_13-43-23, 182.7 s: 40 of 1730 Sonic Booms on hosts, 43 of 1746 on guests).
         /// </summary>
         internal void Steered() => _steered = true;
+
+        // The fastest as it begins: the beam of Fire Beam's signature swings 51 degrees a second, and the game turns an Aqua Beam after the aim by 86 at most.
+        private const float SwingsPerSec = 120f;
+
+        /// <summary>
+        /// A beam. It swings by a clock or after the aim from its first moment on, slowly: a Fire Beam 23 degrees a second. So whether two looks a picture apart call it still was up to how long that picture
+        /// was: one of 39.8 ms on the host said 85 degrees, one of 40.1 ms on the guest "went on turning", and both swung alike (clear-view 2027-01-01_23-10-59, 62.8 s). What counts is the way of the
+        /// first look. Only as long as it turns no faster than a beam swings: one that is thrown round goes on turning as before.
+        /// </summary>
+        internal void Swings() => _swings = true;
 
         /// <summary>
         /// It flew off this way, and its wizard steers it from the next frame on. The looks come 34 to 102 ms after the throw, and by then one screen had steered a boom one frame, the other
@@ -102,9 +125,10 @@ namespace WolMultiplayer.Diagnostics
                 _first = way;
                 return false;
             }
-            if (!_touched && _looked && had && (way.x == 0f && way.y == 0f || _steered && Between(way, _first) > StillWithin(sec)))
+            if (!_touched && _looked && had && (way.x == 0f && way.y == 0f || Between(way, _first) is var by && by > StillWithin(sec)
+                && (_steered || _swings && by <= SwingsPerSec * sec)))
             {
-                way = _first; // it was stopped, or steered
+                way = _first; // it was stopped, or steered, or it swings
                 _steps = true;
             }
             bool still = _looked && (way.x != 0f || way.y != 0f) && Between(way, _first) <= StillWithin(sec);

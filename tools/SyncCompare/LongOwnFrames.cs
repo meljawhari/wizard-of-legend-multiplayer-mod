@@ -185,17 +185,20 @@ namespace SyncCompare
             }
         }
 
+        // How late the word of the end of a cast may be: 150 ms, or the round trip of the line and a frame on each side where the line alone is longer (dash-ball with 200 ms).
+        private double ToldWithin(long t) => Math.Max(150, RoundTrip(t) + TwoFramesMs);
+
         // A guest's own wizard dashes at once. On the host it fell into a pit in the first picture of the same dash, and until that was told it was 5 units further on its own screen, slid and raised dust
         // (moments-1 2026-12-30_20-57-11, 67.8 s: 95 ms, with a frame of 80 ms there and one of 68 here).
         private bool OwnDashUntilTheFallWasTold(Rec r)
         {
-            const int FirstMs = 35, ToldMs = 150;
+            const int FirstMs = 35;
             if (_guest.Slot == "0") return false;
             List<Rec> here = _guest.InOrder("wst", _guest.Slot), there = _host.InOrder("wst", _guest.Slot);
             int fall = here.FindIndex(s => s.F[0] == "Fall" && s.T >= r.T), dash = fall - 1;
             if (dash > 0 && here[dash].F[0] == "PlayerSlide") dash--;
             if (dash < 0 || !here[dash].F[0].EndsWith("Dash", StringComparison.Ordinal) || r.T < here[dash].T) return false;
-            int fell = there.FindIndex(s => s.F[0] == "Fall" && here[fall].T - s.T is >= 0 and <= ToldMs);
+            int fell = there.FindIndex(s => s.F[0] == "Fall" && here[fall].T - s.T >= 0 && here[fall].T - s.T <= ToldWithin(s.T));
             return fell > 0 && there[fell - 1].F[0] == here[dash].F[0] && there[fell].T - there[fell - 1].T <= FirstMs;
         }
 

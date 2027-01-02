@@ -16,6 +16,7 @@ namespace WolMultiplayer.Network
         internal static float LocalSnapThreshold => Plugin.InputSnapThresholdCfg?.Value ?? 1.5f;
         private static OwnFall _ownFall = new OwnFall();
         private static OwnFall[] _copyFalls = NewCopyFalls();
+        private static readonly DiedFirst[] _diedFirst = new DiedFirst[NetManager.MaxSlots];
 #if DEBUG
         internal static int CastsFirst; // news that waited; for the tests
 #endif
@@ -522,10 +523,10 @@ namespace WolMultiplayer.Network
             CastFirst.StillComes(IsFree(wizard) || wizard.fsm != null && wizard.fsm.currentStateName == "PlayerSlide", IsStunned(wizard), CastingSlot(wizard), skill);
 
         /// <summary>What is left of this arcana's cooldown (s), 0 = none. Not for a signature, which has a meter.</summary>
-        internal static float ColdRest(Player wizard, int skill)
+        internal static float ColdRest(Player wizard, int skill, bool alsoAsSignature = false)
         {
             var arcana = wizard.assignedSkills[skill];
-            if (arcana == null || arcana.cooldownRef == null || arcana.isUltimate || arcana.cooldownRef.Ready) return 0f;
+            if (arcana == null || arcana.cooldownRef == null || arcana.isUltimate && !alsoAsSignature || arcana.cooldownRef.Ready) return 0f;
             var cooldown = arcana.cooldownRef;
             // The clock of the charges goes on to the next one at once, and the game counts the charge that is over only after the wizards had
             // their turn. For that one frame it said 4 s: a press in it was refused for good, here or on the host (playthrough 2026-12-27_20-52-37,
@@ -1029,6 +1030,7 @@ namespace WolMultiplayer.Network
             _falls = NewCasts();
             _ownFall = new OwnFall(); // a session that ends during a fall would have the next one take its first fall for the same
             _copyFalls = NewCopyFalls();
+            System.Array.Clear(_diedFirst, 0, _diedFirst.Length);
             foreach (var first in _castFirst) first.Clear();
             System.Array.Clear(_owed, 0, _owed.Length);
 #if DEBUG
@@ -1207,9 +1209,10 @@ namespace WolMultiplayer.Network
                     // others are remote puppets.
                     bool isLocal = id == NetManager.OwnSlot;
                     EndFallWithHost(p, !dead && !row.Held && (row.Free || casting >= 0), isLocal);
+                    bool diedFirst = _diedFirst[id].Hear(row.Falling && !dead, hp);
                     if ((row.Falling || row.Pulled) && !dead)
                     {
-                        WolMultiplayer.LateShots.EndByFall(p, row.FallCut, row.Falling ? "fall" : WolMultiplayer.LateShots.Pull);
+                        WolMultiplayer.LateShots.EndByFall(p, row.FallCut, row.Falling ? "fall" : WolMultiplayer.LateShots.Pull, diedFirst);
                         WolMultiplayer.LateShots.TakeUnbegun(p, row.FallCut, row.Falling ? "fallen" : "been pulled away");
                     }
                     if (_stuns[id].EndsWithHost(row.Free)) EndStun(id);

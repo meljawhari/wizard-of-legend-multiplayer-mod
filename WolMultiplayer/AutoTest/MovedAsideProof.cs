@@ -11,7 +11,8 @@ using WolMultiplayer.Network;
 namespace WolMultiplayer.AutoTest
 {
     // moved-aside          in an empty boss room
-    // moved-aside-versus   in the arena, the first part, back-in-slow-motion, past-a-friend, put-and-pushed, put-in-flight and portal-where-it-landed only
+    // moved-aside-versus   in the arena, the first part, back-in-slow-motion, past-a-friend, put-and-pushed, put-in-flight, portal-where-it-landed, stunned-in-a-body,
+    //                      stunned-under-a-block and stunned-on-the-dead only
     // Something moves the guest's wizard on the host while it only stands.
     //   carried               as by an enemy that walks into it: on the guest it went along
     //   carried-without-jump  and did not stay behind first and jump after it
@@ -41,7 +42,8 @@ namespace WolMultiplayer.AutoTest
     //   against-a-ring        such a ring rises right before the host's wizard, and before the guest's own, which walks against it: on the guest it does not walk
     //                         into the ring that holds up the host's
     //   ring-held-it          for that it was held up there, and really walked on the host, each time
-    //   in-a-notch            the same into the notch between two of the pillars, where the host's stands: the guest's stands there too and does not shake
+    //   in-a-notch            the same into the notch between two of the pillars, where the host's stands: the guest's stands there too and does not shake. The game's physics makes the host's
+    //                         own wizard tremble there by less than a pixel, now and then: what the copy does after it does not count (StepsBack.cs)
     //
     //   late-lunge-at-an-enemy  the lunge again, while the guest's pictures take 0.1 s: its copy casts after it has heard where the host's slid to, and slides no further than that.
     //                         Without HostWentInCast in BodyOverlaps.cs it slides a whole unit
@@ -65,6 +67,14 @@ namespace WolMultiplayer.AutoTest
     //                         80 ms: neither the guest's own wizard nor its copy of the host's is pushed away
     //   blow-was-shown        for that the guest's game really gave the knight that speed, beside the wizard and in so long a frame, each time
     //
+    //   stunned-in-a-body     a wizard is stunned where the host has it, and a knight stands 0.2 units deep in it, as one that the same blow has flung: on the guest the knight does not
+    //                         push it off that place, neither the guest's own wizard nor the copy of the host's. "nothing was tested" if they were not that deep in each other there
+    //
+    //   stunned-on-the-dead   the same where the wizard comes, in its stun, to the body of a knight that has just died: for 0.7 s it is as solid as a living one
+    //
+    //   stunned-under-a-block a super coffin's block comes down on the stunned wizard and stands there, as in the corner of two walls: on the guest it pushes the wizard nowhere, neither in the
+    //                         stun nor after it. Only the guest has the block, as the host's wizard had no room to go anywhere either
+    //
     //   the-last-bit          the guest's own wizard came to stand 0.13 units beside the host's: a second later it is where the host has it
     //
     //   back-in-slow-motion   the guest's own wizard, and its copy of the host's, are half a unit off, while the time runs as always and while both games run at a
@@ -85,6 +95,9 @@ namespace WolMultiplayer.AutoTest
     // And in RisingPillars.cs, WalksAgainst returns at the top: against-a-ring and ring-held-it fail.
     // And in OwnActionPrediction.cs, LandHere returns at the top: put-in-flight fails.
     // And in Network/FlightHome.cs, EndsAtOnce => false: portal-where-it-landed fails, with a portal 2.4 units off for the own wizard and for the copy; put-in-flight passes.
+    // And in OwnActionPrediction.cs and WizardCopies.cs, GoesWithHosts => only what IsLed says: stunned-in-a-body fails.
+    // And in BodyOverlaps.cs, BeforeStep does not look at EnemyStateSync.Fallen: stunned-on-the-dead fails, stunned-in-a-body passes.
+    // And in BodyOverlaps.cs, BeforeStep does not call LookAtThings: stunned-under-a-block fails, the two before it pass.
     // And in BodyShoves.cs, AfterBlow leaves the puppet its velocity: blow-beside fails, blow-was-shown passes.
     // And in Network/Overlap.cs, StopsAtPillars, "free" is always true: in-a-notch fails.
     // And in Network/PositionHistory.cs, Tolerance => 0.15f: the-last-bit fails.
@@ -148,8 +161,172 @@ namespace WolMultiplayer.AutoTest
                 postfix: new HarmonyMethod(typeof(MovedAsideProof), nameof(BlowComes)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "FixedUpdate"),
                 prefix: new HarmonyMethod(typeof(MovedAsideProof), nameof(BlowStep)));
+            _stunned = null;
+            _stunnedIn = null;
+            _liesAt = null;
+            _awaitsBlock = false;
+            _block = null;
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "FixedUpdate"),
+                prefix: new HarmonyMethod(typeof(MovedAsideProof), nameof(StunStep)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(CopyPath), nameof(CopyPath.Record)),
                 prefix: new HarmonyMethod(typeof(MovedAsideProof), nameof(NotWhileCasting)));
+        }
+
+        // stunned-in-a-body. Less deep than Overlap.Deep, or they would pass through each other anyway.
+        private const string StunnedStep = "stunned-in-a-body", OnTheDeadStep = "stunned-on-the-dead", BlockStep = "stunned-under-a-block";
+        private static readonly string[] Stuns = { StunnedStep, BlockStep, OnTheDeadStep }; // the order of the lists below
+        private const float DiesBy = 1f, DiesAfterSec = 0.1f, LiesSec = 0.15f, ToItSec = 0.1f, StandsSec = 0.1f; // the stun, its death, then the wizard goes to it
+        private const int DeadSteps = 10;
+        private const float InBy = 0.4f, LeastDeep = 0.1f, StunTimes = 4f, StunSec = 1f, StunPushed = 0.03f;
+        private const float GlidedSec = 0.25f; // a difference at the beginning of a stun glides away in 0.15 s (GrabFollow.EaseSec)
+        private const int StunSteps = 30;
+        private readonly string[] _stuns = { "", "", "" }, _stunWrong = { "", "", "" };
+        private readonly int[] _stunsMet = new int[3]; // of the two wizards
+        private Vector2? _holdsAt; // host: this wizard stays there, whatever pushes it
+        private int _holds;
+        // Guest.
+        private static Player? _stunned;
+        private static Enemy? _stunnedIn;
+        private static bool _awaitsBlock;
+        private static Rigidbody2D? _block; // only the block's body: a whole one bursts into stones as it goes, which the host's screen does not show
+        private static readonly Vector2 BlockBy = new Vector2(-0.47f, -0.13f); // from the wizard, as in the red run: its feet are 0.28 from the right edge
+        private static float _stunBegan, _stunPushed, _stunDeep;
+        private static int _stunSteps;
+        private static Vector2? _liesAt; // a dead one: the wizard would push it out of its way within a few steps, and then nothing is tested any more
+        private static Vector2 _toldAt; // where the host had the wizard, and since when
+        private static float _toldSince;
+
+        // Guest, every step: where the bodies have left it, before the next news of its place.
+        private static void StunStep(Player __instance)
+        {
+            if (!ReferenceEquals(__instance, _stunned)) return;
+            if (_awaitsBlock) UnderTheBlock(__instance);
+            if (_stunnedIn == null) return;
+            if (_liesAt == null && _stunnedIn.fsm.currentStateName == "Dead") _liesAt = _stunnedIn.rigidbody2D.position;
+            if (_liesAt is Vector2 lies) EnemyPlaces.Put(_stunnedIn, lies);
+            if (!WizardHitSync.Reacting(__instance)) { _stunBegan = -1f; return; }
+            if (_stunBegan < 0f) _stunBegan = Time.unscaledTime;
+            if (Time.unscaledTime - _stunBegan < GlidedSec) return;
+            Vector2 told = PlayerStateSync.LastStreamPos[__instance.playerID];
+            var between = __instance.floorContact.GetComponent<Collider2D>().Distance(_stunnedIn.floorContact.GetComponent<Collider2D>());
+            if (_liesAt != null)
+            {
+                if (Vector2.Distance(told, _toldAt) > 0.01f) { _toldAt = told; _toldSince = Time.unscaledTime; }
+                if (!between.isValid || between.distance > 0f && Vector2.Distance(told, __instance.rigidbody2D.position) < StunPushed || Time.unscaledTime - _toldSince < StandsSec) return; // solid no more, not there yet, or still on its way
+            }
+            _stunSteps++;
+            _stunPushed = Mathf.Max(_stunPushed, Vector2.Distance(__instance.rigidbody2D.position, told));
+            if (between.isValid) _stunDeep = Mathf.Max(_stunDeep, -between.distance);
+        }
+
+        private static void UnderTheBlock(Player wizard)
+        {
+            if (_block == null)
+            {
+                if (!WizardHitSync.Reacting(wizard)) { _stunBegan = -1f; return; }
+                if (_stunBegan < 0f) _stunBegan = Time.unscaledTime;
+                if (Time.unscaledTime - _stunBegan < GlidedSec) return;
+                _liesAt = (Vector2)PlayerStateSync.LastStreamPos[wizard.playerID] + BlockBy;
+                var prefab = ThrownCoffinBlock.Prefab.GetComponent<Rigidbody2D>();
+                _block = new GameObject("TestBlock").AddComponent<Rigidbody2D>();
+                _block.mass = prefab.mass;
+                _block.drag = prefab.drag;
+                _block.gravityScale = prefab.gravityScale;
+                _block.constraints = prefab.constraints;
+                _block.transform.position = _liesAt.Value;
+                UnityEngine.Object.Instantiate(prefab.transform.Find("FloorContact").gameObject, _block.transform, false);
+                return;
+            }
+            var body = _block.GetComponentInChildren<Collider2D>();
+            _block.position = _liesAt!.Value; // as heavy as 200 wizards: it stays
+            var between = wizard.floorContact.GetComponent<Collider2D>().Distance(body);
+            if (WizardHitSync.Reacting(wizard)) _stunSteps++;
+            _stunPushed = Mathf.Max(_stunPushed, Vector2.Distance(wizard.rigidbody2D.position, PlayerStateSync.LastStreamPos[wizard.playerID]));
+            if (between.isValid) _stunDeep = Mathf.Max(_stunDeep, -between.distance);
+        }
+
+        private IEnumerator StunnedInABody(string name, Vector2 middle, Vector2 along, int slot) =>
+            UntilMet(name, attempt => StunOnce(attempt, Array.IndexOf(Stuns, name), middle, along, slot));
+
+        private IEnumerator StunOnce(Attempt attempt, int kind, Vector2 middle, Vector2 along, int slot)
+        {
+            bool dead = Stuns[kind] == OnTheDeadStep, block = Stuns[kind] == BlockStep;
+            _knightWalks = Vector2.zero;
+            _knightAt = middle + 4f * along; // it comes from that side: on its way through the wizard it would be deep enough to pass for good
+            if (!block)
+            {
+                _knight = Enemy.Spawn("Knight", _knightAt, Level.levelContainer, false, true, false, true, false);
+                HarmlessEnemy.Make(_knight);
+                yield return Within(2f, () => EnemyStateSync.HasId(_knight));
+            }
+            Vector2 away = middle - 3f * along;
+            PutAt(slot == Guest ? middle : away);
+            HostPlaces.PutQuietly(Wizard(0), slot == 0 ? middle : away);
+            if (dead) _knightAt = middle + DiesBy * along; // they do not touch yet
+            yield return Wait(1f);
+            Order("stun", slot.ToString(), block ? "block" : _knight!.GetComponent<EnemyNetId>().Id.ToString());
+            yield return Until("guest-awaits-stun", LimitSec, () => GuestSays() != "");
+            bool hit = MomentHooks.Stun(slot, StunTimes);
+            _holds = slot;
+            _holdsAt = Wizard(slot).transform.position;
+            if (dead)
+            {
+                yield return Wait(DiesAfterSec);
+                _knight!.health.TakeDamage(new AttackInfo { skillID = "MovedAsideTest", damage = 99999 });
+                yield return Wait(LiesSec); // the guest's lies there too
+                Vector2 from = _holdsAt.Value, to = _knightAt - InBy * along;
+                for (float began = Time.time; Time.time - began < ToItSec;)
+                {
+                    yield return null;
+                    _holdsAt = Vector2.Lerp(from, to, (Time.time - began) / ToItSec);
+                }
+            }
+            else _knightAt = _holdsAt.Value + InBy * along;
+            yield return Wait(StunSec);
+            Order("stun-over");
+            yield return Until("guest-was-stunned", LimitSec, () => GuestSays() != "");
+            string[] said = GuestSays().Split(' '); // pushed, steps, deep
+            if (!hit || said.Length != 3 || Read(said[1]) < (dead ? DeadSteps : StunSteps) || Read(said[2]) < LeastDeep && Read(said[0]) <= StunPushed) attempt.Miss($"nothing was tested of P{slot + 1}: stunned there and that deep in each other (the blow counted: {hit}; pushed, steps, deep: {GuestSays()})");
+            else
+            {
+                _stunsMet[kind]++;
+                if (Read(said[0]) > StunPushed) _stunWrong[kind] += $"P{slot + 1} was pushed {said[0]} units; ";
+                _stuns[kind] += $"P{slot + 1} {GuestSays()}, ";
+            }
+            _holdsAt = null;
+            if (_knight != null && !dead) _knight.health.TakeDamage(new AttackInfo { skillID = "MovedAsideTest", damage = 99999 });
+            _knight = null;
+            yield return Within(5f, () => IsFree(Wizard(slot)));
+            yield return Wait(1f);
+        }
+
+        // Guest.
+        private void AwaitStun(string[] order, bool isNew)
+        {
+            if (!isNew) return;
+            if (order[1] == "stun-over")
+            {
+                Answer(order, Text(_stunPushed) + " " + _stunSteps + " " + Text(_stunDeep));
+                _stunned = null;
+                _stunnedIn = null;
+                _liesAt = null;
+                _awaitsBlock = false;
+                if (_block != null) UnityEngine.Object.Destroy(_block.gameObject);
+                _block = null;
+                return;
+            }
+            _casts = _watches = _measures = false;
+            _stunned = Wizard(int.Parse(order[2]));
+            _awaitsBlock = order[3] == "block";
+            if (_awaitsBlock) Diagnostics.SyncRecorder.StepApart("only this screen has the block");
+            _stunnedIn = _awaitsBlock ? null : EnemyStateSync.NetIdOf(int.Parse(order[3]))?.Entity as Enemy;
+            _liesAt = null;
+            _toldAt = Vector2.zero;
+            _toldSince = Time.unscaledTime;
+            _stunBegan = -1f;
+            _stunPushed = _stunDeep = 0f;
+            _stunSteps = 0;
+            Answer(order, _awaitsBlock || _stunnedIn != null ? "ready" : "no-knight");
         }
 
         // blow-beside. The bodies touch at 0.6 units.
@@ -207,7 +384,7 @@ namespace WolMultiplayer.AutoTest
             _blowMost = Mathf.Max(_blowMost, Read(said[0]));
             _blows += $"P{slot + 1} {said[0]} ";
             if (said[1] != "1" || Read(said[2]) > BesideBy + LongestGap || Read(said[3]) < BlowSteps) _blowWrong += $"P{slot + 1} {GuestSays()}; ";
-            _knight.health.TakeDamage(new AttackInfo { skillID = "MovedAsideTest", damage = 99999 });
+            if (_knight != null) _knight.health.TakeDamage(new AttackInfo { skillID = "MovedAsideTest", damage = 99999 });
             _knight = null;
             yield return Wait(1f);
         }
@@ -363,13 +540,23 @@ namespace WolMultiplayer.AutoTest
         private IEnumerator FlightAlone(string name, Vector2 middle, Vector2 along)
         {
             _landings = _landingWrong = _portalsOff = _portalWrong = "";
-            foreach (int slot in new[] { Guest, 0 }) yield return PutInFlight(middle, along, slot);
+            for (int kind = 0; kind < Stuns.Length; kind++)
+            {
+                _stuns[kind] = _stunWrong[kind] = "";
+                _stunsMet[kind] = 0;
+            }
+            foreach (int slot in new[] { Guest, 0 }) yield return Stuns.Contains(name) ? StunnedInABody(name, middle, along, slot) : PutInFlight(middle, along, slot);
             JudgeFlight(name);
         }
 
         private void JudgeFlight(string name)
         {
             if (name == PutInFlightStep) Check(name, _landings != "" && _landingWrong == "", _landingWrong + $"units off after each flight: {_landings}(limit {EndsWithin})");
+            else if (Stuns.Contains(name))
+            {
+                int kind = Array.IndexOf(Stuns, name);
+                Check(name, _stunsMet[kind] == 2 && _stunWrong[kind] == "", _stunWrong[kind] + $"pushed, steps, deep: {_stuns[kind]}(limit {StunPushed})");
+            }
             else Check(name, _portalsOff != "" && _portalWrong == "", _portalWrong + $"units off after each flight: {_portalsOff}(limit {EndsWithin})");
         }
 
@@ -450,10 +637,11 @@ namespace WolMultiplayer.AutoTest
         private const float WalkFrom = 2.5f, WalkLooksSec = 0.2f, WalkSec = 0.9f, WalkOff = 0.8f; // without the repair it was 1.6 units off, then put back, and so on
         private const float NotchFrom = 2.1f, RestsSec = 0.4f, NotchOff = 0.15f; // the feet are a little below the middle of the body, so below the ring they are farther out
         private const int NotchShakes = 2;
+        private const string NotchStep = "in-a-notch";
+        private const string WallStep = "stuck-in-the-wall";
         private string _notches = "";
         private bool _notchWell = true;
-        private int _shakes;
-        private Vector2 _walkAt, _walkStep;
+        private StepsBack _shakes = new StepsBack();
         private float _restOff;
         private string _walks = "", _walkWrong = "";
         private float _walkMost, _walkOff, _walkBegan = -1f;
@@ -495,19 +683,37 @@ namespace WolMultiplayer.AutoTest
             _walk = Vector2.zero;
             float came = Vector2.Distance(Wizard(slot).transform.position, middle);
             yield return Until("guest-looked-at-walk", LimitSec, () => GuestSays() != "");
-            string[] said = GuestSays().Split(' '); // how far off it was, in how many steps it was held up, how far off it was at the end, how often it went back then
+            string[] said = GuestSays().Split(' '); // how far off it was, in how many steps it was held up, how far off it was at the end, how often it went back then, and how often after the host's own
             if (notch)
             {
-                _notchWell &= said.Length == 4 && Read(said[1]) >= 1f && Read(said[2]) < NotchOff && Read(said[3]) <= NotchShakes;
+                _notchWell &= said.Length == 5 && Read(said[1]) >= 1f && Read(said[2]) < NotchOff && Read(said[3]) <= NotchShakes;
                 _notches += $"wizard {slot}: {GuestSays()}; ";
                 yield return Wait(1.5f);
                 yield break;
             }
-            if (said.Length != 4 || Read(said[1]) < 1f || came > WalkFrom - 0.05f) _walkWrong += $"wizard {slot}: {GuestSays()}, {Text(came)} from the middle on the host; ";
-            _walkMost = Mathf.Max(_walkMost, said.Length == 4 ? Read(said[0]) : float.MaxValue);
-            _walks += (said.Length == 4 ? said[0] : "?") + " ";
+            if (said.Length != 5 || Read(said[1]) < 1f || came > WalkFrom - 0.05f) _walkWrong += $"wizard {slot}: {GuestSays()}, {Text(came)} from the middle on the host; ";
+            _walkMost = Mathf.Max(_walkMost, said.Length == 5 ? Read(said[0]) : float.MaxValue);
+            _walks += (said.Length == 5 ? said[0] : "?") + " ";
             yield return Wait(1.5f);
         }
+
+        // The pillars stand at every eighth of the ring, from the right on.
+        private IEnumerator InTheNotches(Vector2 middle, Vector2 along)
+        {
+            _notches = "";
+            _notchWell = true;
+            for (int i = 0; i < 2 * Laps; i++)
+                yield return AgainstARing(middle, Quaternion.Euler(0f, 0f, i / 2 % 2 == 0 ? -67.5f : -112.5f) * Vector2.right, i % 2 == 0 ? 0 : Guest, along, notch: true);
+        }
+
+        private IEnumerator NotchesAlone(Vector2 middle, Vector2 along)
+        {
+            yield return InTheNotches(middle, along);
+            JudgeNotches();
+        }
+
+        private void JudgeNotches() => Check(NotchStep, _notches != "" && _notchWell, $"farthest off, steps held up, off in the last {RestsSec} s, steps back then, steps back after the host's own (do not count): "
+            + $"{_notches}(limits {NotchOff} and {NotchShakes})");
 
         // Guest.
         private void LookAtWalk(string[] order, bool isNew)
@@ -520,7 +726,7 @@ namespace WolMultiplayer.AutoTest
                 _heldBefore = RisingPillars.WalksStopped;
                 _walkBegan = -1f;
                 _walkOff = _restOff = 0f;
-                _shakes = 0;
+                _shakes = new StepsBack();
                 _walkWaits = true;
                 Raise(_ringAt);
                 return;
@@ -534,18 +740,14 @@ namespace WolMultiplayer.AutoTest
             }
             float since = Time.unscaledTime - _walkBegan;
             if (since >= WalkLooksSec) _walkOff = Mathf.Max(_walkOff, Vector2.Distance(Wizard(_walkSlot).transform.position, PlayerStateSync.LastStreamPos[_walkSlot]));
-            Vector2 at = Wizard(_walkSlot).transform.position, step = at - _walkAt;
-            if (since >= WalkSec - RestsSec)
-            {
-                _restOff = Mathf.Max(_restOff, Vector2.Distance(at, PlayerStateSync.LastStreamPos[_walkSlot]));
-                if (step.magnitude > 0.01f && Vector2.Dot(step, _walkStep) < 0f) _shakes++;
-            }
-            _walkAt = at;
-            _walkStep = step;
+            Vector2 at = Wizard(_walkSlot).transform.position, hosts = PlayerStateSync.LastStreamPos[_walkSlot];
+            bool rests = since >= WalkSec - RestsSec;
+            if (rests) _restOff = Mathf.Max(_restOff, Vector2.Distance(at, hosts));
+            _shakes.Look(Time.unscaledTime, at.x, at.y, hosts.x, hosts.y, _walkSlot != Guest, rests);
             if (since < WalkSec) return;
             _walk = Vector2.zero;
             _walkWaits = false;
-            Answer(order, Text(_walkOff) + " " + (RisingPillars.WalksStopped - _heldBefore) + " " + Text(_restOff) + " " + _shakes);
+            Answer(order, Text(_walkOff) + " " + (RisingPillars.WalksStopped - _heldBefore) + " " + Text(_restOff) + " " + _shakes.Count + " " + _shakes.WithHost);
         }
 
         private static void Freed(bool __result)
@@ -575,6 +777,8 @@ namespace WolMultiplayer.AutoTest
                     if (!Versus && Test.Wants(name)) yield return EachTime(() => StrikeAlone(name, middle, along));
                 foreach (string name in Flights)
                     if (Test.Wants(name)) yield return EachTime(() => FlightAlone(name, middle, along));
+                if (!Versus && Test.Wants(WallStep)) yield return EachTime(() => WallsAlone(middle));
+                if (Test.Wants(NotchStep)) yield return EachTime(() => NotchesAlone(middle, along));
                 yield break;
             }
             Order("carry");
@@ -602,23 +806,47 @@ namespace WolMultiplayer.AutoTest
             for (int i = 0; i < Laps; i++) yield return PutAndPushed(middle, along);
             for (int i = 0; i < Laps; i++)
                 foreach (int slot in new[] { Guest, 0 }) yield return PutInFlight(middle, along, slot);
+            foreach (string name in Stuns)
+                foreach (int slot in new[] { Guest, 0 }) yield return StunnedInABody(name, middle, along, slot);
             for (int i = 0; i < Laps; i++) yield return InARing(middle, along);
             for (int i = 0; i < 2 * Laps; i++) yield return AgainstARing(middle, Quaternion.Euler(0f, 0f, 11f * (i / 2)) * along, i % 2 == 0 ? 0 : Guest, along);
-            for (int i = 0; i < 2 * Laps; i++) // the pillars stand at every eighth of the ring, from the right on
-                yield return AgainstARing(middle, Quaternion.Euler(0f, 0f, i / 2 % 2 == 0 ? -67.5f : -112.5f) * Vector2.right, i % 2 == 0 ? 0 : Guest, along, notch: true);
+            yield return InTheNotches(middle, along);
             if (Versus) yield break;
 
-            // Into the wall on the left: not known where, so step by step.
+            yield return StuckInTheWall(middle);
+            for (int i = 0; i < Laps; i++) yield return OnAnEnemy(middle, along);
+            for (int i = 0; i < 2 * Laps; i++) yield return BlowIsBeside(middle, along, i % 2 == 0 ? Guest : 0);
+            for (int i = 0; i < Laps; i++) yield return OnAFriend(middle, along);
+            for (int i = 0; i < Laps; i++) yield return InAFriend(middle, along);
+            for (int i = 0; i < LungeLaps; i++) yield return LungeAtAnEnemy(middle, along);
+            _late = true;
+            for (int i = 0; i < LungeLaps; i++) yield return LungeAtAnEnemy(middle, along);
+            _late = false;
+            _strikes = Swings;
+            _button = SwingButton;
+            for (int i = 0; i < LungeLaps; i++) yield return LungeAtAnEnemy(middle, along);
+            _strikes = Runs;
+            for (int i = 0; i < LungeLaps; i++) yield return LungeAtAnEnemy(middle, along);
+        }
+
+        private IEnumerator StuckInTheWall(Vector2 middle)
+        {
+            _wall = Vector2.zero;
+            // Into the wall on the left: not known where, so step by step. Each place is told (Put): quietly, the host had it inside the wall and the guest's stood before
+            // the same wall for a quarter of a second, until the mod put it there (2027-01-02_10-48-25, 145.7 s).
             for (float away = 5f; away < 40f && _wall == Vector2.zero; away += 0.5f)
             {
                 Vector2 at = middle + away * Vector2.left;
-                HostPlaces.PutQuietly(Wizard(Guest), at, Under.Wall);
+                HostPlaces.Put(Wizard(Guest), at, Under.Wall);
                 yield return Wait(0.05f);
                 if (!IsStuck()) continue;
-                // The wall pushes it: on from there, until it stays in it.
-                yield return Wait(0.3f);
-                Vector2 rest = Wizard(Guest).transform.position;
-                HostPlaces.PutQuietly(Wizard(Guest), rest, Under.Wall);
+                // The wall pushes it: on from there, until it stays in it. Told a few times on its way, as the guest's wall can push the other way.
+                Vector2 rest = at;
+                for (int i = 0; i < 3; i++)
+                {
+                    yield return Wait(0.1f);
+                    rest = HostPlaces.Put(Wizard(Guest), Wizard(Guest).transform.position, Under.Wall);
+                }
                 yield return Wait(0.3f);
                 if (IsStuck() && Vector2.Distance(rest, Wizard(Guest).transform.position) < 0.1f) _wall = rest;
             }
@@ -644,28 +872,28 @@ namespace WolMultiplayer.AutoTest
             Order("walls-over");
             yield return Until("guest-counted", LimitSec, () => GuestSays() != "");
             _freedThere = GuestSays();
-            for (int i = 0; i < Laps; i++) yield return OnAnEnemy(middle, along);
-            for (int i = 0; i < 2 * Laps; i++) yield return BlowIsBeside(middle, along, i % 2 == 0 ? Guest : 0);
-            for (int i = 0; i < Laps; i++) yield return OnAFriend(middle, along);
-            for (int i = 0; i < Laps; i++) yield return InAFriend(middle, along);
-            for (int i = 0; i < LungeLaps; i++) yield return LungeAtAnEnemy(middle, along);
-            _late = true;
-            for (int i = 0; i < LungeLaps; i++) yield return LungeAtAnEnemy(middle, along);
-            _late = false;
-            _strikes = Swings;
-            _button = SwingButton;
-            for (int i = 0; i < LungeLaps; i++) yield return LungeAtAnEnemy(middle, along);
-            _strikes = Runs;
-            for (int i = 0; i < LungeLaps; i++) yield return LungeAtAnEnemy(middle, along);
+        }
+
+        private void JudgeWalls()
+        {
+            int here = _freed - _freedBefore;
+            Check(WallStep, _wall != Vector2.zero && here >= Walls, $"freed {here} times from {_wall}, expected {Walls}");
+            Check("only-the-host-frees-it", _freedThere == "0", $"the guest's game moved a wizard {_freedThere} times");
+        }
+
+        private IEnumerator WallsAlone(Vector2 middle)
+        {
+            yield return StuckInTheWall(middle);
+            JudgeWalls();
         }
 
         // Steps that can be played alone. What stopped them goes with them.
         private const string Lunge = "lunge-at-an-enemy", LateLunge = "late-lunge-at-an-enemy", Swing = "swing-at-an-enemy", Run = "run-at-an-enemy";
         private const string PutInFlightStep = "put-in-flight", PortalStep = "portal-where-it-landed";
-        private static readonly string[] Flights = { PutInFlightStep, PortalStep };
+        private static readonly string[] Flights = { PutInFlightStep, StunnedStep, BlockStep, OnTheDeadStep, PortalStep };
         private static readonly string[] Strikes = { Lunge, LateLunge, Swing, Run };
 
-        public override Func<IEnumerable<string>> StepNames => () => Versus ? Flights : Strikes.Concat(Flights);
+        public override Func<IEnumerable<string>> StepNames => () => (Versus ? Flights : Strikes.Concat(Flights).Concat(new[] { WallStep })).Concat(new[] { NotchStep });
 
         private IEnumerator StrikeAlone(string name, Vector2 middle, Vector2 along)
         {
@@ -829,7 +1057,7 @@ namespace WolMultiplayer.AutoTest
             _mostOff = Mathf.Max(_mostOff, off);
             _passed += int.Parse(said[1]);
             _offs += said[0] + " ";
-            _knight.health.TakeDamage(new AttackInfo { skillID = "MovedAsideTest", damage = 99999 });
+            if (_knight != null) _knight.health.TakeDamage(new AttackInfo { skillID = "MovedAsideTest", damage = 99999 });
             _knight = null;
             yield return Wait(1f);
         }
@@ -861,7 +1089,7 @@ namespace WolMultiplayer.AutoTest
             _friendBegan = Mathf.Min(_friendBegan, Read(GuestSays().Split(' ')[2]));
             _friendOff = Mathf.Max(_friendOff, float.Parse(off, CultureInfo.InvariantCulture));
             _friendOffs += off + " ";
-            _knight.health.TakeDamage(new AttackInfo { skillID = "MovedAsideTest", damage = 99999 });
+            if (_knight != null) _knight.health.TakeDamage(new AttackInfo { skillID = "MovedAsideTest", damage = 99999 });
             _knight = null;
             yield return Wait(1f);
         }
@@ -919,7 +1147,7 @@ namespace WolMultiplayer.AutoTest
             _inFriendBegan = Mathf.Min(_inFriendBegan, Read(GuestSays().Split(' ')[2]));
             _inFriendOff = Mathf.Max(_inFriendOff, float.Parse(off, CultureInfo.InvariantCulture));
             _inFriendOffs += off + " ";
-            _knight.health.TakeDamage(new AttackInfo { skillID = "MovedAsideTest", damage = 99999 });
+            if (_knight != null) _knight.health.TakeDamage(new AttackInfo { skillID = "MovedAsideTest", damage = 99999 });
             _knight = null;
             yield return Wait(1f);
         }
@@ -1029,7 +1257,7 @@ namespace WolMultiplayer.AutoTest
                 _lungesStopped += int.Parse(said[1]);
                 _lungeOffs += said[0] + " ";
             }
-            _knight.health.TakeDamage(new AttackInfo { skillID = "MovedAsideTest", damage = 99999 });
+            if (_knight != null) _knight.health.TakeDamage(new AttackInfo { skillID = "MovedAsideTest", damage = 99999 });
             _knight = null;
             yield return Wait(1f);
         }
@@ -1070,7 +1298,8 @@ namespace WolMultiplayer.AutoTest
                 _knightAt += Time.deltaTime * _knightWalks;
                 EnemyPlaces.Put(_knight, _knightAt);
             }
-            if (_carry != Vector2.zero) HostPlaces.PutQuietly(wizard, (Vector2)wizard.transform.position + Speed * Time.deltaTime * _carry, Under.Wall); // pushed, not put
+            if (_holdsAt is Vector2 stays) HostPlaces.Push(Wizard(_holds), stays);
+            if (_carry != Vector2.zero) HostPlaces.Push(wizard, (Vector2)wizard.transform.position + Speed * Time.deltaTime * _carry);
         }
 
         protected override void Obey(string[] order, bool isNew, float now)
@@ -1093,6 +1322,7 @@ namespace WolMultiplayer.AutoTest
                 if (isNew) Answer(order, _landed == NoFlight ? NoFlight : $"{_landed} {_opened.Count} {Text(Mathf.Max(_opened.ToArray()))}");
                 return;
             }
+            if (order[1] == "stun" || order[1] == "stun-over") { AwaitStun(order, isNew); return; }
             if (order[1] == BlowBeside) { AwaitBlow(order, isNew); return; }
             if (order[1] == "blow-over") { if (isNew) TellOfBlow(order); return; }
             if (order[1] == "ring") { LookIntoRing(order, isNew); return; }
@@ -1217,10 +1447,9 @@ namespace WolMultiplayer.AutoTest
             Check("ring-was-passed", _rings != "" && _ringWrong == "", _ringWrong != "" ? "put aside, off later, pillars passed: " + _ringWrong : $"each of {Laps} times");
             Check("against-a-ring", _walks != "" && _walkMost < WalkOff, $"the wizard that walked against the ring was up to {_walks}units from the host's place on the guest (limit {WalkOff})");
             Check("ring-held-it", _walks != "" && _walkWrong == "", _walkWrong != "" ? _walkWrong : $"each of {2 * Laps} times");
-            Check("in-a-notch", _notches != "" && _notchWell, $"farthest off, steps held up, off in the last {RestsSec} s, steps back then: {_notches}(limits {NotchOff} and {NotchShakes})");
+            JudgeNotches();
             if (Versus) return;
-            int here = _freed - _freedBefore;
-            Check("stuck-in-the-wall", _wall != Vector2.zero && here >= Walls, $"freed {here} times from {_wall}, expected {Walls}");
+            JudgeWalls();
             Check("on-an-enemy", _offs != "" && _mostOff < PushedOff, $"the guest's own wizard was up to {_offs}units from the host's place (limit {PushedOff})");
             Check(BlowBeside, _blows != "" && _blowMost < BlowPushed, $"pushed away on the guest: {_blows}units (limit {BlowPushed})");
             Check("blow-was-shown", _blows != "" && _blowWrong == "", _blowWrong != "" ? "pushed, blows, from, steps in the frame after it: " + _blowWrong : $"each of {2 * Laps} times");
@@ -1230,7 +1459,6 @@ namespace WolMultiplayer.AutoTest
             Check("friend-was-aside", _friendBegan < float.MaxValue && _friendBegan > 0.8f * (Behind + Before) && _inFriendBegan < float.MaxValue && _inFriendBegan > 0.8f * (LeftOf + RightOf),
                 $"{_friendBegan:F2} units on the first frame of {Behind + Before}, and {_inFriendBegan:F2} of {LeftOf + RightOf}");
             Check("passed-through", _passed >= Laps, $"{_passed} times, expected {Laps}");
-            Check("only-the-host-frees-it", _freedThere == "0", $"the guest's game moved a wizard {_freedThere} times");
         }
 
         private void Check(string name, bool good, string detail)

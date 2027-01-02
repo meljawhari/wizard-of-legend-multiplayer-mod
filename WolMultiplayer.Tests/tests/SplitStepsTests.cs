@@ -73,7 +73,9 @@ namespace WolMultiplayer.Tests
                 + "unheard-UseWindMinion-host unheard-UseWindMinion-guest unheard-UseChaosMinion-host unheard-UseChaosMinion-guest unheard-UseWindMinion-host-versus "
                 + "unheard-UseWindMinion-guest-versus unheard-UseChaosMinion-host-versus unheard-UseChaosMinion-guest-versus at-gone-AirChargeFamiliarItem-host at-gone-UseFireMinion-host at-gone-AirChargeFamiliarItem-guest at-gone-UseFireMinion-guest at-gone-AirChargeFamiliarItem-guest-versus "
                 + "not-yet-named-UseChaosMinion-guest not-yet-named-UseWindMinion-host not-yet-named-UseChaosMinion-guest-versus not-yet-named-UseWindMinion-host-versus "
-                + "ends-UseEarthMinion-host ends-UseEarthMinion-guest ends-UseWindMinion-host ends-UseWindMinion-guest ends-UseEarthMinion-host-versus ends-UseEarthMinion-guest-versus ends-UseWindMinion-host-versus ends-UseWindMinion-guest-versus sets-off-UseFireMinion-co-op sets-off-UseFireMinion-versus familiars-next-floor");
+                + "ends-UseEarthMinion-host ends-UseEarthMinion-guest ends-UseWindMinion-host ends-UseWindMinion-guest ends-UseEarthMinion-host-versus ends-UseEarthMinion-guest-versus ends-UseWindMinion-host-versus ends-UseWindMinion-guest-versus sets-off-UseFireMinion-co-op sets-off-UseFireMinion-versus "
+                + "set-down-UseDragonBreath-co-op set-down-UseDragonBreath-versus "
+                + "bursts-UseWaterMinion-host bursts-UseWaterMinion-guest bursts-UseFireMinion-host bursts-UseWaterMinion-host-versus bursts-UseWaterMinion-guest-versus bursts-UseFireMinion-guest-versus familiars-next-floor");
 
         // 2026-12-29_12-51-42_L1_rebound: 124 steps. And the four of a boulder whose flight is over as it comes to its wall, since then. And ends-aside.
         private static readonly string[] Rebound = Words(

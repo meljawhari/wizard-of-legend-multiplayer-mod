@@ -23,7 +23,8 @@ namespace WolMultiplayer.AutoTest
             typeof(Player.ShootBoltClaymore), typeof(Player.UseAirSentry), typeof(Player.BaseWardState), typeof(Player.UseFlameTrap),
             typeof(Player.FireMineDash), typeof(Player.PoisonDash), typeof(Player.IceDashState), typeof(Player.AirTrapDash),
             typeof(Player.SummonShark), typeof(Player.UseThunderAnchor), typeof(Player.UseChaosCluster), typeof(Player.SummonBlizzardState), typeof(Player.UseVoidShift),
-            typeof(Player.UseCircleBurner), typeof(Player.UseShockNova), typeof(Player.SlicingFieldDash), typeof(Player.UseChessPiece), typeof(Player.UseVortexOrbital), typeof(Player.UsePlantBarrage)
+            typeof(Player.UseCircleBurner), typeof(Player.UseShockNova), typeof(Player.SlicingFieldDash), typeof(Player.UseChessPiece), typeof(Player.UseVortexOrbital), typeof(Player.UsePlantBarrage),
+            typeof(Player.UseDragonBreath)
         };
 
         private static readonly AccessTools.FieldRef<VortexOrbital, Transform> Circled = AccessTools.FieldRefAccess<VortexOrbital, Transform>("orbitTrans");
@@ -69,7 +70,7 @@ namespace WolMultiplayer.AutoTest
             harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseWardState), "ExecuteSkill"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
             harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameTrap), "ExecuteSkill"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
             foreach (var thrown in new[] { typeof(Player.SummonShark), typeof(Player.UseThunderAnchor), typeof(Player.UseChaosCluster), typeof(Player.SummonBlizzardState), typeof(Player.UseVoidShift),
-                         typeof(Player.UseCircleBurner), typeof(Player.UsePlantBarrage) })
+                         typeof(Player.UseCircleBurner), typeof(Player.UsePlantBarrage), typeof(Player.UseDragonBreath) })
                 harmony.Patch(AccessTools.DeclaredMethod(thrown, "ExecuteSkill"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
             harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.FireMineDash), "OnEnter"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
             // The pieces stand around the place that the cast takes as it begins, a while before it makes them: put aside in ExecuteSkill its wizard moved none of them, and the step

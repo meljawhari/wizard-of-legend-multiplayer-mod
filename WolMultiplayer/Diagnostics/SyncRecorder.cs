@@ -108,7 +108,7 @@ namespace WolMultiplayer.Diagnostics
             public Vector2 From;
         }
         private static readonly Dictionary<string, int> _minions = new Dictionary<string, int>();
-        private struct LastEffect { public float When, Told; public Vector2 Where; } // Told: the last record of it, "cos" or "hid"
+        private struct LastEffect { public float When, Told; public Vector2 Where; public SpotLooks Looks; } // Told: the last record of it, "cos" or "hid"
         private static readonly Dictionary<string, LastEffect> _effectAt = new Dictionary<string, LastEffect>();
 
         private static readonly Wizard[] _wizards = new Wizard[NetManager.MaxSlots];
@@ -238,6 +238,7 @@ namespace WolMultiplayer.Diagnostics
             _helpers.Clear();
             _nameless.Clear();
             _toPlace.Clear();
+            HandEffects.Clear();
             _staged.Clear();
             _stateOwners.Clear();
             RunRecorder.Reset();
@@ -265,6 +266,7 @@ namespace WolMultiplayer.Diagnostics
         private static void Stop()
         {
             On = false;
+            HandEffects.Clear();
             _ring.Clear();
             CloseFile();
             Plugin.Log.LogInfo("[Recorder] off");
@@ -478,6 +480,7 @@ namespace WolMultiplayer.Diagnostics
             bool sample = now >= _nextSample;
             if (sample) _nextSample = now + SampleInterval;
             if (_toPlace.Count > 0) WriteUnplaced();
+            HandEffects.Tick();
 #if DEBUG
             TickSticks();
 #endif
@@ -966,7 +969,7 @@ namespace WolMultiplayer.Diagnostics
             TurnRecorder.Shot(N(_projectiles), projectile);
             if (_aside.Count > 0 && _aside.TryGetValue(OwnerKey(owner ?? OwnerOf(projectile)), out var aside) && Time.frameCount - aside.Frame <= 2)
                 aside.Shots.Add(new KeyValuePair<int, Projectile>(_projectiles, projectile));
-            EndRecorder.Watch("p" + N(_projectiles), projectile);
+            EndRecorder.Watch("p" + N(_projectiles), projectile, GameName(projectile));
             _shownSince[projectile] = new Sighting { Since = Time.unscaledTime, Frame = Time.frameCount, From = pos };
             if (_outUnseen.TryGetValue(projectile, out var taker))
             {
@@ -1083,7 +1086,7 @@ namespace WolMultiplayer.Diagnostics
             // An enemy's body is recorded itself. Everything else that hurts can move by itself, and is written down where it began and where it was last.
             if (!OwnerOf(attack).StartsWith("w", StringComparison.Ordinal) && attack.GetComponentInParent<Entity>() != null) return;
             if (attack.GetComponentInParent<Player>() != null) EndRecorder.OfTheBody("a" + N(_attacks), place);
-            else EndRecorder.Watch("a" + N(_attacks), attack);
+            else EndRecorder.Watch("a" + N(_attacks), attack, name);
         }
 
         /// <summary>
@@ -1324,10 +1327,32 @@ namespace WolMultiplayer.Diagnostics
 
         internal static void EffectShown(Component effect, string name) => EffectShown(effect, name, effect.transform.position);
 
-        // Of several of one name at one place in one moment one is enough. Those at other places are written too: up to package BYSPOT the first hid them, and
-        // each screen could write another one of the two, so that their places could not be compared.
+        /// <summary>One that hangs on an enemy's hand is written a picture later (HandEffects.cs).</summary>
         internal static void EffectShown(Component effect, string name, Vector3 pos, ParticleSystem? particles = null)
         {
+#if DEBUG
+            if (effect is IcicleFormEffect) IceBegan = pos;
+#endif
+            if (!HandEffects.Waits(effect, name, pos, particles)) EffectSeen(effect, name, pos, particles);
+        }
+
+#if DEBUG
+        /// <summary>For knight-ice: where the last ice began to grow, where it was written down, and how often any was.</summary>
+        internal static Vector2 IceBegan, IceWritten;
+        internal static int IceFormed;
+#endif
+
+        // Of several of one name at one place in one moment one is enough. Those at other places are written too: up to package BYSPOT the first hid them, and
+        // each screen could write another one of the two, so that their places could not be compared.
+        internal static void EffectSeen(Component effect, string name, Vector3 pos, ParticleSystem? particles)
+        {
+#if DEBUG
+            if (effect is IcicleFormEffect)
+            {
+                IceWritten = pos;
+                IceFormed++;
+            }
+#endif
             if (RecorderHooks.OfTheCrowd) name = "CrowdEmote"; // so that a crowd that is still on one screen only is told
             float now = Time.unscaledTime;
             if (_effectAt.TryGetValue(name, out var last) && now - last.When < SameEffectInterval && ((Vector2)pos - last.Where).sqrMagnitude <= SameEffectPlace * SameEffectPlace)
@@ -1337,14 +1362,18 @@ namespace WolMultiplayer.Diagnostics
                 // One at the very spot is told as well if it is a moment of its own. A flame at the hand for each fire arc of a series came every 99 ms on the guest, and every second one was
                 // missing in its recording; on the host they came 97 to 105 ms after each other: 95 against 69, and both players had seen all of them (feel-100 2026-12-29_22-46-06, 19.7 s).
                 bool elsewhere = ((Vector2)pos - last.Where).sqrMagnitude > SameEffectSpot * SameEffectSpot;
-                if (!elsewhere && now - last.Told < SameMoment) return;
+                if (!elsewhere && now - last.Told < SameMoment)
+                {
+                    AnotherLook(effect, name, pos, particles, ref last);
+                    return;
+                }
                 Emit("hid", "-", name, N(pos.x), N(pos.y));
                 last.Told = now;
                 _effectAt[name] = last;
                 return;
             }
-            _effectAt[name] = new LastEffect { When = now, Told = now, Where = pos };
             EffectLook.Read(effect, particles, out string size, out string turn, out string colour, out string layer);
+            _effectAt[name] = new LastEffect { When = now, Told = now, Where = pos, Looks = new SpotLooks(size, turn, colour, layer) };
             // One that hangs on a wizard or an enemy goes where that goes, and is compared by its place on it: a wizard that had just been put elsewhere was still on its way there on
             // its own screen as its meter lit up (refused-sweep-water 2026-12-28_23-21-05, 111.0 s: 3.6 units).
             string on = HangsOn(effect, out var body);
@@ -1353,6 +1382,20 @@ namespace WolMultiplayer.Diagnostics
 #if DEBUG
             if (name == "HitSparkEmitter") NameWhatWasHit(pos);
 #endif
+        }
+
+        // See SpotLooks. Of the flash of a body no look is compared.
+        private static void AnotherLook(Component effect, string name, Vector3 pos, ParticleSystem? particles, ref LastEffect last)
+        {
+            if (effect is Health) return;
+            if (last.Looks.Room)
+            {
+                EffectLook.Read(effect, particles, out string size, out string turn, out string colour, out string layer);
+                if (last.Looks.Another(size, turn, colour, layer)) Emit("also", "-", name, N(pos.x), N(pos.y), size, turn, colour, layer);
+            }
+            else if (last.Looks.FirstTooMany()) Emit("also", "-", name, N(pos.x), N(pos.y));
+            else return;
+            _effectAt[name] = last;
         }
 
 #if DEBUG
@@ -1641,6 +1684,15 @@ namespace WolMultiplayer.Diagnostics
         {
             if (On) Emit("apart", "lance", N(slot), "1");
         }
+
+        /// <summary>A step of a test has just made this shot on this screen alone, behind the game's back, and no other screen hears of it. The comparison leaves out this one shot, its strike and
+        /// what it shows as it ends (tools/SyncCompare/TestMade.cs), and nothing else: not a second one, and not what it does to somebody. Call it right after making the shot, for each one.</summary>
+        internal static void MadeHere(Projectile shot, string why)
+        {
+            if (On) EndRecorder.MadeHere(shot, why);
+        }
+
+        internal static void Made(string which, string name, string why) => Emit("apart", "made", N(NetManager.OwnSlot), "1", which, name, why);
 
         /// <summary>Host: from here until begins = false the guests' screens have other relics for this wizard, or other numbers in them, because the test made it so there. relic: the
         /// one that is lost or found there, "-" = only the numbers. The comparison waits until the end for that relic and for the maximum health and armour of this wizard.</summary>

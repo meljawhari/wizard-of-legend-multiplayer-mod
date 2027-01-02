@@ -127,6 +127,37 @@ namespace SyncCompare.Tests
             }
         }
 
+        // dash-ball 2027-01-02_00-27-58, 17.0 s: a line with 200 ms, and the own dash was over before the word of the fall.
+        [Test]
+        private static void TheOwnBallThatWasLetGoBeforeTheWord()
+        {
+            foreach (var (what, hostDashed, told, slot, cast, ends, toldOf, off, letGoMs, clean) in new[]
+            {
+                ("as recorded", 0.015, 0.14, "1", "WaterDash", "Fall", "Fall", 5.06, 1, true), ("ice", 0.018, 0.14, "1", "WaterDash", "Frozen", "Frozen", 5.06, 1, true),
+                ("at 120 pictures the call took most of one", 0.022, 0.1, "1", "WaterDash", "Fall", "Fall", 2.82, 6, true), ("all in one millisecond on the host", 0.001, 0.14, "1", "WaterDash", "Fall", "Fall", 5.06, 1, true), ("it came pictures after the dash", 0.015, 0.14, "1", "WaterDash", "Fall", "Fall", 5.06, 60, false),
+                ("the host's dashed as long", 0.14, 0.14, "1", "WaterDash", "Fall", "Fall", 5.06, 1, false), ("told much later", 0.015, 0.4, "1", "WaterDash", "Fall", "Fall", 5.06, 1, false),
+                ("a friend's", 0.015, 0.14, "0", "WaterDash", "Fall", "Fall", 5.06, 1, false), ("nothing was told", 0.015, 0.14, "1", "WaterDash", "Fall", "Idle", 5.06, 1, false),
+                ("another dash", 0.015, 0.14, "1", "FireDash", "Fall", "Fall", 5.06, 1, false), ("its own end on the host", 0.015, 0.14, "1", "WaterDash", "PlayerSlide", "Fall", 5.06, 1, false),
+                ("further than a dash goes", 0.015, 0.14, "1", "WaterDash", "Fall", "Fall", 8.0, 1, false),
+            })
+            {
+                var s = new Session();
+                const double Began = -0.14; // on its own screen
+                if (letGoMs == 6) foreach (var side in new[] { s.Host, s.Guest }) foreach (var picture in side.Where(e => e.Kind == "feel" && e.F[0] == "frameMs")) picture.F = new[] { "frameMs", "9.05" };
+                foreach (var side in new[] { s.Host, s.Guest }) side.RemoveAll(e => e.Kind == "wst" && e.Key == slot && Math.Abs(e.T - Session.T0 - At * 1000) <= 1000);
+                s.Host.Add(New(At, "wst", slot, cast, cast));
+                s.Host.Add(New(At + 0.001, "atk", "921", "w" + slot, cast, "46.00", "50.00"));
+                s.Host.Add(New(At + hostDashed, "wst", slot, ends, "-"));
+                s.Host.Add(New(At + hostDashed + 0.001, "atk", "922", "w" + slot, cast, "46.00", "50.00"));
+                s.Guest.Add(New(At + Began, "wst", slot, cast, cast));
+                s.Guest.Add(New(At + Began + 0.001, "atk", "921", "w" + slot, cast, "46.00", "50.00"));
+                s.Guest.Add(New(At + Began + 0.14, "wst", slot, "PlayerSlide", "-"));
+                s.Guest.Add(New(At + Began + 0.14 + letGoMs / 1000.0, "atk", "922", "w" + slot, cast, Session.N(46 + off), "50.00"));
+                s.Guest.Add(New(At + hostDashed + told, "wst", slot, toldOf, "-"));
+                Check(what, "atk", clean, s);
+            }
+        }
+
         // moments-2 2027-01-01_01-30-41, 213.0 s: the own lunge was over and slid for 32 ms until the blow; the host's was struck 16 ms before its lunge would have been over.
         [Test]
         private static void TheDustOfAnOwnSlideBeforeTheBlow()

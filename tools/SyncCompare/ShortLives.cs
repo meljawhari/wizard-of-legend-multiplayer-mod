@@ -7,6 +7,43 @@ namespace SyncCompare
     // What the host's enemy showed for so short a time that no copy can be asked for it.
     internal sealed partial class Comparer
     {
+        // An enemy with 10 health got three blows of 7 in one frame. The host tells of a state as it changes, and it changed to Hurt between the first and the second: 3 was true then, and every guest
+        // showed it until its copy fell, 62 to 82 ms later. The recorder looks once a frame and had only 0 (versus-match-chaos 2027-01-01_20-01-42, 130.3 s). Only what the blows of that frame leave one
+        // after the other, and only until the word after the next can have brought the rest.
+        private bool HealthBetweenTwoBlowsOfOneFrame(Rec shown, List<Rec> host, List<Rec> guest)
+        {
+            const int TwoSendingsMs = 100;
+            if (!shown.Key.StartsWith('e')) return false;
+            int at = guest.IndexOf(shown);
+            if (at < 0 || at + 1 >= guest.Count || guest[at + 1].T - shown.T > TwoSendingsMs + UsualFrameMs) return false;
+            int h = host.FindLastIndex(r => r.T <= shown.T + UsualFrameMs); // the guest's clock is about the host's
+            if (h < 1 || shown.T - host[h].T > _rules["hp"].WithinMs || guest[at + 1].Num(0) != host[h].Num(0)) return false;
+            double left = host[h - 1].Num(0);
+            var blows = _host.OfItsFrame(_host.InOrder("hit", shown.Key), host[h].T).ToList();
+            foreach (var blow in blows.Take(blows.Count - 1))
+                if ((left -= blow.Num(0)) == shown.Num(0)) return left > 0;
+            return false;
+        }
+
+        // The whole computer stood still for 430 ms. The host's enemy had just begun to chase and was struck as that was over, so its chase lasted for 477 ms and was hardly seen to move; the copies began
+        // theirs in the first frame after it and had it for 12 ms, a glimpse, and the next chase was taken for it (versus-match-chaos 2027-01-01_20-01-42, 148.6 s, all three guests). Only if the host's
+        // was no longer than that frame and a glimpse, and the guest's stood right before the same blow, as late as its own long frame made it.
+        private bool StoodInTheSameStandstill(List<Rec> allHost, Rec r, List<Rec> allGuest, Dictionary<Rec, Rec> pairOf)
+        {
+            const int LagMs = 100;
+            int i = IndexIn(allHost, r), glimpse = _rules["est"].GlimpseMs;
+            if (i + 1 >= allHost.Count || IsBlow(r) || !IsBlow(allHost[i + 1])) return false;
+            long ended = allHost[i + 1].T;
+            double stood = _host.LongestFrame(r.T, ended);
+            if (stood < LongMs || ended - r.T - stood > glimpse + UsualFrameMs) return false;
+            var blow = allHost.Skip(i + 1).TakeWhile(b => IsBlow(b) && _host.SameFrame(b.T, ended)).FirstOrDefault(pairOf.ContainsKey);
+            if (blow == null) return false;
+            int g = IndexIn(allGuest, pairOf[blow]) - 1;
+            if (g < 0 || allGuest[g].F[0] != r.F[0]) return false;
+            double here = _guest.LongestFrame(r.T, allGuest[g].T);
+            return here >= LongMs && ended - r.T - here <= glimpse && allGuest[g].T - r.T - here <= LagMs;
+        }
+
         // An aim line belongs to a state, and est leaves out a state shorter than its glimpse. BegunAndStopped asks for the first moment of the state, as what comes later has
         // struck; a line never strikes. An archer went on after 34 ms, and its line came 22 ms after its state, in one slow frame (playthrough-loop
         // 2026-12-28_17-12-09, 1199.1 s).
@@ -222,6 +259,22 @@ namespace SyncCompare
                     && Math.Sqrt(Math.Pow(c.Num(1) - flash.Num(1), 2) + Math.Pow(c.Num(2) - flash.Num(2), 2)) <= OnTheBody);
 
             bool Alive(Recording game, long t) => game.InOrder("hp", body).LastOrDefault(r => r.T <= t) is { } left && left.Num(0) > 0;
+        }
+
+        // A versus round was won 36 ms after a blow, in a picture of the host that took 70 ms, and the arena took all its enemies away with health left. The guests had shown the number of the
+        // blow, stood in a long picture as the health came, and had no enemy any more after it: "had 54 until the end" (versus-match-chaos 2027-01-01_19-15-21, 83.5 s, all three). The limit for
+        // "gone again before anybody could see it" is the one of the rule, counted in ordinary pictures: in a long one nobody can be told anything. Only if that blow's number, and the whole
+        // of it, stood over the copy, if the copy had everything before it, and if the copy went as soon after that number as the host's enemy after the blow.
+        private bool HealthOfOneThatWasTakenAway(List<Rec> host, int h, List<Rec> guest, int field, Life there, Life? here, int glimpseMs)
+        {
+            if (h == 0 || h + 1 < host.Count || guest.Count == 0 || there.Died is not long went || here?.Died is not long wentHere) return false;
+            double left = host[h].Num(field), lost = host[h - 1].Num(field) - left;
+            if (left <= 0 || lost <= 0 || guest[^1].Num(field) != host[h - 1].Num(field) || guest[^1].T > wentHere) return false;
+            if (went < host[h].T || InOrdinaryPictures(_host, host[h].T, went) >= glimpseMs) return false;
+            return Between(_guest.InOrder("dmg", host[h].Key), host[h].T - SameStepMs, wentHere)
+                .Any(d => d.T > guest[^1].T && d.Num(0) == lost && InOrdinaryPictures(_guest, d.T, wentHere) < glimpseMs);
+
+            static double InOrdinaryPictures(Recording game, long from, long to) => to - from - game.InSlowFrames(from, to);
         }
 
         // What a body looks like is written down only while no loading screen is up (SyncRecorder). A guest came back into the fight with the last boss, and four of his laser orbs were shot

@@ -40,10 +40,12 @@ namespace SyncCompare.Tests
         [Test]
         private static void TwoSoundsOfOneBurstOnTwoBodiesAreNoPair()
         {
-            foreach (var (what, struckHere, heardHere, by, clean) in new[]
+            foreach (var (what, struckHere, heardHere, by, hosts, critical, clean) in new[]
             {
-                ("as recorded", true, false, "w0", true), ("the guest's burst missed the host's one", false, false, "w0", false), ("another wizard's blow", true, false, "w1", false),
-                ("it was heard there too, elsewhere", true, true, "w0", false),
+                ("as recorded", true, false, "w0", "30", "0", true), ("the guest's burst missed the host's one", false, false, "w0", "30", "0", false), ("another wizard's blow", true, false, "w1", "30", "0", false),
+                ("it was heard there too, elsewhere", true, true, "w0", "30", "0", false),
+                // versus-match-chaos 2027-01-01_20-03-57, 147.3 s: 9 there, 6 here.
+                ("the host's was critical", true, false, "w0", "45", "1", true), ("the host's was critical and another blow", true, false, "w0", "60", "1", false), ("as much as a critical one, and was none", true, false, "w0", "45", "0", false),
             })
             {
                 var s = PlacesTests.Newer();
@@ -51,16 +53,16 @@ namespace SyncCompare.Tests
                 {
                     bool here = side == s.Guest;
                     int n = 900;
-                    void Blow(string whom, string from, bool heard, double x, double y)
+                    void Blow(string whom, string from, bool heard, double x, double y, string amount = "30", string flag = "0")
                     {
-                        side.Add(New(50, "hit", whom, "30", "0", from));
+                        side.Add(New(50, "hit", whom, amount, flag, from));
                         if (heard) side.Add(New(50, "snd", (n++).ToString(), "ImpactEarth", Session.N(x), Session.N(y), "1", "0", "0", "-1.00", "1.00"));
                     }
                     Stands(side, 801, here ? 100.5 : 100.24, here ? 99.32 : 99.04);
                     Stands(side, 802, here ? 99.3 : 99.08, here ? 98.55 : 98.45);
                     Stands(side, 803, 102.16, 98.68);
                     Blow("e801", "w0", true, here ? 100.5 : 100.24, here ? 100.32 : 100.04);
-                    if (!here) Blow("e802", "w0", true, 99.08, 99.45);
+                    if (!here) Blow("e802", "w0", true, 99.08, 99.45, hosts, critical);
                     else
                     {
                         if (struckHere) Blow("e802", "w0", heardHere, 103.5, 96.5);
@@ -71,6 +73,46 @@ namespace SyncCompare.Tests
                 var c = new Comparer(Recording.Parse(s.HostText(), "host"), Recording.Parse(s.GuestText(), "guest"), Rules.Load());
                 var found = c.Mismatches.Where(m => m.Kind == "snd").Select(m => m.Text).ToList();
                 T.Check(c.Excused.Any(e => e.Rule == "OnTwoBodiesOfOneBurst") == clean && found.Count == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", found)}; {string.Join(", ", c.Excused.Select(e => e.Rule))}");
+            }
+        }
+
+        // versus-match-chaos 2027-01-01_20-09-39, 111.2 s, with its places and times: the host's blow on 801 is heard here with the axe's second burst, which also struck 802.
+        [Test]
+        private static void TheSoundOfABlowThatCameWithTheNextOwnOne()
+        {
+            foreach (bool first in new[] { true, false })
+            foreach (var (what, wordMs, nextMs, heard, by, ownMs, clean) in new[]
+            {
+                ("as recorded", 20, 184, true, "w0", 0, true), ("no word of that blow", 0, 184, true, "w0", 0, false), ("the next one came later than the word is waited for", 20, 260, true, "w0", 0, false),
+                ("it was silent", 20, 184, false, "w0", 0, false), ("the next one was another wizard's", 20, 184, true, "w1", 0, false),
+                ("the guest had that blow itself, and was silent", 20, 184, true, "w0", 5, false),
+            })
+            {
+                var s = PlacesTests.Newer();
+                int n = 900;
+                void Blow(System.Collections.Generic.List<Ev> side, double ms, string whom, string amount, string crit, string from, bool sounds, double x, double y)
+                {
+                    side.Add(New(50 + ms / 1000, "hit", whom, amount, crit, from));
+                    if (sounds) side.Add(New(50 + ms / 1000, "snd", (n++).ToString(), "ImpactEarth", Session.N(x), Session.N(y), "1", "0", "0", "-1.00", "1.00"));
+                }
+                foreach (var side in new[] { s.Host, s.Guest })
+                {
+                    Stands(side, 801, 100.35, 98.5);
+                    Stands(side, 802, 101.41, 102.4);
+                }
+                // The axe's first burst on 802, beside which the second sound on 801 comes to lie. Without it that one is the host's partner, 1.8 units off.
+                if (first) Blow(s.Host, -114, "e802", "10", "0", "w0", true, 100.17, 101.16);
+                if (first) Blow(s.Guest, -164, "e802", "10", "0", "w0", true, 100.23, 101.15);
+                Blow(s.Host, 0, "e801", "10", "0", "w0", true, 100.35, 99.5);
+                s.Host.Add(New(50.002, "dmg", "e801", "10", "0", "0"));
+                if (ownMs > 0) Blow(s.Guest, ownMs, "e801", "10", "0", "w0", false, 0, 0);
+                if (wordMs > 0) s.Guest.Add(New(50 + wordMs / 1000.0, "dmg", "e801", "10", "0", "0"));
+                Blow(s.Guest, 168, "e802", "30", "0", "w0", true, 101.41, 103.4);
+                Blow(s.Guest, nextMs, "e801", "45", "1", by, heard, 101.24, 101.1);
+                foreach (var side in new[] { s.Host, s.Guest }) side.ByTime();
+                var c = new Comparer(Recording.Parse(s.HostText(), "host"), Recording.Parse(s.GuestText(), "guest"), Rules.Load());
+                var found = c.Mismatches.Where(m => m.Kind == "snd").Select(m => m.Text).ToList();
+                T.Check(c.Excused.Any(e => e.Rule == "HeardWithTheNextOwnBlow") == clean && found.Count == 0 == clean, $"{what}, first burst {first}: clean should be {clean}: {string.Join(" | ", found)}; {string.Join(", ", c.Excused.Select(e => e.Rule))}");
             }
         }
 

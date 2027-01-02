@@ -34,6 +34,7 @@ namespace WolMultiplayer.AutoTest
             _notes.Clear();
             _onTheWay.Clear();
             _throws = how == Thrown;
+            _cuts = how == CutRun;
             KnightRuns.Fled.Clear();
             _targetStoodAt = 0f;
             _inReach.Clear();
@@ -152,6 +153,30 @@ namespace WolMultiplayer.AutoTest
             _lastStruckAt.Clear();
         }
 
+        // knights-cut: the game's own call, as it makes it once the target is gone.
+        private const float CutAfterSec = 0.05f; // that run is 3 to 5 units long
+        private static readonly MethodInfo Vanishes = AccessTools.DeclaredMethod(typeof(PhantomKnight), "DestroyKnight");
+        private static readonly AccessTools.FieldRef<PhantomKnight, bool> IsVanishing = AccessTools.FieldRefAccess<PhantomKnight, bool>("destroyQueued");
+        private static bool _cuts;
+
+        private static void CutsLastRun(PhantomKnight knight)
+        {
+            int number = NumberOf(knight);
+            if (!_cuts || !_lastFrom.TryGetValue(number, out Vector2 from)) return;
+            if (NetManager.IsHost && !IsVanishing(knight) && StrikesLeft(knight) == 1 && Time.time - _lastStruckAt[number] >= CutAfterSec) Vanishes.Invoke(knight, null);
+            if (IsVanishing(knight)) _lastWays[number] = knight.rigidbody2D.position - from;
+        }
+
+        private void JudgesCut(string name, string[] said)
+        {
+            string ways = LastWaysText(), waysThere = said.Where(s => s.StartsWith("ways:", StringComparison.Ordinal)).Select(s => s.Substring(5)).FirstOrDefault() ?? "";
+            var ours = LastWaysOf(ways);
+            var theirs = LastWaysOf(waysThere);
+            int near = ours.Count(s => theirs.TryGetValue(s.Key, out Vector2 other) && Vector2.Distance(s.Value, other) <= Together);
+            Check(name, ours.Count == KnightCount && theirs.Count == KnightCount && near == KnightCount,
+                $"{near} of {KnightCount} knights vanished as far into their last run, at most {Text(Together)} units apart; knight = how far: {ways} on the host, {waysThere} on the guest");
+        }
+
         private static void HeldWordGoesOn()
         {
             HeldSidesGoOn();
@@ -260,7 +285,17 @@ namespace WolMultiplayer.AutoTest
             }, null, true);
         }
 
-        private void JudgesThrown(string name, Attempt attempt, string[] said, Dictionary<int, Vector2> here, Dictionary<int, Vector2> there, Vector2 way)
+        private static bool AllStruckOnce()
+        {
+            for (int knight = 0; knight < KnightCount; knight++)
+                if (!_strikes.ContainsKey(10 * knight + Strikes)) return false;
+            return true;
+        }
+
+        // The guest's are 0.3 s ahead and wait 0.25 s and a round trip for the word, so the later ones strike without it: at the same place only as long as the host's come right after. In 4 of 58
+        // casts of versus the host's third knight struck after both second strikes of the first two, and the target flew on outward: the fifth was up to 1.3 units apart. With a picture of 74 ms on the host on top
+        // of it, it was 2.0 (shots-apart-versus 2027-01-01_22-21-52); such a picture alone made 0.3 to 0.5. A try with such a picture is played again, as in knights-side.
+        private void JudgesThrown(string name, Attempt attempt, string[] said, Dictionary<int, Vector2> here, Dictionary<int, Vector2> there, Vector2 way, float longest)
         {
             var first = here.Where(s => s.Key % 10 == Strikes && there.ContainsKey(s.Key)).OrderBy(s => s.Key).ToDictionary(s => s.Key / 10, s => Vector2.Distance(s.Value, there[s.Key]));
             string fled = (said.FirstOrDefault(s => s.StartsWith("fled:", StringComparison.Ordinal)) ?? "fled:0").Substring(5);
@@ -275,6 +310,10 @@ namespace WolMultiplayer.AutoTest
                 Test.Fail(name, "nothing was tested: " + seen);
                 return;
             }
+            var theirs = SidesOf(said.Where(s => s.StartsWith("sides:", StringComparison.Ordinal)).Select(s => s.Substring(6)).FirstOrDefault() ?? "");
+            var knewNothing = first.Where(s => s.Value > Together)
+                .Select(s => theirs.TryGetValue((10 * s.Key + Strikes).ToString(), out string side) && side.EndsWith("?", StringComparison.Ordinal)).ToArray();
+            if (first.Count == KnightCount && Attempt.PictureMadeIt(longest, LongFrame, knewNothing) && attempt.Again($"the host's picture stood for {Text(longest)} s before its knights had struck: {seen}")) return;
             Check(name, first.Count == KnightCount && first.Values.All(far => far <= Together), seen);
         }
 

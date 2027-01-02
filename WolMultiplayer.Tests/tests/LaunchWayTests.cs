@@ -46,6 +46,51 @@ namespace WolMultiplayer.Tests
             return launch.Look(ref way, sec) ? (way.x > 0f ? "east" : "west") : "-";
         }
 
+        // clear-view 2027-01-01_23-10-59, 62.8 s, and clear-view-4p 23-11-31, 64.0 s: as UseFireBeam.FireBeamArc swings its beams. "part" is how far it goes to the side: 0.25 plain, 0.5 enhanced, 1 as signature.
+        [Test]
+        private static void ABeamSaysItsWayHoweverLongThePictureIs()
+        {
+            foreach (var (part, arcSec) in new[] { (0.25f, 0.625f), (0.5f, 0.75f), (1f, 1.125f) })
+                foreach (int side in new[] { 1, -1 })
+                    foreach (float picture in new[] { 0.0083f, 0.0167f, 0.0333f, 0.0398f, 0.0401f, 0.0433f, 0.1f })
+                    {
+                        Vector2 At(float sec)
+                        {
+                            float t = sec / arcSec, aside = -side * part / 2f, length = (float)System.Math.Sqrt(1f + aside * aside);
+                            return new Vector2(1f / length * (1f - t), aside / length * (1f - t) + side * part * t);
+                        }
+                        var launch = new LaunchWay();
+                        launch.Swings();
+                        Vector2 first = At(picture), way = first;
+                        T.Check(!launch.Look(ref way, 0f), "the first look says nothing yet");
+                        way = At(2f * picture);
+                        bool still = launch.Look(ref way, System.Math.Max(picture, 0.0167f));
+                        double off = System.Math.Abs(System.Math.Atan2(way.y, way.x) - System.Math.Atan2(first.y, first.x)) * 180.0 / System.Math.PI;
+                        T.Check(still && off <= 1.0, $"{part} to side {side}, pictures of {picture} s: still {still}, {off} degrees from the first look");
+                    }
+        }
+
+        // What is no swing stays told: a beam that is thrown round between the looks, and anything else that turns.
+        [Test]
+        private static void OnlyABeamAndOnlyASlowSwingIsTakenAtItsFirstLook()
+        {
+            foreach (var (what, swings, degrees, sec, said) in new[]
+            {
+                ("a beam, 1.2 degrees in 50 ms", true, 1.2, 0.05f, true), ("another strike", false, 1.2, 0.05f, false), ("a beam thrown round by 20 degrees", true, 20.0, 0.05f, false),
+                ("by 4 degrees in one step", true, 4.0, 0.0167f, false), ("a beam that lies still", true, 0.0, 0.05f, true),
+            })
+            {
+                var launch = new LaunchWay();
+                if (swings) launch.Swings();
+                var way = East;
+                launch.Look(ref way, 0f);
+                way = new Vector2((float)System.Math.Cos(degrees * System.Math.PI / 180), (float)System.Math.Sin(degrees * System.Math.PI / 180));
+                bool still = launch.Look(ref way, sec);
+                T.Check(still == said, $"{what}: still {still}");
+                T.Check(launch.Cut == (said && degrees > 0), what + ": marked");
+            }
+        }
+
         // spells-lightning 2026-12-28_09-32-50, 93.9 s: 172 degrees on the guest, -6 on the host, for the same dart.
         [Test]
         private static void AShotThatTouchedSomebodyBeforeTheLooksStillFlewItsWay()
@@ -233,6 +278,58 @@ namespace WolMultiplayer.Tests
             T.Check(!ball.Look(ref way, Frame) && ball.JustSent && !ball.Waits, "thrown: one more look has to follow");
             way = West;
             T.Check(ball.Look(ref way, Frame) && way.x < 0f && !ball.Unsent && !ball.Cut, "its way, as of any other shot");
+        }
+
+        // moments-3 2027-01-01_21-45-25, 293.6 s: small Chaos Balls that were let go and set off after their target in one long frame, before the first look at their way.
+        [Test]
+        private static void ABallThatSetsOffAfterSomebodyInTheSameFrameSaysHowItWasLetGo()
+        {
+            Vector2 north = new Vector2(0f, 1f);
+            foreach (bool told in new[] { true, false })
+                foreach (int looks in new[] { 0, 1, 4 })
+                {
+                    var ball = new LaunchWay();
+                    Vector2 way;
+                    for (int i = 0; i < looks; i++)
+                    {
+                        way = None;
+                        ball.Look(ref way, Frame);
+                    }
+                    if (told) T.Check(ball.SentOff(West), "nothing met it before");
+                    way = north; // it turns after somebody already
+                    T.Check(!ball.Look(ref way, Frame), "one look says nothing");
+                    way = East;
+                    bool still = ball.Look(ref way, Frame);
+                    T.Check(still == told && (!told || way.x < 0f && !ball.Cut && !ball.Unsent), $"told {told}, {looks} looks in the hand: still {still}, {way.x}, {way.y}");
+                }
+        }
+
+        [Test]
+        private static void OfABallThatIsSentOffTwiceTheLastWayCounts()
+        {
+            var ball = new LaunchWay();
+            ball.SentOff(West);
+            Vector2 way = West;
+            ball.Look(ref way, Frame);
+            T.Check(ball.SentOff(East), "the host's word sends it after somebody");
+            way = East;
+            T.Check(!ball.Look(ref way, Frame), "the looks begin anew");
+            way = East;
+            T.Check(ball.Look(ref way, Frame) && way.x > 0f, "its last way");
+        }
+
+        // A way that is another one from the first is still told: nothing is let off.
+        [Test]
+        private static void WhatMetSomebodyBeforeItWasSentOffKeepsThat()
+        {
+            var ball = new LaunchWay();
+            ball.Touches(East);
+            T.Check(!ball.SentOff(West) && ball.Cut, "what it met says enough");
+            Vector2 way = West;
+            ball.Look(ref way, Frame);
+            way = West;
+            T.Check(ball.Look(ref way, Frame) && way.x > 0f, "the way until then");
+            T.Check(!new LaunchWay().SentOff(None), "no way is none");
         }
 
         [Test]

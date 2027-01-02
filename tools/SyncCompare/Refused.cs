@@ -18,8 +18,9 @@ namespace SyncCompare
     {
         // No other test is judged more mildly by this. The grid holds presses in the same way (MomentsProof.HoldThePress), and so does the random player's form that
         // is made of refused casts (MomentsRandomProof.HoldThePress), but none of its others. cast-back-spinner keeps its one press back until
-        // the blow, and says so in the same way. So do weapons-back-unbegun and speed-per-rest, with the press of a basic cast, and cast-rest with that of its first arcana.
-        private static bool HoldsPresses(string scenario) => System.Text.RegularExpressions.Regex.IsMatch(scenario, @"^(refused-sweep-|(cast-back-spinner|weapons-back-unbegun|speed-per-rest|cast-rest)(-versus)?$|moments(-\d|-rooms|-versus|-random-refused)?$)");
+        // the blow, and says so in the same way. So do weapons-back-unbegun and speed-per-rest, with the press of a basic cast, cast-rest with that of its first arcana,
+        // and statuses-back with those of three dashes.
+        private static bool HoldsPresses(string scenario) => System.Text.RegularExpressions.Regex.IsMatch(scenario, @"^(refused-sweep-|(cast-back-spinner|weapons-back-unbegun|speed-per-rest|cast-rest|statuses-back)(-versus)?$|moments(-\d|-rooms|-versus|-random-refused)?$)");
         // This one lets the host's wizard cast so slowly that the blow comes before the throw, and gives the blow only once the guest shows the field: for that moment the guest
         // has to have it. The host says so too (kind "apart", key "cast"). Only shots, strikes, effects and sounds are left out there: the host's wizard casts as well,
         // so its states and places are judged. The other cast-back scenarios need none of this.

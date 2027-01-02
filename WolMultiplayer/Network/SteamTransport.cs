@@ -93,6 +93,7 @@ namespace WolMultiplayer.Network
             _isHost = true;
             _remoteCapacity = maxRemotePeers;
             _api.SessionRequested = AnswerSession;
+            _lobby.IsPlaying = user => PeerOf(user) != null;
             Begin();
         }
 
@@ -142,7 +143,11 @@ namespace WolMultiplayer.Network
             if (!_running) return;
             _running = false;
             _dialing = false;
-            if (_isHost) _api.SessionRequested = null;
+            if (_isHost)
+            {
+                _api.SessionRequested = null;
+                _lobby.IsPlaying = null;
+            }
             _api.SessionFailed = null;
             Peer[] peers;
             lock (_gate)

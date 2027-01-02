@@ -45,6 +45,15 @@ namespace WolMultiplayer.Network
         /// <summary>GoalNumber of a stun with which a small boss's armor broke for all to see though it was off already (EnemyArmor).</summary>
         internal const byte ArmorGoal = 11;
 
+        /// <summary>GoalNumber of a blow that has nothing else to say, at one whose stun has a clock of its own (BossStars): GoalX is the clock's length, and below 0 the host's has no stars
+        /// (StunShows). With StunGoal and ArmorGoal such a blow says the same in GoalX.</summary>
+        internal const byte ClockGoal = 12;
+
+        internal static bool TellsAClock(byte goalNumber) => goalNumber == ClockGoal || goalNumber == StunGoal || goalNumber == ArmorGoal;
+
+        /// <summary>Of a boss, a small boss, a pinata or a boss dummy in its stun: GoalX is that clock. 0: nobody has said.</summary>
+        internal bool SaysAClock => HasGoal && TellsAClock(GoalNumber) && GoalX != 0f;
+
         internal bool BreaksArmorAgain => HasGoal && GoalNumber == ArmorGoal;
 
         internal bool IsPut => HasGoal && GoalNumber == PutGoal;

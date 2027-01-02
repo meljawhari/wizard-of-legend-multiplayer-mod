@@ -90,6 +90,8 @@ namespace SyncCompare
         // So: each of the name that began on one screen began on the other, and none is left over on either: at one look, then or soon after, there were no more than had only just begun.
         // One that the recorder left out (kind "hid") began all the same, and of two at one spot within a moment it writes the second not at all: two minions shot fireballs side by side, whose smoke lasts
         // for a quarter of a second, 66 ms apart on the host and in one picture on the guest. All 36 balls were there on both screens (spells-fire 2026-12-31_02-10-42, 39.0 s).
+        // In a step that holds the states of enemies back on the guest it begins as much later there (AsLongAfterAHeldBeginning), and a shot that ended too soon here never lit the one that its
+        // partner did (ItsShotWasOverByThen).
         private bool ShortOnesSeenAtOtherMoments(string name, long from, long to, int withinMs)
         {
             const int Least = 3, BeforeMs = 1000, TogetherMs = 250, JustMs = 650, LeftOutMs = 100; // SyncRecorder.SameEffectInterval
@@ -99,13 +101,14 @@ namespace SyncCompare
             bool Beside(Rec a, Rec b) => Math.Sqrt(Math.Pow(a.Num(1) - b.Num(1), 2) + Math.Pow(a.Num(2) - b.Num(2), 2)) <= SamePlace;
             bool AllIn(Recording one, Recording other)
             {
-                var there = Begun(other, from - BeforeMs - TogetherMs, to + TogetherMs);
+                var there = Begun(other, from - BeforeMs - LongestHeldMs, to + LongestHeldMs);
                 var here = Begun(one, from - BeforeMs, to);
                 Rec? partnered = null; // the last one that had a partner of its own
                 return here.Count >= Least && here.All(h =>
                 {
                     int i = there.FindIndex(o => Math.Abs(o.T - h.T) <= TogetherMs && Beside(o, h));
-                    if (i < 0) return partnered != null && h.T - partnered.T <= LeftOutMs && Beside(partnered, h);
+                    if (i < 0) i = there.FindIndex(o => Beside(o, h) && (one == _host ? AsLongAfterAHeldBeginning(h.T, o.T) : AsLongAfterAHeldBeginning(o.T, h.T)));
+                    if (i < 0) return partnered != null && h.T - partnered.T <= LeftOutMs && Beside(partnered, h) || ItsShotWasOverByThen(one, other, h, TogetherMs);
                     there.RemoveAt(i);
                     partnered = h;
                     return true;
@@ -117,6 +120,36 @@ namespace SyncCompare
                 && Between(game.InOrder("lit", name), from, to + withinMs).All(l => l.F[0] == "0");
             bool NoneLeftOver(Recording game) => SawNone(game) || Between(game.InOrder("lit", name), from, to + withinMs).Any(l => l.Num(0) <= Begun(game, l.T - JustMs, l.T).Count);
             return AllIn(_host, _guest) && AllIn(_guest, _host) && NoneLeftOver(_host) && NoneLeftOver(_guest);
+        }
+
+        private const int LongestHeldMs = 500; // the steps hold a state back for 0.2 s, and the line adds its own
+
+        // A step of attack-meets lets each state of an enemy begin 0.2 s later on the guest and names it there (kind "held"). What the enemy does in it comes that much later, 245 to 267 ms with the
+        // line: the glow of each laser orb and of each of the last boss's erasers (attack-meets-4 2027-01-01_17-16-21, 185.4 s). Only if both began as long after that very state.
+        private bool AsLongAfterAHeldBeginning(long host, long guest)
+        {
+            const int FramesMs = 40, StateMs = 1500; // he sends the erasers out 0.5 s after his state began, and they glow 0.15 s later
+            if (guest <= host || guest - host > LongestHeldMs) return false;
+            return Between(_guest.InOrder("held"), guest - StateMs - LongestHeldMs, guest).Any(held =>
+                _guest.InOrder("est", held.Key).Find(s => s.T >= held.T) is { } here && here.F[0] == held.F[0] && here.T - held.T <= LongestHeldMs && here.T <= guest + FramesMs
+                && _host.InOrder("est", held.Key).FindLast(s => s.T <= held.T) is { } there && there.F[0] == held.F[0]
+                && here.T - there.T <= LongestHeldMs && host - there.T is >= -FramesMs and <= StateMs && Math.Abs(guest - here.T - (host - there.T)) <= FramesMs);
+        }
+
+        // An eraser lights its glow once, 0.15 s after it set off, and a touch before that takes it back with the glow unlit (ChaosEraser.FixedUpdate). The guest's boss was held back, so its
+        // second eraser was in a wizard after 0.07 s and the host's after 0.24 s: a glow on the host only (the same run, 186.2 s). Only for what lies on the way of a strike whose partner
+        // set off from the same place, as it should, and was gone younger than this one was then.
+        private bool ItsShotWasOverByThen(Recording one, Recording other, Rec glow, int togetherMs)
+        {
+            const int FlightMs = 1000;
+            const double SameStart = 0.5;
+            static (double, double) At(Rec r, int place) => (r.Num(place), r.Num(place + 1));
+            bool AtOnceOrHeld(Rec a, Rec b) => Math.Abs(a.T - b.T) <= togetherMs || (one == _host ? AsLongAfterAHeldBeginning(a.T, b.T) : AsLongAfterAHeldBeginning(b.T, a.T));
+            return Between(one.InOrder("atk"), glow.T - FlightMs, glow.T).Any(its => its.F.Length > 3
+                && EndOf(one, its) is { } end && end.T >= glow.T && OnTheWay(At(its, 2), At(glow, 1), At(end, 0))
+                && Between(other.InOrder("atk"), its.T - LongestHeldMs, its.T + LongestHeldMs).Any(o => o.F.Length > 3 && o.F[1] == its.F[1]
+                    && Math.Abs(o.Num(2) - its.Num(2)) <= SameStart && Math.Abs(o.Num(3) - its.Num(3)) <= SameStart && AtOnceOrHeld(its, o)
+                    && EndOf(other, o) is { } over && over.T - o.T < glow.T - its.T));
         }
 
         // What comes once a dialogue has been read (rule "cos", afterDialogue) goes on later on the screen that reads for longer. That it comes there "cos" judges, and here for how long it

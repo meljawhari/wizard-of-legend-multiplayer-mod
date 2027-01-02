@@ -102,7 +102,9 @@ namespace WolMultiplayer
             if (!_over.TryGetValue(__instance, out var entity) || entity == null) return true;
             var stun = entity.fsm?.currentState as Entity.HurtState;
             if (StunShows.GoWithTheStun(entity is Player, stun != null, stun != null && ReferenceEquals(EnemyStateSync.StarsOf(stun), __instance))) return false; // OnExit takes them away
-            if (NetManager.IsHost || !EnemyStateSync.StunIsTheHosts(entity, __instance)) return true;
+            if (NetManager.IsHost) return true;
+            if (BossStars.Stay(entity, __instance)) return false;
+            if (!EnemyStateSync.StunIsTheHosts(entity, __instance)) return true;
             if (!_upSince.TryGetValue(__instance, out float since)) _upSince[__instance] = since = Time.time;
             if (StunShows.StayFor(Time.time - since)) return false;
             _upSince.Remove(__instance);

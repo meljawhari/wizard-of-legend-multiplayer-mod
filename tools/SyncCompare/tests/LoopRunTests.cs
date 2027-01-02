@@ -899,6 +899,35 @@ namespace SyncCompare.Tests
             }
         }
 
+        // enemies-flame 2027-01-01_21-56-13, 85.2 s
+        [Test]
+        private static void AFlameSpiritThatIsKilledInTheFrameOfItsBall()
+        {
+            foreach (var (what, clean) in new[]
+            {
+                ("as recorded", true), ("the other way round", true), ("another enemy", false), ("no ball on the guest", false), ("no ball on the host", false), ("the ball of another one", false),
+                ("the ball before this one", false), ("it lived on", false), ("held less long", false), ("long after the ball", false), ("it went on instead of being held", false),
+            })
+            {
+                var s = new Session();
+                bool turned = what == "the other way round";
+                string prefab = what == "another enemy" ? "Knight" : "FlameZoneEnemy";
+                foreach (var side in new[] { s.Host, s.Guest })
+                {
+                    bool guest = side == s.Guest, held = guest != turned;
+                    int ms = held ? what == "held less long" ? 30 : 66 : what == "long after the ball" ? 133 : 83;
+                    double ends = 50.35 + ms / 1000.0;
+                    Enemy(side, prefab, (49, "Attack"), (ends - 0.002, what == "it lived on" ? "Idle" : "Dead"));
+                    side.Add(Picture(50.3, "Attack", "0.50", "1.01", 331, 517)); // the beat before it: how long the picture is
+                    side.Add(Picture(ends, "Attack", held ? "0.00" : "0.50", held ? what == "it went on instead of being held" ? "0.13" : "0.00" : what == "long after the ball" ? "0.63" : "0.53", ms, 517));
+                    if (what == (guest ? "no ball on the guest" : "no ball on the host")) continue;
+                    double ball = what == "the ball before this one" && guest ? 50.0 : held ? ends - 0.004 : 50.416;
+                    side.Add(New(ball, "snd", "900", "FireballCast", what == "the ball of another one" && guest ? "7.00" : "1.00", "2.00", "1", "0", "0", "-1.00", "1.00"));
+                }
+                Check(what, clean, s, "KilledAsItsBallFlew", "pic");
+            }
+        }
+
         // loop, 1491.1 s
         [Test]
         private static void TheWindUpOfAGhoulThatALongFrameSkipped()
@@ -1622,6 +1651,30 @@ namespace SyncCompare.Tests
                     }
                     if (has) side.Add(New(50 + sound, "snd", "900", "WindCircle", x, "2.00", "1", "0", "0", "-1.00", "1.02"));
                     side.Add(New(ends, "went", "mWindSeekerPlayer0.901", "-1.00", "2.00"));
+                }
+                Check(what, clean, s, "LastStepOfASeeker", "snd");
+            }
+        }
+
+        // clear-view-versus-who 2027-01-02_03-41-23, 80.5 s: the guest's flame seeker rolled and went off in one picture, 297 ms after it had come; the host's went off after 299
+        [Test]
+        private static void AStepOfASeekerInThePictureOfItsEnd()
+        {
+            foreach (var (what, hostHas, sound, end, lives, x, clean) in new[]
+            {
+                ("as recorded", false, 297, 314, 299, "-1.00", true), ("on the host alone", true, 297, 314, 299, "-1.00", true),
+                ("the other lived on for two pictures", false, 297, 314, 331, "-1.00", false), ("it went on here after its step", false, 297, 334, 299, "-1.00", false),
+                ("somewhere else", false, 297, 314, 299, "-3.00", false),
+            })
+            {
+                var s = new Session();
+                foreach (bool host in new[] { true, false })
+                {
+                    var side = host ? s.Host : s.Guest;
+                    bool has = host == hostHas;
+                    side.Add(New(50, "min", "10", "FlameSeekerPlayer0", "-1.00", "2.00"));
+                    if (has) side.Add(New(50 + sound / 1000.0, "snd", "900", "FlameLight", x, "2.00", "1", "0", "0", "-1.00", "0.98"));
+                    side.Add(New(50 + (has ? end : lives) / 1000.0, "went", "mFlameSeekerPlayer0.10", "-1.00", "2.00"));
                 }
                 Check(what, clean, s, "LastStepOfASeeker", "snd");
             }

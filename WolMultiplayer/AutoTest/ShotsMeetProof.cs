@@ -49,8 +49,12 @@ namespace WolMultiplayer.AutoTest
     //                             The one thrown back reaches the wizard who cast it before that: it must wait there, not end
     //   own-blade-misses-early-<..>  the same near the wizard: it flies on a little
     //   own-shield-misses-wall-<..>  the one thrown back comes to a wall instead
+    //   taken-in-silence-<co-op|versus>  a blade 4 units beside the way takes the boulder of the host's wizard on the host's screen only. Both must hear the blade once, where it is, and the
+    //                             boulder fall apart, and neither the boulder's blow
     //   ended-at-birth-<co-op|versus>  the wind of an Air Trap Dash that a blade takes in the frame in which it was made, the guest's by the host's word, and a boomerang whose flight is over then:
     //                             the wind must be gone and the boomerang must turn, though the Start of both is still to come (EndedAtBirth.cs)
+    // Without the fix: in Network/EndedBy.cs, "Of(ShotMetKind kind) => EndedBy.Touch": taken-in-silence-* fail, the guest hears the blow; in ShotsMeet.cs, Knock, always the shot's place: they
+    // fail too, the blade is heard 4 units aside.
     // Without the fix: in HostsWord.cs, ClocksStart, without the if with IsOver: ended-at-birth-* fail, the wind flies on and the boomerang turns late.
     // Without the fix: in ShotsMeet.cs, "WayOf(Projectile shot) => shot.moveVector": ends-in-dash-* fail, the guest's was let go at the end of the dash.
     //   own-goes-on-to-somebody-<co-op|versus>  own-goes-on, and right behind that place stands a knight or the host's wizard. The host's fireball strikes there, and the
@@ -93,9 +97,10 @@ namespace WolMultiplayer.AutoTest
         private const float SomebodyAt = 2.5f; // from the middle: some 2 units behind the place where it meets, so that the host's word cannot be there yet
         private const float Near = 1.6f, Beyond = 1.5f;       // of the host's place; further than where it met
         private const int Ends = 0, GoesOn = 1, ThrownBack = 2, RelicShield = 3, KnightShield = 4, BallBursts = 5, BallStays = 6, BallFirst = 7, BallFliesOn = 8, BallWordFirst = 9, EndsAtShield = 10, RingAtShield = 11, RingBoomerang = 12, PastArrow = 13,
-            OwnEnds = 14, OwnGoesOn = 15, OwnPastArrow = 16, OwnThrownBack = 17, Spinner = 18, OwnSpinner = 19, OwnBlade = 20, OwnShield = 21, OwnBladeEarly = 22, OwnShieldWall = 23, Riding = 24, StrikeEnds = 25, StrikeWordFirst = 26, OwnStrikes = 27, Paused = 28, Numbered = 29; // the same as Ends, GoesOn, PastArrow and ThrownBack, with a shot of the guest's own wizard
+            OwnEnds = 14, OwnGoesOn = 15, OwnPastArrow = 16, OwnThrownBack = 17, Spinner = 18, OwnSpinner = 19, OwnBlade = 20, OwnShield = 21, OwnBladeEarly = 22, OwnShieldWall = 23, Riding = 24, StrikeEnds = 25, StrikeWordFirst = 26, OwnStrikes = 27, Paused = 28, Silent = 29, Numbered = 30; // the same as Ends, GoesOn, PastArrow and ThrownBack, with a shot of the guest's own wizard
         private static readonly string[] Names = new[] { "ends", "goes-on", "thrown-back", "relic-shield", "knight-shield", "ball-bursts", "ball-stays", "ball-touched-first", "ball-flies-on", "ball-word-first", "ends-at-shield", "ring-at-shield", "ring-boomerang", "goes-on-past-arrow",
-            "own-ends", "own-goes-on", "own-goes-on-past-arrow", "own-thrown-back", "spinner-goes-on", "own-spinner-goes-on", "own-blade-misses", "own-shield-misses", "own-blade-misses-early", "own-shield-misses-wall", "ends-in-dash", "strike-ends", "strike-word-first", "own-goes-on-to-somebody", "ends-between-strikes" }.Concat(NumberedShots.Names).ToArray();
+            "own-ends", "own-goes-on", "own-goes-on-past-arrow", "own-thrown-back", "spinner-goes-on", "own-spinner-goes-on", "own-blade-misses", "own-shield-misses", "own-blade-misses-early", "own-shield-misses-wall", "ends-in-dash", "strike-ends", "strike-word-first", "own-goes-on-to-somebody", "ends-between-strikes",
+            "taken-in-silence" }.Concat(NumberedShots.Names).ToArray();
         private const float ShotSpeed = 32f; // units a second, as a fireball flies (0.32 in each step of 0.01 s; 20 was wrong): so far an own shot is ahead of the host's
         private const string BoomerangId = "UseEarthBoomerang", StrikeId = "UseLightningXStrike";
         private const float SameCorner = 0.8f; // it flies about 2.5 units from one corner to the next
@@ -105,13 +110,15 @@ namespace WolMultiplayer.AutoTest
         private static bool IsMissed(int kind) => kind >= OwnBlade && kind <= OwnShieldWall;
         private static bool IsShield(int kind) => kind == OwnShield || kind == OwnShieldWall;
         private static bool IsSpinner(int kind) => kind == Spinner || kind == OwnSpinner;
-        private static int Alike(int kind) => kind == OwnEnds ? Ends : kind == OwnGoesOn ? GoesOn : kind == OwnPastArrow ? PastArrow : kind == OwnThrownBack ? ThrownBack : kind == StrikeWordFirst ? StrikeEnds : IsSpinner(kind) || IsMissed(kind) || kind == OwnStrikes ? GoesOn : kind;
+        private static int Alike(int kind) => kind == OwnEnds || kind == Silent ? Ends : kind == OwnGoesOn ? GoesOn : kind == OwnPastArrow ? PastArrow : kind == OwnThrownBack ? ThrownBack : kind == StrikeWordFirst ? StrikeEnds : IsSpinner(kind) || IsMissed(kind) || kind == OwnStrikes ? GoesOn : kind;
         private static bool IsStrike(int kind) => kind == StrikeEnds || kind == StrikeWordFirst;
         private static int CasterOf(int kind) => IsOwn(kind) ? Guest : 0;
 
         private static bool IsRing(int kind) => kind == RingAtShield || kind == RingBoomerang;
-        private static string ArcanaOf(int kind) => kind == RingBoomerang ? BoomerangId : kind == Riding ? DashId : kind == Paused ? ChannelId : IsStrike(kind) ? StrikeId : kind >= Numbered ? NumberedShots.Basic : IsSpinner(kind) ? SpinnerId : ArcanaId;
+        private static string ArcanaOf(int kind) => kind == RingBoomerang ? BoomerangId : kind == Riding ? DashId : kind == Paused ? ChannelId : kind == Silent ? RockId : IsStrike(kind) ? StrikeId : kind >= Numbered ? NumberedShots.Basic : IsSpinner(kind) ? SpinnerId : ArcanaId;
         private static int SlotOf(int kind) => IsDash(kind) ? 1 : IsSpinner(kind) || kind >= Numbered ? 0 : ArcanaSlot;
+        private const string RockId = "UseThrowBoulder", Blow = "ExplosionShort", OfTheBlade = "ImpactNegate", InPieces = "ImpactEarthAlt";
+        private static readonly Dictionary<string, List<Vector2>> _heard = new Dictionary<string, List<Vector2>>(); // on this screen, in this step
         private const string SpinnerId = "AirSpinBasic", DashId = "WaterDash", ChannelId = "AirChannelDash";
         private static bool IsDash(int kind) => kind == Riding || kind == Paused;
         private const float TakenAfter = 0.3f, ReadAfter = 2.5f, HoldsSec = 1f, ArrowTakenAfter = 1f, PastThePlace = 1.5f; // units of a dash of five; the last is ShotEnd's Near
@@ -163,6 +170,8 @@ namespace WolMultiplayer.AutoTest
             InputCapture.SetScriptedProvider(Poll);
             GuestClaims.BelieveAll = true;
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), "Emit"), postfix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(Flashes)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), prefix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(Hears)));
+            _heard.Clear();
             _burst = null;
             _wordWaits = _letGo = false;
             _standsSince = 0f;
@@ -179,6 +188,15 @@ namespace WolMultiplayer.AutoTest
         }
 
         private static string? _burst; // with whose attack the last one came
+
+        private static void Hears(string __0, Vector2? __1)
+        {
+            if (__1 == null || __0 != Blow && __0 != OfTheBlade && __0 != InPieces) return;
+            if (!_heard.TryGetValue(__0, out var places)) _heard[__0] = places = new List<Vector2>();
+            places.Add(__1.Value);
+        }
+
+        private static List<Vector2> Heard(string sound) => _heard.TryGetValue(sound, out var places) ? places : new List<Vector2>();
 
         private static bool MayRead() => !_wordWaits;
 
@@ -274,6 +292,7 @@ namespace WolMultiplayer.AutoTest
                     yield return Only(NameOfStep(kind, versus), () => ShotStep(kind, versus));
                 yield return Only(NameOfStep(OwnStrikes, versus), () => StrikeStep(versus));
                 yield return Only(NameOfStep(Paused, versus), () => ShotStep(Paused, versus));
+                yield return Only(NameOfStep(Silent, versus), () => ShotStep(Silent, versus));
                 for (int kind = Numbered; kind < Names.Length; kind++)
                     yield return Only(NameOfStep(kind, versus), () => NumberStep(kind, versus));
                 for (int kind = RingAtShield; kind <= RingBoomerang; kind++)
@@ -407,6 +426,7 @@ namespace WolMultiplayer.AutoTest
                     case EndsAtShield:
                         if (guest.End.x - host.End.x > near) problems.Add("the guest's flew on");
                         if (host.End.x - guest.End.x > Near) problems.Add("the guest's ended too soon");
+                        if (kind == Silent) Listen(host, guest, problems);
                         if (kind == EndsAtShield && host.Flashes != 1) problems.Add("the host's shield did not flash, so this shows nothing");
                         if (kind == EndsAtShield && guest.Flashes != 1) problems.Add($"{guest.Flashes} flashes on the guest's screen");
                         break;
@@ -657,6 +677,19 @@ namespace WolMultiplayer.AutoTest
             _done++;
         }
 
+        private static void Listen(Report host, Report guest, List<string> problems)
+        {
+            if (host.Blades != 1 || host.Blows != 0 || host.Pieces != 1)
+                problems.Add($"the host heard the blade {host.Blades} times, the blow {host.Blows} times and {host.Pieces} boulders fall apart, so this shows nothing");
+            if (Vector2.Distance(host.Blade, host.Place) < 2f * Near) problems.Add("the host's blade was at the boulder, so this shows nothing");
+            if (guest.Blows != 0) problems.Add($"the guest heard the boulder's blow {guest.Blows} times");
+            if (guest.Pieces != 1) problems.Add($"the guest heard {guest.Pieces} boulders fall apart");
+            if (guest.Blades != 1) problems.Add($"the guest heard the blade {guest.Blades} times");
+            else if (Vector2.Distance(host.Blade, guest.Blade) > SameSound) problems.Add($"the guest heard the blade {Vector2.Distance(host.Blade, guest.Blade):F2} units from where it is");
+        }
+
+        private const float SameSound = 0.1f;
+
         // What a screen says of its shot: where it ended, how far it came, and where it met something.
         private struct Report
         {
@@ -664,11 +697,14 @@ namespace WolMultiplayer.AutoTest
             public float Farthest;
             public bool Met;
             public int Flashes; // of a shield that throws one back
+            public Vector2 Blade; // where it was heard last
+            public int Blades, Blows, Pieces; // how often each was heard, for taken-in-silence
 
             public static Report Of(string text)
             {
                 var n = text.Split(',').Select(t => float.Parse(t, CultureInfo.InvariantCulture)).ToArray();
-                return new Report { End = new Vector2(n[0], n[1]), Farthest = n[2], Met = n[3] > 0f, Place = new Vector2(n[4], n[5]), Flashes = (int)n[6] };
+                return new Report { End = new Vector2(n[0], n[1]), Farthest = n[2], Met = n[3] > 0f, Place = new Vector2(n[4], n[5]), Flashes = (int)n[6],
+                    Blade = new Vector2(n[7], n[8]), Blades = (int)n[9], Blows = (int)n[10], Pieces = (int)n[11] };
             }
         }
 
@@ -725,7 +761,7 @@ namespace WolMultiplayer.AutoTest
             }
             _cast = Test.IsHostRole != IsOwn(kind) && !_fired;
             if (!_fired) _shot = Fired();
-            if (IsStrike(kind) && _shot != null && !_shot.gameObject.activeInHierarchy) _shot = null;
+            if ((IsStrike(kind) || kind == Silent) && _shot != null && !_shot.gameObject.activeInHierarchy) _shot = null;
             if (_shot != null) Follow(_shot, kind);
             else if (_fired) _wordWaits = false;
             string says = Said();
@@ -741,6 +777,7 @@ namespace WolMultiplayer.AutoTest
             _maker?.Clear();
             _cast = _fired = _hasMet = _blewUp = _flew = _atWall = false;
             _flashes = 0;
+            _heard.Clear();
             _letGo = false;
             _wordWaits = IsDash(kind) && !Test.IsHostRole;
             _standsSince = 0f;
@@ -760,16 +797,16 @@ namespace WolMultiplayer.AutoTest
                 _ring.Initialize("ShotsMeetTest", _ringAt.transform);
             }
             if (Test.IsHostRole != IsOwn(kind)) GiveArcana(kind);
-            if (Test.IsHostRole == IsMissed(kind) || kind != ThrownBack && kind != OwnThrownBack && kind != EndsAtShield && !IsDash(kind) && !IsMissed(kind)) return;
+            if (Test.IsHostRole == IsMissed(kind) || kind != ThrownBack && kind != OwnThrownBack && kind != EndsAtShield && kind != Silent && !IsDash(kind) && !IsMissed(kind)) return;
             // Of the wizard who does not cast, but it stays where it is.
             var other = Wizard(Guest - CasterOf(kind));
-            _shieldAside = kind == EndsAtShield || IsDash(kind);
+            _shieldAside = kind == EndsAtShield || kind == Silent || IsDash(kind);
             _shield = UnityEngine.Object.Instantiate(ReflectShield.Prefab, Middle + ((IsMissed(kind) ? MissedAfter + MissedShieldAhead : ShieldAt) - 3f) * Vector2.right + (_shieldAside ? 4f : 0f) * Vector2.up, Quaternion.identity).GetComponent<ReflectShield>();
             _shield.parentEntity = other;
             _shield.parentObject = other.gameObject;
             _shield.skillCategory = "ShotsMeetTest";
             _shield.useDuration = _shield.useReflectCount = false;
-            if (!IsShield(kind) && IsMissed(kind) || IsDash(kind)) _shield.GetComponentInChildren<NegateProjectiles>(true).reflect = false; // as a blade: it takes the shot away
+            if (!IsShield(kind) && IsMissed(kind) || IsDash(kind) || kind == Silent) _shield.GetComponentInChildren<NegateProjectiles>(true).reflect = false; // as a blade: it takes the shot away
         }
 
         // The blade or shield of the guest's own wizard takes the shot on this screen only. It counts only if the shot is out of sight or turned then.
@@ -793,6 +830,7 @@ namespace WolMultiplayer.AutoTest
         private Projectile? Fired()
         {
             var shot = (IsSpinner(_kind) ? SceneThings.All<AirSpinner>().Cast<Projectile>() : _kind == RingBoomerang ? SceneThings.All<EarthBoomerang>().Cast<Projectile>()
+                : _kind == Silent ? SceneThings.All<Boulder>().Cast<Projectile>()
                 : _kind == Riding ? SceneThings.All<WaterBallProjectile>().Cast<Projectile>()
                 : IsStrike(_kind) ? SceneThings.All<LightningXStrike>().OrderBy(AttackDice.SeedOf).Cast<Projectile>()
                 : _kind == Paused ? SceneThings.All<WindArcherChargedArrow>().OrderBy(a => a.transform.position.x).Cast<Projectile>() : SceneThings.All<Fireball>().Cast<Projectile>())
@@ -864,6 +902,11 @@ namespace WolMultiplayer.AutoTest
                 }
                 _hasMet = true;
                 _met = at;
+                if (kind == Silent)
+                {
+                    Negates.Invoke(_shield!.GetComponentInChildren<NegateProjectiles>(true), new object[] { shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the boulder's own collider") });
+                    return;
+                }
                 if (IsRing(kind))
                 {
                     Negates.Invoke(_ring!.GetComponentInChildren<NegateProjectiles>(true), new object[] { shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the shot's own collider") });
@@ -924,7 +967,8 @@ namespace WolMultiplayer.AutoTest
 
         // Where the shot of this step ended.
         private string Said() => !_fired || _shot != null ? None
-            : string.Join(",", new[] { _last.x, _last.y, _farthest, _hasMet ? 1f : 0f, _met.x, _met.y, _kind == Riding ? _letGo ? 1f : 0f : _kind == Paused ? Test.IsHostRole ? _taken ? 1f : 0f : !_read ? -1f : _strikesAfter : _flashes }.Select(n => n.ToString("F2", CultureInfo.InvariantCulture)).ToArray());
+            : string.Join(",", new[] { _last.x, _last.y, _farthest, _hasMet ? 1f : 0f, _met.x, _met.y, _kind == Riding ? _letGo ? 1f : 0f : _kind == Paused ? Test.IsHostRole ? _taken ? 1f : 0f : !_read ? -1f : _strikesAfter : _flashes,
+                Heard(OfTheBlade).LastOrDefault().x, Heard(OfTheBlade).LastOrDefault().y, Heard(OfTheBlade).Count, Heard(Blow).Count, Heard(InPieces).Count }.Select(n => n.ToString("F2", CultureInfo.InvariantCulture)).ToArray());
 
         private void ObeyBall(string[] order, bool isNew, int kind)
         {

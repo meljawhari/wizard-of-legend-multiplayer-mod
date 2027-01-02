@@ -46,7 +46,20 @@ namespace WolMultiplayer.AutoTest
     //   refused-dash-portal    a Chaos Dash that the host's wizard never does: its press waits there (the test holds it) until the guest's has begun, and meets the stun of a blow. The portal that the
     //                          guest saw goes with the word. In moments-random-fight 2026-12-31_04-05-26 (135.1 s) it stayed on both guests' screens. In -3p the third player's screen is asked.
     //                          Without the fix: in RefusedLooks.TakeBack, "wasPlain = true;" first. Expected then: it fails, the portal is seen for half a second after the blow.
-    // refused-cold-3p, refused-cold-versus-3p: only that one and
+    //   refused-dash-gust      a plain Ice Dash of the guest begins in the very picture in which the blow comes that the host's wizard got before it met the press (the guest's screen keeps the blow back until
+    //                          then). The gust of air goes with the word that the press was refused (clear-view-versus-who 2027-01-02_03-09-16, 44.8 s). The third player's screen is not asked: there the
+    //                          copy meets the press only after the blow.
+    //                          Without the fix: in RefusedLooks.Stands, "false && ". Expected then: it fails, the gust is seen for some frames after the word.
+    //   refused-nova-circle    the same with a Shock Nova, whose circle on the floor goes with it. The stun of the blow ends the cast first, and the nova lets go of its circle there, which then faded
+    //                          by itself (clear-view-versus-4p 2027-01-02_02-21-00, 82.6 s). In -3p the third player's screen is asked.
+    //                          Without the fix: in RefusedLooks.Drawn, "return;" first. Expected then: it fails, the circle is seen for some frames after the nova was taken back.
+    //   refused-drop-field     the same as the gust with a Thunder Drop: the guest's has leapt for 0.06 s as its screen shows the blow. The field of lightning where it would have come down, which goes on until
+    //                          the arcana stops it, goes with the host's word (clear-view-versus-4p 2027-01-02_05-06-31, 47.8 s). The third player's screen is not asked, as with the gust.
+    //                          Without the fix: in RefusedLooks.GoesOn, "return;" first. Expected then: it fails, the field is seen for some frames after the word.
+    //   held-nova-hums         the host's wizard charges its Shock Nova too, and a blow takes it there before it goes off. Its hum was on both screens and goes on to its end, and its circle fades. The hum
+    //                          broke off after 32 to 57 ms (clear-view-versus-4p 2027-01-02_03-15-36, 80.9 s). In -3p the third player's screen is asked.
+    //                          Without the fix: in LateShots.EndCast, "wasHeld: false". Expected then: it fails with a sound that was cut off.
+    // refused-cold-3p, refused-cold-versus-3p: only those three without the gust, and
     //   cold-dash-friend       the guest's dash has everything on its own screen and on the host's; its copy on the third player's screen has no charge yet, and dashes with everything
     //                          all the same. Without the fix: in ColdDashes.Before, for Goes.Full, only "cooldown.Reset();". Expected then: it fails with a plain dash of the copy.
     // Without the fix for -both and -held: in CastHands.cs let NextDashIsTold begin with "plain = false; return false;". Then they fail with a full dash on the host.
@@ -137,6 +150,8 @@ namespace WolMultiplayer.AutoTest
             {
                 if (Test.Wants(Friends)) yield return EachTime(DashOfAFriend);
                 if (Test.Wants(Portals)) yield return EachTime(DashWithPortal);
+                if (Test.Wants(Circles)) yield return EachTime(() => UntilMet(Circles, NovaWithCircle));
+                if (Test.Wants(Hums)) yield return EachTime(() => UntilMet(Hums, NovaHeldThere));
                 yield break;
             }
             for (int i = 0; i < Rests.Length; i++)
@@ -156,6 +171,10 @@ namespace WolMultiplayer.AutoTest
             if (Test.Wants(Swoosh)) yield return EachTime(() => UntilMet(Swoosh, one => DashHeard(one, Swoosh, SwooshHeard, new[] { "StandardDash" }, "WindBlastSharp"))); // and this one
             if (Test.Wants(Slash)) yield return EachTime(() => UntilMet(Slash, one => DashHeard(one, Slash, SlashHeard, new[] { "ChaosDash", SlashThere }, ClonesThere))); // and this one
             if (Test.Wants(Portals)) yield return EachTime(DashWithPortal); // and this one
+            if (Test.Wants(Gusts)) yield return EachTime(() => UntilMet(Gusts, DashWithGust)); // and this one
+            if (Test.Wants(Fields)) yield return EachTime(() => UntilMet(Fields, DropWithField));
+            if (Test.Wants(Circles)) yield return EachTime(() => UntilMet(Circles, NovaWithCircle));
+            if (Test.Wants(Hums)) yield return EachTime(() => UntilMet(Hums, NovaHeldThere));
             if (Test.Wants(DovesGo)) yield return EachTime(RefuseDoves); // the last one: the relic stays
         }
 
@@ -163,7 +182,7 @@ namespace WolMultiplayer.AutoTest
 
         private static string FirstOf(int refused) => $"refused-taken-back-{refused + 1}"; // its other two go with it
 
-        public override Func<IEnumerable<string>> StepNames => () => _withFriend ? new[] { Friends, Portals } : Rests.Select((_, i) => FirstOf(i)).Concat(new[] { HostsRests, GuestsRests, Both, Held, Again, Arrows, Flames, PlainPortals, Swoosh, Slash, Portals, DovesGo });
+        public override Func<IEnumerable<string>> StepNames => () => _withFriend ? new[] { Friends, Portals, Circles, Hums } : Rests.Select((_, i) => FirstOf(i)).Concat(new[] { HostsRests, GuestsRests, Both, Held, Again, Arrows, Flames, PlainPortals, Swoosh, Slash, Portals, Gusts, Fields, Circles, Hums, DovesGo });
 
         private IEnumerator Refuse(int step, float restSec)
         {
@@ -352,7 +371,11 @@ namespace WolMultiplayer.AutoTest
             if (_listens && __result != null) _sounds.Add(new KeyValuePair<string, AudioSource>(__0, __result));
         }
 
-        private static void BeforeTheWord(int slot, bool wasPlain, out KeyValuePair<string, AudioSource>[]? __state) => __state = _listens && wasPlain && slot == Guest ? _played : null;
+        private static void BeforeTheWord(int slot, bool wasPlain, out KeyValuePair<string, AudioSource>[]? __state)
+        {
+            if (!wasPlain && slot == Guest) _running?.WordOfTheGust();
+            __state = _listens && wasPlain && slot == Guest ? _played : null;
+        }
 
         private static void AfterTheWord(KeyValuePair<string, AudioSource>[]? __state)
         {
@@ -443,6 +466,117 @@ namespace WolMultiplayer.AutoTest
                 + $"dashes: {Number(0)} on the guest's screen, {Number(0, sees)} on the one that is asked, {_dashes} on the host's; the portal was there in {before} frames before the blow and for {after:F2} s and {Number(8, sees)} frames after it, the blow showed={struck}, the end came with the word={Number(9, sees)} and its sound was heard={Number(10, sees)}");
         }
 
+        private const string Circles = "refused-nova-circle", ShockNovaId = "UseShockNova", NovaCast = "nova";
+        private const int Nova = 2; // the arcana's place: the Fireball keeps its own
+        private const float NovaHeldSec = 1.5f; // until the blow: let go sooner, it goes off
+        private int _novas, _circles, _circlesAfter; // the last two: frames with a circle before the nova was taken back, and from that on
+        private int _novasBack, _wordFrame;
+
+        private IEnumerator NovaWithCircle(Attempt attempt)
+        {
+            int sees = _withFriend ? Third : Guest;
+            Order("arm" + NovaCast);
+            yield return Within(LimitSec, () => HostSays("ready") && GuestSays() == "ready" && GuestSays(sees) == "ready");
+            _holdsPress = true;
+            SyncRecorder.PressHeld(Guest, true);
+            Order(NovaCast);
+            yield return Within(LimitSec, () => Number(5) > 0f && Number(5, sees) > 0f);
+            var wizard = Wizard(Guest);
+            var by = Wizard(0);
+            wizard.health.invulnerable = false;
+            wizard.health.TakeDamage(new AttackInfo { entity = by, skillID = "RefusedNova", damage = 1, canHitStun = true, hitStunDurationModifier = 1f, attackerPosition = by.transform.position }, by);
+            _holdsPress = false;
+            SyncRecorder.PressHeld(Guest, false);
+            yield return Wait(SettleSec);
+            float before = Number(5, sees), struck = Number(6, sees), back = Number(7, sees), after = Number(8, sees);
+            string detail = $"casts: {Number(0)} on the guest's screen, {Number(0, sees)} on the one that is asked, {_novas} on the host's; the circle was there in {before} frames before the nova was taken back "
+                + $"and in {after} from then on; the blow had shown by then={struck}, novas taken back: {back}";
+            // The word before the blow: the nova still has its circle then, which goes with it in any case.
+            string? missed = _novas != 0 ? "the host's wizard cast it too" : Number(0, sees) != 1f ? "not one cast there" : before <= 0f ? "no circle was there before the blow" : struck != 1f ? "the blow did not show before the word" : null;
+            if (missed != null)
+            {
+                attempt.Miss(missed + ". " + detail);
+                yield break;
+            }
+            Check(Circles, back == 1f && after == 0f, detail);
+        }
+
+        private const string Fields = "refused-drop-field", ThunderDropId = "UseThunderDrop", DropCast = "drop", Lightning = "LightningField";
+        private const float LeapsSec = 0.06f; // of 0.25 s: the blow shows in the middle of the leap
+        private float _leaptAt;
+
+        private IEnumerator DropWithField(Attempt attempt)
+        {
+            Order("arm" + DropCast);
+            yield return Within(LimitSec, () => HostSays("ready") && GuestSays() == "ready");
+            Order(DropCast);
+            yield return Within(LimitSec, () => Number(1) == 1f);
+            var wizard = Wizard(Guest);
+            var by = Wizard(0);
+            wizard.health.invulnerable = false;
+            wizard.health.TakeDamage(new AttackInfo { entity = by, skillID = "RefusedDrop", damage = 1, canHitStun = true, hitStunDurationModifier = 1f, attackerPosition = by.transform.position }, by);
+            yield return Within(LimitSec, () => Number(0) > 0f);
+            yield return Wait(SettleSec);
+            float after = Number(5);
+            string detail = $"casts: {Number(0)} on the guest's screen, {_novas} on the host's; the blow was there as it leapt={Number(2)}; the field was seen in {Number(3)} frames before the word, as it came={Number(4)}, and in {after} frames after it";
+            string? missed = _novas != 0 ? "the host's wizard cast it too" : Number(0) != 1f ? "not one cast on the guest's screen" : Number(2) != 1f ? "the blow did not come in the leap" : Number(4) != 1f ? "no field was seen as the word came" : null;
+            if (missed != null)
+            {
+                attempt.Miss(missed + ". " + detail);
+                yield break;
+            }
+            Check(Fields, after == 0f, detail);
+        }
+
+        private static bool SeesAField() => SceneThings.All<ParticleEffect>().Any(one => one.name.StartsWith(Lightning, StringComparison.Ordinal) && one.GetComponentsInChildren<ParticleSystem>().Any(p => p.particleCount > 0));
+
+        private const string Hums = "held-nova-hums", HeldNova = "novaheld";
+        private bool _hums, _hummed; // now, and in the last frame before the nova was taken back
+        private int _cutBefore, _wipedBefore;
+
+        private IEnumerator NovaHeldThere(Attempt attempt)
+        {
+            int sees = _withFriend ? Third : Guest;
+            Order("arm" + HeldNova);
+            yield return Within(LimitSec, () => HostSays("ready") && GuestSays() == "ready" && GuestSays(sees) == "ready");
+            Order(HeldNova);
+            yield return Within(LimitSec, () => _novas > 0 && Number(5) > 0f && Number(5, sees) > 0f && Number(1, sees) > 0f);
+            var wizard = Wizard(Guest);
+            var by = Wizard(0);
+            bool isHeld = wizard.fsm.currentState is Player.UseShockNova nova && !nova.skillExecuted;
+            wizard.health.invulnerable = false;
+            wizard.health.TakeDamage(new AttackInfo { entity = by, skillID = "HeldNova", damage = 1, canHitStun = true, hitStunDurationModifier = 1f, attackerPosition = by.transform.position }, by);
+            yield return Wait(SettleSec);
+            float back = Number(7, sees), hummed = Number(2, sees), cut = Number(3, sees), wiped = Number(9, sees);
+            string detail = $"casts: {Number(0, sees)} on the screen that is asked, {_novas} on the host's, still held there at the blow={isHeld}; novas taken back: {back}, heard just before={hummed}; "
+                + $"sounds cut off: {cut}, circles and other looks taken away: {wiped}";
+            string? missed = _novas != 1 || Number(0, sees) != 1f ? "not one cast on each screen" : !isHeld ? "the host's had gone off" : hummed != 1f ? "no hum was heard as the nova was taken back" : null;
+            if (missed != null)
+            {
+                attempt.Miss(missed + ". " + detail);
+                yield break;
+            }
+            Check(Hums, back == 1f && cut == 0f && wiped == 0f, detail);
+        }
+
+        // Guest and friend: every frame, after the host's words of it.
+        private void WatchCircle(Player wizard)
+        {
+            if (_struckAt == 0f && wizard.fsm.currentStateName == "Hurt") _struckAt = Time.unscaledTime;
+            if (_wordFrame == 0 && RefusedThings.TakenBack[Guest] > _novasBack)
+            {
+                _wordFrame = Time.frameCount;
+                _struckByTheWord = _struckAt > 0f;
+            }
+            if (_wordFrame == 0) _hummed = _hums;
+            _hums = RefusedSounds.HearsANova;
+            if (!SceneThings.All<CastingCircle>().Any(one => one.gameObject.activeInHierarchy)) return;
+            if (_wordFrame == 0) _circles++;
+            else _circlesAfter++;
+        }
+
+        private bool _struckByTheWord;
+
         // Guest and friend: every frame.
         private void WatchPortal(Player wizard)
         {
@@ -459,6 +593,54 @@ namespace WolMultiplayer.AutoTest
                 _portalAfter = Time.unscaledTime - _struckAt;
                 _framesAfter = Time.frameCount - _struckFrame;
             }
+        }
+
+        private const string Gusts = "refused-dash-gust", IceDash = "IceDash", GustDash = "dashgust";
+        private bool _keepsBlow, _blowCame, _gustAtWord; // guest: until its dash begins; the blow was here by then; the gust was still seen as the word came
+        private int _gusts, _gustsAfter, _gustWord; // guest: frames with a gust before the word and after it, and the frame of the word
+
+        private IEnumerator DashWithGust(Attempt attempt)
+        {
+            Order("arm" + GustDash);
+            yield return Within(LimitSec, () => HostSays("ready") && GuestSays() == "ready");
+            Order(GustDash);
+            yield return Within(LimitSec, () => Number(5) == 1f);
+            var wizard = Wizard(Guest);
+            var by = Wizard(0);
+            wizard.health.invulnerable = false;
+            wizard.health.TakeDamage(new AttackInfo { entity = by, skillID = "RefusedGust", damage = 1, canHitStun = true, hitStunDurationModifier = 1f, attackerPosition = by.transform.position }, by);
+            yield return Within(LimitSec, () => Number(0) > 0f);
+            yield return Wait(SettleSec);
+            float after = Number(9);
+            string detail = $"dashes: {Number(0)} on the guest's screen, {_dashes} on the host's, with everything: {Number(2)}; the blow was there as the dash began={Number(6)}; the gust was seen in {Number(7)} frames before the word, "
+                + $"as it came={Number(8)}, and in {after} frames after it";
+            string? missed = _dashes != 0 ? "the host's wizard dashed too" : Number(0) != 1f ? "not one dash on the guest's screen" : Number(2) != 0f ? "the guest's was a full one, which has no gust"
+                : Number(6) != 1f ? "the blow did not come in the picture of the dash" : Number(8) != 1f ? "no gust was seen as the word came" : null;
+            if (missed != null)
+            {
+                attempt.Miss(missed + ". " + detail);
+                yield break;
+            }
+            Check(Gusts, after == 0f, detail);
+        }
+
+        private bool SeesIt() => _button == Dash ? SeesAGust() : SeesAField();
+        private static bool SeesAGust() => SceneThings.All<DashAirBurst>().Any(one => one.gameObject.activeInHierarchy);
+
+        // Guest: right before anything is taken back.
+        private void WordOfTheGust()
+        {
+            if (_gustWord != 0 || (_button == Dash ? _dashes : _leaptAt > 0f ? 1 : 0) == 0) return;
+            _gustWord = Time.frameCount;
+            _gustAtWord = SeesIt();
+        }
+
+        // Guest: every frame.
+        private void WatchGust()
+        {
+            if (Time.frameCount == _gustWord || !SeesIt()) return;
+            if (_gustWord == 0) _gusts++;
+            else _gustsAfter++;
         }
 
         private IEnumerator DashLater(bool together)
@@ -570,25 +752,40 @@ namespace WolMultiplayer.AutoTest
                 wizard.skillEnterEventHandlers += skill =>
                 {
                     if (ReferenceEquals(skill, wizard.assignedSkills[Fireball])) _here++;
+                    if (ReferenceEquals(skill, wizard.assignedSkills[Nova]))
+                    {
+                        _novas++;
+                        _leaptAt = Time.unscaledTime;
+                    }
                     if (!ReferenceEquals(skill, wizard.assignedSkills[Dash])) return;
                     _dashes++;
+                    if (_keepsBlow)
+                    {
+                        _keepsBlow = false;
+                        _blowCame = WizardHitSync.KeptBack > 0;
+                        WizardHitSync.HoldUntil = 0; // it shows later in this very frame
+                    }
                     if (skill is Player.BaseDashState dash && dash.cooldownReady) _full++;
                 };
             }
             bool ofDash = order[1].Contains("dash");
             bool ofDoves = order[1].Contains("doves");
-            int button = ofDash ? Dash : Fireball;
+            bool ofNova = order[1].Contains(NovaCast);
+            bool ofDrop = order[1].Contains(DropCast);
+            int button = ofDash ? Dash : ofNova || ofDrop ? Nova : Fireball;
             var arcana = wizard.assignedSkills[button];
             if (order[1].StartsWith("arm", StringComparison.Ordinal))
             {
-                string wears = order[1] == "arm" + ArrowDash ? Channel : order[1] == "arm" + FlameDash ? ShieldDash : order[1] == "arm" + PortalDash || order[1] == "arm" + PortalsHeard ? ChaosDash : order[1] == "arm" + SwooshHeard ? "Dash" : order[1] == "arm" + SlashHeard ? "ChaosCloneDash" : "";
+                string wears = order[1] == "arm" + ArrowDash ? Channel : order[1] == "arm" + FlameDash ? ShieldDash : order[1] == "arm" + PortalDash || order[1] == "arm" + PortalsHeard ? ChaosDash : order[1] == "arm" + SwooshHeard ? "Dash" : order[1] == "arm" + SlashHeard ? "ChaosCloneDash" : order[1] == "arm" + GustDash ? IceDash : ofNova ? ShockNovaId : ofDrop ? ThunderDropId : "";
                 if (isNew)
                 {
+                    _keepsBlow = false;
+                    WizardHitSync.HoldUntil = 0; // of a try that was missed
                     _keepsCold = _keepsReady = _restsAtThePress = false;
                     if (wears != "" && InputCapture.LocalSlot == Guest)
                     {
                         var hand = wizard.assignedSkills.Select(PlayerConfigSync.ArcanaOf).ToArray();
-                        Wardrobe.Put(hand, Dash, new RunArcana { Id = wears });
+                        Wardrobe.Put(hand, button, new RunArcana { Id = wears });
                         PlayerConfigSync.GiveArcana(wizard, hand, PlayerConfigSync.ArcanaOf(wizard.stockSkill));
                         PlayerConfigSync.Hurry();
                         arcana = wizard.assignedSkills[button];
@@ -607,6 +804,12 @@ namespace WolMultiplayer.AutoTest
             if (isNew)
             {
                 _here = _dashes = _full = 0;
+                _novas = _circles = _circlesAfter = _wordFrame = 0;
+                _struckByTheWord = false;
+                _novasBack = RefusedThings.TakenBack[Guest];
+                _hums = _hummed = false;
+                _cutBefore = RefusedSounds.EndedWithThings;
+                _wipedBefore = RefusedLooks.Ended;
                 _dovesBefore = _doves.Count;
                 _arrows = 0;
                 _ofArrows.Clear();
@@ -623,10 +826,15 @@ namespace WolMultiplayer.AutoTest
                 _ended = _endHeard = false;
                 _endsDash = order[1] == "arm" + PortalDash || order[1] == PortalDash;
                 _ofOrders.Clear();
+                _blowCame = _gustAtWord = false;
+                _gusts = _gustsAfter = _gustWord = 0;
                 _backBefore = LateShots.TakenBack[Guest];
                 _button = button;
                 bool isGuest = InputCapture.LocalSlot == Guest;
                 _keepsCold = !Test.IsHostRole && (order[1] == ByFriend ? !isGuest : ofDash && order[1] != "dash" && order[1] != ArrowDash && order[1] != FlameDash && order[1] != PortalDash && !IsHeardOrder(order[1]) && order[1] != Twice);
+                _keepsBlow = isGuest && (order[1] == GustDash || order[1] == DropCast);
+                _leaptAt = 0f;
+                if (_keepsBlow) WizardHitSync.HoldUntil = int.MaxValue;
                 _keepsReady = isGuest && order[1] == Twice;
                 _wasCold = false;
                 if (_keepsCold) Rest(arcana, DashRestSec);
@@ -637,13 +845,32 @@ namespace WolMultiplayer.AutoTest
             KeepCold();
             if (Test.IsHostRole) return;
             if (order[1] == PortalDash) WatchPortal(wizard);
+            if (order[1] == GustDash) WatchGust();
+            if (ofDrop)
+            {
+                if (_keepsBlow && _leaptAt > 0f && Time.unscaledTime - _leaptAt >= LeapsSec)
+                {
+                    _keepsBlow = false;
+                    _blowCame = WizardHitSync.KeptBack > 0;
+                    WizardHitSync.HoldUntil = 0;
+                }
+                WatchGust();
+                Answer(order, $"{_novas} {(WizardHitSync.HoldUntil > 0 ? 1 : 0)} {(_blowCame ? 1 : 0)} {_gusts} {(_gustAtWord ? 1 : 0)} {_gustsAfter} end");
+                return;
+            }
+            if (ofNova)
+            {
+                WatchCircle(wizard);
+                Answer(order, $"{_novas} {(_hums ? 1 : 0)} {(_hummed ? 1 : 0)} {RefusedSounds.EndedWithThings - _cutBefore} {(IsFree(wizard) ? "free" : "busy")} {_circles} {(_struckByTheWord ? 1 : 0)} {RefusedThings.TakenBack[Guest] - _novasBack} {_circlesAfter} {RefusedLooks.Ended - _wipedBefore} end");
+                return;
+            }
             if (ofDoves)
             {
                 Answer(order, $"{_here} {_doves.Count - _dovesBefore} {Nameless} {(IsFree(wizard) ? "free" : "busy")}");
                 return;
             }
             Answer(order, $"{(ofDash ? _dashes : _here)} {PlayerStateSync.ColdRest(wizard, button).ToString("F2", CultureInfo.InvariantCulture)} {_full} {(_wasCold ? 1 : 0)} {(IsFree(wizard) ? "free" : wizard.fsm.currentStateName)}"
-                + (order[1] == ArrowDash ? $" {_arrows} {ArrowsBack()} {ArrowsHere()} end" : order[1] == FlameDash ? $" {_ordered} {_came} end" : IsHeardOrder(order[1]) ? $" {Names(_wentOn)} {Names(_brokeOff)} end" : order[1] == PortalDash ? $" {_portals} {(_struckAt > 0f ? 1 : 0)} {_portalAfter.ToString("F2", CultureInfo.InvariantCulture)} {_framesAfter} {(_ended ? 1 : 0)} {(_endHeard ? 1 : 0)} end" : ""));
+                + (order[1] == GustDash ? $" {(WizardHitSync.HoldUntil > 0 ? 1 : 0)} {(_blowCame ? 1 : 0)} {_gusts} {(_gustAtWord ? 1 : 0)} {_gustsAfter} end" : order[1] == ArrowDash ? $" {_arrows} {ArrowsBack()} {ArrowsHere()} end" : order[1] == FlameDash ? $" {_ordered} {_came} end" : IsHeardOrder(order[1]) ? $" {Names(_wentOn)} {Names(_brokeOff)} end" : order[1] == PortalDash ? $" {_portals} {(_struckAt > 0f ? 1 : 0)} {_portalAfter.ToString("F2", CultureInfo.InvariantCulture)} {_framesAfter} {(_ended ? 1 : 0)} {(_endHeard ? 1 : 0)} end" : ""));
         }
 
         private InputState Poll()
@@ -654,10 +881,11 @@ namespace WolMultiplayer.AutoTest
             string button = "Skill" + _button;
             if (_down)
             {
-                _down = Time.unscaledTime < _releaseAt;
+                _down = Time.unscaledTime < _releaseAt && !(_button == Nova && _struckAt > 0f);
                 (_down ? state.HeldButtons : state.ReleasedButtons).Add(button);
                 return state;
             }
+            if (_keepsBlow && WizardHitSync.KeptBack == 0) return state;
             if (!_press || Wizard(0) == null || Own == null || !IsFree(Own) || _button == Fireball && PlayerStateSync.ColdRest(Own, Fireball) > 0f) return state;
             _press = false;
             state.AimVector = Own.transform.position.x < Wizard(0).transform.position.x ? Vector2.left : Vector2.right; // not at the host
@@ -665,7 +893,7 @@ namespace WolMultiplayer.AutoTest
             state.PressedButtons.Add(button);
             state.HeldButtons.Add(button);
             _down = true;
-            _releaseAt = Time.unscaledTime + TapSec;
+            _releaseAt = Time.unscaledTime + (_button == Nova && Own.assignedSkills[Nova].skillID == ShockNovaId ? NovaHeldSec : TapSec);
             return state;
         }
 

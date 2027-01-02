@@ -23,7 +23,7 @@ namespace WolMultiplayer
         private const float LineHeight = 11f;
         private const float ListTop = 21f;
         private const float HelpHeight = 33f;     // two lines of help and a reason
-        private const int MaxLines = 17;          // all there are today; with this the window is 266 of the canvas's 270 high
+        private const int MaxLines = 17;          // with this the window is 266 of the canvas's 270 high. There are more: the list scrolls, and a sign says where it goes on
 
         private const byte HostAddressSetting = 4;
 
@@ -51,6 +51,7 @@ namespace WolMultiplayer
         private static readonly List<Row> _lines = new List<Row>();  // the scrolling part: headers and options
         private static readonly List<Row> _rows = new List<Row>();   // what can be focused, top to bottom
         private static Text _help = null!;
+        private static Image _moreAbove = null!, _moreBelow = null!;
         private static int _focus;
         private static int _firstLine;
         private static int _openedFrame = -1;
@@ -161,6 +162,9 @@ namespace WolMultiplayer
             AddGroup(options, root, SettingOwner.Host, "- Host -");
             AddGroup(options, root, SettingOwner.Personal, "- Just You -");
 
+            _moreAbove = MoreSign(options, root, 90f, ListTop + LineHeight / 2f);
+            _moreBelow = MoreSign(options, root, -90f, ListTop + (MaxLines - 0.5f) * LineHeight);
+
             float y = ListTop + Math.Min(_lines.Count, MaxLines) * LineHeight + 4f;
             // Side by side, under the names and the values; one below the other there is no room.
             AddButton(options, root, RowType.Reset, "ResetText", 0f, y);
@@ -248,6 +252,22 @@ namespace WolMultiplayer
             rect.anchorMin = rect.anchorMax = new Vector2(1f, 0.5f);
             rect.anchoredPosition = new Vector2(fromRight, 0f);
             return rect.GetComponent<Image>();
+        }
+
+        // One of the game's arrows, which point to the sides, turned up or down.
+        private static Image MoreSign(Transform options, Transform root, float turned, float y)
+        {
+            var go = Copy(options, "VideoSettings/Resolution/RightArrow", root);
+            go.name = turned > 0f ? "MoreAbove" : "MoreBelow";
+            var rect = (RectTransform)go.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(Width - 12f, -y);
+            rect.localRotation = Quaternion.Euler(0f, 0f, turned);
+            var sign = go.GetComponent<Image>();
+            sign.raycastTarget = false;
+            sign.color = Globals.uiNotSelectedColor;
+            return sign;
         }
 
         // These two keep the game's own words, in the player's language.
@@ -377,6 +397,20 @@ namespace WolMultiplayer
         internal static int FocusedId => _panel != null && _rows[_focus].Def != null ? _rows[_focus].Def!.Id : -1;
         internal static int RowCount => _rows.Count;
         internal static int LinesScrolledOut => Math.Max(0, _lines.Count - MaxLines);
+        internal static bool MoreAbove => _firstLine > 0;
+        internal static bool MoreBelow => _firstLine + MaxLines < _lines.Count;
+#if DEBUG
+        /// <summary>Whether the line with the focus is among those on display, and the two signs say where the list goes on.</summary>
+        internal static bool FocusIsShown
+        {
+            get
+            {
+                if (_panel == null) return false;
+                Refresh();
+                return _rows[_focus].Go.activeInHierarchy && _moreAbove.enabled == MoreAbove && _moreBelow.enabled == MoreBelow;
+            }
+        }
+#endif
         internal static float Height => _panel != null ? ((RectTransform)_panel.transform).sizeDelta.y : 0f;
         internal static string HelpText => _panel != null ? HelpFor(_rows[_focus]) : "";
 
@@ -561,6 +595,9 @@ namespace WolMultiplayer
                 if (_lines[i].Go.activeSelf != visible) _lines[i].Go.SetActive(visible);
                 if (visible) Place(_lines[i].Go, 0f, ListTop + line * LineHeight, Width, LineHeight);
             }
+
+            _moreAbove.enabled = MoreAbove;
+            _moreBelow.enabled = MoreBelow;
 
             for (int i = 0; i < _rows.Count; i++)
             {

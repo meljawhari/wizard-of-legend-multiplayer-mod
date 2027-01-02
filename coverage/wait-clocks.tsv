@@ -17,6 +17,7 @@ length	HoldRule.LongestWaitSec	game	as VolleyShots.HoldSec; what the slow motion
 length	HoldRule.LastChargeWaitSec	game	as AwaitWord.WaitSec
 length	HeldTurn.WaitSec	game	as AwaitWord.WaitSec
 trip	FalconTurns.MayTurn	game	as AwaitWord.WaitSec
+trip	CloneDashes.MayStop	game	as AwaitWord.WaitSec
 trip	HostsWord.get_PatienceSec	game	as AwaitWord.WaitSec
 trip	HostsWord.IsAwaited	game	as AwaitWord.WaitSec
 trip	ArcanaMeets.get_PatienceSec	game	as AwaitWord.WaitSec
@@ -148,6 +149,7 @@ length	OwnPresses.WaitSec	real	the host says with each picture which inputs it h
 length	OwnPresses.ColdSec	real	the host has cast already, and its wizard is not to be left alone with it for long, in slow motion either	paid back
 length	RailBursts.LateSec	game	Unity's own Destroy after a time: the circle strikes by the steps of the physics, which are as slow in slow motion, so it has as many of them
 length	BonusBefore.LongestSec	game	the bonus itself wears off by the time of the game (ChaosStopwatch), so in slow motion the note stays by as much longer as the bonus does
+length	WashedOff.LongestSec	game	a status hurts and ends by the time of the game, so in slow motion the note stays by as much longer as the status does
 length	AnchorBeats.WaitSec	real	the news is on its way, which slow motion does not change	paid back
 length	MoreHealthSoon.LongestSec	real	the news of the outfit or relic is on its way, which slow motion does not change	the news lies there as the game goes on, and is read in the same picture as the state
 length	ToldDances.WaitsSec	real	the ghost looks in every picture, and slow motion does not make those fewer	the ghost looks as the game goes on and again in the next picture, and both are within 0.5 s

@@ -39,6 +39,48 @@ namespace SyncCompare
             return null;
         }
 
+        // Both of a pair can lack their last one. In versus another player's shots put out the second boomerang 2 ms after the last line on the host, and the first one 1 ms after its burst, a beat
+        // later. One guest heard of both ends within 11 ms, and that was 20 ms before its own next beat was due: no line, no burst (moments-random-versus 2027-01-01_22-12-56, 337.9 s).
+        // Let off are that line with its two strikes and the one burst after it. On the screen with them each must be right before the end of its boomerang, on the other each boomerang
+        // must have ended, in the same place, before its next beat was due. One that flew on for a beat and struck nothing is a fault.
+        private List<Rec> LastOfEachOfTheTwo(Rec h, Rec g, List<Rec> host, List<Rec> guest)
+        {
+            const int BeatMs = 150; // ShockBoomerang.atkStopwatch
+            const double AtItsEnd = 1;
+            var none = new List<Rec>();
+            if (Math.Abs(host.Count - guest.Count) != 1 || Math.Min(host.Count, guest.Count) < LeastBeats) return none;
+            bool onHost = host.Count > guest.Count;
+            var (lines, others) = onHost ? (host, guest) : (guest, host);
+            if (AnEarlierOneIsMissing(lines, others)) return none;
+            var (with, without) = onHost ? (_host, _guest) : (_guest, _host);
+            var (its, other) = onHost ? (h, g) : (g, h);
+            var left = StrikesOf(with, its);
+            foreach (var one in StrikesOf(without, other))
+            {
+                int i = left.FindIndex(r => Apart(r, one) <= _rules["atk"].Distance && Math.Abs(r.T - one.T) <= BeatMs + SlowBetween(r.T, one.T));
+                if (i < 0) return none;
+                left.RemoveAt(i);
+            }
+            Rec line = lines[^1], before = others[^1];
+            if (left.Count != 3 || left.Count(r => Math.Abs(r.T - line.T) <= OneBeatMs && Off(r, 2, line, 2) <= AtItsEnd) != 2) return none;
+            var burst = left[^1];
+            long later = burst.T - line.T - SlowBetween(line.T, burst.T);
+            if (Math.Abs(later - BeatMs) > OneBeatMs) return none;
+            Rec? First(Recording screen, Rec second) => Flights(screen, second.F[0]).FindLast(r => r.T < second.T);
+            bool Ended(Rec? here, Rec? there, Rec last, int beats)
+            {
+                if (here == null || there == null || EndOf(with, here) is not { } end || EndOf(without, there) is not { } sooner) return false;
+                long due = before.T + beats * BeatMs + SlowBetween(before.T, sooner.T);
+                // An end is written down with the next picture.
+                return end.T >= last.T && end.T - last.T <= OneBeatMs && Off(end, 0, sooner, 0) <= AtItsEnd
+                    && (sooner.T <= due || without.AtMostAFrame(due, sooner.T));
+            }
+            var firstOfIts = First(with, its);
+            if (!Ended(its, other, line, 1) || !Ended(firstOfIts, First(without, other), burst, 2) || Off(burst, 2, EndOf(with, firstOfIts!)!, 0) > AtItsEnd) return none;
+            left.Add(line);
+            return left;
+        }
+
         // A new cast of the Sword Storm makes the game forget the swords of the one before. This screen cast it 31 ms later than the other, and two swords of the old storm fell in that time
         // (337.7 s; the 243 others were on both in the same places). So as many as fell after the other screen's cast and before this one's, not one alone.
         private bool BetweenTheTwoCasts(Rec sword, bool onHost)

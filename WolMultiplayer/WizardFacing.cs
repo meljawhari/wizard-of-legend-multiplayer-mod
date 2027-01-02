@@ -101,6 +101,16 @@ namespace WolMultiplayer
             ThrottledLog.Info("wizard-old-side", $"[Sync] P{wizard.playerID} looked {side} and still showed {picture}{seen}: put right.");
         }
 
+        /// <summary>
+        /// Host, in every frame, for another player's wizard that stands. ComeToStand may turn it in the frame in which its cast ended: the animator still shows the cast, so Turn finds no picture
+        /// to change, and the one of the old side comes up after it. Guests look at the picture with each news, here nobody did: it stood with its face to the front for 6.5 s on the host's
+        /// screen and sideways on all others (clear-view-4p at 120 2027-01-02_01-23-42, 56.4 s).
+        /// </summary>
+        internal static void MendStanding(Player wizard)
+        {
+            if (wizard.anim != null) MendPicture(wizard, CopyFacing.PictureOf("Idle"), _watch[wizard.playerID]);
+        }
+
         /// <summary>Guest: the host's wizard did not cast with this press, which turned the one here.</summary>
         internal static void CastNeverWas(Player wizard, ushort press) => _watch[wizard.playerID].CastNeverWas((int)wizard.facingDirection, press);
 

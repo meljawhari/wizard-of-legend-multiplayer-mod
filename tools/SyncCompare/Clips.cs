@@ -133,6 +133,9 @@ namespace SyncCompare
                 bool own = body.Key == "w" + _guest.Slot;
                 var host = Plays(_host, body.Host);
                 var guest = Plays(_guest, body.Guest);
+                PutPartsTogether(body.Key, host, _host, guest, _guest, rule.WithinMs);
+                PutPartsTogether(body.Key, guest, _guest, host, _host, rule.WithinMs);
+                TellAnotherPace(body.Key, host, guest.FindAll(g => Judged(g)), rule.WithinMs);
                 string whose = own ? "own wizard" : body.Key[0] == 'w' ? "other wizards" : body.Key[0] == 'e' ? "enemies" : "helpers";
                 if (!Clips.TryGetValue(whose, out var sum)) Clips[whose] = sum = new ClipTimes();
                 var hsOf = host.ToLookup(p => p.Clip).ToDictionary(p => p.Key, p => p.ToList());
@@ -160,7 +163,7 @@ namespace SyncCompare
                     var withoutRecord = pairs.FindAll(p => p.Host == hostRuns || p.Guest == guestRuns);
                     pairs.RemoveAll(p => p.Host == hostRuns || p.Guest == guestRuns);
                     foreach (var (h, g) in pairs)
-                        if (Judged(g)) Pair(body.Key, own, h, g);
+                        if (Judged(g) && !By(g.R, BegunByAWordOfTheFlicker(body.Key, h, g, gs, rule.WithinMs), "BegunByAWordOfTheFlicker")) Pair(body.Key, own, h, g);
                     Sides(rule, body.Key, own, clip, hs, gs, pairs, Judged, sum);
                     var paired = new HashSet<Shown>(pairs.Concat(withoutRecord).SelectMany(p => new[] { p.Host, p.Guest }));
                     var guestAlone = gs.FindAll(p => !paired.Contains(p));
@@ -182,6 +185,7 @@ namespace SyncCompare
                         if (!rolled) sum.LateMs.Add(apart);
                         if (rule.BeginMs > 0 && apart > rule.BeginMs + LongFrames(h, g) && !By(g.R, rolled, "RolledByABird")
                             && !By(g.R, key[0] == 'e' && BehindTheLoadingScreen(g.Began, g.Began), "BehindTheLoadingScreen")
+                            && !By(g.R, GotUpAsSoon(key, h, g, rule.BeginMs))
                             && !By(g.R, AsLongAfterItWasMade(key, h, g, rule.BeginMs)))
                             Report("pic", g.Began, $"{Whose(key, g.Began)}: the picture {g.Clip} began {g.AfterState} ms after {g.State} did on the guest, {h.AfterState} ms on the host (limit {rule.BeginMs})");
                     }
@@ -200,7 +204,7 @@ namespace SyncCompare
                         if (!rolled && !wasThere && !strikes) sum.StartMs.Add(start);
                         // The kick with which a wizard dies is there for a picture or two before it lies (moments-1 2026-12-30_20-57-11, 60.9 s: 12 ms on the host, 52 on the guest).
                         bool kick = g.Clip.StartsWith("Kick", StringComparison.Ordinal) && StateThen(_host, h) == "Dead" && StateThen(_guest, g) == "Dead" && Math.Max(h.GameMs, g.GameMs) <= AFewPicturesMs;
-                        if (rule.StartMs > 0 && start > rule.StartMs && !By(g.R, kick, "KickOfTheDying") && !By(g.R, PairedWithItsSecondPart(key, h, g, host, guest), "PairedWithItsSecondPart") && !By(g.R, RaisedInALongFrame(key, h, g), "RaisedInALongFrame") && !By(g.R, BothSetBackByTheTwister(key, h, g), "BothSetBackByTheTwister") && !By(g.R, TremorCameAsSoon(key, h, g)) && !By(g.R, StruckInItsFirstDrawings(key, h, g)) && !By(g.R, BeganOutOfSight(key, h, g, length)) && !By(g.R, WasUnderWayWhenFirstSeen(key, h, g, length)) && !By(g.R, rolled, "RolledByABird") && !By(g.R, wasThere, "WasThereAlready") && !By(g.R, HeldBeforeItWasPutOn(h, g, length)) && !By(g.R, PutOnInTheLongFrameItWasHeldIn(h, g)) && !By(g.R, HeldForLessAfterALongFrame(h, g)) && !By(g.R, PutOnAsItWasLetGo(h, g)) && !By(g.R, PutToItsEndByTheTremor(h, g), "PutToItsEndByTheTremor") && !By(g.R, PutOnByItsStrokes(h, g), "PutOnByItsStrokes") && !By(g.R, PutOnByTheScythe(body.Key, h, g) && EndsAlike(h, g), "PutOnByTheScythe") && !By(g.R, StateCutAsItBegan(g), "StateCutAsItBegan") && !By(g.R, strikes, "StrikesOutOfItsWindUp") && !By(g.R, SetOnByFireCombo(key, h, g)) && !By(g.R, FirstSeenAfterALongFrame(h, g, start - WrittenTo * length)) && !By(g.R, FlowedOnInALongFrame(key, h, g, length)) && !By(g.R, HeldWhereItWas(h, g, length)) && !By(g.R, NextToItsOwn(h, g, length)) && !By(g.R, StruckAsItsKickBegan(h, g)) && !By(g.R, HeldFromItsFirstUpdate(h, g)) && !By(g.R, SecondSwingOfAFrame(h, g, length), "SecondSwingOfAFrame") && !By(g.R, PutBackInsideALongFrame(h, g, host, guest), "PutBackInsideALongFrame") && !By(g.R, TurnedRound(h, g, length)) && !By(g.R, SeenForOneDrawing(h, g), "SeenForOneDrawing") && !By(g.R, SeenFromItsStartInALongerWindUp(key, h, g), "SeenFromItsStartInALongerWindUp") && !By(g.R, PutOnSoonAfter(h, g), "PutOnSoonAfter") && !By(g.R, HitAsAChargedOneWasPutOn(h, g), "HitAsAChargedOneWasPutOn") && !By(g.R, HeldAsLong(h, g, SameLongMs), "HeldAsLong"))
+                        if (rule.StartMs > 0 && start > rule.StartMs && !By(g.R, kick, "KickOfTheDying") && !By(g.R, PairedWithItsSecondPart(key, h, g, host, guest), "PairedWithItsSecondPart") && !By(g.R, RaisedInALongFrame(key, h, g), "RaisedInALongFrame") && !By(g.R, BothSetBackByTheTwister(key, h, g), "BothSetBackByTheTwister") && !By(g.R, TremorCameAsSoon(key, h, g)) && !By(g.R, StruckInItsFirstDrawings(key, h, g)) && !By(g.R, BeganOutOfSight(key, h, g, length)) && !By(g.R, WasUnderWayWhenFirstSeen(key, h, g, length)) && !By(g.R, rolled, "RolledByABird") && !By(g.R, wasThere, "WasThereAlready") && !By(g.R, HeldBeforeItWasPutOn(h, g, length)) && !By(g.R, PutOnInTheLongFrameItWasHeldIn(h, g)) && !By(g.R, HeldForLessAfterALongFrame(h, g)) && !By(g.R, PutOnAsItWasLetGo(h, g)) && !By(g.R, PutToItsEndByTheTremor(h, g), "PutToItsEndByTheTremor") && !By(g.R, PutOnByItsStrokes(h, g), "PutOnByItsStrokes") && !By(g.R, KilledAsItsBallFlew(h, g), "KilledAsItsBallFlew") && !By(g.R, PutOnByTheScythe(body.Key, h, g) && EndsAlike(h, g), "PutOnByTheScythe") && !By(g.R, StateCutAsItBegan(g), "StateCutAsItBegan") && !By(g.R, strikes, "StrikesOutOfItsWindUp") && !By(g.R, SetOnByFireCombo(key, h, g)) && !By(g.R, FirstSeenAfterALongFrame(h, g, start - WrittenTo * length)) && !By(g.R, FlowedOnInALongFrame(key, h, g, length)) && !By(g.R, HeldWhereItWas(h, g, length)) && !By(g.R, NextToItsOwn(h, g, length)) && !By(g.R, StruckAsItsKickBegan(h, g)) && !By(g.R, HeldFromItsFirstUpdate(h, g)) && !By(g.R, SecondSwingOfAFrame(h, g, length), "SecondSwingOfAFrame") && !By(g.R, PutBackInsideALongFrame(h, g, host, guest), "PutBackInsideALongFrame") && !By(g.R, TurnedRound(h, g, length)) && !By(g.R, SeenForOneDrawing(h, g), "SeenForOneDrawing") && !By(g.R, SeenFromItsStartInALongerWindUp(key, h, g), "SeenFromItsStartInALongerWindUp") && !By(g.R, PutOnSoonAfter(h, g), "PutOnSoonAfter") && !By(g.R, HitAsAChargedOneWasPutOn(h, g), "HitAsAChargedOneWasPutOn") && !By(g.R, HeldAsLong(h, g, SameLongMs), "HeldAsLong"))
                             Report("pic", g.Began, FormattableString.Invariant($"{Whose(key, g.Began)}: the picture {g.Clip} began at {g.From:0.00} of its length on the guest, at {h.From:0.00} on the host, {start:0} ms apart (limit {rule.StartMs})"));
                     }
                     if (LengthOf(g) <= StillMs) return;
@@ -216,7 +220,7 @@ namespace SyncCompare
                     double percent = Percent(frame);
                     if (By(g.R, lost >= LongEndMs && lost > frame && rule.SpeedPercent > 0 && percent > rule.SpeedPercent && Percent(lost) <= rule.SpeedPercent, "EndedInALongFrame")) percent = Percent(lost);
                     sum.SpeedPct.Add(percent);
-                    if (rule.SpeedPercent > 0 && percent > rule.SpeedPercent && !By(g.R, JustBeganToGo(h, g), "JustBeganToGo") && !By(g.R, LookedAtItsSpeedApart(key, h, g), "LookedAtItsSpeedApart") && !By(g.R, HeldAsLong(h, g, StillMs), "HeldAsLong") && !By(g.R, HeldFromItsFirstUpdate(h, g)) && !By(g.R, LetGoAFrameApart(h, g), "LetGoAFrameApart") && !By(g.R, LetGoInTheNapOfTheTest(h, g), "LetGoInTheNapOfTheTest") && !By(g.R, HitAsItStruck(h, g), "HitAsItStruck") && !By(g.R, StruckAgainUnseen(key, h, g), "StruckAgainUnseen") && !By(g.R, PutToItsEndByTheTremor(h, g), "PutToItsEndByTheTremor") && !By(g.R, PutOnByItsStrokes(h, g), "PutOnByItsStrokes") && !By(g.R, PutOnByTheScythe(body.Key, h, g) && EndsAlike(h, g), "PutOnByTheScythe") && !By(g.R, LandedAsItWasHit(h, g), "LandedAsItWasHit") && !By(g.R, LetGoAsItWasHit(h, g), "LetGoAsItWasHit") && !By(g.R, HeldSwingHitAsItWasLetGo(key, h, g)) && !By(g.R, SwingLetGoInALongFrame(key, h, g)) && !By(g.R, VolleyHeldInALongFrame(key, h, g)) && !By(g.R, VolleyHeldUntilItsDeathWasKnown(key, h, g)) && !By(g.R, TremorCameAsSoon(key, h, g)) && !By(g.R, SlowedByTheTest(key, g, here < fast)) && !By(g.R, CastSlowedByTheTest(key, h, g, here < fast)))
+                    if (rule.SpeedPercent > 0 && percent > rule.SpeedPercent && !By(g.R, JustBeganToGo(h, g), "JustBeganToGo") && !By(g.R, LookedAtItsSpeedApart(key, h, g), "LookedAtItsSpeedApart") && !By(g.R, TheHostsStoodAsItTurned(key, h, g), "TheHostsStoodAsItTurned") && !By(g.R, HeldAsLong(h, g, StillMs), "HeldAsLong") && !By(g.R, HeldFromItsFirstUpdate(h, g)) && !By(g.R, LetGoAFrameApart(h, g), "LetGoAFrameApart") && !By(g.R, LetGoInTheNapOfTheTest(h, g), "LetGoInTheNapOfTheTest") && !By(g.R, HitAsItStruck(h, g), "HitAsItStruck") && !By(g.R, StruckAgainUnseen(key, h, g), "StruckAgainUnseen") && !By(g.R, PutToItsEndByTheTremor(h, g), "PutToItsEndByTheTremor") && !By(g.R, PutOnByItsStrokes(h, g), "PutOnByItsStrokes") && !By(g.R, PutOnByTheScythe(body.Key, h, g) && EndsAlike(h, g), "PutOnByTheScythe") && !By(g.R, LandedAsItWasHit(h, g), "LandedAsItWasHit") && !By(g.R, LetGoAsItWasHit(h, g), "LetGoAsItWasHit") && !By(g.R, HeldSwingHitAsItWasLetGo(key, h, g)) && !By(g.R, SwingLetGoInALongFrame(key, h, g)) && !By(g.R, VolleyHeldInALongFrame(key, h, g)) && !By(g.R, VolleyHeldUntilItsDeathWasKnown(key, h, g)) && !By(g.R, TremorCameAsSoon(key, h, g)) && !By(g.R, SlowedByTheTest(key, g, here < fast)) && !By(g.R, CastSlowedByTheTest(key, h, g, here < fast)))
                         Report("pic", g.Began, FormattableString.Invariant($"{Whose(key, g.Began)}: the picture {g.Clip} went {here:0.00} times through in a second on the guest, {fast:0.00} on the host (limit {rule.SpeedPercent} % apart)"));
                 }
 
@@ -350,11 +354,16 @@ namespace SyncCompare
 
                 // The same for the four that are charged: one let go early held its picture for 90 ms on its player's screen and for a frame or two more on the others, and only the
                 // first counts as a new picture there (moments-random 2026-12-29_13-27-49, 86.2 s, Shock Nova: 0.30 and 0.00). Held about as long since the cast, and ending alike.
+                // The cast puts the picture back to 0 after its first drawing. A game with 120 pictures a second had gone for 8 ms by then, and the recorder takes a picture
+                // that is set back by less than 0.02 of its length, 10 ms here, for one that goes on (LookWatch.Back): one picture from the cast on there, two on the host (clear-view-versus-4p+fps120
+                // 2027-01-02_02-21-00, 50.2 s: let go 118 ms after the cast and 82). So it began again, or with the cast itself.
                 bool PutOnAsItWasLetGo(Shown h, Shown g)
                 {
-                    if (body.Key[0] != 'w' || !h.Again || !g.Again || Math.Min(h.From, g.From) != 0 || h.WholeMs <= 0 || h.WholeMs != g.WholeMs || !EndsAlike(h, g)) return false;
+                    if (body.Key[0] != 'w' || Math.Min(h.From, g.From) != 0 || h.WholeMs <= 0 || h.WholeMs != g.WholeMs || !EndsAlike(h, g)) return false;
                     Rec? CastOf(Recording game, Shown one) => game.InOrder("wst", body.Key[1..]).FindLast(r => r.T <= one.Began);
                     if (CastOf(_host, h) is not { } there || CastOf(_guest, g) is not { } here || there.F[0] != here.F[0]) return false;
+                    bool FromTheCastOn(Shown one, Rec cast) => one.Again || one.Began - cast.T <= StillMs;
+                    if (!FromTheCastOn(h, there) || !FromTheCastOn(g, here)) return false;
                     if (!ChargedAndPutOn.TryGetValue(here.F[0], out double puts) || Math.Max(h.From, g.From) != puts || h.R.Num(2) < puts || g.R.Num(2) < puts) return false;
                     double Held(Shown one, Rec cast) => one.R.T - (one.R.Num(2) - puts) * one.WholeMs - cast.T;
                     double apart = Held(h, there) - Held(g, here);
@@ -374,10 +383,48 @@ namespace SyncCompare
                     && Math.Abs(h.GameMs - g.GameMs) <= SameLongMs + Math.Max(StillMs, Math.Max(_host.LongestFrame(h.Began - SameLongMs, h.Began), _guest.LongestFrame(g.Began - SameLongMs, g.Began)))
                     && EndsAlike(h, g) && PrefabOf(body.Key[1..], g.Began) == "FlameZoneEnemy";
 
+                // Between two balls it holds the picture for about five frames only, so the recorder takes the half for the beginning once the next ball flies (PictureStart). Killed in the
+                // very frame of that ball the picture was still at 0 on one guest, and had gone on for a frame on the host (enemies-flame 2027-01-01_21-56-13, 85.2 s: 0.00 to 0.00 after
+                // 66 ms, 0.50 to 0.53 after 83). Held equally long, over with the attack on both screens, and both have thrown the ball just then: one that it did not throw stays red here.
+                bool KilledAsItsBallFlew(Shown h, Shown g)
+                {
+                    const double Half = 0.5, Near = 1;
+                    if (body.Key[0] != 'e' || g.Clip != "Attack" || Math.Min(h.From, g.From) != 0 || Math.Max(h.From, g.From) != Half || h.WholeMs <= 0 || h.WholeMs != g.WholeMs) return false;
+                    var (held, put) = h.From == 0 ? (h, g) : (g, h);
+                    double since = put.Rounds * put.WholeMs;
+                    return held.Rounds == 0 && since >= 0 && since <= 2 * StillMs && Math.Abs(put.GameMs - since - held.GameMs) <= StillMs
+                        && PrefabOf(body.Key[1..], g.Began) == "FlameZoneEnemy" && EndedAsItThrew(_host, h) && EndedAsItThrew(_guest, g);
+
+                    bool EndedAsItThrew(Recording game, Shown one)
+                    {
+                        string id = body.Key[1..];
+                        if (!game.InOrder("est", id).Exists(s => s.F[0] == "Dead" && Math.Abs(s.T - one.R.T) <= StillMs)) return false;
+                        if (game.InOrder("ene", id).FindLast(e => e.T <= one.R.T) is not { } at) return false;
+                        return game.InOrder("snd").Exists(s => s.F[0] == "FireballCast" && s.T <= one.R.T && one.R.T - s.T <= (one == held ? StillMs : since + 2 * StillMs)
+                            && Math.Abs(s.Num(1) - at.Num(0)) <= Near && Math.Abs(s.Num(2) - at.Num(1)) <= Near);
+                    }
+                }
+
                 // The state in which it was held. Shown.State says nothing if the state before was there for a frame only: a mage went over into its volley 15 ms after another
                 // state, an earth spirit woke for 10 ms (rooms-earth-2 2026-12-29_16-53-24, 206.5 and 231.8 s), and neither rule asked any further.
                 string StateThen(Recording game, Shown one) => game.InOrder(body.Key[0] == 'w' ? "wst" : "est", body.Key[1..]).FindLast(s => s.T <= one.Began + ClipJoinMs)?.F[0] ?? "";
                 bool SameStateThen(Shown h, Shown g) => StateThen(_host, h) == StateThen(_guest, g);
+
+                // The end of a long to and fro between Chase and GoBack (TornBursts): each state begins the walk anew, the host's picture stands at its first drawing all that while
+                // and begins again only later, as the enemy turns. The guest's, which hears of a state now and then, begins with its last one, and took that later beginning for
+                // partner (clear-view-4p 2027-01-02_03-03-03, 46.6 s: 0 ms after Chase on the guest, 100 on the host). Only if the guest's begins once more by the host's one.
+                bool BegunByAWordOfTheFlicker(string key, Shown h, Shown g, List<Shown> gs, int withinMs)
+                {
+                    const int QuickMs = 40, Changes = 4, NewsMs = 150; // two frames; a sending and the way
+                    if (key[0] != 'e' || StateThen(_host, h) != "Chase" || StateThen(_guest, g) != "Chase" || g.AfterState < 0 || g.AfterState > QuickMs || h.AfterState <= g.AfterState) return false;
+                    var states = _host.InOrder("est", key.Substring(1));
+                    long over = h.Began - h.AfterState;
+                    int i = states.FindLastIndex(s => s.T <= over);
+                    if (i < Changes || Math.Abs(g.Began - g.AfterState - over) > NewsMs) return false;
+                    for (int n = i; n > i - Changes; n--)
+                        if (states[n].T - states[n - 1].T > QuickMs || !(states[n].F[0] == "Chase" && states[n - 1].F[0] == "GoBack" || states[n].F[0] == "GoBack" && states[n - 1].F[0] == "Chase")) return false;
+                    return gs.Exists(o => o.Began > g.Began && Math.Abs(o.Began - h.Began) <= withinMs);
+                }
 
                 // All spirits of rooms hold it at the beginning until they strike, and those of flame and earth put it to the half then (ZoneAttackState.Update, ExecuteAttack). A blow
                 // met one of flame as it struck: on the host in the very frame, on the guest in the next (attack-meets-1 2026-12-29_02-25-55, 173.7 s: 0.00 and 0.53 of it, held for
@@ -405,8 +452,48 @@ namespace SyncCompare
                     if (Cast(_host, h) is not string cast || cast != Cast(_guest, g) || !ChargedAndPutOn.TryGetValue(cast, out double puts)) return false;
                     var (held, struck) = h.Rounds < g.Rounds ? (h, g) : (g, h);
                     double since = (struck.Rounds - puts) * struck.WholeMs;
-                    return held.Rounds == 0 && since >= 0 && since <= 3 * StillMs && Math.Abs(struck.GameMs - since - held.GameMs) <= StillMs && HitThen(_host, h) && HitThen(_guest, g);
+                    return held.Rounds == 0 && since >= 0 && since <= 3 * StillMs && (HeldAlikeUntilTheBlow(h, g, struck, struck.GameMs - since - held.GameMs) || HeldSinceTheCast(h, g, struck, since)) && HitThen(_host, h) && HitThen(_guest, g);
                 }
+
+                // The own wizard casts at once, the host's when it hears of the press, and one blow ends both: the own one is held for longer by that much, and can be let go and put on while the
+                // host's still waits (clear-view-versus-4p+fps120 2027-01-01_23-15-03, 52.0 s: cast 27 ms sooner, held for 61 ms and 26; clear-view-versus-4p 23-42-21, 50.1 s: 34, 50 and 0).
+                // How much sooner it cast the states say, not the pictures. That the blow came later explains nothing here: cast at the same time and held for longer stays a difference.
+                bool HeldAlikeUntilTheBlow(Shown h, Shown g, Shown struck, double longerMs)
+                {
+                    if (Math.Abs(longerMs) <= StillMs) return true;
+                    if (longerMs < 0 || struck != g || body.Key != "w" + _guest.Slot) return false;
+                    return HeldCast(_host, h) is { } there && HeldCast(_guest, g) is { } here && longerMs <= there.T - here.T + StillMs;
+                }
+
+                // The same by the clock since each screen's own cast, for what the recorder makes of the time between the two goes by the frames: the cast puts its picture back after the first
+                // drawing, which ends one piece and begins another, or, if it had gone for under 10 ms, does not (LookWatch.Back). So one Shock Nova of 82, 67 and 82 ms from cast to blow
+                // had pieces of 42, 18 and 68 (clear-view-versus-4p+fps120 2027-01-02_04-33-56, 71.8 s: it went off on every screen, and the blow came before or after the one drawing of that).
+                // The one that was put on may have been held for longer by as much as it cast sooner, whosever wizard it is: the blow ended both. One that was held for longer and NOT put on
+                // stays a difference, and so does a picture with a gap between it and its cast.
+                bool HeldSinceTheCast(Shown h, Shown g, Shown struck, double since)
+                {
+                    var (held, its, other) = struck == h ? (g, _host, _guest) : (h, _guest, _host);
+                    if (HeldCast(its, struck) is not { } cast || HeldCast(other, held) is not { } otherCast || !FromItsCastOn(its, struck, cast) || !FromItsCastOn(other, held, otherCast)) return false;
+                    double longer = struck.R.T - since - cast.T - (held.R.T - otherCast.T);
+                    return longer >= -StillMs && longer <= Math.Max(0, otherCast.T - cast.T) + StillMs && HitThen(_host, h) && HitThen(_guest, g);
+
+                    bool FromItsCastOn(Recording game, Shown one, Rec cast) => one.Began - cast.T <= StillMs
+                        || game.InOrder("pic", body.Key).Exists(r => WithoutSide(r.F[0]) == one.Clip && r.Num(1) == 0 && r.Num(3) <= AFewPicturesMs && Math.Abs(r.T - one.Began) <= StillMs && Math.Abs(r.T - (long)r.Num(4) - cast.T) <= StillMs);
+                }
+
+                // The guest's own Shock Nova went off on its screen; the host's was hit in a frame of 81 ms before it had. So the host's was held for longer and never put on, and the word of the blow took
+                // the guest's nova back (clear-view-versus-4p 2027-01-02_05-06-31, 73.6 s: held for 104 and 136 ms, 0.30 and 0.00). The mod cannot know of that blow before its word is there. Only the own
+                // wizard's, only if what that very cast had made was told as taken back with the blow, no later after it went off than that word takes, and the host's was held for longer by no more than a
+                // long frame of its game explains.
+                bool WentOffOnlyHere(Shown h, Shown g, Shown struck, double since)
+                {
+                    if (struck != g || body.Key != "w" + _guest.Slot || HeldCast(_host, h) is not { } there || HeldCast(_guest, g) is not { } here || since < 0 || since > RoundTrip(here.T) + 2 * StillMs) return false;
+                    if (!_guest.InOrder("gone", body.Key).Exists(r => r.F.Length > 3 && r.F[1] == here.F[0] && r.F[3] == "1" && r.T >= here.T && Math.Abs(r.T - g.R.T) <= StillMs)) return false;
+                    double frame = _host.LongestFrame(there.T, h.R.T), more = h.R.T - there.T - (g.R.T - since - here.T);
+                    return frame > _rules["feel"].FrameMs && more > 0 && more <= frame;
+                }
+
+                Rec? HeldCast(Recording game, Shown one) => game.InOrder("wst", body.Key[1..]).FindLast(r => r.F[0].StartsWith("Use", StringComparison.Ordinal) && r.T <= one.Began + StillMs);
 
                 // A frost lancer's leap holds its picture at the beginning until it lands, and then puts it to its end. A blow met it just as it landed, a frame sooner on
                 // one screen than on the other (the same run, 1106.4 s). On the screen where it landed it stood at its end for up to two frames (rooms-ice-1
@@ -605,15 +692,16 @@ namespace SyncCompare
 
                 // HitAsAChargedOneStruck, where it had been held for so short a time that the recorder took the place where it was put for its beginning: a blow met a Shock Nova in the
                 // third frame after the button, held for 34 ms on the host, and on the guest for that long and then put on for two frames (soak-versus-4p 2026-12-29_07-31-13, 57.8 s: 0.00
-                // and 0.30; moments-random-versus 2026-12-29_08-32-19, 241.8 s, where the blow was ice and the picture then stood).
+                // and 0.30; moments-random-versus 2026-12-29_08-32-19, 241.8 s, where the blow was ice and the picture then stood). Not for a held swing: that stands at
+                // its place first and goes back to 0 then, so one that stands there was not let go (SeenForOneDrawing).
                 bool HitAsAChargedOneWasPutOn(Shown h, Shown g)
                 {
                     if (body.Key[0] != 'w' || Math.Min(h.From, g.From) != 0 || h.WholeMs <= 0 || h.WholeMs != g.WholeMs) return false;
                     var (held, struck) = h.From < g.From ? (h, g) : (g, h);
-                    string? Cast(Recording game, Shown one) => game.InOrder("wst", body.Key[1..]).FindLast(r => r.F[0].StartsWith("Use", StringComparison.Ordinal) && r.T <= one.Began + StillMs)?.F[0];
-                    if (Cast(_host, h) is not string cast || cast != Cast(_guest, g) || !ChargedAndPutOn.TryGetValue(cast, out double puts) || struck.From != puts || held.Rounds != 0) return false;
+                    if (HeldCast(_host, h)?.F[0] is not string cast || cast != HeldCast(_guest, g)?.F[0] || !ChargedAndPutOn.TryGetValue(cast, out double puts) || struck.From != puts || held.Rounds != 0) return false;
                     double since = struck.Rounds * struck.WholeMs;
-                    return since <= 3 * StillMs && Math.Abs(struck.GameMs - since - held.GameMs) <= StillMs && MetByABlow(_host, h) && MetByABlow(_guest, g);
+                    if (WentOffOnlyHere(h, g, struck, since)) return MetByABlow(_host, h) && MetByABlow(_guest, g);
+                    return since <= 3 * StillMs && (HeldAlikeUntilTheBlow(h, g, struck, struck.GameMs - since - held.GameMs) || HeldSinceTheCast(h, g, struck, since)) && MetByABlow(_host, h) && MetByABlow(_guest, g);
 
                     // Ice holds the picture until it is off.
                     bool MetByABlow(Recording game, Shown one) => HitThen(game, one) || game.InOrder("wst", body.Key[1..]).Exists(s => s.F[0] == "Frozen" && s.T >= one.Began && s.T <= one.R.T);
@@ -636,10 +724,19 @@ namespace SyncCompare
                         return one.R.Num(2) >= puts && held >= -StillMs && (held <= StillMs || !HeldBefore(one)) ? held : null;
                     }
                     // The hold was a picture of its own, before this one: there is none in this one, and what is left over is a picture that stood still.
-                    // One frame before it is only the beginning of the cast, and the hold comes after that (74.9 s: 19 ms, then 144).
-                    bool HeldBefore(Shown one) => one.From == puts && (host.Contains(one) ? host : guest) is var all && all.IndexOf(one) is > 0 and int i
-                        && all[i - 1] is { From: 0 } before && before.GameMs > StillMs && before.Clip == one.Clip && Math.Abs(before.R.T - one.Began) <= StillMs;
+                    // One frame before it is only the beginning of the cast, and the hold comes after that (74.9 s: 19 ms, then 144). Nor is it a hold if it went on all the while: a Shock Nova's
+                    // picture goes until the cast puts it back to 0 and holds it there, for 24, 27 and 45 ms with three or four games on one computer. What followed was held for 83 ms on the
+                    // host and 82 on its player's screen, and for 64 and 64 (clear-view-4p+fps120 2027-01-01_23-23-04, 63.1 and 63.3 s, and 23-27-14, 51.4 s).
+                    Shown? Before(Shown one) => one.From == puts && (host.Contains(one) ? host : guest) is var all && all.IndexOf(one) is > 0 and int i
+                        && all[i - 1] is { From: 0 } before && before.GameMs > StillMs && before.Clip == one.Clip && Math.Abs(before.R.T - one.Began) <= StillMs ? before : null;
+                    bool HeldBefore(Shown one) => Before(one) is { } before && before.GameMs - before.Rounds * before.WholeMs > StillMs;
                     if (Hold(h) is not double there || Hold(g) is not double here) return false;
+                    // Where it went before the hold, both must end alike as well, or as far apart as the long frame in which the shorter one ended (63.3 s: 0.87 and 1.00, a frame of 59 ms).
+                    if ((Before(h) ?? Before(g)) != null && !EndsAlike(h, g))
+                    {
+                        double cut = h.R.Num(2) < g.R.Num(2) ? _host.LongestFrame(h.R.T - 1, h.R.T) : _guest.LongestFrame(g.R.T - 1, g.R.T);
+                        if (cut < SameLongMs || Math.Abs(h.R.Num(2) - g.R.Num(2)) * h.WholeMs > cut + StillMs) return false;
+                    }
                     if (Math.Round(Math.Abs(there - here)) <= withinMs) return true; // whole milliseconds, as they are written
                     var (longer, game, most, least) = there > here ? (h, _host, there, here) : (g, _guest, here, there);
                     double due = longer.Began + least;
@@ -818,7 +915,16 @@ namespace SyncCompare
                     if (_host.InOrder("est", body.Key[1..]).Exists(s => Math.Abs(s.T - one.Began) <= SendMs)) return false;
                     int i = host.IndexOf(one);
                     bool SameSide(int a, int b) => a >= 0 && b < host.Count && host[a].R.F[0] == host[b].R.F[0] && SideFlag(host[a]) == SideFlag(host[b]);
-                    return SameSide(i - 1, i) || IsShort(i) && SameSide(i - 1, i + 1) || i > 0 && IsShort(i - 1) && SameSide(i - 2, i);
+                    return SameSide(i - 1, i) || SameSide(i - 1, i + 1) && (IsShort(i) || AwayBetweenTwoMessages(i)) || i > 0 && SameSide(i - 2, i) && (IsShort(i - 1) || AwayBetweenTwoMessages(i - 1));
+                    // Right below the next place of its way the game turns an enemy to and fro in each step (Entity.FaceTarget asks which x is the smaller), and the recorder does not see a run begin anew
+                    // that has only just begun. So one such picture of a ghoul lasted 83 ms and was 0.02 far instead of 0.10, but it had looked away for half of that only, and no message told of it: all
+                    // three guests showed the run to the one side (versus-match-chaos 2027-01-01_19-42-22, 31.2 s). What counts is how long it looked away from the side before and after it.
+                    bool AwayBetweenTwoMessages(int k)
+                    {
+                        if (k < 1 || SideFlag(host[k - 1]) is not { } before || host[k].R.F.Length <= LeftField) return false;
+                        double left = host[k].R.Num(LeftField);
+                        return (host[k].R.T - host[k].Began) * (before ? 1 - left : left) <= SendMs;
+                    }
                     // The part of the time that it was mirrored, since SIDES: the frame of the turn itself counts for the side before it. A knight below its target looked to the left for two frames,
                     // and 0.03 before that was another side than 0.00 after it (relic-kinds-2 2026-12-30_18-50-36, 123.4 s).
                     static bool? SideFlag(Shown p) => p.R.F.Length > LeftField ? p.R.Num(LeftField) > Mostly : null;

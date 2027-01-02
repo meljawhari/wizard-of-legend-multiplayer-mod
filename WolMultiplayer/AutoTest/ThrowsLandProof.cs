@@ -296,7 +296,7 @@ namespace WolMultiplayer.AutoTest
             Order("over");
             yield return Within(LimitSec, () => GuestSays() == "over");
             enemy.health.deathProof.RemoveMod(_survive);
-            enemy.health.TakeDamage(new AttackInfo { skillID = "ThrowsLandTest", damage = 99999 });
+            if (enemy != null) enemy.health.TakeDamage(new AttackInfo { skillID = "ThrowsLandTest", damage = 99999 });
             yield return Wait(1.5f);
         }
 

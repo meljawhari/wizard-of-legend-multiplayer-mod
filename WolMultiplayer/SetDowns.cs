@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 using WolMultiplayer.Network;
@@ -52,6 +53,9 @@ namespace WolMultiplayer
 
         private static readonly AccessTools.FieldRef<Player.UseChessPiece, ChessPiece> NewPiece = AccessTools.FieldRefAccess<Player.UseChessPiece, ChessPiece>("currentCP");
         private static readonly AccessTools.FieldRef<Player.UsePlantBarrage, PlantBarrage> NewCactus = AccessTools.FieldRefAccess<Player.UsePlantBarrage, PlantBarrage>("currentPB");
+        private static readonly AccessTools.FieldRef<DragonBreath, Vector2> BreathFrom = AccessTools.FieldRefAccess<DragonBreath, Vector2>("startPosition");
+        private static readonly AccessTools.FieldRef<DragonBreath, bool> BreathWentOff = AccessTools.FieldRefAccess<DragonBreath, bool>("blastCompleted");
+        private static readonly AccessTools.FieldRef<DragonBreath, bool> BreathIsOver = AccessTools.FieldRefAccess<DragonBreath, bool>("destroyQueued");
         private static int _piece; // how many of the four its cast has come to
 
         private static readonly AccessTools.FieldRef<Blizzard, bool> BlizzardIsOver = AccessTools.FieldRefAccess<Blizzard, bool>("queuedForDestroy");
@@ -108,6 +112,8 @@ namespace WolMultiplayer
             yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChessPiece), "ExecuteSkill"), prefix: Own(nameof(PiecesBegin)));
             yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChessPiece), "CreateChessPiece"), postfix: Own(nameof(PieceMade)));
             yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePlantBarrage), "CreatePlantBarrage"), postfix: Own(nameof(CactusMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseDragonBreath), "CreateDragonBreath"), postfix: Own(nameof(BreathMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(DragonBreath), "Start"), postfix: Own(nameof(BreathBegins)));
             // These are kept in no field.
             yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThunderAnchor), "ExecuteSkill"), prefix: Own(nameof(AnchorBegins)), finalizer: Own(nameof(AnchorEnds)));
             yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ThunderAnchor), "ThrowToTargetVector"), postfix: Own(nameof(AnchorThrown)));
@@ -170,6 +176,19 @@ namespace WolMultiplayer
         {
             var field = NewField(__instance);
             if (!_things.Exists(one => ReferenceEquals(one.It, field))) Made(__instance, field); // a dash that makes none still has the last one's
+        }
+
+        // It stands before its wizard for 0.7 s and strikes six times. One whose wizard was just carried along stood 1.2 units beside the host's: 19 of its 30 hits on a guest's
+        // screen never were one (clear-view-4p 2027-01-02_00-26-27, 51.3 s).
+        private static void BreathMade(Player.UseDragonBreath __instance, DragonBreath __result) => Made(__instance, __result);
+
+        // That of a Dragon Grade is kept nowhere: known by whose it is as it begins, before anybody has seen it.
+        private static void BreathBegins(DragonBreath __instance)
+        {
+            if (!NetManager.SessionActive || _things.Exists(one => ReferenceEquals(one.It, __instance))) return;
+            int slot = WizardCategory.SlotOf(__instance.attack?.atkInfo?.skillCategory, NetManager.MaxSlots);
+            var wizard = slot >= 0 && slot < GameController.playerScripts.Length ? GameController.playerScripts[slot] : null;
+            if (wizard != null && wizard.assignedSkills.FirstOrDefault(arcana => arcana is Player.UseDragonGrade) is Player.SkillState grade) Made(grade, __instance);
         }
 
         // Four in a row, but none where a wall stands, and that a screen decides by itself: so each goes by its place in the row.
@@ -309,6 +328,7 @@ namespace WolMultiplayer
                 case VoidShift shift: return ShiftOpened(shift);
                 case PlantBarrage cactus: return CactusIsOver(cactus);
                 case VortexOrbital orbital: return OrbitalFlights.IsOver(orbital);
+                case DragonBreath breath: return BreathWentOff(breath) || BreathIsOver(breath);
                 case IceDecoy decoy: return decoy.fsm?.currentStateName == "Dead";
                 default: return false;
             }
@@ -332,6 +352,7 @@ namespace WolMultiplayer
                 CactusFrom(cactus) += by;
                 CactusTo(cactus) += by; // as long a way as the host's (WallReach, whose word comes first)
             }
+            else if (thing is DragonBreath breath) BreathFrom(breath) += by; // it pulls towards there
             else if (thing is ChessPiece piece) piece.landingPosition += by;
             if (thing.GetComponent<ThrownItem>() is ThrownItem thrown && thrown != null)
             {

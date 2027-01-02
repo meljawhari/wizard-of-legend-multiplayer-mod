@@ -61,7 +61,8 @@ namespace WolMultiplayer.AutoTest
     // Without the look: in Network/CopyFacing.cs let LooksAlike return true. Expected then: the same, by the last two series alone.
     //
     // Then, in co-op in the wide room of the ice boss, two arcana that ask for the aim again in the middle of a cast (AimReadSync):
-    //   drill       an empowered Earth Drill; its player turns round in the first dash
+    //   drill       an empowered Earth Drill; its player turns round in the first dash. That of the guest goes the way that its own game took, on both screens
+    //               (StepWays.cs). Without that: let AsTold begin with "return way;" and SecondDrillMayGo with "return true;". Expected then: aim-drill-guest fails, "was turned"
     //   leap        Earth Jump, one leap
     //   leap-stays  the same; the guest's game asks when the player aims nowhere, so it would stay on the spot
     //   leap-close  the same with the player's mouse pointer close to the wizard: the leap stays on the spot, on both screens
@@ -71,7 +72,7 @@ namespace WolMultiplayer.AutoTest
     //   aim-<case>-<caster>  both screens drilled the same way, or leapt the same way and far, landed at the same place and looked the
     //                        same way, though the guest's game had been told another aim
     // The recordings end before these cases; the checks compare them.
-    // Without the fix: in AimReadSync.cs let Patch begin with "return;". Expected then: all eight aim checks fail, nothing else.
+    // Without the fix: in AimReadSync.cs let Patch begin with "return;". Expected then: the checks of the leaps fail, nothing else (the drills go by StepWays.cs).
     [Scenario("swing-turn")]
     [Scenario("swing-turn-versus")]
     internal sealed class SwingTurnProof : SweepSession, IAutoTestScenario
@@ -415,6 +416,7 @@ namespace WolMultiplayer.AutoTest
                 }
                 string wrong = "";
                 for (int n = 0; n < host.Length; n++) wrong += Apart(one, host[n], guest[n]);
+                if (one == Drill && caster == Guest && Vector2.Angle(guest[0].Asked, guest[0].Way) > SameWay) wrong += "the player's own drill was turned; ";
                 Check(name, wrong == "", wrong + seen);
                 yield break;
             }
@@ -430,7 +432,9 @@ namespace WolMultiplayer.AutoTest
             {
                 if (one == LeapClose) continue; // it need not differ: Apart wants both on the spot
                 // The player's own screen tells the way of a leap that comes without a press, so the host takes the guest's other aim itself: that is what is wanted, and Apart compares.
-                bool told = one == Leaps && caster == Guest && n > 0;
+                // So with the second dash of a drill. There the host's own aim has to be another, or its wizard went that way by itself.
+                bool told = caster == Guest && (one == Leaps && n > 0 || one == Drill);
+                if (one == Drill && caster == Guest && Vector2.Angle(guest[n].Asked, host[n].Asked) < 90f) return "both screens were told the same aim";
                 if (one != Drill && host[n].Way.magnitude < 2f) return "the host's wizard leapt nowhere";
                 if (!told && (one == LeapStays ? guest[n].Asked != Vector2.zero : Vector2.Angle(guest[n].Asked, host[n].Way) < 90f)) return "both screens were told the same aim";
             }

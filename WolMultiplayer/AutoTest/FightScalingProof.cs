@@ -7,9 +7,10 @@ using WolMultiplayer.Network;
 namespace WolMultiplayer.AutoTest
 {
     // fight-length: are fights too easy with three or four wizards? Run it with 2, 3 and 4 copies.
-    // The bots fight the same waves twice, first with "Tougher Enemies" off, then with it on.
+    // The bots fight the same waves twice, first with "Group Balance" at Original, then By Group.
     //   wave-cleared    the bots themselves killed the whole wave
-    //   enemy-health    off: the same health in every wave; on: times 1 / 1.5 / 2 for 2 / 3 / 4 wizards
+    //   enemy-health    off: the same health in every wave; on: times 1 / 1.2 / 1.33 for 2 / 3 / 4 wizards, as there are more of them on a floor
+    // There are as many more enemies by group as a room has then: 4 / 5 / 6 for 2 / 3 / 4 wizards, and 4 with Original.
     //   guests-show-it  every guest shows health and full health of every new enemy
     // Read the "measured" notes. Seconds and damage per wizard with the option off, against those of
     // the run with 2 copies, answer the question. The same numbers with it on show whether the
@@ -21,8 +22,9 @@ namespace WolMultiplayer.AutoTest
         private const int Waves = 4;
         private const float ClearLimitSec = 180f;
         private const float SpawnDistance = 3f;
-        // Written out, so that a wrong EnemyScaling.Factor is noticed. By number of wizards.
-        private static readonly float[] ToughFactor = { 1f, 1f, 1f, 1.5f, 2f };
+        // Written out, so that a wrong number in BalanceTable is noticed. By number of wizards.
+        private static readonly float[] ToughFactor = { 1f, 1f, 1f, 1.5f / 1.25f, 2f / 1.5f };
+        private static readonly int[] Count = { 4, 4, 4, 5, 6 };
         private static readonly string[] Wave = { "Knight", "Rogue", "Archer", "Lancer" };
 
         private readonly Dictionary<string, float> _plainHealth = new Dictionary<string, float>();
@@ -32,19 +34,21 @@ namespace WolMultiplayer.AutoTest
 
         public FightScalingProof(IScenarioHost test) : base(test, false) { }
 
+        protected override void EachFrame() => KeepBossAway(FightScene);
+
         protected override IEnumerator Play()
         {
-            bool before = Settings.GetBool(EnemyScaling.SettingId);
+            int before = Settings.GetInt(GroupBalance.PresetId);
             Say.Settled = true;
             yield return Measure(false);
             yield return Load(ScenarioGates.HubScene);
             yield return Measure(true);
-            Settings.Set(EnemyScaling.SettingId, before);
+            Settings.Set(GroupBalance.PresetId, before);
         }
 
         private IEnumerator Measure(bool tougher)
         {
-            Settings.Set(EnemyScaling.SettingId, tougher);
+            Settings.Set(GroupBalance.PresetId, tougher ? BalanceTable.Scaled : BalanceTable.Original);
             yield return Load(FightScene);
             yield return Until("wizards-free", 30f, () => GameController.playerScripts[0].fsm.currentStateName != "Paused");
             NoteFullHp();
@@ -52,7 +56,7 @@ namespace WolMultiplayer.AutoTest
             float seconds = 0f, health = 0f;
             for (int i = 0; i < Waves; i++)
             {
-                var wave = SpawnWave();
+                var wave = SpawnWave(tougher ? Count[Guests + 1] : Wave.Length);
                 yield return Wait(0.5f); // Enemy.Start sets the health
                 CheckHealth(wave, tougher);
                 foreach (var e in wave) health += e.health.healthStat.ModifiedValue;
@@ -69,20 +73,20 @@ namespace WolMultiplayer.AutoTest
                 yield return Wait(3f);
             }
             int wizards = Guests + 1;
-            Test.Note("measured", $"wizards={wizards} tougher={tougher} seconds={seconds:F1} enemyHealth={health:F0} " +
+            Test.Note("measured", $"wizards={wizards} tougher={tougher} seconds={seconds:F1} enemies={(tougher ? Count[wizards] : Wave.Length)} enemyHealth={health:F0} " +
                                   $"damagePerWizard={_damageTaken / (float)wizards:F0}");
         }
 
-        private static List<Enemy> SpawnWave()
+        private static List<Enemy> SpawnWave(int count)
         {
             Vector3 centre = GameController.playerScripts[0].transform.position;
             var wave = new List<Enemy>();
-            for (int i = 0; i < Wave.Length; i++)
+            for (int i = 0; i < count; i++)
             {
-                float angle = 2f * Mathf.PI * i / Wave.Length;
+                float angle = 2f * Mathf.PI * i / count;
                 Vector3 at = centre + SpawnDistance * new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
                 // The survival-room kind: alerted, and never loses sight of the wizards.
-                wave.Add(Enemy.Spawn(Wave[i], at, Level.levelContainer, false, true, false, true, false));
+                wave.Add(Enemy.Spawn(Wave[i % Wave.Length], at, Level.levelContainer, false, true, false, true, false));
             }
             return wave;
         }
@@ -93,10 +97,11 @@ namespace WolMultiplayer.AutoTest
             for (int i = 0; i < wave.Count; i++)
             {
                 float actual = wave[i].health.healthStat.ModifiedValue;
-                if (!_plainHealth.TryGetValue(Wave[i], out float plain)) _plainHealth[Wave[i]] = plain = actual;
+                string kind = Wave[i % Wave.Length];
+                if (!_plainHealth.TryGetValue(kind, out float plain)) _plainHealth[kind] = plain = actual;
                 if (Mathf.Abs(actual - plain * factor) > 0.01f)
                 {
-                    Test.Fail("enemy-health", $"{Wave[i]} has {actual}, expected {plain} x {factor}");
+                    Test.Fail("enemy-health", $"{kind} has {actual}, expected {plain} x {factor}");
                     return;
                 }
             }

@@ -118,6 +118,8 @@ namespace WolMultiplayer.PatchCheck
                 if (known.Holds && known.AsksDead != known.LetsGo) faults.Add(known.AsksDead ? $"{List}: the game's {row[0]} lets go of one that is dead: HeldTarget.GoOver must be able to take another one all the same, then name it in HeldTarget.LetsGoOfTheDead" : $"{List}: HeldTarget.LetsGoOfTheDead has {row[0]}, and the game's asks for no dead one");
                 // A friend's Phantom Rogue struck once more behind somebody whom only this screen's had touched, and nothing takes that back (moments-random, 41 times on 29 and 30 December).
                 if (known.Followed && alone == "short" && !known.Waits && !known.Moves) faults.Add($"{List}: what {row[0]} does at a touch of this screen only stays: let a friend's copy wait for the word (copiesWait in ArcanaMeets.FillTable)");
+                // What stops and bursts at a touch, and then flies on, is seen to burst twice (a friend's Vacuum Flame, clear-view-4p+fps120 2027-01-02_03-07-11, 77.9 s).
+                if (known.Followed && alone == "back" && row[3].StartsWith("it stops there", StringComparison.Ordinal) && !known.Waits && !known.Moves) faults.Add($"{List}: {row[0]} stops and bursts at a touch of this screen only, and then flies on and bursts again: let a friend's copy wait for the word (copiesWait in ArcanaMeets.FillTable)");
                 if (known.Counts != (alone == "owner")) faults.Add(known.Counts ? $"{List}: the owner's touch counts for {row[0]} (OwnTouchWire.Counts), and the row does not say so" : $"{List}: OwnTouchWire.Counts does not have {row[0]}");
             }
             return faults;
@@ -144,6 +146,9 @@ namespace WolMultiplayer.PatchCheck
             var waits = One(false);
             waits.Values.First().Waits = true;
             if (Found(waits, Row("nobody", "short")) != 0) return "that a friend's copy waits";
+            var bursts = new List<string[]> { new[] { "Bolt::OnHit", "nobody", "back", "it stops there and opens" } };
+            if (Found(One(false), bursts) != 1) return "one that bursts at a touch and flies on, and a friend's copy does not wait";
+            if (Found(waits, bursts) != 0) return "that a friend's copy of one that bursts waits";
             return Found(One(false, counts: true), Row("nobody", "back")) == 1 ? null : "a touch of the owner that counts, and the row does not say so";
         }
     }

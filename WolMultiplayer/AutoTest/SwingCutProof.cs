@@ -12,6 +12,14 @@ namespace WolMultiplayer.AutoTest
     // swing-cut-next / swing-cut-next-versus   the button stays down, and the host's wizard is hit in its second swing before that one strikes. The guest's copy is still in the
     //                                  first and has not struck: it must strike that one, and no more.
     //   Without the fix: in WizardHitSync.cs, FinishSwingBefore, begin with "return;". Expected then: swing-before-the-cut-strikes fails.
+    // swing-cut-third / swing-cut-third-versus   the blow comes in the host's third swing before that one strikes, and the guest's copy has struck its first and stays in it, as in a
+    //                                  game that stood still: it must make the second one all the same, and not the third.
+    //   Without the fix: in WizardHitSync.cs, SwingOn, begin with "return;". Expected then: swings-behind-are-made-up fails.
+    // swing-cut-struck / swing-cut-struck-versus   the same with the blow right after the host's second swing has struck.
+    //   Without the fix: as above.
+    // swing-unsaid / swing-unsaid-versus   nobody is hit. In the host's second swing its button is gone without a release, as when a menu opens, and the guest's copy has struck its first
+    //                                  and stays in it until it knows that: it must make the second one all the same, and no third.
+    //   Without the fix: in NetManager.cs, SendInput, without the line with LetGoUnsaid. Expected then: swing-before-the-menu-strikes fails.
     // swing-back / swing-back-versus   a guest strikes, and on the host its wizard is hit before it has. The swing goes out on the
     //                                  guest, with the lightning that would have followed.
     //   Without the fix: in CastThings.cs leave out the line "MeleeAttackState ExecuteAttack". Expected then: swing-taken-back fails.
@@ -23,22 +31,35 @@ namespace WolMultiplayer.AutoTest
     [Scenario("swing-back-versus", 3)]
     [Scenario("swing-cut-next", 4)]
     [Scenario("swing-cut-next-versus", 5)]
+    [Scenario("swing-cut-third", 6)]
+    [Scenario("swing-cut-third-versus", 7)]
+    [Scenario("swing-cut-struck", 8)]
+    [Scenario("swing-cut-struck-versus", 9)]
+    [Scenario("swing-unsaid", 10)]
+    [Scenario("swing-unsaid-versus", 11)]
     internal sealed class SwingCutProof : HubScenario
     {
         private const string Button = "Skill0", Arcana = "ShockTouchBasic", Lightning = "LightningBurstBasic";
         private const float CastAt = 2f, HitAfter = 0.06f, DoneAt = 6f;
 
         private readonly bool _back; // the guest swings, and the host's copy is the slow one
-        private readonly bool _next; // the blow comes in the second swing
+        private readonly bool _next; // the blow comes in the second swing, or later
+        private readonly bool _behind; // the copy has struck its first swing and stays in it
+        private readonly bool _second; // the blow comes after the strike of the second swing, else before that of the third
+        private readonly bool _unsaid; // no blow: the button is gone in the second swing, and no release says so
+        private int _madeAsItWentUp = -1;
         private float _from, _enteredAt;
         private bool _pressed, _released, _hit, _swung, _slowed, _hurt, _struck, _struckHere, _goesOn, _lightning;
-        private int _madeBefore, _backBefore, _shotsBackBefore, _stillFlyingBefore;
+        private int _madeAsItCame, _madeBefore, _backBefore, _shotsBackBefore, _stillFlyingBefore;
         private ShockTouchObject? _swing;
 
         public SwingCutProof(IScenarioHost host, int menuIndex) : base(host, 1, menuIndex % 2 == 1)
         {
             _back = menuIndex == 2 || menuIndex == 3;
             _next = menuIndex >= 4;
+            _behind = menuIndex >= 6;
+            _second = menuIndex == 8 || menuIndex == 9;
+            _unsaid = menuIndex >= 10;
         }
 
         private int Swinger => _back ? 1 : 0;
@@ -63,6 +84,12 @@ namespace WolMultiplayer.AutoTest
         {
             state.AimVector = Vector2.up;
             if (IsHost == _back || Time.unscaledTime - _from < CastAt || _released) return;
+            if (_unsaid && _pressed)
+            {
+                _released = LateShots.ThingsMade[Swinger] - _madeBefore == 1 && GameController.playerScripts[Swinger].fsm.currentState is Player.ShockTouchBasic second && !second.attackExecuted;
+                if (!_released) state.HeldButtons.Add(Button);
+                return;
+            }
             if (_next && _pressed && !_hit && Time.unscaledTime - _from < DoneAt - 1f)
             {
                 state.HeldButtons.Add(Button);
@@ -84,19 +111,31 @@ namespace WolMultiplayer.AutoTest
                 _enteredAt = now;
             }
             _struckHere |= swing != null && swing.attackExecuted;
+            int struckSoFar = LateShots.ThingsMade[Swinger] - _madeBefore;
+            if (!_hurt && wizard.fsm.currentStateName != "Hurt") _madeAsItCame = struckSoFar;
+            if (_unsaid && !IsHost && _madeAsItWentUp < 0 && struckSoFar > 0 && !NetManager.IsButtonDown(Swinger, 0)) _madeAsItWentUp = struckSoFar;
             if (IsSlow)
             {
-                if (swing != null) { wizard.anim.speed = _back ? 0.1f : 0.2f; _slowed = true; }
+                if (_unsaid && swing != null)
+                {
+                    if (swing.attackExecuted && _madeAsItWentUp < 0) { wizard.anim.speed = 0.05f; _slowed = true; }
+                    else if (_slowed) { wizard.anim.speed = 1f; _slowed = false; }
+                }
+                else if (_behind && swing != null)
+                {
+                    if (swing.attackExecuted && !_hurt) { wizard.anim.speed = 0.05f; _slowed = true; }
+                }
+                else if (swing != null) { wizard.anim.speed = _back ? 0.1f : 0.2f; _slowed = true; }
                 else if (_slowed) { wizard.anim.speed = 1f; _slowed = false; }
             }
             // One swing is not the end of a combo; the lightning is asked for here.
-            if (!IsHost && _swing == null && !_hurt && swing != null && swing.attackExecuted && swing.currentAttackObject is ShockTouchObject made)
+            if (!IsHost && !_behind && _swing == null && !_hurt && swing != null && swing.attackExecuted && swing.currentAttackObject is ShockTouchObject made)
             {
                 _swing = made;
                 Diagnostics.SyncRecorder.StepApart("the swing has lightning");
                 made.useBurst = true;
             }
-            if (IsHost && swing != null && !_hit && (_back ? now - _enteredAt >= HitAfter : _next ? _struckHere && !swing.attackExecuted : swing.attackExecuted))
+            if (IsHost && swing != null && !_hit && !_unsaid && (_back ? now - _enteredAt >= HitAfter : _behind ? struckSoFar == 2 && swing.attackExecuted == _second : _next ? _struckHere && !swing.attackExecuted : swing.attackExecuted))
             {
                 _hit = true;
                 _struck = swing.attackExecuted;
@@ -117,8 +156,24 @@ namespace WolMultiplayer.AutoTest
             if (now - _from < DoneAt) return false;
 
             int all = LateShots.ThingsMade[Swinger] - _madeBefore, back = LateShots.ThingsTakenBack[Swinger] - _backBefore;
+            if (_unsaid)
+            {
+                if (IsHost) Check("gone-in-the-second-swing", _released && all == 2, $"gone={_released}, {all} swings struck on the host");
+                else
+                {
+                    Check("button-was-up-first", _madeAsItWentUp == 1, _madeAsItWentUp == 1 ? "it had struck once when the button went up" : $"nothing was tested: the copy had struck {_madeAsItWentUp} times when the button went up");
+                    Check("swing-before-the-menu-strikes", all == 2 && back == 0, $"{all} swings struck here, {back} taken back");
+                }
+                return true;
+            }
             Check("swung-and-cut", _swung && _hurt, $"swung={_swung} hurt={_hurt}");
-            if (_next && IsHost) Check("cut-in-the-next-swing", _hit && !_struck && all == 1, $"hit={_hit}, that swing had struck={_struck}, {all} swings struck on the host");
+            if (_behind && IsHost) Check("cut-after-two-swings", _hit && _struck == _second && all == 2, $"hit={_hit}, that swing had struck={_struck}, {all} swings struck on the host");
+            else if (_behind)
+            {
+                Check("copy-was-a-swing-behind", _madeAsItCame == 1, _madeAsItCame == 1 ? "it had struck once when the news came" : $"nothing was tested: the copy had struck {_madeAsItCame} times before the news");
+                Check("swings-behind-are-made-up", all == 2 && back == 0, $"{all} swings struck here, {back} taken back");
+            }
+            else if (_next && IsHost) Check("cut-in-the-next-swing", _hit && !_struck && all == 1, $"hit={_hit}, that swing had struck={_struck}, {all} swings struck on the host");
             else if (_next)
             {
                 Check("copy-was-behind", !_struckHere, _struckHere ? "nothing was tested: the copy had struck before the news" : "it had not struck when the news came");

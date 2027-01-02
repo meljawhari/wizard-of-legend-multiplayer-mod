@@ -14,6 +14,17 @@ namespace WolMultiplayer.Network
             return value;
         }
 
+        // The stages of a run count from 1 again with each loop, so no player comes near it.
+        internal const int MostStages = 100;
+
+        // A number of something, from 0 to max.
+        internal static int Count(BinaryReader r, int max)
+        {
+            int n = r.ReadInt32();
+            if (n < 0 || n > max) throw new InvalidDataException("run progress out of range: " + n);
+            return n;
+        }
+
         // Any string written by BinaryWriter. A length that is no number or below zero is bad data like any other;
         // BinaryReader.ReadString throws a FormatException or IOException there. Nothing else in the mod calls it.
         internal static string Text(BinaryReader r)

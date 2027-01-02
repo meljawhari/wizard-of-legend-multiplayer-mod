@@ -370,6 +370,39 @@ namespace WolMultiplayer.Tests
             T.Check(later.Whom.SequenceEqual(new[] { Whom(EnemyA), Whom(EnemyB) }), "and that blow stays");
         }
 
+        // spells-versus-water-host 2027-01-02_09-35-23, 197.97 s: the host's came off the wall at (16.22, -11.37), the guest's at (17.10, -11.40), both the same way to two steps of it on the wire.
+        // It flew on 0.75 units beside the host's line, into a block that the host's flew past.
+        [Test]
+        private static void AShotThatBouncedBesideTheHostsFliesOnAlongTheHostsLine()
+        {
+            byte way = Heading.Of(-0.546f, -0.837f), own = Heading.Of(-0.51f, -0.86f);
+            foreach (var (thrownBack, rolled, fix) in new[] { (true, false, FlightFix.Steer), (false, true, FlightFix.Steer), (false, false, FlightFix.None) })
+            {
+                var log = new FlightLog { Reflects = thrownBack, Rolled = rolled };
+                log.Bounced(17.10f, -11.40f, own);
+                T.Equal(fix, Told(log, Wall(1, 16.22f, -11.37f, way)), $"0.75 units beside, thrown back {thrownBack}, rolled {rolled}");
+                if (fix == FlightFix.Steer) T.Check(log.BouncedX == 17.10f && log.BouncedY == -11.40f, "what it has flown since counts from its own wall");
+            }
+
+            var along = new FlightLog { Reflects = true };
+            along.Bounced(16.22f - 0.8f * 0.546f, -11.37f - 0.8f * 0.837f, way);
+            T.Equal(FlightFix.None, Told(along, Wall(1, 16.22f, -11.37f, way)), "further along the same line: a later picture, nothing to put right");
+
+            var near = new FlightLog { Reflects = true };
+            near.Bounced(16.42f, -11.37f, way);
+            T.Equal(FlightFix.None, Told(near, Wall(1, 16.22f, -11.37f, way)), "0.17 units beside: as the two screens always are");
+
+            var struck = new FlightLog { Reflects = true };
+            struck.Bounced(17.10f, -11.40f, way);
+            struck.Touched(1, Whom(EnemyA), Heading.Of(1f, 0f), 5f);
+            T.Equal(FlightFix.None, Told(struck, Wall(1, 16.22f, -11.37f, way)), "it has struck somebody since: that blow stays");
+
+            var further = new FlightLog { Reflects = true };
+            further.Bounced(17.10f, -11.40f, way);
+            further.Bounced(14.63f, -15.79f, Heading.Of(0f, 1f));
+            T.Equal(FlightFix.None, Told(further, Wall(1, 16.22f, -11.37f, way)), "it has bounced since: the next word puts it right");
+        }
+
         // The numbers of rebound 17-35-31, 185.5 s: the host's touched an icicle and went for the next knight, half a unit in front of
         // the wall that the guest's bounced off.
         [Test]

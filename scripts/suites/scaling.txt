@@ -5,3 +5,13 @@
 fight-length        2 exclusive timeout=2100
 fight-length        3 exclusive timeout=2100
 fight-length        4 exclusive timeout=2100
+
+# What the outlines cost a screen with four wizards and twenty enemies.
+clear-view-cost     4 exclusive timeout=600
+# For how much of a fight is a boss held in its stun? Original and By Group, in each of the three runs.
+boss-fight          2 exclusive timeout=600
+boss-fight          3 exclusive timeout=600
+boss-fight          4 exclusive timeout=600
+# What the host option Group Balance costs: floors with more rooms than the game asks for, and a quarter and half as many enemies again for four wizards.
+floor-build         2 exclusive timeout=2400
+crowd-cost          4 exclusive timeout=600

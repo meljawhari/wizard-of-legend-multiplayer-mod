@@ -352,27 +352,25 @@ namespace WolMultiplayer
         }
     }
 
-    // Win-token widening: slots 2+ get their own row, cloned from P2's and stacked below the
-    // duo rows. The row must exist before the slot's first token: vanilla clamps the slot to
-    // 0..1 and would hang the token on P2's row.
+    // Win-token widening: slots 2+ get a row of their own. In a session every token is hung up here, as the game's
+    // own way knows two slots only. Where a row stands on the screen, and each token in it: VersusScore.cs.
     [HarmonyPatch(typeof(PvpController), "AddWinToken")]
     internal static class PvpWinTokenWidenPatch
     {
         internal static readonly Transform[] ExtraContainers =
             new Transform[NetManager.MaxSlots];
 
-        private static Transform RowFor(PvpController ctrl, int slot)
+        private static readonly AccessTools.FieldRef<PvpController, Transform[]> GameRows =
+            AccessTools.FieldRefAccess<PvpController, Transform[]>("winCountTransform");
+
+        /// <summary>The row of this slot: the game's own for the first two.</summary>
+        internal static Transform RowFor(PvpController ctrl, int slot)
         {
+            if (slot < 2) return GameRows(ctrl)[slot];
             if (ExtraContainers[slot] != null) return ExtraContainers[slot];
-            var p2Row = ((Transform[])AccessTools.Field(typeof(PvpController),
-                "winCountTransform").GetValue(ctrl))[1];
-            var row = Object.Instantiate(p2Row.gameObject, p2Row.parent).GetComponent<RectTransform>();
-            row.name = "P" + (slot + 1) + "WinCount";
-            for (int i = row.childCount - 1; i >= 0; i--)
-                Object.DestroyImmediate(row.GetChild(i).gameObject); // the wins P2 already has
-            row.anchoredPosition = p2Row.GetComponent<RectTransform>().anchoredPosition
-                                   + new Vector2(0f, -60f * (slot - 1));
-            Plugin.Log.LogInfo($"[Pvp] cloned win-count row for slot {slot}");
+            var row = new GameObject("P" + (slot + 1) + "WinCount", typeof(RectTransform)).transform;
+            row.gameObject.layer = GameRows(ctrl)[1].gameObject.layer;
+            row.SetParent(ctrl.transform.Find("PvPUI"), false);
             return ExtraContainers[slot] = row;
         }
 
@@ -404,34 +402,26 @@ namespace WolMultiplayer
         [HarmonyPrefix]
         static bool Prefix(PvpController __instance, int playerID, Color capeColor)
         {
-            if (playerID <= 1 || !NetManager.IsConnected) return true;
+            if (!NetManager.SessionActive || playerID < 0 || playerID >= NetManager.MaxSlots) return true;
             try
             {
                 var row = RowFor(__instance, playerID);
                 var prefab = (GameObject)AccessTools.Field(typeof(PvpController),
                     "winCountTokenPrefab").GetValue(__instance);
-                var counts = (int[])AccessTools.Field(typeof(PvpController),
-                    "playerWinCounts").GetValue(__instance);
                 var go = Object.Instantiate(prefab);
-                var rt = go.GetComponent<RectTransform>();
-                rt.SetParent(row, false);
-                float num = 0.14f * (counts[playerID] - 1);
-                rt.anchorMin = new Vector2(num, 0f);
-                rt.anchorMax = new Vector2(num + 0.14f, 1f);
-                rt.offsetMin = Vector2.zero;
-                rt.offsetMax = Vector2.zero;
+                go.transform.SetParent(row, false); // VersusScore gives it its place before the picture is drawn
                 go.transform.Find("CapeColor").GetComponent<Image>().color =
                     capeColor * 1.4f;
                 var dim = capeColor * 0.4f; dim.a = 1f;
                 go.transform.Find("Circle").GetComponent<Image>().color = dim;
                 go.GetComponent<Animator>().Play("Spawn");
-                Plugin.Log.LogInfo($"[Pvp] win token routed to extra row slot {playerID}");
-                return false; // vanilla duo path skipped for slots 2+
+                Plugin.Log.LogInfo($"[Pvp] win token for slot {playerID}");
+                return false;
             }
             catch (System.Exception e)
             {
-                Plugin.Log.LogWarning($"[Pvp] extra win token failed: {e.Message}");
-                return true; // fall back to vanilla rather than lose the event
+                Plugin.Log.LogWarning($"[Pvp] win token failed: {e.Message}");
+                return true; // the game's own way rather than lose the event
             }
         }
     }

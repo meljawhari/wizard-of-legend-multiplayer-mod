@@ -81,6 +81,33 @@ namespace SyncCompare
             }
         }
 
+        // The same shot, whose end comes alone. A bubble lives five seconds: the own one popped at a knight, the host's just missed him and popped when its time was up, 4.9 s later, as nothing else of
+        // that name was shown within two seconds (spells-water 2027-01-01_20-35-56, 283.7 s). So it is asked of what the host's screen shows, without a partner and without a longest flight: it lies at the end
+        // of the host's copy of an own shot, the same shot (the nth of both, from one place, the same way) ended sooner here as it touched somebody, and here its end showed or sounded just that too. LEFT-ON-PURPOSE 91.
+        private bool EndOfAnOwnShotThatWasOverHere(Rec h)
+        {
+            const int EndsWithinMs = 60;
+            const double Beside = 1.5, SameWay = 5;
+            string own = "w" + _guest.Slot;
+            if (_guest.Slot == "0") return false;
+            foreach (var there in Between(_host.InOrder("went"), h.T - EndsWithinMs, h.T + EndsWithinMs).Where(w => w.Key.StartsWith('p') && Far(w, 0, h, 1) <= Beside))
+            {
+                var theirs = _host.InOrder("prj", there.Key[1..]).FindLast(p => p.T <= there.T);
+                if (theirs == null || theirs.F[0] != own) continue;
+                List<Rec> Alike(Recording game) => game.InOrder("prj").FindAll(p => p.F[0] == own && p.F[1] == theirs.F[1]);
+                var mine = InTheirOrder(Alike(_host), Alike(_guest)).FirstOrDefault(p => ReferenceEquals(p.Host, theirs)).Guest;
+                if (mine == null || Far(mine, 2, theirs, 2) > Beside || EndOf(_guest, mine) is not { } here) continue;
+                if (TurnOf(_host, theirs) is not { } a || TurnOf(_guest, mine) is not { } b || !Says(a) || !Says(b) || Math.Abs(Math.IEEERemainder(a.Num(0) - b.Num(0), 360)) > SameWay) continue;
+                if (here.T - mine.T >= there.T - theirs.T || Far(here, 0, there, 0) <= Beside) continue;
+                if (!Between(_guest.InOrder("hit"), here.T - EndsWithinMs, here.T + EndsWithinMs).Any(r => r.Key != own && r.F.Contains(own))) continue;
+                if ((h.Kind == "cos" ? new[] { "cos", "hid" } : new[] { h.Kind }).SelectMany(kind => Between(_guest.InOrder(kind), here.T - EndsWithinMs, here.T + EndsWithinMs))
+                    .Any(r => Named(r) == Named(h) && Far(r, 1, here, 0) <= Beside)) return true;
+            }
+            return false;
+
+            static string Named(Rec r) => r.Kind == "snd" ? Recording.SoundFamily(r.F[0]) : r.F[0];
+        }
+
         // A fireball's blast strikes everybody near, each with a spark on its own body. A friend's ball had killed the knight on the host first, and the copy of the guest's own ball flew on to the wall; here
         // the own ball burst on that knight, and the spark on another one, 2.9 units off, was compared with the one at the wall (memory-floors 2027-01-01_08-22-13, 53.5 s). A ball is written as gone 0.35 s
         // after it burst, so OwnShotThatTheHostsMissed never meets one: its explosion says when. Only the own ball, only if the host's copy of that cast burst later in its flight and elsewhere, with the
@@ -202,6 +229,46 @@ namespace SyncCompare
             }
         }
 
+        // The same dart touched the same enemy on both screens, sooner on the guest's, where that one still stood elsewhere. It flew on alike, and on the host it touched the next one, which the guest's passed by. The
+        // guest's was over a quarter of a second after its touch and showed that at once (ReboundSync.ShowsItsEnd of the mod); then the host's word came, it flew on from the host's place and ended where the
+        // host's did. So the spark of the touch on the host and that of the false end on the guest were left and compared, 13.0 units apart (spells-lightning 2027-01-01_21-37-41, 100.1 s).
+        // Only the spark of such a touch with the spark of such an end, both of the same dart (the same in the order of both screens, thrown from one place the same way), only if the host's touched another enemy
+        // before the guest's could have heard of it, and only if the guest's went on after that spark and was taken away where the host's last one sparked.
+        private bool TouchAndEndBeforeTheWordOfTheNextTouch(Rec h, Rec g)
+        {
+            const string Dart = "ShockDart";
+            const int LongestMs = 1000, AfterATouchMs = 250, GiveMs = 35, BeforeMs = 250, StepMs = 10, EndsWithinMs = 60;
+            const double SamePlace = 0.15, SameWay = 2, AtTheBody = 1.5, OnTheWay = 0.5, BesideTheLine = 1, Farthest = 3, JustThere = 0.05;
+            if (_guest.Slot == "0" || g.F[0] != h.F[0] || g.T <= h.T) return false;
+            string own = "w" + _guest.Slot;
+            List<Rec> Darts(Recording game) => Between(game.InOrder("prj"), h.T - 2 * LongestMs, g.T + LongestMs).Where(p => p.F[0] == own && p.F[1] == Dart).ToList();
+            return InTheirOrder(Darts(_host), Darts(_guest)).Any(pair => pair is var (theirs, mine) && theirs.T < h.T && h.T - theirs.T <= LongestMs && mine.T < g.T && Far(mine, 2, theirs, 2) <= SamePlace
+                && TurnOf(_host, theirs) is { } its && TurnOf(_guest, mine) is { } way && Says(its) && Says(way) && Math.Abs(Math.IEEERemainder(its.Num(0) - way.Num(0), 360)) <= SameWay
+                && WentOnToTheHostsEnd(theirs, mine)
+                && Blows(_host, h.T, h.T).Any(there => At(_host, there, h, theirs, its) && TouchedNextInTime(there)
+                    && Blows(_guest, g.T - AfterATouchMs - GiveMs, g.T - AfterATouchMs + GiveMs).Any(here => here.Key == there.Key && here.T > mine.T && here.T < there.T
+                        && Sparks(_guest, here.T).Any(spark => At(_guest, here, spark, mine, way) && Far(spark, 1, h, 1) <= Farthest) && WasThere(here, there))));
+
+            // Also what shocks an enemy; the spark beside it tells the two apart.
+            IEnumerable<Rec> Blows(Recording game, long from, long to) => (from == to ? game.OfItsFrame(game.InOrder("hit"), from) : Between(game.InOrder("hit"), from, to)).Where(b => b.Key.StartsWith('e') && b.F.Contains(own));
+            // One that the recorder left out beside another is said with its place.
+            IEnumerable<Rec> Sparks(Recording game, long t) => game.OfItsFrame(game.InOrder("cos"), t).Concat(game.OfItsFrame(game.InOrder("hid"), t)).Where(s => s.F[0] == h.F[0]);
+            bool At(Recording game, Rec blow, Rec spark, Rec dart, Rec way) => PlaceAt(game.InOrder("ene", blow.Key[1..]), blow.T) is var (x, y) && Length(spark.Num(1) - x, spark.Num(2) - y) <= AtTheBody
+                && OffTheLine(dart, way.Num(0), spark) <= BesideTheLine;
+            bool TouchedNextInTime(Rec there) => Between(_host.InOrder("hit"), there.T + 1, there.T + AfterATouchMs + GiveMs).Any(next => next.Key.StartsWith('e') && next.Key != there.Key && next.F.Contains(own)
+                && g.T <= next.T + RoundTrip(next.T) + GiveMs);
+            bool WentOnToTheHostsEnd(Rec theirs, Rec mine) => EndOf(_guest, mine) is { } over && over.T > g.T + EndsWithinMs && EndOf(_host, theirs) is { } end && end.T > g.T
+                && Between(_host.InOrder("cos"), end.T - EndsWithinMs, end.T + EndsWithinMs).Any(last => last.F[0] == h.F[0] && Far(over, 0, last, 1) <= JustThere);
+            bool WasThere(Rec here, Rec there) => PlaceAt(_guest.InOrder("ene", here.Key[1..]), here.T) is var (x, y)
+                && Enumerable.Range(0, BeforeMs / StepMs + 1).Any(back => PlaceAt(_host.InOrder("ene", there.Key[1..]), there.T - back * StepMs) is var (atX, atY) && Length(atX - x, atY - y) <= OnTheWay);
+            static double Length(double x, double y) => Math.Sqrt(x * x + y * y);
+            static double OffTheLine(Rec dart, double degrees, Rec spark)
+            {
+                double x = spark.Num(1) - dart.Num(2), y = spark.Num(2) - dart.Num(3), turn = degrees * Math.PI / 180;
+                return x * Math.Cos(turn) + y * Math.Sin(turn) < 0 ? double.MaxValue : Math.Abs(y * Math.Cos(turn) - x * Math.Sin(turn));
+            }
+        }
+
         // The guest's waits unseen for the host's word, a quarter of a second at most, before it is taken away.
         private bool IsTheEndOfAnOwnDart(Recording game, Rec spark) => Between(game.InOrder("prj"), spark.T - 1000, spark.T).Any(p => p.F[0] == "w" + _guest.Slot && p.F[1] == "ShockDart"
             && EndOf(game, p) is { } end && end.T >= spark.T - 60 && end.T <= spark.T + (game == _guest ? 250 : 60)
@@ -216,18 +283,27 @@ namespace SyncCompare
         // The flash of a blow is shown at the enemy, not at the dart, and an enemy that is struck at its edge has it beside the dart's line: of 200 flashes in 14 runs 185 lay within half a unit of it, 13 up
         // to one, the next at 1.4 (another dart's). A knight in the air had sunk 0.7 units since the volley began (2026-12-31_16-16-18, 38.5 s: 0.70 and 0.73 beside it, sparks 1.69 apart, blows 1.20).
         // So up to one unit, and beyond half a unit only if it is as far beside it on both screens.
+        // Or if the two flew alike from where the dart itself was. One thrown upwards at 12 degrees at a knight that a blow throws along the floor strikes him the further beside its line the further he has come: 0.33 and
+        // 0.64 units, 1.5 apart, and 0.21 and 0.63 at -2 degrees as he rose (2027-01-01_22-21-27, 96.5 and 96.6 s). From the darts' own places the two flew back the same way to a quarter of a degree, and as far. The way
+        // back is rolled, up to 30 degrees to either side, so two that were not the same throw of the dice seldom agree so well.
+        // The next dart of that volley struck 3.4 units apart (96.8 s). The guest's game had stood 91 ms as it flew, the host's holds the next dart until the word of it is there (VolleyShots of the mod), and the
+        // knight flew on meanwhile. So with such a frame between the throw and the touch the host's may have been there as much longer ago, and how far he came says nothing; then the flights have to be alike.
+        // In versus the same with a wizard whom the dart before had thrown (spells-versus-lightning-guest 2027-01-01_18-03-54, 204.6 s, 21-51-15, 202.8 s). There a dart looks for its next one among all wizards, also the
+        // one that threw it: within 8 units of a point 3.2 units ahead, so at most about 5 from that wizard. One that struck the host at 4.8 on the guest flew back at its own wizard, and the host's, at 5.1, rolled
+        // its way: ten and fourteen degrees between them (18-03-54, 202.2 s, 21-51-15, 202.5 s). Only if the nearer one did fly at its wizard, the other not, and both as far.
         private bool EndOfADartFromWhereItsTargetWasThen(Rec h, Rec g)
         {
             const int EndsWithinMs = 60, SameCastMs = 200, AsLongMs = 35, BeforeMs = 250, StepMs = 10, WaitsMs = 250;
-            const double Beside = 1.5, SameWay = 5, SameEnd = 0.7, OnTheWay = 0.5, BesideTheLine = 1, AsFarBeside = 0.25, Farthest = 3, JustThere = 0.05;
+            const double Beside = 1.5, SameWay = 5, SameEnd = 0.7, OnTheWay = 0.5, BesideTheLine = 1, AsFarBeside = 0.25, Farthest = 3, JustThere = 0.05, SameTurn = 1;
             if (_guest.Slot == "0" || g.F[0] != h.F[0]) return false;
             string own = "w" + _guest.Slot;
             return Ending(_guest, g).Any(mine => Ending(_host, h).Any(theirs => Math.Abs(mine.T - theirs.T) <= SameCastMs && Off(mine, 2, theirs, 2) <= Beside
                 && WayOf(_guest, mine) is { } way && WayOf(_host, theirs) is { } its && Math.Abs(Math.IEEERemainder(its - way, 360)) <= SameWay
-                && Touches(_guest, mine, g).Any(a => Touches(_host, theirs, h).Any(b => a.Enemy == b.Enemy && Off(a.Flash, 1, b.Flash, 1) <= Farthest && (Math.Max(a.FromLine, b.FromLine) <= OnTheWay || Math.Abs(a.FromLine - b.FromLine) <= AsFarBeside)
+                && Touches(_guest, mine, g).Any(a => Touches(_host, theirs, h).Any(b => a.Enemy == b.Enemy && (Off(a.Flash, 1, b.Flash, 1) <= Farthest || Stood(mine, a.Flash) > 0 && FlewAlike(mine, a.Flash, theirs, b.Flash)) && (Math.Max(a.FromLine, b.FromLine) <= OnTheWay || Math.Abs(a.FromLine - b.FromLine) <= AsFarBeside || FlewAlike(mine, a.Flash, theirs, b.Flash))
                     && Math.Abs((g.T - a.Flash.T) - (h.T - b.Flash.T)) <= AsLongMs
-                    && Length(g.Num(1) - a.Flash.Num(1) - h.Num(1) + b.Flash.Num(1), g.Num(2) - a.Flash.Num(2) - h.Num(2) + b.Flash.Num(2)) <= SameEnd
-                    && WasThere(a.Enemy, a.Flash.T, b.Flash.T)))));
+                    && (Length(g.Num(1) - a.Flash.Num(1) - h.Num(1) + b.Flash.Num(1), g.Num(2) - a.Flash.Num(2) - h.Num(2) + b.Flash.Num(2)) <= SameEnd
+                        || a.Enemy[0] == 'w' && Math.Abs(Off(g, 1, a.Flash, 1) - Off(h, 1, b.Flash, 1)) <= SameEnd && OnlyTheNearerFlewAtItsWizard(mine, a.Flash, theirs, b.Flash))
+                    && WasThere(a.Enemy, a.Flash.T, b.Flash.T, BeforeMs + (FlewAlike(mine, a.Flash, theirs, b.Flash) ? Stood(mine, a.Flash) : 0))))));
 
             IEnumerable<Rec> Ending(Recording game, Rec spark) => Between(game.InOrder("prj"), spark.T - 1000, spark.T).Where(p => p.F[0] == own && p.F[1] == "ShockDart"
                 && EndOf(game, p) is { } end && (Math.Abs(end.T - spark.T) <= EndsWithinMs && Off(end, 0, spark, 1) <= Beside || game == _guest && WaitedForTheWord(end)));
@@ -237,16 +313,57 @@ namespace SyncCompare
             // Its blow and the flash of it, on the way that it was thrown.
             IEnumerable<(string Enemy, Rec Flash, double FromLine)> Touches(Recording game, Rec dart, Rec spark) =>
                 from hit in Between(game.InOrder("hit"), dart.T, spark.T - 1)
-                where hit.Key.StartsWith('e') && hit.F.Contains(own) && PlaceAt(game.InOrder("ene", hit.Key[1..]), hit.T) is not null
+                where hit.Key[0] is 'e' or 'w' && hit.Key != own && hit.F.Contains(own) && PlaceOf(game, hit.Key, hit.T) is not null
                 // One that the recorder left out beside another is said with its place (2026-12-31_23-56-45, 98.4 s).
                 from flash in game.OfItsFrame(game.InOrder("cos"), hit.T).Concat(game.OfItsFrame(game.InOrder("hid"), hit.T))
-                where flash.F[0] == spark.F[0] && PlaceAt(game.InOrder("ene", hit.Key[1..]), hit.T) is var (x, y) && Length(flash.Num(1) - x, flash.Num(2) - y) <= Beside
+                where flash.F[0] == spark.F[0] && PlaceOf(game, hit.Key, hit.T) is var (x, y) && Length(flash.Num(1) - x, flash.Num(2) - y) <= Beside
                 let off = FromTheLine(dart, WayOf(game, dart)!.Value, flash.Num(1), flash.Num(2))
                 where off <= BesideTheLine
-                select (hit.Key[1..], flash, off);
+                select (hit.Key, flash, off);
 
-            bool WasThere(string enemy, long here, long there) => PlaceAt(_guest.InOrder("ene", enemy), here) is var (x, y)
-                && Enumerable.Range(0, BeforeMs / StepMs + 1).Any(back => PlaceAt(_host.InOrder("ene", enemy), there - back * StepMs) is var (atX, atY) && Length(atX - x, atY - y) <= OnTheWay);
+            static (double X, double Y)? PlaceOf(Recording game, string whom, long t) => PlaceAt(game.InOrder(whom[0] == 'w' ? "wiz" : "ene", whom[1..]), t);
+            bool WasThere(string enemy, long here, long there, int beforeMs) => PlaceOf(_guest, enemy, here) is var (x, y)
+                && Enumerable.Range(0, beforeMs / StepMs + 1).Any(back => PlaceOf(_host, enemy, there - back * StepMs) is var (atX, atY) && Length(atX - x, atY - y) <= OnTheWay);
+
+            // The dart itself was on its line as it struck, at the edge of the body that it met.
+            (double X, double Y) AtItsTouch(Recording game, Rec dart, Rec flash)
+            {
+                const double HalfABody = 0.5;
+                double turn = WayOf(game, dart)!.Value * Math.PI / 180, along = (flash.Num(1) - dart.Num(2)) * Math.Cos(turn) + (flash.Num(2) - dart.Num(3)) * Math.Sin(turn) - HalfABody;
+                return (dart.Num(2) + along * Math.Cos(turn), dart.Num(3) + along * Math.Sin(turn));
+            }
+
+            // From there to the last spark: the same way, and as far to within what it flies in a frame.
+            bool FlewAlike(Rec mine, Rec here, Rec theirs, Rec there)
+            {
+                var (x, y) = AtItsTouch(_guest, mine, here);
+                var (itsX, itsY) = AtItsTouch(_host, theirs, there);
+                double toX = g.Num(1) - x, toY = g.Num(2) - y, itsToX = h.Num(1) - itsX, itsToY = h.Num(2) - itsY;
+                return Math.Abs(Length(toX, toY) - Length(itsToX, itsToY)) <= SameEnd
+                    && Math.Abs(Math.IEEERemainder((Math.Atan2(toY, toX) - Math.Atan2(itsToY, itsToX)) * 180 / Math.PI, 360)) <= SameTurn;
+            }
+
+            // The longest frame of the guest's game that lay, at least in part, between the throw and the touch.
+            int Stood(Rec mine, Rec flash) => (int)_guest.Feel("hitchMs").Where(f => f.T >= mine.T && f.T - f.Num(1) <= flash.T).Select(f => f.Num(1)).DefaultIfEmpty(0).Max();
+
+            // How far the struck one was from the wizard that threw, and how far beside that wizard's body the dart flew by.
+            bool OnlyTheNearerFlewAtItsWizard(Rec mine, Rec here, Rec theirs, Rec there)
+            {
+                const double Within = 5.5, Beyond = 4.7, AtIt = 0.2, NotAtIt = 0.5;
+                if (Back(_guest, mine, here, g) is not var (myReach, myMiss) || Back(_host, theirs, there, h) is not var (itsReach, itsMiss)) return false;
+                var (near, far) = myReach <= itsReach ? ((Reach: myReach, Miss: myMiss), (Reach: itsReach, Miss: itsMiss)) : ((Reach: itsReach, Miss: itsMiss), (Reach: myReach, Miss: myMiss));
+                return near.Reach <= Within && far.Reach >= Beyond && near.Miss <= AtIt && far.Miss >= NotAtIt;
+            }
+
+            (double Reach, double Miss)? Back(Recording game, Rec dart, Rec flash, Rec end)
+            {
+                const double BodyAt = 0.85;
+                if (PlaceOf(game, own, flash.T) is not var (x, y)) return null;
+                var (fromX, fromY) = AtItsTouch(game, dart, flash);
+                double toX = end.Num(1) - fromX, toY = end.Num(2) - fromY, atX = x - fromX, atY = y + BodyAt - fromY;
+                double part = Math.Clamp((atX * toX + atY * toY) / Math.Max(0.01, toX * toX + toY * toY), 0, 1);
+                return (Length(flash.Num(1) - x, flash.Num(2) - y - BodyAt), Length(atX - part * toX, atY - part * toY));
+            }
 
             double? WayOf(Recording game, Rec shot) => TurnOf(game, shot) is { } turn && turn.F[0] != Unsaid ? turn.Num(0) : null;
             static double Length(double x, double y) => Math.Sqrt(x * x + y * y);

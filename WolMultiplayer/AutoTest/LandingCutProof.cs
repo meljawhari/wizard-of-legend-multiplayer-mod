@@ -23,7 +23,8 @@ namespace WolMultiplayer.AutoTest
     //   Without the fix: in LateShots.cs, EndCast, leave out the line with LateStrikes.StrikeOwed: all fail but those of Vine Jump, Shield Charge and Water Dash.
     //   In WizardHitSync.cs leave out LateStrikes.MakeReady: strikes-UseVineJump and -UseShieldCharge fail. Leave out LateStrikes.EndFirst: -WaterDash fails.
     //   next-<arcana>    the host's wizard is not hit: right after the strike it casts a signature, or dashes (Mortal Coil). The guest's copy is still held before its strike as that press comes. The strike is seen all the
-    //                 same, once, and then the signature. Without the fix: in LandingsOwed.cs let SaidByPress return 0: all of them fail.
+    //                 same, once, and then the signature. Without the fix: in LandingsOwed.cs let SaidByPress return 0: all of them fail but those of InCalls.
+    //                 Those are CutCasts' (the cast counts as done only with its last strike): in CutCasts.cs, FinishCopy, leave out LateStrikes.MakeReady. Their strikes- steps: as -UseShieldCharge above.
     //   air-<arcana>     as next-, but the guest's copy is still in the middle of its leap as the press comes. It is set down where the leap goes and stays there: in no step of the physics
     //                 after that is it further off than a push takes it. Without the fix: in WizardFlights.cs, EndAt, leave out the line with NextPlace.
     //   runs-out-<arcana>   nobody is hit and nothing is pressed: the host's wizard comes to the end of its cast, and the guest's copy is still held before its strike as it is ended with it. The strike is seen all the
@@ -37,6 +38,9 @@ namespace WolMultiplayer.AutoTest
     //                 bits those two casts had one name, so the guest's copy believed that the dash button had begun a second dash, and left its signature for one after the first lunge
     //                 (landing-cut-versus 2026-12-31_21-52-19, 94.2 s: there by chance, 1882 inputs apart). It must make all three lunges and no dash.
     //                 Without the fix: in Network/ToldHands.cs let NameOf return Mark | ((skill * 2545 + press * 2091 + blow * 967 + count * 4059) & 0x1FFF).
+    //   strikes-, ahead-UseDragonBreath   the same with the moment from which its blast comes without its wizard: one screen is past it as the blow falls, and the other is not. As many blasts are
+    //                 certain on both. Without the fix: in LateStrikes.cs, After, return before the two counts if kind.Has is set, and leave out its Ready in StepShots.cs. Expected then: strikes- with none on the guest, ahead- with one.
+    //   dashes-UseDragonBreath   as ahead-, but no blow: the host's wizard dashes out of the cast. Without the fix: as above, or in LateShots.cs, TakeSurplus, leave out the line with TakeAhead.
     //   ahead-UseHeroicLeap   the same with its first tornado, which comes as it leaps off: the host's wizard is held, and hit, at the end of its dash. Without the fix: in StepShots.cs leave UseHeroicLeap out of
     //                 Numbered.
     //   takes-off-UseEarthRebound   in versus: the host's wizard has met somebody with its third rock, leaps back and stands in ice in the next moment, which lands it. The guest's copy is held before that rock. The
@@ -56,7 +60,10 @@ namespace WolMultiplayer.AutoTest
             typeof(Player.UseWhirlpool), typeof(Player.UseWindSlam), typeof(Player.UseHeroicLeap), typeof(Player.UseTornadoKick), typeof(Player.UseThrowBoulder),
             typeof(Player.UseHammerThrow), // it is thrown after a whole turn and one more to the aim
             typeof(Player.UseChaosScytheBasic), // charged: its last spin
-            typeof(Player.UseShatterStone), typeof(Player.UseFlameSwirl), typeof(Player.UseShieldCharge), typeof(Player.WaterDash)
+            typeof(Player.UseShatterStone), typeof(Player.UseFlameSwirl), typeof(Player.UseShieldCharge),
+            typeof(Player.UseDragonBreath), // its blast is certain some 0.4 s after the breath is made
+            typeof(Player.SummonTumbleFistState), typeof(Player.UseLightningFist), typeof(Player.UseBlazingCombo), typeof(Player.UseChaosBall), // their last fist or ball waits for a picture or a clock
+            typeof(Player.WaterDash)
         };
         // Somebody has to be met first.
         private static readonly Type[] AtSomebody = { typeof(Player.UseVineJump), typeof(Player.UseEarthRebound), typeof(Player.UseBlazingBlitz), typeof(Player.UseFlameWolf) };
@@ -68,7 +75,7 @@ namespace WolMultiplayer.AutoTest
         private string NextId => _signs ? "Dash" : "FreezingLunge";
         private int NextSlot => _signs ? Dash : 3;
         private bool _then, _nextPressed, _nextReleased, _nextBegan, _late;
-        private static Type[] ThatStrikeLate(bool versus) => (versus ? AtSomebody.Concat(Alone) : Alone).Where(type => type != typeof(Player.UseVineJump) && type != typeof(Player.UseShieldCharge) && type != typeof(Player.WaterDash)).Concat(AsSignature).ToArray();
+        private static Type[] ThatStrikeLate(bool versus) => (versus ? AtSomebody.Concat(Alone) : Alone).Where(type => type != typeof(Player.UseVineJump) && type != typeof(Player.UseDragonBreath) && type != typeof(Player.UseChaosBall) && type != typeof(Player.WaterDash)).Concat(AsSignature).ToArray();
 
         private const string RunsOut = "."; // an order for runs-out-<arcana> ends so
         private bool _runsOut, _isOut;
@@ -263,12 +270,57 @@ namespace WolMultiplayer.AutoTest
         }
 
         private const string Ahead = "<"; // an order for ahead-<arcana> ends so
-        private static readonly Type[] ThatStandThere = { typeof(Player.UseMortalCoil), typeof(Player.UseThunderDrop), typeof(Player.UseHeroicLeap) };
+        private static readonly Type[] ThatStandThere =
+        {
+            typeof(Player.UseMortalCoil),
+            typeof(Player.UseDragonBreath),
+            typeof(Player.UseThunderDrop),
+            typeof(Player.UseHeroicLeap)
+        };
+        private const string Dashes = "dashes-UseDragonBreath", ByDash = "&"; // an order for it ends with this and Ahead
+        private bool _dashes, _dashPressed, _dashUp;
+
+        private static readonly AccessTools.FieldRef<Player.UseDragonBreath, bool> BreathIsMade = AccessTools.FieldRefAccess<Player.UseDragonBreath, bool>("blastCreated");
+        private static readonly AccessTools.FieldRef<Player.UseDragonBreath, ChaosQuickStopwatch> CastIsHeld = AccessTools.FieldRefAccess<Player.UseDragonBreath, ChaosQuickStopwatch>("blastStopwatch");
+        private static readonly AccessTools.FieldRef<Player.UseDragonBreath, DragonBreath> BreathOf = AccessTools.FieldRefAccess<Player.UseDragonBreath, DragonBreath>("dbLeft");
+        private static readonly AccessTools.FieldRef<DragonBreath, int> BreathClock = AccessTools.FieldRefAccess<DragonBreath, int>("hitStopwatchID");
+        private static readonly AccessTools.FieldRef<DragonBreath, bool> BlastIsDue = AccessTools.FieldRefAccess<DragonBreath, bool>("blastQueued"), BreathIsOver = AccessTools.FieldRefAccess<DragonBreath, bool>("destroyQueued");
+
+        // On the screen that is behind, the breath stands still right before the step that makes its blast certain. Its cast goes on meanwhile, and looks for a dash as always.
+        private static bool BreathWaits(DragonBreath __instance)
+        {
+            var test = _running;
+            if (test == null || test._mode != "cast" || test._hurt || !test._began || !(test._cast is Player.UseDragonBreath cast) || test._ahead != test.Test.IsHostRole
+                || !ReferenceEquals(BreathOf(cast), __instance) || !BreathIsMade(cast) || BlastIsDue(__instance) || BreathIsOver(__instance) || !StepShots.IsAtItsEnd(BreathClock(__instance))) return true;
+            CastIsHeld(cast).IsRunning = true;
+            test.NoteHeld();
+            return false;
+        }
+
+        private IEnumerator DashedAhead(Vector2 middle)
+        {
+            string what = nameof(Player.UseDragonBreath) + ByDash + Ahead;
+            yield return Ready(what, middle);
+            Order("cast", what);
+            yield return Within(LimitSec, () => GuestSays() == "struck");
+            _guestStruck = GuestSays() == "struck";
+            yield return Within(LimitSec, () => _isOut);
+            yield return Wait(GoneSec);
+            int certain = StandingNow(_type);
+            bool dashed = _nextBegan;
+            Order("count", what);
+            yield return Within(LimitSec, () => GuestSays() != "");
+            string[] said = GuestSays().Split(',');
+            bool tested = _guestStruck && _held && dashed && !_hurt && certain == 0 && said.Length == 5;
+            Check(Dashes, tested && said[3] == "0" && said[4] == "False",
+                (tested ? "" : "nothing was tested: the host's wizard did not dash out of its cast before the blast was certain, or the guest's copy was not past that. ")
+                + $"held {_held}, dashed {dashed}, hit {_hurt}, blasts certain here {certain}; guest: {GuestSays()} (two sounds, blasts certain as it struck, now, hit)");
+        }
         private bool _ahead, _guestStruck;
         private int _stoodThere = -1;
         private string _heardStrike = "", _heardOn = ""; // guest: a sound of the strike itself as it struck, and one that went on after the blow
 
-        private static int StandingNow(Type? type) => type == typeof(Player.UseMortalCoil) ? SceneThings.All<ChaosCircle>().Count(IsThere) : type == typeof(Player.UseHeroicLeap) ? SceneThings.All<Tornado>().Count(IsThere) : SceneThings.All<ThunderBlast>().Count(IsThere);
+        private static int StandingNow(Type? type) => type == typeof(Player.UseMortalCoil) ? SceneThings.All<ChaosCircle>().Count(IsThere) : type == typeof(Player.UseHeroicLeap) ? SceneThings.All<Tornado>().Count(IsThere) : type == typeof(Player.UseDragonBreath) ? SceneThings.All<DragonBreath>().Count(one => IsThere(one) && BlastIsDue(one) && !BreathIsOver(one)) : SceneThings.All<ThunderBlast>().Count(IsThere);
         // Of a Heroic Leap, which has not struck yet, this would name the sound with which it began, and that is heard on the host as well.
         private string HeardNow() => _type == typeof(Player.UseHeroicLeap) ? "" : RefusedSounds.LeftOfWork(0, LateStrikes.StruckAt(0));
         private static bool IsThere(Component one) => one != null && one.gameObject.activeInHierarchy;
@@ -401,9 +453,10 @@ namespace WolMultiplayer.AutoTest
         {
             var held = LateStrikes.Strikers.Where(method => method.Name != "StartFlameSwirl").ToList();
             held.Add(AccessTools.Method(typeof(Player.UseFlameSwirl), "Update"));
-            held.Add(AccessTools.Method(typeof(Player.UseShieldCharge), "ExecuteSkill"));
+            held.AddRange(InCalls.Select(type => AccessTools.DeclaredMethod(type, "ExecuteSkill")));
             held.Add(AccessTools.Method(typeof(Player.WaterDash), "Update"));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), "FixedUpdate"), prefix: new HarmonyMethod(typeof(LandingCutProof), nameof(FlightWaits)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(DragonBreath), "FixedUpdate"), prefix: new HarmonyMethod(typeof(LandingCutProof), nameof(BreathWaits)));
             foreach (var method in held) F4Patches.Harmony.Patch(method, prefix: new HarmonyMethod(typeof(LandingCutProof), nameof(Waits)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FreezingLungeFist), "SpawnIceShards"), prefix: new HarmonyMethod(typeof(LandingCutProof), nameof(DaggersSetOut)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.FreezingLungeState), "HandleHoldButton"), prefix: new HarmonyMethod(typeof(LandingCutProof), nameof(StandsStill)));
@@ -424,6 +477,7 @@ namespace WolMultiplayer.AutoTest
             if (test == null || test._mode != "cast" || LateStrikes.Owing || __instance.parent == null || __instance.parent.playerID != 0 || __instance.GetType() != test._type) return true;
             if (test._between || test._air || test._stops) return true; // BlowWaits, FlightWaits
             if (test._leaves) return true; // RockWaits
+            if (__instance is Player.UseDragonBreath) return true; // BreathWaits
             if (test._ahead != test.Test.IsHostRole) return true; // ahead: only the host's waits
             if (LateStrikes.KindOf(__instance) is LateStrikes.Kind kind && kind.Says != null && !kind.Struck && kind.HasStruck(__instance)) return true;
             // ahead: at the end of its dash, before it leaps off.
@@ -437,10 +491,46 @@ namespace WolMultiplayer.AutoTest
             if (__instance is Player.UseMortalCoil && LateStrikes.KindOf(__instance)!.HasStruck(__instance)) return true;
             if (__instance is Player.UseMortalCoil && !((MortalCoil)AccessTools.Field(typeof(Player.UseMortalCoil), "currentMC").GetValue(__instance) is MortalCoil coil && coil != null && coil.attackComplete)) return true;
             if (__instance is Player.UseFlameSwirl && !__instance.skillExecuted) return true; // the first swirl is the cast
+            if (Array.IndexOf(InCalls, test._type) > 0 && !LastCallIsNext(__instance)) return true;
             // Its dash has a sound of its own, and is over before the shield bursts.
             if (__instance is Player.UseShieldCharge && !(bool)AccessTools.Field(typeof(Player.UseShieldCharge), "dashCompleted").GetValue(__instance)) return true;
             test.NoteHeld();
             return false;
+        }
+
+        private static readonly Type[] InCalls = { typeof(Player.UseShieldCharge), typeof(Player.SummonTumbleFistState), typeof(Player.UseLightningFist), typeof(Player.UseBlazingCombo), typeof(Player.UseChaosBall) };
+
+        private const float NotYet = 2f, NotYetSec = 5f; // later than any picture; longer than any step
+        private float _actsAt = -1f;
+
+        // A copy that is a little behind has the picture or the clock of its last call still before it. Only stopped there, it was past them as the news came, and one call was enough without the repair
+        // (landing-cut 2027-01-01_22-36-07).
+        private void KeepBehind()
+        {
+            if (_cast == null || Test.IsHostRole || Array.IndexOf(InCalls, _type) <= 0 || !LastCallIsNext(_cast)) return;
+            if (_cast is Player.UseChaosBall) StepShots.EndsIn((int)AccessTools.Field(typeof(Player.UseChaosBall), "ultStopwatchID").GetValue(_cast), NotYetSec);
+            else if (!(_cast is Player.UseBlazingCombo) && _actsAt < 0f)
+            {
+                _actsAt = _cast.animExecTime;
+                _cast.animExecTime = NotYet;
+            }
+            NoteHeld();
+        }
+
+        private void LetGo()
+        {
+            if (_actsAt >= 0f && _cast != null) _cast.animExecTime = _actsAt;
+            _actsAt = -1f;
+        }
+
+        // What it has to strike with still comes, and everything before that is there, as on a copy that is a little behind.
+        private static bool LastCallIsNext(Player.SkillState cast)
+        {
+            object Of(string field) => AccessTools.Field(cast.GetType(), field).GetValue(cast);
+            return cast.skillExecuted ? false
+                : cast is Player.SummonTumbleFistState ? (bool)Of("gustFistStarted") && !(bool)Of("gustFistCreated")
+                : cast is Player.UseBlazingCombo ? (int)Of("comboCounter") == (int)Of("comboCountMax") - 1
+                : !(cast is Player.UseChaosBall) || cast.isUltimate && (bool)Of("ultFired");
         }
 
         private static bool BlowWaits(Player.UseBlazingBlitz __instance)
@@ -493,6 +583,7 @@ namespace WolMultiplayer.AutoTest
             foreach (var type in ThatFly) yield return Only("air-" + type.Name, () => InTheMiddle(type, middle));
             foreach (var type in ThatRunOut(Versus)) yield return Only("runs-out-" + type.Name, () => ToItsEnd(type, middle));
             foreach (var type in ThatStandThere) yield return Only("ahead-" + type.Name, () => StruckAhead(type, middle));
+            yield return Only(Dashes, () => DashedAhead(middle));
             yield return Only(LongPicture, () => UntilMet(LongPicture, attempt => LungeInALongPicture(middle, attempt)));
             yield return Only(OtherButton, () => TheWordOfAnotherButton(middle));
             yield return Only(Stopped, () => HeldByTheHost(middle));
@@ -501,7 +592,9 @@ namespace WolMultiplayer.AutoTest
 
         public override Func<IEnumerable<string>> StepNames => () => (Versus ? AtSomebody.Concat(Alone) : Alone).Select(type => "strikes-" + type.Name)
             .Concat(Versus ? new[] { Between, TakesOff } : new string[0]).Concat(ThatStrikeLate(Versus).Select(type => "next-" + type.Name))
-            .Concat(ThatFly.Select(type => "air-" + type.Name)).Concat(ThatRunOut(Versus).Select(type => "runs-out-" + type.Name)).Concat(ThatStandThere.Select(type => "ahead-" + type.Name)).Concat(new[] { LongPicture, OtherButton, Stopped });
+            .Concat(ThatFly.Select(type => "air-" + type.Name)).Concat(ThatRunOut(Versus).Select(type => "runs-out-" + type.Name)).Concat(ThatStandThere.Select(type => "ahead-" + type.Name))
+            .Concat(new[] { Dashes })
+            .Concat(new[] { LongPicture, OtherButton, Stopped });
 
         private IEnumerator NextCast(Type type, Vector2 middle)
         {
@@ -527,9 +620,8 @@ namespace WolMultiplayer.AutoTest
                 (tested ? "" : "nothing was tested: the cast did not come to its end, or the copy was not held. ") + $"struck here {here}, over {_isOut}, hit {_hurt}, late strikes {struck}; guest: {GuestSays()} (struck, late strikes, the copy was held, hit)");
         }
 
-        private IEnumerator StruckAhead(Type type, Vector2 middle)
+        private IEnumerator Ready(string what, Vector2 middle)
         {
-            string what = type.Name + Ahead;
             Order("arm", what);
             yield return Until("both-have-it", LimitSec, () => GuestSays() == "ready" && HostSays("ready"));
             // Moved in the picture in which its stun ended, it had its sign of that 4.4 units apart on the two screens (landing-cut-versus 2026-12-31_20-22-00, 57.6 s).
@@ -541,6 +633,12 @@ namespace WolMultiplayer.AutoTest
                 PlaceEverywhere(Wizard(slot), middle + slot * Apart * Vector2.up);
             }
             yield return Wait(SettleSec);
+        }
+
+        private IEnumerator StruckAhead(Type type, Vector2 middle)
+        {
+            string what = type.Name + Ahead;
+            yield return Ready(what, middle);
             Order("cast", what);
             yield return Within(LimitSec, () => GuestSays() == "struck");
             _guestStruck = GuestSays() == "struck";
@@ -650,7 +748,7 @@ namespace WolMultiplayer.AutoTest
                 case "arm":
                     // Nobody walks through the door here, and the boss must not come: a Heroic Leap met the ice boss (landing-cut 2026-12-29_01-24-56, 34.7 s).
                     if (!Versus && SceneThings.One<BossRoomEventHandler>() is BossRoomEventHandler room && room != null) room.GetComponent<Collider2D>().enabled = false;
-                    var made = wizard.skillsDict.Values.FirstOrDefault(skill => skill.GetType().Name == order[2].TrimEnd('.', '+', '>', '<', '^', '~', '%', '!'));
+                    var made = wizard.skillsDict.Values.FirstOrDefault(skill => skill.GetType().Name == order[2].TrimEnd('.', '&', '+', '>', '<', '^', '~', '%', '!'));
                     if (made == null || !IsFree(wizard)) return;
                     _type = made.GetType();
                     _between = order[2].EndsWith(BetweenBlows, StringComparison.Ordinal);
@@ -666,6 +764,9 @@ namespace WolMultiplayer.AutoTest
                     _daggers.Clear();
                     _isOut = false;
                     _ahead = order[2].EndsWith(Ahead, StringComparison.Ordinal);
+                    _dashes = order[2].EndsWith(ByDash + Ahead, StringComparison.Ordinal);
+                    _dashPressed = _dashUp = false;
+                    _nextUpAt = 0f;
                     _air = order[2].EndsWith(InTheAir + Then, StringComparison.Ordinal);
                     _stops = order[2].EndsWith(InMidAir, StringComparison.Ordinal);
                     _freed = _stopped = false;
@@ -680,7 +781,7 @@ namespace WolMultiplayer.AutoTest
                         return;
                     }
                     // A plain Heroic Leap: with the slow motion of a signature its dash lasts 0.03 s or 0.43, by one step of the physics, and the copy leapt off 0.3 s before the host's (2027-01-01_03-44-35, 17.7 s).
-                    if ((_between || _ahead && _type != typeof(Player.UseHeroicLeap) || _long) && !HasSignature(wizard, made, Spell)) return;
+                    if ((_between || _ahead && _type != typeof(Player.UseHeroicLeap) && _type != typeof(Player.UseDragonBreath) || _long || _type == typeof(Player.UseChaosBall)) && !HasSignature(wizard, made, Spell)) return;
                     _signs = _then && Array.IndexOf(AsSignature, _type) >= 0;
                     if (_signs && !ReferenceEquals(wizard.assignedSkills[Dash], wizard.skillsDict[NextId]))
                     {
@@ -701,11 +802,13 @@ namespace WolMultiplayer.AutoTest
                     break;
                 case "cast":
                     bool casts = ReferenceEquals(wizard.fsm.currentState, _cast);
+                    if (casts) KeepBehind();
                     _began |= casts;
                     bool wasHurt = _hurt;
                     _hurt |= _began && wizard.fsm.currentStateName == (_leaves ? "Frozen" : "Hurt");
                     if (_hurt && !wasHurt && _ahead && !Test.IsHostRole) _heardOn = HeardNow();
                     _isOut |= _began && !casts;
+                    if (_dashes && _isOut) _nextBegan |= wizard.fsm.currentState is Player.BaseDashState;
                     if (_runsOut) break;
                     if (_then && _began && !_nextBegan && wizard.fsm.currentStateName == NextId)
                     {
@@ -734,13 +837,14 @@ namespace WolMultiplayer.AutoTest
                             _heardStrike = HeardNow();
                             Answer(order, "struck");
                         }
-                        if (Test.IsHostRole && _began && casts && !_hurt && _held && _guestStruck) Blow(wizard);
+                        if (Test.IsHostRole && _began && casts && !_hurt && _held && _guestStruck && !_dashes) Blow(wizard);
                         break;
                     }
                     // A dash strikes as it ends: its wizard is out of it then.
                     if (Test.IsHostRole && !_then && _began && !_hurt && (_between ? _bursts >= BurstsThere : HasStruck()) && (casts || _cast is Player.WaterDash)) Blow(wizard);
                     break;
                 case "count":
+                    LetGo();
                     if (_held) SyncRecorder.CastSlowed(0, false);
                     if (_long)
                     {
@@ -831,6 +935,18 @@ namespace WolMultiplayer.AutoTest
                 bool held = now < _releaseAt && !(Own != null && Own.fsm.currentState is Player.NegMeleeState swing && swing.holdReleased);
                 (held ? state.HeldButtons : state.ReleasedButtons).Add(button);
                 if (!held) _releaseAt = -1f;
+            }
+            else if (Test.IsHostRole && _mode == "cast" && _dashes && !_dashPressed && _held && _guestStruck && _nextUpAt <= 0f)
+            {
+                _dashPressed = true;
+                _nextUpAt = now + TapSec;
+                state.PressedButtons.Add(InputCapture.GameplayActions[Dash]);
+                state.HeldButtons.Add(InputCapture.GameplayActions[Dash]);
+            }
+            else if (_dashPressed && !_dashUp)
+            {
+                _dashUp = now >= _nextUpAt;
+                (_dashUp ? state.ReleasedButtons : state.HeldButtons).Add(InputCapture.GameplayActions[Dash]);
             }
             else if (Test.IsHostRole && _mode == "cast" && _then && _began && !_nextPressed && HasStruck())
             {

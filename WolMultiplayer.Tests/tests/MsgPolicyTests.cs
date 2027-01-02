@@ -103,6 +103,7 @@ namespace WolMultiplayer.Tests
             { MsgType.LastBlows,           (false, true,  false) },
             { MsgType.LetOff,              (false, true,  false) },
             { MsgType.CastRest,            (false, true,  false) },
+            { MsgType.RingWay,             (false, true,  false) },
             { MsgType.VortexCatch,         (false, true,  false) },
             { MsgType.FallPlace,           (false, true,  false) },
             { MsgType.OutfitRefused,       (false, true,  false) },

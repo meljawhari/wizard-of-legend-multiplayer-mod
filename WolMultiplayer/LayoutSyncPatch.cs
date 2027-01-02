@@ -287,7 +287,7 @@ namespace WolMultiplayer
     internal static class GuestFloor
     {
         // Covers the host's own retries (the game allows about 17 s each) on a slow machine.
-        private const float TimeLimit = 90f;
+        internal const float TimeLimit = 90f;
 
         private static int _floor;          // bumped when a floor is left
         private static int _run;            // bumped by every generation attempt

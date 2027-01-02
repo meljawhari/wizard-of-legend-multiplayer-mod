@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 
 namespace WolMultiplayer.Tests
 {
@@ -46,6 +47,67 @@ namespace WolMultiplayer.Tests
                 if (Directory.Exists(link) && (File.GetAttributes(link) & FileAttributes.ReparsePoint) != 0) Directory.Delete(link, false);
                 if (Directory.Exists(root)) Directory.Delete(root, true);
             }
+        }
+
+        // A loader that does not fit the BepInEx beside it starts the game without the mod, on the real save. Gale puts such a one
+        // into the owner's game folder: no lane may be set up with it, a lane has its loader from LoaderDir, and no game starts beside one.
+        [Test]
+        public static void NoLaneGetsALoaderThatWouldNotLoadTheMod()
+        {
+            string? script = Script("setup-lane.ps1");
+            if (script == null || Environment.OSVersion.Platform != PlatformID.Win32NT) { T.Skip("needs Windows and the repository's scripts folder"); return; }
+            string root = Path.Combine(Path.GetTempPath(), "wol-loader-test-" + Guid.NewGuid().ToString("N"));
+            string game = Path.Combine(root, "game"), kept = Path.Combine(root, "kept"), lanes = Path.Combine(root, "lanes");
+            string lane = Path.Combine(lanes, "L0", "i1"), link = Path.Combine(lane, "WizardOfLegend_Data");
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(game, "WizardOfLegend_Data"));
+                Directory.CreateDirectory(Path.Combine(game, "BepInEx", "core"));
+                File.WriteAllText(Path.Combine(game, "WizardOfLegend.exe"), "not a program");
+                File.WriteAllText(Path.Combine(game, "steam_api64.dll"), "not a library");
+                // BepInEx 5.4.23 as far as the scripts look: the namespace of the loader's version 4.
+                File.WriteAllBytes(Path.Combine(game, "BepInEx", "core", "BepInEx.Preloader.dll"), Encoding.ASCII.GetBytes("\0Doorstop\0"));
+                Loader(kept, 4);
+                Loader(game, 3);
+                string Options(string loader) => $"-Lane 0 -Instances 1 -GameDir \"{game}\" -LaneRoot \"{lanes}\" -LoaderDir \"{loader}\"";
+
+                T.Check(RunWith(script, Options(game), out string said) != 0 && said.Contains("needs version 4"), "a manager's loader in the game folder: " + said);
+                T.Check(!Directory.Exists(lanes), "and nothing is made");
+
+                T.Check(RunWith(script, Options(kept), out said) == 0, "the kept loader: " + said);
+                T.Equal(File.ReadAllText(Path.Combine(kept, "winhttp.dll")), File.ReadAllText(Path.Combine(lane, "winhttp.dll")), "the lane has the kept one");
+                T.Equal(File.ReadAllText(Path.Combine(kept, "doorstop_config.ini")), File.ReadAllText(Path.Combine(lane, "doorstop_config.ini")), "and its settings");
+
+                // A lane that is there already, asked before a run and again right before a start.
+                string common = Path.Combine(Path.GetDirectoryName(script)!, "lane-common.ps1");
+                string ask = Path.Combine(root, "ask.ps1");
+                File.WriteAllText(ask, "param($how)\n$ErrorActionPreference = 'Stop'\n. '" + common + "'\n$plan = Get-LanePlan '" + lanes + "' 0 1 ''\n" +
+                    "if ($how -eq 'ready') { Assert-LaneReady $plan } else { Set-CfgKey $plan.Instances[0].Cfg 'AutoTest' 'Scenario' 'x'; Set-CfgKey $plan.Instances[0].Cfg 'AutoTest' 'InstanceTag' 'L0-i1'; Assert-Sandboxed $plan.Instances[0].Dir 'L0-i1' }\n");
+                T.Check(RunWith(ask, "ready", out said) == 0, "a lane that fits is ready: " + said);
+                foreach (int version in new[] { 3, 0 })
+                {
+                    Loader(lane, version);
+                    T.Check(RunWith(ask, "ready", out said) != 0 && said.Contains("loader:"), $"not ready beside {version}: " + said);
+                    T.Check(RunWith(ask, "start", out said) != 0 && said.Contains("loader:"), $"and no start beside {version}: " + said);
+                }
+                Loader(lane, 4);
+                File.WriteAllText(Path.Combine(lane, "doorstop_config.ini"), "[UnityDoorstop]\ntargetAssembly=BepInEx\\core\\BepInEx.Preloader.dll\n");
+                T.Check(RunWith(ask, "ready", out said) != 0 && said.Contains("target_assembly"), "the settings of the other version: " + said);
+            }
+            finally
+            {
+                if (Directory.Exists(link) && (File.GetAttributes(link) & FileAttributes.ReparsePoint) != 0) Directory.Delete(link, false);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        // The argument names that the real winhttp.dll of each version holds, and the settings that it reads. 0: neither.
+        private static void Loader(string folder, int version)
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Combine(folder, "winhttp.dll"), Encoding.Unicode.GetBytes(version == 4 ? "--doorstop-target-assembly\0" : version == 3 ? "--doorstop-target\0" : "something"));
+            File.WriteAllText(Path.Combine(folder, "doorstop_config.ini"), version == 4 ? "[General]\nenabled = true\ntarget_assembly=BepInEx\\core\\BepInEx.Preloader.dll\n"
+                : "[UnityDoorstop]\nenabled=true\ntargetAssembly=BepInEx\\core\\BepInEx.Preloader.dll\n");
         }
 
         // The rules of the harness itself. It writes to a folder of its own, not to the registry (that needs -SelfTestRegistry).

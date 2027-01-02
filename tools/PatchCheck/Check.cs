@@ -24,10 +24,13 @@ namespace WolMultiplayer.PatchCheck
         internal static int Run(string dll, string managed)
         {
             var mod = Assembly.LoadFrom(dll);
-            string? kept = Memory.Fault(mod); // before the patcher of this program takes over
+            string? kept = Memory.Fault(mod) ?? Once.Fault(mod); // before the patcher of this program takes over
             PatchManager.ResolvePatcher += (sender, wanted) => wanted.MethodPatcher = new OnlyPutTogether(wanted.Original);
-            string? blind = FindsFaults() ?? ThrownAway.FindsFaults() ?? GoingBack.FindsFaults() ?? Staying.FindsFaults() ?? MetOther.FindsFaults() ?? Aimless.FindsFaults() ?? SwungOut.FindsFaults() ?? TakenOnce.FindsFaults() ?? EndBursts.FindsFaults() ?? TooEarly.FindsFaults() ?? Skipped.FindsFaults() ?? Counting.FindsFaults() ?? Passing.FindsFaults() ?? LeadsBack.FindsFaults() ?? GoneHere.FindsFaults() ?? Outliving.FindsFaults() ?? Lookups.FindsFaults() ?? Fits.FindsFaults() ?? Direct.FindsFaults() ?? Scratch.FindsFaults() ?? Placing.FindsFaults() ?? Keeping.FindsFaults() ?? WallEnds.FindsFaults() ?? TwiceMoved.FindsFaults() ?? Beside.FindsFaults() ?? Turning.FindsFaults() ?? Gestures.FindsFaults() ?? Emptied.FindsFaults() ?? HostsScript.FindsFaults() ?? Yielding.FindsFaults() ?? HelperPlaces.FindsFaults() ?? Nobody.FindsFaults() ?? ByFrame.FindsFaults();
+            string? blind = FindsFaults() ?? ThrownAway.FindsFaults() ?? GoingBack.FindsFaults() ?? Staying.FindsFaults() ?? MetOther.FindsFaults() ?? Aimless.FindsFaults() ?? SwungOut.FindsFaults() ?? TakenOnce.FindsFaults() ?? EndBursts.FindsFaults() ?? TooEarly.FindsFaults() ?? Skipped.FindsFaults() ?? Counting.FindsFaults() ?? Passing.FindsFaults() ?? Solids.FindsFaults() ?? LeadsBack.FindsFaults() ?? GoneHere.FindsFaults() ?? Outliving.FindsFaults() ?? Lookups.FindsFaults() ?? Fits.FindsFaults() ?? Direct.FindsFaults() ?? Scratch.FindsFaults() ?? Placing.FindsFaults() ?? Keeping.FindsFaults() ?? WallEnds.FindsFaults() ?? TwiceMoved.FindsFaults() ?? Beside.FindsFaults() ?? Turning.FindsFaults() ?? Gestures.FindsFaults() ?? Paces.FindsFaults() ?? Emptied.FindsFaults() ?? HostsScript.FindsFaults() ?? Yielding.FindsFaults() ?? HelperPlaces.FindsFaults() ?? PutBack.FindsFaults() ?? Nobody.FindsFaults() ?? ByFrame.FindsFaults();
             blind ??= Made.FindsFaults(managed);
+            blind ??= HeldClocks.FindsFaults();
+            blind ??= ShownByCasts.FindsFaults();
+            blind ??= Ended.FindsFaults(mod, managed);
             blind ??= Reused.FindsFaults();
             blind ??= PlainDashes.FindsFaults();
             OnlyPutTogether.TakeCause();
@@ -87,6 +90,7 @@ namespace WolMultiplayer.PatchCheck
             faults.AddRange(WaitClocks.Faults(mod, dll));
             faults.AddRange(Counting.Faults(dll));
             faults.AddRange(Passing.Faults(dll));
+            faults.AddRange(Solids.Faults(managed));
             faults.AddRange(LeadsBack.Faults(harmony, dll, managed));
             faults.AddRange(GoneHere.Faults(dll));
             faults.AddRange(Relics.Faults(managed));
@@ -95,6 +99,7 @@ namespace WolMultiplayer.PatchCheck
             faults.AddRange(Waves.Faults(mod, managed));
             faults.AddRange(WallEnds.Faults(mod, managed));
             faults.AddRange(ByFrame.Faults(dll, managed));
+            faults.AddRange(HeldClocks.Faults(dll, managed));
             faults.AddRange(BasicBlows.Faults(mod, managed));
             faults.AddRange(EndBursts.Faults(managed));
             faults.AddRange(EndBursts.Unnumbered(mod, managed));
@@ -112,12 +117,14 @@ namespace WolMultiplayer.PatchCheck
             faults.AddRange(PutElsewhere.Faults(mod, managed));
             faults.AddRange(Stepping.Faults(mod, managed));
             faults.AddRange(OwnUpdates.Faults(mod, managed));
+            faults.AddRange(InOneCall.Faults(mod, dll, managed));
             faults.AddRange(SharedClocks.Faults(harmony.GetPatchedMethods(), managed));
             faults.AddRange(Asking.Faults(managed));
             faults.AddRange(SkillsReady.Faults(managed));
             faults.AddRange(Pressing.Faults(managed));
             faults.AddRange(Named.Faults(mod, managed));
             faults.AddRange(Meters.Faults(mod, managed));
+            faults.AddRange(StunStars.Faults(dll, managed));
             faults.AddRange(Setters.Faults(dll, managed));
             faults.AddRange(Touching.Faults(mod, managed));
             faults.AddRange(Statuses.Faults(dll, managed));
@@ -134,6 +141,7 @@ namespace WolMultiplayer.PatchCheck
             faults.AddRange(Hanging.Faults(harmony.GetPatchedMethods(), managed));
             faults.AddRange(Throwing.Faults(mod, managed));
             faults.AddRange(StrikesInTurn.Faults(managed));
+            faults.AddRange(PictureCalls.Faults(mod, managed));
             faults.AddRange(Charging.Faults(harmony.GetPatchedMethods(), managed));
             faults.AddRange(Stopping.Faults(harmony.GetPatchedMethods(), managed, dll));
             faults.AddRange(Shared.Faults(managed));
@@ -147,6 +155,7 @@ namespace WolMultiplayer.PatchCheck
             faults.AddRange(Yielding.Faults(dll));
             faults.AddRange(CriticalHits.Faults(harmony.GetPatchedMethods(), managed));
             faults.AddRange(Saving.Faults(mod, managed));
+            faults.AddRange(StartsTheGame.Faults(mod, managed));
             faults.AddRange(Growing.Faults(dll));
             faults.AddRange(Ageless.Faults(dll));
             faults.AddRange(Held.Faults(dll, managed));
@@ -178,6 +187,7 @@ namespace WolMultiplayer.PatchCheck
             faults.AddRange(Distances.Faults(managed));
             faults.AddRange(OwnBody.Faults(dll, managed));
             faults.AddRange(HelperPlaces.Faults(dll, managed));
+            faults.AddRange(PutBack.Faults(dll, managed));
             faults.AddRange(Nobody.Faults(dll));
             faults.AddRange(TakenOnce.Faults(dll, managed));
             faults.AddRange(Borrowed.Faults(dll, System.IO.Path.Combine(managed, "Assembly-CSharp.dll")));
@@ -194,8 +204,11 @@ namespace WolMultiplayer.PatchCheck
             faults.AddRange(Turning.Faults(mod, managed));
             faults.AddRange(GoingBack.Faults(mod, managed));
             faults.AddRange(Staying.Faults(dll, managed));
+            faults.AddRange(ShownByCasts.Faults(dll, managed));
+            faults.AddRange(Ended.Faults(mod, managed));
             faults.AddRange(MetOther.Faults(mod, managed));
             faults.AddRange(Gestures.Faults(managed));
+            faults.AddRange(Paces.Faults(harmony.GetPatchedMethods(), managed));
             faults.AddRange(Begun.Faults(managed));
             faults.AddRange(Begun.Faults(managed));
             faults.AddRange(Unheard.Faults(dll, managed));

@@ -219,9 +219,7 @@ namespace WolMultiplayer.AutoTest
         internal static Vector2 On(Component line, float right = 0f, float up = 0f)
         {
             var rect = (RectTransform)line.transform;
-            var canvas = line.GetComponentInParent<Canvas>().rootCanvas;
-            Vector2 middle = RectTransformUtility.WorldToScreenPoint(
-                canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera, rect.TransformPoint(rect.rect.center));
+            Vector2 middle = CanvasPlace.Pixel(line.GetComponentInParent<Canvas>(), rect.TransformPoint(rect.rect.center));
             return middle + new Vector2(right, up);
         }
 

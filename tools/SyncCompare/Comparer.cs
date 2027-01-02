@@ -62,6 +62,8 @@ namespace SyncCompare
         internal readonly List<(long T, long Guest, long Host, string Arcana)> OwnCastsOfOtherLength = new List<(long, long, long, string)>();
         internal readonly RefusedCasts Refused;
         internal readonly TestLance Lances;
+        internal readonly TestMade MadeOnHost, MadeOnGuest;
+        internal readonly MuseumShows Museum;
         internal readonly Timeline Time;
 
         private static readonly string[] Kinds =
@@ -100,8 +102,11 @@ namespace SyncCompare
 
             Refused = new RefusedCasts(host, guest);
             Lances = new TestLance(Refused.Host, Refused.Guest);
-            _host = host = Lances.Host;
-            _guest = guest = Refused.Guest;
+            MadeOnHost = new TestMade(Lances.Host);
+            MadeOnGuest = new TestMade(Refused.Guest);
+            Museum = new MuseumShows(MadeOnHost.Game, MadeOnGuest.Game);
+            _host = host = Museum.Host;
+            _guest = guest = Museum.Guest;
             _rules = rules;
             Time = new Timeline(host, guest, rules["scene"], from, to);
             _changes = new[] { host, guest }.SelectMany(r => r.Of("scene").Concat(r.Of("room"))).Select(r => r.T).OrderBy(t => t).ToList();
@@ -126,6 +131,9 @@ namespace SyncCompare
                 throw new BadInputException($"{guest.Name}: the two recordings have less than 2 s in the same scene in common, nothing to compare");
 
             ReadTheWords();
+            Warnings.AddRange(MadeOnHost.Wrong.Concat(MadeOnGuest.Wrong));
+            foreach (var wrong in Museum.Wrong)
+                if (wrong.T >= Time.Start && wrong.T <= Time.End) Report(wrong.Kind, wrong.T, wrong.Text);
             Run("room", _ => Sequence("room", Of(_host, "room"), Of(_guest, "room"), "", "went to"));
             Run("til", r => FloorLook.Compare(_host, _guest, Time, r.WithinMs, _rules["scene"].WithinMs, (t, text) => Report("til", t, text)));
             Run("esp", Spawns);
@@ -161,6 +169,7 @@ namespace SyncCompare
             Run("mus", Music);
             Run("snd", Sounds);
             Run("snd", _ => RoundStarts());
+            Run("snd", BeadsTooFarApart);
             Run("stay", SoundsThatStay);
             Run("lit", EffectsThatGoOn);
             Run("min", _ => Places("min", 1, r => r.F[0]));
@@ -724,6 +733,7 @@ namespace SyncCompare
                     if (own && By(g, PutThereByTheTest(key, g, limit))) continue;
                     if (own && By(g, FallsLonger(key, g.T) is double longer && DistanceToPath(hs, g, rule.WithinMs, rule.WithinMs + (long)longer) <= limit, "FallsLonger")) continue;
                     if (own && By(g, StandsWhereTheOwnDashEnded(g))) continue;
+                    if (own && By(g, OnTheWayOfALeapThatTheBlowMet(g, limit))) continue;
                     if (own && By(g, AheadOnTheFlightBack(key, g))) continue;
                     if (own && By(g, OwnDashUntilTheFallWasTold(g))) continue;
                     if (kind == "wiz" && By(g, LeaptOnUntilTheDeathWasTold(g, d - limit))) continue;
@@ -1098,9 +1108,9 @@ namespace SyncCompare
                 var here = Standing(_host, host);
                 if (slot == _guest.Slot)
                 {
-                    // With such a run goes the Idle that ends it: without the run the wizard stood all along.
-                    var ran = here.Where(r => By(r, RanUntilTheReleaseCame(r))).ToList();
-                    here = here.Where((r, i) => !ran.Contains(r) && !(i > 0 && ran.Contains(here[i - 1]))).ToList();
+                    // With such a run goes the Idle that ends it: without the run the wizard stood all along. A cast that ends it stays.
+                    var ran = here.Where(r => By(r, RanUntilTheReleaseCame(r)) || By(r, RanWhileItsPlayerStood(r))).ToList();
+                    here = here.Where((r, i) => !ran.Contains(r) && !(i > 0 && r.F[0] == "Idle" && ran.Contains(here[i - 1]))).ToList();
                 }
                 Sequence("wst", here, Standing(_guest, guest), Wizard(slot) + ": ", "entered");
                 if (slot == _guest.Slot) CastLengths(host, guest);
@@ -1953,6 +1963,7 @@ namespace SyncCompare
             }
             // Less late, it must have gone on at the moment when the step was due there: at most a frame of it was left.
             long late = before.T - shown[from - 1].T;
+            if (kind == "wst" && LaterInTheLastRoundOfItsPicture(shown[from], after) is > 0 and var rounds) late = Math.Max(late, rounds);
             // Or its game stood still in one long frame, begun before the word of the step can have been there and ended with what came after the step
             // (versus-match-chaos 2026-12-28_06-38-42, 159.5 s: 99 ms of a knight's walk, a frame of 113 ms).
             // The clocks of two games are a few ms apart: a friend's copy was hit 4 ms before the host's wizard by them, and could show nothing of a step of one frame
@@ -2181,6 +2192,8 @@ namespace SyncCompare
                 DropBlowsWhoseWordWasLost(host);
                 DropBlowsShownAfterAStall(host, guest);
             }
+            // Before all rules that go by the order of the states: they all see the same.
+            if (kind == "est") (host, guest) = WithoutTheHostsToAndFro(host, guest, who);
             List<Rec> allHost = host, allGuest = guest;
             bool CutOff(Rec r) => kind == "wst" && r.Key == _guest.Slot && r.F[0] is "Idle" or "Run" && CastIntoAStun(r.T, pitToo: false);
             HashSet<Rec> ShortOf(List<Rec> list, long? gone) => new HashSet<Rec>(list.Where((_, i) => Short(list, i, gone, _rules[kind].GlimpseMs)));
@@ -2233,9 +2246,11 @@ namespace SyncCompare
                     && all[run - 1].F[0] == "Idle" && all[run + 1].F[0] == "Idle";
                 var hostWaits = host.FindAll(r => By(r, StoodUntilThePressCame(r, hostAll, guestAll)) || By(r, RanUntilThePressCame(hostAll, r, guestAll)) || kind == "wst" && By(r, SwungOnAsItsPlayersGameStood(r))
                     || IsAGlimpse(hostAll, r) && By(r, BehindByItsLongFrames(kind, hostAll, r, guestAll, _guest)) || Alone(hostAll, r) && RunBetweenStands(hostAll, r) && By(r, LostInAStall(hostAll, r, guestAll, _guest)));
-                var guestWaits = guest.FindAll(r => By(r, StoodUntilThePressCame(r, guestAll, hostAll)) 
+                var guestWaits = guest.FindAll(r => By(r, StoodUntilThePressCame(r, guestAll, hostAll)) || By(r, RanBeforeItsCastCame(guestAll, r, hostAll))
                     || !MadeUpForALateCast(guestAll, r, hostAll, _host) && By(r, BehindByItsLongFrames(kind, guestAll, r, hostAll, _host))
                     || Alone(guestAll, r) && (By(r, OverJustBeforeTheBlow(r, guestAll, pairOf, hostAll)) || RunBetweenStands(guestAll, r) && By(r, LostInAStall(guestAll, r, hostAll, _host))));
+                hostWaits.AddRange(host.FindAll(r => By(r, GoesWithItsStand(hostAll, r, hostWaits, guestAll, _guest, pairOf))));
+                guestWaits.AddRange(guest.FindAll(r => By(r, GoesWithItsStand(guestAll, r, guestWaits, hostAll, _host, pairOf))));
                 if (hostWaits.Count + guestWaits.Count > 0)
                 {
                     allHost = host = host.FindAll(r => !hostWaits.Contains(r));
@@ -2284,6 +2299,15 @@ namespace SyncCompare
                 two.UnionWith(host);
                 host = allHost.FindAll(two.Contains);
             }
+            // A state of the host's that lasted one picture, and that a long one, was over before a message went out. Its two states around it are one then. The guest never heard of it, but of a
+            // new number, and entered the state anew that it was in: without a partner (spells-fire 2027-01-01_19-27-02, 59.4 s: a knight went back for one picture of 81 ms).
+            bool EnteredAnewWhereTheHostsGoesOn(Rec r)
+            {
+                int i = IndexIn(allGuest, r);
+                return i > 0 && allGuest[i - 1].F[0] == r.F[0] && pairOf.TryGetValue(r, out var its) && hostGoesOn.TryGetValue(its, out var before)
+                    && !host.Contains(its) && pairOf.TryGetValue(allGuest[i - 1], out var itsBefore) && itsBefore == before;
+            }
+            if (kind == "est") guest = guest.FindAll(r => !By(r, EnteredAnewWhereTheHostsGoesOn(r)));
             List<List<Rec>>? hostFlickers = null; // with all that the host's did, for a guest that did the same
             if (kind == "est")
             {
@@ -2324,6 +2348,7 @@ namespace SyncCompare
                 Unshowable(guestGlimpses, allGuest, _host);
                 hostGlimpses = hostGlimpses.ConvertAll(l => OneGlimpseOfSteps(l, allHost, allGuest));
                 guestGlimpses.ForEach(l => l.RemoveAll(r => By(r, RanOnTheSpot(allGuest, r, allHost))));
+                guestGlimpses.ForEach(l => l.RemoveAll(r => By(r, RanUntilItHeard(allGuest, r, allHost))));
             }
             ReportFlicker("host", hostGlimpses, guestGlimpses);
             // What counts as less on the host is still there: a guest that showed all of it does not flicker alone (each recording compared with itself, 2026-12-28).
@@ -2624,18 +2649,39 @@ namespace SyncCompare
                     && allHost.Skip(i + 1).TakeWhile(r => r.F[0] is "Hurt" or "Frozen" && r.T - allHost[i + 1].T <= SameFrameMs).Any(pairOf.ContainsKey);
                 var kept = new List<Rec>();
                 int counted = -1; // the burst that has its glimpse already begins here
+                long wentBack = long.MinValue / 2; // the last burst with GoBack
                 foreach (var glimpse in glimpses)
                 {
                     int from = IndexIn(allHost, glimpse), to = from + 1;
                     while (Brief(from - 1)) from--;
                     while (Brief(to) && !AttackThatABlowCut(to)) to++;
-                    bool unsent = to < allHost.Count && allHost[to].T - allHost[from].T <= TwoSendingsMs
-                        && allHost.GetRange(from, to - from).All(r => r.F[0] is "Chase" or "Surround");
-                    if (unsent && counted == from) continue;
-                    if (unsent) counted = from;
+                    bool inTime = to < allHost.Count && allHost[to].T - allHost[from].T <= TwoSendingsMs;
+                    bool unsent = inTime && allHost.GetRange(from, to - from).All(r => r.F[0] is "Chase" or "Surround");
+                    bool back = inTime && !unsent && BackAndOn(from, to);
+                    if ((unsent || back) && counted == from) continue;
+                    if (unsent || back) counted = from;
+                    if (back)
+                    {
+                        // No guest shows any of them, however often it begins anew: as one long burst of them (TornBursts).
+                        bool goesOn = allHost[from].T - wentBack < FlickerMs;
+                        wentBack = allHost[from].T;
+                        if (goesOn) continue;
+                    }
                     kept.Add(glimpse);
                 }
                 return kept;
+
+                // The same with GoBack (TornBursts), in shorter ones than it takes: Chase finds no path, GoBack sees somebody, a few pictures long and often
+                // again within a second (crowd-cost 2027-01-02_02-28-05, 41.1 s: 3 changes in 50 ms, and again 0.25 s later), at 52.6 s with a picture of
+                // Surround before it. Only if the enemy goes on chasing then, and the guest's chases or goes back at some moment of it.
+                bool BackAndOn(int from, int to)
+                {
+                    static bool Walks(Rec r) => r.F[0] is "Chase" or "GoBack" or "Surround";
+                    var burst = allHost.GetRange(from, to - from);
+                    if (allHost[to].F[0] != "Chase" || !burst.All(Walks) || !burst.Exists(r => r.F[0] == "GoBack")) return false;
+                    long begins = allHost[from].T, ends = allHost[to].T + tol;
+                    return Enumerable.Range(0, allGuest.Count).Any(i => Walks(allGuest[i]) && allGuest[i].T <= ends && (i + 1 == allGuest.Count || allGuest[i + 1].T > begins));
+                }
             }
 
             // An enemy that goes from one state through others to the next, each once and for a frame or two, goes its way forward and does not
@@ -2712,6 +2758,7 @@ namespace SyncCompare
                 if (kind == "est")
                 {
                     hs.RemoveAll(r => By(r, OverInAStall(r)));
+                    hs.RemoveAll(r => By(r, StoodInTheSameStandstill(allHost, r, allGuest, pairOf)));
                     hs.RemoveAll(r => By(r, HeldBackByTheTest(r)));
                     hs.RemoveAll(r => By(r, BegunAnew(r)));
                     hs.RemoveAll(r => By(r, CutShortByItsDeath(r, allHost, allGuest)));
@@ -2850,7 +2897,7 @@ namespace SyncCompare
             foreach (var (key, name, host, guest) in ofWizards)
             {
                 bool size = kind == "sign" && name == "Size";
-                List<Rec> there = size ? WithoutBetweenFalls(key, host, _host, guest, _guest) : host, here = size ? WithoutBetweenFalls(key, guest, _guest, host, _host) : guest;
+                List<Rec> there = size ? SizeByState(key, host, _host) : host, here = size ? SizeByState(key, guest, _guest) : guest;
                 Values(kind, SinceItIsHere(_host, key, FromNone(key, name, there)), SinceItIsHere(_guest, key, FromNone(key, name, here)), 1, Entity(key, 0), name, rule, null, null, true);
             }
             foreach (var (h, g) in _lives)
@@ -2905,52 +2952,68 @@ namespace SyncCompare
             }
         }
 
-        // A size is written down once it has stayed for half a second (LastingSize), and a wizard in a pit has shrunk to nothing. One that is back and falls
-        // again after just that time had its full size written down on one screen only (relics-duel-7 2026-12-28_03-51-27, 64.3 s: back for 447 ms on
-        // the host and 464 ms on the guest, and it shrinks a moment after the fall begins). Only between the same two falls of both screens.
-        private List<Rec> WithoutBetweenFalls(string wizard, List<Rec> sizes, Recording game, List<Rec> otherSizes, Recording otherGame)
+        // A wizard's size is written down only once it has stayed for half a second of the game's time (LastingSize), as it is in that look, in hundredths. Between two falls, and around a death and its slow
+        // motion, that is about as long as there is: one screen has it written and the other not, or later, or already in the first step of the next shrinking (last-cast 2027-01-01_23-08-22 36.3 s,
+        // 2027-01-02_01-47-58 36.0 s and 02-30-34 35.9 s; relics-duel-7 2026-12-28_03-51-27 64.3 s). So it is not compared by when it was written, but by the wizard's states, on each screen alike.
+        // The game makes it whole as a fall ends (FallState.OnExit), and from then:
+        // - it falls again (or the recording ends) sooner than the size is sure to be written: a whole size of that time, or of the first steps of that fall, says nothing and goes, on whichever screen has it;
+        // - it stays out long enough: if the screen's last size by then is whole, it counts from the end of the fall. Else the records count as written, so that one that stays small is told.
+        // Every other size (0.90, small again out of a fall, whole so soon that it cannot have been written for having stayed, or one of a wizard that never falls) is compared as it is written.
+        private List<Rec> SizeByState(string wizard, List<Rec> sizes, Recording game)
         {
-            const int StaysMs = 500, NearMs = 100, ReadMs = 350;
-            var kept = new List<Rec>(sizes);
-            for (int i = 1; i < sizes.Count; i++)
+            const int StaysMs = 500, ByThenMs = 700, FirstStepMs = 350; // StaysMs: LastingSize.StaysSec; ByThenMs: and a look of the recorder or two
+            var states = new List<Rec>();
+            foreach (var state in game.InOrder("wst", wizard.TrimStart('w')))
             {
-                bool last = i + 1 == sizes.Count;
-                if (otherSizes.Exists(o => o.F[1] == sizes[i].F[1] && Math.Abs(o.T - sizes[i].T) <= _rules["sign"].WithinMs)) continue; // written down on both
-                if (!last && sizes[i + 1].F[1] != sizes[i - 1].F[1] || !BackBetween(game, sizes[i].T, out var here)) continue;
-                if (!BackBetween(otherGame, here.Fall + SameStepMs, out var there) || Math.Abs(there.Fall - here.Fall) > SameStepMs || Math.Abs(there.Back - here.Back) > SameStepMs) continue;
-                // It died in that fall and stood up large, so no other size follows; and the recording ended before the other screen could have written its own down
-                // (last-cast 2026-12-30_07-46-13, 33.6 s: 389 ms after the fall, without the slow motion of the death).
-                if (last && !OverBeforeItIsWritten(there.Fall)) continue;
-                By(sizes[i], true, "BetweenTwoFalls");
-                kept.Remove(sizes[i]);
-                if (!last) kept.Remove(sizes[i + 1]);
+                if (states.Count > 0 && states[^1].T == state.T) states[^1] = state; // "Dead" and "Fall" in one look: the later one holds
+                else states.Add(state);
             }
-            return kept;
+            if (!states.Exists(r => r.F[0] == "Fall")) return sizes;
+            double whole = Math.Max(1, sizes.Count == 0 ? 0 : sizes.Max(r => r.Num(1)));
+            bool Whole(Rec r) => r.Num(1) >= whole - 0.015;
+            string full = whole.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
 
-            // The size is whole again as the fall ends, and a movement and its rest go by the game's time.
-            bool OverBeforeItIsWritten(long fall)
+            var result = new List<Rec>(sizes);
+            for (int i = 1; i < states.Count; i++)
             {
-                var after = otherGame.InOrder("wst", wizard.TrimStart('w')).Find(r => r.T > fall && r.F[0] != "Fall");
-                if (after == null) return false;
-                long left = otherGame.Last - after.T, slowSince = -1;
-                foreach (var slow in otherGame.Of("slow").Where(r => r.T >= after.T).OrderBy(r => r.T))
+                if (states[i - 1].F[0] != "Fall" || states[i].F[0] == "Fall") continue;
+                int next = states.FindIndex(i + 1, r => r.F[0] == "Fall");
+                long from = states[i].T, to = next < 0 ? Math.Min(_host.Last, _guest.Last) : states[next].T; // at the end: what one screen could not write any more
+                if (AtFullSpeed(game, from, to) < (next < 0 ? StaysMs : ByThenMs))
                 {
-                    if (slow.Num(0) == 1) slowSince = slow.T;
-                    else if (slowSince >= 0) (left, slowSince) = (left - (slow.T - slowSince), -1);
+                    foreach (var size in sizes.Where(r => Whole(r) && r.T > from && r.T <= (next < 0 ? to : to + FirstStepMs) && AtFullSpeed(game, from, r.T) >= StaysMs))
+                        By(size, result.Remove(size), "SizeByState");
+                    continue;
                 }
-                return left < StaysMs;
+                var by = sizes.FindLast(r => r.T <= from || AtFullSpeed(game, from, r.T) < ByThenMs); // what the screen had written by then
+                if (by == null || !Whole(by)) continue;
+                if (by.T > from) result.Remove(by);
+                var before = result.FindLast(r => r.T <= from);
+                if (before != null && before.F[1] == full) continue;
+                var since = new Rec { T = from, Index = states[i].Index, Kind = "sign", Key = wizard, F = new[] { "Size", full } };
+                By(since, true, "SizeByState");
+                int at = result.FindIndex(r => r.T > from);
+                result.Insert(at < 0 ? result.Count : at, since);
             }
+            return result;
+        }
 
-            // The last fall before that time, just after the way back from another one.
-            bool BackBetween(Recording recording, long t, out (long Back, long Fall) times)
+        // How much of that time was no slow motion.
+        private static long AtFullSpeed(Recording game, long from, long to)
+        {
+            long full = 0, since = from;
+            bool slows = false;
+            foreach (var slow in game.InOrder("slow"))
             {
-                times = default;
-                var states = recording.InOrder("wst", wizard.TrimStart('w'));
-                int fall = states.FindLastIndex(r => r.T <= t && r.F[0] == "Fall"), back = fall < 0 ? -1 : states.FindLastIndex(fall, r => r.F[0] == "TeleToLoc");
-                if (back < 0 || states.FindIndex(back, r => r.F[0] == "Fall") != fall) return false;
-                times = (states[back].T, states[fall].T);
-                return t - times.Fall <= ReadMs && Math.Abs(times.Fall - times.Back - StaysMs) <= NearMs;
+                if (slow.T >= to) break;
+                if (slow.T > since)
+                {
+                    if (!slows) full += slow.T - since;
+                    since = slow.T;
+                }
+                slows = slow.Num(0) == 1;
             }
+            return slows || to <= since ? full : full + to - since;
         }
 
         // Several shots of one cast that touch an enemy in the same frame give it one effect each, numbered in the order of the
@@ -3505,6 +3568,7 @@ namespace SyncCompare
                 if (kind == "num" && By(guest[g], LevelOfAThrowThatWasTakenBack(who, unit, guest[g], GuestUntil(g)))) continue;
                 if (kind == "chg" && By(guest[g], CameAfterALongFrame(guest[g], _host, host, field, tol))) continue;
                 if (By(guest[g], CameAfterAStandstill(guest[g], GuestUntil(g), host, _host))) continue;
+                if (kind == "hp" && By(guest[g], HealthBetweenTwoBlowsOfOneFrame(guest[g], host, guest))) continue;
                 if (kind == "sign" && By(guest[g], ReadAfterItStoodStill(guest[g], _host, host, field))) continue;
                 if (kind == "sign" && onHost == null && By(guest[g], FellInOneLongPicture(guest[g], _guest, _host))) continue;
 
@@ -3549,6 +3613,7 @@ namespace SyncCompare
                 if (kind == "hp" && onHost == null && By(host[h], ToldAfterTheHostsLongPicture(host[h], guest, field, tol))) continue;
                 if (kind == "hp" && onHost != null && By(host[h], StruckAsTheFloorWasLeft(guest, t))) continue;
                 if (kind == "hp" && onHost != null && By(host[h], SetRightBeforeTheHostStoodStill(host, h, guest, field))) continue;
+                if (kind == "hp" && onHost != null && By(host[h], HealthOfOneThatWasTakenAway(host, h, guest, field, onHost, enemy, rule.GlimpseMs))) continue;
 
                 int then = InEffect(guest, t);
                 if (then < 0) then = InEffect(guest, due);
@@ -3661,13 +3726,13 @@ namespace SyncCompare
 
             if (kind != "prj") return;
             foreach (var same in pairs.GroupBy(p => (Who: owner(p.Host), Name: prefab(p.Host))))
-                ShotsTurned(same.ToList(), t => What(same.Key.Who, same.Key.Name, t));
+                ShotsTurned(EachFromItsPlace(same.ToList()), t => What(same.Key.Who, same.Key.Name, t));
             foreach (var one in pairs.GroupBy(p => owner(p.Host)).Where(o => o.Key != "-"))
             {
                 (Rec Host, Rec Guest)? last = null;     // the one the guest showed last so far
                 foreach (var p in one.OrderBy(p => p.Host.T).ThenBy(p => p.Host.Index))
                 {
-                    if (last is var (h, g) && p.Host.T > h.T && p.Guest.T < g.T && Time.Steady(p.Host.T, 0) && !By(h, OwnCastBeforeATrap((h, g), p)))
+                    if (last is var (h, g) && p.Host.T > h.T && p.Guest.T < g.T && Time.Steady(p.Host.T, 0) && !By(h, OwnCastBeforeATrap((h, g), p)) && !By(h, BeatBesideTheNextThrow((h, g), p)))
                         Report(kind, h.T, $"{Entity(one.Key, h.T)}: host fired {prefab(h)} before {prefab(p.Host)}, guest showed them the other way round");
                     if (last == null || p.Guest.T >= last.Value.Guest.T) last = p;
                 }
@@ -3694,7 +3759,9 @@ namespace SyncCompare
         // clock on the wall. In a long frame the word comes late by as much of it as was over (stun-edge-versus 2026-12-28_17-33-58, 31.7 s: 73 of 88 ms).
         private double MadeAt(Rec word, double shownMs)
         {
-            var frame = _guest.Hitches(word.T, word.T).FirstOrDefault();
+            // For what the mod cut off or wiped not only the longest frames: 25 ms into one of 44 the word was written, and what it took had come 27 ms before the moment reckoned without it
+            // (clear-view-versus-4p 2027-01-02_03-43-12, 51.0 s). Not for the others: lines of beams that stayed would go with those that were taken back.
+            var frame = (word.Kind is "hush" or "wipe" ? _guest.SlowFrames(word.T, word.T) : _guest.Hitches(word.T, word.T)).FirstOrDefault();
             return (frame == null ? word.T : frame.T - frame.Num(1)) - shownMs;
         }
 
@@ -4234,7 +4301,7 @@ namespace SyncCompare
             if (here == null) return false;
             var there = Blow(_host, here.T - LongestTripMs, here.T + ClockMs);
             if (there == null || (here.F[0] == Parry) != (there.F[0] == Parry) || (here.F[0] == Pit) != (there.F[0] == Pit)) return false;
-            if (there.T <= t + (here.T - there.T) + FramesMs || StillOnItsWay(t, there.T, FramesMs)) return true;
+            if (there.T <= t + (here.T - there.T) + FramesMs || StillOnItsWay(t, there.T, FramesMs) || ReadAFrameBefore(t, there.T, FramesMs)) return true;
             // The press waited while the host's game stood in one long frame, and the blow was decided in the frame that ended it, before the press was
             // looked at (relics-duel-1 2026-12-28_14-49-41, 123.6 s: a frame of 61 ms, the blow 68 ms after the press).
             return _host.Feel("hitchMs").Exists(f => f.T - f.Num(1) <= t + FramesMs && f.T >= t && Math.Abs(there.T - f.T) <= FramesMs);
@@ -4408,9 +4475,10 @@ namespace SyncCompare
                     if (g == null) continue;
                     others.Remove(g);
                     NoteTurn(kind, h, g);
+                    if (kind == "atk" && Apart(h, g) > rule.Distance && SameTurn(h, g, rule) && SameSize(h, g, rule) && By(h, FlewPastWhatHadJustBroken(h, g))) continue;
                     if (By(h, PutElsewhereByTheTest(h, g, rule)) || By(h, MadeWhileTheHostStoodStill(h, g))
-                        || Turned(h, g) > rule.Degrees && (By(h, LookedAtInFullSwing(h, g, rule)) || kind == "atk" && By(h, SeenBeforeTheWordOfItsWay(h, g)) || By(h, AimsAtOneThatItStandsOn(h, g)) || By(h, StreamAtOneThatFliesOverIt(h, g)) || By(h, AimsAsATargetIsPutElsewhere(h, g, rule)) || By(h, KnightStruckAsItsTargetWasPutElsewhere(h, g)) || By(h, AimsLateAsTheNewsWasHeld(g, rule)) || By(h, AimsAtTheSameOneCloseBy(h, g, rule)))
-                        || Apart(h, g) > rule.Distance && (By(h, StabbedLateAsItsPlaceWasHeld(h, g)) || By(h, OfTwoFiresThatMetLater(h, g, 2)) || By(h, LungedInALongFrame(h, g, rule.Distance)) || By(h, OwnShotMetTheSameOneEarlier(h, g)) || By(h, OwnBombMetTheSameOneEarlier(h, g, rule.Distance)) || By(h, BegunLateAsTheTestHeldIt(h, g)) || By(h, FlewOnInALongFrame(h, g)) || By(h, StrikesWhereTheOwnDashEnded(h, g)) || By(h, JumpsToTheSamePlace(h, g)))) continue;
+                        || Turned(h, g) > rule.Degrees && (By(h, LookedAtInFullSwing(h, g, rule)) || kind == "atk" && By(h, SeenBeforeTheWordOfItsWay(h, g)) || By(h, AimsAtOneThatItStandsOn(h, g)) || By(h, StreamAtOneThatFliesOverIt(h, g)) || By(h, LineToItsOwnWizard(h, g)) || By(h, AimsAsATargetIsPutElsewhere(h, g, rule)) || By(h, KnightStruckAsItsTargetWasPutElsewhere(h, g)) || By(h, AimsLateAsTheNewsWasHeld(g, rule)) || By(h, AimsAtTheSameOneCloseBy(h, g, rule)))
+                        || Apart(h, g) > rule.Distance && (By(h, StabbedLateAsItsPlaceWasHeld(h, g)) || By(h, OfTwoFiresThatMetLater(h, g, 2)) || By(h, LungedInALongFrame(h, g, rule.Distance)) || By(h, OwnShotMetTheSameOneEarlier(h, g)) || By(h, OwnBombMetTheSameOneEarlier(h, g, rule.Distance)) || By(h, BegunLateAsTheTestHeldIt(h, g)) || By(h, FlewOnInALongFrame(h, g)) || By(h, StrikesWhereTheOwnDashEnded(h, g)) || By(h, OwnBallLetGoBeforeTheWord(h, g)) || By(h, LetGoAsTheHostsWasTakenAlong(h, g)) || By(h, JumpsToTheSamePlace(h, g)))) continue;
                     if (Turned(h, g) > rule.Degrees)
                         Report(kind, h.T, string.Format(CultureInfo.InvariantCulture,
                             "{0}{4} {1} {5} {2:0} degrees another way on the guest than on the host (limit {3:0})",
@@ -4478,7 +4546,7 @@ namespace SyncCompare
                 // no worse than without any other sword of that rain.
                 bool ForgottenHere(Rec r, bool onHost)
                 {
-                    if (NewStorm(r, onHost) is not { } cast || stormsSaid.Contains(cast) && !BetweenTheTwoCasts(r, onHost)) return false;
+                    if (NewStorm(r, onHost) is not { } cast || stormsSaid.Contains(cast) && !BetweenTheTwoCasts(r, onHost) && !DueInThePictureOfTheCast(r, onHost)) return false;
                     var shown = onHost ? host : guest;
                     int Elsewhere(Rec left)
                     {
@@ -4571,7 +4639,8 @@ namespace SyncCompare
                 ? By(attack, OfInterrupted(attack)) || By(attack, FallOfALeapThatTheBlowMetRising(attack)) || By(attack, AtTheEndOfAnAttackThatWoundUpLonger(attack, 2)) || By(attack, BegunAndStopped(attack)) || By(attack, StoppedSoonerThere(attack)) || By(attack, TornadoAtOnce(attack)) || By(attack, LastTurnOfAnArrowThatEndedThere(attack)) || By(attack, OfAnAttackOfAFrame(attack))
                     || By(attack, DrawnInAGlimpse(attack)) || By(attack, LineOfABeamStoppedBeforeIt(attack)) || By(attack, LineOfOneThatWasStruckAtOnce(attack)) || By(attack, LineOverInALongFrame(attack)) || By(attack, StruckNobodyInAGlimpse(attack)) || By(attack, StruckAsItsCopyWasDying(attack)) || By(attack, attack.F[0].StartsWith('e') && HitBeforeTheCopyWokeUp(attack.F[0][1..], attack.T), "HitBeforeTheCopyWokeUp") || By(attack, OlderThanTheCopysAttackEverWas(attack)) || By(attack, LinesOfAnOrbThatFellAtOnce(attack)) || By(attack, OfAHelperThatFellAtOnce(attack)) || By(attack, OfAFamiliarMadeTwice(attack)) || By(attack, OfOneThatWasHitAsItWoke(attack)) || By(attack, DueAsTheBlowCame(attack)) || By(attack, AtItsWorkAsTheBlowCame(attack, true))
                 : By(attack, WithAShotTakenBack(attack)) || By(attack, OfAThingTakenBack(attack)) || By(attack, AfterItsEnd(attack)) || By(attack, SecondOfABlowOfTheGuestsOnly(attack)) || By(attack, ShotAsItsMakerWasStruck(attack)) || By(attack, ShotBeforeTheBlow(attack)) || By(attack, MadeAsTheNewsOfItsEndCame(attack))
-                    || By(attack, AimOfAHelperThatWasGoneAtOnce(attack)) || By(attack, StruckOnceMoreAsItBurst(attack)) || By(attack, OvertakenByTheBlow(attack)) || By(attack, AtItsWorkAsTheBlowCame(attack, false)) || By(attack, ThrownAsTheHostsWasOver(attack)) || By(attack, PhantomStruckOneThatHadDied(attack)) || By(attack, WhippedOneMoreBeforeTheWord(attack)) || By(attack, ChargedAtOneThatHadJustDied(attack));
+                    || By(attack, AimOfAHelperThatWasGoneAtOnce(attack)) || By(attack, StruckOnceMoreAsItBurst(attack)) || By(attack, OvertakenByTheBlow(attack)) || By(attack, AtItsWorkAsTheBlowCame(attack, false)) || By(attack, ThrownAsTheHostsWasOver(attack)) || By(attack, PhantomStruckOneThatHadDied(attack)) || By(attack, WhippedOneMoreBeforeTheWord(attack)) || By(attack, ChargedAtOneThatHadJustDied(attack))
+                    || By(attack, MetOneThatHadDiedThere(attack)) || By(attack, MetOneThatTheHostsFlewPast(attack));
         }
 
         // A relic that is a group gives its familiars, and the host's game makes one of them twice in that frame and takes the first away again before anybody sees it
@@ -4680,7 +4749,8 @@ namespace SyncCompare
             // The game notes only that it has met somebody (ChaosPillar.targetHit), whenever that was, and looks at its last interval. One that stood on its victim met it in the picture it came up in,
             // 124 ms before (at-rest-5-versus at 120 pictures a second, 2027-01-01_09-33-09, 106.3 s). In between, the blow can be another pillar's: that says nothing.
             var met = Between(_guest.InOrder("hit"), first.T, attack.T).Where(h => h.F[2] == attack.F[0] && (ownWard || h.T >= attack.T - TwoFramesMs || _guest.SameFrame(first.T, h.T)));
-            return met.Any(g => !Between(_host.InOrder("hit"), twin.T, twin.T + attack.T - first.T + FrameMs).Any(h => h.Key == g.Key && h.F[0] == g.F[0] && h.F[2] == g.F[2]));
+            if (met.Any(g => !Between(_host.InOrder("hit"), twin.T, twin.T + attack.T - first.T + FrameMs).Any(h => h.Key == g.Key && h.F[0] == g.F[0] && h.F[2] == g.F[2]))) return true;
+            return !ward && TheHostsPillarStruckOn(first, attack);
         }
 
         private static bool IsBlow(Rec state) => state.F[0] is "Hurt" or "Frozen" or "Dead";
@@ -4972,7 +5042,7 @@ namespace SyncCompare
             {
                 var there = _host.InOrder("ene", who[1..]);
                 if (LastAt(there, h.T) is not { } hostAt || LastAt(_guest.InOrder("ene", who[1..]), g.T + AtOnceMs) is not { } guestAt) continue;
-                if (Off(hostAt, guestAt) >= Pushed && Between(there, g.T - LongestTripMs, h.T).Any(r => Off(r, guestAt) <= OnItsWay)) return true;
+                if (Off(hostAt, guestAt) >= Pushed && (Between(there, g.T - LongestTripMs, h.T).Any(r => Off(r, guestAt) <= OnItsWay) || ThrownPast(who, h, g, guestAt))) return true;
             }
             return false;
 
@@ -5022,15 +5092,6 @@ namespace SyncCompare
             Rec from = path[next - 1], to = path[next];
             double part = (t - from.T) / (double)Math.Max(1, to.T - from.T);
             return (from.Num(0) + part * (to.Num(0) - from.Num(0)), from.Num(1) + part * (to.Num(1) - from.Num(1)));
-        }
-
-        // A wizard that appears beside its partner: when the game's first try fails it tries again, and that shows
-        // this effect on top of the portal. Which try works differs per screen.
-        private static bool BesidePortal(Rec effect, Recording game)
-        {
-            const int SameMomentMs = 50;
-            return game.Of("cos").Any(r => r.F[0] == "SpawnPortal" && Math.Abs(r.T - effect.T) <= SameMomentMs
-                && r.F[1] == effect.F[1] && r.F[2] == effect.F[2]);
         }
 
         // Whether the guest's own wizard is held by a dialogue at this moment, and until when. long.MaxValue: the
@@ -5306,12 +5367,6 @@ namespace SyncCompare
                 && Math.Sqrt(Math.Pow(gone.Num(4) - x, 2) + Math.Pow(gone.Num(5) - y, 2)) <= CloseBy);
         }
 
-        // The museum's demonstration plays every 5 s from when a screen loaded it, so a guest who joins a tutorial that runs sees it at
-        // other moments. Its place is its own, and the other screen must still show it once in each round.
-        private static bool InItsCycle(Rule rule, string scene, string name, Rec effect, List<Rec> other) =>
-            rule.Cycle.Contains($"{scene}/{name}@{effect.F[1]},{effect.F[2]}")
-            && other.Exists(o => o.F[1] == effect.F[1] && o.F[2] == effect.F[2] && Math.Abs(o.T - effect.T) <= rule.CycleMs);
-
         // A Ball Lightning goes off at the end of its flight. Where that is at the edge of a wall, one step of the physics more or less
         // makes it touch the wall, with a spark, or stop just short of it. The same casts in one game do both. So a spark at the place of a
         // ball's end, where the other screen's ball of then ended just beside that place.
@@ -5357,6 +5412,7 @@ namespace SyncCompare
         {
             const double OnTheBody = 2;
             if (name != "HitSparkEmitter" && !name.StartsWith("Flash.", StringComparison.Ordinal)) return false;
+            if (By(effect, AtALikenessGoneOnTheHost(effect, name))) return true;
             return BlowsOfTheGuestsOnly(effect.T).Any(struck => name == "Flash." + struck
                 || name == "HitSparkEmitter" && _guest.InOrder(struck[0] == 'w' ? "wiz" : "ene", struck.Substring(1)).LastOrDefault(w => w.T <= effect.T) is Rec at
                     && Math.Abs(at.Num(0) - effect.Num(1)) <= OnTheBody && Math.Abs(at.Num(1) - effect.Num(2)) <= OnTheBody);
@@ -5415,16 +5471,19 @@ namespace SyncCompare
             {
                 string scene = _guest.Of("scene").LastOrDefault(s => s.T <= g.T)?.F[0] ?? "";
                 if (rule.OwnPractice.Contains($"{scene}/{name}") || rule.OwnPractice.Contains($"{scene}/{name}@{g.F[1]},{g.F[2]}")) continue;
-                if (name == "TeleportEffect" && BesidePortal(g, _guest)) continue;
                 if (rule.AfterDialogue.Contains($"{scene}/{name}@{g.F[1]},{g.F[2]}")) continue;
-                if (InItsCycle(rule, scene, name, g, host) || (name == "HitSparkEmitter" && OfABallThatTouched(g, _guest, _host))) continue;
+                if (name == "HitSparkEmitter" && OfABallThatTouched(g, _guest, _host)) continue;
                 int i = FirstAtOrAfter(host, g.T - rule.WithinMs);
                 bool only = (i == host.Count || host[i].T > g.T + rule.WithinMs)
-                    && !By(g, OfAStrokeThatALongFrameKept(g)) && !By(g, SecondRingOfAStoppedCast(g)) && !By(g, EffectDueInAStandstill(g, host)) && !By(g, GustOverInALongFrame(g, _guest, _host, 1.5), "GustOverInALongFrame") && !By(g, CrackAtTheEdgeOfAPit(name, g, _guest, _host)) && !By(g, TendrilTooShortForDrops(g, _guest, _host)) && !By(g, TipOfABoltTooShortThere(g, _guest, _host)) && !By(g, TipBetweenTwoOnOnePoint(g, _guest, _host)) && !By(g, SparkAtTheReachOfAHammer(g, _guest, _host)) && !By(g, HeldEffect(g)) && !By(g, BeganAtALie(g)) && !By(g, OfAShotThatStruckBeforeTheWord(g)) && !By(g, OfAThrowBeforeTheWord(g)) && !By(g, OfAPartThatHadJustSplitOff(name, g, _guest)) && !By(g, OfAPartThatHadJustSplitOff(name, g, _guest)) && !By(g, GotFastAsItWasStruck(name, g)) && !By(g, HitBeforeItsTrail(g, _guest, _host)) && !By(g, OfAnOrbThatIsBack(g)) && !By(g, BlowOfAFamiliarThatTheHostsFlewPast(g)) && !By(g, name == "HitSparkEmitter" && OfASwordThatTouched(g, _guest, _host)) && !By(g, RefusedDealOfTheTest(g)) && !By(g, WalksOnAirAtTheEdge(g)) && !By(g, OfAStoppedCast(g)) && !By(g, OfACastThatTheBlowMetAsItBegan(g)) && !By(g, LookOfABlowOfTheGuestsOnly(name, g)) && !By(g, HitOnItsWayToWhereItWasPut(g)) && !By(g, OfAStateCutAsItBegan(g)) && !By(g, StruckAsItsArmourWent(name, g)) && !By(g, LookOfOneThatLivedLonger(name, g)) && !By(g, OfAStrikeTakenBack(g.T, g.Num(1), g.Num(2))) && !By(g, DustOfAFrame(g, _guest, _host, DustStepsMs)) && !By(g, AtItsWorkAsTheBlowCame(g, false)) && !By(g, LeftAsItsCastEnded(g))
+                    && !By(g, OfAStrokeThatALongFrameKept(g)) && !By(g, SecondRingOfAStoppedCast(g)) && !By(g, EffectDueInAStandstill(g, host)) && !By(g, GustOverInALongFrame(g, _guest, _host, 1.5), "GustOverInALongFrame") && !By(g, CrackAtTheEdgeOfAPit(name, g, _guest, _host)) && !By(g, TendrilTooShortForDrops(g, _guest, _host)) && !By(g, TipOfABoltTooShortThere(g, _guest, _host)) && !By(g, TipBetweenTwoOnOnePoint(g, _guest, _host)) && !By(g, SparkAtTheReachOfAHammer(g, _guest, _host)) && !By(g, HeldEffect(g)) && !By(g, BeganAtALie(g)) && !By(g, OfAShotThatStruckBeforeTheWord(g)) && !By(g, OfAThrowBeforeTheWord(g)) && !By(g, OfAPartThatHadJustSplitOff(name, g, _guest)) && !By(g, OfAPartThatHadJustSplitOff(name, g, _guest)) && !By(g, GotFastAsItWasStruck(name, g)) && !By(g, HitBeforeItsTrail(g, _guest, _host)) && !By(g, OfAnOrbThatIsBack(g)) && !By(g, BlowOfAFamiliarThatTheHostsFlewPast(g)) && !By(g, name == "HitSparkEmitter" && OfASwordThatTouched(g, _guest, _host)) && !By(g, RefusedDealOfTheTest(g)) && !By(g, WalksOnAirAtTheEdge(g)) && !By(g, OfAStoppedCast(g)) && !By(g, OfACastThatTheBlowMetAsItBegan(g)) && !By(g, LookOfABlowOfTheGuestsOnly(name, g)) && !By(g, SplashOfABlowThatTheHostsMissed(g)) && !By(g, HitOnItsWayToWhereItWasPut(g)) && !By(g, OfAStateCutAsItBegan(g)) && !By(g, StruckAsItsArmourWent(name, g)) && !By(g, LookOfOneThatLivedLonger(name, g)) && !By(g, OfAStrikeTakenBack(g.T, g.Num(1), g.Num(2))) && !By(g, DustOfAFrame(g, _guest, _host, DustStepsMs)) && !By(g, AtItsWorkAsTheBlowCame(g, false)) && !By(g, LeftAsItsCastEnded(g))
                     && !host.Any(h => h.T <= g.T && g.T <= DueAfterABreak(h.T) + rule.WithinMs) && !By(g, SaidByTheStep("cos", name, g, false)) && !By(g, OfADrillMadeOnceMore("cos", g));
                 only = only && !By(g, AtTheWallAsItsFlightWasOver(g, _guest, _host));
+                only = only && !By(g, AtAWallThatTheOthersBeganPast(g, _guest, _host));
                 only = only && !By(g, PuffAsTheWordTookItsWind(name, g));
                 only = only && !By(g, StunOverAsTheNextBlowCame(g));
+                only = only && !By(g, StunOverBeforeTheWordOfItsDeath(g));
+                only = only && !By(g, FieldOfAFriendsCastThatTheBlowMet(g));
+                only = only && !By(g, FieldOfAnOwnCastThatTheBlowMet(g));
                 only = only && !By(g, BlowOfAShotThatTheHostsFlewPast(g)) && !By(g, name == "DustEmitter" && OwnDashUntilTheFallWasTold(g), "OwnDashUntilTheFallWasTold") && !By(g, DustOfASlideBeforeTheBlow(g)) && !By(g, StepAtTheEndOfAWalk(g, _guest, _host), "StepAtTheEndOfAWalk") && !By(g, OwnDashUntilTheDeathWasTold(g));
                 if (only && !reported)
                     Report("cos", g.T, $"effect {name} at {g.F[1]}, {g.F[2]} in {scene} was shown on the guest, on the host not within {Words.Sec(rule.WithinMs)}");
@@ -5444,8 +5503,7 @@ namespace SyncCompare
                 {
                     string scene = _host.Of("scene").LastOrDefault(s => s.T <= h.T)?.F[0] ?? "";
                     if (rule.OwnPractice.Contains($"{scene}/{name}") || rule.OwnPractice.Contains($"{scene}/{name}@{h.F[1]},{h.F[2]}")) continue;
-                    if (name == "TeleportEffect" && BesidePortal(h, _host)) continue;
-                    if (InItsCycle(rule, scene, name, h, guest) || (name == "HitSparkEmitter" && OfABallThatTouched(h, _host, _guest))) continue;
+                    if (name == "HitSparkEmitter" && OfABallThatTouched(h, _host, _guest)) continue;
                     if (rule.AfterDialogue.Contains($"{scene}/{name}@{h.F[1]},{h.F[2]}") && ReadingUntil(h.T, out long read)
                         && (read > Time.End || guest.Any(r => r.F[1] == h.F[1] && r.F[2] == h.F[2] && r.T >= h.T - rule.WithinMs && r.T <= read + rule.WithinMs))) continue;
                     if (By(h, TrailOfABallThatBeganBehind(h))) continue;
@@ -5454,6 +5512,8 @@ namespace SyncCompare
                     int i = FirstAtOrAfter(guest, h.T - rule.WithinMs);
                     bool missing = (i == guest.Count || guest[i].T > DueAfterABreak(h.T) + rule.WithinMs) && !By(h, SlamOfTheDying(h)) && !By(h, StepAtTheEndOfAWalk(h, _host, _guest), "StepAtTheEndOfAWalk") && !By(h, AtTheEndOfAnAttackThatWoundUpLonger(h, 1)) && !By(h, GustOverInALongFrame(h, _host, _guest, 1.5), "GustOverInALongFrame") && !By(h, CrackAtTheEdgeOfAPit(name, h, _host, _guest)) && !By(h, TendrilTooShortForDrops(h, _host, _guest)) && !By(h, TipOfABoltTooShortThere(h, _host, _guest)) && !By(h, SparkAtTheReachOfAHammer(h, _host, _guest)) && !By(h, OfInterrupted(h)) && !By(h, OfAPartThatHadJustSplitOff(name, h, _host)) && !By(h, OfAShotThatBrokeInTheHand(h)) && !By(h, OfACastInTheFrameOfItsFall(h)) && !By(h, name == "HitSparkEmitter" && OfASwordThatTouched(h, _host, _guest)) && !By(h, HitBeforeItsTrail(h, _host, _guest)) && !By(h, StarsOfTheDying(h)) && !OfAFrame(h) && !By(h, name == "ArmorDissipateEffect" && OfOneThatDiedAtOnce(h), "OfOneThatDiedAtOnce") && !By(h, ArmourOffAndOnAtOnce(h)) && !By(h, TipBetweenTwoOnOnePoint(h, _host, _guest)) && !By(h, DustOfAFrame(h, _host, _guest, DustFrameMs)) && !By(h, DustOfASkippedSlide(h)) && !By(h, GhostOfALostRun(h)) && !By(h, ThrownBackOnTheHostOnly(name, h)) && !By(h, DueAsTheBlowCame(h)) && !By(h, AtItsWorkAsTheBlowCame(h, true)) && !By(h, SaidByTheStep("cos", name, h, true)) && !By(h, OfAStrikeOfTheDying(h));
                     missing = missing && !By(h, AtTheWallAsItsFlightWasOver(h, _host, _guest));
+                    missing = missing && !By(h, AtAWallThatTheOthersBeganPast(h, _host, _guest));
+                    missing = missing && !By(h, EndOfAnOwnShotThatWasOverHere(h));
                     if (missing && !reported)
                         Report("cos", h.T, $"effect {name} was shown on the host, guest never showed it within {Words.Sec(rule.WithinMs)}");
                     reported = missing;
@@ -5489,27 +5549,35 @@ namespace SyncCompare
             }
         }
 
-        // The portal through which the arena gives an arcana is told by its sound, and stands on the same spot everywhere. On guests it was up to 2.9 units
+        // The portal through which the arena gives an arcana is told by the sound of that arcana in its frame, and stands on the same spot everywhere. On guests it was up to 2.9 units
         // beside the host's in every match, and no rule looked at the place of an effect (landing-press-versus 2026-12-28_16-24-16, 48.5 s).
         private void ArenaPortals(Rule rule)
         {
             const double SameSpot = 0.3;
-            // The recorder leaves out an effect of a kind that it wrote less than a tenth of a second ago, whatever its place: the host's portal at 36, -16.5 came 84 ms after
-            // another one and only its sound was written, and the guest seemed to have one of its own (landing-press-versus 2026-12-28_17-17-27, 16.0 s).
-            // Each portal has its sound at its place, so a sound without a picture says it too.
+            // A portal is what the recorder writes where the game opens one (SpawnPortal.Spawn): its picture, or "hid" where it left that out beside another one. Its sound "Teleport" says
+            // nothing: a Chaos Lunge, a Chaos Dash and others sound the same, and one in the frame of the arena's arcana was taken for a portal 7.8 units from it (spells-versus-chaos-guest
+            // 2027-01-01_22-59-14, 55.7 s).
             // The host's needs the sound of the arcana within a frame only: that frame can take longer between the two than a frame of the recording may (18 ms: moments-random-versus
             // 2026-12-30_11-42-09, 22.4 s). A portal too many in the host's list hides nothing, as it still has to stand where the guest's does.
-            static List<Rec> Of(Recording game, bool isHost) => game.Of("cos").Where(c => c.F[0] == "SpawnPortal").Concat(game.Of("snd").Where(s => s.F[0] == "Teleport"
-                && !game.OfItsFrame(game.InOrder("cos"), s.T).Any(c => c.F[0] == "SpawnPortal" && c.F[1] == s.F[1] && c.F[2] == s.F[2]))).Where(c =>
-                (game.Of("scene").LastOrDefault(s => s.T <= c.T)?.F[0] ?? "").StartsWith("PvP", StringComparison.Ordinal)
+            static List<Rec> Of(Recording game, bool isHost) => game.Of("cos").Concat(game.Of("hid")).Where(c => c.F[0] == "SpawnPortal"
+                && (game.Of("scene").LastOrDefault(s => s.T <= c.T)?.F[0] ?? "").StartsWith("PvP", StringComparison.Ordinal)
                 && (isHost ? game.WithinAFrameOf(game.InOrder("snd"), c.T) : game.OfItsFrame(game.InOrder("snd"), c.T)).Any(s => s.F[0] == "DropSpell")).ToList();
             var host = Of(_host, true);
-            foreach (var g in Of(_guest, false).Where(r => Time.Steady(r.T, rule.WithinMs)))
+            var guest = Of(_guest, false);
+            foreach (var g in guest.Where(r => Time.Steady(r.T, rule.WithinMs)))
             {
                 var there = host.Where(h => h.T <= g.T + rule.WithinMs && g.T <= DueAfterABreak(h.T) + rule.WithinMs).ToList();
                 if (there.Any(h => Math.Abs(h.Num(1) - g.Num(1)) <= SameSpot && Math.Abs(h.Num(2) - g.Num(2)) <= SameSpot)) continue;
                 Report("cos", g.T, there.Count == 0 ? $"the guest saw a portal for an arcana at {g.F[1]}, {g.F[2]}, on the host there was none"
                     : $"the portal of an arcana stood at {g.F[1]}, {g.F[2]} on the guest, on the host at {there[0].F[1]}, {there[0].F[2]}");
+            }
+            // And one that the guest does not have at all: the rule of all effects is content with any other portal of that time. One that the guest has elsewhere is told above.
+            foreach (var h in Of(_host, false).Where(r => Time.Steady(r.T, rule.WithinMs)))
+            {
+                bool InTime(Rec g) => h.T <= g.T + rule.WithinMs && g.T <= DueAfterABreak(h.T) + rule.WithinMs;
+                if (!_guest.Of("snd").Any(s => s.F[0] == "DropSpell" && InTime(s)) || guest.Any(InTime) || _guest.Of("cos").Concat(_guest.Of("hid")).Any(g => g.F[0] == "SpawnPortal" && InTime(g)
+                    && Math.Abs(h.Num(1) - g.Num(1)) <= SameSpot && Math.Abs(h.Num(2) - g.Num(2)) <= SameSpot)) continue;
+                Report("cos", h.T, $"the host saw a portal for an arcana at {h.F[1]}, {h.F[2]}, on the guest there was none");
             }
         }
     }

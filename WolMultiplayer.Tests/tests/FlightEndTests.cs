@@ -49,6 +49,18 @@ namespace WolMultiplayer.Tests
             T.Check(!FlightEnd.OrbAsksFirst(isGuest: false, castBy: 1, ownSlot: 0), "on the host it bursts where it bursts");
         }
 
+        // spells-versus-water-host 2027-01-02_09-35-23: over here at about 198.12 s, and given up at 198.633; the host's was over at 198.690.
+        [Test]
+        private static void OneThatIsOverFirstWaitsForAsLongAsTheHostsCanFly()
+        {
+            const float Born = 195.363f, Over = 198.12f, AnswerBy = Over + 0.51f, FlyTime = 5f;
+            float until = FlightEnd.WaitsUntil(AnswerBy, Over, Born, FlyTime);
+            T.Check(until >= Born + FlyTime + 0.5f && until < Born + FlyTime + 0.6f, $"until the host's time is up and its word is here, not {until}");
+            var end = new FlightEnd();
+            T.Check(!end.MayEnd(until) && end.Waits(198.690f), "the word of this run finds it waiting");
+            T.Equal(AnswerBy, FlightEnd.WaitsUntil(AnswerBy, Over, Born, 2f), "its time is up: only for the word");
+        }
+
         [Test]
         private static void OneThatIsOverFirstWaitsForTheHostsWord()
         {

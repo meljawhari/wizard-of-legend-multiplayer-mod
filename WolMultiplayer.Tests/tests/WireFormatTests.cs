@@ -182,7 +182,7 @@ namespace WolMultiplayer.Tests
                     new Struck { Kind = StruckKind.Chest, State = 3, X = 3f, Y = -4f }, new Struck { Kind = StruckKind.Candle, State = 1, X = -1f },
                     new Struck { Kind = StruckKind.Leaves, State = StruckWire.Leaves(1, true, 2), X = 1f }, new Struck { Kind = StruckKind.Blow, State = StruckWire.Blow(true, 1), Look = 12, X = 1f } } }),
                 d => StruckWire.Write(StruckWire.Read(d)));
-            Add(MsgType.ShotMet, "ShotMet", ShotMetWire.Write(new ShotMet { Kind = ShotMetKind.Negated, Flight = 0x01020304, X = 3f, Y = -4f }), d => ShotMetWire.Write(ShotMetWire.Read(d)));
+            Add(MsgType.ShotMet, "ShotMet", ShotMetWire.Write(new ShotMet { Kind = ShotMetKind.Negated, Flight = 0x01020304, X = 3f, Y = -4f, BladeX = 1.5f, BladeY = -2f }), d => ShotMetWire.Write(ShotMetWire.Read(d)));
             Add(MsgType.ShotMet, "ShotMet, thrown back", ShotMetWire.Write(new ShotMet { Kind = ShotMetKind.Reflected, Flight = 5, X = 3f, Y = -4f, Way = 9, Wizard = 2 }),
                 d => ShotMetWire.Write(ShotMetWire.Read(d)));
             Add(MsgType.ShotMet, "ShotMet, a shield", ShotMetWire.Write(new ShotMet { Kind = ShotMetKind.ShieldBreaks, Wizard = ShotMet.Enemy, EnemyId = 0x4001, BackSec = 1.5f }),
@@ -211,7 +211,9 @@ namespace WolMultiplayer.Tests
                     new HitNumber { Target = HitNumber.OfWizard(2), Guard = true, Color = NumberColor.Grey, FromLeft = true }
                 }, new List<HitLook> { new HitLook { Enemy = 0x4001, Element = 3, Critical = true, FromStatus = true, Spark = SparkSize.Medium, From = 33, X = 0x0102, Y = -2 } }),
                 d => { var hits = HitNumbersWire.Read(d, out ushort number, out var looks); return HitNumbersWire.Write(number, hits, looks); });
-            Add(MsgType.DragonFlight, "DragonFlight", DragonFlightWire.Write(new List<DragonPlace> { new DragonPlace { Caster = 3, Cast = 4, Number = 5, AgeMs = 0x0102, X = 1f, Y = -2f, Way = 6 } }),
+            Add(MsgType.HitNumbers, "HitNumbers, with a fire", HitNumbersWire.Write(0x0102, new List<HitNumber>(), new List<HitLook> { new HitLook { Enemy = 0x4001, Element = 3, Burst = BlowBurst.Of(BlowBurst.FireArc, 1f, -2f, 0x03040506, 2) } }),
+                d => { var hits = HitNumbersWire.Read(d, out ushort number, out var looks); return HitNumbersWire.Write(number, hits, looks); });
+            Add(MsgType.DragonFlight, "DragonFlight", DragonFlightWire.Write(new List<DragonPlace> { new DragonPlace { Caster = 3, Cast = 4, Number = 5, AgeMs = 0x0102, X = 1f, Y = -2f, Way = 6, CriedMs = 0x0708 } }),
                 d => DragonFlightWire.Write(DragonFlightWire.Read(d)));
             Add(MsgType.DragonFlight, "DragonFlight, burst", DragonFlightWire.WriteEnd(new DragonEnd { Caster = 3, Cast = 4, Number = 5, At = new[] { 1f, -2f, 3f, 0.5f } }),
                 d => DragonFlightWire.WriteEnd(DragonFlightWire.ReadEnd(d)));
@@ -277,6 +279,7 @@ namespace WolMultiplayer.Tests
             Add(MsgType.KnockWall, "KnockWall on its way", KnockWallWire.Write(new KnockWall { What = WallEvent.Course, Enemy = 0x4001, Number = 4, Age = 1f, SincePunch = 0.5f, X = 1.5f, Y = -2f, DirX = -0.6f, DirY = 0.8f }),
                 d => KnockWallWire.Write(KnockWallWire.Read(d)));
             Add(MsgType.DecoyFell, "DecoyFell", DecoyFellWire.Write(new DecoyFell { Owner = 1, X = 1.5f, Y = -2f, Struck = true, FromX = 2f, FromY = 3f, Blows = new Blows { HasNumber = true, Number = new HitNumber { Damage = 20, Color = NumberColor.Boosted, Critical = true, Size = 9 }, Looks = new List<ushort> { 0x123C } } }), d => DecoyFellWire.Write(DecoyFellWire.Read(d)));
+            Add(MsgType.DecoyFell, "DecoyFell that bursts", DecoyFellWire.Write(new DecoyFell { Owner = 1, X = 1.5f, Y = -2f, Struck = true, FromX = 2f, FromY = 3f, Bursts = true, BurstsIn = 0.125f }), d => DecoyFellWire.Write(DecoyFellWire.Read(d)));
             Add(MsgType.WardHealth, "WardHealth", WardHealthWire.Write(new WardLeft { Owner = 1, X = 1.5f, Y = -2f, Number = 7, Health = 300, Blows = new Blows { HasNumber = true, Number = new HitNumber { Damage = 20, Color = NumberColor.Boosted, Critical = true, Size = 9 }, Looks = new List<ushort> { 0x123C } } }), d => WardHealthWire.Write(WardHealthWire.Read(d)));
             Add(MsgType.StunRecover, "StunRecover", StunRecoverWire.Write(new StunRecover { Enemy = 0x4001, X = 1.5f, Y = -2f }), d => StunRecoverWire.Write(StunRecoverWire.Read(d)));
             Add(MsgType.StunRecover, "StunRecover of ice", StunRecoverWire.Write(new StunRecover { Enemy = 0x4001, Ice = true, State = 7, StoodMs = 33 }), d => StunRecoverWire.Write(StunRecoverWire.Read(d)));
@@ -287,6 +290,7 @@ namespace WolMultiplayer.Tests
             Add(MsgType.PlatFound, "PlatFound", SlotNewsWire.Write(1), d => SlotNewsWire.Write(SlotNewsWire.Read(d)));
             Add(MsgType.SignatureBonus, "SignatureBonus", new SignatureBonus { Slot = 2, Relic = 1, Bonus = 0.125f }.Write(), d => SignatureBonus.Read(d).Write());
             Add(MsgType.CastRest, "CastRest", new CastRest { Slot = 2, Cast = new CastId { Skill = 3, Press = 40000, Number = 2 }, WentOff = true }.Write(), d => CastRest.Read(d).Write());
+            Add(MsgType.RingWay, "RingWay", RingWayWire.Write(2, 200), d => { byte way = RingWayWire.Read(d, out int slot); return RingWayWire.Write(slot, way); });
             Add(MsgType.LetOff, "LetOff", new LetOff { Enemy = 0x4001, State = 7, Part = 2, X = 1f, Y = -2f, At = 0x0506 }.Write(), d => LetOff.Read(d).Write());
             Add(MsgType.LastBlows, "LastBlows", LastBlows.Write(new ushort[] { 0, 7, 65535, 256 }), d => LastBlows.Write(LastBlows.Read(d, 4)));
             Add(MsgType.RelicCount, "RelicCount", new RelicCount { Slot = 2, Relic = "HalfGlass", Memory = "17" }.Write(), d => RelicCount.Read(d).Write());
@@ -385,6 +389,8 @@ namespace WolMultiplayer.Tests
                 Effects = HitOutcome.Root, Without = HitOutcome.Root, SetOff = 9, Element = 6, SubElement = 9, EffectLevel = 3, SkillLevel = 2, Faces = 1, Damage = -7, FromX = 1f, FromY = 2f, PushX = 3f, PushY = 4f,
                 Push = 5f, Stun = 6f, RootSec = 7f, FreezeSec = 8f, ParryX = 9f, ParryY = 10f, Category = "Enemy", Skill = "Slash",
             }), d => WizardHitWire.Write(WizardHitWire.Read(d)));
+            Add(MsgType.WizardHit, "WizardHit, with a fire", WizardHitWire.Write(new WizardHit { Number = 0x0102, Slot = 1, Faces = 1, Burst = BlowBurst.Of(BlowBurst.FireOrb, 1f, -2f, 0x03040506, 2), Category = "Player0", Skill = "Orb" }),
+                d => WizardHitWire.Write(WizardHitWire.Read(d)));
             var cut = new GrassCutMessage { Earlier = true };
             cut.Spots.Add(new GrassSpot { X = 3f, Y = -4f });
             Add(MsgType.GrassCut, "GrassCut", GrassCutWire.Write(cut), d => GrassCutWire.Write(GrassCutWire.Read(d)));
@@ -467,7 +473,7 @@ namespace WolMultiplayer.Tests
         // here. Once it is released, the entry stays, and the change needs a new Handshake.Protocol with an entry of its own:
         // ReleasedWireTests says so, by the checksum that the release left in coverage/released-wire.tsv.
         internal static string? Entry(ushort protocol) => Formats.TryGetValue(protocol, out string? known) ? known : null;
-        private static readonly Dictionary<ushort, string> Formats = new Dictionary<ushort, string> { { 8, WireFormats.Protocol8 } };
+        private static readonly Dictionary<ushort, string> Formats = new Dictionary<ushort, string> { { 8, WireFormats.Protocol8 }, { 9, WireFormats.Protocol9 } };
 
         private static string FormatsNow()
         {

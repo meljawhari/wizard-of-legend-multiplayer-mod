@@ -60,8 +60,8 @@ namespace SyncCompare
                 && _guest.InOrder("ene", e.Key).LastOrDefault(p => p.T <= stroke.T) is { } at && Far(at, 0, stroke, 2) <= AtTheBody);
         }
 
-        // The hum of the Volt Splinters is one sound for all: VoltSplinterProjectile.PlaySpinAudio begins it again whenever it has run out while a splinter still circles, and each splinter that ends stops it.
-        // On one screen it ran out just before the last ones ended, so it began once more for a moment (soak-coop-3p 2026-12-30_08-35-52, 899.4 and 1274.8 s: 69 and 2 ms).
+        // The hum of the Volt Splinters is one sound for all: VoltSplinterProjectile.PlaySpinAudio begins it again whenever it is silent while a splinter still circles, and each splinter that ends stops it.
+        // On one screen it was silent just before the last ones ended, so it began once more for a moment (soak-coop-3p 2026-12-30_08-35-52, 899.4 and 1274.8 s: 69 and 2 ms).
         // Only if a splinter ends there right after it, and both screens had the hum before that one.
         private bool HumOfTheLastSplinters(string name, Rec sound, bool onHost)
         {
@@ -69,6 +69,7 @@ namespace SyncCompare
             const int CutMs = 100, RunsMs = 3500, ShortestMs = 2000;
             if (name != Hum) return false;
             var (shown, other) = onHost ? (_host, _guest) : (_guest, _host);
+            if (HumBetweenTheLastTwoSplinters(shown, other, Hum, sound)) return true;
             var its = Between(shown.InOrder("snd"), sound.T - RunsMs, sound.T - ShortestMs).LastOrDefault(s => s.F[0] == Hum);
             if (its == null || !Between(other.InOrder("snd"), its.T - SameStepMs, its.T + SameStepMs).Any(s => s.F[0] == Hum)) return false;
             return Between(shown.InOrder("prj"), sound.T - 2 * RunsMs, sound.T).Any(p => p.F[1] == "VoltSplinterProjectile" && EndOf(shown, p) is { } end && end.T >= sound.T && end.T - sound.T <= CutMs);

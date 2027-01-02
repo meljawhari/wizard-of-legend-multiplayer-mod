@@ -650,13 +650,17 @@ namespace WolMultiplayer
 
         /// <summary>Guest: things of this kind that this very cast made here, and the host's did not. Not by the press: a button that is held casts again with the same one.</summary>
         /// <param name="since">Only what was made then or later, unscaled time.</param>
-        internal static int TakeOfCast(int slot, CastId cast, Type kind, bool brokeThere, float since = float.MinValue)
+        /// <param name="wasHeld">The host's wizard had made it too, and lost it before it went off (HeldShots.NeverSetOff).</param>
+        internal static int TakeOfCast(int slot, CastId cast, Type kind, bool brokeThere, float since = float.MinValue, bool wasHeld = false)
         {
             var made = _things[slot].OfCast(cast, Time.unscaledTime, thing => kind.IsInstanceOfType(thing.It) && thing.At >= since);
             foreach (var thing in made) RefusedAttacks.TakeMadeBy(thing.It);
-            End(slot, made, brokeThere);
+            End(slot, made, brokeThere, wasHeld);
             return made.Count;
         }
+
+        /// <summary>Guest: what this very cast made here of this kind, and nothing is done to it.</summary>
+        internal static Component? MadeByCast(int slot, CastId cast, Type kind) => _things[slot].FindOfCast(cast, Time.unscaledTime, thing => kind.IsInstanceOfType(thing.It) && thing.It != null)?.It;
 
         /// <summary>Guest: the host's cast made this one not, for a wall (WallGaps).</summary>
         internal static void TakeBackOne(int slot, Component it)
@@ -690,7 +694,7 @@ namespace WolMultiplayer
                 End(slot, _things[slot].Take(thing => thing.By != null && thing.At >= since && RefusedAttacks.ComesFrom(thing.By, root), Time.unscaledTime));
         }
 
-        private static void End(int slot, List<CastThings.Thing> things, bool brokeThere = false)
+        private static void End(int slot, List<CastThings.Thing> things, bool brokeThere = false, bool wasHeld = false)
         {
             foreach (var thing in things)
             {
@@ -700,7 +704,10 @@ namespace WolMultiplayer
 #endif
                 bool there = thing.It != null && thing.It.gameObject.activeSelf;
                 if (SyncRecorder.On) SyncRecorder.ThingTakenBack(slot, thing.Name, thing.Skill, Time.unscaledTime - thing.At, there);
-                RefusedSounds.GoesOut(slot, thing.It);
+                RefusedSounds.GoesOut(slot, thing.It, brokeThere: brokeThere, wasHeld: wasHeld);
+#if DEBUG
+                if (!brokeThere && (RefusedSounds.LeftOf(thing.It, wasHeld) ?? RefusedLooks.LeftOf(thing.It, wasHeld)) is string left) AfterTheWord.Add($"{left} of the {thing.Name}");
+#endif
                 if (!there) continue; // it has ended by itself
                 Plugin.Log.LogInfo($"[Shots] P{slot}: {thing.Name} goes out, the host's wizard did not cast it");
                 if (thing.It is Projectile shot) ShotTakeBack.NeverWas(shot, brokeThere); // of a pool, or it blows up

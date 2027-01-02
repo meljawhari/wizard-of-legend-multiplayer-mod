@@ -40,12 +40,18 @@ namespace WolMultiplayer
         private Harmony harmony = null!;
         private PatchQueue? _deferred; // null: not begun
         private static bool _patched;
+        private float _waitsSince = -1f; // since when a guest waits to dial; -1: none does
+        internal static int MethodsPut { get; private set; }
+        /// <summary>So much of the session's patches is done, for the window of a guest that waits.</summary>
+        internal static int ReadyPercent { get; private set; }
         private int _sinceGuest = -1; // pictures since a guest came in; -1: none is here
         private bool _loadingSeen;   // the loading screen was already there in the last frame
 #if DEBUG
         internal static int PatchesLeft { get; private set; } = -1; // -1: not begun
         internal static string PatchedWhere { get; private set; } = "";
         internal static double LongestPatchFrameMs { get; private set; }
+        internal static double MiddlePatchWorkMs { get; private set; }
+        internal static int PatchPictures { get; private set; }
         internal static double LongestPatchWorkMs { get; private set; } // by the thread's own time: what the checks judge
 #endif
 #if DEBUG
@@ -251,7 +257,11 @@ namespace WolMultiplayer
             // One frame later, so that the loading screen is drawn first. The game itself waits for two.
             bool loading = hosts && TitleScreenPatch.IsLevelLoading(), behindIt = loading && _loadingSeen;
             _loadingSeen = loading;
-            double share = PatchQueue.Share(connected, _sinceGuest >= 0 && _sinceGuest < 3, hosts || TitleScreenPatch.IsTyping, TitleScreenPatch.IsQuiet, loading, behindIt, NetManager.WaitsToDial || TestHurries);
+            bool waits = NetManager.WaitsToDial;
+            if (!waits) _waitsSince = -1f;
+            else if (_waitsSince < 0f) _waitsSince = Time.realtimeSinceStartup;
+            double share = PatchQueue.Share(connected, _sinceGuest >= 0 && _sinceGuest < 3, hosts || TitleScreenPatch.IsTyping, TitleScreenPatch.IsQuiet, loading, behindIt, waits,
+                waits ? Time.realtimeSinceStartup - _waitsSince : 0, TestHurries);
             if (share <= 0) return;
             if (_deferred == null)
             {
@@ -259,11 +269,8 @@ namespace WolMultiplayer
 #if DEBUG
                 _deferred.WorkMs = Diagnostics.FrameCauses.ThreadCpuMs;
 #endif
-                // 82 to 132 ms on the test computer, 2026-12-27.
-                // And whatever took more than about 50 ms there in 100 and more of 500 games of 2026-12-31.
-                foreach (string name in new[] { "EndingSync", "LoadLevelSafetyPatch", "RunRestore", "RelicChance", "ChestSyncPatch", "StepWays", "WizardHitSync", "BossFightJoin", "LateBursts",
-                    "ArcherVolley", "SlashAims", "TutorialSync", "InputInjector", "EnemyStatusSync", "Enemy client damage suppress", "PropSync 3", "BossAimPlaces 1", "AttackDice 31",
-                    "AttackDice 32", "RelicStrikes 3" }) _deferred.LongParts.Add(name);
+                // Long also without putting a method together: they make what they need for the first time (28 to 47 ms, in the game's Mono without the game).
+                foreach (string name in new[] { "Platinum pickup relay", "LastingThings" }) _deferred.LongParts.Add(name);
                 ListDeferredPatches();
 #if DEBUG
                 string gone = string.Join(", ", _deferred.NotThere().ToArray());
@@ -272,10 +279,11 @@ namespace WolMultiplayer
             }
             int left = _deferred.Left;
             double before = _deferred.SpentMs;
-            _deferred.Run(share);
+            PatchOnce.While(() => _deferred.Run(share), PutLater);
 #if DEBUG
             PatchesLeft = _deferred.Left;
 #endif
+            ReadyPercent = _deferred.Percent;
             if (_deferred.Left > 0) return;
 
             _patched = true;
@@ -289,12 +297,15 @@ namespace WolMultiplayer
             PatchedWhere = where;
             LongestPatchFrameMs = _deferred.LongestFrameMs;
             LongestPatchWorkMs = _deferred.LongestFrameWorkMs;
+            MiddlePatchWorkMs = _deferred.MiddleFrameWorkMs;
+            PatchPictures = _deferred.Frames;
             CodeSearch.Judge();
             var costs = new List<KeyValuePair<string, double>>(_deferred.CostMs);
             costs.Sort((a, b) => b.Value.CompareTo(a.Value));
             if (costs.Count > 25) costs.RemoveRange(25, costs.Count - 25);
             Log.LogInfo($"[Patch] {_deferred.WorkSpentMs:F0} ms of work, {_deferred.TidyMs:F0} by the clock for the memory. By feature: {string.Join(", ", costs.ConvertAll(one => $"{one.Key} {one.Value:F0}").ToArray())}");
 #endif
+            Log.LogInfo($"[Patch] {MethodsPut} methods put together once each, {PatchOnce.Light} of them without a copy for other mods' hooks.");
             Log.LogInfo($"[Patch] {_deferred.Parts} parts in {_deferred.Frames} frames: {_deferred.SpentMs:F0} ms, longest frame {_deferred.LongestFrameMs:F0} ms, " +
                 $"slowest part {_deferred.SlowestPart} {_deferred.SlowestPartMs:F0} ms; the last {left} parts {where}, {_deferred.SpentMs - before:F0} ms" +
                 (_deferred.SlowParts.Count > 0 ? $"; over {PatchQueue.SlowMs} ms: {string.Join(", ", _deferred.SlowParts.ToArray())}" : ""));
@@ -305,6 +316,27 @@ namespace WolMultiplayer
 #else
         private const bool TestHurries = false;
 #endif
+
+        // Each part of a feature only writes its patches down; a method gets a part of its own, after all of those (PatchOnce).
+        private void PutLater(MethodBase method, Action putTogether)
+        {
+            MethodsPut++;
+            string name = $"{PatchQueue.PutsTogether}{method.DeclaringType?.Name}.{method.Name}";
+            _deferred!.Add(name, () =>
+            {
+                try { putTogether(); }
+                catch (Exception e) { Log.LogError($"[Patch] Deferred patch FAILED: {name}, patched by {Patchers(method)}: {e.Message}"); }
+            });
+        }
+
+        private static string Patchers(MethodBase method)
+        {
+            var names = new List<string>();
+            if (Harmony.GetPatchInfo(method) is Patches all)
+                foreach (var some in new[] { all.Prefixes, all.Postfixes, all.Transpilers, all.Finalizers })
+                    foreach (var patch in some) names.Add($"{patch.PatchMethod.DeclaringType?.Name}.{patch.PatchMethod.Name}");
+            return string.Join(", ", names.ToArray());
+        }
 
         private void ListDeferredPatches()
         {
@@ -547,6 +579,6 @@ namespace WolMultiplayer
     {
         public const string GUID = "dev.wol.multiplayer";
         public const string Name = "Wol Multiplayer";
-        public const string Version = "1.9.0";
+        public const string Version = "1.9.2";
     }
 }

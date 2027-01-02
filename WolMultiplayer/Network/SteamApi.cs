@@ -16,6 +16,7 @@ namespace WolMultiplayer.Network
         private readonly List<object> _calls = new List<object>();
 
         public Action<ulong>? JoinRequested { get; set; }
+        public Action<ulong, ulong>? InviteReceived { get; set; }
         public Action<ulong>? SessionRequested { get; set; }
         public Action<ulong>? SessionFailed { get; set; }
 
@@ -33,6 +34,11 @@ namespace WolMultiplayer.Network
         private SteamApi()
         {
             Listen<GameLobbyJoinRequested_t>(e => JoinRequested?.Invoke(e.m_steamIDLobby.m_SteamID));
+            // Steam's own windows show the invite as well; this one comes to a game that is running.
+            Listen<LobbyInvite_t>(e =>
+            {
+                if (new CGameID(e.m_ulGameID).AppID() == SteamUtils.GetAppID()) InviteReceived?.Invoke(e.m_ulSteamIDUser, e.m_ulSteamIDLobby);
+            });
             Listen<P2PSessionRequest_t>(e => SessionRequested?.Invoke(e.m_steamIDRemote.m_SteamID));
             Listen<P2PSessionConnectFail_t>(e =>
             {
@@ -63,6 +69,7 @@ namespace WolMultiplayer.Network
 
         public ulong Self => SteamUser.GetSteamID().m_SteamID;
         public bool OverlayEnabled => SteamUtils.IsOverlayEnabled();
+        public bool Connected => SteamUser.BLoggedOn();
 
         // Private: only invited friends get in, and it appears in no search.
         public void CreateLobby(int maxMembers, Action<ulong, string> done) =>
@@ -95,7 +102,30 @@ namespace WolMultiplayer.Network
         public string GetLobbyData(ulong lobby, string key) =>
             SteamMatchmaking.GetLobbyData(new CSteamID(lobby), key) ?? "";
 
+        public string NameOf(ulong user) => SteamFriends.GetFriendPersonaName(new CSteamID(user)) ?? "";
+
         public void OpenInviteWindow(ulong lobby) => SteamFriends.ActivateGameOverlayInviteDialog(new CSteamID(lobby));
+
+        // Steam keeps the list on this computer: nothing is asked over the network.
+        public void GetFriends(ICollection<SteamFriend> into)
+        {
+            const EFriendFlags friends = EFriendFlags.k_EFriendFlagImmediate; // no requests, no blocked ones
+            AppId_t game = SteamUtils.GetAppID();
+            for (int i = SteamFriends.GetFriendCount(friends) - 1; i >= 0; i--)
+            {
+                CSteamID id = SteamFriends.GetFriendByIndex(i, friends);
+                if (SteamFriends.GetFriendPersonaState(id) == EPersonaState.k_EPersonaStateOffline) continue;
+                into.Add(new SteamFriend
+                {
+                    Id = id.m_SteamID,
+                    Name = SteamFriends.GetFriendPersonaName(id) ?? "",
+                    InGame = SteamFriends.GetFriendGamePlayed(id, out FriendGameInfo_t played) && played.m_gameID.AppID() == game,
+                });
+            }
+        }
+
+        public bool InviteUser(ulong lobby, ulong user) =>
+            SteamMatchmaking.InviteUserToLobby(new CSteamID(lobby), new CSteamID(user));
 
         // Reliable without Steam's own delay of up to 200 ms for collecting small packets.
         public bool Send(ulong user, byte[] data, bool reliable) =>

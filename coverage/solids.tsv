@@ -1,0 +1,41 @@
+# Every solid thing among the game's prefabs that has a body which moves (dynamic or kinematic) and meets the feet of a wizard. While a guest's wizard is stunned, held, shoved or led back it has no place but the host's;
+# whatever is solid on its own screen pushes it off that place after every news, and it shakes (packages STEPSBACKINSPIN, SHAKESUNSTUNNED and COFFINBLOCKPUSHES).
+# Read by tools/PatchCheck (Solids.cs), which reads the prefabs and fails for a thing that is not here. The name is that of whatever carries the body. The enemies' feet are not here: BodyOverlaps goes through all enemies.
+# thing<TAB>answer<TAB>why
+#   passes  the rule of BodyOverlaps.LookAtThings, which names none of them: the wizard passes until the host lets go of it and it is out again
+#   own     lines of its own say so
+#   solid   it stays solid
+# What has no body, or a static one, is the level: walls, statues, trees, blockades, chests, shop tables, spikes and fires. It stands at the same place on every screen and holds the host's wizard too, and who
+# passed through it could end inside it. A spiked wall that comes up under a stunned wizard throws it out once on each screen, perhaps to another side; then the host's place is beside it and nothing pushes any more.
+AirSentry	passes	the box with which a wizard's sentry strikes, off in the prefab; a blow does not go by what two bodies push
+AllyTemplate	passes	a pattern that the game keeps, made by nobody
+ChaosBarrier	own	the last boss's barrier: BodyOverlaps.Look asks LastBossPuppet.BodyOfBarrier with its boss
+ChargeFamiliar	passes	the familiar of a relic, its body is off in the prefab
+ChessPiece	passes	a wizard's piece, 100 times as heavy as a wizard, in nobody's list of enemies
+Dove	own	an enemy to the game: BodyOverlaps.Look with the others
+EarthClap	passes	the earth boss's hands as they come together: they push whom they meet, on a guest the host says where to
+EarthPillar	own	RisingPillars.cs: they pass as it rises, and WalksAgainst holds who walks; two owners of one pair would make it solid for each other
+EarthSpikeBall	passes	the box with which it strikes, as of AirSentry
+ExplosiveBarrel	solid	three times as heavy as a wizard, which pushes it along: let through, a guest's would stand there until the host says where its own came to rest (PropSync), and then glide after it. It gives way, so it holds no wizard fast
+FallenTree	passes	100 times as heavy as a wizard, and no blow moves it far
+IceBoss	passes	EnemyKnockbackBox, with which she pushes everybody aside; her feet are an enemy's, as of all others
+IceFist	passes	the ice boss's fist as it comes down, solid for a moment
+JukeboxNpc	passes	it stands in the hub, at the same place on every screen
+KnockbackWall	passes	the earth boss's flying wall: it takes wizards along, and the host says how far
+LightningBoss	own	PermFloorContact, his second body: BodyOverlaps.BodiesOf has both
+LoadoutNpc	passes	it stands in the hub, at the same place on every screen
+LoopNpc	passes	it stands in the hub, at the same place on every screen
+MirrorNpc	passes	it stands in the hub, at the same place on every screen
+OutfitStoreItem	passes	an outfit for sale, at the same place on every screen
+PoisonBomb	passes	thrown, as heavy as a wizard, and solid on its way too
+ShockNetOrb	passes	thrown: solid once it has come down
+Stock	passes	30 times as heavy as a wizard, and no blow moves it far
+SummonedHorWall	passes	a wall that rises or slides in a fight, as the pillars but in no list of theirs; the host's wizard stands beside it then
+SummonedVertWall	passes	as SummonedHorWall
+ThrownBoulder	passes	thrown: solid once it has come down
+ThrownCaltrop	passes	thrown: solid once it has come down
+ThrownCoffinBlock	passes	a super coffin's block, 200 times as heavy as a wizard: step stunned-under-a-block
+ThrownItemTemplate	passes	a pattern that the game keeps, made by nobody
+ThrownMiniBlob	passes	thrown: solid once it has come down
+WallColumn	passes	the earth boss's wave of walls, 100 times as heavy as a wizard
+WardrobeNpc	passes	it stands in the hub, at the same place on every screen

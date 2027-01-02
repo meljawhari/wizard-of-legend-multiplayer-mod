@@ -74,7 +74,12 @@ namespace WolMultiplayer.Tests
             if (!(SuiteTests.Root() is string root)) { T.Skip("needs the repository"); return; }
             string folder = Path.Combine(root, "WolMultiplayer", "AutoTest");
             string places = File.ReadAllText(Path.Combine(folder, "F4HarnessSupport.cs")), bot = File.ReadAllText(Path.Combine(folder, "SoakBot.cs"));
-            T.Equal(Regex.Matches(places, @"PlayerStateSync\.Place\(").Count, Regex.Matches(places, @"at = Ground\.For\(wizard, at, under\);").Count, "each way of HostPlaces looks for floor first");
+            T.Equal(3, Regex.Matches(places, @"PlayerStateSync\.Place\(").Count, "Put, PutQuietly and Push");
+            T.Equal(1, Regex.Matches(places, @"at = Ground\.For\(wizard, at, under\);").Count, "Put looks for floor first, unless the step wants a pit or a wall: it tells the guest");
+            T.Equal(1, Regex.Matches(places, @"at = Ground\.For\(wizard, at\);").Count, "PutQuietly always does: a guest's wizard that is led into a wall quietly stands before it (moved-aside 2027-01-02_10-48-25)");
+            string pushes = string.Join(", ", Directory.GetFiles(folder, "*.cs").Select(file => Path.GetFileName(file) + " " + Regex.Matches(File.ReadAllText(file), @"HostPlaces\.Push\(").Count)
+                .Where(one => !one.EndsWith(" 0")).ToArray());
+            T.Equal("MovedAsideProof.cs 2", pushes, "a push does not look for floor: only a short step in every frame, by which a wizard is held or carried along");
             T.Equal(2, Regex.Matches(bot, @"Ground\.For\(p, to\)").Count, "PlaceEverywhere and Place of the sweeps");
             T.Equal(4, Regex.Matches(bot, @"\bSetBody\(").Count, "those two, the guest that follows the host's word, and the method itself");
         }

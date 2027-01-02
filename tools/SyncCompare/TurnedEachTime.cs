@@ -19,11 +19,13 @@ namespace SyncCompare
             var shown = _host.InOrder("pic", key).Select(r => new Shown(r)).Where(p => p.R.T > from - SendMs && p.Began < to + SendMs && p.R.F.Length > LeftField).ToList();
             if (shown.Count == 0 || shown[0].Began > from || shown[^1].R.T < to) return false; // it was there all the time
             // What was over as that time began, or came after it, only tells more of the same.
-            if (shown.Any(p => p.R.T - from > StillMs && p.Began < to && (p.Clip != clip || p.R.T - p.Began > LastsMs))) return false;
-            shown.RemoveAll(p => p.Clip != clip || p.R.T - p.Began > LastsMs);
-            if (shown.Count < 3) return false;
+            if (shown.Any(p => p.R.T - from > StillMs && p.Began < to && (p.Clip != clip || WentOn(p) > LastsMs))) return false;
+            shown.RemoveAll(p => p.Clip != clip || WentOn(p) > LastsMs);
+            if (shown.Count < 3 && !shown.Exists(p => StoodAsItTurned(key, p) > 0)) return false;
             double all = shown.Sum(p => p.GameMs), left = shown.Sum(p => p.GameMs * p.R.Num(LeftField));
             if (all <= 0 || left < Least * all || left > (1 - Least) * all) return false;
+            // Of one that was turned in every frame only the run after that counts (clear-view-cost 2027-01-01_22-48-29, 161.3 s: 331 ms on record, 0.03 of the picture, half of it mirrored).
+            double WentOn(Shown p) => p.R.T - p.Began - StoodAsItTurned(key, p);
             var places = Between(_host.InOrder("ene", key[1..]), from, to).ToList();
             return places.Count > 0 && places.Max(r => r.Num(0)) - places.Min(r => r.Num(0)) <= InItsPlace && places.Max(r => r.Num(1)) - places.Min(r => r.Num(1)) <= InItsPlace;
         }

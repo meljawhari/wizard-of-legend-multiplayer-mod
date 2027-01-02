@@ -136,7 +136,7 @@ namespace WolMultiplayer.AutoTest
         private void CheckRegistry()
         {
             var ids = Settings.All.Select(d => (int)d.Id).ToArray();
-            var expected = new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17 };
+            var expected = new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 16, 20, 21, 22, 23, 24, 25, 26 }; // 17 was Tougher Enemies, now a part of 21
             Check("all-options-registered", expected.All(ids.Contains),
                 "ids " + string.Join(",", ids.Select(i => i.ToString()).ToArray()));
             // F12 is Steam's screenshot key.
@@ -177,8 +177,15 @@ namespace WolMultiplayer.AutoTest
             {
                 Check("opens", SettingsMenu.IsShown && _closeCalls == 0, "built from the game's Options window");
                 Check("all-options-listed", SettingsMenu.RowCount == Settings.All.Count + 2, $"{SettingsMenu.RowCount} rows");
-                Check("whole-list-on-screen", SettingsMenu.LinesScrolledOut == 0 && SettingsMenu.Height <= 270f,
-                    $"{SettingsMenu.LinesScrolledOut} lines scrolled out, height {SettingsMenu.Height}");
+                // Until 1.9.2 all lines stood on the screen at once. Group Balance has seven, and the list scrolls.
+                var unseen = new List<int>();
+                for (int i = 0; i < SettingsMenu.RowCount; i++)
+                {
+                    if (!SettingsMenu.FocusIsShown) unseen.Add(SettingsMenu.FocusedId);
+                    SettingsMenu.MoveFocus(+1);
+                }
+                _host.None("every-line-comes-on-screen", unseen.Count, SettingsMenu.RowCount, "lines are not shown with the focus on them: " + string.Join(", ", unseen.Select(i => i.ToString()).ToArray()));
+                Check("window-fits", SettingsMenu.Height <= 270f, $"height {SettingsMenu.Height}, {SettingsMenu.LinesScrolledOut} lines scrolled out");
 
                 SettingsMenu.MoveFocus(-1); // Back, whose help is empty
                 string back = SettingsMenu.HelpText;

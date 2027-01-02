@@ -32,6 +32,8 @@ namespace WolMultiplayer
             public Vector2 At;
             public float Until;
             public HostsWord.Flight Flight;
+            public readonly StandingClocks Clocks = new StandingClocks(); // those by which it bends, gets faster or smokes
+            public float Speed;
             public bool LetGo;
             public bool Own;
         }
@@ -54,7 +56,17 @@ namespace WolMultiplayer
         {
             h.Patch(Execute, prefix: new HarmonyMethod(typeof(FriendShots), nameof(MayStrike)));
             h.Patch(AccessTools.DeclaredMethod(typeof(Shuriken), "HandleHomingMovement"), prefix: new HarmonyMethod(typeof(FriendShots), nameof(MayTurnOn)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Arrow), "FixedUpdate"), prefix: new HarmonyMethod(typeof(FriendShots), nameof(MayGoOut)));
         }
+
+        private static bool Stands(Projectile shot)
+        {
+            for (int i = 0; i < _held.Count; i++) if (!_held[i].LetGo && ReferenceEquals(_held[i].Shot, shot)) return true;
+            return false;
+        }
+
+        // An arrow counts the steps of its flight: with each its light goes out a little and it gets slower. In those in which it stands for the host's word it does neither.
+        private static bool MayGoOut(Arrow __instance) => _held.Count == 0 || !Stands(__instance);
 
         private static readonly AccessTools.FieldRef<Shuriken, ChaosQuickStopwatch?> Homes = AccessTools.FieldRefAccess<Shuriken, ChaosQuickStopwatch?>("durationStopwatch");
 
@@ -64,7 +76,7 @@ namespace WolMultiplayer
         private static bool MayTurnOn(Shuriken __instance)
         {
             if (!IsGuest || __instance.updateVelocity || __instance.rigidbody2D.velocity != Vector2.zero) return true;
-            if (__instance.rigidbody2D.simulated && Homes(__instance) is ChaosQuickStopwatch clock) ChaosStopwatch.AddToRemaingTime(clock.ID, Time.fixedDeltaTime, true);
+            if (__instance.rigidbody2D.simulated && !Stands(__instance) && Homes(__instance) is ChaosQuickStopwatch clock) ChaosStopwatch.AddToRemaingTime(clock.ID, Time.fixedDeltaTime, true);
             return false;
         }
 
@@ -119,8 +131,9 @@ namespace WolMultiplayer
             }
             if (_held.Exists(h => ReferenceEquals(h.Shot, shot) && !h.LetGo)) return false; // two at once
             _held.RemoveAll(h => ReferenceEquals(h.Shot, shot));
-            _held.Add(new Held { Shot = shot, Attack = __instance, Touched = __0, Target = target, At = at, Until = Time.time + FriendTouch.WaitSec, Flight = HostsWord.FlightOf(shot) });
+            _held.Add(new Held { Shot = shot, Attack = __instance, Touched = __0, Target = target, At = at, Until = Time.time + FriendTouch.WaitSec, Flight = HostsWord.FlightOf(shot), Speed = shot.moveSpeed });
             HostsWord.StandStill(shot, FriendTouch.WaitSec);
+            OwnClocks.Stand(shot, _held[_held.Count - 1].Clocks);
 #if DEBUG
             Waited++;
             ArcanaMeets.NoteStands(shot, target);
@@ -138,8 +151,9 @@ namespace WolMultiplayer
             if (target == null || health!.passThroughAttack || health.evadeStat.CurrentValue >= 1f || !IsShared(target)) return;
             if (PropSync.IsToEnd(shot, out _)) return; // it ends there, or flies on to there
             float wait = FriendTouch.OwnWaitSec(doubtSec, NetManager.LastRttMs);
-            _held.Add(new Held { Shot = shot, Attack = attack, Touched = touched, Target = target, At = shot.transform.position, Until = Time.time + wait, Flight = HostsWord.FlightOf(shot), Own = true });
+            _held.Add(new Held { Shot = shot, Attack = attack, Touched = touched, Target = target, At = shot.transform.position, Until = Time.time + wait, Flight = HostsWord.FlightOf(shot), Speed = shot.moveSpeed, Own = true });
             HostsWord.StandStill(shot, wait);
+            OwnClocks.Stand(shot, _held[_held.Count - 1].Clocks);
         }
 
         /// <summary>The host's word that an own shot ended there. True: it touched that one here, and ends now. Its blow is the host's, so nobody is struck here.</summary>
@@ -161,7 +175,10 @@ namespace WolMultiplayer
 
         private static void FlyOn(Held held)
         {
-            if (held.Shot != null) HostsWord.GoOn(held.Shot, held.Flight, held.Until);
+            if (held.Shot == null) return;
+            HostsWord.GoOn(held.Shot, held.Flight, held.Until);
+            OwnClocks.GoOn(held.Shot, held.Clocks);
+            if (held.Shot is WindSlashProjectile) held.Shot.moveSpeed = held.Speed; // it gets faster with each picture, also in those in which it stood
         }
 
         /// <summary>The host's word that this shot ended there. False: it touched nobody here so far.</summary>
@@ -219,7 +236,9 @@ namespace WolMultiplayer
                     _held.RemoveAt(i);
                     continue;
                 }
-                if (held.LetGo || Time.time < held.Until) continue;
+                if (held.LetGo) continue;
+                OwnClocks.Stand(held.Shot, held.Clocks);
+                if (Time.time < held.Until) continue;
                 int quietMs = NetManager.HostQuietMs(out int gapMs, out int sinceGapMs);
                 var turn = FriendTouch.WhenOver(quietMs, gapMs, sinceGapMs, Mathf.RoundToInt(1000f * HostsWord.Flown(held.Shot)));
                 if (turn == FriendTouch.Unanswered.StandsStill)

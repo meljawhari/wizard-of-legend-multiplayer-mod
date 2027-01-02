@@ -51,7 +51,7 @@ namespace WolMultiplayer.AutoTest
             else
             {
                 AttackDice.Renumber(_taken.Shot, WindOfTheTest + step); // the word finds it by that
-                ShotsMeet.Hear(new ShotMet { Kind = ShotMetKind.Negated, Flight = WindOfTheTest + step, X = at.x, Y = at.y, Wizard = ShotMet.Nobody });
+                ShotsMeet.Hear(new ShotMet { Kind = ShotMetKind.Negated, Flight = WindOfTheTest + step, X = at.x, Y = at.y, BladeX = at.x, BladeY = at.y, Wizard = ShotMet.Nobody });
                 ReadTheWord.Invoke(null, null);
             }
             Took = _taken.Shot.forcedReturn;

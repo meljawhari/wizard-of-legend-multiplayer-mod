@@ -9,7 +9,7 @@ namespace SyncCompare.Tests
     {
         private static Ev New(double t, string kind, string key, params string[] f) => new() { T = Session.T0 + (long)Math.Round(t * 1000), Kind = kind, Key = key, F = f };
 
-        private static List<string> Rows(string kind, string key, (double At, string State)[] host, (double At, string State)[] guest, out List<string> rules, double stoodMs = 0, double stoodUntil = 49.990)
+        private static List<string> Rows(string kind, string key, (double At, string State)[] host, (double At, string State)[] guest, out List<string> rules, double stoodMs = 0, double stoodUntil = 49.990, double hostStoodMs = 0, double hostStoodUntil = 49)
         {
             var s = new Session { TripMs = 7 };
             foreach (var (side, all) in new[] { (s.Host, host), (s.Guest, guest) })
@@ -24,6 +24,7 @@ namespace SyncCompare.Tests
                 foreach (var (at, state) in all) side.Add(kind == "est" ? New(at, kind, key, state) : New(at, kind, key, state, state.StartsWith("Use") || state.EndsWith("Basic") ? state : "-"));
             }
             if (stoodMs > 0) s.Guest.Add(New(stoodUntil, "feel", "-", "hitchMs", Session.N(stoodMs)));
+            if (hostStoodMs > 0) s.Host.Add(New(hostStoodUntil, "feel", "-", "hitchMs", Session.N(hostStoodMs)));
             s.Host.ByTime();
             s.Guest.ByTime();
             var c = new Comparer(Recording.Parse(s.HostText(), "host"), Recording.Parse(s.GuestText(), "guest"), Rules.Load());
@@ -41,6 +42,47 @@ namespace SyncCompare.Tests
         // versus-match-chaos 2026-12-29_20-35-48, 142.2 s: the stand came 0.22 s late, and a run before it was the guest's alone.
         private static readonly (double, string)[] RunHost = { (49.295, "AirSpinBasic"), (49.769, "Idle"), (50.031, "Run"), (50.657, "Idle") };
         private static readonly (double, string)[] RunGuest = { (49.300, "AirSpinBasic"), (49.830, "Run"), (49.991, "Idle"), (50.047, "Run"), (50.675, "Idle") };
+
+        // versus-match-chaos 2027-01-01_20-01-42, 148.6 s, as recorded: all games stood still for 430 ms, and only the host's ghoul had begun its chase before that.
+        private static readonly (double, string)[] StoodHost = { (49.050, "Hurt"), (49.415, "Chase"), (49.481, "Hurt"), (49.689, "Chase"), (50.166, "Hurt"), (50.171, "Hurt"), (50.370, "Chase"), (50.436, "Hurt"), (50.654, "Chase") };
+        private static readonly (double, string)[] StoodGuest = { (49.078, "Hurt"), (49.510, "Chase"), (49.527, "Hurt"), (50.176, "Chase"), (50.188, "Hurt"), (50.458, "Chase"), (50.475, "Hurt"), (50.826, "Chase") };
+
+        [Test]
+        private static void AChaseThatBothScreensHadInOneStandstill()
+        {
+            foreach (var (what, hosts, guests, guest, clean) in new[]
+            {
+                ("as recorded", 426.93, 430.32, StoodGuest, true), ("the host's game went on", 0, 430.32, StoodGuest, false), ("the guest's game went on", 426.93, 0, StoodGuest, false),
+                ("the guest never chased", 426.93, 430.32, Without(StoodGuest, 50.176), false),
+            })
+            {
+                var found = Rows("est", "900", StoodHost, guest, out var rules, guests, 50.176, hosts, 50.180);
+                T.Check(found.Count == 0 == clean && rules.Contains("StoodInTheSameStandstill") == clean, $"{what}: clean should be {clean}: {string.Join(" | ", found)}; {string.Join(" ", rules)}");
+            }
+        }
+
+        // spells-fire 2027-01-01_19-27-02, 59.4 s, as recorded, 9 s earlier: the second way back was one picture of the host's, which took 81 ms.
+        private static readonly (double, string)[] BackHost = { (49.507, "Hurt"), (49.920, "Chase"), (49.937, "GoBack"), (50.103, "Chase"), (50.202, "GoBack"), (50.300, "Chase") };
+        private static readonly (double, string)[] BackGuest = { (49.538, "Hurt"), (50.001, "GoBack"), (50.172, "Chase"), (50.366, "Chase") };
+
+        [Test]
+        private static void AStateOfOneLongPictureWasNeverSent()
+        {
+            var found = Rows("est", "900", BackHost, BackGuest, out var rules, hostStoodMs: 81.1, hostStoodUntil: 50.306);
+            T.Check(found.Count == 0, "it chases all the while on both: " + string.Join(" | ", found));
+            T.Check(rules.Contains("EnteredAnewWhereTheHostsGoesOn"), "by that decision, of " + string.Join(" ", rules));
+        }
+
+        [Test]
+        private static void WithoutTheLongPictureOrWithAnotherStateTheRowStays()
+        {
+            Rows("est", "900", BackHost, BackGuest, out var rules);
+            T.Check(!rules.Contains("EnteredAnewWhereTheHostsGoesOn"), "in ordinary pictures the host's was sent, and that decision has no part in it");
+            T.Check(Rows("est", "900", With(Without(BackHost, 50.300), (50.900, "Chase")), With(Without(BackGuest, 50.366), (50.960, "Chase")), out _, hostStoodMs: 81.1, hostStoodUntil: 50.306).Count > 0,
+                "the host's went back for 0.7 s, far longer than its long picture");
+            T.Check(Rows("est", "900", BackHost, With(Without(BackGuest, 50.366), (50.366, "Attack")), out _, hostStoodMs: 81.1, hostStoodUntil: 50.306).Count > 0, "the guest's attacks instead");
+            T.Check(Rows("est", "900", BackHost, With(BackGuest, (50.700, "Chase")), out _, hostStoodMs: 81.1, hostStoodUntil: 50.306).Count > 0, "the guest's enters it once more, by itself");
+        }
 
         [Test]
         private static void TwoStandsThatBothScreensShowStayTwo()

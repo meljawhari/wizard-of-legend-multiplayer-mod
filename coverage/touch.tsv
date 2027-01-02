@@ -66,7 +66,7 @@ ShockSpear::HandleEntityCollision	handled	ReboundSync.cs: it turns, or goes on t
 HomingMissile::OnTargetHit	handled	ShotTargetSync.cs: it goes for whom the host's goes for; MissilesPast.cs: and flies on the way the host's does
 WindShuriken::OnTargetHit	handled	WindShurikens.cs: it touches at the host's word
 KnockbackWall::OnImpact	handled	KnockWallSync.cs: it breaks at the host's word
-AquaDragon+AttackState::OnTargetHit	handled	HunterSync.cs: a dragon goes for whom the host's goes for
+AquaDragon+AttackState::OnTargetHit	handled	HunterSync.cs: a dragon goes for whom the host's goes for; DragonFlights.cs: a cry of the host's at a touch that the guest's did not have is heard all the same
 #
 # Enemies and bosses: a touch counts when the host says so
 AirBoss+AirBossTornadoDashState::OnTargetHit	handled	AttackTouchSync.cs: the host says that it has touched the wizard

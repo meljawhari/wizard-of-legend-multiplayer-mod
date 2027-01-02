@@ -13,7 +13,7 @@ namespace SyncCompare
         private bool AimsAtTheEnemyAsShownHere(Rec h, Rec g)
         {
             const string Arrow = "Arrow";
-            const double Sure = 4, TooClose = 0.05; // degrees; units: written with two digits, nearer than this says no way
+            const double Sure = 4, TooClose = 0.05, Written = 0.015; // degrees; units: written with two digits, nearer than this says no way
             if (h.Kind != "prj" || h.F[1] != Arrow || g.F[1] != Arrow || !h.F[0].StartsWith('w') || h.F[0] != g.F[0]
                 || TurnOf(_host, h) is not { } there || TurnOf(_guest, g) is not { } here || !Says(there) || !Says(here)) return false;
             return AimOf(_guest, g) is { } its && (its.Key.StartsWith('e') || its.Key.StartsWith('w')) && FliesAt(its, here)
@@ -21,8 +21,9 @@ namespace SyncCompare
 
             static bool FliesAt(Rec aim, Rec turn)
             {
-                double x = aim.Num(2) - aim.Num(0), y = aim.Num(3) - aim.Num(1), way = turn.Num(0) * Math.PI / 180;
-                return Math.Sqrt(x * x + y * y) < TooClose || Between(Math.Cos(way), Math.Sin(way), x, y) <= Sure;
+                // From 0.064 units the two digits alone are 13 degrees: written to 129, flown to 122 (spells-air 2027-01-01_19-53-02, 34.0 s).
+                double x = aim.Num(2) - aim.Num(0), y = aim.Num(3) - aim.Num(1), way = turn.Num(0) * Math.PI / 180, far = Math.Sqrt(x * x + y * y);
+                return far < TooClose || Between(Math.Cos(way), Math.Sin(way), x, y) <= Sure + Math.Atan(Written / far) * 180 / Math.PI;
             }
 
             // The guest's place of the enemy is one that the host's had by then, not longer ago than any enemy may be late.

@@ -28,7 +28,8 @@ namespace SyncCompare
                     && !Around(host, g, rule.WithinMs).Any(h => !HasPlace(h) || Off(h, g) <= rule.Distance));
                 if (kind == "cos") alone.RemoveAll(g => LeftOutBeside(_host, g) || By(g, EndOfADartThatPassedOnTheHost(g, _guest)) || By(g, EndOfAnOwnShotAtARisingStone(g, _guest)));
                 if (kind == "cos") alone.RemoveAll(g => By(g, SparkOfTheHeldDash(name, g)));
-                alone.RemoveAll(g => By(g, OfAThrowBeforeTheWord(g)) || By(g, OfAStrokeThatALongFrameKept(g)) || By(g, OnOneThatWasGoneThere(kind, name, g, place)));
+                alone.RemoveAll(g => By(g, OfAThrowBeforeTheWord(g)) || By(g, OfAStrokeThatALongFrameKept(g)) || By(g, OnOneThatWasGoneThere(kind, name, g, place))
+                    || kind is "cos" or "snd" && By(g, AtALikenessGoneOnTheHost(g, name)));
                 if (kind == "snd") alone.RemoveAll(g => By(g, CrackOfABolasAtAWallAsItsTimeRanOut(g, _guest, _host)));
                 if (alone.Count == 0) continue;
                 var hosts = host.FindAll(h => HasPlace(h) && !(kind == "cos" && (By(h, EndOfABlizzardsIcicle(h, _host)) || By(h, BeforeAThingThatBrokeOnBoth(h, _host))))
@@ -36,18 +37,16 @@ namespace SyncCompare
                 if (kind == "cos") hosts.RemoveAll(h => LeftOutBeside(_guest, h) || By(h, EndOfADartThatPassedOnTheHost(h, _host)) || By(h, EndOfAnOwnShotAtARisingStone(h, _host)));
                 if (kind == "snd") hosts.RemoveAll(h => By(h, CrackOfABolasAtAWallAsItsTimeRanOut(h, _host, _guest)));
                 // Several darts of one volley end so, each beside another one's spark: the three of 2027-01-01_02-46-41 (96.4 s) were paired crosswise, 5.0 units apart instead of 1.9 to 2.5.
-                // Not if the last spark of a dart is then left on one screen alone: that one is missing on the other, and nothing else would say so.
+                // Not if the last spark of a dart beside them is then left on one screen alone: that one is missing on the other, and nothing else would say so. Beside them only: a false end in the next volley, 2.4 s later,
+                // kept three darts that were alike from being let off (2027-01-01_22-21-27, 96.5 and 98.8 s).
                 if (kind == "cos")
                 {
                     var darts = OneToOne(host.FindAll(HasPlace), guest.FindAll(HasPlace), EndOfADartFromWhereItsTargetWasThen);
-                    bool LeftNear(Recording game, List<Rec> those, Func<Rec, bool> taken) => those.Exists(r => !taken(r) && darts.Exists(d => Math.Abs(d.Host.T - r.T) <= OneMomentMs) && IsTheEndOfAnOwnDart(game, r));
-                    bool OfHosts(Rec r) => darts.Exists(d => d.Host == r);
-                    bool OfGuests(Rec r) => darts.Exists(d => d.Guest == r);
-                    if (darts.Count > 0 && LeftNear(_host, hosts, OfHosts) == LeftNear(_guest, alone, OfGuests))
-                    {
-                        hosts.RemoveAll(r => By(r, OfHosts(r), nameof(EndOfADartFromWhereItsTargetWasThen)));
-                        alone.RemoveAll(r => By(r, OfGuests(r), nameof(EndOfADartFromWhereItsTargetWasThen)));
-                    }
+                    var leftHere = hosts.FindAll(r => !darts.Exists(d => d.Host == r) && IsTheEndOfAnOwnDart(_host, r));
+                    var leftThere = alone.FindAll(r => !darts.Exists(d => d.Guest == r) && IsTheEndOfAnOwnDart(_guest, r));
+                    darts.RemoveAll(d => leftHere.Exists(r => Math.Abs(d.Host.T - r.T) <= OneMomentMs) != leftThere.Exists(r => Math.Abs(d.Host.T - r.T) <= OneMomentMs));
+                    hosts.RemoveAll(r => By(r, darts.Exists(d => d.Host == r), nameof(EndOfADartFromWhereItsTargetWasThen)));
+                    alone.RemoveAll(r => By(r, darts.Exists(d => d.Guest == r), nameof(EndOfADartFromWhereItsTargetWasThen)));
                 }
                 hosts.RemoveAll(h => By(h, HasItsPartnerAlongAFlightBack(h, guest.FindAll(HasPlace), true, place)));
                 alone.RemoveAll(g => By(g, HasItsPartnerAlongAFlightBack(g, host.FindAll(HasPlace), false, place)));
@@ -71,7 +70,9 @@ namespace SyncCompare
                     || kind == "cos" && By(p.Host, EndOfAShotThatBeganAsFarOff(p.Host, p.Guest, rule.Distance))
                     || By(p.Host, FurtherOnItsWayAsItWoundUpLonger(p.Host, p.Guest, place, rule.Distance))
                     || kind == "cos" && By(p.Host, CrumbledInItsFall(p.Host, p.Guest))
+                    || kind == "cos" && By(p.Host, IceOfAGuardTooShortToBeSeen(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, EndOfADartFromWhereItsTargetWasThen(p.Host, p.Guest))
+                    || kind == "cos" && By(p.Host, TouchAndEndBeforeTheWordOfTheNextTouch(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, BothBeforeOneThingThatTheyStruck(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, BurstsOfArcsAtTwoEnemies(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, EndsOfTwoArcsThatMetSomebody(p.Host, p.Guest))
@@ -84,7 +85,11 @@ namespace SyncCompare
                     || By(p.Host, BothRanIntoIt(kind, plain, p.Host, p.Guest, place))
                     || kind == "snd" && By(p.Host, OfStarsLeftOutOnBoth(p.Host, p.Guest))
                     || kind == "snd" && By(p.Host, OneVoiceForTwoOrbs(p.Host, p.Guest))
+                    || kind is "cos" or "snd" && By(p.Host, EndOfAChargeInALongFrame(p.Host, p.Guest))
                     || kind == "snd" && By(p.Host, OnTwoBodiesOfOneBurst(p.Host, p.Guest))
+                    || kind == "snd" && By(p.Host, HeardWithTheNextOwnBlow(p.Host, p.Guest))
+                    || kind == "snd" && By(p.Host, CoilsMirroredAsTheLastBossTurned(p.Host, p.Guest))
+                    || kind == "snd" && By(p.Host, CoilCutOnItsWayAsTheLastBossLeft(p.Host, p.Guest))
                     || kind == "snd" && By(p.Host, OtherPillarsOfTheSameRow(p.Host, p.Guest))
                     || kind == "snd" && By(p.Host, ArrowThatFlewOnInALongFrame(p.Host, p.Guest))
                     || kind == "snd" && By(p.Host, OfOneOnItsWayToWhereTheTestPutIt(p.Host, p.Guest))
@@ -99,6 +104,8 @@ namespace SyncCompare
                     || kind == "cos" && By(p.Host, SnowOfALanceThatFlewOnInALongFrame(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, SmokeOfAFireballThatFlewOnInALongFrame(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, SmokeAsTheBallLeftTheHand(p.Host, p.Guest))
+                    || kind == "cos" && By(p.Host, SmokeOfAFlameStillInTheHandThere(p.Host, p.Guest))
+                    || kind == "cos" && By(p.Host, SmokeOfAnArcMadeAtAWall(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, DropOfAFlightInALongFrame(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, DropsRoundABallThatABlowEnded(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, AuraOfARelicThatLiesAtOnePlace(p.Host, p.Guest))
@@ -107,12 +114,14 @@ namespace SyncCompare
                     || kind == "cos" && By(p.Host, LeavesOfABolasAtAWallAsItsTimeRanOut(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, LeavesOfABolasWhoseTimeWasUpInALongFrame(p.Host, p.Guest, rule.Distance))
                     || kind == "snd" && By(p.Host, rule.Trails.Contains(plain) && AlongItsWay(host, p.Host, p.Guest, rule.Distance))
+                    || kind == "snd" && rule.Trails.Contains(plain) && By(p.Host, PastTheHostsLastOne(host, p.Guest))
                     || kind == "snd" && By(p.Host, OnWhatOneOfTheWeaponsBroke(p.Host, false) && OnWhatOneOfTheWeaponsBroke(p.Guest, true))
                     || kind == "cos" && By(p.Host, DropOfTheIceBosssRingInALongFrame(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, TwirlOfASlashThatTheTestHeld(p.Host, p.Guest, place))
                     || kind == "cos" && By(p.Guest, OwnShotThatTheHostsMissed(p.Host, p.Guest))
+                    || kind is "cos" or "snd" && By(p.Host, EndOfAnOwnShotThatWasOverHere(p.Host))
                     || kind == "cos" && By(p.Guest, BlastOfTheOwnBallThatFlewOnThere(p.Host, p.Guest))
-                    || kind == "cos" && (By(p.Host, OverAGhostOnItsWay(p.Host, p.Guest)) || By(p.Host, WhereAnOwnShotMetTheSameOne(p.Host, p.Guest)) || By(p.Host, EndsOfAFanOfArrows(p.Host, p.Guest)) || By(p.Host, EndOfAMissileThatHadStruck(p.Host, p.Guest)) || By(p.Host, EndOfASpinner(p.Host, p.Guest)) || By(p.Host, EndOfAChargeInALongFrame(p.Host, p.Guest)) || By(p.Host, CracklesAroundTheLastBoss(p.Host, p.Guest)) || By(p.Host, SparkOfTheOtherOfTwoShots(p.Host, p.Guest)) || By(p.Host, WhereSuchAnArrowEnds(p.Host, p.Guest)) || By(p.Host, ForAVictory(p.Host, p.Guest))
+                    || kind == "cos" && (By(p.Host, OverAGhostOnItsWay(p.Host, p.Guest)) || By(p.Host, WhereAnOwnShotMetTheSameOne(p.Host, p.Guest)) || By(p.Host, EndsOfAFanOfArrows(p.Host, p.Guest)) || By(p.Host, EndOfAMissileThatHadStruck(p.Host, p.Guest)) || By(p.Host, EndOfASpinner(p.Host, p.Guest)) || By(p.Host, CracklesAroundTheLastBoss(p.Host, p.Guest)) || By(p.Host, SparkOfTheOtherOfTwoShots(p.Host, p.Guest)) || By(p.Host, WhereSuchAnArrowEnds(p.Host, p.Guest)) || By(p.Host, ForAVictory(p.Host, p.Guest))
                         || By(p.Host, rule.Trails.Contains(plain) && AlongItsWay(host, p.Host, p.Guest, rule.Distance))
                         || By(p.Host, EndOfAShotAsFastAsAFrame(p.Host, p.Guest))
                         || rule.Trails.Contains(plain) && By(p.Host, BetweenItsLastOneAndItsEnd(p.Host, p.Guest))
@@ -403,11 +412,13 @@ namespace SyncCompare
         // A summoner's charging familiar whirls up dust where its charge is over by the clock. The guest stood still for 130 ms just then (the recorder's own memory was cleared away),
         // and its familiar, at 40 units a second, was seen where it had been before that: 7.1 units back (playthrough-loop 2026-12-29_21-47-35, 1149.6 s; the other guest had it
         // 1.1 back). Only dust above one enemy on both screens, the guest's on the way that the host's had come, and no further back than the long frame and the usual delay make.
+        // The sound of that end comes in the same step, at the body itself: three of one summoner were heard 3.7 to 4.4 units back after a frame of 171 ms (enemies-people-2 2027-01-02_07-49-49, 80.0 s).
         private bool EndOfAChargeInALongFrame(Rec h, Rec g)
         {
-            const double Above = 1, Beside = 0.5;
+            const double DustAbove = 1, Beside = 0.5;
             const int BackMs = 400, UsuallyMs = 100;
-            if (h.F[0] != "DustEmitter") return false;
+            if (h.F[0] is not ("DustEmitter" or "TornadoEnd")) return false;
+            double above = h.F[0] == "DustEmitter" ? DustAbove : 0;
             double held = _guest.HeldUp(g.T - BackMs, g.T + StillMs);
             if (held <= _rules["feel"].FrameMs) return false;
             return _hostSpawns.Any(spawns => PrefabOf(spawns.Key, h.T) == "OrbChargeFamiliar" && Under(_host, spawns.Key, h, h.T, h.T)
@@ -419,7 +430,7 @@ namespace SyncCompare
             {
                 const int StepMs = 5;
                 for (long t = from; t <= to; t += StepMs)
-                    if (PlaceAt(game.InOrder("ene", enemy), t) is var (x, y) && Math.Pow(dust.Num(1) - x, 2) + Math.Pow(dust.Num(2) - Above - y, 2) <= Beside * Beside) return true;
+                    if (PlaceAt(game.InOrder("ene", enemy), t) is var (x, y) && Math.Pow(dust.Num(1) - x, 2) + Math.Pow(dust.Num(2) - above - y, 2) <= Beside * Beside) return true;
                 return false;
             }
         }

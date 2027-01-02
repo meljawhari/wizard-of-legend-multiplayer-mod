@@ -7,6 +7,12 @@ names-hud             lang=English,Japanese timeout=420
 names-hud-3p        3 timeout=420 window=4:3
 names-wide          4 nocompare=too-short lang=English,Japanese,German,Russian timeout=600
 names-wide-versus   4 nocompare=too-short lang=English,Japanese,German,Russian timeout=600
+clear-view            timeout=420
+clear-view-4p       4 timeout=420
+clear-view-versus     timeout=420
+clear-view-versus-4p 4 timeout=420
+clear-view-who        timeout=600
+clear-view-versus-who timeout=600
 ping-emote            timeout=420
 ping-emote-3p       3 timeout=420 window=21:9
 spectate-2p           timeout=600
@@ -28,6 +34,10 @@ host-quits          3 timeout=600
 host-quits-tcp      3 tcp timeout=600
 guest-leaves          timeout=600
 guest-leaves-3p     3 timeout=600
+leave-quiet-versus-3p 3 timeout=420
+leave-quiet-3p      3 timeout=420
+leave-quiet-host-3p 3 timeout=420
+leave-quiet-alone   1 nocompare=recorder-off timeout=420
 run-over-wait         timeout=780
 
 # The mod's screens with a controller, a keyboard and a mouse, all simulated (AutoTest/MenuDevicesProof.cs, SimulatedInput.cs).
@@ -35,11 +45,21 @@ menus-devices         timeout=960
 menus-devices       4 timeout=960 window=21:9
 menus-devices-versus  timeout=960
 # Wheel, on-screen keyboard and lobby by mouse, other resolutions, connecting; two menus at once (MenuWindowsProof.cs).
+menus-outlines      1 timeout=420
 menus-windows         timeout=600
 menus-hub             timeout=600 window=4:3
+# Our own list of Steam friends, in a game without the Steam Overlay, with a stand-in for Steam (MenuInviteProof.cs).
+menus-invite        1 timeout=420
+# A friend's invite in our own window (MenuInvitedProof.cs).
+menus-invited       1 timeout=420
+# The window that copies the line for Steam's launch options (MenuSteamStartProof.cs).
+menus-steam-start   1 timeout=420
+# Each line of the title menu opens what it says, with each device, in three window shapes and two languages (TitleLinesProof.cs).
+menus-lines         1 nocompare=too-short timeout=600
 
 steam-invite          timeout=600
 steam-start           timeout=420
+steam-no-overlay      timeout=420
 steam-mixed-3p      3 timeout=420
 lobby-close           nocompare=too-short timeout=420
 own-hud               timeout=420
@@ -47,6 +67,10 @@ own-hud-3p          3 timeout=420
 own-hud-4p          4 timeout=420 window=21:9
 own-hud-versus        timeout=600
 own-hud-versus-4p   4 timeout=600 window=4:3
+arrows-3p           3 nocompare=too-short timeout=420
+arrows-4p           4 nocompare=too-short timeout=420 window=21:9
+arrows-versus-3p    3 nocompare=too-short timeout=480
+arrows-versus-4p    4 nocompare=too-short timeout=480 window=4:3
 layout              1 nocompare=too-short timeout=600
 layout-2              nocompare=too-short lang=English,Japanese timeout=600
 layout-3            3 nocompare=too-short lang=German,Russian,French timeout=600

@@ -16,6 +16,7 @@ namespace WolMultiplayer.PatchCheck
         // Scripts, as Class.Method, that go to another driver than their class has, with the reason.
         private static readonly Dictionary<string, string> Others = new Dictionary<string, string>
         {
+            ["Eye.Start"] = "GameplayClips.cs: a coroutine of a component of the camera, driven by Unity itself, which knows the end of a picture; no script of a test",
         };
 
         internal static List<string> Faults(string dll)

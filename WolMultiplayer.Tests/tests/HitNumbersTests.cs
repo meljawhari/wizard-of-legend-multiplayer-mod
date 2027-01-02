@@ -31,7 +31,7 @@ namespace WolMultiplayer.Tests
             for (byte element = 0; element <= HitLook.MostElement; element++)
                 looks.Add(new HitLook { Enemy = (ushort)(0x4001 + element), Element = element, Critical = element == 1, Guarded = element == 2, Shielded = element == 3,
                                         FromStatus = element == 4, Armored = element == 5 || element == 7, Partner = element >= 6, Spark = (SparkSize)(element % 4), From = (byte)(element * 7),
-                                        X = (short)(element * -3000), Y = (short)(element * 3001) });
+                                        Burst = element % 3 == 0 ? default(BlowBurst) : BlowBurst.Of((byte)(element % 3), element * -0.5f, 0.25f, element * -70000, element), X = (short)(element * -3000), Y = (short)(element * 3001) });
             var back = HitNumbersWire.Read(HitNumbersWire.Write(65535, sent, looks), out ushort number, out var backLooks);
             T.Equal(65535, (int)number, "number");
             T.Check(back.SequenceEqual(sent), "the same numbers");
@@ -39,6 +39,9 @@ namespace WolMultiplayer.Tests
             T.Equal("3", string.Join(" ", backLooks.Where(l => l.ShieldHolds).Select(l => l.Element.ToString()).ToArray()), "a shield that holds");
             T.Check(!new HitLook { Shielded = true }.ShieldHolds, "a shield that is used up");
             T.Equal(3 + 5 + 1 + 9, HitNumbersWire.Write(1, new List<HitNumber> { One(35) }, new List<HitLook> { Look(1) }).Length, "bytes for one hit");
+            T.Equal(7, HitNumbersWire.Write(1, NoHits, new List<HitLook> { new HitLook { Enemy = 1, Burst = BlowBurst.Of(BlowBurst.FireOrb, 1f, 1f, 5, 1) } }).Length
+                       - HitNumbersWire.Write(1, NoHits, new List<HitLook> { Look(1) }).Length, "bytes for the place of a burst, its shot and the how manieth it is");
+            T.Equal("7.9375 -8", string.Join(" ", new[] { BlowBurst.Of(1, 100f, -100f, 5, 1) }.SelectMany(b => new[] { b.OffX, b.OffY }).Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray()), "too far to be told");
             HitNumbersWire.Read(HitNumbersWire.Write(1, NoHits, looks), out _, out backLooks);
             T.Equal(looks.Count, backLooks.Count, "looks without a number");
         }
@@ -65,6 +68,10 @@ namespace WolMultiplayer.Tests
             T.Check(data.Length < 1000, data.Length + " bytes");
             T.Equal(HitNumbersWire.Most, HitNumbersWire.Read(data, out _, out var looks).Count, "read");
             T.Equal(HitNumbersWire.Most, looks.Count, "looks");
+            var burst = Look(1);
+            burst.Burst = BlowBurst.Of(BlowBurst.FireArc, 1f, 1f, int.MinValue, 300);
+            data = HitNumbersWire.Write(1, Enumerable.Repeat(One(99999), HitNumbersWire.Most).ToList(), Enumerable.Repeat(burst, HitNumbersWire.Most).ToList());
+            T.Check(data.Length < 1000, data.Length + " bytes, each with a burst");
         }
 
         [Test]
@@ -77,6 +84,9 @@ namespace WolMultiplayer.Tests
             Refused(HitNumbersWire.Write(1, NoHits, Enumerable.Repeat(Look(1), HitNumbersWire.Most + 1).ToList()), "too many looks");
             Refused(HitNumbersWire.Write(1, NoHits, new List<HitLook> { Look(HitNumber.OfWizard(0)) }), "the look of a hit on a wizard");
             Refused(HitNumbersWire.Write(1, NoHits, new List<HitLook> { new HitLook { Enemy = 1, Element = HitLook.MostElement + 1 } }), "no such element");
+            Refused(HitNumbersWire.Write(1, NoHits, new List<HitLook> { new HitLook { Enemy = 1, Burst = BlowBurst.Of(BlowBurst.Last + 1, 1f, 1f, 5, 1) } }), "no such burst");
+            Refused(HitNumbersWire.Write(1, NoHits, new List<HitLook> { new HitLook { Enemy = 1, Burst = BlowBurst.Of(BlowBurst.FireArc, 1f, 1f, 0, 1) } }), "the burst of no shot");
+            Refused(HitNumbersWire.Write(1, NoHits, new List<HitLook> { new HitLook { Enemy = 1, Burst = BlowBurst.Of(BlowBurst.FireArc, 1f, 1f, 5, 0) } }), "a burst that is not the first nor any other");
             Refused(new byte[] { 1, 0, 1, 1, 0, 7, 5, 9, 1, 0 }, "the heal of a partner");
             Refused(new byte[] { 1, 0, 1, 1, 0xFF, 7, 0, 9, 1, 0 }, "the partner of a wizard");
             Refused(new byte[] { 1, 0, 1, 1, 0, 6, 9, 1 }, "the heal of an enemy as a floor begins");

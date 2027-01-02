@@ -23,8 +23,9 @@ Player+SummonTornadoState::SummonControlnado	handled	StepWays.cs: each tornado g
 Player+ShootFireball::ConcludeSkill	handled	StepWays.cs: the second ball too
 Player+UseEarthCascade::SetUltInput	handled	StepWays.cs: the way of each row is told
 Player+UseHammerThrow::FixedUpdate	handled	StepWays.cs: the throw is told
+Player+UseEarthDrill::OnEnterVars	handled	StepWays.cs: the way of the second dash of an empowered one is told; the first goes by the aim of the press
 Player+UseChaosWeapons::OnSkillExec	handled	StepWays.cs: the way of the cast that lets the weapon go; WeaponsGo.cs: from where and exactly which way it flies is the host's word
-Player+UseChaosWeapons::WhileBuffActive	handled	WeaponsGo.cs: where to each weapon flies as its time is up is the host's word; until then the ring stands by the host's speed (StepWays.cs)
+Player+UseChaosWeapons::WhileBuffActive	handled	WeaponsGo.cs: where to each weapon flies as its time is up is the host's word; until then the ring stands for the way that the host tells (WeaponRing.cs)
 Player+UseChaosWeapons::ExecuteSkill	harmless	the way of a step that this cast never takes: its weapons stand by the way of the press
 Player+FreezingLungeState::ExecuteSkill	harmless	how fast the wizard is, not which way: how hard the blow pushes, and blows are the host's
 Player+UseEarthDrill::ExecuteSkill	harmless	how fast the wizard is, not which way: how hard the blow pushes, and blows are the host's

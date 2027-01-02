@@ -214,21 +214,50 @@ namespace SyncCompare
         // A ball of water ends with a ring of three drops round it. The host's was still in the hand as the blow came, the guest's had flown 1.8 units and ended there, where its player saw it
         // (cast-back-water-versus 2026-12-30_12-23-42, 17.2 s). Only drops on the ring of a ball of the same wizard that ends then on that screen, only if the blow is on both, and only
         // as far apart as the guest's ball has flown.
+        // The ring is as wide as the ball, which grows while it is charged: Lerp(0.5, 1.25, charge) (WaterBallProjectile.Update), so a ball that the host's wizard dropped a little earlier has
+        // a narrower one, 0.88 against 0.95 (cast-back-water+fps120 2027-01-02_05-11-21, 12.5 s). A ring of another width than 0.95 only as the Vacuum Flame's smoke (SmokeOfItsEnd.cs): the
+        // guest's own ball of that cast, in the hand on the host, thrown here shortly before and gone on the way of that throw, as one and the same blow strikes, and both rings whole.
         private bool DropsRoundABallThatABlowEnded(Rec h, Rec g)
         {
             const string Ball = "WaterBall";
-            const int EndMs = 60, BlowMs = 60;
-            const double Ring = 0.95, Same = 0.05, FlownUpTo = 5;
+            const int EndMs = 60, BlowMs = 60, SameCastMs = 400;
+            const double Usual = 0.95, Narrowest = 0.5, Widest = 1.25, Same = 0.05, FlownUpTo = 5;
+            const double InTheHand = 0.3, SameHand = 0.5, OwnFlownUpTo = 3, SameWay = 20;
             if (h.F[0] != "WaterDropEmitter" || g.F[0] != h.F[0]) return false;
-            return Ended(_host, h).Any(there => Ended(_guest, g).Any(here => here.Wizard == there.Wizard && Apart(there.At, here.At) <= FlownUpTo));
+            return Ended(_host, h).Any(there => Ended(_guest, g).Any(here => here.Wizard == there.Wizard && Apart(there.At, here.At) <= FlownUpTo
+                && (Math.Abs(there.Ring - Usual) <= Same && Math.Abs(here.Ring - Usual) <= Same || OwnBallInTheHandThere(there, here))));
 
-            IEnumerable<(string Wizard, Rec At)> Ended(Recording one, Rec drop) =>
-                Between(one.InOrder("went"), drop.T - EndMs, drop.T + EndMs).Where(w => w.Key.StartsWith("p", StringComparison.Ordinal)
-                    && Math.Abs(Math.Sqrt(Math.Pow(w.Num(0) - drop.Num(1), 2) + Math.Pow(w.Num(1) - drop.Num(2), 2)) - Ring) <= Same)
-                .Select(w => (Shot: one.InOrder("prj").FindLast(p => "p" + p.Key == w.Key && p.T <= w.T), At: w))
-                .Where(s => s.Shot != null && s.Shot.F[1] == Ball && Between(one.InOrder("blow"), drop.T - BlowMs, drop.T + BlowMs).Any(b => "w" + b.Key == s.Shot.F[0]))
-                .Select(s => (s.Shot!.F[0], s.At));
-            static double Apart(Rec one, Rec two) => Math.Sqrt(Math.Pow(one.Num(0) - two.Num(0), 2) + Math.Pow(one.Num(1) - two.Num(1), 2));
+            bool OwnBallInTheHandThere((string Wizard, Rec Shot, Rec At, double Ring) there, (string Wizard, Rec Shot, Rec At, double Ring) here)
+            {
+                if (_guest.Slot == "0" || here.Wizard != "w" + _guest.Slot || Blow(_host, h) is not { } blow || blow != Blow(_guest, g)) return false;
+                var (theirs, mine) = (there.Shot, here.Shot);
+                if (Math.Abs(theirs.T - mine.T) > SameCastMs || Length(theirs.Num(2) - mine.Num(2), theirs.Num(3) - mine.Num(3)) > SameHand) return false;
+                if (Length(there.At.Num(0) - theirs.Num(2), there.At.Num(1) - theirs.Num(3)) > InTheHand) return false;
+                double x = here.At.Num(0) - mine.Num(2), y = here.At.Num(1) - mine.Num(3), flown = Length(x, y);
+                if (flown <= InTheHand || flown > OwnFlownUpTo) return false;
+                if (TurnOf(_guest, mine) is not { } way || !Says(way) || way.T > g.T || g.T - way.T > LongestTripMs) return false;
+                return Math.Abs(Math.IEEERemainder(Math.Atan2(y, x) * 180 / Math.PI - way.Num(0), 360)) <= SameWay
+                    && Whole(_host, h, there.At, there.Ring) && Whole(_guest, g, here.At, here.Ring);
+            }
+
+            string? Blow(Recording game, Rec drop) => Between(game.InOrder("blow", _guest.Slot), drop.T - BlowMs, drop.T + BlowMs).Select(b => b.F[0]).FirstOrDefault();
+
+            // Of the ring's drops the recording names three, a third of it apart, the first one above the ball.
+            static bool Whole(Recording game, Rec drop, Rec at, double ring)
+            {
+                var all = game.OfItsFrame(game.InOrder("cos"), drop.T).Where(c => c.F[0] == drop.F[0]).ToList();
+                return new (double X, double Y)[] { (0, 1), (0.866, -0.5), (-0.866, -0.5) }
+                    .All(p => all.Exists(c => Length(c.Num(1) - at.Num(0) - ring * p.X, c.Num(2) - at.Num(1) - ring * p.Y) <= Same));
+            }
+
+            IEnumerable<(string Wizard, Rec Shot, Rec At, double Ring)> Ended(Recording one, Rec drop) =>
+                Between(one.InOrder("went"), drop.T - EndMs, drop.T + EndMs).Where(w => w.Key.StartsWith("p", StringComparison.Ordinal))
+                .Select(w => (Shot: one.InOrder("prj").FindLast(p => "p" + p.Key == w.Key && p.T <= w.T), At: w, Ring: Length(w.Num(0) - drop.Num(1), w.Num(1) - drop.Num(2))))
+                .Where(s => s.Shot != null && s.Shot.F[1] == Ball && s.Ring >= Narrowest - Same && s.Ring <= Widest + Same
+                    && Between(one.InOrder("blow"), drop.T - BlowMs, drop.T + BlowMs).Any(b => "w" + b.Key == s.Shot.F[0]))
+                .Select(s => (s.Shot!.F[0], s.Shot!, s.At, s.Ring));
+            static double Apart(Rec one, Rec two) => Length(one.Num(0) - two.Num(0), one.Num(1) - two.Num(1));
+            static double Length(double x, double y) => Math.Sqrt(x * x + y * y);
         }
 
         // The ice boss's three balls circle round him until he throws them, and each leaves its drop where it is then. In one long frame they circle on (ground-aims

@@ -27,12 +27,17 @@
   <ItemGroup>
     <Compile Include="$(ModNet)\InputState.cs" Link="mod\InputState.cs" />
     <Compile Include="$(ModNet)\RecentWords.cs" Link="mod\RecentWords.cs" />
+    <Compile Include="$(ModNet)\LobbyKeep.cs" Link="mod\LobbyKeep.cs" />
     <Compile Include="$(ModNet)\NewsAfterCall.cs" Link="mod\NewsAfterCall.cs" />
     <Compile Include="$(ModNet)\PictureOnce.cs" Link="mod\PictureOnce.cs" />
+    <Compile Include="$(ModNet)\StandingClocks.cs" Link="mod\StandingClocks.cs" />
     <Compile Include="$(ModNet)\MoreHealthSoon.cs" Link="mod\MoreHealthSoon.cs" />
     <Compile Include="$(ModNet)\StrongerStatus.cs" Link="mod\StrongerStatus.cs" />
     <Compile Include="$(ModNet)\BonusBefore.cs" Link="mod\BonusBefore.cs" />
+    <Compile Include="$(ModNet)\WashedOff.cs" Link="mod\WashedOff.cs" />
+    <Compile Include="$(ModNet)\EndSigns.cs" Link="mod\EndSigns.cs" />
     <Compile Include="$(ModNet)\CastRest.cs" Link="mod\CastRest.cs" />
+    <Compile Include="$(ModNet)\BalanceTable.cs" Link="mod\BalanceTable.cs" />
     <Compile Include="$(ModNet)\Corners.cs" Link="mod\Corners.cs" />
     <Compile Include="$(ModNet)\RogueWays.cs" Link="mod\RogueWays.cs" />
     <Compile Include="$(ModNet)\LootHold.cs" Link="mod\LootHold.cs" />
@@ -65,13 +70,16 @@
     <Compile Include="$(ModNet)\SteadyWalk.cs" Link="mod\SteadyWalk.cs" />
     <Compile Include="$(ModNet)\VolleyCount.cs" Link="mod\VolleyCount.cs" />
     <Compile Include="$(ModNet)\CutStrikes.cs" Link="mod\CutStrikes.cs" />
+    <Compile Include="$(ModNet)\GoesOffAlone.cs" Link="mod\GoesOffAlone.cs" />
     <Compile Include="$(ModNet)\EarlyWork.cs" Link="mod\EarlyWork.cs" />
     <Compile Include="$(ModNet)\BoltTouches.cs" Link="mod\BoltTouches.cs" />
     <Compile Include="$(ModNet)\MenuWord.cs" Link="mod\MenuWord.cs" />
     <Compile Include="$(ModNet)\StrikeHold.cs" Link="mod\StrikeHold.cs" />
+    <Compile Include="$(ModNet)\DeathPlace.cs" Link="mod\DeathPlace.cs" />
     <Compile Include="$(ModNet)\AskedDistance.cs" Link="mod\AskedDistance.cs" />
     <Compile Include="$(ModNet)\ArrivalPortal.cs" Link="mod\ArrivalPortal.cs" />
     <Compile Include="$(ModNet)\CameDown.cs" Link="mod\CameDown.cs" />
+    <Compile Include="$(ModNet)\DiedFirst.cs" Link="mod\DiedFirst.cs" />
     <Compile Include="$(ModNet)\LaterList.cs" Link="mod\LaterList.cs" />
     <Compile Include="$(ModNet)\MetOnce.cs" Link="mod\MetOnce.cs" />
     <Compile Include="$(ModNet)\Closest.cs" Link="mod\Closest.cs" />
@@ -79,11 +87,13 @@
     <Compile Include="$(ModNet)\SentryWords.cs" Link="mod\SentryWords.cs" />
     <Compile Include="$(ModNet)\HeldTurn.cs" Link="mod\HeldTurn.cs" />
     <Compile Include="$(ModNet)\KeptWays.cs" Link="mod\KeptWays.cs" />
+    <Compile Include="$(ModNet)\RingWords.cs" Link="mod\RingWords.cs" />
     <Compile Include="$(ModNet)\WeaponsLetGo.cs" Link="mod\WeaponsLetGo.cs" />
     <Compile Include="$(ModNet)\SetDownShift.cs" Link="mod\SetDownShift.cs" />
     <Compile Include="$(ModNet)\FlightEnd.cs" Link="mod\FlightEnd.cs" />
     <Compile Include="$(ModNet)\MissileEnd.cs" Link="mod\MissileEnd.cs" />
     <Compile Include="$(ModNet)\WallsAtTheEnd.cs" Link="mod\WallsAtTheEnd.cs" />
+    <Compile Include="$(ModNet)\BallAhead.cs" Link="mod\BallAhead.cs" />
     <Compile Include="$(ModNet)\FarEnds.cs" Link="mod\FarEnds.cs" />
     <Compile Include="$(ModNet)\HeldLooks.cs" Link="mod\HeldLooks.cs" />
     <Compile Include="$(ModNet)\EndsOnProps.cs" Link="mod\EndsOnProps.cs" />
@@ -102,17 +112,25 @@
     <Compile Include="$(ModNet)\JoinTarget.cs" Link="mod\JoinTarget.cs" />
     <Compile Include="$(ModNet)\ISteamApi.cs" Link="mod\ISteamApi.cs" />
     <Compile Include="$(ModNet)\SteamLobby.cs" Link="mod\SteamLobby.cs" />
+    <Compile Include="$(ModNet)\InviteList.cs" Link="mod\InviteList.cs" />
+    <Compile Include="$(ModNet)\ReceivedInvites.cs" Link="mod\ReceivedInvites.cs" />
+    <Compile Include="$(ModNet)\LaunchLine.cs" Link="mod\LaunchLine.cs" />
     <Compile Include="$(ModNet)\SteamTransport.cs" Link="mod\SteamTransport.cs" />
     <Compile Include="$(ModNet)\HostTransports.cs" Link="mod\HostTransports.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\LoopbackSteam.cs" Link="mod\LoopbackSteam.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\Thrown.cs" Link="mod\Thrown.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\NamedOnes.cs" Link="mod\NamedOnes.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\TimeLimit.cs" Link="mod\TimeLimit.cs" />
+    <Compile Include="$(ModNet)\..\AutoTest\CrowdRule.cs" Link="mod\CrowdRule.cs" />
+    <Compile Include="$(ModNet)\..\AutoTest\EnemyGroupRule.cs" Link="mod\EnemyGroupRule.cs" />
+    <Compile Include="$(ModNet)\..\AutoTest\FloorRule.cs" Link="mod\FloorRule.cs" />
+    <Compile Include="$(ModNet)\..\AutoTest\BoomsAside.cs" Link="mod\BoomsAside.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\RelicSweepPlan.cs" Link="mod\RelicSweepPlan.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\FarthestInCast.cs" Link="mod\FarthestInCast.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\LevelPause.cs" Link="mod\LevelPause.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\RelicKindsPlan.cs" Link="mod\RelicKindsPlan.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\SpellSweepPlan.cs" Link="mod\SpellSweepPlan.cs" />
+    <Compile Include="$(ModNet)\..\AutoTest\OwnFlight.cs" Link="mod\OwnFlight.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\MenuSweepPlan.cs" Link="mod\MenuSweepPlan.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\InteractionPlan.cs" Link="mod\InteractionPlan.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\WalkPlan.cs" Link="mod\WalkPlan.cs" />
@@ -124,6 +142,7 @@
     <Compile Include="$(ModNet)\..\AutoTest\SaveLedgerRules.cs" Link="mod\SaveLedgerRules.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\AloneSheet.cs" Link="mod\AloneSheet.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\LayoutRules.cs" Link="mod\LayoutRules.cs" />
+    <Compile Include="$(ModNet)\..\AutoTest\EdgeCount.cs" Link="mod\EdgeCount.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\ShotRow.cs" Link="mod\ShotRow.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\ShardRow.cs" Link="mod\ShardRow.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\ShapeGap.cs" Link="mod\ShapeGap.cs" />
@@ -151,6 +170,7 @@
     <Compile Include="$(ModNet)\..\AutoTest\NoneOf.cs" Link="mod\NoneOf.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\Attempt.cs" Link="mod\Attempt.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\StepParts.cs" Link="mod\StepParts.cs" />
+    <Compile Include="$(ModNet)\..\AutoTest\StepsBack.cs" Link="mod\StepsBack.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\HelpersPlan.cs" Link="mod\HelpersPlan.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\ReboundPlan.cs" Link="mod\ReboundPlan.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\WhoDoes.cs" Link="mod\WhoDoes.cs" />
@@ -160,6 +180,7 @@
     <Compile Include="$(ModNet)\..\AutoTest\MomentTable.cs" Link="mod\MomentTable.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\SpikeTurnedPlan.cs" Link="mod\SpikeTurnedPlan.cs" />
     <Compile Include="$(ModNet)\EnemyStream.cs" Link="mod\EnemyStream.cs" />
+    <Compile Include="$(ModNet)\StunClock.cs" Link="mod\StunClock.cs" />
     <Compile Include="$(ModNet)\StreamClock.cs" Link="mod\StreamClock.cs" />
     <Compile Include="$(ModNet)\CodeTokens.cs" Link="mod\CodeTokens.cs" />
     <Compile Include="$(ModNet)\..\Pump.cs" Link="mod\Pump.cs" />
@@ -167,6 +188,7 @@
     <Compile Include="$(ModNet)\..\PatchQueue.cs" Link="mod\PatchQueue.cs" />
     <Compile Include="$(ModNet)\..\SlotEntries.cs" Link="mod\SlotEntries.cs" />
     <Compile Include="$(ModNet)\..\TagStack.cs" Link="mod\TagStack.cs" />
+    <Compile Include="$(ModNet)\..\NearestPlace.cs" Link="mod\NearestPlace.cs" />
     <Compile Include="$(ModNet)\..\SaveCopy.cs" Link="mod\SaveCopy.cs" />
     <Compile Include="$(ModNet)\..\Diagnostics\BackgroundSave.cs" Link="mod\BackgroundSave.cs" />
     <Compile Include="$(ModNet)\..\Diagnostics\WrittenBehind.cs" Link="mod\WrittenBehind.cs" />
@@ -174,6 +196,8 @@
     <Compile Include="$(ModNet)\..\ScreenKeys.cs" Link="mod\ScreenKeys.cs" />
     <Compile Include="$(ModNet)\..\ScreenEdge.cs" Link="mod\ScreenEdge.cs" />
     <Compile Include="$(ModNet)\..\FriendRows.cs" Link="mod\FriendRows.cs" />
+    <Compile Include="$(ModNet)\..\CanvasShare.cs" Link="mod\CanvasShare.cs" />
+    <Compile Include="$(ModNet)\..\ScorePlaces.cs" Link="mod\ScorePlaces.cs" />
     <Compile Include="$(ModNet)\NameFit.cs" Link="mod\NameFit.cs" />
     <Compile Include="$(ModNet)\MapCrowns.cs" Link="mod\MapCrowns.cs" />
     <Compile Include="$(ModNet)\PauseRule.cs" Link="mod\PauseRule.cs" />
@@ -195,6 +219,7 @@
     <Compile Include="$(ModNet)\..\AutoTest\HarnessCost.cs" Link="mod\HarnessCost.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\Asked.cs" Link="mod\Asked.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\HeldUp.cs" Link="mod\HeldUp.cs" />
+    <Compile Include="$(ModNet)\..\AutoTest\HereFor.cs" Link="mod\HereFor.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\FrameRateWindow.cs" Link="mod\FrameRateWindow.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\LastPart.cs" Link="mod\LastPart.cs" />
     <Compile Include="$(ModNet)\..\Diagnostics\HeldThings.cs" Link="mod\HeldThings.cs" />
@@ -207,6 +232,7 @@
     <Compile Include="$(ModNet)\..\Diagnostics\BigTexts.cs" Link="mod\BigTexts.cs" />
     <Compile Include="$(ModNet)\..\Diagnostics\TitleTurns.cs" Link="mod\TitleTurns.cs" />
     <Compile Include="$(ModNet)\..\Diagnostics\RecorderCost.cs" Link="mod\RecorderCost.cs" />
+    <Compile Include="$(ModNet)\..\Diagnostics\SpotLooks.cs" Link="mod\SpotLooks.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\WatchedFile.cs" Link="mod\WatchedFile.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\ReadBehind.cs" Link="mod\ReadBehind.cs" />
     <Compile Include="$(ModNet)\..\AutoTest\GamesShare.cs" Link="mod\GamesShare.cs" />
@@ -242,6 +268,8 @@
     <Compile Include="$(ModNet)\LastBlows.cs" Link="mod\LastBlows.cs" />
     <Compile Include="$(ModNet)\RepeatedNews.cs" Link="mod\RepeatedNews.cs" />
     <Compile Include="$(ModNet)\HitNumbersWire.cs" Link="mod\HitNumbersWire.cs" />
+    <Compile Include="$(ModNet)\BlowBurst.cs" Link="mod\BlowBurst.cs" />
+    <Compile Include="$(ModNet)\BurstBook.cs" Link="mod\BurstBook.cs" />
     <Compile Include="$(ModNet)\DragonFlight.cs" Link="mod\DragonFlight.cs" />
     <Compile Include="$(ModNet)\DeadBodyWire.cs" Link="mod\DeadBodyWire.cs" />
     <Compile Include="$(ModNet)\WaveWayWire.cs" Link="mod\WaveWayWire.cs" />
@@ -332,6 +360,8 @@
     <Compile Include="$(ModNet)\LastTalk.cs" Link="mod\LastTalk.cs" />
     <Compile Include="$(ModNet)\HoldRule.cs" Link="mod\HoldRule.cs" />
     <Compile Include="$(ModNet)\ChargeRule.cs" Link="mod\ChargeRule.cs" />
+    <Compile Include="$(ModNet)\CloneBefore.cs" Link="mod\CloneBefore.cs" />
+    <Compile Include="$(ModNet)\CloneStops.cs" Link="mod\CloneStops.cs" />
     <Compile Include="$(ModNet)\CloudCount.cs" Link="mod\CloudCount.cs" />
     <Compile Include="$(ModNet)\FanCount.cs" Link="mod\FanCount.cs" />
     <Compile Include="$(ModNet)\HostsCount.cs" Link="mod\HostsCount.cs" />
@@ -361,6 +391,7 @@
     <Compile Include="$(ModNet)\ToldDances.cs" Link="mod\ToldDances.cs" />
     <Compile Include="$(ModNet)\SecondPress.cs" Link="mod\SecondPress.cs" />
     <Compile Include="$(ModNet)\OwnTouch.cs" Link="mod\OwnTouch.cs" />
+    <Compile Include="$(ModNet)\EndedBy.cs" Link="mod\EndedBy.cs" />
     <Compile Include="$(ModNet)\ShotMetWire.cs" Link="mod\ShotMetWire.cs" />
     <Compile Include="$(ModNet)\SlotNewsWire.cs" Link="mod\SlotNewsWire.cs" />
     <Compile Include="$(ModNet)\VortexCatchWire.cs" Link="mod\VortexCatchWire.cs" />
@@ -419,6 +450,8 @@
     <Compile Include="$(ModNet)\ReadAhead.cs" Link="mod\ReadAhead.cs" />
     <Compile Include="$(ModNet)\LabelFit.cs" Link="mod\LabelFit.cs" />
     <Compile Include="$(ModNet)\RowPlaces.cs" Link="mod\RowPlaces.cs" />
+    <Compile Include="$(ModNet)\VersusView.cs" Link="mod\VersusView.cs" />
+    <Compile Include="$(ModNet)\WatchWords.cs" Link="mod\WatchWords.cs" />
     <Compile Include="$(ModNet)\WordWait.cs" Link="mod\WordWait.cs" />
     <Compile Include="$(ModNet)\Overlap.cs" Link="mod\Overlap.cs" />
     <Compile Include="$(ModNet)\CastPlace.cs" Link="mod\CastPlace.cs" />
@@ -446,6 +479,7 @@
     <Compile Include="$(ModNet)\PlayerStateWire.cs" Link="mod\PlayerStateWire.cs" />
     <Compile Include="$(ModNet)\EventWire.cs" Link="mod\EventWire.cs" />
     <Compile Include="$(ModNet)\SlotChoice.cs" Link="mod\SlotChoice.cs" />
+    <Compile Include="$(ModNet)\EdgeRules.cs" Link="mod\EdgeRules.cs" />
     <Compile Include="$(ModNet)\FairPlaces.cs" Link="mod\FairPlaces.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\tools\BaselineProbe\ProbeMath.cs" Link="mod\ProbeMath.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\tools\PatchCheck\OwnFolder.cs" Link="mod\OwnFolder.cs" />
