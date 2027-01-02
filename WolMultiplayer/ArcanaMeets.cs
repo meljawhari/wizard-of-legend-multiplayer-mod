@@ -85,11 +85,7 @@ namespace WolMultiplayer
         }
 
         private static readonly List<Kind> _kinds = new List<Kind>();
-
-        // It holds somebody, or withers at one that cannot be held.
-        private static readonly AccessTools.FieldRef<VineTrap, Entity> HeldByVine = AccessTools.FieldRefAccess<VineTrap, Entity>("rootedEntity");
-        private static readonly AccessTools.FieldRef<VineTrap, bool> Withers = AccessTools.FieldRefAccess<VineTrap, bool>("markedForDestroy");
-        private static int VineHasClosed(object vine) => !ReferenceEquals(HeldByVine((VineTrap)vine), null) || Withers((VineTrap)vine) ? 1 : 0;
+        private static int VineHasClosed(object vine) => !ReferenceEquals(((VineTrap)vine).rootedEntity, null) || ((VineTrap)vine).markedForDestroy ? 1 : 0;
 
         private static void Cast(Catcher by, string state, string method, string? met, string? begun = null, bool each = false, Late late = Late.Nothing,
                                  string? over = null, bool copiesWait = false, bool ends = false, bool moves = false, bool slides = false)
@@ -126,73 +122,64 @@ namespace WolMultiplayer
         private static void FillTable()
         {
             _kinds.Clear();
-            Cast(Catcher.PiercingShock, "UsePiercingShock", "OnTargetHit", "targetHitCount", "createdPS", each: true, late: Late.GoOn, copiesWait: true);
-            Cast(Catcher.TeleStrike, "TeleStrikeState", "OnTargetHit", "targetHit", "atkStarted", late: Late.Resume, ends: true, slides: true);
-            Cast(Catcher.ShockWhip, "UseShockWhip", "OnTargetHit", "targetList", each: true, over: "groundAtkDone", moves: true);
-            Cast(Catcher.EarthRebound, "UseEarthRebound", "OnTargetHit", "targetHit", late: Late.GoOn, moves: true);
-            Cast(Catcher.FlameWolf, "UseFlameWolf", "OnTargetHit", "targetHit", moves: true);
-            Cast(Catcher.TornadoKick, "UseTornadoKick", "OnTargetHit", "targetHit", "kickStarted");
-            Cast(Catcher.ShieldCharge, "UseShieldCharge", "OnTargetHit", "targetHit", "dashStarted", over: "explodeStarted", moves: true);
-            Cast(Catcher.ExplosiveCharge, "UseExplosiveCharge", "OnTargetHit", null, each: true, late: Late.StillDo);
-            Cast(Catcher.EarthDrill, "UseEarthDrill", "OnTargetHit", "targetHit", "dashInitialized", over: "dashCompleted", ends: true);
-            Cast(Catcher.FrostSurf, "UseFrostSurf", "OnTargetHit", "dashTimer", moves: true, copiesWait: true); // its player's own touch counts on the host: OwnTouchWire.Counts
-            Cast(Catcher.BlazingBlitz, "UseBlazingBlitz", "SetHitTarget", "targetHit", over: "comboFinished", ends: true, slides: true);
-            Cast(Catcher.HeroicLeap, "UseHeroicLeap", "SetHitTarget", "targetHit", over: "hasJumped", moves: true);
-            Cast(Catcher.CupidArrow, "UseMindControlCloud", "OnTargetHit", null, each: true, late: Late.StillDo);
-            Cast(Catcher.FlamePunch, "UseFlamePunch", "OnTargetHit", "movementStopped", "currentFP", over: "jumpStarted", moves: true); // only at an enemy that cannot be carried along
-            Cast(Catcher.BlazingCombo, "UseBlazingCombo", "OnTargetHit", "targetStop", "delayStarted", over: "delayCompleted", moves: true); // as above, wizards too
-            Cast(Catcher.FreezingLunge, "FreezingLungeState", "OnTargetHit", "movementStopped", "dashInitiated", over: "ultCompleted", moves: true); // the signature's only
+            Cast(Catcher.PiercingShock, nameof(Player.UsePiercingShock), nameof(Player.UsePiercingShock.OnTargetHit), nameof(Player.UsePiercingShock.targetHitCount), nameof(Player.UsePiercingShock.createdPS), each: true, late: Late.GoOn, copiesWait: true);
+            Cast(Catcher.TeleStrike, nameof(Player.TeleStrikeState), nameof(Player.TeleStrikeState.OnTargetHit), nameof(Player.TeleStrikeState.targetHit), nameof(Player.TeleStrikeState.atkStarted), late: Late.Resume, ends: true, slides: true);
+            Cast(Catcher.ShockWhip, nameof(Player.UseShockWhip), nameof(Player.UseShockWhip.OnTargetHit), nameof(Player.UseShockWhip.targetList), each: true, over: nameof(Player.UseShockWhip.groundAtkDone), moves: true);
+            Cast(Catcher.EarthRebound, nameof(Player.UseEarthRebound), nameof(Player.UseEarthRebound.OnTargetHit), nameof(Player.UseEarthRebound.targetHit), late: Late.GoOn, moves: true);
+            Cast(Catcher.FlameWolf, nameof(Player.UseFlameWolf), nameof(Player.UseFlameWolf.OnTargetHit), nameof(Player.UseFlameWolf.targetHit), moves: true);
+            Cast(Catcher.TornadoKick, nameof(Player.UseTornadoKick), nameof(Player.UseTornadoKick.OnTargetHit), nameof(Player.UseTornadoKick.targetHit), nameof(Player.UseTornadoKick.kickStarted));
+            Cast(Catcher.ShieldCharge, nameof(Player.UseShieldCharge), nameof(Player.UseShieldCharge.OnTargetHit), nameof(Player.UseShieldCharge.targetHit), nameof(Player.UseShieldCharge.dashStarted), over: nameof(Player.UseShieldCharge.explodeStarted), moves: true);
+            Cast(Catcher.ExplosiveCharge, nameof(Player.UseExplosiveCharge), nameof(Player.UseExplosiveCharge.OnTargetHit), null, each: true, late: Late.StillDo);
+            Cast(Catcher.EarthDrill, nameof(Player.UseEarthDrill), nameof(Player.UseEarthDrill.OnTargetHit), nameof(Player.UseEarthDrill.targetHit), nameof(Player.UseEarthDrill.dashInitialized), over: nameof(Player.UseEarthDrill.dashCompleted), ends: true);
+            Cast(Catcher.FrostSurf, nameof(Player.UseFrostSurf), nameof(Player.UseFrostSurf.OnTargetHit), nameof(Player.UseFrostSurf.dashTimer), moves: true, copiesWait: true); // its player's own touch counts on the host: OwnTouchWire.Counts
+            Cast(Catcher.BlazingBlitz, nameof(Player.UseBlazingBlitz), nameof(Player.UseBlazingBlitz.SetHitTarget), nameof(Player.UseBlazingBlitz.targetHit), over: nameof(Player.UseBlazingBlitz.comboFinished), ends: true, slides: true);
+            Cast(Catcher.HeroicLeap, nameof(Player.UseHeroicLeap), nameof(Player.UseHeroicLeap.SetHitTarget), nameof(Player.UseHeroicLeap.targetHit), over: nameof(Player.UseHeroicLeap.hasJumped), moves: true);
+            Cast(Catcher.CupidArrow, nameof(Player.UseMindControlCloud), nameof(Player.UseMindControlCloud.OnTargetHit), null, each: true, late: Late.StillDo);
+            Cast(Catcher.FlamePunch, nameof(Player.UseFlamePunch), nameof(Player.UseFlamePunch.OnTargetHit), nameof(Player.UseFlamePunch.movementStopped), nameof(Player.UseFlamePunch.currentFP), over: nameof(Player.UseFlamePunch.jumpStarted), moves: true); // only at an enemy that cannot be carried along
+            Cast(Catcher.BlazingCombo, nameof(Player.UseBlazingCombo), nameof(Player.UseBlazingCombo.OnTargetHit), nameof(Player.UseBlazingCombo.targetStop), nameof(Player.UseBlazingCombo.delayStarted), over: nameof(Player.UseBlazingCombo.delayCompleted), moves: true); // as above, wizards too
+            Cast(Catcher.FreezingLunge, nameof(Player.FreezingLungeState), nameof(Player.FreezingLungeState.OnTargetHit), nameof(Player.FreezingLungeState.movementStopped), nameof(Player.FreezingLungeState.dashInitiated), over: nameof(Player.FreezingLungeState.ultCompleted), moves: true); // the signature's only
             Thing(Catcher.ReboundRock, typeof(EarthRebound));
             Thing(Catcher.Boulder, typeof(ExplodingBoulder), fliesOn: true);
             Thing(Catcher.WindBall, typeof(WindBall), fliesOn: true, copiesWait: true); // it bursts as the flame does, and a burst that is taken back is seen twice
             Thing(Catcher.VacuumFlame, typeof(VacuumFlame), fliesOn: true, copiesWait: true);
-            Thing(Catcher.Twister, typeof(Twister), "hitCount", each: true); // only those of enemies stay at whom they meet, for so many hits; a wizard's flies on
+            Thing(Catcher.Twister, typeof(Twister), nameof(Twister.hitCount), each: true); // only those of enemies stay at whom they meet, for so many hits; a wizard's flies on
             Thing(Catcher.ChargedArrow, typeof(WindArcherChargedArrow), fliesOn: true, copiesWait: true);
             Thing(Catcher.WaterBall, typeof(WaterBallProjectile), fliesOn: true);
             Thing(Catcher.CurrentBurst, typeof(CurrentBurst), fliesOn: true);
-            Thing(Catcher.ChaosBall, typeof(ChaosBall), begun: "subProjList", copiesWait: true); // the small balls around it are of the same type, have none and meet nobody in this way
+            Thing(Catcher.ChaosBall, typeof(ChaosBall), begun: nameof(ChaosBall.subProjList), copiesWait: true); // the small balls around it are of the same type, have none and meet nobody in this way
             Thing(Catcher.Rogue, typeof(PhantomRogue), copiesWait: true);
             // The signature's drop a bomb on each one. A friend's copy waits for the word, which is as late as the copy itself: the host's flew past a wizard, and on that player's own screen the bolas
             // wound round him for 0.8 s with its crack (moments-random-versus 2026-12-30_19-09-33, 171.9 s).
             Thing(Catcher.Bolas, typeof(PoisonBolasProjectile), null, copiesWait: true);
-            Thing(Catcher.Lunge, typeof(ChaosLunge), null, method: "OnTargetEntHit");
-            Thing(Catcher.ChaosPillar, typeof(ChaosPillar), begun: "readyComplete", over: "attackComplete", stands: true, clock: "hitStopwatchID");
-            Thing(Catcher.ChaosBeam, typeof(ChaosBeam), begun: "beamActive", stands: true, clock: "hitStopwatchID"); // active from its Start to its end
-            Thing(Catcher.ChaosCircle, typeof(ChaosCircle), over: "attackComplete", stands: true, clock: "hitStopwatchID");
+            Thing(Catcher.Lunge, typeof(ChaosLunge), null, method: nameof(ChaosLunge.OnTargetEntHit));
+            Thing(Catcher.ChaosPillar, typeof(ChaosPillar), begun: nameof(ChaosPillar.readyComplete), over: nameof(ChaosPillar.attackComplete), stands: true, clock: nameof(ChaosPillar.hitStopwatchID));
+            Thing(Catcher.ChaosBeam, typeof(ChaosBeam), begun: nameof(ChaosBeam.beamActive), stands: true, clock: nameof(ChaosBeam.hitStopwatchID)); // active from its Start to its end
+            Thing(Catcher.ChaosCircle, typeof(ChaosCircle), over: nameof(ChaosCircle.attackComplete), stands: true, clock: nameof(ChaosCircle.hitStopwatchID));
             // What it calls circles around the one that it met first. In versus it touches two wizards in the same step, and which one comes first is chance on every screen.
-            Thing(Catcher.LightningSword, typeof(LightningSword), "targetTrans", method: "OnEntityHit", copiesWait: true);
-            Thing(Catcher.IonSpike, typeof(IonSpike), "hitList", each: true, begun: "isEmpowered", stands: true);
+            Thing(Catcher.LightningSword, typeof(LightningSword), nameof(LightningSword.targetTrans), method: nameof(LightningSword.OnEntityHit), copiesWait: true);
+            Thing(Catcher.IonSpike, typeof(IonSpike), nameof(IonSpike.hitList), each: true, begun: nameof(IonSpike.isEmpowered), stands: true);
             Thing(Catcher.FlameTrap, typeof(FlameTrap), stands: true, waits: true);
-            Thing(Catcher.VineTrap, typeof(VineTrap), "markedForDestroy", stands: true, method: "EntityEventHandler", mark: VineHasClosed, waits: true);
+            Thing(Catcher.VineTrap, typeof(VineTrap), nameof(VineTrap.markedForDestroy), stands: true, method: nameof(VineTrap.EntityEventHandler), mark: VineHasClosed, waits: true);
             Thing(Catcher.Falcon, typeof(WindFalcon), fliesOn: true, mark: falcon => FalconMet((WindFalcon)falcon));
-            Thing(Catcher.Tendril, typeof(CreepingTendril), "queueEndAttack", stands: true, method: "OnTargetColHit");
+            Thing(Catcher.Tendril, typeof(CreepingTendril), nameof(CreepingTendril.queueEndAttack), stands: true, method: nameof(CreepingTendril.OnTargetColHit));
             Thing(Catcher.DragonStomp, typeof(DragonStomp), null, stands: true, mark: stomp => SlowedDown((DragonStomp)stomp));
-            Thing(Catcher.EarthWheel, typeof(EarthWheel), "entityHit", method: "EntityHit", copiesWait: true);
-            Thing(Catcher.Claymore, typeof(BoltClaymore), "detonated", method: "OnInitialImpact", copiesWait: true);
-            Thing(Catcher.AirTrap, typeof(AirSlideTrap), "detonated", begun: "primed", stands: true, method: "Detonate", waits: true);
-            Thing(Catcher.StormSword, typeof(SwordStorm), "hitCount", stands: true, method: "IncrementHitCounter", mark: sword => StrikesLeft(sword) > 0 ? 0 : 1);
-            Thing(Catcher.Vine, typeof(VineJumpWhip), null, over: "atkCompleted", copiesWait: true); // each touch counts, the last one is leapt to
+            Thing(Catcher.EarthWheel, typeof(EarthWheel), nameof(EarthWheel.entityHit), method: nameof(EarthWheel.EntityHit), copiesWait: true);
+            Thing(Catcher.Claymore, typeof(BoltClaymore), nameof(BoltClaymore.detonated), method: nameof(BoltClaymore.OnInitialImpact), copiesWait: true);
+            Thing(Catcher.AirTrap, typeof(AirSlideTrap), nameof(AirSlideTrap.detonated), begun: nameof(AirSlideTrap.primed), stands: true, method: nameof(AirSlideTrap.Detonate), waits: true);
+            Thing(Catcher.StormSword, typeof(SwordStorm), nameof(SwordStorm.hitCount), stands: true, method: nameof(SwordStorm.IncrementHitCounter), mark: sword => StrikesLeft(sword) > 0 ? 0 : 1);
+            Thing(Catcher.Vine, typeof(VineJumpWhip), null, over: nameof(VineJumpWhip.atkCompleted), copiesWait: true); // each touch counts, the last one is leapt to
         }
 
-        internal static readonly AccessTools.FieldRef<WindFalcon, bool> FalconDives = AccessTools.FieldRefAccess<WindFalcon, bool>("targetHit");
-        internal static readonly AccessTools.FieldRef<WindFalcon, bool> CallsFive = AccessTools.FieldRefAccess<WindFalcon, bool>("isUltimate");
-
         // The signature's has called five as soon as it is no longer marked as one. Only the signature's ends at its first touch.
-        internal static int FalconMet(WindFalcon falcon) => FalconDives(falcon) || falcon.disableOnHit && !CallsFive(falcon) ? 1 : 0;
-
-        private static readonly FieldInfo Strikes = AccessTools.Field(typeof(SwordStorm), "hitCount");
-        internal static readonly FieldInfo MostStrikes = AccessTools.Field(typeof(SwordStorm), "maxHitCount"); // static
+        internal static int FalconMet(WindFalcon falcon) => falcon.targetHit || falcon.disableOnHit && !falcon.isUltimate ? 1 : 0;
 
         // The swords of the enhanced Sword Storm are let go when their time is over or after their last strike, and fly on for a quarter of a second. The game ends one that is let go once more.
-        internal static readonly AccessTools.FieldRef<SwordStorm, bool> IsLetGo = AccessTools.FieldRefAccess<SwordStorm, bool>("isReleased");
 
-        private static int StrikesLeft(object sword) => (int)MostStrikes.GetValue(null) - (int)Strikes.GetValue(sword);
+        private static int StrikesLeft(object sword) => SwordStorm.maxHitCount - ((SwordStorm)sword).hitCount;
 
         // The first Creeping Tendril goes along with its wizard; those that grow from whom it met stand.
-        private static readonly AccessTools.FieldRef<CreepingTendril, bool> GoesAlong = AccessTools.FieldRefAccess<CreepingTendril, bool>("initialAttackMode");
 
         // Which of the three lunges of the signature this is, from 1.
-        private static readonly AccessTools.FieldRef<Player.FreezingLungeState, int> LungesDone = AccessTools.FieldRefAccess<Player.FreezingLungeState, int>("ultCounter");
 
         // Its way for each step begins at one unit.
         private static int SlowedDown(DragonStomp stomp) => 1000 - Mathf.RoundToInt(Mathf.Min(1f, stomp.moveVector.magnitude) * 999f);
@@ -227,17 +214,9 @@ namespace WolMultiplayer
         private static TouchUndo.Flight? _flightBefore; // the same of a ball
         private static readonly HashSet<object> _onlyByWord = new HashSet<object>(); // what was taken back: it would touch the same one again at its next blow
 
-        private static readonly MethodInfo Scale = AccessTools.DeclaredMethod(typeof(BabylonScales), "ApplyDoT");
-        private static readonly AccessTools.FieldRef<BabylonScales, float> TimeOff = AccessTools.FieldRefAccess<BabylonScales, float>("cdrValue");
+        private static readonly MethodInfo Scale = AccessTools.DeclaredMethod(typeof(BabylonScales), nameof(BabylonScales.ApplyDoT));
         private static readonly SharedSearch<BabylonScales> _scales = new SharedSearch<BabylonScales>(() => Object.FindObjectsOfType<BabylonScales>());
         private static readonly Dictionary<string, float>[] _rest = new Dictionary<string, float>[NetManager.MaxSlots]; // of each wizard's cooldowns before the last scales
-
-        private static readonly MethodInfo Charm = AccessTools.DeclaredMethod(typeof(Player.UseMindControlCloud), "SetBuffStatus");
-        private static readonly FieldInfo Charmed = AccessTools.Field(typeof(Player.UseMindControlCloud), "currentTarget");
-        private static readonly MethodInfo Show = AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), "ToggleObjects");
-        private static readonly FieldInfo BoltsMade = AccessTools.Field(typeof(Player.UsePiercingShock), "createdLS");
-        private static readonly FieldInfo Jumps = AccessTools.Field(typeof(Player.UseEarthRebound), "comboCounter");
-        private static readonly FieldInfo MostJumps = AccessTools.Field(typeof(Player.UseEarthRebound), "maxComboCount");
 
 #if DEBUG
         internal struct Entry
@@ -340,8 +319,6 @@ namespace WolMultiplayer
         private static Entity? _foeOfWord;
         private static bool _scalesTouched;
         private static int _helpedByWord; // a bit for each wizard
-        private static readonly AccessTools.FieldRef<BabylonScales, bool> RingIsOver = AccessTools.FieldRefAccess<BabylonScales, bool>("attackCompleted");
-        private static readonly MethodInfo ScalesTouch = AccessTools.DeclaredMethod(typeof(BabylonScales), "OnTargetHit");
 
         private static void ForgetTouch()
         {
@@ -360,9 +337,9 @@ namespace WolMultiplayer
 
         private static void BringTouch()
         {
-            if (WordFirst < 0 || !_wordDone || _scalesTouched || _scalesOfWord == null || _foeOfWord == null || !RingIsOver(_scalesOfWord)) return;
+            if (WordFirst < 0 || !_wordDone || _scalesTouched || _scalesOfWord == null || _foeOfWord == null || !_scalesOfWord.attackCompleted) return;
             Note(Catcher.ScalesHelp, WordFirst, KeyOf(_foeOfWord), "brought", 0);
-            ScalesTouch.Invoke(_scalesOfWord, new object[] { _foeOfWord });
+            _scalesOfWord.OnTargetHit(_foeOfWord);
         }
 
         // How long it still flies as it met somebody, in ms.
@@ -405,20 +382,20 @@ namespace WolMultiplayer
                         if (kind.By == by)
                         {
                             h.Patch(kind.Meet, prefix: Own(nameof(Meets)), postfix: Own(nameof(HasMet)));
-                            if (IsNoShot(kind)) h.Patch(AccessTools.DeclaredMethod(kind.Type, "Start") ?? throw new MissingMethodException(kind.Type.Name, "Start"), postfix: Own(nameof(ThingIsHere)));
+                            if (IsNoShot(kind)) h.Patch(AccessTools.DeclaredMethod(kind.Type, nameof(AirSlideTrap.Start)) ?? throw new MissingMethodException(kind.Type.Name, nameof(AirSlideTrap.Start)), postfix: Own(nameof(ThingIsHere)));
                         }
                 };
             }
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseBlazingBlitz), "Update"), prefix: Own(nameof(WaitsAtTheDead)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseBlazingBlitz), "FixedUpdate"), prefix: Own(nameof(StrikesNoDead)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileAttackState), "CreateProjectile"), postfix: Own(nameof(OneIsHere)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "CreateProjectile"), postfix: Own(nameof(OneIsHere)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseBlazingBlitz), nameof(Player.UseBlazingBlitz.Update)), prefix: Own(nameof(WaitsAtTheDead)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseBlazingBlitz), nameof(Player.UseBlazingBlitz.FixedUpdate)), prefix: Own(nameof(StrikesNoDead)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileAttackState), nameof(Player.ProjectileAttackState.CreateProjectile)), postfix: Own(nameof(OneIsHere)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.CreateProjectile)), postfix: Own(nameof(OneIsHere)));
             yield return () => h.Patch(Scale, postfix: Own(nameof(Scaled)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "StartCooldownTimer"), postfix: Own(nameof(RestBegins)));
-            yield return () => h.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), prefix: Own(nameof(CharmSounds)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlamePunch), "OnEnter"), prefix: Own(nameof(LeapsShortAgain)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.StartCooldownTimer)), postfix: Own(nameof(RestBegins)));
+            yield return () => h.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), prefix: Own(nameof(CharmSounds)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlamePunch), nameof(Player.UseFlamePunch.OnEnter)), prefix: Own(nameof(LeapsShortAgain)));
 #if DEBUG
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(BabylonScales), "OnTargetHit"), prefix: Own(nameof(ScalesMeet)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(BabylonScales), nameof(BabylonScales.OnTargetHit)), prefix: Own(nameof(ScalesMeet)));
 #endif
         }
 
@@ -430,7 +407,7 @@ namespace WolMultiplayer
             foreach (var kind in _kinds)
                 if (kind.Flying != null && kind.Type.IsInstanceOfType(__result)) kind.Flying.Soon();
             // It hums from its first picture on. The host's went off before that and never did.
-            if (__result is BoltClaymore mine && WordIsHere(Catcher.Claymore, CasterOf(mine))) _nextHum.SetValue(mine, ChaosStopwatch.Begin(HumRestSec));
+            if (__result is BoltClaymore mine && WordIsHere(Catcher.Claymore, CasterOf(mine))) mine.idleAudioStopwatchID = ChaosStopwatch.Begin(HumRestSec);
         }
 
         // Rocks, beams, pillars, swords: no CreateProjectile makes them, so OneIsHere never sees them. Rogues and vines are looked for in every frame already (FollowThing).
@@ -455,9 +432,8 @@ namespace WolMultiplayer
             all.Frame(Time.time);
             all.Look(Time.time);
         }
-#endif
 
-        private static readonly FieldInfo _nextHum = AccessTools.Field(typeof(BoltClaymore), "idleAudioStopwatchID");
+#endif
         private const float HumRestSec = 0.25f; // the game's shortest pause between two of its hums
 
         // A word about one of these is here and has not found it yet.
@@ -476,7 +452,7 @@ namespace WolMultiplayer
                 var state = wizard == null || wizard.fsm == null ? null : wizard.fsm.currentState as Player.SkillState;
                 var by = Catcher.Vine;
                 bool can = false;
-                if (state is Player.UseVineJump vine) can = !VineIsBack(vine);
+                if (state is Player.UseVineJump vine) can = !vine.atkCompleted;
                 else if (state != null && _kinds.Find(k => (k.Moves || k.Slides) && k.Type == state.GetType()) is Kind kind)
                 {
                     by = kind.By;
@@ -484,11 +460,11 @@ namespace WolMultiplayer
                     // for the first of its three (soak-versus-4p 2026-12-29_22-02-09, 77.6 s).
                     // Earth Rebound decides in one frame whether it leaps back. Each frame that the word comes later the guests' wizard is 0.2 units further back.
                     can = !IsOn(kind.Over, state) && (by != Catcher.FreezingLunge || state.isUltimate) && !(by == Catcher.ShockWhip && WhipIsOver(state))
-                        && !(by == Catcher.EarthRebound && HadItsCast(state) && !LeapsBack((Player.UseEarthRebound)state));
+                        && !(by == Catcher.EarthRebound && state.skillExecuted && !((Player.UseEarthRebound)state).jumpStarted);
                 }
                 var cast = can ? AttackDice.LastCast(slot, Array.IndexOf(wizard!.assignedSkills, state)) : default(CastId);
                 // At a pot too, of which nobody is told: then the guests' leaps by itself.
-                if (can && cast.IsKnown && state is Player.UseEarthRebound rebound && ReboundMet(rebound)) _ends.Met(slot, by, cast, 0);
+                if (can && cast.IsKnown && state is Player.UseEarthRebound rebound && rebound.targetHit) _ends.Met(slot, by, cast, 0);
                 if (_ends.Ended(slot, can && cast.IsKnown, by, cast, can && by == Catcher.FreezingLunge ? NumberOf(state!) : 0, out var nobody))
                 {
                     Vector2 lands = LeapPlaces.LandsAt(wizard);
@@ -555,24 +531,17 @@ namespace WolMultiplayer
             if (_scalesOfWord == null || _foeOfWord == null) ForgetTouch(); // Unity's null: also one that is gone
 #endif
         }
-
-        // The last rock of Earth Rebound lets its wizard leap back four units if it meets somebody. An enemy that had died just before it on the host and just after it on both guests let him
-        // leap there only: 0.37 s in which his player could do nothing, and then 4.4 units back in a tenth of a second (soak-coop-3p 2026-12-30_08-35-52, 372.9 s).
-        private static readonly AccessTools.FieldRef<Player.UseEarthRebound, bool> ReboundMet = AccessTools.FieldRefAccess<Player.UseEarthRebound, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<Player.UseEarthRebound, bool> LeapsBack = AccessTools.FieldRefAccess<Player.UseEarthRebound, bool>("jumpStarted");
-        private static readonly AccessTools.FieldRef<Player.BaseJumpState, bool> HasLanded = AccessTools.FieldRefAccess<Player.BaseJumpState, bool>("hasLanded");
-        private static readonly AccessTools.FieldRef<Player.BaseJumpState, Vector2> LeaptFrom = AccessTools.FieldRefAccess<Player.BaseJumpState, Vector2>("startPosition");
         private static readonly CastId[] _noLeap = new CastId[NetManager.MaxSlots]; // guest: each wizard's last cast that met nobody on the host, or takes nobody along. A friend's copy may touch somebody after the word
 
         // The host's does not leap. The leap here ends where it began, which is where the host's stands, and as on the host no rock bursts. False: it does not leap here, or has landed.
         private static bool StaysThere(int caster, CastId cast)
         {
             var wizard = TargetCaughtSync.WizardAt((byte)caster);
-            if (wizard == null || wizard.fsm == null || !(wizard.fsm.currentState is Player.UseEarthRebound rebound) || HasLanded(rebound) && LeapsBack(rebound)
+            if (wizard == null || wizard.fsm == null || !(wizard.fsm.currentState is Player.UseEarthRebound rebound) || rebound.hasLanded && rebound.jumpStarted
                 || !AttackDice.LastCast(caster, cast.Skill).Equals(cast)) return false;
-            ReboundMet(rebound) = false;
-            if (!LeapsBack(rebound)) return false; // the game ends the cast by itself
-            Vector2 at = LeaptFrom(rebound);
+            rebound.targetHit = false;
+            if (!rebound.jumpStarted) return false; // the game ends the cast by itself
+            Vector2 at = rebound.startPosition;
             float far = Vector2.Distance(at, wizard.transform.position);
             wizard.transform.position = new Vector3(at.x, at.y, wizard.transform.position.z);
             wizard.rigidbody2D.position = at;
@@ -581,8 +550,6 @@ namespace WolMultiplayer
             ThrottledLog.Info("rebound-stays", $"[Meets] P{caster}'s Earth Rebound met nobody on the host: its leap back ends after {far:F1} units", burst: 5);
             return true;
         }
-
-        private static readonly FieldInfo SlideClock = AccessTools.Field(typeof(Player.SlideState), "slideStopwatch"), ClockId = AccessTools.Field(typeof(ChaosQuickStopwatch), "cswID");
 
         // A Blazing Blitz or Tele Strike that met nobody slides on. TakeBack waits until the host's wizard stands or walks, which is after its slide: until then the copy went on
         // striking at nobody, four blows of a Blitz in 0.25 s on both guests (soak-coop-3p 2026-12-29_07-31-13, 1452.2 s). False: this is none of them, or the host's has slid already.
@@ -596,7 +563,7 @@ namespace WolMultiplayer
             if (meeting.By == Catcher.TeleStrike) wizard.movement.dashVector = state.inputVector; // as the game does; Blazing Blitz slides on the way of its dash
             wizard.fsm.ChangeState(left > 0f ? Player.SlideState.staticID : wizard.fsm.defaultStateName);
             if (left > 0f && left < MeetingBook.SlideSec && wizard.fsm.currentState is Player.SlideState slide)
-                ClockId.SetValue(SlideClock.GetValue(slide), ChaosStopwatch.Begin(left));
+                ((ChaosQuickStopwatch)slide.slideStopwatch).cswID = ChaosStopwatch.Begin(left);
 #if DEBUG
             Note(meeting.By, meeting.Caster, meeting.Target, "slid", wizard.fsm.currentState is Player.SlideState ? 1 : 0);
 #endif
@@ -729,7 +696,7 @@ namespace WolMultiplayer
 
         // The dice of what made it tell a pillar, a circle, a beam or a spike apart. None: of a cast begun before this guest joined.
         // Rogues and water balls too, of which one wizard has several in the air.
-        private static int NumberOf(object who) => who is Player.FreezingLungeState lunge ? LungesDone(lunge) + 1
+        private static int NumberOf(object who) => who is Player.FreezingLungeState lunge ? lunge.ultCounter + 1
             : who is ChaosPillar || who is ChaosCircle || who is ChaosBeam || who is IonSpike || who is SwordStorm || who is PhantomRogue
             || who is WaterBallProjectile ? AttackDice.SeedOf((MonoBehaviour)who) : 0;
 
@@ -984,7 +951,7 @@ namespace WolMultiplayer
 #endif
             if (kind.By == Catcher.EarthRebound && IsGuest && CasterOf(__instance) is int by && by >= 0 && _noLeap[by].IsKnown && CastOf(__instance, by).Equals(_noLeap[by]))
             {
-                ReboundMet((Player.UseEarthRebound)__instance) = false;
+                ((Player.UseEarthRebound)__instance).targetHit = false;
                 return;
             }
             var target = TouchedBy(__0) ?? StruckNobody(kind, __instance, __0);
@@ -1129,7 +1096,7 @@ namespace WolMultiplayer
 
         /// <summary>How many bolts of this wizard are springing back from somebody.</summary>
         internal static int BoltsThatMet(int caster) => System.Array.FindAll(AutoTest.SceneThings.All<CurrentBurst>(), one => one != null && one.gameObject.activeInHierarchy && CasterOf(one) == caster
-            && (bool)AccessTools.Field(typeof(CurrentBurst), "targetHit").GetValue(one)).Length;
+            && one.targetHit).Length;
 #endif
 
         private static void Take(TargetCaught word)
@@ -1231,18 +1198,16 @@ namespace WolMultiplayer
         }
 
         // Before its jump has landed the board meets nobody.
-        internal static bool Rides(Player.SkillState state) => state is Player.UseFrostSurf surf && HasLanded(surf);
+        internal static bool Rides(Player.SkillState state) => state is Player.UseFrostSurf surf && surf.hasLanded;
 
         // As the game asks. In co-op no wizard is touched.
         private static bool CanStop(Entity target) => target.health != null && target.health.ignoreGrab && target.health.CurrentHealthValue > 0 && (!(target is Player) || GameController.pvpOn)
             && target.hurtBoxCollider != null && target.hurtBoxCollider.enabled && target.hurtBoxCollider.gameObject.activeInHierarchy;
 
-        private static readonly AccessTools.FieldRef<Player.UseFrostSurf, Surfboard?> BoardOf = AccessTools.FieldRefAccess<Player.UseFrostSurf, Surfboard?>("curSurfboard");
-
         // How far the target's body is from the farthest that the board reaches, on this screen. The box of its attack is on for some moments only and has no bounds in between.
         private static float Gap(Player.SkillState state, Entity target)
         {
-            var board = state is Player.UseFrostSurf surf ? BoardOf(surf) : null;
+            var board = state is Player.UseFrostSurf surf ? surf.curSurfboard : null;
             if (board == null || board.attack == null || board.attack.collider == null) return float.MaxValue;
             var box = board.attack.collider;
             Vector2 half = box is BoxCollider2D square ? 0.5f * square.size : box is CircleCollider2D circle ? new Vector2(circle.radius, 0f) : box is CapsuleCollider2D capsule ? 0.5f * capsule.size : Vector2.zero;
@@ -1439,7 +1404,7 @@ namespace WolMultiplayer
                     return true;
                 }
             }
-            if (runs && (kind.Begun != null && !IsOn(kind.Begun, state) || kind.By == Catcher.EarthRebound && (int)Jumps.GetValue(state) < (int)MostJumps.GetValue(state)))
+            if (runs && (kind.Begun != null && !IsOn(kind.Begun, state) || kind.By == Catcher.EarthRebound && ((Player.UseEarthRebound)state).comboCounter < ((Player.UseEarthRebound)state).maxComboCount))
                 return false;
             // A friend's copy can hear of it before the first step of its dash. Its own touch comes first then, with all that it shows.
             if (runs && LateMeets.JustBegan(state)) return false;
@@ -1463,12 +1428,12 @@ namespace WolMultiplayer
                 Shown(kind, word, state, late: true);
                 return true;
             }
-            bool boltsThere = kind.By == Catcher.PiercingShock && Marked(kind, state) > 0 && (bool)BoltsMade.GetValue(state);
+            bool boltsThere = kind.By == Catcher.PiercingShock && Marked(kind, state) > 0 && ((Player.UsePiercingShock)state).createdLS;
             if (runs && kind.Late == Late.GoOn && !boltsThere)
             {
                 // It has seen that it met nobody and waits for the end of its pose. The game looks once more.
                 state.skillExecuted = false;
-                if (kind.By == Catcher.PiercingShock) BoltsMade.SetValue(state, false);
+                if (kind.By == Catcher.PiercingShock) ((Player.UsePiercingShock)state).createdLS = false;
             }
             if (kind.By == Catcher.TeleStrike) StrikeFrom(wizard, new Vector2(word.X, word.Y));
             Do(kind, state, target);
@@ -1551,7 +1516,7 @@ namespace WolMultiplayer
             if (IsBusy) return false;
 #endif
             TakeUp(wizard, state);
-            Show.Invoke(state, new object[] { false });
+            ((Player.TeleStrikeState)state).ToggleObjects(false);
             LateMeets.Resumes(state);
             return true;
         }
@@ -1564,10 +1529,6 @@ namespace WolMultiplayer
             wizard.movement.EndMovement();
         }
 
-        private static readonly AccessTools.FieldRef<Player.UseVineJump, Vector2> LeapsTo = AccessTools.FieldRefAccess<Player.UseVineJump, Vector2>("targetPosition");
-        private static readonly AccessTools.FieldRef<Player.UseVineJump, bool> VineIsBack = AccessTools.FieldRefAccess<Player.UseVineJump, bool>("atkCompleted");
-        private static readonly AccessTools.FieldRef<Player.UseVineJump, bool> HasLeapt = AccessTools.FieldRefAccess<Player.UseVineJump, bool>("jumpStarted");
-
         // The vine is back an eighth of a second after it was out. With a longer round trip the own wizard has come to rest where it was by then: it met nobody
         // here. The host's leaps, so this one still does; else it would stand there for half a second and then be drawn there.
         // False: not yet.
@@ -1577,16 +1538,16 @@ namespace WolMultiplayer
             if (wizard == null || wizard.fsm == null || target.hurtBoxTransform == null || !(wizard.assignedSkills[word.Cast.Skill] is Player.UseVineJump state)
                 || !AttackDice.LastCast(word.Caster, word.Cast.Skill).Equals(word.Cast)) return false; // it has yet to begin here
             bool runs = ReferenceEquals(wizard.fsm.currentState, state);
-            if (runs && !(VineIsBack(state) && HasLeapt(state))) return false; // its vine is not to be seen yet, or its leap begins in the next frame
+            if (runs && !(state.atkCompleted && state.jumpStarted)) return false; // its vine is not to be seen yet, or its leap begins in the next frame
             bool isFree = runs || wizard.fsm.currentState is Player.SlideState || PlayerStateSync.IsFree(wizard);
-            if (LeapsTo(state) != Vector2.zero || wizard.IsDead || !isFree || wizard.playerID == NetManager.OwnSlot && NetManager.LastRttMs > ResumeMs)
+            if (state.targetPosition != Vector2.zero || wizard.IsDead || !isFree || wizard.playerID == NetManager.OwnSlot && NetManager.LastRttMs > ResumeMs)
             {
                 if (wizard.playerID == NetManager.OwnSlot) OwnActionPrediction.IsElsewhere();
                 NoteDropped(word, "over", runs ? 1 : 0); // it leapt to somebody here, or does something else by now
                 return true;
             }
             TakeUp(wizard, state);
-            LeapsTo(state) = target.hurtBoxTransform.position;
+            state.targetPosition = target.hurtBoxTransform.position;
             // Its cast has been announced once already: relics count that.
             var relics = wizard.skillExecEventHandlers;
             wizard.skillExecEventHandlers = null;
@@ -1674,7 +1635,7 @@ namespace WolMultiplayer
                     // A tendril that still goes along with its wizard is not told by its place. The guest's cast is ahead of the host's by the way there
                     // and back, and the cast carries the wizard on: in versus 2.5 units in 0.17 s, and the guest's tendril was too far from where the
                     // host's had touched, so nothing grew from that one here (arcana-meets-versus 2026-12-28_14-28-45, guest-misses-Tendril-guest).
-                    if (free && one is CreepingTendril tendril && GoesAlong(tendril)) away = 0f;
+                    if (free && one is CreepingTendril tendril && tendril.initialAttackMode) away = 0f;
                     if (one is VineJumpWhip) away = 0f; // a wizard has one at a time
                     if (Closest.Same(SeedNumber(one), word.Thing)) away = 0f;
                     if (away >= beside || bestFree && !free || (free == bestFree && away >= least)) continue;
@@ -1836,45 +1797,37 @@ namespace WolMultiplayer
         {
             // The rebound follows whom it met; the lunge flies on along its wizard's way; what the sword calls comes around whom it met; a falcon
             // turns towards its target by itself, but the signature's calls its five where it is; the claymore has gone off where it was.
-            if (thing is BoltClaymore mine && (bool)AccessTools.Field(typeof(BoltClaymore), "detonated").GetValue(mine)) return;
-            if (thing is EarthRebound || thing is ChaosLunge || thing is LightningSword || thing is WindFalcon falcon && !CallsFive(falcon) || thing is VineJumpWhip) return;
+            if (thing is BoltClaymore mine && mine.detonated) return;
+            if (thing is EarthRebound || thing is ChaosLunge || thing is LightningSword || thing is WindFalcon falcon && !falcon.isUltimate || thing is VineJumpWhip) return;
             var body = thing.GetComponent<Rigidbody2D>();
             if (body != null) body.position = to;
             thing.transform.position = new Vector3(to.x, to.y, thing.transform.position.z);
         }
 
-        private static readonly AccessTools.FieldRef<PhantomRogue, Vector2> DashWay = AccessTools.FieldRefAccess<PhantomRogue, Vector2>("initDashVec");
-
         // One that has flown past the place counts by how far beside it it flew.
         private static float Away(Component thing, Vector2 at)
         {
             Vector2 left = at - (Vector2)thing.transform.position;
-            Vector2 way = thing is Projectile shot ? shot.moveVector.normalized : thing is PhantomRogue rogue ? DashWay(rogue).normalized
+            Vector2 way = thing is Projectile shot ? shot.moveVector.normalized : thing is PhantomRogue rogue ? rogue.initDashVec.normalized
                 : thing is EarthWheel wheel ? wheel.targetVector.normalized : Vector2.zero;
             if (way == Vector2.zero) return left.magnitude;
             float ahead = Vector2.Dot(left, way);
             return (ahead < 0f ? left - way * ahead : left).magnitude;
         }
 
-        private static readonly AccessTools.FieldRef<CreepingTendril, CreepingTendril?> NextOf = AccessTools.FieldRefAccess<CreepingTendril, CreepingTendril?>("currentCT");
-        private static readonly AccessTools.FieldRef<CreepingTendril, Vector2> BeganTo = AccessTools.FieldRefAccess<CreepingTendril, Vector2>("initialRotationVec");
-        private static readonly AccessTools.FieldRef<CreepingTendril, bool> GrowsBack = AccessTools.FieldRefAccess<CreepingTendril, bool>("isEmpowered");
-        private static readonly AccessTools.FieldRef<CreepingTendril, Transform> Picture = AccessTools.FieldRefAccess<CreepingTendril, Transform>("spriteTrans");
-        private static readonly AccessTools.FieldRef<CreepingTendril, Transform> Blow = AccessTools.FieldRefAccess<CreepingTendril, Transform>("attackTrans");
-
         // The next tendril begins the way from the last one to whom that met, and swings on from there. Half a unit between the two copies of a wizard who stands right
         // before an enemy turned that by 33 degrees, and its end was 1.7 units elsewhere all the time (moved-aside 2026-12-28_21-56-38, 104.8 s).
         // at: where the host's stood.
         private static void TurnNext(CreepingTendril first, Vector2 at, Entity target)
         {
-            if (first == null || target.hurtBoxCollider == null || !(NextOf(first) is CreepingTendril next) || next == null) return;
-            Vector2 way = (Vector2)target.hurtBoxCollider.transform.position - at, was = BeganTo(next);
-            if (GrowsBack(first)) way = -way;
+            if (first == null || target.hurtBoxCollider == null || !(first.currentCT is CreepingTendril next) || next == null) return;
+            Vector2 way = (Vector2)target.hurtBoxCollider.transform.position - at, was = next.initialRotationVec;
+            if (first.isEmpowered) way = -way;
             if (way.sqrMagnitude < 1e-4f || was == Vector2.zero) return;
             float turn = Mathf.DeltaAngle(Mathf.Atan2(was.y, was.x) * Mathf.Rad2Deg, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg);
-            BeganTo(next) = way.normalized;
-            Picture(next).Rotate(0f, 0f, turn);
-            Blow(next).Rotate(0f, 0f, turn);
+            next.initialRotationVec = way.normalized;
+            next.spriteTrans.Rotate(0f, 0f, turn);
+            next.attackTrans.Rotate(0f, 0f, turn);
         }
 
         private static void Do(Kind kind, object who, Entity target)
@@ -1887,8 +1840,8 @@ namespace WolMultiplayer
             {
                 // The time of this one was over here just before the word about the host's last strike came: it flies already, and would shatter in the middle of its
                 // way, 6 units short of the host's (spells-water 2026-12-29_17-54-17, 231.4 s).
-                if (IsLetGo(sword)) return;
-                Strikes.SetValue(who, (int)MostStrikes.GetValue(null) - 1); // this is its last
+                if (sword.isReleased) return;
+                ((SwordStorm)who).hitCount = SwordStorm.maxHitCount - 1; // this is its last
             }
             _applying = true;
             try { kind.Meet.Invoke(who, new[] { given }); }
@@ -1916,26 +1869,25 @@ namespace WolMultiplayer
             ThrottledLog.Info("arcana-meets", $"[Meets] P{word.Caster}'s {word.By} met somebody on the host only; done here too{(late ? ", after its cast" : "")}", burst: 5);
         }
 
-        private static readonly FieldInfo SlamBegun = AccessTools.Field(typeof(Player.UseShockWhip), "groundAtkStarted");
-        private static readonly AccessTools.FieldRef<Player.SkillState, bool> HadItsCast = AccessTools.FieldRefAccess<Player.SkillState, bool>("skillExecuted");
+        private static readonly FieldInfo SlamBegun = AccessTools.Field(typeof(Player.UseShockWhip), nameof(Player.UseShockWhip.groundAtkStarted));
 
-        private static bool WhipIsOver(Player.SkillState whip) => HadItsCast(whip);
+        private static bool WhipIsOver(Player.SkillState whip) => whip.skillExecuted;
 
         // False: not yet.
         private static bool TakeBack(MeetingBook.Meeting meeting)
         {
             var target = meeting.Whom as Entity;
             int marked = 0;
-            if (meeting.By == Catcher.CupidArrow)
+            if (meeting.By == Catcher.CupidArrow && meeting.Who is Player.UseMindControlCloud cloud)
             {
-                if (target != null) Charm.Invoke(meeting.Who, new object[] { target, false });
-                if (ReferenceEquals(Charmed.GetValue(meeting.Who), target)) Charmed.SetValue(meeting.Who, null);
+                if (target != null) cloud.SetBuffStatus(target, false);
+                if (ReferenceEquals(cloud.currentTarget, target)) cloud.currentTarget = null;
             }
             else if (IsScales(meeting.By))
             {
                 if (target == null) return true;
                 EndScales(target);
-                if (meeting.By == Catcher.ScalesHelp && target is Player helped) GiveTimeBack(helped, meeting.Who is BabylonScales scales && !ReferenceEquals(scales, null) ? TimeOff(scales) : 0f);
+                if (meeting.By == Catcher.ScalesHelp && target is Player helped) GiveTimeBack(helped, meeting.Who is BabylonScales scales && !ReferenceEquals(scales, null) ? scales.cdrValue : 0f);
             }
             else if (_kinds.Find(k => k.By == meeting.By)?.Ends == true)
             {
@@ -2016,11 +1968,11 @@ namespace WolMultiplayer
         // ---- Babylon Scales ----
 
 #if DEBUG
-        private static bool ScalesMeet(BabylonScales __instance, Entity __0, MethodBase __originalMethod)
+        private static bool ScalesMeet(BabylonScales __instance, Entity __0)
         {
             int caster = Blind < 0 && WordFirst < 0 ? -1 : CasterOf(__instance);
             if (caster >= 0 && caster == WordFirst) _scalesTouched = true;
-            return caster < 0 || caster != Blind && !(IsGuest && Holds(caster, () => __originalMethod.Invoke(__instance, new object[] { __0 })));
+            return caster < 0 || caster != Blind && !(IsGuest && Holds(caster, () => __instance.OnTargetHit(__0)));
         }
 #endif
 
@@ -2035,7 +1987,7 @@ namespace WolMultiplayer
                 // The word took the time off already, and the game takes it off again right after this.
                 if (__1 && __0 is Player had)
                     foreach (var cooldown in had.cooldownManager.cooldowns.Values)
-                        if (cooldown.RemainingTime > 0f) cooldown.ReduceRemainingTime(-TimeOff(__instance));
+                        if (cooldown.RemainingTime > 0f) cooldown.ReduceRemainingTime(-__instance.cdrValue);
                 return;
             }
             bool here = __1 && __0 is Player && !NetManager.IsHost;
@@ -2057,7 +2009,7 @@ namespace WolMultiplayer
         {
             if (_book.Hear(word, true, out var met) != MeetingBook.Answer.New)
             {
-                if (word.By == Catcher.ScalesHelp && target is Player had && met?.Before is Taken taken && !ReferenceEquals(met.Who, null)) SettleRests(had, word, TimeOff((BabylonScales)met.Who), taken);
+                if (word.By == Catcher.ScalesHelp && target is Player had && met?.Before is Taken taken && !ReferenceEquals(met.Who, null)) SettleRests(had, word, ((BabylonScales)met.Who).cdrValue, taken);
                 return true;
             }
             foreach (var scales in _scales.Look(Time.time))
@@ -2065,9 +2017,9 @@ namespace WolMultiplayer
                 if (scales == null || CasterOf(scales) != word.Caster) continue;
                 bool help = word.By == Catcher.ScalesHelp;
                 _applying = true;
-                try { Scale.Invoke(scales, new object[] { target, help }); }
+                try { scales.ApplyDoT(target, help); }
                 finally { _applying = false; }
-                if (help && target is Player wizard) TakeTimeOff(wizard, word, TimeOff(scales));
+                if (help && target is Player wizard) TakeTimeOff(wizard, word, scales.cdrValue);
                 _book.Done(word, scales, Time.time);
 #if DEBUG
                 if (help && target is Player one) _helpedByWord |= 1 << one.playerID;

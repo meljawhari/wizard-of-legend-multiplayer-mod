@@ -40,11 +40,11 @@ namespace WolMultiplayer
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(HitCountSync), name);
             foreach (var state in Counting)
-                h.Patch(AccessTools.DeclaredMethod(state, "OnEnter"), prefix: Own(nameof(StruckPrefix)), postfix: Own(nameof(StruckPostfix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Boss.BossHurtState), "OnEnter"), prefix: Own(nameof(StunPrefix)), postfix: Own(nameof(StunPostfix)));
+                h.Patch(AccessTools.DeclaredMethod(state, nameof(BossDummy.BossDummyHurtState.OnEnter)), prefix: Own(nameof(StruckPrefix)), postfix: Own(nameof(StruckPostfix)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Boss.BossHurtState), nameof(Boss.BossHurtState.OnEnter)), prefix: Own(nameof(StunPrefix)), postfix: Own(nameof(StunPostfix)));
             foreach (var state in Counting)
-                h.Patch(AccessTools.DeclaredMethod(state, "Update"), prefix: Own(nameof(UpdateBegins)), finalizer: Own(nameof(UpdateEnds)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(StageTitleUI), "AnnounceCombo"), postfix: Own(nameof(AnnouncedPostfix)));
+                h.Patch(AccessTools.DeclaredMethod(state, nameof(Boss.BossHurtState.Update)), prefix: Own(nameof(UpdateBegins)), finalizer: Own(nameof(UpdateEnds)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(StageTitleUI), nameof(StageTitleUI.AnnounceCombo)), postfix: Own(nameof(AnnouncedPostfix)));
         }
 
         // A guest's own count never gets far enough for a word. Its relics have nothing to do either: only the host drops the gold for a long row.

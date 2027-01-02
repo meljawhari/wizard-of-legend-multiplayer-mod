@@ -15,7 +15,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class EvadePushSync
     {
-        internal static readonly MethodInfo NoteAttack = AccessTools.Method(typeof(Attack), "UpdateAttackHistory");
         private static bool _pushing; // one of the two attacks runs
 
         private static bool IsGuest => NetManager.IsConnected && !NetManager.IsHost;
@@ -26,10 +25,10 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(EvadePushSync), name);
-            h.Patch(AccessTools.Method(typeof(Attack), "EvadeAttack"), prefix: Own(nameof(EvadePrefix)), postfix: Own(nameof(EvadePostfix)));
-            foreach (var pusher in new[] { AccessTools.Method(typeof(DragonBreath), "OnTargetHit"), AccessTools.Method(typeof(TornadoKickBase), "FixedUpdate") })
+            h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.EvadeAttack)), prefix: Own(nameof(EvadePrefix)), postfix: Own(nameof(EvadePostfix)));
+            foreach (var pusher in new[] { AccessTools.Method(typeof(DragonBreath), nameof(DragonBreath.OnTargetHit)), AccessTools.Method(typeof(TornadoKickBase), nameof(TornadoKickBase.FixedUpdate)) })
                 h.Patch(pusher, prefix: Own(nameof(PusherPrefix)), finalizer: Own(nameof(PusherFinalizer)));
-            h.Patch(AccessTools.Method(typeof(Entity), "ApplyKnockback"), prefix: Own(nameof(PushPrefix)), postfix: Own(nameof(PushPostfix)));
+            h.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.ApplyKnockback)), prefix: Own(nameof(PushPrefix)), postfix: Own(nameof(PushPostfix)));
         }
 
         internal static bool MayEvade(Health target) => target.evadeCrit || target.evadeStat.CurrentValue > 0f;
@@ -42,7 +41,7 @@ namespace WolMultiplayer
         {
             if (!IsGuest) return true;
             __0.sameAttackImmunityTime = 0.5f; // as the game does
-            NoteAttack.Invoke(__instance, new object[] { __0.attackInfoKey, __0 });
+            __instance.UpdateAttackHistory(__0.attackInfoKey, __0);
             return false;
         }
 

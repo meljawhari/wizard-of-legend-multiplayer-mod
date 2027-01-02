@@ -25,12 +25,7 @@ namespace WolMultiplayer
         private static readonly List<Visit> _visits = new List<Visit>(); // also of the own wizard, and without a session: one may begin meanwhile
 
         private static MirrorNpc? _mirror; // whose face was shown last
-
-        private static readonly AccessTools.FieldRef<Npc, bool> TurnsToPlayer = AccessTools.FieldRefAccess<Npc, bool>("autoFacePlayer");
-        private static readonly AccessTools.FieldRef<Npc, bool> IgnoresEnemies = AccessTools.FieldRefAccess<Npc, bool>("ignoreEnemiesInRange");
-        private static readonly AccessTools.FieldRef<Npc, float> EnemyRange = AccessTools.FieldRefAccess<Npc, float>("enemyDetectionRange");
-        private static readonly AccessTools.FieldRef<MirrorNpc, bool> FaceShown = AccessTools.FieldRefAccess<MirrorNpc, bool>("faceVisible");
-        private static readonly System.Reflection.MethodInfo ToggleFace = AccessTools.Method(typeof(MirrorNpc), "ToggleFace");
+        private static readonly System.Reflection.MethodInfo ToggleFace = AccessTools.Method(typeof(MirrorNpc), nameof(MirrorNpc.ToggleFace));
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(117, "npc company", () => Tick()); // after RoomKeepers
 
@@ -38,9 +33,9 @@ namespace WolMultiplayer
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(NpcCompany), name);
             // Postfixes run for the others' wizards too, whom NpcTriggerPrefix keeps out.
-            h.Patch(AccessTools.Method(typeof(Npc), "OnTriggerStay2D"), postfix: Own(nameof(StandsThere)));
-            h.Patch(AccessTools.Method(typeof(Npc), "OnTriggerExit2D"), postfix: Own(nameof(WalksOff)));
-            h.Patch(AccessTools.Method(typeof(Npc), "FacePlayer"), prefix: Own(nameof(FacePrefix)));
+            h.Patch(AccessTools.Method(typeof(Npc), nameof(Npc.OnTriggerStay2D)), postfix: Own(nameof(StandsThere)));
+            h.Patch(AccessTools.Method(typeof(Npc), nameof(Npc.OnTriggerExit2D)), postfix: Own(nameof(WalksOff)));
+            h.Patch(AccessTools.Method(typeof(Npc), nameof(Npc.FacePlayer)), prefix: Own(nameof(FacePrefix)));
             h.Patch(ToggleFace, prefix: Own(nameof(TogglePrefix)));
         }
 
@@ -85,23 +80,23 @@ namespace WolMultiplayer
                 var npc = _visits[i].Npc;
                 if (npc is MirrorNpc mirror)
                 {
-                    if (!FaceShown(mirror)) ToggleFace.Invoke(mirror, new object[] { true });
+                    if (!mirror.faceVisible) mirror.ToggleFace(true);
                 }
-                else if (npc.player == null && TurnsToPlayer(npc) && npc.isActiveAndEnabled && !EnemiesNear(npc)) npc.FacePlayer(WhoeverTalks);
+                else if (npc.player == null && npc.autoFacePlayer && npc.isActiveAndEnabled && !EnemiesNear(npc)) npc.FacePlayer(WhoeverTalks);
             }
             // Its last visitor has left the game, or was put elsewhere.
-            if (_mirror != null && FaceShown(_mirror) && !Wanted(_mirror)) ToggleFace.Invoke(_mirror, new object[] { false });
+            if (_mirror != null && _mirror.faceVisible && !Wanted(_mirror)) _mirror.ToggleFace(false);
         }
 
         // Then nobody can speak to them, as in Npc.OnTriggerStay2D.
         private static bool EnemiesNear(Npc npc)
         {
-            if (IgnoresEnemies(npc)) return false;
+            if (npc.ignoreEnemiesInRange) return false;
             Vector2 here = npc.transform.position;
             for (int i = 0; i < GameController.enemies.Count; i++)
             {
                 var enemy = GameController.enemies[i];
-                if (enemy != null && Vector2.Distance(enemy.transform.position, here) <= EnemyRange(npc)) return true;
+                if (enemy != null && Vector2.Distance(enemy.transform.position, here) <= npc.enemyDetectionRange) return true;
             }
             return false;
         }
@@ -151,7 +146,7 @@ namespace WolMultiplayer
         internal static void SpeaksAlready(MirrorNpc mirror)
         {
             _mirror = mirror;
-            FaceShown(mirror) = true;
+            mirror.faceVisible = true;
         }
     }
 }

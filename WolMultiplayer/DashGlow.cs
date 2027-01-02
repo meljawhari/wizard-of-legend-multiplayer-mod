@@ -10,7 +10,7 @@ namespace WolMultiplayer
     internal static class DashGlow
     {
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindRogue.WindRogueBlastDashState), "OnExit"), postfix: new HarmonyMethod(typeof(DashGlow), nameof(GoesOut)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindRogue.WindRogueBlastDashState), nameof(WindRogue.WindRogueBlastDashState.OnExit)), postfix: new HarmonyMethod(typeof(DashGlow), nameof(GoesOut)));
 
         private static void GoesOut(WindRogue.WindRogueBlastDashState __instance)
         {

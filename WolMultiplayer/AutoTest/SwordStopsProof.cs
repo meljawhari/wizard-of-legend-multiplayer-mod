@@ -21,9 +21,6 @@ namespace WolMultiplayer.AutoTest
         private const int PictureMs = 100;
         private const float LongSec = 0.08f, Near = 1.6f, FlySec = 0.1f, MostSec = 3f;
 
-        private static readonly AccessTools.FieldRef<SwordThrowProjectile, bool> SwordStands = AccessTools.FieldRefAccess<SwordThrowProjectile, bool>("empoweredEffectStarted");
-        private static readonly AccessTools.FieldRef<MortalCoilProjectile, bool> TipStands = AccessTools.FieldRefAccess<MortalCoilProjectile, bool>("delayStarted");
-
         private static string TooShort(float picture) => picture >= LongSec ? "" : ": too short, nothing was tested";
 
         // What is looked at: where it should stand, where it stood, and how long the picture before that was.
@@ -60,11 +57,11 @@ namespace WolMultiplayer.AutoTest
             _tip = null;
             _swords = _tips = new Look();
             _ball = null;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SwordThrowProjectile), "Update"), postfix: new HarmonyMethod(typeof(SwordStopsProof), nameof(SwordSeen)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MortalCoilProjectile), "Update"), postfix: new HarmonyMethod(typeof(SwordStopsProof), nameof(TipSeen)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindBall), "Update"), postfix: new HarmonyMethod(typeof(SwordStopsProof), nameof(BallSeen)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VacuumFlame), "Update"), postfix: new HarmonyMethod(typeof(SwordStopsProof), nameof(BallSeen)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BallLightning), "Update"), postfix: new HarmonyMethod(typeof(SwordStopsProof), nameof(BallSeen)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SwordThrowProjectile), nameof(SwordThrowProjectile.Update)), postfix: new HarmonyMethod(typeof(SwordStopsProof), nameof(SwordSeen)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MortalCoilProjectile), nameof(MortalCoilProjectile.Update)), postfix: new HarmonyMethod(typeof(SwordStopsProof), nameof(TipSeen)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindBall), nameof(WindBall.Update)), postfix: new HarmonyMethod(typeof(SwordStopsProof), nameof(BallSeen)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VacuumFlame), nameof(VacuumFlame.Update)), postfix: new HarmonyMethod(typeof(SwordStopsProof), nameof(BallSeen)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BallLightning), nameof(BallLightning.Update)), postfix: new HarmonyMethod(typeof(SwordStopsProof), nameof(BallSeen)));
         }
 
         // Let go at the end of its own Update, so that a whole picture lies before the next one, in which it gets its speed. It is gone before it can strike.
@@ -76,7 +73,9 @@ namespace WolMultiplayer.AutoTest
                 _letGo = __instance.transform.position;
                 _fullSpeed = __instance.moveSpeed;
                 __instance.moveVector = Vector2.right;
-                AccessTools.Field(__instance.GetType(), "released").SetValue(__instance, true);
+                if (__instance is WindBall wind) wind.released = true;
+                else if (__instance is VacuumFlame flame) flame.released = true;
+                else ((BallLightning)__instance).released = true;
                 return;
             }
             _ballSeen = true;
@@ -137,12 +136,12 @@ namespace WolMultiplayer.AutoTest
         {
             if (!ReferenceEquals(__instance, _sword) || !__instance.boomerangReturning) return;
             if (_swords.From == null) _swords.From = __instance.transform.position;
-            else if (_swords.Stood == null && SwordStands(__instance)) Stands(ref _swords, __instance);
+            else if (_swords.Stood == null && __instance.empoweredEffectStarted) Stands(ref _swords, __instance);
         }
 
         private static void TipSeen(MortalCoilProjectile __instance)
         {
-            if (ReferenceEquals(__instance, _tip) && _tips.Stood == null && TipStands(__instance)) Stands(ref _tips, __instance);
+            if (ReferenceEquals(__instance, _tip) && _tips.Stood == null && __instance.delayStarted) Stands(ref _tips, __instance);
         }
 
         private static void Stands(ref Look look, Projectile shot)
@@ -183,8 +182,8 @@ namespace WolMultiplayer.AutoTest
                     _sword = Make<SwordThrowProjectile>(SwordThrowProjectile.Prefab, "SwordThrow", 1);
                     _sword.flyTime = FlySec;
                     _sword.moveVector = Vector2.right;
-                    AccessTools.Field(typeof(SwordThrowProjectile), "isEmpowered").SetValue(_sword, true);
-                    AccessTools.Field(typeof(SwordThrowProjectile), "parentTrans").SetValue(_sword, Origin);
+                    _sword.isEmpowered = true;
+                    _sword.parentTrans = Origin;
                 }
             }
             bool isOver = (_tipIsNext ? _tips.Stood : _swords.Stood) != null || now - _madeAt > MostSec;

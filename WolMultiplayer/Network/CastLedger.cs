@@ -23,6 +23,7 @@ namespace WolMultiplayer.Network
             public bool Stays;
             public int Number; // which cast since its press, from 1. One after the first goes only if the host cast none of them, or if it is named
             public object? By; // the thing that made it, see MadeBy
+            public bool Lent; // see NoteLent
         }
 
         private struct Refusal
@@ -93,6 +94,15 @@ namespace WolMultiplayer.Network
             return !made.Stays && IsRefused(slot, arcana, press, made.Number, now);
         }
 
+        /// <summary>
+        /// Something else made it under the name of this wizard's arcana, a relic for one. It is of no cast of that arcana, whatever becomes of its presses, also if it is given its name once more.
+        /// </summary>
+        internal void NoteLent(T it, int slot, float now)
+        {
+            if (_made.Count >= Prune) Drop(now);
+            _made[it] = new Made { Slot = slot, At = now, Shown = now, Stays = true, Lent = true };
+        }
+
         private bool IsRefused(int slot, string arcana, ushort press, int number, float now) =>
             _refused.Exists(r => now <= r.Until && r.Slot == slot && r.Arcana == arcana && r.Press == press && (r.All || r.Number == number));
 
@@ -106,7 +116,7 @@ namespace WolMultiplayer.Network
         /// <summary>The same, read off the maker's own attack.</summary>
         internal void MakerRead(object maker, T own, float now)
         {
-            if (!_made.TryGetValue(own, out var made)) return;
+            if (!_made.TryGetValue(own, out var made) || made.Lent) return;
             // It can name its own attack anew: that does not say who made it.
             var by = !ReferenceEquals(made.By, maker) ? made.By : _makers.TryGetValue(maker, out var before) ? before.By : null;
             Maker(maker, made.Slot, made.Arcana, made.Press, made.Stays ? 0 : made.Number, now, by);
@@ -241,7 +251,7 @@ namespace WolMultiplayer.Network
         /// <summary>For what a thing that this one makes belongs to, though it is given no name. number: as in TryMaker.</summary>
         internal bool TryCast(T it, out int slot, out string arcana, out ushort press, out int number)
         {
-            bool found = _made.TryGetValue(it, out var made);
+            bool found = _made.TryGetValue(it, out var made) && !made.Lent;
             slot = found ? made.Slot : -1;
             arcana = found ? made.Arcana : "";
             press = found ? made.Press : (ushort)0;

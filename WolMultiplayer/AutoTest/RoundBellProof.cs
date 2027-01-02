@@ -39,7 +39,7 @@ namespace WolMultiplayer.AutoTest
             _present = this;
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(Countdown, "MoveNext"), prefix: new HarmonyMethod(typeof(RoundBellProof), nameof(BeforeCountStep)),
                                     postfix: new HarmonyMethod(typeof(RoundBellProof), nameof(AfterCountStep)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), postfix: new HarmonyMethod(typeof(RoundBellProof), nameof(Heard)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), postfix: new HarmonyMethod(typeof(RoundBellProof), nameof(Heard)));
         }
 
         private static void BeforeCountStep(object __instance, out int __state) => __state = (int)CountStep.GetValue(__instance);

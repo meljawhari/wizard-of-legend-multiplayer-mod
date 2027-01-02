@@ -33,13 +33,13 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             foreach (var room in new[] { typeof(BossRoomEventHandler), typeof(EndingRoomEventHandler) })
-                h.Patch(AccessTools.DeclaredMethod(room, "OnTriggerEnter2D"),
+                h.Patch(AccessTools.DeclaredMethod(room, nameof(EndingRoomEventHandler.OnTriggerEnter2D)),
                     prefix: new HarmonyMethod(typeof(BossRoomGathering), nameof(MayCross)),
                     postfix: new HarmonyMethod(typeof(BossRoomGathering), nameof(PutBack)),
                     finalizer: new HarmonyMethod(typeof(BossRoomGathering), nameof(Called)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "SpawnAllyPortal"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.SpawnAllyPortal)),
                 prefix: new HarmonyMethod(typeof(BossRoomGathering), nameof(NotWhileCalling)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(EndingRoomEventHandler), "OnTriggerEnter2D"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(EndingRoomEventHandler), nameof(EndingRoomEventHandler.OnTriggerEnter2D)),
                 prefix: new HarmonyMethod(typeof(BossRoomGathering), nameof(StartsOnce)));
         }
 
@@ -103,7 +103,7 @@ namespace WolMultiplayer
             foreach (var wizard in GameController.activePlayers)
             {
                 _stood[wizard.playerID] = wizard.transform.position;
-                _flewTo[wizard.playerID] = (Vector2)SurvivalRoomSync.PulledTo.GetValue(wizard);
+                _flewTo[wizard.playerID] = wizard.reqTeleLocation;
             }
             _calling = true;
         }
@@ -120,7 +120,7 @@ namespace WolMultiplayer
             foreach (var wizard in GameController.activePlayers)
             {
                 int slot = wizard.playerID;
-                SurvivalRoomSync.PulledTo.SetValue(wizard, _flewTo[slot]);
+                wizard.reqTeleLocation = _flewTo[slot];
                 if ((Vector2)wizard.transform.position == _stood[slot]) continue;
                 Plugin.Log.LogInfo($"[Sync] P{slot} is called into the boss room; the host moves it");
                 PlayerStateSync.Place(wizard, _stood[slot]);

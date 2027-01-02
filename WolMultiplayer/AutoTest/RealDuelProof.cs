@@ -395,7 +395,7 @@ namespace WolMultiplayer.AutoTest
         // the invulnerability, a death sets matchOver, ResetStage clears both flags.
         private bool RoundLive(PvpController? pc, Player[] scripts)
         {
-            if (pc == null || !Flag(pc, "playersReady") || Flag(pc, "matchOver")) return false;
+            if (pc == null || !pc.playersReady || pc.matchOver) return false;
             for (int i = 0; i < TotalPlayers; i++)
             {
                 var h = scripts[i].health;
@@ -403,9 +403,6 @@ namespace WolMultiplayer.AutoTest
             }
             return true;
         }
-
-        private static bool Flag(PvpController pc, string field) =>
-            (bool)AccessTools.Field(typeof(PvpController), field).GetValue(pc);
 
         private void StartRound(Player[] scripts)
         {
@@ -433,7 +430,7 @@ namespace WolMultiplayer.AutoTest
         {
             DebugMarkers.StatusText = "phase=next-round (waiting for the round-2 bell)";
             var pc = SceneThings.One<PvpController>();
-            if (pc != null && Flag(pc, "matchOver")) _sawMatchOver = true;
+            if (pc != null && pc.matchOver) _sawMatchOver = true;
             bool present = WizardsPresent(TotalPlayers);
             if (!present) _sawTeardown = true;
 
@@ -481,7 +478,7 @@ namespace WolMultiplayer.AutoTest
             if (valid < TotalPlayers)
             {
                 _rosterBroken = true;
-                if (pc != null && Flag(pc, "matchOver"))
+                if (pc != null && pc.matchOver)
                 {
                     Resolve(-1, false);
                     return;
@@ -520,7 +517,7 @@ namespace WolMultiplayer.AutoTest
             }
             if (alive != 1) survivor = -1;
             float t = Time.unscaledTime;
-            if (alive > 1 && !(pc != null && Flag(pc, "matchOver")))
+            if (alive > 1 && !(pc != null && pc.matchOver))
             {
                 _endedAt = -1f;
                 if (t - _duelT0 > RoundTimeoutSec) Resolve(-1, true);

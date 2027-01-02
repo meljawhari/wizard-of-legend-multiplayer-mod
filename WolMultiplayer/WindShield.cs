@@ -15,20 +15,15 @@ namespace WolMultiplayer
     internal static class WindShield
     {
         private const float NewSec = 1f; // the next shield comes after 7 s at the earliest
-
-        internal static readonly AccessTools.FieldRef<WindKnight, WindKnight.WindKnightAirShieldState> ShieldOf =
-            AccessTools.FieldRefAccess<WindKnight, WindKnight.WindKnightAirShieldState>("airShieldState");
-        private static readonly AccessTools.FieldRef<WindKnight.WindKnightAirShieldState, bool> IsUp =
-            AccessTools.FieldRefAccess<WindKnight.WindKnightAirShieldState, bool>("evadeActive");
         private static bool _stays; // guest: the evade that is announced right now leaves the shield as it is
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindKnight.WindKnightAirShieldState), "BreakShield"), prefix: new HarmonyMethod(typeof(WindShield), nameof(MayBreak)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindKnight.WindKnightAirShieldState), "ExecuteSkill"), postfix: new HarmonyMethod(typeof(WindShield), nameof(Raised)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindKnight.WindKnightAirShieldState), nameof(WindKnight.WindKnightAirShieldState.BreakShield)), prefix: new HarmonyMethod(typeof(WindShield), nameof(MayBreak)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindKnight.WindKnightAirShieldState), nameof(WindKnight.WindKnightAirShieldState.ExecuteSkill)), postfix: new HarmonyMethod(typeof(WindShield), nameof(Raised)));
         }
 
-        internal static bool Stands(Entity? entity) => entity is WindKnight knight && ShieldOf(knight) is { } shield && IsUp(shield);
+        internal static bool Stands(Entity? entity) => entity is WindKnight knight && knight.airShieldState is { } shield && shield.evadeActive;
 
         private static bool MayBreak() => !_stays;
 

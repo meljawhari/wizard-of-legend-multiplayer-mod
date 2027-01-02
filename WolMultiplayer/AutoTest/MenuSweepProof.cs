@@ -121,7 +121,7 @@ namespace WolMultiplayer.AutoTest
 
         private void Watch()
         {
-            if (LoadingScreen.loading && LoadingScreen.Instance != null && MenuDriver.Get<Canvas>(LoadingScreen.Instance, "canvas").enabled)
+            if (LoadingScreen.loading && LoadingScreen.Instance != null && LoadingScreen.Instance.canvas.enabled)
                 _displays.Add("LoadingScreen");
             if (!Present()) return;
             for (int slot = 0; slot < Wizards; slot++)
@@ -136,9 +136,9 @@ namespace WolMultiplayer.AutoTest
             }
             _seen.UnionWith(MenuUse.OpenNow());
             WatchKeepers();
-            if (GameUI.Instance != null && GameUI.Instance.isActiveAndEnabled && GameUI.P1Hud != null && MenuDriver.Get<GameObject>(GameUI.P1Hud, "hudObj").activeInHierarchy) _displays.Add("GameUI");
-            var title = MenuDriver.Static<StageTitleUI>(typeof(StageTitleUI), "instance");
-            if (title != null && MenuDriver.Get<bool>(title, "announcementInProgress")) _displays.Add("StageTitleUI");
+            if (GameUI.Instance != null && GameUI.Instance.isActiveAndEnabled && GameUI.P1Hud != null && GameUI.P1Hud.hudObj.activeInHierarchy) _displays.Add("GameUI");
+            var title = StageTitleUI.instance;
+            if (title != null && title.announcementInProgress) _displays.Add("StageTitleUI");
         }
 
         // What they do only for somebody who uses them. The chest opens and closes by itself too; its sounds are compared.

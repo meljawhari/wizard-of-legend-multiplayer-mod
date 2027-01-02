@@ -14,8 +14,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class PullEnds
     {
-        private static readonly AccessTools.FieldRef<GravityEffector, List<Rigidbody2D>> Bodies =
-            AccessTools.FieldRefAccess<GravityEffector, List<Rigidbody2D>>("rbList");
         private static readonly GravityEffector?[] _pulls = new GravityEffector?[NetManager.MaxSlots];
         private static readonly bool[] _pulled = new bool[NetManager.MaxSlots];
         private static readonly PullWord[] _words = new PullWord[NetManager.MaxSlots];
@@ -24,7 +22,7 @@ namespace WolMultiplayer
             Pump.Add(652, "pull ends", LookForEnds); // the news is delivered at 650
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(GravityEffector), "FixedUpdate"), postfix: new HarmonyMethod(typeof(PullEnds), nameof(HasPulled)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(GravityEffector), nameof(GravityEffector.FixedUpdate)), postfix: new HarmonyMethod(typeof(PullEnds), nameof(HasPulled)));
 
         private static void OnSessionEnd() => Forget();
         private static void OnSceneLoaded(string scene) => Forget();
@@ -60,7 +58,7 @@ namespace WolMultiplayer
                 if (!_pulled[slot]) continue;
                 var wizard = wizards[slot];
                 var field = _pulls[slot];
-                if (field != null && field.isActiveAndEnabled && wizard != null && Bodies(field).Contains(wizard.rigidbody2D)) continue;
+                if (field != null && field.isActiveAndEnabled && wizard != null && field.rbList.Contains(wizard.rigidbody2D)) continue;
                 _pulled[slot] = false;
                 _pulls[slot] = null;
                 if (wizard == null) continue;

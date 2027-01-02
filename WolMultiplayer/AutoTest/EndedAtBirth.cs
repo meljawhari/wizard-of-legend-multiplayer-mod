@@ -17,9 +17,7 @@ namespace WolMultiplayer.AutoTest
         internal const float FliesSec = 0.6f, TurnsWithinSec = 0.25f, FreeAtLeast = 2.5f;
         private const float Apart = 2.5f, Speed = 8f, LastsSec = 2f; // the blade reaches no other shot
         private const int WindOfTheTest = 66000;
-        private static readonly MethodInfo Negates = AccessTools.DeclaredMethod(typeof(NegateProjectiles), "OnTriggerEnter2D"), ReadTheWord = AccessTools.DeclaredMethod(typeof(ShotsMeet), "Tick");
-
-        private static readonly FieldInfo ParentTrans = AccessTools.Field(typeof(EarthBoomerang), "parentTrans");
+        private static readonly MethodInfo ReadTheWord = AccessTools.DeclaredMethod(typeof(ShotsMeet), "Tick");
 
         private sealed class Way
         {
@@ -47,7 +45,7 @@ namespace WolMultiplayer.AutoTest
             _free = Wind(at + Apart * Vector2.down, caster);
             var its = _taken.Shot!.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == _taken.Shot.transform, "the wind's own collider");
             Diagnostics.SyncRecorder.StepApart("each screen makes shots of its own that end at once");
-            if (host) Negates.Invoke(blade.GetComponentInChildren<NegateProjectiles>(true), new object[] { its });
+            if (host) blade.GetComponentInChildren<NegateProjectiles>(true).OnTriggerEnter2D(its);
             else
             {
                 AttackDice.Renumber(_taken.Shot, WindOfTheTest + step); // the word finds it by that
@@ -60,7 +58,7 @@ namespace WolMultiplayer.AutoTest
             _turns = Make(EarthBoomerang.Prefab, above, caster, "UseEarthBoomerang");
             // The cast gives it the place to come back to (UseEarthBoomerang.ExecuteSkill). Without one it is gone as its flight is over, and never turns (EarthBoomerang.Update; the rehearsal
             // of 2026-12-30_18-26-25). It has no number, so no word of the host's has a part in its turn (ReboundSync.Started).
-            ParentTrans.SetValue(_turns, caster.attackOriginTrans);
+            ((EarthBoomerang)_turns).parentTrans = caster.attackOriginTrans;
             _turns.flyTime = FliesSec;
             _turns.moveSpeed = Speed;
             HostsWord.EndFlight(_turns);

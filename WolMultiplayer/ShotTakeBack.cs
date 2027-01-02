@@ -33,54 +33,42 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(Attack), "ExecuteAttack"), prefix: new HarmonyMethod(typeof(ShotTakeBack), nameof(MayStrike)));
-            h.Patch(AccessTools.Method(typeof(Projectile), "OnEnable"), prefix: new HarmonyMethod(typeof(ShotTakeBack), nameof(FliesAgain)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosEraser), "PlayEffects"), prefix: new HarmonyMethod(typeof(ShotTakeBack), nameof(MayBurst)));
-            h.Patch(AccessTools.Method(typeof(FireExplosion), "SpawnExplosion"), prefix: new HarmonyMethod(typeof(ShotTakeBack), nameof(MayBlast)));
-            Quiet(typeof(LightningXStrike), "resetExec", true);          // flies on, and then sends a burst out
-            Quiet(typeof(BoltClaymore), "detonated", true);              // begins its row of strikes
-            Quiet(typeof(EarthDrillProjectile), "forcedReturn", true);   // drills on in whom it has hit; its burst waits for the host's word (DrillSync)
-            Quiet(typeof(EarthDrillProjectile), "isEmpowered", false);   // a great burst
-            Quiet(typeof(ChaosEraser), "hitComplete", true);             // goes on on whom it has caught
-            Quiet(typeof(CurrentBurst), "targetHit", false);             // sends a stream of lightning and flies on
-            Quiet(typeof(PoisonBolasProjectile), "targetHit", true);     // throws its poison
-            Quiet(typeof(SwordStorm), "isReleased", true);               // the great one is let go and flies on
-            foreach (var ball in new[] { typeof(VacuumFlame), typeof(WindBall) }) // opens as if it had hit
-            {
-                Quiet(ball, "released", false);
-                Quiet(ball, "targetHit", false);
-            }
-            Quiet(typeof(WaterBallProjectile), "disableBlast", true);
-            Quiet(typeof(Arrow), "useHoming", false);                    // looks for somebody else
-            Quiet(typeof(ExplodingBoulder), "released", false);          // its caltrops
-            Quiet(typeof(ThunderFanProjectile), "isEmpowered", false);   // a stream back to the ball
-            Quiet(typeof(Boulder), "isEmpowered", false);                // its burst
+            h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.ExecuteAttack)), prefix: new HarmonyMethod(typeof(ShotTakeBack), nameof(MayStrike)));
+            h.Patch(AccessTools.Method(typeof(Projectile), nameof(Projectile.OnEnable)), prefix: new HarmonyMethod(typeof(ShotTakeBack), nameof(FliesAgain)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosEraser), nameof(ChaosEraser.PlayEffects)), prefix: new HarmonyMethod(typeof(ShotTakeBack), nameof(MayBurst)));
+            h.Patch(AccessTools.Method(typeof(FireExplosion), nameof(FireExplosion.SpawnExplosion)), prefix: new HarmonyMethod(typeof(ShotTakeBack), nameof(MayBlast)));
+            Quiet<LightningXStrike>(shot => shot.resetExec = true);          // flies on, and then sends a burst out
+            Quiet<BoltClaymore>(shot => shot.detonated = true);              // begins its row of strikes
+            Quiet<EarthDrillProjectile>(shot => shot.forcedReturn = true);   // drills on in whom it has hit; its burst waits for the host's word (DrillSync)
+            Quiet<EarthDrillProjectile>(shot => shot.isEmpowered = false);   // a great burst
+            Quiet<ChaosEraser>(shot => shot.hitComplete = true);             // goes on on whom it has caught
+            Quiet<CurrentBurst>(shot => shot.targetHit = false);             // sends a stream of lightning and flies on
+            Quiet<PoisonBolasProjectile>(shot => shot.targetHit = true);     // throws its poison
+            Quiet<SwordStorm>(shot => shot.isReleased = true);               // the great one is let go and flies on
+            Quiet<VacuumFlame>(ball => ball.released = ball.targetHit = false); // opens as if it had hit
+            Quiet<WindBall>(ball => ball.released = ball.targetHit = false);    // the same
+            Quiet<WaterBallProjectile>(shot => shot.disableBlast = true);
+            Quiet<Arrow>(shot => shot.useHoming = false);                    // looks for somebody else
+            Quiet<ExplodingBoulder>(shot => shot.released = false);          // its caltrops
+            Quiet<ThunderFanProjectile>(shot => shot.isEmpowered = false);   // a stream back to the ball
+            Quiet<Boulder>(shot => shot.isEmpowered = false);                // its burst
         }
 
         // What a kind of shot must hold so that ResetProjectile only ends it. Of the game's 84 ways to end a shot, read one by one, these
         // begin something new instead, or besides: the second strike of a Bolt Claymore came 0.12 s after the word that its cast was refused, the
         // burst of a Lightning X Strike up to 0.25 s, that of a Vine Dash's drill 0.28 s. None of these kinds is of a pool, so nothing has to
         // be put right again.
-        private struct End
-        {
-            internal FieldInfo Field;
-            internal bool Value;
-        }
+        private static readonly Dictionary<Type, Action<Projectile>> _quiet = new Dictionary<Type, Action<Projectile>>();
 
-        private static readonly Dictionary<Type, List<End>> _quiet = new Dictionary<Type, List<End>>();
-
-        private static void Quiet(Type kind, string field, bool value)
+        private static void Quiet<T>(Action<T> ends) where T : Projectile
         {
-            if (!_quiet.TryGetValue(kind, out var ends)) _quiet[kind] = ends = new List<End>();
-            var found = AccessTools.Field(kind, field) ?? throw new MissingFieldException(kind.Name, field);
-            if (found.FieldType != typeof(bool)) throw new MissingFieldException(kind.Name, field);
-            ends.Add(new End { Field = found, Value = value });
+            _quiet.TryGetValue(typeof(T), out var before);
+            _quiet[typeof(T)] = before + (shot => ends((T)shot));
         }
 
         private static void OnlyEnds(Projectile shot)
         {
-            if (!_quiet.TryGetValue(shot.GetType(), out var ends)) return;
-            foreach (var one in ends) one.Field.SetValue(shot, one.Value);
+            if (_quiet.TryGetValue(shot.GetType(), out var ends)) ends(shot);
         }
 
         private static readonly HashSet<Projectile> _unmade = new HashSet<Projectile>(); // fire arrows; until they end, at the latest in the same frame
@@ -108,14 +96,14 @@ namespace WolMultiplayer
             // The small balls around a Chaos Ball fly off when it ends, and it can leave a pillar.
             if (shot is ChaosBall ball)
             {
-                var small = SmallBalls(ball);
+                var small = ball.subProjList;
                 if (small != null)
                 {
                     foreach (var one in small)
                         if (one != null) CastThings.End(one);
                     small.Clear();
                 }
-                Pillar(ball) = false;
+                ball.spawnChaosPillar = false;
             }
             OnlyEnds(shot);
             if (brokeThere) _brokeThere.Add(shot);
@@ -124,10 +112,6 @@ namespace WolMultiplayer
         }
 
         private static readonly HashSet<Projectile> _brokeThere = new HashSet<Projectile>(); // for as long as NeverWas runs
-
-        private static readonly AccessTools.FieldRef<ChaosBall, List<ChaosBall>> SmallBalls =
-            AccessTools.FieldRefAccess<ChaosBall, List<ChaosBall>>("subProjList");
-        private static readonly AccessTools.FieldRef<ChaosBall, bool> Pillar = AccessTools.FieldRefAccess<ChaosBall, bool>("spawnChaosPillar");
 
 #if DEBUG
         internal static int DroppedEnded; // for stun-edge: must stay 0

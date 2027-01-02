@@ -19,10 +19,6 @@ namespace WolMultiplayer
     {
         internal const string WaitingText = "Waiting for the host";
 
-        private static readonly FieldInfo Stats = AccessTools.Field(typeof(DeathSummaryUI), "stats");
-        private static readonly FieldInfo ConfirmImage = AccessTools.Field(typeof(DeathSummaryUI), "confirmButtonImage");
-        private static readonly FieldInfo TitleLine = AccessTools.Field(typeof(DeathSummaryUI), "statTopDivider");
-
         private static bool _open;             // a guest's summary
         private static string? _confirmText;   // the game's own words, while ours are shown
         private static Vector2 _confirmPlace;  // and where they stand
@@ -35,11 +31,11 @@ namespace WolMultiplayer
         {
             h.Patch(AccessTools.Method(AccessTools.Inner(typeof(DeathSummaryUI), "<ShowDeathSummary>c__Iterator0"), "MoveNext"),
                 transpiler: new HarmonyMethod(typeof(RunOverWait), nameof(SummaryTranspiler)));
-            h.Patch(AccessTools.Method(typeof(GameController), "Update"),
+            h.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.Update)),
                 transpiler: new HarmonyMethod(typeof(RunOverWait), nameof(PauseTranspiler)));
-            h.Patch(AccessTools.Method(typeof(DeathSummaryUI), "Activate"),
+            h.Patch(AccessTools.Method(typeof(DeathSummaryUI), nameof(DeathSummaryUI.Activate)),
                 prefix: new HarmonyMethod(typeof(RunOverWait), nameof(BeforeSummary)));
-            h.Patch(AccessTools.Method(typeof(GameController), "LoadLevel"),
+            h.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.LoadLevel)),
                 prefix: new HarmonyMethod(typeof(RunOverWait), nameof(BeforeLoad)));
         }
 
@@ -75,18 +71,17 @@ namespace WolMultiplayer
                 label.rectTransform.anchoredPosition = _confirmPlace;
                 _confirmText = null;
             }
-            AccessTools.Method(typeof(DeathSummaryUI), "Deactivate").Invoke(summary, new object[] { 1f });
-            AccessTools.Method(typeof(DeathSummaryUI), "ResetStats").Invoke(summary, null);
-            foreach (object build in (Array)AccessTools.Field(typeof(DeathSummaryUI), "playerRefs").GetValue(summary))
-                Traverse.Create(build).Method("SetVisible", false).GetValue();
+            summary.Deactivate(1f);
+            summary.ResetStats();
+            foreach (var build in summary.playerRefs) build.SetVisible(false);
             GameController.ClearLevelStats(true);
         }
 
         private static IEnumerable<CodeInstruction> SummaryTranspiler(IEnumerable<CodeInstruction> code) =>
-            Replace(code, AccessTools.Method(typeof(ChaosInputDevice), "GetButtonDown"), nameof(Chosen), 2);
+            Replace(code, AccessTools.Method(typeof(ChaosInputDevice), nameof(ChaosInputDevice.GetButtonDown)), nameof(Chosen), 2);
 
         private static IEnumerable<CodeInstruction> PauseTranspiler(IEnumerable<CodeInstruction> code) =>
-            Replace(code, AccessTools.Method(typeof(GameController), "AllPlayersDead"), nameof(PauseRefused), 3);
+            Replace(code, AccessTools.Method(typeof(GameController), nameof(GameController.AllPlayersDead)), nameof(PauseRefused), 3);
 
         // Throws when the game's code has changed, so that the patch is not applied at all.
         private static IEnumerable<CodeInstruction> Replace(IEnumerable<CodeInstruction> code, MethodInfo call, string ours, int expected)
@@ -125,7 +120,7 @@ namespace WolMultiplayer
             _confirmPlace = label.rectTransform.anchoredPosition;
             label.text = WaitingText;
             KeepOnScreen(label);
-            ((Image)ConfirmImage.GetValue(GameUI.deathSummary)).enabled = false;
+            (GameUI.deathSummary.confirmButtonImage).enabled = false;
             SoundManager.PlayConfirmAudio();
         }
 
@@ -133,7 +128,7 @@ namespace WolMultiplayer
         private static void KeepOnScreen(Text label)
         {
             var screen = (RectTransform)label.canvas.rootCanvas.transform;
-            RectTransform title = ((Image)TitleLine.GetValue(GameUI.deathSummary)).rectTransform, place = label.rectTransform;
+            RectTransform title = (GameUI.deathSummary.statTopDivider).rectTransform, place = label.rectTransform;
             float margin = screen.InverseTransformPoint(title.TransformPoint(title.rect.min)).x - screen.rect.xMin;
             float left = place.rect.xMin + (place.rect.width - label.preferredWidth) * Text.GetTextAnchorPivot(label.alignment).x;
             float end = screen.InverseTransformPoint(place.TransformPoint(new Vector3(left + label.preferredWidth, 0f))).x;
@@ -141,7 +136,7 @@ namespace WolMultiplayer
             if (over > 0f) place.position -= screen.TransformVector(new Vector3(over, 0f));
         }
 
-        private static Text ConfirmLabel() => ((Dictionary<string, Text>)Stats.GetValue(GameUI.deathSummary))["confirm"];
+        private static Text ConfirmLabel() => (GameUI.deathSummary.stats)["confirm"];
 
         // Who has the menu open when the run ends must be able to close it.
         private static bool PauseRefused() =>

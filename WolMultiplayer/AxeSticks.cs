@@ -34,22 +34,15 @@ namespace WolMultiplayer
         private static readonly List<Throw> _axes = new List<Throw>(); // the last throw of each
         private static readonly EarlyNews<Rebound> _words = new EarlyNews<Rebound>(); // guest
 
-        private static readonly AccessTools.FieldRef<WhirlingAxe.IdleState, bool> Orbits = AccessTools.FieldRefAccess<WhirlingAxe.IdleState, bool>("isOrbiting");
-        private static readonly AccessTools.FieldRef<WhirlingAxe.AttackState, bool> IsPlaced = AccessTools.FieldRefAccess<WhirlingAxe.AttackState, bool>("reposCompleted");
-        private static readonly AccessTools.FieldRef<WhirlingAxe.AttackState, bool> HasFlown = AccessTools.FieldRefAccess<WhirlingAxe.AttackState, bool>("atkCompleted");
-        private static readonly AccessTools.FieldRef<WhirlingAxe.AttackState, bool> HasLain = AccessTools.FieldRefAccess<WhirlingAxe.AttackState, bool>("delayCompleted");
-        private static readonly AccessTools.FieldRef<WhirlingAxe, FSM> Fsm = AccessTools.FieldRefAccess<WhirlingAxe, FSM>("fsm");
-        private static readonly AccessTools.FieldRef<WhirlingAxe, bool> IsReady = AccessTools.FieldRefAccess<WhirlingAxe, bool>("isReady");
-
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(652, "whirling axes", Tick); // the news is delivered at 650
 
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(AxeSticks), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWhirlingAxe), "OnEnter"), postfix: Own(nameof(FirstThrown)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWhirlingAxe), "ExecuteSkill"), prefix: Own(nameof(CountBefore)), postfix: Own(nameof(NextThrown)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(WhirlingAxe), "FixedUpdate"), postfix: Own(nameof(Steps)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(WhirlingAxe.AttackState), "OnLanding"), prefix: Own(nameof(LandsHere)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWhirlingAxe), nameof(Player.UseWhirlingAxe.OnEnter)), postfix: Own(nameof(FirstThrown)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWhirlingAxe), nameof(Player.UseWhirlingAxe.ExecuteSkill)), prefix: Own(nameof(CountBefore)), postfix: Own(nameof(NextThrown)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WhirlingAxe), nameof(WhirlingAxe.FixedUpdate)), postfix: Own(nameof(Steps)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WhirlingAxe.AttackState), nameof(WhirlingAxe.AttackState.OnLanding)), prefix: Own(nameof(LandsHere)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -94,13 +87,13 @@ namespace WolMultiplayer
             _axes.Add(new Throw { It = axe, Id = id, Solid = Array.FindAll(axe.GetComponentsInChildren<Collider2D>(true), one => !one.isTrigger) });
         }
 
-        private static object? StateOf(WhirlingAxe axe) => Fsm(axe)?.currentState;
+        private static object? StateOf(WhirlingAxe axe) => axe.fsm?.currentState;
 
         internal static AxePhase PhaseOf(WhirlingAxe axe)
         {
-            if (StateOf(axe) is WhirlingAxe.IdleState idle) return Orbits(idle) ? AxePhase.Circles : AxePhase.Returns;
+            if (StateOf(axe) is WhirlingAxe.IdleState idle) return idle.isOrbiting ? AxePhase.Circles : AxePhase.Returns;
             if (!(StateOf(axe) is WhirlingAxe.AttackState attack)) return AxePhase.Lies;
-            return !IsPlaced(attack) ? AxePhase.Begins : !HasFlown(attack) ? AxePhase.Flies : !HasLain(attack) ? AxePhase.Lies : AxePhase.Returns;
+            return !attack.reposCompleted ? AxePhase.Begins : !attack.atkCompleted ? AxePhase.Flies : !attack.delayCompleted ? AxePhase.Lies : AxePhase.Returns;
         }
 
         // The game has given it the speed for the step to come.
@@ -124,8 +117,8 @@ namespace WolMultiplayer
             if (!isLed) return;
             body.velocity = new Vector2(x, y);
             if (!one.Lead.IsHeld) return;
-            IsReady(__instance) = false; // as the host's
-            if (StateOf(__instance) is WhirlingAxe.IdleState idle) Orbits(idle) = false; // so it goes to its wizard when it is free
+            __instance.isReady = false; // as the host's
+            if (StateOf(__instance) is WhirlingAxe.IdleState idle) idle.isOrbiting = false; // so it goes to its wizard when it is free
         }
 
         // The game's own method, but for the place and the moment of the crater.

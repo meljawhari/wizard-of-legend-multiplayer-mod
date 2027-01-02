@@ -9,9 +9,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class RunOuts
     {
-        private static readonly AccessTools.FieldRef<Player.SkillState, float> RunAt =
-            AccessTools.FieldRefAccess<Player.SkillState, float>("runThreshold");
-
         // Copies: the frame in which one ran out of the cast that its player's screen told, and the way it ran.
         private static readonly int[] _ranAt = new int[NetManager.MaxSlots];
         private static readonly Vector2[] _way = new Vector2[NetManager.MaxSlots];
@@ -20,7 +17,7 @@ namespace WolMultiplayer
         internal static RunOut Own { get; private set; }
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(Player.SkillState), "ExitToSkillOrRunOrIdle"), postfix: new HarmonyMethod(typeof(RunOuts), nameof(Left)));
+            h.Patch(AccessTools.Method(typeof(Player.SkillState), nameof(Player.SkillState.ExitToSkillOrRunOrIdle)), postfix: new HarmonyMethod(typeof(RunOuts), nameof(Left)));
 
         private static void OnSessionEnd()
         {
@@ -61,7 +58,7 @@ namespace WolMultiplayer
             if (wizard.fsm.currentStateName == "Run") return Time.frameCount <= _ranAt[slot] + 1 ? _way[slot] : arrived;
             if (!(wizard.fsm.currentState is Player.SkillState cast)) return arrived;
             int skill = PlayerStateSync.CastingSlot(wizard);
-            return skill < 0 ? arrived : told.Stick(arrived, AttackDice.LastCast(slot, skill), wizard.anim.GetAnimTime(), RunAt(cast));
+            return skill < 0 ? arrived : told.Stick(arrived, AttackDice.LastCast(slot, skill), wizard.anim.GetAnimTime(), cast.runThreshold);
         }
     }
 }

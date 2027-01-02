@@ -20,7 +20,6 @@ namespace WolMultiplayer.AutoTest
         private const float Late = 0.1f;        // s: a word is on its way, and the next sending can be 50 ms away
 
         private readonly Dictionary<Seeker, float> _saw = new Dictionary<Seeker, float>(); // how far each saw before
-        private static readonly AccessTools.FieldRef<Seeker.SeekerIdleState, bool> Hunts = AccessTools.FieldRefAccess<Seeker.SeekerIdleState, bool>("homing");
         private bool _blind;
         private float _begunAt, _quick, _slow;
         private int _sawSomebody;
@@ -58,7 +57,7 @@ namespace WolMultiplayer.AutoTest
                     seeker.homingRadius = SeesNobody;
                 }
                 if (seeker.fsm == null || seeker.fsm.currentStateName != "Idle") continue;
-                if (seeker.fsm.currentState is Seeker.SeekerIdleState look && Hunts(look)) _sawSomebody++; // this screen's own look
+                if (seeker.fsm.currentState is Seeker.SeekerIdleState look && look.homing) _sawSomebody++; // this screen's own look
                 if ((int)seeker.facingDirection > 3) continue; // it does not roll yet
                 if (seeker.anim.speed > Quick) _quick += Time.deltaTime;
                 else _slow += Time.deltaTime;

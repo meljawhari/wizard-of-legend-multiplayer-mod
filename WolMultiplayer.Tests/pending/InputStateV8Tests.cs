@@ -12,7 +12,7 @@ namespace WolMultiplayer.Tests
 {
     internal static class InputStateV8Tests
     {
-        private const int Size = 43; // 1 + 2 + 4*4 + 3*2 + 2 + 7 (the shot, with the rest of a swing's name) + 6 (the name of the last cast) + 1 (what the cast cut short) + 1 (a run-out: none) + 1 (where it looks)
+        private const int Size = 45; // 1 + 2 + 4*4 + 3*2 + 2 + 7 (the shot, with the rest of a swing's name) + 6 (the name of the last cast) + 1 (what the cast cut short) + 1 (a run-out: none) + 1 (where it looks) + 2 (which way it ran last)
 
         private static byte[] Serialize(InputState s, ushort allowed = 0xFFFF)
         {
@@ -34,11 +34,11 @@ namespace WolMultiplayer.Tests
             ReleasedButtons = new HashSet<string> { "Confirm" },
             Options = AimOptions.MouseAim | AimOptions.LockAim,
             MouseDistance = 2.25f,
-            Shot = 5, ShotMore = 0x1B2C3D4E, ShotWay = new Vector2(0f, 1f), Hand = 0xA5C312345678, Cut = 0x27, Looks = 3,
+            Shot = 5, ShotMore = 0x1B2C3D4E, ShotWay = new Vector2(0f, 1f), Hand = 0xA5C312345678, Cut = 0x27, Looks = 3, StopWay = new Vector2(-1f, 0f),
         };
 
         private static byte[] Frame(byte slot, ushort seq, float mx, float my, float ax, float ay,
-                                    ushort held, ushort pressed, ushort released, byte options = 0, byte mouse = 0, byte shot = 0, ushort way = 0, ulong hand = 0, byte looks = 0, byte cut = 0, uint more = 0)
+                                    ushort held, ushort pressed, ushort released, byte options = 0, byte mouse = 0, byte shot = 0, ushort way = 0, ulong hand = 0, byte looks = 0, byte cut = 0, uint more = 0, sbyte stopX = 0, sbyte stopY = 0)
         {
             var ms = new MemoryStream();
             var w = new BinaryWriter(ms);
@@ -49,6 +49,7 @@ namespace WolMultiplayer.Tests
             w.Write(shot); w.Write(more); w.Write(way); w.Write((uint)hand); w.Write((ushort)(hand >> 32)); w.Write(cut);
             w.Write((byte)0); // no run out of a cast
             w.Write(looks);
+            w.Write(stopX); w.Write(stopY);
             return ms.ToArray();
         }
 
@@ -73,13 +74,15 @@ namespace WolMultiplayer.Tests
             T.Equal(a.Hand, b.Hand, what + " hand");
             T.Equal(a.Cut, b.Cut, what + " cut");
             T.Equal(a.Looks, b.Looks, what + " look");
+            T.Equal(a.StopWay.x, b.StopWay.x, what + " stop way x");
+            T.Equal(a.StopWay.y, b.StopWay.y, what + " stop way y");
             T.Check(a.Shot == 0 || (Math.Abs(a.ShotWay.x - b.ShotWay.x) < 0.0002f && Math.Abs(a.ShotWay.y - b.ShotWay.y) < 0.0002f), what + " way of the shot");
         }
 
         [Test]
         private static void WireLayout()
         {
-            var want = Frame(2, 0x0201, 0.5f, -0.5f, -0.25f, 0.75f, 0x41, 0x01, 0x80, 0x0A, 72, 5, 0x4000, 0xA5C312345678, 3, 0x27, 0x1B2C3D4E);
+            var want = Frame(2, 0x0201, 0.5f, -0.5f, -0.25f, 0.75f, 0x41, 0x01, 0x80, 0x0A, 72, 5, 0x4000, 0xA5C312345678, 3, 0x27, 0x1B2C3D4E, -127);
             T.Check(want.SequenceEqual(Serialize(Typical())), "frame differs from PLAN 2.2: " + BitConverter.ToString(Serialize(Typical())));
         }
 
@@ -144,8 +147,8 @@ namespace WolMultiplayer.Tests
             foreach (float x in nasty)
                 foreach (float y in nasty)
                 {
-                    var s = Deserialize(Frame(1, 0, x, y, y, x, 0, 0, 0));
-                    foreach (var v in new[] { s.MoveVector, s.AimVector })
+                    var s = Deserialize(Frame(1, 0, x, y, y, x, 0, 0, 0, stopX: sbyte.MinValue, stopY: sbyte.MaxValue));
+                    foreach (var v in new[] { s.MoveVector, s.AimVector, s.StopWay })
                     {
                         double length = Math.Sqrt((double)v.x * v.x + (double)v.y * v.y);
                         T.Check(length <= 1.0001, $"({x}, {y}) gave ({v.x}, {v.y})");

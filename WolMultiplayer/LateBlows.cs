@@ -25,8 +25,8 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(Health), "TakeDamage"), prefix: new HarmonyMethod(typeof(LateBlows), nameof(Begin)), finalizer: new HarmonyMethod(typeof(LateBlows), nameof(End)));
-            h.Patch(AccessTools.Method(typeof(Health), "AnnounceTakeDamageEvent"), prefix: new HarmonyMethod(typeof(LateBlows), nameof(Counts)));
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)), prefix: new HarmonyMethod(typeof(LateBlows), nameof(Begin)), finalizer: new HarmonyMethod(typeof(LateBlows), nameof(End)));
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.AnnounceTakeDamageEvent)), prefix: new HarmonyMethod(typeof(LateBlows), nameof(Counts)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();

@@ -193,8 +193,22 @@ namespace WolMultiplayer.PatchCheck
         private const string Skill = "Enemy/SkillState";
 
         // The names of the game's fields that EnemyStateSync reads, among them all marks of HasLetOff.
-        private static HashSet<string> Marks(ModuleDefinition mod) => new HashSet<string>(mod.GetTypes().First(t => t.Name == "EnemyStateSync").Methods.First(m => m.Name == ".cctor")
-            .Body.Instructions.Where(line => line.OpCode.Code == Code.Ldstr).Select(line => (string)line.Operand));
+        // A FieldRef has the name in the static constructor; since O1333 HasLetOff reads the field itself.
+        private static HashSet<string> Marks(ModuleDefinition mod)
+        {
+            var sync = mod.GetTypes().First(t => t.Name == "EnemyStateSync");
+            var marks = new HashSet<string>(sync.Methods.Where(m => m.Name == ".cctor").SelectMany(m => m.Body.Instructions).Where(line => line.OpCode.Code == Code.Ldstr).Select(line => (string)line.Operand));
+            var seen = new HashSet<MethodDefinition>();
+            void Read(MethodDefinition of)
+            {
+                if (!seen.Add(of) || !of.HasBody) return;
+                foreach (var line in of.Body.Instructions)
+                    if (line.OpCode.Code == Code.Ldfld && line.Operand is FieldReference field && field.DeclaringType.Scope.Name.StartsWith("Assembly-CSharp", StringComparison.Ordinal)) marks.Add(field.Name);
+                    else if (line.Operand is MethodDefinition called && called.Module == mod) Read(called);
+            }
+            Read(sync.Methods.First(m => m.Name == "HasLetOff"));
+            return marks;
+        }
 
         // The mark that this attack sets in its FixedUpdate and in no other step. Beginning and ending an attack only take marks back.
         private static string? MarkOfPhysics(TypeDefinition attack, Dictionary<string, TypeDefinition> types, HashSet<string> marks)

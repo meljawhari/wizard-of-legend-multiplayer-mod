@@ -23,8 +23,6 @@ namespace WolMultiplayer
             return all;
         }
 
-        private static readonly AccessTools.FieldRef<Player, bool> OutOfASlide = AccessTools.FieldRefAccess<Player, bool>("dashSlideIgnored");
-
         private static readonly bool[,] _saidPlain = new bool[NetManager.MaxSlots, InputState.Skills]; // its last dash there: its player's screen had said so before it began here
 
         private static void OnSessionEnd()
@@ -46,7 +44,7 @@ namespace WolMultiplayer
             else if (cast.IsKnown) HostWasPlain(wizard, skill, cast);
         }
 
-        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), "OnEnter"),
+        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), nameof(Player.BaseDashState.OnEnter)),
             prefix: new HarmonyMethod(typeof(ColdDashes), nameof(Before)), postfix: new HarmonyMethod(typeof(ColdDashes), nameof(After)));
 
         private static bool Find(Player.BaseDashState dash, out Player wizard, out int skill)
@@ -61,7 +59,7 @@ namespace WolMultiplayer
         {
             if (!Find(__instance, out var wizard, out int skill)) return;
             int slot = wizard.playerID;
-            if (OutOfASlide(wizard)) return; // and what its player's screen had said of that one holds for it too
+            if (wizard.dashSlideIgnored) return; // and what its player's screen had said of that one holds for it too
             _saidPlain[slot, skill] = false;
             if (slot == NetManager.OwnSlot) return;
             // The press can say nothing of a dash that begins later, from a button that stays down, nor beside another button of the same picture: the first one's word goes with it.
@@ -91,7 +89,7 @@ namespace WolMultiplayer
                 return;
             }
             // The game's own way to a plain dash that asks no clock.
-            OutOfASlide(wizard) = true;
+            wizard.dashSlideIgnored = true;
             __instance.prevCDWasReady = false;
         }
 

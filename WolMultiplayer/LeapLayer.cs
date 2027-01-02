@@ -10,7 +10,7 @@ namespace WolMultiplayer
     {
         internal const string InTheAir = "UI", OnTheGround = "Actor";
 
-        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseJumpState), "OnExit"),
+        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseJumpState), nameof(Player.BaseJumpState.OnExit)),
             postfix: new HarmonyMethod(typeof(LeapLayer), nameof(Down)));
 
         private static void Down(Player.BaseJumpState __instance)

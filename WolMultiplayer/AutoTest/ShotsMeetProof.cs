@@ -124,7 +124,6 @@ namespace WolMultiplayer.AutoTest
         private const float TakenAfter = 0.3f, ReadAfter = 2.5f, HoldsSec = 1f, ArrowTakenAfter = 1f, PastThePlace = 1.5f; // units of a dash of five; the last is ShotEnd's Near
         private static ShotsMeetProof? _rider;
         private static bool _wordWaits; // guest: its ball is not far enough yet
-        private static readonly AccessTools.FieldRef<Player.WaterDash, WaterBallProjectile?> BallOfDash = AccessTools.FieldRefAccess<Player.WaterDash, WaterBallProjectile?>("currentWB");
         private const float StruckSec = 0.03f; // so short a time ago: a third of the pause between two strikes
         private static Projectile? _pausing; // the arrow of this step
         private static float _struckAt; // when it struck last
@@ -137,9 +136,6 @@ namespace WolMultiplayer.AutoTest
         private const int BallOfTheTest = 88000, Enough = 6; // of its twelve arrows
         private const float BallSpeed = 21f, WizardInItsWay = 1.5f; // units a second, as his fastest; from where it begins
         private const float BallLifeSec = 4f, BallFliesSec = 0.2f, FirstTouch = 0.3f, SecondTouch = 0.8f, BallAt = 4f;
-        private static readonly MethodInfo Hit = AccessTools.DeclaredMethod(typeof(ReflectShield), "ReflectShieldHit");
-        private static readonly AccessTools.FieldRef<ReflectShield, bool> IsBroken = AccessTools.FieldRefAccess<ReflectShield, bool>("waitingForRefresh");
-        private static readonly AccessTools.FieldRef<ReflectShield, bool> IsOver = AccessTools.FieldRefAccess<ReflectShield, bool>("markedForDestroy");
 
         private Projectile? _shot;
         private bool _flew, _blewUp, _atWall;
@@ -157,7 +153,6 @@ namespace WolMultiplayer.AutoTest
         private string _said = "";
         private bool _shieldAside;
         private static int _flashes;
-        private static readonly MethodInfo Negates = AccessTools.DeclaredMethod(typeof(NegateProjectiles), "OnTriggerEnter2D");
         private int _done;
         private WindArrowBall? _ball;
         private float _ballGo;
@@ -169,8 +164,8 @@ namespace WolMultiplayer.AutoTest
         {
             InputCapture.SetScriptedProvider(Poll);
             GuestClaims.BelieveAll = true;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), "Emit"), postfix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(Flashes)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), prefix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(Hears)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), nameof(ParticleEffect.Emit)), postfix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(Flashes)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), prefix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(Hears)));
             _heard.Clear();
             _burst = null;
             _wordWaits = _letGo = false;
@@ -179,12 +174,12 @@ namespace WolMultiplayer.AutoTest
             _pausing = null;
             _strikesAfter = 0;
             _read = false;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), "CreateSpinEffect"), postfix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(Strikes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.WaterDash), "OnExit"), prefix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(DashEnds)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.CreateSpinEffect)), postfix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(Strikes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.WaterDash), nameof(Player.WaterDash.OnExit)), prefix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(DashEnds)));
             _rider = this;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.WaterDash), "FixedUpdate"), postfix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(Rides)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.WaterDash), "FixedUpdate"), prefix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(StandsUntilTheWord)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FlameBurst), "CreateBurst", new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float), typeof(bool) }), prefix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(Bursts)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.WaterDash), nameof(Player.WaterDash.FixedUpdate)), postfix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(Rides)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.WaterDash), nameof(Player.WaterDash.FixedUpdate)), prefix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(StandsUntilTheWord)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FlameBurst), nameof(FlameBurst.CreateBurst), new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float), typeof(bool) }), prefix: new HarmonyMethod(typeof(ShotsMeetProof), nameof(Bursts)));
         }
 
         private static string? _burst; // with whose attack the last one came
@@ -208,7 +203,7 @@ namespace WolMultiplayer.AutoTest
         private static bool StandsUntilTheWord(Player.WaterDash __instance)
         {
             if (_standsSince == 0f || __instance.parent.playerID != 0) return true;
-            var ball = BallOfDash(__instance);
+            var ball = __instance.currentWB;
             if (ball == null || ball.flagForReset || Time.time - _standsSince >= HoldsSec) return true;
             __instance.parent.rigidbody2D.velocity = Vector2.zero; // its time does not go on either
             return false;
@@ -217,7 +212,7 @@ namespace WolMultiplayer.AutoTest
         private static void Rides(Player.WaterDash __instance)
         {
             if (_rider is not { } test || test._kind != Riding || !test._cast && !test._fired || __instance.parent.playerID != 0) return;
-            var ball = BallOfDash(__instance);
+            var ball = __instance.currentWB;
             if (ball == null || !ball.enabled) return;
             Vector2 at = ball.transform.position;
             if (!test._fired)
@@ -243,14 +238,14 @@ namespace WolMultiplayer.AutoTest
             if (test._hasMet || far < TakenAfter || test._shield == null) return;
             test._hasMet = true;
             test._met = at;
-            Negates.Invoke(test._shield.GetComponentInChildren<NegateProjectiles>(true), new object[] { ball.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == ball.transform, "the ball's own collider") });
+            test._shield.GetComponentInChildren<NegateProjectiles>(true).OnTriggerEnter2D(ball.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == ball.transform, "the ball's own collider"));
         }
 
         private static readonly MethodInfo ReadTheWord = AccessTools.DeclaredMethod(typeof(ShotsMeet), "Tick");
 
         private static void DashEnds(Player.WaterDash __instance)
         {
-            if (__instance.parent.playerID == 0 && BallOfDash(__instance) != null) _letGo = true;
+            if (__instance.parent.playerID == 0 && __instance.currentWB != null) _letGo = true;
         }
 
         private static void Strikes(WindArcherChargedArrow __instance)
@@ -813,7 +808,7 @@ namespace WolMultiplayer.AutoTest
         private bool IsTaken(Projectile shot, int kind)
         {
             Diagnostics.SyncRecorder.StepApart("the own blade or shield takes a shot on this screen only");
-            Negates.Invoke(_shield!.GetComponentInChildren<NegateProjectiles>(true), new object[] { shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the shot's own collider") });
+            _shield!.GetComponentInChildren<NegateProjectiles>(true).OnTriggerEnter2D(shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the shot's own collider"));
             UnityEngine.Object.Destroy(_shield!.gameObject); // it must not take it once more as it flies on
             _shield = null;
             return IsShield(kind) ? shot.moveVector.x < 0f : !shot.rigidbody2D.simulated || shot.forcedReturn;
@@ -870,7 +865,7 @@ namespace WolMultiplayer.AutoTest
             if (_hasMet) return;
             if (kind == StrikeWordFirst && !Test.IsHostRole)
             {
-                if (ShotsMeet.Corners((LightningXStrike)shot) != 0) return;
+                if (((LightningXStrike)shot).bounceCounter != 0) return;
                 _hasMet = true;
                 _met = at;
                 ShotsMeet.Hear(new ShotMet { Kind = ShotMetKind.EndsBright, Flight = AttackDice.SeedOf(shot), X = at.x, Y = at.y, Step = ShotMet.AtCorner(1) });
@@ -879,7 +874,7 @@ namespace WolMultiplayer.AutoTest
             if (IsStrike(kind))
             {
                 // Just past its first corner, so that it has the longest way to the next.
-                if (!Test.IsHostRole || ShotsMeet.Corners((LightningXStrike)shot) != 1) return;
+                if (!Test.IsHostRole || ((LightningXStrike)shot).bounceCounter != 1) return;
                 _hasMet = true;
                 _met = at;
                 Meet(shot, true);
@@ -904,16 +899,16 @@ namespace WolMultiplayer.AutoTest
                 _met = at;
                 if (kind == Silent)
                 {
-                    Negates.Invoke(_shield!.GetComponentInChildren<NegateProjectiles>(true), new object[] { shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the boulder's own collider") });
+                    _shield!.GetComponentInChildren<NegateProjectiles>(true).OnTriggerEnter2D(shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the boulder's own collider"));
                     return;
                 }
                 if (IsRing(kind))
                 {
-                    Negates.Invoke(_ring!.GetComponentInChildren<NegateProjectiles>(true), new object[] { shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the shot's own collider") });
+                    _ring!.GetComponentInChildren<NegateProjectiles>(true).OnTriggerEnter2D(shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the shot's own collider"));
                     return;
                 }
                 Meet(shot, Alike(kind) != PastArrow);
-                if (kind == EndsAtShield) Negates.Invoke(_shield!.GetComponentInChildren<NegateProjectiles>(true), new object[] { shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the shot's own collider") });
+                if (kind == EndsAtShield) _shield!.GetComponentInChildren<NegateProjectiles>(true).OnTriggerEnter2D(shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the shot's own collider"));
             }
         }
 
@@ -935,7 +930,7 @@ namespace WolMultiplayer.AutoTest
                 _taken = true; // one frame after it met somebody, so that the guest's has strikes left as the word comes
                 Diagnostics.SyncRecorder.StepApart("a blade takes the arrow on this screen only");
                 arrow.attackBox.gameObject.SetActive(true); // a blade meets it as it strikes
-                Negates.Invoke(_shield!.GetComponentInChildren<NegateProjectiles>(true), new object[] { arrow.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == arrow.transform, "the arrow's own collider") });
+                _shield!.GetComponentInChildren<NegateProjectiles>(true).OnTriggerEnter2D(arrow.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == arrow.transform, "the arrow's own collider"));
             }
             else if (_wordWaits && ShotsMeet.WordIsHere && Time.time - _struckAt <= StruckSec)
             {
@@ -959,7 +954,7 @@ namespace WolMultiplayer.AutoTest
             other.attackBox.gameObject.SetActive(true);
             other.destroyOnDisable = true;
             other.alwaysWinCollision = strength == Strong;
-            AccessTools.Field(typeof(Projectile), "calculatedDamage").SetValue(other, strength); // a ball lightning asks only for that
+            other.calculatedDamage = strength; // a ball lightning asks only for that
             if (!NetManager.IsHost && numbered) AttackDice.Give(other, ShotOfTheTest);
             try { shot.HandleProjectileCollision(other.attackBox.GetComponentInChildren<Collider2D>(true)); }
             finally { UnityEngine.Object.Destroy(other.gameObject); }
@@ -994,7 +989,7 @@ namespace WolMultiplayer.AutoTest
                     if (kind == BallWordFirst && !Test.IsHostRole) ArrowBalls.Hear(new ShotMet { Kind = ShotMetKind.Bursts, Flight = seed, X = _ball.transform.position.x, Y = _ball.transform.position.y });
                 }
                 FollowBall();
-                if (_ball != null && BallStands(_ball)) Answer(order, "ready");
+                if (_ball != null && _ball.isStopped) Answer(order, "ready");
                 return;
             }
             if (isNew) _ballGo = Time.time;
@@ -1012,8 +1007,6 @@ namespace WolMultiplayer.AutoTest
             string says = BallSays();
             if (says != "") Answer(order, says);
         }
-
-        private static readonly AccessTools.FieldRef<WindArrowBall, bool> BallStands = AccessTools.FieldRefAccess<WindArrowBall, bool>("isStopped");
 
         private bool _ballFliesOn;
 
@@ -1057,7 +1050,7 @@ namespace WolMultiplayer.AutoTest
                     if (isNew)
                     {
                         Diagnostics.SyncRecorder.StepApart("the shield has taken more blows");
-                        for (int i = 0; i < Extra && _shield != null; i++) Hit.Invoke(_shield, new object?[] { null, null });
+                        for (int i = 0; i < Extra && _shield != null; i++) _shield.ReflectShieldHit(null, null);
                         _pressAt = Time.unscaledTime + 0.5f;
                     }
                     if (Time.unscaledTime >= _pressAt) Answer(order, _shields != 1 ? "several" : Stands ? "stands" : "broken");
@@ -1071,12 +1064,12 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
-        private IEnumerable<ReflectShield> Shields(int kind) => SceneThings.All<ReflectShield>().Where(s => !IsBroken(s) && !IsOver(s)
+        private IEnumerable<ReflectShield> Shields(int kind) => SceneThings.All<ReflectShield>().Where(s => !s.waitingForRefresh && !s.markedForDestroy
             && (kind == RelicShield ? ReferenceEquals(s.parentEntity, Wizard(0)) : s.parentEntity is EarthKnight));
 
         private static int ShieldsOf(Entity owner) => SceneThings.All<ReflectShield>().Count(s => ReferenceEquals(s.parentEntity, owner));
 
-        private bool Stands => _shield != null && !IsBroken(_shield) && !IsOver(_shield);
+        private bool Stands => _shield != null && !_shield.waitingForRefresh && !_shield.markedForDestroy;
 
         private InputState Poll()
         {

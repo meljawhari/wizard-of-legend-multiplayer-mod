@@ -32,12 +32,12 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(Health), "AnnounceTakeDamageEvent"),
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.AnnounceTakeDamageEvent)),
                 prefix: new HarmonyMethod(typeof(HitEffects), nameof(EffectsShown)));
-            h.Patch(AccessTools.Method(typeof(Health), "TakeDamage"),
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)),
                 prefix: new HarmonyMethod(typeof(HitEffects), nameof(Begin)),
                 finalizer: new HarmonyMethod(typeof(HitEffects), nameof(End)));
-            h.Patch(AccessTools.Method(typeof(SoundManager), "PlayWithDistAndSPR"),
+            h.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayWithDistAndSPR)),
                 prefix: new HarmonyMethod(typeof(HitEffects), nameof(MayBeHeard)));
             Active = true;
         }

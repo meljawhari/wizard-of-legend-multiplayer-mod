@@ -23,11 +23,6 @@ namespace WolMultiplayer
             attack => attack == null, attack => attack.gameObject.activeInHierarchy, attack => IsPooled(attack.gameObject),
             maker => maker is UnityEngine.Object thing && thing == null);
         private static readonly List<Attack> _late = new List<Attack>(); // made after their press was refused
-
-        private static readonly AccessTools.FieldRef<GenericDictionary, Dictionary<string, object>> Pools =
-            AccessTools.FieldRefAccess<GenericDictionary, Dictionary<string, object>>("_dict");
-
-        private static readonly System.Reflection.FieldInfo AllPools = AccessTools.Field(typeof(PoolManager), "pools");
         private static readonly Dictionary<Type, System.Reflection.FieldInfo?> _items = new Dictionary<Type, System.Reflection.FieldInfo?>();
 
         private static int _own = -1; // the wizard whose own code runs now
@@ -41,9 +36,9 @@ namespace WolMultiplayer
             GoneThings.Sweep(Gone, attack => attack == null);
 #endif
             var noted = new HarmonyMethod(typeof(RefusedAttacks), nameof(Note));
-            h.Patch(AccessTools.Method(typeof(Attack), "SetAttackInfo", new[] { typeof(string), typeof(string), typeof(int), typeof(bool) }), postfix: noted);
-            h.Patch(AccessTools.Method(typeof(Attack), "SetAttackInfo", new[] { typeof(AttackInfo), typeof(int) }), postfix: noted);
-            foreach (string part in new[] { "Update", "FixedUpdate" })
+            h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.SetAttackInfo), new[] { typeof(string), typeof(string), typeof(int), typeof(bool) }), postfix: noted);
+            h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.SetAttackInfo), new[] { typeof(AttackInfo), typeof(int) }), postfix: noted);
+            foreach (string part in new[] { nameof(Player.Update), nameof(Player.FixedUpdate) })
                 h.Patch(AccessTools.DeclaredMethod(typeof(Player), part), prefix: new HarmonyMethod(typeof(RefusedAttacks), nameof(OwnBegins)),
                     finalizer: new HarmonyMethod(typeof(RefusedAttacks), nameof(OwnEnds)));
         }
@@ -90,6 +85,14 @@ namespace WolMultiplayer
             }
             WallReach.Made(__instance);
             var info = __instance.atkInfo;
+            // Two relics and Dragon Grade make shots under the name of another arcana, which the wizard can have too. Its press 3523 of Fire Arc was refused, and about 2 s later the two arcs that
+            // a relic added to its next strike went out with that on its own screen alone (fault-dropout-on-purchase 2027-01-02_12-12-21, 83.7 s). Who takes these back with their own cast: LateShots
+            // and RefusedThings.
+            if (info != null && LateShots.LendsAName(info.skillID))
+            {
+                _made.NoteLent(__instance, WizardCategory.SlotOf(info.skillCategory ?? "", NetManager.MaxSlots), Time.unscaledTime);
+                return;
+            }
             var maker = CastMakers.Running;
             // What a late one only sets off (a relic's burst as it hits) is not its own.
             if (maker != null && CastMakers.RunningLate && !IsOf(maker, info)) maker = null;
@@ -359,10 +362,10 @@ namespace WolMultiplayer
         {
             if (_poolItems == null)
             {
-                var pools = (GenericDictionary)AllPools.GetValue(null);
+                var pools = PoolManager.pools;
                 if (pools == null) return false;
                 _poolItems = new HashSet<GameObject>();
-                foreach (var pool in Pools(pools).Values)
+                foreach (var pool in pools._dict.Values)
                 {
                     if (!_items.TryGetValue(pool.GetType(), out var field)) _items[pool.GetType()] = field = AccessTools.Field(pool.GetType(), "items");
                     if (!(field?.GetValue(pool) is IEnumerable items)) continue;

@@ -40,11 +40,11 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             foreach (var type in new[] { typeof(Seeker), typeof(FlameSeeker), typeof(IceSeeker), typeof(ThunderSeeker), typeof(WindSeeker) })
-                h.Patch(AccessTools.DeclaredMethod(type, "HandleCollision"), prefix: new HarmonyMethod(typeof(SeekerSync), nameof(TouchPrefix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Seeker.SeekerIdleState), "HandleMovement"), prefix: new HarmonyMethod(typeof(SeekerSync), nameof(MovePrefix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(EarthSeeker.EarthSeekerIdleState), "HandleMovement"), postfix: new HarmonyMethod(typeof(SeekerSync), nameof(LeapsAtIt)));
+                h.Patch(AccessTools.DeclaredMethod(type, nameof(WindSeeker.HandleCollision)), prefix: new HarmonyMethod(typeof(SeekerSync), nameof(TouchPrefix)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Seeker.SeekerIdleState), nameof(Seeker.SeekerIdleState.HandleMovement)), prefix: new HarmonyMethod(typeof(SeekerSync), nameof(MovePrefix)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(EarthSeeker.EarthSeekerIdleState), nameof(EarthSeeker.EarthSeekerIdleState.HandleMovement)), postfix: new HarmonyMethod(typeof(SeekerSync), nameof(LeapsAtIt)));
             h.Patch(Landing, prefix: new HarmonyMethod(typeof(SeekerSync), nameof(LandingPrefix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderSeeker), "CreateLightningStream"), postfix: new HarmonyMethod(typeof(SeekerSync), nameof(Leapt)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderSeeker), nameof(ThunderSeeker.CreateLightningStream)), postfix: new HarmonyMethod(typeof(SeekerSync), nameof(Leapt)));
         }
 
         // As the game's, without the turn and the picture that go with it (Turn). An earth seeker's own leap is apart and stays.
@@ -53,29 +53,24 @@ namespace WolMultiplayer
             if (!NetManager.SessionActive || NetManager.IsHost) return true; // also one that waits for its id: it is the host's too
             // The game has just let it hurry if its own look found somebody.
             if (EnemyStateSync.PuppetOf(___parent) is EnemyNetId puppet) ShowPace(__instance, ___parent, puppet.Hurries);
-            else if (Hunts(__instance) && !HasTurned(___parent)) Hurry(__instance, ___parent, false);
+            else if (__instance.homing && !HasTurned(___parent)) Hurry(__instance, ___parent, false);
             if (__0 != null) ___parent.movement.MoveToTarget(__0, 0f, 0f);
             return false;
         }
 
-        private static readonly AccessTools.FieldRef<Seeker.SeekerIdleState, bool> Hunts = AccessTools.FieldRefAccess<Seeker.SeekerIdleState, bool>("homing");
-        private static readonly AccessTools.FieldRef<Seeker.SeekerIdleState, NumVarStatMod> Pace = AccessTools.FieldRefAccess<Seeker.SeekerIdleState, NumVarStatMod>("animSpeedMod");
-        private static readonly AccessTools.FieldRef<EarthSeeker.EarthSeekerIdleState, bool> HasJumped =
-            AccessTools.FieldRefAccess<EarthSeeker.EarthSeekerIdleState, bool>("jumpCompleted");
-
         private static bool HasTurned(Seeker seeker) => (int)seeker.facingDirection <= 3; // 4: not yet
 
         // The game's own call as it begins to hunt. Twice the same changes nothing.
-        private static void Hurry(Seeker.SeekerIdleState state, Seeker seeker, bool on) => seeker.animSpeedHandler.Modify(Pace(state), on);
+        private static void Hurry(Seeker.SeekerIdleState state, Seeker seeker, bool on) => seeker.animSpeedHandler.Modify(state.animSpeedMod, on);
 
         /// <summary>Its pictures go four times as fast: it has seen whom it hunts. That stays when it begins anew after its first burst.</summary>
         internal static bool Hurries(Seeker seeker) => seeker.animSpeedHandler != null && seeker.fsm?.GetState("Idle") is Seeker.SeekerIdleState state
-            && seeker.animSpeedHandler.animSpeedStat.GetModIndex(Pace(state).ID) >= 0;
+            && seeker.animSpeedHandler.animSpeedStat.GetModIndex(state.animSpeedMod.ID) >= 0;
 
         // Guest. One that has leapt at its target hurries as the host's does by then, also if that is not said yet.
         private static void ShowPace(Seeker.SeekerIdleState state, Seeker seeker, bool hurries)
         {
-            if (state is EarthSeeker.EarthSeekerIdleState earth && HasJumped(earth)) return;
+            if (state is EarthSeeker.EarthSeekerIdleState earth && earth.jumpCompleted) return;
             bool on = hurries && HasTurned(seeker);
             if (on != Hurries(seeker)) Hurry(state, seeker, on);
         }
@@ -90,7 +85,7 @@ namespace WolMultiplayer
         // One that is close enough leaps without having rolled, and the host's always hurries by then.
         private static void LeapsAtIt(EarthSeeker.EarthSeekerIdleState __instance, EarthSeeker ___parent)
         {
-            if (NetManager.SessionActive && !NetManager.IsHost && HasJumped(__instance) && !Hurries(___parent)) Hurry(__instance, ___parent, true);
+            if (NetManager.SessionActive && !NetManager.IsHost && __instance.jumpCompleted && !Hurries(___parent)) Hurry(__instance, ___parent, true);
         }
 
         private static void Turn(Seeker seeker, FacingDirection side)
@@ -100,7 +95,7 @@ namespace WolMultiplayer
             seeker.facingDirection = side;
         }
 
-        private static readonly System.Reflection.MethodInfo Landing = AccessTools.DeclaredMethod(typeof(EarthSeeker.EarthSeekerIdleState), "CreateBurst");
+        private static readonly System.Reflection.MethodInfo Landing = AccessTools.DeclaredMethod(typeof(EarthSeeker.EarthSeekerIdleState), nameof(EarthSeeker.EarthSeekerIdleState.CreateBurst));
 
         // The others all end in Seeker's own. An earth seeker that touches somebody before it leaps just ends.
         private static bool TouchPrefix(Seeker __instance) => __instance is EarthSeeker
@@ -140,13 +135,11 @@ namespace WolMultiplayer
             stream.targetLocation = to;
         }
 
-        private static readonly AccessTools.FieldRef<FlameSeeker, bool> Primary = AccessTools.FieldRefAccess<FlameSeeker, bool>("primaryFinished");
-
         /// <summary>A flame seeker that has gone off once and leapt back.</summary>
-        internal static bool HasLeapt(Seeker seeker) => seeker is FlameSeeker flame && Primary(flame);
+        internal static bool HasLeapt(Seeker seeker) => seeker is FlameSeeker flame && flame.primaryFinished;
 
         /// <summary>Its next touch is not its last.</summary>
-        internal static bool LeapsNext(Seeker seeker) => seeker is FlameSeeker flame && flame.isEmpowered && !Primary(flame);
+        internal static bool LeapsNext(Seeker seeker) => seeker is FlameSeeker flame && flame.isEmpowered && !flame.primaryFinished;
 
         /// <summary>Guest: the host's has touched for the first time. This also begins its state anew.</summary>
         internal static void Leap(Seeker seeker)
@@ -168,19 +161,17 @@ namespace WolMultiplayer
             seeker.movement.moveVector = new Vector2(x, y);
         }
 
-        private static readonly AccessTools.FieldRef<Seeker, GameObject> Summoner = AccessTools.FieldRefAccess<Seeker, GameObject>("parentObject");
-
         internal static void GoOff(Seeker seeker)
         {
             if (Chains(seeker)) return; // its leaps were told, and its end is the same as if its time were up
             if (seeker is EarthSeeker)
             {
                 _goesOff = true;
-                try { Landing.Invoke(seeker.fsm.GetState("Idle"), new object[] { (Vector2)seeker.transform.position }); }
+                try { ((EarthSeeker.EarthSeekerIdleState)seeker.fsm.GetState("Idle")).CreateBurst((Vector2)seeker.transform.position); }
                 finally { _goesOff = false; }
                 return;
             }
-            if (seeker is FlameSeeker flame) Primary(flame) = true; // this is the end, also if the news of the leap was lost
+            if (seeker is FlameSeeker flame) flame.primaryFinished = true; // this is the end, also if the news of the leap was lost
             Entity? nearest = null; // where lightning strikes
             foreach (var target in WhomItHunts(seeker))
                 if (target != null && (nearest == null || Distance(seeker, target) < Distance(seeker, nearest))) nearest = target;
@@ -193,7 +184,7 @@ namespace WolMultiplayer
         // As Entity.GetClosestTarget chooses, but with the fallen wizards: this strike may have been the last.
         private static IEnumerable<Entity> WhomItHunts(Seeker seeker)
         {
-            var summoner = Summoner(seeker);
+            var summoner = seeker.parentObject;
             var wizard = summoner != null ? summoner.GetComponent<Player>() : null;
             var all = Enumerable.Empty<Entity>();
             if (!seeker.isEnemy) all = GameController.enemies.Where(e => e != null).Select(e => e.GetComponent<Entity>());

@@ -53,8 +53,15 @@ namespace WolMultiplayer.AutoTest
         {
             var keeper = Keeper(menu);
             if (keeper == null || Own == null) return false;
-            return MenuDriver.Get<Player>(keeper, keeper is TrophyShelf ? "curPlayer" : "player") == Own;
+            return KeptBy(keeper) == Own;
         }
+
+        private static Player? KeptBy(Component keeper) => keeper switch
+        {
+            TrophyShelf shelf => shelf.curPlayer,
+            Npc npc => npc.player,
+            _ => throw new InvalidOperationException(keeper.GetType().Name)
+        };
 
         // The game puts some of them into the room only after progress that a test save does not have.
         internal static void PlaceMissing(Vector2 beside)
@@ -65,7 +72,7 @@ namespace WolMultiplayer.AutoTest
             {
                 at++;
                 if (type == typeof(TrophyShelf) || SceneThings.One(type) != null) continue;
-                var prefab = (GameObject)AccessTools.Property(type, "Prefab").GetValue(null, null);
+                var prefab = (GameObject)AccessTools.Property(type, nameof(LoadoutNpc.Prefab)).GetValue(null, null);
                 UnityEngine.Object.Instantiate(prefab, beside + new Vector2(1.5f * at - 4f, 1.5f), Quaternion.identity);
                 Plugin.Log.LogInfo($"[MenuSweep] {type.Name} is not in this room, made one");
             }
@@ -88,22 +95,29 @@ namespace WolMultiplayer.AutoTest
 
         // -- What is open on this screen ---------------------------------------------------------------
 
-        private static T? RoomMenu<T>(string field, int slot) where T : Component
+        private static T? RoomMenu<T>(Func<PlayerRoomUI, T[]> menus, int slot) where T : Component
         {
-            var room = MenuDriver.Static<PlayerRoomUI>(typeof(PlayerRoomUI), "currentUI");
+            var room = PlayerRoomUI.currentUI;
             if (room == null) return null;
-            var all = MenuDriver.Get<T[]>(room, field);
+            var all = menus(room);
             return all != null && slot < all.Length ? all[slot] : null;
         }
 
-        private static T Room<T>(string field) where T : Component =>
-            RoomMenu<T>(field, InputCapture.LocalSlot) ?? throw new InvalidOperationException(field + " do not exist");
+        private static T Room<T>(Func<PlayerRoomUI, T[]> menus) where T : Component =>
+            RoomMenu(menus, InputCapture.LocalSlot) ?? throw new InvalidOperationException(typeof(T).Name + " does not exist");
 
-        private static bool Active(Component? menu) => menu != null && MenuDriver.Get<bool>(menu, "isActive");
-        private static OptionsMenu? Options => GameUI.pauseMenu != null ? PauseMenuSettingsPatch.GameOptions(GameUI.pauseMenu) : null;
+        private static bool Active(Component? menu) => menu != null && menu switch
+        {
+            SpellBookUI spells => spells.isActive,
+            WardrobeUI wardrobe => wardrobe.isActive,
+            RelicChestUI relics => relics.isActive,
+            LoadoutUI loadouts => loadouts.isActive,
+            _ => ((RunHistoryUI)menu).isActive
+        };
+        private static OptionsMenu? Options => GameUI.pauseMenu != null ? GameUI.pauseMenu.optionsMenu : null;
         private static bool OptionsOpen => GameUI.pauseMenu != null && GameUI.pauseMenu.paused && Options != null && Options.gameObject.activeInHierarchy;
-        private static RunHistoryUI? History => MenuDriver.Static<RunHistoryUI>(typeof(RunHistoryUI), "instance");
-        private static bool Equipment(Player? wizard) => wizard != null && wizard.lowerHUD != null && MenuDriver.Get<bool>(wizard.lowerHUD, "equipMenuActive");
+        private static RunHistoryUI? History => RunHistoryUI.instance;
+        private static bool Equipment(Player? wizard) => wizard != null && wizard.lowerHUD != null && wizard.lowerHUD.equipMenuActive;
 
         /// <summary>The own wizard stands still because of a menu that its player has opened.</summary>
         internal static bool HoldsOwn => Equipment(Own) || (GameUI.pauseMenu != null && GameUI.pauseMenu.paused);
@@ -116,10 +130,10 @@ namespace WolMultiplayer.AutoTest
             var open = new List<string>();
             for (int slot = 0; slot < GameController.playerScripts.Length; slot++)
             {
-                if (Active(RoomMenu<SpellBookUI>("spellBooks", slot))) open.Add("spells:P" + slot);
-                if (Active(RoomMenu<WardrobeUI>("wardrobes", slot))) open.Add("wardrobe:P" + slot);
-                if (Active(RoomMenu<RelicChestUI>("relicChests", slot))) open.Add("relics:P" + slot);
-                if (Active(RoomMenu<LoadoutUI>("loadouts", slot))) open.Add("loadout:P" + slot);
+                if (Active(RoomMenu(room => room.spellBooks, slot))) open.Add("spells:P" + slot);
+                if (Active(RoomMenu(room => room.wardrobes, slot))) open.Add("wardrobe:P" + slot);
+                if (Active(RoomMenu(room => room.relicChests, slot))) open.Add("relics:P" + slot);
+                if (Active(RoomMenu(room => room.loadouts, slot))) open.Add("loadout:P" + slot);
                 if (Equipment(GameController.playerScripts[slot])) open.Add("equipment:P" + slot);
             }
             if (Active(History)) open.Add("history");
@@ -138,11 +152,11 @@ namespace WolMultiplayer.AutoTest
             int own = InputCapture.LocalSlot;
             switch (menu)
             {
-                case "spells": return Active(RoomMenu<SpellBookUI>("spellBooks", own));
-                case "wardrobe": return Active(RoomMenu<WardrobeUI>("wardrobes", own));
-                case "relics": return Active(RoomMenu<RelicChestUI>("relicChests", own));
+                case "spells": return Active(RoomMenu(room => room.spellBooks, own));
+                case "wardrobe": return Active(RoomMenu(room => room.wardrobes, own));
+                case "relics": return Active(RoomMenu(room => room.relicChests, own));
                 case "loadout-save":
-                case "loadout-equip": return Active(RoomMenu<LoadoutUI>("loadouts", own));
+                case "loadout-equip": return Active(RoomMenu(room => room.loadouts, own));
                 case "history": return Active(History);
                 case "equipment": return Equipment(Own);
                 case "map": return MapOpen;
@@ -190,7 +204,7 @@ namespace WolMultiplayer.AutoTest
             {
                 _relicChosen = false;
                 yield return MenuDriver.Until("notice that names the relic", 4f,
-                    () => Own.newItemNoticeUI != null && MenuDriver.Get<bool>(Own.newItemNoticeUI, "animPlaying"));
+                    () => Own.newItemNoticeUI != null && Own.newItemNoticeUI.animPlaying);
             }
             yield return 0.5f;
         }
@@ -231,9 +245,9 @@ namespace WolMultiplayer.AutoTest
 
         private IEnumerator Spells()
         {
-            var book = Room<SpellBookUI>("spellBooks");
-            Func<int> page = () => Convert.ToInt32(AccessTools.Field(typeof(SpellBookUI), "currentFocus").GetValue(book));
-            Func<string> card = () => MenuDriver.Get<Player.SkillState>(book, "currentSkill")?.skillID ?? "";
+            var book = Room(room => room.spellBooks);
+            Func<int> page = () => Convert.ToInt32((object)book.currentFocus);
+            Func<string> card = () => book.currentSkill?.skillID ?? "";
             Must(page() == PlayerPage, "the spell book does not begin with what is equipped");
 
             // The first card is the basic arcana. Take another one.
@@ -249,7 +263,7 @@ namespace WolMultiplayer.AutoTest
             yield return MenuDriver.Repeat("back to the equipped arcana", 4, () => _do.Tap("Cancel"), () => page() == PlayerPage);
 
             // By element.
-            yield return MenuDriver.Repeat("line of all arcana", 4, () => _do.Push(Vector2.down), () => MenuDriver.Get<int>(book, "currentPlayerIndex") == AllArcana);
+            yield return MenuDriver.Repeat("line of all arcana", 4, () => _do.Push(Vector2.down), () => book.currentPlayerIndex == AllArcana);
             yield return _do.Tap("Confirm");
             yield return MenuDriver.Until("page of the elements", 4f, () => page() == ElementPage && !book.InTransition);
             yield return MenuDriver.Repeat("page of an element's arcana", 8, () => Element(book), () => page() != ElementPage);
@@ -266,7 +280,7 @@ namespace WolMultiplayer.AutoTest
 
         private IEnumerator Wardrobe()
         {
-            var wardrobe = Room<WardrobeUI>("wardrobes");
+            var wardrobe = Room(room => room.wardrobes);
             string before = Own.outfitID;
             yield return MenuDriver.Repeat("outfit " + NewOutfit, 12, () => TurnRight(wardrobe), () => Shown(wardrobe) == NewOutfit);
             yield return _do.Tap("Confirm");
@@ -277,19 +291,19 @@ namespace WolMultiplayer.AutoTest
         {
             yield return _do.Push(Vector2.right);
             yield return MenuDriver.Until("wardrobe turned", 4f, () =>
-                Mathf.Approximately(MenuDriver.Get<float>(wardrobe, "currentAngle"), MenuDriver.Get<float>(wardrobe, "targetAngle")));
+                Mathf.Approximately(wardrobe.currentAngle, wardrobe.targetAngle));
         }
 
         private static string Shown(WardrobeUI wardrobe) =>
-            MenuDriver.Get<List<Outfit>>(wardrobe, "availableOutfitList")[MenuDriver.Get<int>(wardrobe, "currentOutfitIndex")].outfitID;
+            wardrobe.availableOutfitList[wardrobe.currentOutfitIndex].outfitID;
 
         private IEnumerator Relics()
         {
-            var chest = Room<RelicChestUI>("relicChests");
-            Func<int> page = () => Convert.ToInt32(AccessTools.Field(typeof(RelicChestUI), "currentFocus").GetValue(chest));
+            var chest = Room(room => room.relicChests);
+            Func<int> page = () => Convert.ToInt32((object)chest.currentFocus);
             // Not "currentID": the game sets that one only for a relic that was taken.
-            Func<string> card = () => MenuDriver.Get<List<string>>(chest, "currentSelectionList")
-                [MenuDriver.Get<int>(chest, "currentStartIndex") + MenuDriver.Get<int>(chest, "currentSelectionIndex")];
+            Func<string> card = () => chest.currentSelectionList
+                [chest.currentStartIndex + chest.currentSelectionIndex];
             yield return _do.Push(Vector2.down); // another kind
             yield return MenuDriver.Repeat("relics of a kind", 3, () => _do.Tap("Confirm"), () => page() == 1);
             yield return 0.6f;
@@ -304,20 +318,20 @@ namespace WolMultiplayer.AutoTest
 
         private IEnumerator SaveLoadout()
         {
-            var menu = Room<LoadoutUI>("loadouts");
+            var menu = Room(room => room.loadouts);
             yield return _do.Push(Vector2.down);
-            Must(MenuDriver.Get<int>(menu, "curNavIndex") != 0, "Down does not move in the loadouts");
-            yield return MenuDriver.Repeat("first loadout", 6, () => _do.Push(Vector2.up), () => MenuDriver.Get<int>(menu, "curNavIndex") == 0);
+            Must(menu.curNavIndex != 0, "Down does not move in the loadouts");
+            yield return MenuDriver.Repeat("first loadout", 6, () => _do.Push(Vector2.up), () => menu.curNavIndex == 0);
             yield return _do.Tap("Interact");
             yield return SayYes(menu);
-            Must(MenuDriver.Get<bool>(menu, "isDirty"), "the loadout was not stored");
+            Must(menu.isDirty, "the loadout was not stored");
         }
 
         private IEnumerator EquipLoadout()
         {
-            var menu = Room<LoadoutUI>("loadouts");
+            var menu = Room(room => room.loadouts);
             string before = Own.GetBasicSkill().skillID;
-            yield return MenuDriver.Repeat("first loadout", 6, () => _do.Push(Vector2.up), () => MenuDriver.Get<int>(menu, "curNavIndex") == 0);
+            yield return MenuDriver.Repeat("first loadout", 6, () => _do.Push(Vector2.up), () => menu.curNavIndex == 0);
             yield return _do.Tap("Confirm");
             yield return SayYes(menu);
             yield return MenuDriver.Until("stored loadout equipped instead of " + before, 3f, () => Own.GetBasicSkill()?.skillID != before);
@@ -326,12 +340,12 @@ namespace WolMultiplayer.AutoTest
         // The question starts at "No".
         private IEnumerator SayYes(LoadoutUI menu)
         {
-            yield return MenuDriver.Until("question about the loadout", 3f, () => MenuDriver.Get<bool>(menu, "confirmVisible"));
+            yield return MenuDriver.Until("question about the loadout", 3f, () => menu.confirmVisible);
             yield return 0.3f;
             yield return MenuDriver.Repeat("\"yes\" to the loadout", 4, () => _do.Push(Vector2.down),
-                () => MenuDriver.Get<Text>(menu, "yesText").color == Globals.uiSelectedColor);
+                () => menu.yesText.color == Globals.uiSelectedColor);
             yield return _do.Tap("Confirm");
-            yield return MenuDriver.Until("question answered", 3f, () => !MenuDriver.Get<bool>(menu, "confirmVisible"));
+            yield return MenuDriver.Until("question answered", 3f, () => !menu.confirmVisible);
         }
 
         // Deleting the list needs "yes" three times; here the answer is no.
@@ -343,7 +357,7 @@ namespace WolMultiplayer.AutoTest
 
         private IEnumerator SayNo()
         {
-            Must(!MenuDriver.Static<bool>(typeof(ConfirmHandlerUI), "confirmationStatus"), "the question starts at \"yes\"");
+            Must(!ConfirmHandlerUI.confirmationStatus, "the question starts at \"yes\"");
             yield return _do.Push(Vector2.down);
             yield return _do.Push(Vector2.up);
             yield return MenuDriver.Repeat("question answered with no", 3, () => _do.Tap("Cancel"), () => !ConfirmHandlerUI.RequestInProgress);
@@ -351,38 +365,38 @@ namespace WolMultiplayer.AutoTest
 
         private IEnumerator EquipmentMenu()
         {
-            var menu = MenuDriver.Get<EquipMenu>(Own.lowerHUD, "equipMenu");
-            Func<int> at = () => MenuDriver.Get<int>(menu, "navigationIndex");
+            var menu = Own.lowerHUD.equipMenu;
+            Func<int> at = () => menu.navigationIndex;
             string before = ScenarioGates.LoadoutOf(Own);
             // The two arcana that may change places, there and back.
             for (int swap = 0; swap < 2; swap++)
             {
                 yield return MenuDriver.Repeat("third arcana", 8, () => _do.Push(Vector2.right), () => at() == 2);
                 yield return _do.Tap("Confirm");
-                Must(MenuDriver.Get<bool>(menu, "currentlySwapping"), "Confirm does not pick up the arcana");
+                Must(menu.currentlySwapping, "Confirm does not pick up the arcana");
                 yield return _do.Push(Vector2.right);
                 Must(at() == 3, "Right does not move in the equipment menu");
                 yield return _do.Tap("Confirm");
                 bool swapped = ScenarioGates.LoadoutOf(Own) != before;
                 Must(swapped == (swap == 0), swap == 0 ? "the arcana did not change places" : "the arcana did not change back");
             }
-            var relics = MenuDriver.Get<InventoryMenu>(Own.lowerHUD, "inventoryMenu");
-            var outfit = MenuDriver.Get<OutfitMenu>(Own.lowerHUD, "outfitMenu");
+            var relics = Own.lowerHUD.inventoryMenu;
+            var outfit = Own.lowerHUD.outfitMenu;
             // The outfit is above the arcana, the relics are below.
             yield return _do.Push(Vector2.up);
-            Must(MenuDriver.Get<bool>(outfit, "hasFocus"), "the outfit cannot be reached");
+            Must(outfit.hasFocus, "the outfit cannot be reached");
             yield return _do.Push(Vector2.down);
-            Must(MenuDriver.Get<bool>(menu, "hasFocus"), "Down does not lead from the outfit to the arcana");
+            Must(menu.hasFocus, "Down does not lead from the outfit to the arcana");
             yield return _do.Push(Vector2.down);
             // The arena takes all relics away; the game then stays at the arcana.
-            bool any = MenuDriver.Get<int>(relics, "itemCount") > 0;
+            bool any = relics.itemCount > 0;
             Must(any || GameController.pvpOn, "the wizard has no relic to look at");
-            Must(MenuDriver.Get<bool>(relics, "hasFocus") == any, any ? "the relics cannot be reached" : "the empty relics take the selection");
+            Must(relics.hasFocus == any, any ? "the relics cannot be reached" : "the empty relics take the selection");
             if (any) yield return _do.Push(Vector2.up);
-            Must(MenuDriver.Get<bool>(menu, "hasFocus"), "Up does not lead from the relics to the arcana");
+            Must(menu.hasFocus, "Up does not lead from the relics to the arcana");
         }
 
-        private static int PauseAt => MenuDriver.Get<int>(GameUI.pauseMenu, "currentIndex");
+        private static int PauseAt => GameUI.pauseMenu.currentIndex;
         private IEnumerator ToEntry(int index) =>
             MenuDriver.Repeat("entry " + index + " of the pause menu", 8, () => _do.Push(Vector2.down), () => PauseAt == index);
 
@@ -414,21 +428,21 @@ namespace WolMultiplayer.AutoTest
             yield return MenuDriver.Repeat("options open", 3, () => _do.Tap("Confirm"), () => OptionsOpen);
             yield return 0.3f;
             var options = Options!;
-            Func<int> at = () => MenuDriver.Get<int>(options, "currentIndex");
+            Func<int> at = () => options.currentIndex;
             yield return MenuDriver.Repeat("volume of the sounds", 20, () => _do.Push(Vector2.down), () => at() == SoundSlider);
-            var volume = MenuDriver.Get<Slider>(options, "sfxVolume");
+            var volume = options.sfxVolume;
             float before = volume.value;
             yield return _do.Push(Vector2.left);
             if (volume.value == before) yield return _do.Push(Vector2.right); // it was at its end
             Must(volume.value != before, "the volume does not change");
             yield return MenuDriver.Repeat("line of the key bindings", 20, () => _do.Push(Vector2.down), () => at() == KeyBindings);
-            var keys = MenuDriver.Get<ConfigMenu>(options, "configMenu");
+            var keys = options.configMenu;
             yield return _do.Tap("Confirm");
-            yield return MenuDriver.Until("key bindings open", 3f, () => MenuDriver.Get<bool>(keys, "isActive"));
-            int key = MenuDriver.Get<int>(keys, "currentIndex");
+            yield return MenuDriver.Until("key bindings open", 3f, () => keys.isActive);
+            int key = keys.currentIndex;
             yield return _do.Push(Vector2.down);
-            Must(MenuDriver.Get<int>(keys, "currentIndex") != key, "Down does not move in the key bindings");
-            yield return MenuDriver.Repeat("key bindings close", 3, () => _do.Tap("Cancel"), () => !MenuDriver.Get<bool>(keys, "isActive"));
+            Must(keys.currentIndex != key, "Down does not move in the key bindings");
+            yield return MenuDriver.Repeat("key bindings close", 3, () => _do.Tap("Cancel"), () => !keys.isActive);
             if (OptionsOpen) yield return MenuDriver.Repeat("options close", 3, () => _do.Tap("Cancel"), () => !OptionsOpen);
             Must(GameUI.pauseMenu.paused, "the pause menu went away with the options");
         }

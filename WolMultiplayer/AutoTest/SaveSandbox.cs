@@ -50,10 +50,7 @@ namespace WolMultiplayer.AutoTest
         // Every method that writes a save file; all of them go through SaveToFile<T>, which is
         // generic and so cannot be guarded itself.
         private static readonly string[] Writers =
-            { "Save", "SaveSettings", "SaveGameVars", "LoadChaosData", "ResetAllData" };
-
-        private static readonly FieldInfo BasePath = AccessTools.Field(typeof(GameDataManager), "basePathStr");
-        private static readonly FieldInfo SteamId = AccessTools.Field(typeof(GameDataManager), "steamIDStr");
+            { nameof(GameDataManager.Save), nameof(GameDataManager.SaveSettings), nameof(GameDataManager.SaveGameVars), nameof(GameDataManager.LoadChaosData), nameof(GameDataManager.ResetAllData) };
         private static readonly ManualLogSource Log = BepInEx.Logging.Logger.CreateLogSource("SaveSandbox");
         private static string _scenario = "", _role = "", _realRoot = "";
         private static Dictionary<string, string> _realFiles = new Dictionary<string, string>();
@@ -123,7 +120,7 @@ namespace WolMultiplayer.AutoTest
         {
             RuntimeHelpers.RunClassConstructor(typeof(GameDataManager).TypeHandle);
             // The game caches its path on first use, so an empty value proves no save file was touched yet.
-            if ((string)BasePath.GetValue(null) != "" || GameDataManager.gameData != null)
+            if (GameDataManager.basePathStr != "" || GameDataManager.gameData != null)
                 throw new InvalidOperationException("the game used its save folder before the sandbox was installed");
 
             _realRoot = realRoot;
@@ -137,15 +134,15 @@ namespace WolMultiplayer.AutoTest
             else if (Directory.Exists(folder)) Directory.Delete(folder, true);
             Directory.CreateDirectory(folder);
             Folder = folder + "/";
-            BasePath.SetValue(null, Folder);
+            GameDataManager.basePathStr = Folder;
             if (!Redirected()) throw new InvalidOperationException("the save folder could not be redirected");
 
             var harmony = new Harmony(HarmonyId);
             SteamAway.Install(harmony, why => Refuse(why, "steam-away"));
             foreach (string writer in Writers)
                 Block(harmony, typeof(GameDataManager), writer, nameof(GuardWrite));
-            Block(harmony, typeof(AchievementManager), "UnlockAchievement", nameof(BlockAchievement));
-            harmony.Patch(AccessTools.Method(typeof(GameDataManager), "LoadSettings"),
+            Block(harmony, typeof(AchievementManager), nameof(AchievementManager.UnlockAchievement), nameof(BlockAchievement));
+            harmony.Patch(AccessTools.Method(typeof(GameDataManager), nameof(GameDataManager.LoadSettings)),
                 postfix: new HarmonyMethod(typeof(SaveSandbox), nameof(ChooseLanguage)));
 
             Installed = true;
@@ -165,7 +162,7 @@ namespace WolMultiplayer.AutoTest
         private static void ChooseLanguage() => GameDataManager.gameSettings.chaosLang = _language;
 
         // The game builds every save path as basePathStr + steamIDStr + file name.
-        private static string SavePath => (string)BasePath.GetValue(null) + (string)SteamId.GetValue(null);
+        private static string SavePath => GameDataManager.basePathStr + GameDataManager.steamIDStr;
 
         private static bool Redirected() => SavePath.StartsWith(Folder, StringComparison.Ordinal);
 
@@ -290,7 +287,7 @@ namespace WolMultiplayer.AutoTest
                 throw new InvalidOperationException($"the game speaks {TextManager.currentLanguage}, not {_language}");
             if (Profile != "advanced") return;
 
-            var knownSkills = (List<string>)AccessTools.Field(typeof(LootManager), "completeSkillList").GetValue(null);
+            var knownSkills = LootManager.completeSkillList;
             for (int i = 0; i < AdvancedOutfits.Length; i++)
             {
                 if (!Outfit.OutfitIsAvailable(AdvancedOutfits[i]) || data.playerData[i].outfitName != AdvancedOutfits[i])

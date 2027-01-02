@@ -14,7 +14,6 @@ namespace WolMultiplayer.AutoTest
     {
         private static readonly HashSet<string> _said = new HashSet<string>();
         private static readonly List<string> _given = new List<string>(), _held = new List<string>(), _wrong = new List<string>();
-        private static readonly System.Reflection.FieldInfo Conditions = AccessTools.Field(typeof(AchievementManager), "reqDict"); // values of a private type
 
         /// <summary>What this player's account would have got since Forget, in order.</summary>
         internal static string Given => _given.Count == 0 ? "none" : string.Join(" ", _given.ToArray());
@@ -44,7 +43,7 @@ namespace WolMultiplayer.AutoTest
         }
 
         private static bool Reached(Achievement which) =>
-            Conditions.GetValue(null) is System.Collections.IDictionary all && all[which] is Delegate reached && (bool)reached.DynamicInvoke();
+            AchievementManager.reqDict is System.Collections.IDictionary all && all[which] is Delegate reached && (bool)reached.DynamicInvoke();
 
         // Looks at the wizard itself, not at what the mod or the game has counted.
         private static bool IsOwnDeed(Achievement which)

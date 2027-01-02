@@ -26,6 +26,49 @@ namespace SyncCompare.Tests
         }
 
         [Test]
+        private static void ABlowSetTheHurtPictureOfAWizardBackThatHadHardlyMoved()
+        {
+            // The times of moments-random-versus 2027-01-02_12-19-48 from 136.0 s on, the wizard in slot 1. number: of the second blow there; ms: the game's time in the guest's one picture.
+            foreach (var (what, number, told, slowFrom, ms, state, onGuest, clean) in new[]
+            {
+                ("as recorded", "694", "stuns", 50.451, 98, "Hurt", false, true), ("the host's was the slower one", "694", "stuns", 50.451, 98, "Hurt", true, true),
+                ("it lacks nothing of its time: it went on through the blow", "694", "stuns", 50.451, 93, "Hurt", false, false),
+                ("no more than the writing hides", "694", "stuns", 50.451, 94, "Hurt", false, false),
+                ("that blow never came", "", "", 50.451, 98, "", false, false), ("another blow", "692", "stuns", 50.451, 98, "Hurt", false, false),
+                ("the blow was overtaken there", "694", "passed", 50.451, 98, "", false, false), ("it did not fall anew", "694", "stuns", 50.451, 98, "", false, false),
+                ("the time was slow only later", "694", "stuns", 50.700, 98, "Hurt", false, false),
+            })
+            {
+                var s = new Session();
+                foreach (var side in new[] { s.Host, s.Guest })
+                    side.RemoveAll(e => (e.Kind == "slow" || e.Kind is "wst" or "wiz" or "blow" && e.Key == "1" || e.Kind is "pic" or "move" && e.Key == "w1") && Math.Abs(e.T - Session.T0 - 50500) < 2500);
+                var (one, longer) = onGuest ? (s.Guest, s.Host) : (s.Host, s.Guest);
+                void Blow(List<Ev> side, double at, string n, string what, string fell)
+                {
+                    if (n != "") side.Add(New(at, "blow", "1", n, what));
+                    if (fell != "") side.Add(New(at, "wst", "1", fell, "-"));
+                }
+                Blow(one, 50.437, "693", "stuns", "Hurt");
+                Blow(one, 50.868, "694", "stuns", "Hurt");
+                Blow(one, 51.216, "695", "stuns", "Hurt");
+                Blow(longer, 50.445, "693", "stuns", "Hurt");
+                Blow(longer, 50.875, number, told, state);
+                Blow(longer, 51.223, "695", "stuns", "Hurt");
+                one.Add(WizardPic(50.439, "Spin", "1.43", 407, 712, 283));
+                one.Add(WizardPic(50.870, "HurtUp", "0.21", 53, 431, 250));
+                one.Add(WizardPic(51.217, "HurtUp", "0.28", 69, 347, 250));
+                longer.Add(WizardPic(50.451, "Spin", "1.54", 438, 718, 283));
+                longer.Add(WizardPic(51.223, "HurtUp", "0.37", ms, 772, 250));
+                Slow(one, 50.489, 51.300);
+                Slow(longer, slowFrom, 51.300);
+                foreach (var side in new[] { s.Host, s.Guest }) side.Add(New(51.5, "wst", "1", "Idle", "-"));
+                Check(what, clean, s, "pic", "began again", "BeganAgainUnseen");
+            }
+
+            static Ev WizardPic(double ends, string clip, string to, int ms, int real, int whole) => New(ends, "pic", "w1", clip, "0.00", to, ms.ToString(), real.ToString(), "0.00", whole.ToString());
+        }
+
+        [Test]
         private static void ABlowSetAPictureBackThatHadHardlyMoved()
         {
             // A frost archer struck twice. The guest's one picture: the game's time in it, and how far it came.
@@ -34,7 +77,7 @@ namespace SyncCompare.Tests
                 ("as recorded", true, "e900", "Hurt", 50.529, 91, "0.18", false, true), ("the host's was the slower one", true, "e900", "Hurt", 50.529, 91, "0.18", true, true),
                 ("no slow motion", false, "e900", "Hurt", 50.529, 91, "0.18", false, false), ("it lacks nothing of its time", true, "e900", "Hurt", 50.529, 75, "0.18", false, false),
                 ("no blow there", true, "e900", "", 50.529, 91, "0.18", false, false), ("a blow at another time", true, "e900", "Hurt", 50.700, 91, "0.18", false, false),
-                ("another state", true, "e900", "Attack", 50.529, 91, "0.18", false, false), ("a wizard", true, "w1", "Hurt", 50.529, 91, "0.18", false, false),
+                ("another state", true, "e900", "Attack", 50.529, 91, "0.18", false, false), ("a wizard whose blows have no numbers", true, "w1", "Hurt", 50.529, 91, "0.18", false, false),
             })
             {
                 var s = new Session(0) { TripMs = 20 };

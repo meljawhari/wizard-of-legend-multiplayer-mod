@@ -10,28 +10,20 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class VersusRound
     {
-        private static readonly FieldInfo Ready = AccessTools.Field(typeof(PvpController), "playersReady");
-        private static readonly FieldInfo Begun = AccessTools.Field(typeof(PvpController), "matchInProgress");
-        private static readonly FieldInfo Finished = AccessTools.Field(typeof(PvpController), "matchOver");
-        private static readonly FieldInfo Wins = AccessTools.Field(typeof(PvpController), "playerWinCounts");
-        private static readonly FieldInfo Rounds = AccessTools.Field(typeof(PvpController), "maxRoundCount");
-        private static readonly FieldInfo PlayerCount = AccessTools.Field(typeof(PvpController), "numberOfPlayers");
-        private static readonly FieldInfo RoundNumber = AccessTools.Field(typeof(PvpController), "roundCounter");
-
         // Slots that had a player when the running round began.
         private static readonly bool[] _inRound = new bool[NetManager.MaxSlots];
 
         // From the bell until the arena is reset.
-        internal static bool Live => PvpMatchEnd.Controller != null && (bool)Ready.GetValue(PvpMatchEnd.Controller);
+        internal static bool Live => PvpMatchEnd.Controller != null && PvpMatchEnd.Controller.playersReady;
 
         // Decided: the victory text, the token and, after the last round, the rematch question.
-        internal static bool Over => PvpMatchEnd.Controller != null && (bool)Finished.GetValue(PvpMatchEnd.Controller);
+        internal static bool Over => PvpMatchEnd.Controller != null && PvpMatchEnd.Controller.matchOver;
 
         // Between two rounds, until the new wizards stand at their start positions. They are created one a
         // frame in the middle of the arena and moved when all are there. Before a rematch they are moved only
         // when all stand still too: whoever walks at once must not hold up the stream for long.
         internal static bool Placing => PvpMatchEnd.Controller != null && !Live
-            && ((bool)Begun.GetValue(PvpMatchEnd.Controller) || Time.unscaledTime < _rematchPlacedBy);
+            && (PvpMatchEnd.Controller.matchInProgress || Time.unscaledTime < _rematchPlacedBy);
 
         private const float RematchPlacingSec = 0.3f; // seen: 0.02 s
         private static float _rematchPlacedBy;        // unscaled time
@@ -61,7 +53,7 @@ namespace WolMultiplayer
                 _freed[slot] = false;
                 if (_score != null && slot < _score.Length) _score[slot] = 0;
                 if (ctrl == null) continue;
-                if (Wins.GetValue(ctrl) is int[] wins && slot < wins.Length && wins[slot] > 0)
+                if (ctrl.playerWinCounts is int[] wins && slot < wins.Length && wins[slot] > 0)
                 {
                     wins[slot] = 0;
                     PvpWinTokenWidenPatch.TakeOff(ctrl, slot);
@@ -88,8 +80,6 @@ namespace WolMultiplayer
 
         private static void OnSceneLoaded(string scene) => _follower.Clear();
 
-        private static readonly AccessTools.FieldRef<PvpController, Player?> StoodThere = AccessTools.FieldRefAccess<PvpController, Player?>("playerCheck");
-
         // An arena that went with its scene, and the result that was being shown in it: that one's token is not to be hung up in the next.
         private static void ForgetGone()
         {
@@ -98,7 +88,7 @@ namespace WolMultiplayer
                 // The result of a round names its winner, and the arena who stood on its floor last: it writes that and reads it right after, in OnTriggerStay2D and OnTriggerExit2D.
                 if (_match != null && GoneThings.IsGone(_match)) _match = null;
                 if (_counting != null && GoneThings.IsGone(_counting)) _counting = null;
-                ref var stood = ref StoodThere(PvpMatchEnd.Controller);
+                ref var stood = ref PvpMatchEnd.Controller.playerCheck;
                 if (stood == null) stood = null;
                 return;
             }
@@ -138,9 +128,9 @@ namespace WolMultiplayer
         // As in PvpController.MatchOver.
         private static int MatchWinner()
         {
-            var wins = (int[]?)Wins.GetValue(PvpMatchEnd.Controller);
-            if (wins == null) return -1;
-            int needed = (int)((int)Rounds.GetValue(PvpMatchEnd.Controller) * 0.5f + 1f);
+            var match = PvpMatchEnd.Controller;
+            if (match == null || match.playerWinCounts is not { } wins) return -1;
+            int needed = (int)(match.maxRoundCount * 0.5f + 1f);
             return Array.FindIndex(wins, count => count >= needed);
         }
 
@@ -163,7 +153,7 @@ namespace WolMultiplayer
             foreach (MethodInfo method in new[]
                      {
                          AccessTools.Method(matchOver, "MoveNext"),
-                         AccessTools.Method(typeof(PvpController), "ResetStage"),
+                         AccessTools.Method(typeof(PvpController), nameof(PvpController.ResetStage)),
                      })
                 h.Patch(method, prefix: new HarmonyMethod(typeof(EverySlot), nameof(EverySlot.Count)),
                                 finalizer: new HarmonyMethod(typeof(EverySlot), nameof(EverySlot.Restore)));
@@ -178,14 +168,14 @@ namespace WolMultiplayer
             {
                 __state = 0;
                 PvpController? ctrl = PvpMatchEnd.Controller;
-                if (ctrl == null || !(Wins.GetValue(ctrl) is int[] wins)) return;
-                __state = (int)PlayerCount.GetValue(ctrl);
-                PlayerCount.SetValue(ctrl, wins.Length);
+                if (ctrl == null || !(ctrl.playerWinCounts is int[] wins)) return;
+                __state = ctrl.numberOfPlayers;
+                ctrl.numberOfPlayers = wins.Length;
             }
 
             internal static void Restore(int __state)
             {
-                if (__state > 0 && PvpMatchEnd.Controller != null) PlayerCount.SetValue(PvpMatchEnd.Controller, __state);
+                if (__state > 0 && PvpMatchEnd.Controller != null) PvpMatchEnd.Controller.numberOfPlayers = __state;
             }
         }
 
@@ -256,7 +246,7 @@ namespace WolMultiplayer
 
         private static void TellScore(int slot)
         {
-            if (PvpMatchEnd.Controller == null || !(Wins.GetValue(PvpMatchEnd.Controller) is int[] wins) || Array.TrueForAll(wins, n => n == 0)) return;
+            if (PvpMatchEnd.Controller == null || !(PvpMatchEnd.Controller.playerWinCounts is int[] wins) || Array.TrueForAll(wins, n => n == 0)) return;
             NetManager.SendToSlot(slot, MsgType.PvpReset, new VersusNews { Kind = VersusNewsKind.Score, Wins = wins }.Write());
         }
 
@@ -284,13 +274,14 @@ namespace WolMultiplayer
 
         private static void TellRound(int slot)
         {
-            if (!Live) return;
+            var match = PvpMatchEnd.Controller;
+            if (!Live || match == null) return;
             byte wizards = 0;
             for (int other = 0; other < NetManager.MaxSlots; other++)
                 if (GameController.playerScripts[other] != null) wizards |= (byte)(1 << other);
             NetManager.SendToSlot(slot, MsgType.PvpReset, new VersusNews
             {
-                Kind = VersusNewsKind.Running, HostMs = _begunMs, Round = (byte)(int)RoundNumber.GetValue(PvpMatchEnd.Controller),
+                Kind = VersusNewsKind.Running, HostMs = _begunMs, Round = (byte)match.roundCounter,
                 Over = Over, Plays = MaySpawn(slot), Wizards = wizards
             }.Write());
         }
@@ -311,7 +302,7 @@ namespace WolMultiplayer
             if (_begun == null || NetManager.PendingSceneName != null) return;
             // A joiner has no other arena, and is in the round before its game looks for wizards that stand still, behind the loading screen.
             bool joined = _begun.Kind == VersusNewsKind.Running;
-            if (LoadingScreen.loading && !joined || !(Wins.GetValue(ctrl) is int[] wins) || wins.Length == 0) return; // PvpController.Start makes them
+            if (LoadingScreen.loading && !joined || !(ctrl.playerWinCounts is int[] wins) || wins.Length == 0) return; // PvpController.Start makes them
             if (_begunIn is null) _begunIn = ctrl; // "is": not Unity's null, which an arena that is gone is too
             if (!ReferenceEquals(_begunIn, ctrl)) { ForgetBegun(); return; } // the host left that arena in the middle of a match
             if (_buffsBy >= 0f) GiveRoomBuffs(ctrl, now);
@@ -324,18 +315,15 @@ namespace WolMultiplayer
             bool counts = !_begun.Over && ago < RoundCountdown.LengthSec;
             Plugin.Log.LogInfo($"[Pvp] into round {_begun.Round}, which began {ago:F1} s ago{(_begun.Over ? " and is decided" : "")}, " +
                                $"{(joined && !_begun.Plays ? "watching" : "playing")}");
-            RoundNumber.SetValue(ctrl, _begun.Round);
-            Begun.SetValue(ctrl, true);
-            Ready.SetValue(ctrl, true);
-            Finished.SetValue(ctrl, _begun.Over);
+            ctrl.roundCounter = _begun.Round;
+            ctrl.matchInProgress = true;
+            ctrl.playersReady = true;
+            ctrl.matchOver = _begun.Over;
             _buffsBy = now + WizardsSec;
-            if (counts) ctrl.StartCoroutine((System.Collections.IEnumerator)Do(ctrl, "StartBattle"));
-            else Do(ctrl, "TogglePlayerInvulnerable", false);
+            if (counts) ctrl.StartCoroutine(ctrl.StartBattle());
+            else ctrl.TogglePlayerInvulnerable(false);
             _watching = joined && !_begun.Plays;
         }
-
-        private static object Do(PvpController ctrl, string method, params object[] with) =>
-            AccessTools.Method(typeof(PvpController), method).Invoke(ctrl, with);
 
         // As PvpController.Update gives them to all wizards when a round begins: faster ones in the air arena, for one.
         private static void GiveRoomBuffs(PvpController ctrl, float now)
@@ -343,17 +331,14 @@ namespace WolMultiplayer
             for (int slot = 0; now < _buffsBy && slot < NetManager.MaxSlots; slot++)
                 if ((_begun!.Wizards & 1 << slot) != 0 && GameController.playerScripts[slot] == null) return; // comes with the next states
             _buffsBy = -1f;
-            foreach (string room in new[] { "Air", "Earth", "Fire" })
-            {
-                if (!(bool)AccessTools.Field(typeof(PvpController), "apply" + room + "RoomBuffs").GetValue(ctrl)) continue;
-                Do(ctrl, "Apply" + room + "Buffs");
-                return;
-            }
+            if (ctrl.applyAirRoomBuffs) ctrl.ApplyAirBuffs();
+            else if (ctrl.applyEarthRoomBuffs) ctrl.ApplyEarthBuffs();
+            else if (ctrl.applyFireRoomBuffs) ctrl.ApplyFireBuffs();
         }
 
         private static void ShowScore(PvpController ctrl, float now, bool atOnce)
         {
-            if (_score == null || LoadingScreen.loading || !(Wins.GetValue(ctrl) is int[] wins)) { _scoreFrom = -1f; return; }
+            if (_score == null || LoadingScreen.loading || !(ctrl.playerWinCounts is int[] wins)) { _scoreFrom = -1f; return; }
             if (_scoreFrom < 0f) _scoreFrom = now;
             Player[] wizards = GameController.playerScripts;
             for (int slot = 0; !atOnce && now - _scoreFrom < WizardsSec && slot < _score.Length; slot++)
@@ -361,7 +346,7 @@ namespace WolMultiplayer
             if (wins.Length < _score.Length)
             {
                 Array.Resize(ref wins, _score.Length);
-                Wins.SetValue(ctrl, wins);
+                ctrl.playerWinCounts = wins;
             }
             for (int slot = 0; slot < _score.Length; slot++)
                 while (wins[slot] < _score[slot])
@@ -385,8 +370,8 @@ namespace WolMultiplayer
             if (_follower.BellDue(Live, now))
             {
                 Plugin.Log.LogInfo("[Pvp] the host's round is over and has not begun here");
-                Begun.SetValue(ctrl, true);
-                Ready.SetValue(ctrl, true);
+                ctrl.matchInProgress = true;
+                ctrl.playersReady = true;
             }
             bool late = !_follower.Waiting;
             bool due = _follower.ResetDue(Live, Over, now);
@@ -403,7 +388,7 @@ namespace WolMultiplayer
             }
             if (!due) return;
             PvpMatchEnd.RelayDrivenReset = true;
-            try { AccessTools.Method(typeof(PvpController), "ResetStage").Invoke(ctrl, new object[] { false }); }
+            try { ctrl.ResetStage(false); }
             finally { PvpMatchEnd.RelayDrivenReset = false; }
         }
 
@@ -453,7 +438,7 @@ namespace WolMultiplayer
                 __result = true; // asked again in the next frame
                 return false;
             }
-            if (Following && _countdown.Hosts != null && PvpMatchEnd.Controller != null) RoundNumber.SetValue(PvpMatchEnd.Controller, _round);
+            if (Following && _countdown.Hosts != null && PvpMatchEnd.Controller != null) PvpMatchEnd.Controller.roundCounter = _round;
 #if DEBUG
             if (step == RoundCountdown.Bell && _countdown.AfterBell is float late) BellRang?.Invoke(late);
 #endif
@@ -472,7 +457,7 @@ namespace WolMultiplayer
             if (PvpMatchEnd.Controller == null) return;
             NetManager.SendMsg(MsgType.PvpReset, new VersusNews
             {
-                Kind = VersusNewsKind.Begin, HostMs = _begunMs, Round = (byte)(int)RoundNumber.GetValue(PvpMatchEnd.Controller)
+                Kind = VersusNewsKind.Begin, HostMs = _begunMs, Round = (byte)PvpMatchEnd.Controller.roundCounter
             }.Write());
         }
 
@@ -507,7 +492,7 @@ namespace WolMultiplayer
         {
             PvpController? ctrl = PvpMatchEnd.Controller;
             if (!__state || ctrl == null || !NetManager.IsConnected) return;
-            var wins = (int[]?)Wins.GetValue(ctrl) ?? new int[0];
+            var wins = ctrl.playerWinCounts ?? new int[0];
             if (NetManager.IsHost)
             {
                 var winner = RoundWinner.GetValue(__instance) as Player;
@@ -524,12 +509,12 @@ namespace WolMultiplayer
                 var players = GameController.playerScripts;
                 int winner = _showing.Winner;
                 if (winner != VersusNews.Draw && RoundWinner.GetValue(__instance) as Player == null) // a draw for the game, which counts no round then
-                    RoundNumber.SetValue(ctrl, (int)RoundNumber.GetValue(ctrl) + 1);
+                    ctrl.roundCounter = ctrl.roundCounter + 1;
                 RoundWinner.SetValue(__instance, winner >= 0 && winner < players.Length ? players[winner] : null);
                 if (wins.Length < _showing.Wins.Length) wins = new int[_showing.Wins.Length];
                 Array.Clear(wins, 0, wins.Length);
                 _showing.Wins.CopyTo(wins, 0);
-                Wins.SetValue(ctrl, wins);
+                ctrl.playerWinCounts = wins;
                 Tell(winner, wins);
                 _showing = null;
             }

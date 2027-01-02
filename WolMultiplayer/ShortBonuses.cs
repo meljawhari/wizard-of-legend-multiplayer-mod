@@ -24,21 +24,16 @@ namespace WolMultiplayer
 
         internal static readonly System.Type[] EndsLater = { typeof(CritAfterEvade), typeof(DamageOnStageLoad) };
 
-        private static readonly AccessTools.FieldRef<DamageOnStageLoad, ChaosQuickStopwatch> Loaded =
-            AccessTools.FieldRefAccess<DamageOnStageLoad, ChaosQuickStopwatch>("dmgStopwatch");
-        private static readonly AccessTools.FieldRef<FreeDashChargesOnKillChance, ChaosQuickStopwatch> Dashes =
-            AccessTools.FieldRefAccess<FreeDashChargesOnKillChance, ChaosQuickStopwatch>("durationStopwatch");
-
         private static void Patch(Harmony h)
         {
             var leaves = new HarmonyMethod(typeof(ShortBonuses), nameof(Leaves));
             foreach (var relic in Relics)
                 // The dashes have theirs from ModWithKills, which other relics share.
-                h.Patch(relic == typeof(FreeDashChargesOnKillChance) ? AccessTools.DeclaredMethod(typeof(ModWithKills), "Deactivate")
-                    : AccessTools.DeclaredMethod(relic, "Deactivate"), prefix: leaves);
+                h.Patch(relic == typeof(FreeDashChargesOnKillChance) ? AccessTools.DeclaredMethod(typeof(ModWithKills), nameof(ModWithKills.Deactivate))
+                    : AccessTools.DeclaredMethod(relic, nameof(ModWithKills.Deactivate)), prefix: leaves);
             foreach (var relic in EndsLater)
-                h.Patch(AccessTools.DeclaredMethod(relic, "SetModStatus"), prefix: new HarmonyMethod(typeof(ShortBonuses), nameof(HasItsWizard)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(EmpowerBasicItem), "Deactivate"), postfix: new HarmonyMethod(typeof(ShortBonuses), nameof(TakesItsCritical)));
+                h.Patch(AccessTools.DeclaredMethod(relic, nameof(FreeDashChargesOnKillChance.SetModStatus)), prefix: new HarmonyMethod(typeof(ShortBonuses), nameof(HasItsWizard)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(EmpowerBasicItem), nameof(EmpowerBasicItem.Deactivate)), postfix: new HarmonyMethod(typeof(ShortBonuses), nameof(TakesItsCritical)));
         }
 
         private static void TakesItsCritical(Player.SkillState? ___prevBasic)
@@ -54,16 +49,13 @@ namespace WolMultiplayer
             if (!NetManager.SessionActive || __instance.parentEntity == null) return;
             switch (__instance)
             {
-                case MoveSpeedUpPerCD _: End(__instance, "ApplyMods", false); break;
-                case DefenseUpOnTakeDamage _: End(__instance, "ApplyMod", false); break;
-                case CritAfterEvade _: End(__instance, "SetModStatus", false); break;
+                case MoveSpeedUpPerCD speed: speed.ApplyMods(false); break;
+                case DefenseUpOnTakeDamage defense: defense.ApplyMod(false); break;
+                case CritAfterEvade critical: critical.SetModStatus(false); break;
                 // These two do more than take the bonus back: only while it runs. The relic's lasting penalty is left to the game.
-                case DamageOnStageLoad load: if (Loaded(load).IsRunning) End(load, "SetModStatus", false, false); break;
-                case FreeDashChargesOnKillChance dashes: if (Dashes(dashes).IsRunning) End(dashes, "ModifyDashSkills", false); break;
+                case DamageOnStageLoad load: if (load.dmgStopwatch.IsRunning) load.SetModStatus(false, false); break;
+                case FreeDashChargesOnKillChance dashes: if (dashes.durationStopwatch.IsRunning) dashes.ModifyDashSkills(false); break;
             }
         }
-
-        private static void End(Item relic, string method, params object[] with) =>
-            AccessTools.DeclaredMethod(relic.GetType(), method).Invoke(relic, with);
     }
 }

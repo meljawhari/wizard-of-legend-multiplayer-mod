@@ -20,7 +20,7 @@ namespace WolMultiplayer.AutoTest
         }
 
         internal static void ApplyDirections() =>
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(InputController), "GetAnyDeviceDirection"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(InputController), nameof(InputController.GetAnyDeviceDirection)),
                 postfix: new HarmonyMethod(typeof(ScriptedKeyboard), nameof(DirectionPostfix)));
 
         // __1: only in the frame in which it was pressed.
@@ -30,7 +30,7 @@ namespace WolMultiplayer.AutoTest
         }
 
         internal static void Apply() =>
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(InputController), "GetAnyDeviceButton"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(InputController), nameof(InputController.GetAnyDeviceButton)),
                 postfix: new HarmonyMethod(typeof(ScriptedKeyboard), nameof(Postfix)));
 
         private static void Postfix(string __0, string __1, ref Rewired.Controller __result)

@@ -41,8 +41,8 @@ namespace WolMultiplayer.AutoTest
             var harmony = new Harmony("wol.autotest.late-word");
             void Listen(System.Type state, string method, string postfix) => harmony.Patch(AccessTools.DeclaredMethod(state, method),
                 prefix: new HarmonyMethod(typeof(LateWordStep), nameof(AimsBeside)) { priority = Priority.First }, postfix: new HarmonyMethod(typeof(LateWordStep), postfix));
-            Listen(typeof(WaterMinion.WaterMinionAttackState), "ShootProjectiles", nameof(WaterIsMade));
-            Listen(typeof(FireMinion.FireMinionAttackState), "FireProjectile", nameof(FireIsMade));
+            Listen(typeof(WaterMinion.WaterMinionAttackState), nameof(WaterMinion.WaterMinionAttackState.ShootProjectiles), nameof(WaterIsMade));
+            Listen(typeof(FireMinion.FireMinionAttackState), nameof(FireMinion.FireMinionAttackState.FireProjectile), nameof(FireIsMade));
         }
 
         // Before MinionStrikes looks at that way.

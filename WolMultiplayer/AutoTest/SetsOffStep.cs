@@ -29,8 +29,8 @@ namespace WolMultiplayer.AutoTest
             if (_patched || !on) return;
             _patched = true;
             var harmony = new Harmony("wol.autotest.sets-off");
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(BasicMinion), "PlayMoveAudio"), prefix: new HarmonyMethod(typeof(SetsOffStep), nameof(Flares)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(FireMinion.FireMinionAttackState), "OnEnter"), postfix: new HarmonyMethod(typeof(SetsOffStep), nameof(Attacks)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(BasicMinion), nameof(BasicMinion.PlayMoveAudio)), prefix: new HarmonyMethod(typeof(SetsOffStep), nameof(Flares)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(FireMinion.FireMinionAttackState), nameof(FireMinion.FireMinionAttackState.OnEnter)), postfix: new HarmonyMethod(typeof(SetsOffStep), nameof(Attacks)));
         }
 
         private static void Flares(BasicMinion __instance, ChaosQuickStopwatch ___moveAudioStopwatch)

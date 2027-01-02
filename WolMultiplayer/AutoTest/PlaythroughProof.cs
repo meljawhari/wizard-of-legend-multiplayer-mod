@@ -606,7 +606,7 @@ namespace WolMultiplayer.AutoTest
 
         // Host: those that a locked room waits for. Between two lots there is nobody for a moment.
         private static List<Entity> LockedIn(IEnumerable<SurvivalRoom> rooms) => rooms.Where(room => room.triggered)
-            .SelectMany(room => (EnemyFactory[])AccessTools.Field(typeof(SurvivalRoom), "enemyFactories").GetValue(room) ?? new EnemyFactory[0])
+            .SelectMany(room => room.enemyFactories ?? new EnemyFactory[0])
             .Where(factory => factory != null).SelectMany(factory => factory.spawnedEnemies)
             .Where(e => e != null && e.health != null && e.health.CurrentHealthValue > 0).Select(e => (Entity)e).ToList();
 
@@ -942,7 +942,7 @@ namespace WolMultiplayer.AutoTest
         private bool ThirdForm => _wonBefore && _mode != Rush;
 
         private static GameObject[] LampsLeft(FinalBossRoomEventHandler room) =>
-            ((GameObject[])AccessTools.Field(typeof(FinalBossRoomEventHandler), "superModeLamps").GetValue(room)).Where(lamp => lamp != null).ToArray();
+            (room.superModeLamps).Where(lamp => lamp != null).ToArray();
 
         // The way to the third form. True once they are gone.
         private bool LampsAreBroken(FinalBossRoomEventHandler room, float now)

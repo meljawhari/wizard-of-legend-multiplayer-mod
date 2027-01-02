@@ -56,9 +56,9 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(GameController), "LoadLevel"),
+            h.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.LoadLevel)),
                 prefix: new HarmonyMethod(typeof(LoadLevelSafetyPatch), nameof(RemoveHalfBuiltWizards)));
-            h.Patch(AccessTools.Method(typeof(GameController), "ClearLevelStats"),
+            h.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.ClearLevelStats)),
                 prefix: new HarmonyMethod(typeof(LoadLevelSafetyPatch), nameof(GiveNewWizardsStats)));
         }
 

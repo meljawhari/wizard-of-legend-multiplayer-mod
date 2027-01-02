@@ -20,8 +20,6 @@ namespace WolMultiplayer.AutoTest
         private const float RunAt = 2f, DoneAt = 6f;
         private const float BetweenSec = 0.08f; // a parry lasts 0.25 s and more
         private const int Blows = 3;
-
-        private static readonly AccessTools.FieldRef<Player, bool> ParryActive = AccessTools.FieldRefAccess<Player, bool>("parryActive");
         private static int _parries, _guarded, _sparks, _stops;
         private const float Aside = 2f, SamePlace = 0.5f, NearWizard = 1.5f;
         private static readonly StageFile _hostsPlace = new StageFile("parry-place");
@@ -39,13 +37,13 @@ namespace WolMultiplayer.AutoTest
             if (IsHost) _hostsPlace.Clear();
             else F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WizardHitSync), "GuestReceive"),
                 prefix: new HarmonyMethod(typeof(ParryProof), nameof(PutAside)), postfix: new HarmonyMethod(typeof(ParryProof), nameof(PutBack)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HitSparkEmitter), "EmitSingle"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HitSparkEmitter), nameof(HitSparkEmitter.EmitSingle)),
                 postfix: new HarmonyMethod(typeof(ParryProof), nameof(Sparks)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(TimeScaleController), "SetTimeScaleDelayOverRealTime"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(TimeScaleController), nameof(TimeScaleController.SetTimeScaleDelayOverRealTime)),
                 postfix: new HarmonyMethod(typeof(ParryProof), nameof(Stops)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ParryState), "OnEnter"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ParryState), nameof(Player.ParryState.OnEnter)),
                 postfix: new HarmonyMethod(typeof(ParryProof), nameof(Parries)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), "AnnounceTakeDamageEnter"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), nameof(Health.AnnounceTakeDamageEnter)),
                 postfix: new HarmonyMethod(typeof(ParryProof), nameof(Struck)) { priority = Priority.Last });
         }
 
@@ -108,7 +106,7 @@ namespace WolMultiplayer.AutoTest
             {
                 var wizard = GameController.playerScripts[0];
                 bool first = _dealt == 0;
-                if (first ? wizard.fsm.currentStateName == "Run" && ParryActive(wizard) : now >= _nextBlow)
+                if (first ? wizard.fsm.currentStateName == "Run" && wizard.parryActive : now >= _nextBlow)
                 {
                     _outside |= !first && wizard.fsm.currentStateName != Parry;
                     if (!first) wizard.health.GuardNextAtk = true; // as the item does

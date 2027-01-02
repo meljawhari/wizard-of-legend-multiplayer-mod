@@ -334,6 +334,15 @@ namespace SyncCompare
             return _times[i];
         }
 
+        /// <summary>What was written first from then on, but before the other moment. Nothing if there is none.</summary>
+        internal long? FirstWritten(long from, long before)
+        {
+            if (_times == null) Array.Sort(_times = Records.Select(r => r.T).ToArray());
+            int i = Array.BinarySearch(_times, from);
+            if (i < 0) i = ~i;
+            return i < _times.Length && _times[i] < before ? _times[i] : null;
+        }
+
         /// <summary>Since when the game wrote on without a break until then: what was written first in that frame (DrewBetween). The moment itself if nobody measured how long a frame was.</summary>
         internal long WroteOnSince(long until)
         {
@@ -603,6 +612,9 @@ namespace SyncCompare
                     case "hitchWaitMs": words.Add($"for {value:0} ms it waited in the stage {more}{(f.Length > 3 ? WaitedFor((int)r.Num(3)) : "")}"); break;
                     case "hitchSendMs": words.Add($"{value:0} ms in sending (longest {Longest()})"); break; // told, and excuses nothing
                     case "hitchLogMs": words.Add($"{value:0} ms in writing the log (longest {Longest()})"); break;
+                    case "hitchSaveMs": words.Add($"{value:0} ms in writing the game's save (longest {Longest()})"); break;
+                    case "hitchBesideMs": words.Add($"meanwhile other programs ran (ms): {more}"); break;
+                    case "hitchThreadsMs": words.Add($"the game's other threads {value:0} ms, {more}"); break;
                     case "hitchCpuMs": words.Add($"main thread ran {value:0} ms"); break;
                     case "hitchBusyPct": words.Add($"computer {value:0} % busy, memory {more} % full"); break;
                     case "hitchBetweenMs": words.Add($"{value:0} ms of it between the mod's work and the next frame"); break;

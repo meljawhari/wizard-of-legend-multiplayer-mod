@@ -48,9 +48,9 @@ namespace WolMultiplayer.AutoTest
             _patched = true;
             var harmony = new Harmony("wol.autotest.bursts");
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(BurstStep), name);
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterMinion.WaterMinionAttackState), "ShootProjectiles"), postfix: Own(nameof(IsThrown)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterMinion), "PlayDeadEffects"), postfix: Own(nameof(Bursts)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(FireMinion), "DestroyMinion"), postfix: Own(nameof(FireBursts)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterMinion.WaterMinionAttackState), nameof(WaterMinion.WaterMinionAttackState.ShootProjectiles)), postfix: Own(nameof(IsThrown)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterMinion), nameof(WaterMinion.PlayDeadEffects)), postfix: Own(nameof(Bursts)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(FireMinion), nameof(FireMinion.DestroyMinion)), postfix: Own(nameof(FireBursts)));
             harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyStateSync), "Die"), prefix: Own(nameof(DeathIsHere)));
         }
 

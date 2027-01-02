@@ -183,19 +183,18 @@ namespace WolMultiplayer.AutoTest
                 count++;
             }
             Check(name, right && count == Guests, $"{count} of {Guests}: {shown}");
-            var own = Traverse.Create(GameController.playerStatusBars[0]);
-            float ownHealth = own.Field("HPBarFill").GetValue<Image>().fillAmount, ownCharge = own.Field("overdriveBarFill").GetValue<Image>().fillAmount;
+            var own = GameController.playerStatusBars[0];
+            float ownHealth = own.HPBarFill.fillAmount, ownCharge = own.overdriveBarFill.fillAmount;
             Check("own-" + name, Mathf.Abs(ownHealth - health(OwnSlot)) < Near && Mathf.Abs(ownCharge - charge(OwnSlot)) < Near,
                 $"health {ownHealth:F2}/{health(OwnSlot):F2} charge {ownCharge:F2}/{charge(OwnSlot):F2}");
         }
 
-        private static Traverse Entry(int slot) =>
-            Traverse.Create(((Array)Traverse.Create(Bar.cooldownUI).Field("cooldownEntries").GetValue()).GetValue(slot));
+        private static CooldownEntry Entry(int slot) => Bar.cooldownUI.cooldownEntries[slot];
 
         // An arcana with several charges fills its border while a charge comes back and shows no time.
         // The game's remainingCD stays 0 for those.
-        private static bool ShowsCooldown(Traverse entry) =>
-            entry.Field("currentState").GetValue().ToString() == "Cooldown" && entry.Field("skillBorder").GetValue<Image>().fillAmount < 1f;
+        private static bool ShowsCooldown(CooldownEntry entry) =>
+            entry.currentState.ToString() == "Cooldown" && entry.skillBorder.fillAmount < 1f;
 
         private void CheckBar()
         {
@@ -205,8 +204,8 @@ namespace WolMultiplayer.AutoTest
             {
                 var skill = Own.assignedSkills[i];
                 if (skill == null) continue;
-                var icon = Entry(i).Field("skillIcon").GetValue<Image>();
-                bool same = icon.sprite == IconManager.GetSkillIcon(skill.skillID) && Entry(i).Field("skillState").GetValue() == skill;
+                var icon = Entry(i).skillIcon;
+                bool same = icon.sprite == IconManager.GetSkillIcon(skill.skillID) && Entry(i).skillState == skill;
                 shown += $"{skill.skillID}={same} ";
                 arcana &= same;
             }
@@ -223,7 +222,7 @@ namespace WolMultiplayer.AutoTest
             Check("own-bars-left", OwnStatusBar.Box is ScreenBox at && at.Right < Screen.width * 0.5f
                 && Bar.cooldownUI.transform.position.x < GameUI.P2Hud.cooldownUI.transform.position.x, $"health at {OwnStatusBar.Box?.Left:F0}-{OwnStatusBar.Box?.Right:F0}");
             var second = GameController.playerStatusBars[1];
-            Check("no-bars-of-others", GameUI.P2Hud.player == null && !Traverse.Create(GameUI.P2Hud).Field("hudObj").GetValue<GameObject>().activeInHierarchy
+            Check("no-bars-of-others", GameUI.P2Hud.player == null && !GameUI.P2Hud.hudObj.activeInHierarchy
                 && OwnStatusBar.HolderOf(second) == null && !second.gameObject.activeInHierarchy,
                 $"arcana of {SlotOf(GameUI.P2Hud.player)}, health of {SlotOf(OwnStatusBar.HolderOf(second))}");
 
@@ -238,8 +237,8 @@ namespace WolMultiplayer.AutoTest
 
         private void CheckMenu()
         {
-            bool open = Traverse.Create(Bar).Field("equipMenuActive").GetValue<bool>();
-            var reader = Traverse.Create(Bar).Field("equipMenu").Field("player").GetValue<Player>();
+            bool open = Bar.equipMenuActive;
+            var reader = Bar.equipMenu.player;
             Check("own-menu", open && reader == Own, $"open={open} of {SlotOf(reader)}");
             Check("own-menu-left", EquipmentPanel.Box is ScreenBox at && at.Left + at.Right < Screen.width, $"at {EquipmentPanel.Box?.Left:F0}-{EquipmentPanel.Box?.Right:F0}");
             CoverageProbe.Hit("menu.EquipMenu");
@@ -272,7 +271,7 @@ namespace WolMultiplayer.AutoTest
 
         private static List<LevelSummary.PlayerStatRef> VisibleColumns()
         {
-            var columns = Traverse.Create(GameController.levelSummary).Field("playerStatRefs").GetValue<LevelSummary.PlayerStatRef[]>();
+            var columns = GameController.levelSummary.playerStatRefs;
             var visible = new List<LevelSummary.PlayerStatRef>(columns);
             visible.RemoveAll(c => !c.buildName.gameObject.activeInHierarchy);
             visible.Sort((a, b) => a.buildName.transform.position.x.CompareTo(b.buildName.transform.position.x));
@@ -282,9 +281,9 @@ namespace WolMultiplayer.AutoTest
         // Nobody spent gold, which gives the full bonus; no damage taken gives neither points nor a loss.
         private static bool IsColumnOf(LevelSummary.PlayerStatRef column, int slot)
         {
-            var amounts = Traverse.Create(GameController.levelSummary);
-            int enemies = EnemiesOf(slot) * amounts.Field("enemiesDefeatedMulti").GetValue<int>();
-            int total = BasicOf(slot) + SpellOf(slot) + enemies + amounts.Field("goldBonusAmount").GetValue<int>();
+            var amounts = GameController.levelSummary;
+            int enemies = EnemiesOf(slot) * amounts.enemiesDefeatedMulti;
+            int total = BasicOf(slot) + SpellOf(slot) + enemies + amounts.goldBonusAmount;
             return column.buildName.text == NameOf(slot) && column.totalStat.text == total.ToString()
                 && column.baseStat.text.StartsWith($"{BasicOf(slot)}\n{SpellOf(slot)}\n{enemies} ({EnemiesOf(slot)})\n");
         }
@@ -317,7 +316,7 @@ namespace WolMultiplayer.AutoTest
         {
             CheckColumns("broken-summary-two-columns", 2);
             // The game's own Update reads Confirm only then.
-            bool waits = Traverse.Create(GameController.levelSummary).Field("activated").GetValue<bool>();
+            bool waits = GameController.levelSummary.activated;
             Check("broken-summary-waits", waits, $"activated={waits}");
         }
 
@@ -326,10 +325,10 @@ namespace WolMultiplayer.AutoTest
         {
             CloseSummary();
             Rename("NotThere", Renamed);
-            var columns = Traverse.Create(GameController.levelSummary).Field("playerStatRefs");
+            var summary = GameController.levelSummary;
             var two = new LevelSummary.PlayerStatRef[2];
-            Array.Copy(columns.GetValue<LevelSummary.PlayerStatRef[]>(), two, 2);
-            columns.SetValue(two);
+            Array.Copy(summary.playerStatRefs, two, 2);
+            summary.playerStatRefs = two;
         }
 
         // As when the next level loads, which does not happen here.
@@ -337,22 +336,22 @@ namespace WolMultiplayer.AutoTest
         {
             TimeScaleController.Pause(false);
             GameController.PauseAllPlayers(false);
-            AccessTools.Method(typeof(LevelSummary), "Reset").Invoke(GameController.levelSummary, null);
+            GameController.levelSummary.Reset();
             GameController.levelSummary.gameObject.SetActive(false);
         }
 
         private void CheckResults()
         {
-            var rows = new List<Traverse>();
-            foreach (object row in (Array)Traverse.Create(GameUI.deathSummary).Field("playerRefs").GetValue())
-                if (Traverse.Create(row).Field("outfitImage").GetValue<Image>().enabled) rows.Add(Traverse.Create(row));
+            var rows = new List<DeathSummaryUI.PlayerBuildRefs>();
+            foreach (var row in GameUI.deathSummary.playerRefs)
+                if (row.outfitImage.enabled) rows.Add(row);
             rows.Sort((a, b) => PlaceOf(b).position.y.CompareTo(PlaceOf(a).position.y));
 
             bool everyone = rows.Count == Guests + 1, names = true;
             string shown = "";
             for (int i = 0; i < rows.Count; i++)
             {
-                var icon = rows[i].Field("skillIcons").GetValue<Image[]>()[0].sprite;
+                var icon = rows[i].skillIcons[0].sprite;
                 bool own = i < Basics.Length && icon == IconManager.GetSkillIcon(Basics[i]);
                 everyone &= own;
                 var label = PlaceOf(rows[i]).Find("Skills/Name");
@@ -375,14 +374,14 @@ namespace WolMultiplayer.AutoTest
             Picture.Take("results");
         }
 
-        private static Transform PlaceOf(Traverse row) => row.Field("objTrans").GetValue<Transform>();
+        private static Transform PlaceOf(DeathSummaryUI.PlayerBuildRefs row) => row.objTrans;
 
         private static void CloseResults()
         {
             var summary = GameUI.deathSummary;
             summary.StopAllCoroutines();
-            AccessTools.Method(typeof(DeathSummaryUI), "Deactivate").Invoke(summary, new object[] { 1f });
-            AccessTools.Method(typeof(DeathSummaryUI), "ResetStats").Invoke(summary, null);
+            summary.Deactivate(1f);
+            summary.ResetStats();
         }
     }
 }

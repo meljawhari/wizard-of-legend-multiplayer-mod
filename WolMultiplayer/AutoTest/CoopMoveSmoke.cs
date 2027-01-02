@@ -418,7 +418,7 @@ namespace WolMultiplayer.AutoTest
                 var dev = new ChaosInputDevice(rewired);
                 if (ReInput.controllers.Keyboard != null)
                     dev.SetPrimaryController(ReInput.controllers.Keyboard);
-                AccessTools.Field(typeof(PlayerCharacterSelectUI), "playerInputDev").SetValue(ui, dev);
+                ui.playerInputDev = dev;
                 ui.SpawnPlayer();                           // real vanilla join: AssignPlayerID ->
                                                             // UpdateActivePlayers -> TeleportToPartner
                 ui.Disable(false);

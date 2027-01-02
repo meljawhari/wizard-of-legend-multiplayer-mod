@@ -51,6 +51,7 @@ namespace WolMultiplayer.AutoTest
                     return hurt;
                 case MomentThing.Push: Shove(wizard); return true;
                 case MomentThing.Death:
+                    HurtRelics.ForgetBlow(wizard); // the random players are dealt every relic
                     wizard.health.CurrentHealthValue = 0;
                     wizard.fsm.ChangeState("Dead");
                     return true;

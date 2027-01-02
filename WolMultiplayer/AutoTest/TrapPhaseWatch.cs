@@ -23,7 +23,7 @@ namespace WolMultiplayer.AutoTest
         private const long RestMs = 2000;      // no phase of the spikes is longer than 1500
 
         private static readonly string[] Fields =
-            { "globalState", "globalAltPri", "globalAltSec", "gRapidAltPri", "gRapidAltSec" };
+            { nameof(Hazard.globalState), nameof(Hazard.globalAltPri), nameof(Hazard.globalAltSec), nameof(Hazard.gRapidAltPri), nameof(Hazard.gRapidAltSec) }; // as Tick reads them
 
         private struct Change { public byte State; public long At; }
 
@@ -56,8 +56,11 @@ namespace WolMultiplayer.AutoTest
                 _spikesWere = DecorationPrefabs.StateOf(_own);
                 _spikesSince = NowMs;
             }
-            for (int i = 0; i < Fields.Length; i++)
-                Note(i, (byte)(Hazard.ActivationState)AccessTools.Field(typeof(Hazard), Fields[i]).GetValue(null));
+            Note(0, (byte)Hazard.globalState);
+            Note(1, (byte)Hazard.globalAltPri);
+            Note(2, (byte)Hazard.globalAltSec);
+            Note(3, (byte)Hazard.gRapidAltPri);
+            Note(4, (byte)Hazard.gRapidAltSec);
         }
 
         // What the made-up spikes do and since when. In the game they come out once and stay out.

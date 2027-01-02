@@ -20,11 +20,11 @@ namespace WolMultiplayer
         {
             // After HoldTells, which decides whether a copy lets go.
             var after = new HarmonyMethod(typeof(HeldWays), nameof(LetsGo)) { priority = Priority.Last };
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "HandleHoldButton"), postfix: after);
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.HandleHoldButton)), postfix: after);
             // These two ask by themselves, without the one above.
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ThrowIceLance), "HandleHoldButton"), postfix: after);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseCoiledVine), "HandleHoldButton"), postfix: after);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileChargeAttackState), "OnEnter"), postfix: new HarmonyMethod(typeof(HeldWays), nameof(ChargeBegins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ThrowIceLance), nameof(Player.ThrowIceLance.HandleHoldButton)), postfix: after);
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseCoiledVine), nameof(Player.UseCoiledVine.HandleHoldButton)), postfix: after);
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileChargeAttackState), nameof(Player.ProjectileChargeAttackState.OnEnter)), postfix: new HarmonyMethod(typeof(HeldWays), nameof(ChargeBegins)));
         }
 
         // Until it lets go, the way beside the beats is that of the press, not that of an earlier cast.

@@ -105,7 +105,7 @@ namespace WolMultiplayer.Tests
         // The game's TeleportToArea and TeleportToPartner give a wizard a new place and its flight a new end. Who puts back the one has to put back the other
         // (ground-aims 2026-12-30_08-17-13, 27.8 s: a friend's wizard came down 4.1 units beside the host's).
         private static bool ForgetsTheFlight(string source) =>
-            Regex.IsMatch(source, @"^\s*PlayerStateSync\.Place\(\w+, _\w+\[\w+\]\);", RegexOptions.Multiline) && !Regex.IsMatch(source, @"^\s*SurvivalRoomSync\.PulledTo\.SetValue\(\w+, _\w+\[\w+\]\);", RegexOptions.Multiline);
+            Regex.IsMatch(source, @"^\s*PlayerStateSync\.Place\(\w+, _\w+\[\w+\]\);", RegexOptions.Multiline) && !Regex.IsMatch(source, @"^\s*\w+\.reqTeleLocation = _\w+\[\w+\];", RegexOptions.Multiline);
 
         [Test]
         private static void WhoPutsAWizardBackGivesItsFlightTheOldEndToo()
@@ -117,6 +117,7 @@ namespace WolMultiplayer.Tests
             T.Check(files.Any(f => File.ReadAllText(f).Contains("PlayerStateSync.Place(wizard, _stood[slot]);")), "one is there");
             foreach (string file in files) T.Check(!ForgetsTheFlight(File.ReadAllText(file).Replace("\r\n", "\n")), Path.GetFileName(file));
             T.Check(ForgetsTheFlight("            PlayerStateSync.Place(wizard, _stood[slot]);\n"), "as it was");
+            T.Check(!ForgetsTheFlight("            wizard.reqTeleLocation = _flewTo[slot];\n            PlayerStateSync.Place(wizard, _stood[slot]);\n"), "with its flight");
         }
 
         [Test]

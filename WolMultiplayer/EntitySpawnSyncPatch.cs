@@ -15,8 +15,6 @@ namespace WolMultiplayer
         private const float SummonedScale = 1.25f;  // as in the game's SummonEnemy methods
         private const float SeekerDuration = 2.5f;
 
-        private static readonly System.Reflection.FieldInfo StatesField = AccessTools.Field(typeof(FSM), "states");
-
         // -- Host -----------------------------------------------------------------------------
 
         internal static void HostRelay(Enemy summoner, Entity minion, GameObject prefab, Vector2 at, int hp)
@@ -49,7 +47,7 @@ namespace WolMultiplayer
             }
             // Also one that has died since: its minion lives on, and would be seen by the host alone.
             if (EnemyStateSync.EntityOrFallen(summonerId) is Enemy summoner && summoner != null && summoner.fsm != null)
-                foreach (var state in ((Dictionary<string, IState>)StatesField.GetValue(summoner.fsm)).Values)
+                foreach (var state in (summoner.fsm.states).Values)
                 {
                     if (state is Summoner.SummonerMinionState minions && minions.minionPrefab.name == prefab)
                     {

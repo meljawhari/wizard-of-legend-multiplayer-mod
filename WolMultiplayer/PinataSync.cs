@@ -13,11 +13,8 @@ namespace WolMultiplayer
     {
         private const float PortalSize = 0.75f; // Pinata.Reset
 
-        private static readonly AccessTools.FieldRef<Entity.HurtState, StunEffect> Stars =
-            AccessTools.FieldRefAccess<Entity.HurtState, StunEffect>("stunEffect");
-
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(Pinata.PinataHurtState), "ExitTransition"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Pinata.PinataHurtState), nameof(Pinata.PinataHurtState.ExitTransition)),
                 prefix: new HarmonyMethod(typeof(PinataSync), nameof(GetUpPrefix)));
 
         private static bool GetUpPrefix(Pinata ___parent)
@@ -31,10 +28,10 @@ namespace WolMultiplayer
         /// <summary>Guest: as Pinata.Reset, without the health and the place, which come with every message.</summary>
         internal static void GetUp(Pinata pinata, Vector2 from, Vector2 to)
         {
-            if (pinata.fsm.GetState("Hurt") is Entity.HurtState hurt && Stars(hurt) != null)
+            if (pinata.fsm.GetState("Hurt") is Entity.HurtState hurt && hurt.stunEffect != null)
             {
-                Stars(hurt).Stop(true);
-                Stars(hurt) = null!;
+                hurt.stunEffect.Stop(true);
+                hurt.stunEffect = null!;
             }
             Player.SpawnAllyPortal(from, PortalSize, true);
             Player.SpawnAllyPortal(to, PortalSize, true);

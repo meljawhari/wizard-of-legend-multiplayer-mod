@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <AssemblyName>SampleAfter</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <DefineConstants>$(DefineConstants);AFTER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Mod.cs" />
+    <ProjectReference Include="..\Game\Game.csproj" />
+  </ItemGroup>
+</Project>

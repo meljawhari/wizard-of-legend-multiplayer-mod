@@ -45,7 +45,7 @@ namespace WolMultiplayer.AutoTest
         public FloorBuildProof(IScenarioHost test) : base(test, false)
         {
             if (test.IsHostRole)
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LayoutGenerator), "SetGenerationVars"), postfix: new HarmonyMethod(typeof(FloorBuildProof), nameof(Begins)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LayoutGenerator), nameof(LayoutGenerator.SetGenerationVars)), postfix: new HarmonyMethod(typeof(FloorBuildProof), nameof(Begins)));
         }
 
         // Also when the game begins anew.
@@ -54,7 +54,7 @@ namespace WolMultiplayer.AutoTest
             if (_starts++ == 0) _begun = Time.realtimeSinceStartup;
             else
             {
-                float limit = 1.75f * Traverse.Create(typeof(LevelGenerator)).Field("failsafeTime").GetValue<float>(); // the game has not counted this try into it yet, or a fifth of it
+                float limit = 1.75f * LevelGenerator.failsafeTime; // the game has not counted this try into it yet, or a fifth of it
                 Plugin.Log.LogInfo($"[AUTOTEST] begun anew after {Time.time - _startedAt:F1} s (the game allows about {limit:F1} s), {_left} rooms were missing");
             }
             _startedAt = Time.time;
@@ -67,8 +67,7 @@ namespace WolMultiplayer.AutoTest
 
         protected override void EachFrame() => _left = LeftToBuild();
 
-        private static int LeftToBuild() => (int)RoomsLeft.GetValue(null);
-        private static readonly System.Reflection.FieldInfo RoomsLeft = AccessTools.Field(typeof(LayoutGenerator), "roomsRemaining");
+        private static int LeftToBuild() => LayoutGenerator.roomsRemaining;
 
         protected override IEnumerator Play()
         {
@@ -100,7 +99,7 @@ namespace WolMultiplayer.AutoTest
             sum.Sec += sec;
             sum.Longest = Mathf.Max(sum.Longest, sec);
             if (_starts == 1) sum.LongestOnce = Mathf.Max(sum.LongestOnce, sec);
-            if (Traverse.Create(typeof(LayoutGenerator)).Field("roomsRemaining").GetValue<int>() > 0) sum.Unbuilt++;
+            if (LayoutGenerator.roomsRemaining > 0) sum.Unbuilt++;
             sum.Enemies += Level.totalEnemyCount;
             Plugin.Log.LogInfo($"[AUTOTEST] floor {area} +{more}: begun {_starts} time(s), {sec:F1} s, {Level.totalEnemyCount} enemies");
         }

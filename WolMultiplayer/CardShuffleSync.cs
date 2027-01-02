@@ -26,19 +26,8 @@ namespace WolMultiplayer
         private static readonly Type Shuffling = AccessTools.Inner(typeof(ShufflerNpc), "<ShuffleCards>c__Iterator0");
         private static readonly FieldInfo Step = AccessTools.Field(Shuffling, "$PC");
         private static readonly FieldInfo Owner = AccessTools.Field(Shuffling, "$this");
-        private static readonly MethodInfo Begin = AccessTools.Method(typeof(ShufflerNpc), "InitCardShuffle");
-        private static readonly MethodInfo Selected = AccessTools.Method(typeof(ShufflerNpc), "OnCardSelected");
-        private static readonly FieldInfo Items = AccessTools.Field(typeof(ShufflerNpc), "skillItems");
-        private static readonly FieldInfo Places = AccessTools.Field(typeof(ShufflerNpc), "localSpawnVectors");
-        private static readonly FieldInfo Targets = AccessTools.Field(typeof(ShufflerNpc), "shuffledVectors");
-        private static readonly FieldInfo Centre = AccessTools.Field(typeof(ShufflerNpc), "currentPosition");
-        private static readonly FieldInfo Initiated = AccessTools.Field(typeof(ShufflerNpc), "cardShuffleInitiated");
-        private static readonly FieldInfo InProgress = AccessTools.Field(typeof(ShufflerNpc), "shufflingInProgress");
-        private static readonly FieldInfo Picking = AccessTools.Field(typeof(ShufflerNpc), "pickingInProgress");
-        private static readonly FieldInfo Picks = AccessTools.Field(typeof(ShufflerNpc), "pickCounter");
-        private static readonly FieldInfo AllowedPicks = AccessTools.Field(typeof(ShufflerNpc), "allowedPickCount");
-        private static readonly FieldInfo HasToken = AccessTools.Field(typeof(ShufflerNpc), "playerHasToken");
-        private static readonly FieldInfo Wizard = AccessTools.Field(typeof(ShufflerNpc), "shuffledPlayer");
+        private static readonly MethodInfo Begin = AccessTools.Method(typeof(ShufflerNpc), nameof(ShufflerNpc.InitCardShuffle));
+        private static readonly MethodInfo Selected = AccessTools.Method(typeof(ShufflerNpc), nameof(ShufflerNpc.OnCardSelected));
 
         // The host's order for each shuffler that has begun, on every instance.
         private static readonly Dictionary<ShufflerNpc, byte[]> _orders = new Dictionary<ShufflerNpc, byte[]>();
@@ -70,7 +59,7 @@ namespace WolMultiplayer
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(CardShuffleSync), name);
             h.Patch(Begin, prefix: Own(nameof(BeginPrefix)), finalizer: Own(nameof(BeginFinalizer)));
             h.Patch(AccessTools.Method(Shuffling, "MoveNext"), prefix: Own(nameof(StepPrefix)), postfix: Own(nameof(StepPostfix)));
-            h.Patch(AccessTools.Method(typeof(Player), "GetRandomStandardSkill"),
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.GetRandomStandardSkill)),
                 prefix: Own(nameof(PaymentPrefix)), postfix: Own(nameof(PaymentPostfix)));
             h.Patch(Selected, postfix: Own(nameof(SelectedPostfix)));
         }
@@ -104,7 +93,7 @@ namespace WolMultiplayer
             {
                 NetManager.SendMsg(MsgType.CardShuffle, new byte[0]);
                 // As if it had begun: another press must not open the dialogue again.
-                InProgress.SetValue(__instance, true);
+                __instance.shufflingInProgress = true;
                 _asked = __instance;
                 _askedAt = Time.unscaledTime;
                 return false;
@@ -156,7 +145,7 @@ namespace WolMultiplayer
             if (!__state) return;
             var npc = (ShufflerNpc)Owner.GetValue(__instance);
             if (!_orders.TryGetValue(npc, out byte[] order)) return;
-            var targets = (Vector2[])Targets.GetValue(npc);
+            var targets = npc.shuffledVectors;
             for (int i = 0; i < targets.Length; i++) targets[i] = PlaceOf(npc, order[i]);
         }
 
@@ -169,7 +158,7 @@ namespace WolMultiplayer
         }
 
         private static Vector2 PlaceOf(ShufflerNpc npc, int place) =>
-            (Vector2)Centre.GetValue(npc) + ((Vector2[])Places.GetValue(null))[place];
+            npc.currentPosition + (ShufflerNpc.localSpawnVectors)[place];
 
         // ---- host ----
 
@@ -191,9 +180,9 @@ namespace WolMultiplayer
             return new CardShuffleNews
             {
                 Kind = CardShuffleKind.Shuffle, X = at.x, Y = at.y,
-                Slot = (byte)((Player)Wizard.GetValue(npc)).playerID,
-                Token = (bool)HasToken.GetValue(npc),
-                Picks = (byte)(int)Picks.GetValue(npc),
+                Slot = (byte)(npc.shuffledPlayer).playerID,
+                Token = npc.playerHasToken,
+                Picks = (byte)npc.pickCounter,
                 Order = _orders[npc]
             };
         }
@@ -202,7 +191,7 @@ namespace WolMultiplayer
         {
             foreach (var npc in _orders.Keys)
             {
-                if (npc == null || (Player)Wizard.GetValue(npc) == null) continue;
+                if (npc == null || npc.shuffledPlayer == null) continue;
                 CardShuffleNews news = Describe(npc);
                 news.Over = true;
                 NetManager.SendToSlot(slot, MsgType.CardShuffle, CardShuffleWire.Write(news));
@@ -222,16 +211,16 @@ namespace WolMultiplayer
         {
             var npc = FloorLootSync.NpcNear<ShufflerNpc>(wizard);
             if (npc == null) return "not at the shuffler";
-            if ((bool)Initiated.GetValue(npc)) return "already played";
-            if (Array.Exists((SkillStoreItem[])Items.GetValue(npc), card => card == null)) return "cards are missing";
+            if (npc.cardShuffleInitiated) return "already played";
+            if (Array.Exists(npc.skillItems, card => card == null)) return "cards are missing";
             bool token = wizard.inventory.ContainsItem(TokenId);
             if (!token && wizard.GetRandomStandardSkill(true, true) == null) return "nothing to pay with";
 
             // The host's own wizard may be talking to it.
             Player talking = npc.player;
             npc.player = wizard;
-            HasToken.SetValue(npc, token);
-            try { Begin.Invoke(npc, null); }
+            npc.playerHasToken = token;
+            try { npc.InitCardShuffle(); }
             finally { npc.player = talking; }
             EndOwnTalk(npc);
             return null;
@@ -272,7 +261,7 @@ namespace WolMultiplayer
         {
             if (_asked != null && Time.unscaledTime - _askedAt > AnswerSec)
             {
-                InProgress.SetValue(_asked, false);
+                _asked.shufflingInProgress = false;
                 _asked = null;
             }
             if (_news.Count == 0 || !IsGuest || !FloorLootSync.GuestFloorReady) return;
@@ -288,8 +277,8 @@ namespace WolMultiplayer
             foreach (var npc in shufflers)
             {
                 if (Vector2.Distance(npc.transform.position, new Vector2(next.X, next.Y)) > SamePlace) continue;
-                if (next.Kind == CardShuffleKind.Pick && (bool)InProgress.GetValue(npc)) return false; // still shuffling here
-                if ((Vector2)Centre.GetValue(npc) != (Vector2)npc.transform.position) return false;     // not started yet
+                if (next.Kind == CardShuffleKind.Pick && npc.shufflingInProgress) return false; // still shuffling here
+                if (npc.currentPosition != (Vector2)npc.transform.position) return false;     // not started yet
                 _news.RemoveAt(at);
                 Show(npc, next);
                 return true;
@@ -302,7 +291,7 @@ namespace WolMultiplayer
             Player? wizard = WizardOf(news.Kind == CardShuffleKind.Pick ? NetManager.OwnSlot : news.Slot);
             if (news.Kind == CardShuffleKind.Pick)
             {
-                Selected.Invoke(npc, new object?[] { wizard, null }); // uses neither of them
+                npc.OnCardSelected(wizard, null); // uses neither of them
                 return;
             }
             _asked = null;
@@ -311,9 +300,9 @@ namespace WolMultiplayer
 
             Player talking = npc.player;
             npc.player = wizard;
-            HasToken.SetValue(npc, news.Token);
+            npc.playerHasToken = news.Token;
             _showing = news;
-            try { Begin.Invoke(npc, null); }
+            try { npc.InitCardShuffle(); }
             finally
             {
                 _showing = null;
@@ -326,13 +315,13 @@ namespace WolMultiplayer
         // What the coroutine leaves behind, for a guest that was not there.
         private static void ShowResult(ShufflerNpc npc, CardShuffleNews news, Player? wizard)
         {
-            bool open = news.Picks < (int)AllowedPicks.GetValue(npc);
-            Initiated.SetValue(npc, true);
-            Wizard.SetValue(npc, wizard);
-            Picks.SetValue(npc, (int)news.Picks);
-            InProgress.SetValue(npc, false);
-            Picking.SetValue(npc, open);
-            var cards = (SkillStoreItem[])Items.GetValue(npc);
+            bool open = news.Picks < npc.allowedPickCount;
+            npc.cardShuffleInitiated = true;
+            npc.shuffledPlayer = wizard;
+            npc.pickCounter = (int)news.Picks;
+            npc.shufflingInProgress = false;
+            npc.pickingInProgress = open;
+            var cards = npc.skillItems;
             for (int i = 0; open && i < cards.Length; i++)
             {
                 if (cards[i] == null) continue; // sold

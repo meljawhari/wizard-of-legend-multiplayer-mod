@@ -32,9 +32,9 @@ namespace WolMultiplayer.AutoTest
             _begun = null;
             _byHimself = false;
             _armorBroke = 0;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss), "AllowHurtState"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ArmorBreaks)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(LastDash, "PlayDashEffects"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SetsOff)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossIntroState), "OnEnter"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(GetsUp)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss), nameof(FinalBoss.AllowHurtState)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ArmorBreaks)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(LastDash, nameof(FinalBoss.FinalBossDashState.PlayDashEffects)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SetsOff)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossIntroState), nameof(FinalBoss.FinalBossIntroState.OnEnter)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(GetsUp)));
         }
 
         private static void SetsOff(FinalBoss ___parent) => NoteBeginning(___parent);

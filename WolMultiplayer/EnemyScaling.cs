@@ -15,9 +15,9 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(Enemy), "ApplyGlobalStats"),
+            h.Patch(AccessTools.Method(typeof(Enemy), nameof(Enemy.ApplyGlobalStats)),
                 postfix: new HarmonyMethod(typeof(EnemyScaling), nameof(AfterGlobalStats)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Pinata), "Reset"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Pinata), nameof(Pinata.Reset)),
                 postfix: new HarmonyMethod(typeof(EnemyScaling), nameof(AfterGettingUp)));
         }
 
@@ -34,11 +34,9 @@ namespace WolMultiplayer
         internal static bool GivesHealthNow(Enemy enemy)
         {
             if (GroupBalance.HealthFactor(enemy) <= 1f) return false;
-            GlobalStats.Invoke(enemy, null);
+            enemy.ApplyGlobalStats();
             return true;
         }
-
-        private static readonly System.Reflection.MethodInfo GlobalStats = AccessTools.Method(typeof(Enemy), "ApplyGlobalStats");
 
         // Runs in Enemy.Start. An enemy in a room nobody has entered yet starts later, with the
         // number of wizards at that time.

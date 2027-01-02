@@ -140,10 +140,6 @@ namespace WolMultiplayer.AutoTest
         private const float PointerClose = 1f, OnTheSpot = 0.5f;        // the game's limit is 2.24
         private const float SameWay = 15f, SameTravel = 30f;           // degrees
         private const float SameLeap = 1f, SameLanding = 1.5f;         // a leap the other way or on the spot ends at least 4.5 away
-        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, Vector2> DrillWay = AccessTools.FieldRefAccess<Player.UseEarthDrill, Vector2>("drillVector");
-        private static readonly AccessTools.FieldRef<Player.BaseJumpState, Vector2> LeapFrom = AccessTools.FieldRefAccess<Player.BaseJumpState, Vector2>("startPosition");
-        private static readonly AccessTools.FieldRef<Player.BaseJumpState, ThrownItem> LeapThrow = AccessTools.FieldRefAccess<Player.BaseJumpState, ThrownItem>("parentThrow");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> LeapTo = AccessTools.FieldRefAccess<ThrownItem, Vector2>("targetPosition");
 
         // One second dash or one leap, as this screen showed it.
         private struct Move
@@ -185,23 +181,23 @@ namespace WolMultiplayer.AutoTest
             };
             InputCapture.SetScriptedProvider(Poll);
             _running = this;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "ExecuteSkill"), prefix: Mine(nameof(GoesOff)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), "OnExit"), prefix: Mine(nameof(DashEnds)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileChainAttackState), "HandleHoldButton"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.ExecuteSkill)), prefix: Mine(nameof(GoesOff)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), nameof(Player.BaseDashState.OnExit)), prefix: Mine(nameof(DashEnds)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileChainAttackState), nameof(Player.ProjectileChainAttackState.HandleHoldButton)),
                 prefix: Mine(nameof(BeforeFirst)), postfix: Mine(nameof(AfterFirst)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameSwirl), "StartFlameSwirl"), prefix: Mine(nameof(SwirlBegins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameSwirl), nameof(Player.UseFlameSwirl.StartFlameSwirl)), prefix: Mine(nameof(SwirlBegins)));
             foreach (string arcana in Beginners)
                 F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(Player), arcana), "OnEnter"),
                     postfix: new HarmonyMethod(typeof(SwingTurnProof), nameof(HasBegun)) { priority = Priority.Last });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockDragon), "OnEnter"), prefix: Mine(nameof(DragonBegins)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), "HandleWallCollision"), prefix: Mine(nameof(MeetsWalls)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthDrill), "OnEnterVars"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockDragon), nameof(Player.UseShockDragon.OnEnter)), prefix: Mine(nameof(DragonBegins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), nameof(ShockDragon.HandleWallCollision)), prefix: Mine(nameof(MeetsWalls)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthDrill), nameof(Player.UseEarthDrill.OnEnterVars)),
                 prefix: Mine(nameof(DrillAsks)), finalizer: Mine(nameof(Asked)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthDrill), "OnExit"), prefix: Mine(nameof(DrillEnds)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthJump), "OnEnter"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthDrill), nameof(Player.UseEarthDrill.OnExit)), prefix: Mine(nameof(DrillEnds)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthJump), nameof(Player.UseEarthJump.OnEnter)),
                 prefix: Mine(nameof(LeapAsks)), finalizer: Mine(nameof(Asked)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthJump), "OnLanding"), prefix: Mine(nameof(LeapLands)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosInputDevice), "GetAimVector"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthJump), nameof(Player.UseEarthJump.OnLanding)), prefix: Mine(nameof(LeapLands)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosInputDevice), nameof(ChaosInputDevice.GetAimVector)),
                 postfix: new HarmonyMethod(typeof(SwingTurnProof), nameof(Answers)) { priority = Priority.Last });
         }
 
@@ -569,13 +565,13 @@ namespace WolMultiplayer.AutoTest
         private static void DrillEnds(Player.UseEarthDrill __instance)
         {
             if (!IsWatched(__instance) || _running!._dashFrom == Vector2.zero) return;
-            _running.Note(__instance.parent, DrillWay(__instance), (Vector2)__instance.parent.transform.position - _running._dashFrom);
+            _running.Note(__instance.parent, __instance.drillVector, (Vector2)__instance.parent.transform.position - _running._dashFrom);
             _running._dashFrom = Vector2.zero;
         }
 
         private static void LeapLands(Player.UseEarthJump __instance)
         {
-            if (IsWatched(__instance)) _running!.Note(__instance.parent, LeapTo(LeapThrow(__instance)) - LeapFrom(__instance), __instance.parent.transform.position);
+            if (IsWatched(__instance)) _running!.Note(__instance.parent, __instance.parentThrow.targetPosition - __instance.startPosition, __instance.parent.transform.position);
         }
 
         private void Note(Player wizard, Vector2 way, Vector2 end) =>
@@ -785,7 +781,7 @@ namespace WolMultiplayer.AutoTest
             PlayerConfigSync.Hurry();
         }
 
-        private static readonly string[] Beginners = { "UseBlazingBlitz", "UseMortalCoil", "UseWindSlam", "UseThunderDrop" }; // each is a stage too
+        private static readonly string[] Beginners = { nameof(Player.UseBlazingBlitz), nameof(Player.UseMortalCoil), nameof(Player.UseWindSlam), nameof(Player.UseThunderDrop) }; // each is a stage too
 
         // A blitz catches whom it passes within a unit. A practice enemy 0.8 beside the lane was caught on one screen and passed on the other, by 2 cm (swing-turn 2026-12-30_06-14-23,
         // 114.9 and 115.9 s).

@@ -59,7 +59,7 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             GoneThings.Sweep(_passing, IsGone);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "FixedUpdate"), prefix: new HarmonyMethod(typeof(BodyOverlaps), nameof(BeforeStep)),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.FixedUpdate)), prefix: new HarmonyMethod(typeof(BodyOverlaps), nameof(BeforeStep)),
                 postfix: new HarmonyMethod(typeof(BodyOverlaps), nameof(StopsLunges)));
         }
 

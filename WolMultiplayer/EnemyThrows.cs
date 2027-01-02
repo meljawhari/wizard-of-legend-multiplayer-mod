@@ -22,13 +22,13 @@ namespace WolMultiplayer
         // Attack and the method in which it makes them, one or more.
         private static readonly Maker[] Makers =
         {
-            new Maker(typeof(BlobSpitter.BlobSpitState), "CreateThrownBlob"),
-            new Maker(typeof(FlameZoneEnemy.FlameZoneAttackState), "CreateThrownFireball"),
-            new Maker(typeof(FlameLancer.FlameLancerThrownFireballState), "CreateThrownFireball"),
-            new Maker(typeof(FlameArcher.FlameArcherThrowFlameState), "ExecuteSkill"),
-            new Maker(typeof(FrostArcher.FrostArcherIceTrapState), "ExecuteSkill"),
-            new Maker(typeof(ThunderArcher.ThunderArcherThunderAnchorState), "CreateThunderAnchor"),
-            new Maker(typeof(EarthBoss.EarthBossPoisonBombState), "ThrowBomb"),
+            new Maker(typeof(BlobSpitter.BlobSpitState), nameof(BlobSpitter.BlobSpitState.CreateThrownBlob)),
+            new Maker(typeof(FlameZoneEnemy.FlameZoneAttackState), nameof(FlameZoneEnemy.FlameZoneAttackState.CreateThrownFireball)),
+            new Maker(typeof(FlameLancer.FlameLancerThrownFireballState), nameof(FlameLancer.FlameLancerThrownFireballState.CreateThrownFireball)),
+            new Maker(typeof(FlameArcher.FlameArcherThrowFlameState), nameof(FlameArcher.FlameArcherThrowFlameState.ExecuteSkill)),
+            new Maker(typeof(FrostArcher.FrostArcherIceTrapState), nameof(FrostArcher.FrostArcherIceTrapState.ExecuteSkill)),
+            new Maker(typeof(ThunderArcher.ThunderArcherThunderAnchorState), nameof(ThunderArcher.ThunderArcherThunderAnchorState.CreateThunderAnchor)),
+            new Maker(typeof(EarthBoss.EarthBossPoisonBombState), nameof(EarthBoss.EarthBossPoisonBombState.ThrowBomb)),
         };
 
         private struct Maker
@@ -45,7 +45,7 @@ namespace WolMultiplayer
         {
             foreach (var maker in Makers)
                 harmony.Patch(AccessTools.DeclaredMethod(maker.Attack, maker.Method), prefix: Own(nameof(Begins)), finalizer: Own(nameof(Ends)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), "Awake"), postfix: Own(nameof(Made)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), nameof(ThrownItem.Awake)), postfix: Own(nameof(Made)));
         }
 
         private static HarmonyMethod Own(string name) => new HarmonyMethod(typeof(EnemyThrows), name);

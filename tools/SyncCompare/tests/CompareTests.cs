@@ -8280,6 +8280,33 @@ namespace SyncCompare.Tests
                 s.Guest.ByTime();
                 T.Check(Compare(s).Mismatches.Any(m => m.Text.Contains("SmokeEmitter")) != clean, what);
             }
+            // landing-press 2027-01-02_15-52-51, 47.7 s: the blast is written after the ice that it breaks, 42 ms after the trail; its picture's first spark of fire came 38 ms after it.
+            foreach (var (what, sparkMs, sparkX, sparkOf, blastMs, guestMs, clean) in new[]
+            {
+                ("after the ice that it breaks", 98, "0.00", "ImpactFire", 102, 77, true), ("no spark before it", -1, "0.00", "ImpactFire", 102, 77, false),
+                ("the spark is too late as well", 101, "0.00", "ImpactFire", 102, 77, false), ("a picture after the spark", 95, "0.00", "ImpactFire", 112, 77, false),
+                ("the spark is elsewhere", 98, "2.00", "ImpactFire", 102, 77, false), ("the sound of something else", 98, "0.00", "Shatter", 102, 77, false),
+                ("the guest's flew on without a trail", 98, "0.00", "ImpactFire", 102, 110, false), ("the guest's never burst", 98, "0.00", "ImpactFire", 102, -1, false),
+            })
+            {
+                var s = new Session();
+                Ev At0(int ms, string kind, string key, params string[] f) => New(50 + ms / 1000.0, kind, key, f);
+                s.Host.Add(At0(0, "prj", "900", "w1", "Fireball", "-0.08", "46.33"));
+                s.Host.Add(At0(28, "feel", "-", "frameMs", "16.86"));
+                s.Host.Add(At0(60, "cos", "900", "SmokeEmitter", "-0.08", "46.33"));
+                s.Host.Add(At0(78, "cos", "901", "FireBurst", "0.20", "46.45"));
+                foreach (var side in new[] { s.Host, s.Guest }) // the ice breaks on both, so that only the trail is asked about
+                    if (sparkMs >= 0) side.Add(At0(side == s.Host ? sparkMs : 74, "snd", "87", sparkOf, sparkX, "47.75", "1", "0", "0", "-1.00", "1.00"));
+                s.Host.Add(At0(blastMs, "cos", "902", "FireExplosion", "0.20", "47.09"));
+                s.Host.Add(At0(80, "feel", "-", "frameMs", "17.64"));
+                s.Guest.Add(At0(0, "prj", "900", "w1", "Fireball", "-0.08", "46.32"));
+                s.Guest.Add(At0(59, "cos", "901", "FireBurst", "0.20", "46.44"));
+                if (guestMs >= 0) s.Guest.Add(At0(guestMs, "cos", "902", "FireExplosion", "0.20", "46.77"));
+                s.Host.ByTime();
+                s.Guest.ByTime();
+                var c = Compare(s);
+                T.Check(c.Mismatches.Any(m => m.Text.Contains("SmokeEmitter")) != clean, $"{what}: {c.Mismatches.FirstOrDefault(m => m.Kind == "cos")?.Text}");
+            }
             // landing-press 2026-12-30_19-08-28, 42.2 s: the guest's burst one step of the physics sooner on the same way.
             foreach (var (what, handX, x, y, guestMs, clean) in new[] { ("a step sooner", "0.20", "0.20", "46.64", 77, true), ("a step aside", "0.20", "0.52", "46.96", 77, false),
                 ("more than a step", "0.20", "0.20", "46.56", 77, false), ("another way", "-0.40", "0.20", "46.64", 77, false), ("it flew on without a trail", "0.20", "0.20", "46.64", 110, false),
@@ -11644,6 +11671,12 @@ namespace SyncCompare.Tests
                 Add("hitchModCpuMs", worked);
                 if (ready != "") Add("hitchReadyMs", ready, stage);
                 else Add("hitchWaitMs", "200.00", "broken props", "37.00");
+                if (ready == "")
+                {
+                    Add("hitchSaveMs", "190.00", "broken props", "188.00");
+                    Add("hitchBesideMs", "150.00", "scan.exe 150, build.exe 20");
+                    Add("hitchThreadsMs", "12.00", "9 pages from the disk, 340 MB more in use");
+                }
                 Add("hitchCpuMs", "78.00");
                 Add("hitchBusyPct", busy, "81");
                 var c = Compare(s);
@@ -11651,6 +11684,8 @@ namespace SyncCompare.Tests
                     name + ": " + string.Join(" | ", c.Mismatches.Select(m => m.Text)));
                 string note = Recording.Parse(s.GuestText(), "guest").CauseOf(Session.T0 + (long)Math.Round(52.95 * 1000));
                 T.Check(ready != "" || note.Contains("it waited in the stage broken props for a lock or another thread"), note);
+                T.Check(ready != "" || note.Contains("190 ms in writing the game's save (longest 188 ms, broken props)") && note.Contains("other programs ran (ms): scan.exe 150, build.exe 20")
+                    && note.Contains("the game's other threads 12 ms, 9 pages from the disk, 340 MB more in use"), note);
             }
         }
 

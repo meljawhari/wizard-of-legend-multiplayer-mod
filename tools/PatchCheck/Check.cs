@@ -26,13 +26,15 @@ namespace WolMultiplayer.PatchCheck
             var mod = Assembly.LoadFrom(dll);
             string? kept = Memory.Fault(mod) ?? Once.Fault(mod); // before the patcher of this program takes over
             PatchManager.ResolvePatcher += (sender, wanted) => wanted.MethodPatcher = new OnlyPutTogether(wanted.Original);
-            string? blind = FindsFaults() ?? ThrownAway.FindsFaults() ?? GoingBack.FindsFaults() ?? Staying.FindsFaults() ?? MetOther.FindsFaults() ?? Aimless.FindsFaults() ?? SwungOut.FindsFaults() ?? TakenOnce.FindsFaults() ?? EndBursts.FindsFaults() ?? TooEarly.FindsFaults() ?? Skipped.FindsFaults() ?? Counting.FindsFaults() ?? Passing.FindsFaults() ?? Solids.FindsFaults() ?? LeadsBack.FindsFaults() ?? GoneHere.FindsFaults() ?? Outliving.FindsFaults() ?? Lookups.FindsFaults() ?? Fits.FindsFaults() ?? Direct.FindsFaults() ?? Scratch.FindsFaults() ?? Placing.FindsFaults() ?? Keeping.FindsFaults() ?? WallEnds.FindsFaults() ?? TwiceMoved.FindsFaults() ?? Beside.FindsFaults() ?? Turning.FindsFaults() ?? Gestures.FindsFaults() ?? Paces.FindsFaults() ?? Emptied.FindsFaults() ?? HostsScript.FindsFaults() ?? Yielding.FindsFaults() ?? HelperPlaces.FindsFaults() ?? PutBack.FindsFaults() ?? Nobody.FindsFaults() ?? ByFrame.FindsFaults();
+            string? blind = FindsFaults() ?? ThrownAway.FindsFaults() ?? GoingBack.FindsFaults() ?? Staying.FindsFaults() ?? MetOther.FindsFaults() ?? Aimless.FindsFaults() ?? SwungOut.FindsFaults() ?? TakenOnce.FindsFaults() ?? StartsTheGame.FindsFaults() ?? Untouched.FindsFaults() ?? ByAddress.FindsFaults() ?? EndBursts.FindsFaults() ?? TooEarly.FindsFaults() ?? Skipped.FindsFaults() ?? Counting.FindsFaults() ?? Passing.FindsFaults() ?? Solids.FindsFaults() ?? LeadsBack.FindsFaults() ?? GoneHere.FindsFaults() ?? Outliving.FindsFaults() ?? Lookups.FindsFaults() ?? Fits.FindsFaults() ?? Direct.FindsFaults() ?? Scratch.FindsFaults() ?? Placing.FindsFaults() ?? Keeping.FindsFaults() ?? WallEnds.FindsFaults() ?? TwiceMoved.FindsFaults() ?? Beside.FindsFaults() ?? Turning.FindsFaults() ?? Gestures.FindsFaults() ?? Paces.FindsFaults() ?? Emptied.FindsFaults() ?? HostsScript.FindsFaults() ?? Yielding.FindsFaults() ?? HelperPlaces.FindsFaults() ?? PutBack.FindsFaults() ?? Nobody.FindsFaults() ?? ByFrame.FindsFaults();
             blind ??= Made.FindsFaults(managed);
             blind ??= HeldClocks.FindsFaults();
             blind ??= ShownByCasts.FindsFaults();
             blind ??= Ended.FindsFaults(mod, managed);
             blind ??= Reused.FindsFaults();
             blind ??= PlainDashes.FindsFaults();
+            blind ??= Reflected.FindsFaults();
+            blind ??= Kinds.FindsFaults();
             OnlyPutTogether.TakeCause();
             if (blind != null)
             {
@@ -129,6 +131,7 @@ namespace WolMultiplayer.PatchCheck
             faults.AddRange(Setters.Faults(dll, managed));
             faults.AddRange(Touching.Faults(mod, managed));
             faults.AddRange(Statuses.Faults(dll, managed));
+            faults.AddRange(StatusSounds.Faults(dll, managed));
             faults.AddRange(Standing.Faults(dll, managed));
             faults.AddRange(Lasting.Faults(dll, managed));
             faults.AddRange(WizardClocks.Faults(managed));
@@ -217,6 +220,8 @@ namespace WolMultiplayer.PatchCheck
             faults.AddRange(Leaving.Faults(mod, managed));
             faults.AddRange(Disclosed.Faults(dll));
             faults.AddRange(LoadsNothing.Faults(Opened.Of(dll)));
+            faults.AddRange(Reflected.Faults(dll, managed));
+            faults.AddRange(Kinds.Faults(dll, managed));
             faults.AddRange(Results.Faults(harmony.GetPatchedMethods(), mod, dll));
             faults.AddRange(Skipped.Faults(harmony.GetPatchedMethods(), dll, managed, Builds.IsForTests(mod)));
             OwnWay(mod, queue, harmony, faults);

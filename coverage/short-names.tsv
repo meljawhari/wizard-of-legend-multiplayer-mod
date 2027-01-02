@@ -28,6 +28,7 @@ Network/HunterNumbers.cs	hash	round	Two bytes, press + number: of one button it 
 Network/InputState.cs	Seq	round	65536 inputs, 18 minutes; compared as a difference of less than half, and what is kept is moved along (Numbers.KeptNear).
 Network/InputStreams.cs	life itsLife Seq Pressed Casts Blow	round	life: one more each time that a player comes back, compared with the last. Seq: see InputState. Pressed, Casts: bits and a count of one input.
 Network/KnockWallWire.cs	Number	round	Which one of a wave of walls, and the age of the wave has to fit too (WallStory.CanBeOf).
+Network/LaunchLine.cs	hash	sum	32 bits of the line for Steam's launch options, on this computer only, never sent. Compared with the line copied last: taken for another profile's once in four thousand million, and then the menu says "Help" instead of "Set Up".
 Network/LobbyWire.cs	state	whole	Whether the host plays already: 0 or 1, anything else is refused.
 Network/OwnTouch.cs	EnemyId Press Number	round	See CastRest and DeadBodyWire; the word is about a touch of this moment.
 Network/PictureSides.cs	State hash	round	State: a word is kept for 3 s. hash: the name of a picture in 8 bits, asked only after enemy, state and number of the picture agree. Two alike there: a picture is turned to the wrong side once.

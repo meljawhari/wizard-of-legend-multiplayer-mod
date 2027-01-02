@@ -195,14 +195,11 @@ namespace WolMultiplayer.AutoTest
             return look;
         }
 
-        private static readonly System.Reflection.FieldInfo AuraIsOn = AccessTools.Field(typeof(NevesAura), "isActive"),
-            FlushAura = AccessTools.Field(typeof(SevenFlush), "nevesAura"), WinAura = AccessTools.Field(typeof(PlayerWinItem), "nevesAura");
-
         // The aura of a relic that wants seven arcana of one element: is it on?
         private static string AuraLine(int slot, bool? wanted = null)
         {
             bool on = wanted ?? Wizard(slot).inventory.itemDict.Values.Any(relic =>
-                (relic is SevenFlush ? FlushAura : relic is PlayerWinItem ? WinAura : null)?.GetValue(relic) is NevesAura aura && aura != null && (bool)AuraIsOn.GetValue(aura));
+                (relic is SevenFlush flush ? flush.nevesAura : (relic as PlayerWinItem)?.nevesAura) is NevesAura aura && aura != null && aura.isActive);
             return $"P{slot}.aura|{(on ? "on" : "off")}";
         }
 
@@ -303,7 +300,7 @@ namespace WolMultiplayer.AutoTest
                     break;
                 case "group-immune": // wizard, 1 or 0: the relic that keeps harm away from the whole group, as if it was put on or taken off
                     var immunity = Wizard(int.Parse(words[1])).inventory.itemDict.Values.OfType<PlayerEnemyStatusImmune>().First("a relic against statuses");
-                    SetGroupImmune.Invoke(immunity, new object[] { words[2] == "1" });
+                    immunity.SetStatus(words[2] == "1");
                     break;
                 case "remove": TakeRelics(); break;
                 case "run": // wizard, x, y
@@ -369,7 +366,7 @@ namespace WolMultiplayer.AutoTest
                         {
                             Caught(e);
                             carried.itemDict.Remove(id); // or it would be in the way of all the others
-                            Traverse.Create(carried).Field("count").SetValue(carried.itemDict.Count);
+                            carried.count = carried.itemDict.Count;
                         }
             }
         }
@@ -1234,7 +1231,7 @@ namespace WolMultiplayer.AutoTest
                 Vector2 way = ((Vector2)KnightPlace(slot, 3f) - _start[slot]).normalized;
                 yield return Order($"run {slot} {Text(way.x)} {Text(way.y)}");
                 float until = Time.unscaledTime + 2f;
-                while (Time.unscaledTime < until && !(wizard.fsm.currentStateName == "Run" && ParryActive(wizard))) yield return null;
+                while (Time.unscaledTime < until && !(wizard.fsm.currentStateName == "Run" && wizard.parryActive)) yield return null;
                 wizard.health.invulnerable = false;
                 wizard.health.TakeDamage(new AttackInfo
                 {
@@ -1245,9 +1242,6 @@ namespace WolMultiplayer.AutoTest
             }
             Heal(wizard);
         }
-
-        private static readonly AccessTools.FieldRef<Player, bool> ParryActive = AccessTools.FieldRefAccess<Player, bool>("parryActive");
-        private static readonly System.Reflection.MethodInfo Execute1 = AccessTools.Method(typeof(Attack), "ExecuteAttack");
         private Attack? _touch;
 
         // An attack touches the wizard: only then does the game ask whether it evades. The object that carries the attack is switched off, so nobody sees it.
@@ -1262,7 +1256,7 @@ namespace WolMultiplayer.AutoTest
             _touch.transform.position = wizard.transform.position;
             _touch.atkInfo = new AttackInfo { skillCategory = "", skillID = OurHit, attackInfoKey = OurHit, damage = 1, attackerPosition = wizard.transform.position };
             wizard.health.invulnerable = false;
-            Execute1.Invoke(_touch, new object[] { wizard.hurtBoxTransform.GetComponent<Collider2D>() });
+            _touch.ExecuteAttack(wizard.hurtBoxTransform.GetComponent<Collider2D>());
         }
 
         private IEnumerator CutShort(int slot, int first, int second, int tried)
@@ -1272,8 +1266,6 @@ namespace WolMultiplayer.AutoTest
             yield return Order($"press {slot} {first} {second} {Text(0.06f + 0.08f * tried)}");
             yield return Wait(1.5f);
         }
-
-        private static readonly System.Reflection.MethodInfo SetGroupImmune = AccessTools.Method(typeof(PlayerEnemyStatusImmune), "SetStatus");
 
         // Every kind of harm that the wizard's relic keeps away must stay away. One that acts on harm gets fire. The same blow must harm the other wizard, or it shows
         // nothing: struck in nobody's name ("") a burn had no numbers and was over with the next frame, so no wizard ever burned here (relics-2 2026-12-28_22-02-31).
@@ -1418,7 +1410,7 @@ namespace WolMultiplayer.AutoTest
                 .GetComponent<ItemStoreItem>();
             yield return Wait(0.1f); // its Start picks something at random
             if (shelf == null) { Test.Note("no-shelf", "the shelf found nothing to sell and is gone"); yield break; }
-            AccessTools.Field(typeof(ItemStoreItem), "itemID").SetValue(shelf, Filler);
+            shelf.itemID = Filler;
             shelf.isOnSale = false;
             shelf.costStat.Initialize(price, true);
             bool bought = !wizard.IsDead && shelf.Buy(wizard);

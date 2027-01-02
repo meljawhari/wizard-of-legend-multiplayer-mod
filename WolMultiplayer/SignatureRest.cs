@@ -8,7 +8,7 @@ namespace WolMultiplayer
     internal static class SignatureRest
     {
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "StartCooldownTimer"), postfix: new HarmonyMethod(typeof(SignatureRest), nameof(Began)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.StartCooldownTimer)), postfix: new HarmonyMethod(typeof(SignatureRest), nameof(Began)));
 
         // Arcana with charges are the host's (SkillCharges).
         private static void Began(Player.SkillState __instance)

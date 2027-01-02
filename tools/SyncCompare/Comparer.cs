@@ -2338,6 +2338,11 @@ namespace SyncCompare
                 Undrawn(hostGlimpses, allHost);
                 Undrawn(guestGlimpses, allGuest);
             }
+            // The rules below take glimpses out of the count of the screen that showed them. That screen showed them all the same: as the witness for the other one
+            // they stay. Else two screens with the same steps were told as a flicker of one (versus-match-air 2027-01-02_14-03-42, 150.9 s: Idle, Run, Idle,
+            // Axe within 66 ms on the host and on two guests; the host's Run and Idle were one glimpse by OneGlimpseOfSteps, the guests' three were told).
+            var hostShowed = hostGlimpses.ConvertAll(l => l.ToList());
+            var guestShowed = guestGlimpses.ConvertAll(l => l.ToList());
             if (kind == "wst")
             {
                 // One that lay within one long frame of the other game could not be shown there: it says nothing about a flicker (versus-match
@@ -2350,9 +2355,9 @@ namespace SyncCompare
                 guestGlimpses.ForEach(l => l.RemoveAll(r => By(r, RanOnTheSpot(allGuest, r, allHost))));
                 guestGlimpses.ForEach(l => l.RemoveAll(r => By(r, RanUntilItHeard(allGuest, r, allHost))));
             }
-            ReportFlicker("host", hostGlimpses, guestGlimpses);
+            ReportFlicker("host", hostGlimpses, guestShowed);
             // What counts as less on the host is still there: a guest that showed all of it does not flicker alone (each recording compared with itself, 2026-12-28).
-            ReportFlicker("guest", guestGlimpses, hostFlickers ?? hostGlimpses);
+            ReportFlicker("guest", guestGlimpses, hostFlickers ?? hostShowed);
             // A state of an enemy or a wizard that was due while the later game stood still in one long frame can only begin after it: that frame does not count.
             // (relics-duel-11 2026-12-27_23-51-19, 143.1 s: 747 ms of the host, in which its wizard's stun ended.)
             bool InTime(Rec h, Rec g)
@@ -5136,7 +5141,12 @@ namespace SyncCompare
             // at ice that the other screen's ball has broken already (landing-press, eight runs since 28 Dec; 2026-12-30_19-08-28, 42.2 s, was the first without a trail there).
             const double FromTheHand = 1.5, SameSpot = 0.3, OneStep = 0.34, Beside = 0.05;
             static double Far(Rec a, Rec c) => Math.Sqrt(Math.Pow(a.Num(1) - c.Num(1), 2) + Math.Pow(a.Num(2) - c.Num(2), 2));
-            bool BothBurst(long from, long to, long otherFrom, long otherTo) => Between(shown.InOrder("cos"), from, to).Any(c => c.F[0] == "FireExplosion" && Far(c, smoke) <= FromTheHand
+            // The blast is written after all that it breaks in the same picture. At three blocks of ice that is up to 7 ms (landing-press 2027-01-02_15-52-51, 47.7 s: the first spark 38 ms after the trail, the blast 42).
+            // So the first spark of fire at what it strikes counts for the picture of the blast, if it is at the blast's side and no more than BreakingMs older.
+            const int BreakingMs = 8;
+            const double AtTheBlast = 1;
+            bool BurstIn(Rec blast, long to) => blast.T <= to || Between(shown.InOrder("snd"), blast.T - BreakingMs, to).Any(s => s.F[0] == "ImpactFire" && Far(s, blast) <= AtTheBlast);
+            bool BothBurst(long from, long to, long otherFrom, long otherTo) => Between(shown.InOrder("cos"), from, to + BreakingMs).Any(c => c.F[0] == "FireExplosion" && BurstIn(c, to) && Far(c, smoke) <= FromTheHand
                 && Between(other.InOrder("cos"), otherFrom, otherTo).Any(o => o.F[0] == c.F[0] && (Far(o, c) <= SameSpot || OneStepOn(c, o))));
             // The flight goes from the burst of fire in the hand to the farther blast. The nearer one can be a single step from the hand, which says little of the way
             // (moments-1 2026-12-31_02-48-05, 27.7 s: 0.32 and 0.64 units, a knight stood right before the wizard).

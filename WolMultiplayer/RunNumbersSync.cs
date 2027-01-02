@@ -38,14 +38,6 @@ namespace WolMultiplayer
         // Every one of these belongs to an object that can come and go: its own message brings it.
         private static readonly Place[] Moving = { Place.Arcana, Place.Relic, Place.HealthPowerup, Place.TreasureChest };
 
-        private static readonly AccessTools.FieldRef<MinimapSection, MeshRenderer> Picture =
-            AccessTools.FieldRefAccess<MinimapSection, MeshRenderer>("meshRenderer");
-        private static readonly AccessTools.FieldRef<MinimapSection, bool> WalkedOn =
-            AccessTools.FieldRefAccess<MinimapSection, bool>("revealedByPlayer");
-
-        private static readonly System.Reflection.FieldInfo Shortcuts = AccessTools.Field(typeof(PortalManager), "portDict");
-        private static readonly System.Reflection.FieldInfo AtStart = AccessTools.Field(typeof(PortalManager), "redirPortal");
-
         private static MinimapSection[]? _pieces; // of this floor
 
         // host
@@ -84,32 +76,30 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(MinimapSection), "OnTriggerEnter2D"),
+            h.Patch(AccessTools.Method(typeof(MinimapSection), nameof(MinimapSection.OnTriggerEnter2D)),
                 prefix: new HarmonyMethod(typeof(RunNumbersSync), nameof(OwnMapPrefix)));
-            h.Patch(AccessTools.Method(typeof(CompassIndicatorTrigger), "OnTriggerEnter2D"),
+            h.Patch(AccessTools.Method(typeof(CompassIndicatorTrigger), nameof(CompassIndicatorTrigger.OnTriggerEnter2D)),
                 prefix: new HarmonyMethod(typeof(RunNumbersSync), nameof(OwnPlacePrefix)));
-            h.Patch(AccessTools.Method(typeof(GameController), "LoadLevel"),
+            h.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.LoadLevel)),
                 prefix: new HarmonyMethod(typeof(RunNumbersSync), nameof(GuestLeaves)),
                 postfix: new HarmonyMethod(typeof(RunNumbersSync), nameof(StopWhileLeaving)));
-            h.Patch(AccessTools.Method(typeof(RunData), "AddTimeStamp"),
+            h.Patch(AccessTools.Method(typeof(RunData), nameof(RunData.AddTimeStamp)),
                 prefix: new HarmonyMethod(typeof(RunNumbersSync), nameof(OwnTimeStampPrefix)));
-            h.Patch(AccessTools.Method(typeof(RunHistoryEntry), "Save"),
+            h.Patch(AccessTools.Method(typeof(RunHistoryEntry), nameof(RunHistoryEntry.Save)),
                 postfix: new HarmonyMethod(typeof(RunNumbersSync), nameof(RunSaved)));
-            h.Patch(AccessTools.Method(typeof(PortalManager), "CreateDirectedPortal"),
+            h.Patch(AccessTools.Method(typeof(PortalManager), nameof(PortalManager.CreateDirectedPortal)),
                 prefix: new HarmonyMethod(typeof(RunNumbersSync), nameof(OnePortalPrefix)));
-            h.Patch(AccessTools.Method(typeof(DamageUpWithBossPerfect), "OnBossPerfect"),
+            h.Patch(AccessTools.Method(typeof(DamageUpWithBossPerfect), nameof(DamageUpWithBossPerfect.OnBossPerfect)),
                 prefix: new HarmonyMethod(typeof(RunNumbersSync), nameof(HostCallsItPerfect)));
-            h.Patch(AccessTools.Method(typeof(HubEventHandler), "ToggleBossRushArea"),
+            h.Patch(AccessTools.Method(typeof(HubEventHandler), nameof(HubEventHandler.ToggleBossRushArea)),
                 postfix: new HarmonyMethod(typeof(RunNumbersSync), nameof(HubIsReady)));
-            foreach (var asks in new[] { AccessTools.Method(typeof(HubEventHandler), "ToggleNoxArea"), AccessTools.Method(typeof(LoopNpc), "Start") })
+            foreach (var asks in new[] { AccessTools.Method(typeof(HubEventHandler), nameof(HubEventHandler.ToggleNoxArea)), AccessTools.Method(typeof(LoopNpc), nameof(LoopNpc.Start)) })
                 h.Patch(asks, transpiler: new HarmonyMethod(typeof(RunNumbersSync), nameof(AsksTheHost)));
         }
 
         // ---- the relic that grows with each boss beaten unhurt ----
 
         private const float PerfectStep = 0.1f; // DamageUpWithBossPerfect.OnBossPerfect
-        private static readonly AccessTools.FieldRef<DamageUpWithBossPerfect, NumVarStatMod> PerfectMod =
-            AccessTools.FieldRefAccess<DamageUpWithBossPerfect, NumVarStatMod>("damageMod");
 
         private static bool HostCallsItPerfect() => !IsGuest;
 
@@ -119,7 +109,7 @@ namespace WolMultiplayer
             var wizards = GameController.playerScripts;
             var wizard = wizards != null && slot < wizards.Length ? wizards[slot] : null;
             return wizard != null && wizard.inventory != null && wizard.inventory.itemDict.TryGetValue(DamageUpWithBossPerfect.staticID, out var relic)
-                && relic is DamageUpWithBossPerfect own ? PerfectMod(own) : null;
+                && relic is DamageUpWithBossPerfect own ? own.damageMod : null;
         }
 
         private static void TakePerfect(byte[] tenths)
@@ -145,7 +135,7 @@ namespace WolMultiplayer
         // run. Each screen asked its own save: a guest could stand before a person whom nobody else had.
         private static IEnumerable<CodeInstruction> AsksTheHost(IEnumerable<CodeInstruction> instructions, System.Reflection.MethodBase original)
         {
-            var own = AccessTools.PropertyGetter(typeof(GameDataManager), "GameCleared");
+            var own = AccessTools.PropertyGetter(typeof(GameDataManager), nameof(GameDataManager.GameCleared));
             int changed = 0;
             foreach (var instruction in instructions)
             {
@@ -179,7 +169,7 @@ namespace WolMultiplayer
 
         // The game opens the shortcut of a place once for every wizard that comes near in the same moment, all at one spot.
         private static bool OnePortalPrefix(Portal.PortalType __0) =>
-            !NetManager.SessionActive || !((Dictionary<Portal.PortalType, Portal>)Shortcuts.GetValue(null)).TryGetValue(__0, out var portal) || portal == null;
+            !NetManager.SessionActive || !(PortalManager.portDict).TryGetValue(__0, out var portal) || portal == null;
 
         /// <summary>Host, before the guests hear of the next scene. After that they take nothing of this floor any more, and the game
         /// adds up the open part of its map as it is left, for the relic's damage.</summary>
@@ -277,7 +267,7 @@ namespace WolMultiplayer
                 numbers.Found |= (ushort)(1 << (int)place.Key);
                 if (place.Value.revealedByStageMap) numbers.FoundByMap |= (ushort)(1 << (int)place.Key);
             }
-            var back = (Portal)AtStart.GetValue(null);
+            var back = PortalManager.redirPortal;
             if (back != null && back.gameObject.activeSelf)
             {
                 numbers.WayBack = true;
@@ -285,11 +275,11 @@ namespace WolMultiplayer
                 numbers.WayBackY = back.targetLocation.y;
             }
             numbers.Open = pieces.Select(IsOpen).ToArray();
-            numbers.Walked = pieces.Select(piece => WalkedOn(piece)).ToArray();
+            numbers.Walked = pieces.Select(piece => piece.revealedByPlayer).ToArray();
             return numbers;
         }
 
-        private static bool IsOpen(MinimapSection piece) => Picture(piece) != null && Picture(piece).enabled;
+        private static bool IsOpen(MinimapSection piece) => piece.meshRenderer != null && piece.meshRenderer.enabled;
 
         // In the order they are built, which is the same everywhere. Null: this floor has none, or not yet.
         private static MinimapSection[]? Pieces()
@@ -369,7 +359,7 @@ namespace WolMultiplayer
         // who joined or came back has not seen.
         private static void ShowWayBack(RunNumbers numbers)
         {
-            var back = (Portal)AtStart.GetValue(null);
+            var back = PortalManager.redirPortal;
             var to = new Vector2(numbers.WayBackX, numbers.WayBackY);
             if (!numbers.WayBack || back == null || (Vector2)back.targetLocation == to) return;
             back.targetLocation = to;
@@ -389,14 +379,13 @@ namespace WolMultiplayer
                 {
                     if (open) pieces[i].Hide(false);
                 }
-                else if (!open || (numbers.Walked[i] && !WalkedOn(pieces[i]))) pieces[i].Reveal(numbers.Walked[i]);
+                else if (!open || (numbers.Walked[i] && !pieces[i].revealedByPlayer)) pieces[i].Reveal(numbers.Walked[i]);
             }
         }
 
         // ---- whom the party has dealt with ----
 
         private static readonly OwnDeeds Own = new OwnDeeds();
-        private static readonly System.Reflection.MethodInfo HangPictures = AccessTools.Method(typeof(Epilogue), "LoadNpcSprites");
 
         private static void TellDeeds()
         {
@@ -413,7 +402,7 @@ namespace WolMultiplayer
             Deeds = Own.Take(sum);
             if (Deeds == before) return;
             // Who joins in the epilogue has built it before the sum was there.
-            foreach (Epilogue museum in UnityEngine.Object.FindObjectsOfType<Epilogue>()) HangPictures.Invoke(museum, null);
+            foreach (Epilogue museum in UnityEngine.Object.FindObjectsOfType<Epilogue>()) museum.LoadNpcSprites();
         }
 
         // As the game keeps them.

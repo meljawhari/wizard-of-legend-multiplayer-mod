@@ -18,16 +18,6 @@ namespace WolMultiplayer
 
         private static readonly List<Lying> _lying = new List<Lying>();
 
-        private static readonly AccessTools.FieldRef<Arcana, GameObject> Brings = AccessTools.FieldRefAccess<Arcana, GameObject>("objRef");
-        private static readonly AccessTools.FieldRef<Arcana, bool> SpawnPlayed = AccessTools.FieldRefAccess<Arcana, bool>("spawnPlayed");
-        private static readonly AccessTools.FieldRef<Arcana, bool> FlipPlayed = AccessTools.FieldRefAccess<Arcana, bool>("flipPlayed");
-        private static readonly AccessTools.FieldRef<Arcana, AnimEffect> Effect = AccessTools.FieldRefAccess<Arcana, AnimEffect>("animEffect");
-        private static readonly AccessTools.FieldRef<MultiCard, GameObject> BringsBig = AccessTools.FieldRefAccess<MultiCard, GameObject>("objRef");
-        private static readonly AccessTools.FieldRef<MultiCard, Card[]> Cards = AccessTools.FieldRefAccess<MultiCard, Card[]>("cards");
-        private static readonly AccessTools.FieldRef<Card, Animator> Picture = AccessTools.FieldRefAccess<Card, Animator>("anim");
-        private static readonly AccessTools.FieldRef<Card, bool> CardSpawned = AccessTools.FieldRefAccess<Card, bool>("spawnPlayed");
-        private static readonly AccessTools.FieldRef<Card, bool> CardFlipped = AccessTools.FieldRefAccess<Card, bool>("flipPlayed");
-
         // After the enemies' states have come (620): not inside its walk through them, because getting up can add others.
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(621, "cards that open", Tick);
 
@@ -46,8 +36,8 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Arcana), "Spawn"), postfix: new HarmonyMethod(typeof(CardOpening), nameof(Laid)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Arcana), "Update"), prefix: new HarmonyMethod(typeof(CardOpening), nameof(ShowsItself)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Arcana), nameof(Arcana.Spawn)), postfix: new HarmonyMethod(typeof(CardOpening), nameof(Laid)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Arcana), nameof(Arcana.Update)), prefix: new HarmonyMethod(typeof(CardOpening), nameof(ShowsItself)));
         }
 
         private static void Laid(Arcana __instance) => _laid[__instance] = Time.frameCount;
@@ -96,9 +86,9 @@ namespace WolMultiplayer
                 Plugin.Log.LogInfo($"[EnemySync] the card of enemy {puppet.Id} opens now: {why}");
                 var enemy = puppet.gameObject;
                 foreach (var card in cards)
-                    if (Brings(card) == enemy && !FlipPlayed(card)) Flip(card);
+                    if (card.objRef == enemy && !card.flipPlayed) Flip(card);
                 foreach (var card in big)
-                    if (BringsBig(card) == enemy) Summon(card);
+                    if (card.objRef == enemy) Summon(card);
                 enemy.SetActive(true);
             }
         }
@@ -106,8 +96,8 @@ namespace WolMultiplayer
         // As the end of Arcana.Update.
         private static void Flip(Arcana card)
         {
-            SpawnPlayed(card) = FlipPlayed(card) = true;
-            var effect = Effect(card);
+            card.spawnPlayed = card.flipPlayed = true;
+            var effect = card.animEffect;
             if (effect != null)
             {
                 effect.ignoreAnimCheck = false;
@@ -121,11 +111,11 @@ namespace WolMultiplayer
         private static void Summon(MultiCard all)
         {
             all.enabled = false;
-            foreach (var card in Cards(all))
+            foreach (var card in all.cards)
             {
-                if (card == null || CardFlipped(card)) continue;
-                CardSpawned(card) = CardFlipped(card) = true;
-                var picture = Picture(card);
+                if (card == null || card.flipPlayed) continue;
+                card.spawnPlayed = card.flipPlayed = true;
+                var picture = card.anim;
                 picture.speed = 1f;
                 picture.Play("Summon", -1, 0f);
             }

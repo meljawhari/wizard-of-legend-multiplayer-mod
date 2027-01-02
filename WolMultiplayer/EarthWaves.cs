@@ -26,22 +26,18 @@ namespace WolMultiplayer
         private static readonly List<EarthWave> _made = new List<EarthWave>(); // by the attack that makes waves right now
         private static bool _making;
 
-        private static readonly AccessTools.FieldRef<Wave, Transform?> Target = AccessTools.FieldRefAccess<Wave, Transform?>("targetTrans");
-        private static readonly AccessTools.FieldRef<Wave, TargetInfo?> Found = AccessTools.FieldRefAccess<Wave, TargetInfo?>("targetInfo");
-        private static readonly AccessTools.FieldRef<Wave, int> Step = AccessTools.FieldRefAccess<Wave, int>("wavesElapsed");
-
         private static void Patch(Harmony h)
         {
             GoneThings.Sweep(_hunts, hunt => hunt.It == null);
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(EarthWaves), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(EarthWave), "Awake"), postfix: Own(nameof(Made)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(EarthWave), nameof(EarthWave.Awake)), postfix: Own(nameof(Made)));
             foreach (var make in new[]
                      {
-                         AccessTools.DeclaredMethod(typeof(EarthMage.EarthMageEarthWaveState), "CreateWave"),
-                         AccessTools.DeclaredMethod(typeof(EarthBoss.EarthBossLeapAttackState), "CreateEarthWaves")
+                         AccessTools.DeclaredMethod(typeof(EarthMage.EarthMageEarthWaveState), nameof(EarthMage.EarthMageEarthWaveState.CreateWave)),
+                         AccessTools.DeclaredMethod(typeof(EarthBoss.EarthBossLeapAttackState), nameof(EarthBoss.EarthBossLeapAttackState.CreateEarthWaves))
                      })
                 h.Patch(make, prefix: Own(nameof(Begin)), finalizer: Own(nameof(End)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Wave), "GetHomingVector"), prefix: Own(nameof(Chooses)), postfix: Own(nameof(HasChosen)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Wave), nameof(Wave.GetHomingVector)), prefix: Own(nameof(Chooses)), postfix: Own(nameof(HasChosen)));
         }
 
         private static void OnSceneLoaded(string scene) => Forget();
@@ -108,10 +104,10 @@ namespace WolMultiplayer
         {
             __state = false;
             if (!NetManager.IsConnected || NetManager.IsHost || !__instance.autoTarget) return;
-            if (!(Of(__instance) is Hunt hunt) || !hunt.Story.At(Step(__instance), out byte slot) || slot == ShotTarget.Enemy) return;
+            if (!(Of(__instance) is Hunt hunt) || !hunt.Story.At(__instance.wavesElapsed, out byte slot) || slot == ShotTarget.Enemy) return;
             var wizard = slot == ShotTarget.Nobody ? null : GameController.playerScripts[slot];
             if (wizard == null && slot != ShotTarget.Nobody) return;
-            Target(__instance) = wizard != null ? wizard.transform : null; // nobody: it goes straight, as the host's does
+            __instance.targetTrans = wizard != null ? wizard.transform : null; // nobody: it goes straight, as the host's does
             __instance.autoTarget = false; // for this step
             __state = true;
         }
@@ -121,12 +117,12 @@ namespace WolMultiplayer
             if (__state) __instance.autoTarget = true;
             if (!NetManager.IsConnected || !NetManager.IsHost || !__instance.autoTarget) return;
             if (!(Of(__instance) is Hunt hunt)) return;
-            var found = Found(__instance) as TargetInfo;
+            var found = __instance.targetInfo as TargetInfo;
             // Nobody in reach: it goes on to the last one, and so does the guest's. One that never had one says so, or the guest's picks its own.
             if (found == null && hunt.Story.At(int.MaxValue, out _)) return;
             // A decoy or a helper: there each screen's wave chooses by itself.
             byte target = found == null ? ShotTarget.Nobody : found.entity is Player wizard ? (byte)wizard.playerID : ShotTarget.Enemy;
-            int step = Step(__instance);
+            int step = __instance.wavesElapsed;
             if (hunt.Story.Goes(step, target))
                 NetManager.SendMsg(MsgType.ShotTarget, ShotTargetWire.Write(new ShotTarget
                 {

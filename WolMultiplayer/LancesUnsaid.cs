@@ -20,7 +20,6 @@ namespace WolMultiplayer
         }
 
         private static readonly List<Touch> _touches = new List<Touch>();
-        private static readonly System.Reflection.MethodInfo Grab = AccessTools.DeclaredMethod(typeof(IceLance), "GrabTargetOnContact");
         private static bool _breaks;
 
         /// <summary>It has touched this one. True: it breaks at once, for the host has said nothing for a while.</summary>
@@ -77,7 +76,7 @@ namespace WolMultiplayer
                 if (touch.Whom == null) continue;
                 Note();
                 _breaks = true;
-                try { Grab.Invoke(lance, new object[] { touch.Whom }); }
+                try { lance.GrabTargetOnContact(touch.Whom); }
                 finally { _breaks = false; }
             }
         }

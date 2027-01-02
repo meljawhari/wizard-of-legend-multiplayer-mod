@@ -51,12 +51,12 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             var after = new HarmonyMethod(typeof(BossFightJoin), nameof(UpdatePostfix));
-            h.Patch(AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), "Update"), postfix: after);
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBossRoomEventHandler), "Update"), postfix: after);
+            h.Patch(AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), nameof(BossRoomEventHandler.Update)), postfix: after);
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBossRoomEventHandler), nameof(FinalBossRoomEventHandler.Update)), postfix: after);
             var verdict = new HarmonyMethod(typeof(BossFightJoin), nameof(HostSaysWhoWon));
-            h.Patch(AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), "Update"), transpiler: verdict);
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBossRoomEventHandler), "Update"), transpiler: verdict);
-            h.Patch(AccessTools.Method(typeof(DialogManager), "HandleDialog"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), nameof(BossRoomEventHandler.Update)), transpiler: verdict);
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBossRoomEventHandler), nameof(FinalBossRoomEventHandler.Update)), transpiler: verdict);
+            h.Patch(AccessTools.Method(typeof(DialogManager), nameof(DialogManager.HandleDialog)),
                 prefix: new HarmonyMethod(typeof(BossFightJoin), nameof(SpeechPrefix)),
                 postfix: new HarmonyMethod(typeof(BossFightJoin), nameof(SpeechPostfix)));
             var before = new HarmonyMethod(typeof(BossFightJoin), nameof(StepPrefix));
@@ -70,7 +70,7 @@ namespace WolMultiplayer
         private static IEnumerable<CodeInstruction> HostSaysWhoWon(IEnumerable<CodeInstruction> instructions)
         {
             var code = new List<CodeInstruction>(instructions);
-            var defeated = AccessTools.Field(typeof(BossRoomEventHandler), "bossDefeated");
+            var defeated = AccessTools.Field(typeof(BossRoomEventHandler), nameof(BossRoomEventHandler.bossDefeated));
             int changed = 0;
             for (int i = 0; i + 4 < code.Count; i++)
             {
@@ -88,7 +88,7 @@ namespace WolMultiplayer
 
         private static bool Lost(int lying, int wizards, BossRoomEventHandler room)
         {
-            bool formsFollow = Get<Boss>(room, "boss") is FinalBoss last && (last.chaosMode || Get<bool>(room, "superModeAvailable") && !last.superMode);
+            bool formsFollow = room.boss is FinalBoss last && (last.chaosMode || ((FinalBossRoomEventHandler)room).superModeAvailable && !last.superMode);
             return !BossForms.IsWon(IsGuest ? _hostsFight : (byte?)null, formsFollow, lying, wizards);
         }
 
@@ -213,7 +213,7 @@ namespace WolMultiplayer
         {
             if (!NetManager.IsConnected && !NetManager.IsHost) return;
             _room = __instance;
-            byte fight = Get<bool>(__instance, "bossDefeated") ? BossForms.Beaten : FightIn(__instance);
+            byte fight = __instance.bossDefeated ? BossForms.Beaten : FightIn(__instance);
             if (NetManager.IsHost) BossDuel.TellFight(BossForms.WithSpeeches(IntroRuns(__instance) ? BossForms.Intro : fight, _speeches));
             else
             {
@@ -239,12 +239,12 @@ namespace WolMultiplayer
         }
 
         // Once the first speech is over. Before it there is nothing to tell: the intro starts by itself everywhere.
-        private static bool IntroRuns(BossRoomEventHandler room) => _speeches > 0 && !Get<bool>(room, "bossSpawned");
+        private static bool IntroRuns(BossRoomEventHandler room) => _speeches > 0 && !room.bossSpawned;
 
         private static byte FightIn(BossRoomEventHandler room)
         {
-            var boss = Get<Boss>(room, "boss");
-            if (boss == null || !Get<bool>(room, "bossSpawned") || Get<bool>(room, "bossDefeated")) return Nothing;
+            var boss = room.boss;
+            if (boss == null || !room.bossSpawned || room.bossDefeated) return Nothing;
             var last = boss as FinalBoss;
             if (last == null) return 1;
             if (!last.health.showDamageNumbers) return Nothing; // off from his fall to the end of the next intro
@@ -256,8 +256,8 @@ namespace WolMultiplayer
         // Guest: in the wrong form his death would only end that form here. No win, no reward in the own save.
         private static void CatchUp(BossRoomEventHandler room)
         {
-            if ((_hostsFight & FormBits) < 2 || !(Get<Boss>(room, "boss") is FinalBoss last) || last.fsm == null) return;
-            if (!BossForms.IsBehind(_hostsFight & FormBits, FormOf(last), last.fsm.currentStateName, Get<bool>(room, "bossSpawned"))) return;
+            if ((_hostsFight & FormBits) < 2 || !(room.boss is FinalBoss last) || last.fsm == null) return;
+            if (!BossForms.IsBehind(_hostsFight & FormBits, FormOf(last), last.fsm.currentStateName, room.bossSpawned)) return;
             Plugin.Log.LogWarning($"[BossDuel] The last boss is in form {FormOf(last)} here and in form {_hostsFight & FormBits} on the host; put right");
             ShowForm(room, last, _hostsFight);
         }
@@ -296,22 +296,22 @@ namespace WolMultiplayer
 
         private static void TellThirdForm(BossRoomEventHandler room, byte fight)
         {
-            if (!(Get<Boss>(room, "boss") is FinalBoss last)) return;
+            if (!(room.boss is FinalBoss last)) return;
             last.superModeAvailable = (fight & ThirdForm) != 0;
-            Set(room, "superModeAvailable", last.superModeAvailable);
+            ((FinalBossRoomEventHandler)room).superModeAvailable = last.superModeAvailable;
         }
 
         // What the strip does when a wizard crosses it.
         private static void Join(BossRoomEventHandler room, byte fight)
         {
             Plugin.Log.LogInfo($"[BossDuel] Joining the boss fight without the intro, form {fight & FormBits}");
-            if (Get<bool>(room, "useTriggerWall")) Get<GameObject>(room, "triggerWall").SetActive(true);
+            if (room.useTriggerWall) room.triggerWall.SetActive(true);
             foreach (var wizard in GameController.activePlayers)
-                wizard.lastCheckpoint = Get<Vector3>(room, "bossSpawnPosition") + Vector3.down;
+                wizard.lastCheckpoint = room.bossSpawnPosition + Vector3.down;
             // Out of reach: only who saw the whole fight can call it perfect.
             var healthAtStart = new int[GameController.playerScripts.Length];
             for (int i = 0; i < healthAtStart.Length; i++) healthAtStart[i] = int.MaxValue;
-            Set(room, "playerStartHealthValues", healthAtStart);
+            room.playerStartHealthValues = healthAtStart;
             room.StartCoroutine(SkipIntro(room, fight));
         }
 
@@ -350,7 +350,7 @@ namespace WolMultiplayer
             Cuts++;
 #endif
             byte fight = _hostsFight;
-            bool comes = Get<Boss>(room, "boss") == null;
+            bool comes = room.boss == null;
             var camera = GameController.cameraController;
             // The last boss's first intro waits until the wizards have walked in. The host has put them where they are.
             var walked = intro.GetType().GetField("<moveDone>__3", AccessTools.all);
@@ -362,7 +362,7 @@ namespace WolMultiplayer
                 {
                     walked?.SetValue(intro, true);
                     camera.overrideCameraUpdate = false; // it waits for the camera too
-                    more = Step(room, intro, Get<bool>(room, "playBossDialog"));
+                    more = Step(room, intro, room.playBossDialog);
                     if (more && intro.Current == null) yield return null; // the boss starts, and is given its id
                 }
             }
@@ -375,32 +375,29 @@ namespace WolMultiplayer
             // The intro turns the wizards' backs to us as they have walked in, and the boss's words, which are left out here, turn them back.
             if (walked != null)
                 foreach (var wizard in GameController.activePlayers) WizardFacing.StandAsItLooks(wizard);
-            if (comes) Get<Boss>(room, "boss").healthBar.FadeIn(); // otherwise done by the entrance
+            if (comes) room.boss!.healthBar.FadeIn(); // otherwise done by the entrance
             if (walked != null)
                 foreach (var wizard in GameController.activePlayers) wizard.movement.EndMovement();
-            if (Get<Boss>(room, "boss") is FinalBoss last) ShowForm(room, last, fight);
+            if (room.boss is FinalBoss last) ShowForm(room, last, fight);
             // The camera's ways to the boss and back, one after the other, each to its end at once.
             for (float until = Time.unscaledTime + 1f; Time.unscaledTime < until && (camera.overrideCameraUpdate || CameraMoves() > 0);)
             {
-                CameraMovesNow.SetValue(camera, false);
+                camera.overrideCameraInProgress = false;
                 yield return null;
             }
         }
-
-        private static readonly FieldInfo CameraMovesField = AccessTools.Field(typeof(CameraController), "currentOverrideAndMoveCount");
-        private static readonly FieldInfo CameraMovesNow = AccessTools.Field(typeof(CameraController), "overrideCameraInProgress");
-        private static int CameraMoves() => (int)CameraMovesField.GetValue(null);
+        private static int CameraMoves() => CameraController.currentOverrideAndMoveCount;
 
         // One step of an intro without its show. A tier boss, which the intro creates, starts idle instead of making its entrance.
         private static bool Step(BossRoomEventHandler room, IEnumerator intro, bool dialog)
         {
             if (intro.Current is IEnumerator arena)
             {
-                Set(room, "playBossDialog", true); // without the dialog it moves the wizards
+                room.playBossDialog = true; // without the dialog it moves the wizards
                 PropSync.Quietly(() => { while (arena.MoveNext()) { } });
-                Set(room, "playBossDialog", dialog);
+                room.playBossDialog = dialog;
             }
-            var prefab = Get<Boss>(room, "boss") == null ? Get<GameObject>(room, "bossPrefab") : null;
+            var prefab = room.boss == null ? room.bossPrefab : null;
             var original = prefab != null ? prefab.GetComponent<Boss>() : null;
             bool entrance = original != null && original.transitionToIntro;
             bool more = false;
@@ -420,9 +417,9 @@ namespace WolMultiplayer
         // starts idle instead of making its entrance.
         private static IEnumerator SkipIntro(BossRoomEventHandler room, byte fight)
         {
-            bool dialog = Get<bool>(room, "playBossDialog"); // also for the boss's last words
-            Set(room, "playBossDialog", false);
-            var intro = (IEnumerator)AccessTools.Method(typeof(BossRoomEventHandler), "BossIntro").Invoke(room, null);
+            bool dialog = room.playBossDialog; // also for the boss's last words
+            room.playBossDialog = false;
+            var intro = room.BossIntro();
 
             _skips = true;
             try
@@ -435,8 +432,8 @@ namespace WolMultiplayer
             }
             finally { _skips = false; }
 
-            Set(room, "playBossDialog", dialog);
-            var boss = Get<Boss>(room, "boss");
+            room.playBossDialog = dialog;
+            var boss = room.boss;
             boss.healthBar.FadeIn(); // otherwise done by the entrance
             if (boss is FinalBoss last) ShowForm(room, last, fight);
         }
@@ -452,7 +449,7 @@ namespace WolMultiplayer
             if (form >= 2)
             {
                 boss.chaosMode = false;
-                Set(room, "secondFormStarted", true);
+                ((FinalBossRoomEventHandler)room).secondFormStarted = true;
             }
             if (form == 3)
             {
@@ -460,7 +457,7 @@ namespace WolMultiplayer
                 boss.spriteRenderer.material = boss.superMaterial;
                 boss.superAuraObj.SetActive(true);
                 LastBossPuppet.ShowOutline(boss, boss.fsm.currentStateName); // the new material has none
-                Set(room, "thirdFormStarted", true);
+                ((FinalBossRoomEventHandler)room).thirdFormStarted = true;
             }
         }
 
@@ -468,7 +465,7 @@ namespace WolMultiplayer
         // the relics; the guests get its list.
         private static void WeakenLateWizards(BossRoomEventHandler room)
         {
-            var evadeLess = Get<NumVarStatMod>(room, "devadeMod");
+            var evadeLess = ((FinalBossRoomEventHandler)room).devadeMod;
             foreach (var wizard in GameController.activePlayers)
             {
                 if (!SessionLoadout.HasStarted(wizard) || wizard.health.evadeStat.GetModIndex(evadeLess.ID) >= 0) continue;
@@ -482,12 +479,5 @@ namespace WolMultiplayer
         }
 
         private static Collider2D Strip(BossRoomEventHandler room) => room.GetComponent<Collider2D>();
-
-        // The last boss's room has fields of its own.
-        private static FieldInfo Field(BossRoomEventHandler room, string name) => AccessTools.Field(room.GetType(), name);
-
-        private static T Get<T>(BossRoomEventHandler room, string name) => (T)Field(room, name).GetValue(room);
-
-        private static void Set(BossRoomEventHandler room, string name, object value) => Field(room, name).SetValue(room, value);
     }
 }

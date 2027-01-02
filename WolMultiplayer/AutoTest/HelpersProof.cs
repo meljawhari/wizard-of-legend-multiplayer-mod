@@ -161,9 +161,6 @@ namespace WolMultiplayer.AutoTest
         private static int _tookBack;              // guest: so many, in this step
         private static string _left = "";          // guest: what was still there of those
         private static readonly Dictionary<FireMinionProjectile, int> _goneIn = new Dictionary<FireMinionProjectile, int>(); // frame
-        private static readonly AccessTools.FieldRef<FireMinionProjectile, ParticleEffect> Smoke =
-            AccessTools.FieldRefAccess<FireMinionProjectile, ParticleEffect>("smokeEmitter");
-        private static readonly AccessTools.FieldRef<ParticleEffect, bool> Smokes = AccessTools.FieldRefAccess<ParticleEffect, bool>("playing");
         private static readonly Dictionary<FireMinion, int> _attacks = new Dictionary<FireMinion, int>();
         private static readonly List<Projectile> _flying = new List<Projectile>(); // of the fire minions
         private static List<Vector2>? _shots; // this screen's, of this step: directions of lasers, targets of clusters
@@ -907,50 +904,48 @@ namespace WolMultiplayer.AutoTest
             if (_shots != null) return;
             _shots = new List<Vector2>();
             var harmony = new Harmony("wol.autotest.helpers");
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthBurst), "CreateBurst", new[] { typeof(Vector3), typeof(AttackInfo), typeof(float) }),
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthBurst), nameof(EarthBurst.CreateBurst), new[] { typeof(Vector3), typeof(AttackInfo), typeof(float) }),
                 postfix: new HarmonyMethod(typeof(HelpersProof), nameof(EarthBurstMade)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosMinion), "CreateLaserBeam"), postfix: new HarmonyMethod(typeof(HelpersProof), nameof(Laser)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosWard), "CreateChaosCluster"), postfix: new HarmonyMethod(typeof(HelpersProof), nameof(Cluster)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosMinion), nameof(ChaosMinion.CreateLaserBeam)), postfix: new HarmonyMethod(typeof(HelpersProof), nameof(Laser)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosWard), nameof(ChaosWard.CreateChaosCluster)), postfix: new HarmonyMethod(typeof(HelpersProof), nameof(Cluster)));
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(HelpersProof), name);
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderSeeker), "HandleCollision"), postfix: Own(nameof(ThunderSeekerStrikes)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderSeeker), "CreateLightningStream"), postfix: Own(nameof(ThunderSeekerLeaps)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderSeeker), nameof(ThunderSeeker.HandleCollision)), postfix: Own(nameof(ThunderSeekerStrikes)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderSeeker), nameof(ThunderSeeker.CreateLightningStream)), postfix: Own(nameof(ThunderSeekerLeaps)));
             harmony.Patch(AccessTools.DeclaredMethod(typeof(SeekerSync), "ShowLeap"), postfix: Own(nameof(Leapt)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(FlameBurst), "CreateBurst", new[] { typeof(Vector3), typeof(AttackInfo), typeof(float), typeof(bool) }),
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(FlameBurst), nameof(FlameBurst.CreateBurst), new[] { typeof(Vector3), typeof(AttackInfo), typeof(float), typeof(bool) }),
                 postfix: Own(nameof(FlameBurstMade)));
             foreach (var type in new[] { typeof(FlameSeeker), typeof(IceSeeker), typeof(WindSeeker) })
-                harmony.Patch(AccessTools.DeclaredMethod(type, "HandleCollision"), prefix: Own(nameof(Touches)), postfix: Own(nameof(Touched)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthSeeker.EarthSeekerIdleState), "CreateBurst"), prefix: Own(nameof(Lands)), postfix: Own(nameof(Touched)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindBurst), "CreateBurst", new[] { typeof(Vector3), typeof(AttackInfo), typeof(float) }),
+                harmony.Patch(AccessTools.DeclaredMethod(type, nameof(WindSeeker.HandleCollision)), prefix: Own(nameof(Touches)), postfix: Own(nameof(Touched)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthSeeker.EarthSeekerIdleState), nameof(EarthSeeker.EarthSeekerIdleState.CreateBurst)), prefix: Own(nameof(Lands)), postfix: Own(nameof(Touched)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindBurst), nameof(WindBurst.CreateBurst), new[] { typeof(Vector3), typeof(AttackInfo), typeof(float) }),
                 postfix: Own(nameof(WindBurstMade)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(IceSeeker), "CreateIceWave"), postfix: Own(nameof(IceWaveMade)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindFalcon), "Dive"), prefix: Own(nameof(DiveBegins)), postfix: Own(nameof(Dived)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindFalcon), "Reposition"), postfix: Own(nameof(FalconTurned)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(FireMinion.FireMinionAttackState), "OnEnter"), postfix: Own(nameof(AttackBegins)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(FireMinion.FireMinionAttackState), "FireProjectile"), postfix: Own(nameof(Fired)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningMinion.LightningMinionAttackState), "FireLightningStream"), postfix: Own(nameof(Struck)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterMinion.WaterMinionAttackState), "ShootProjectiles"), postfix: Own(nameof(VolleyShot)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterMinion.WaterMinionAttackState), "OnEnter"), postfix: Own(nameof(WaterWindsUp)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindMinion.WindMinionAttackState), "OnEnter"), postfix: Own(nameof(WindWindsUp)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(IceSeeker), nameof(IceSeeker.CreateIceWave)), postfix: Own(nameof(IceWaveMade)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindFalcon), nameof(WindFalcon.Dive)), prefix: Own(nameof(DiveBegins)), postfix: Own(nameof(Dived)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindFalcon), nameof(WindFalcon.Reposition)), postfix: Own(nameof(FalconTurned)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(FireMinion.FireMinionAttackState), nameof(FireMinion.FireMinionAttackState.OnEnter)), postfix: Own(nameof(AttackBegins)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(FireMinion.FireMinionAttackState), nameof(FireMinion.FireMinionAttackState.FireProjectile)), postfix: Own(nameof(Fired)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningMinion.LightningMinionAttackState), nameof(LightningMinion.LightningMinionAttackState.FireLightningStream)), postfix: Own(nameof(Struck)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterMinion.WaterMinionAttackState), nameof(WaterMinion.WaterMinionAttackState.ShootProjectiles)), postfix: Own(nameof(VolleyShot)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterMinion.WaterMinionAttackState), nameof(WaterMinion.WaterMinionAttackState.OnEnter)), postfix: Own(nameof(WaterWindsUp)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindMinion.WindMinionAttackState), nameof(WindMinion.WindMinionAttackState.OnEnter)), postfix: Own(nameof(WindWindsUp)));
             var beforeItIsSet = Own(nameof(WindSpins));
             beforeItIsSet.priority = Priority.First; // MinionStrikes puts it to the host's place for this one call
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindMinion.WindMinionAttackState), "FixedUpdate"), prefix: beforeItIsSet, postfix: Own(nameof(WindSpun)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningMinion.LightningMinionAttackState), "FixedUpdate"), prefix: Own(nameof(Comes)), postfix: Own(nameof(HasCome)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(BasicMinion), "Update"), prefix: Own(nameof(WouldStrike)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), "FixedUpdate"), postfix: Own(nameof(RockMoves)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindMinion.WindMinionAttackState), nameof(WindMinion.WindMinionAttackState.FixedUpdate)), prefix: beforeItIsSet, postfix: Own(nameof(WindSpun)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningMinion.LightningMinionAttackState), nameof(LightningMinion.LightningMinionAttackState.FixedUpdate)), prefix: Own(nameof(Comes)), postfix: Own(nameof(HasCome)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(BasicMinion), nameof(BasicMinion.Update)), prefix: Own(nameof(WouldStrike)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), nameof(ThrownItem.FixedUpdate)), postfix: Own(nameof(RockMoves)));
             harmony.Patch(AccessTools.DeclaredMethod(typeof(ShotTakeBack), "GoOut"), prefix: Own(nameof(TakesBack)));
         }
 
         // Every screen for itself: how far under the ground the rock of an earth minion was in its leaps.
         private static int _rockSteps;
         private static float _rockUnder;
-        private static readonly AccessTools.FieldRef<ThrownItem, Transform?> RockOf = AccessTools.FieldRefAccess<ThrownItem, Transform?>("spriteTrans");
-        private static readonly AccessTools.FieldRef<ThrownItem, float> GroundOf = AccessTools.FieldRefAccess<ThrownItem, float>("landedHeight");
 
         private static void RockMoves(ThrownItem __instance)
         {
-            if (!__instance.throwInitiated || __instance.throwComplete || !(RockOf(__instance) is Transform rock) || __instance.GetComponent<EarthMinion>() == null) return;
+            if (!__instance.throwInitiated || __instance.throwComplete || !(__instance.spriteTrans is Transform rock) || __instance.GetComponent<EarthMinion>() == null) return;
             _rockSteps++;
-            _rockUnder = Mathf.Max(_rockUnder, GroundOf(__instance) - rock.localPosition.y);
+            _rockUnder = Mathf.Max(_rockUnder, __instance.landedHeight - rock.localPosition.y);
         }
 
         // As when its time is up: "Dead" is queued, and the game changes the state instead of running the attack. That is in
@@ -966,17 +961,6 @@ namespace WolMultiplayer.AutoTest
             ___parent.DestroyMinion();
         }
 
-        private static readonly AccessTools.FieldRef<LightningMinion.LightningMinionAttackState, bool>
-            Arrived = AccessTools.FieldRefAccess<LightningMinion.LightningMinionAttackState, bool>("moveCompleted"),
-            HasStruck = AccessTools.FieldRefAccess<LightningMinion.LightningMinionAttackState, bool>("attackCompleted");
-        private static readonly AccessTools.FieldRef<LightningMinion.LightningMinionAttackState, int> WindupOf =
-            AccessTools.FieldRefAccess<LightningMinion.LightningMinionAttackState, int>("delayStopwatchID");
-
-        private static readonly AccessTools.FieldRef<WaterMinion.WaterMinionAttackState, bool> HasShot =
-            AccessTools.FieldRefAccess<WaterMinion.WaterMinionAttackState, bool>("atkCompleted");
-        private static readonly AccessTools.FieldRef<WaterMinion.WaterMinionAttackState, int> WaterWindup =
-            AccessTools.FieldRefAccess<WaterMinion.WaterMinionAttackState, int>("delayStopwatchID");
-
         // Here the game looks whether its time is up, right before its state runs.
         private static void WouldStrike(BasicMinion __instance)
         {
@@ -984,9 +968,9 @@ namespace WolMultiplayer.AutoTest
             var state = __instance.fsm?.currentState;
             if (state is LightningMinion.LightningMinionAttackState attack)
             {
-                if (!Arrived(attack) || HasStruck(attack) || !ChaosStopwatch.Check(WindupOf(attack))) return;
+                if (!attack.moveCompleted || attack.attackCompleted || !ChaosStopwatch.Check(attack.delayStopwatchID)) return;
             }
-            else if (!(state is WaterMinion.WaterMinionAttackState volley) || HasShot(volley) || !ChaosStopwatch.Check(WaterWindup(volley))) return;
+            else if (!(state is WaterMinion.WaterMinionAttackState volley) || volley.atkCompleted || !ChaosStopwatch.Check(volley.delayStopwatchID)) return;
             _ended = true;
             __instance.DestroyMinion();
         }
@@ -1009,14 +993,14 @@ namespace WolMultiplayer.AutoTest
         private const float LateBySec = 0.15f;
 
         // It winds up from the step in which it is close enough.
-        private static void Comes(LightningMinion.LightningMinionAttackState __instance, out bool __state) => __state = Arrived(__instance);
+        private static void Comes(LightningMinion.LightningMinionAttackState __instance, out bool __state) => __state = __instance.moveCompleted;
 
         private static void HasCome(LightningMinion.LightningMinionAttackState __instance, LightningMinion ___parent, bool __state)
         {
-            if (!__state && Arrived(__instance)) WindsUp(___parent, WindupOf(__instance));
+            if (!__state && __instance.moveCompleted) WindsUp(___parent, __instance.delayStopwatchID);
         }
 
-        private static void WaterWindsUp(WaterMinion.WaterMinionAttackState __instance, WaterMinion ___parent) => WindsUp(___parent, WaterWindup(__instance));
+        private static void WaterWindsUp(WaterMinion.WaterMinionAttackState __instance, WaterMinion ___parent) => WindsUp(___parent, __instance.delayStopwatchID);
 
         private static void WindWindsUp(WindMinion ___parent, int ___windupStopwatchID) => WindsUp(___parent, ___windupStopwatchID);
 
@@ -1060,10 +1044,10 @@ namespace WolMultiplayer.AutoTest
             {
                 _goneIn.Remove(shot);
                 if (shot == null || !shot.gameObject.activeInHierarchy) continue;
-                var smoke = Smoke(shot);
+                var smoke = shot.smokeEmitter;
                 if (shot.projectileSpriteRenderer.enabled) _left += "picture+";
                 if (shot.attackBox.gameObject.activeInHierarchy) _left += "blow+";
-                if (smoke != null && Smokes(smoke)) _left += "smoke+";
+                if (smoke != null && smoke.playing) _left += "smoke+";
                 if (shot.rigidbody2D.velocity != Vector2.zero) _left += "flight+";
             }
         }
@@ -1351,8 +1335,6 @@ namespace WolMultiplayer.AutoTest
 
         private static bool HasMinions() => SceneThings.All<WindMinion>().Any(m => !m.isEnemy) || SceneThings.All<ChaosMinion>().Any(m => !m.isEnemy)
             || SceneThings.All<EarthMinion>().Any(m => !m.isEnemy);
-
-        private static readonly System.Reflection.MethodInfo Move = AccessTools.DeclaredMethod(typeof(Seeker.SeekerIdleState), "HandleMovement");
         private readonly HashSet<Seeker> _told = new HashSet<Seeker>();
         private const string Charges = "charges", Hurry = "hurry";
         private const float SeesNobody = 0.01f; // units
@@ -1373,7 +1355,7 @@ namespace WolMultiplayer.AutoTest
                     Diagnostics.SyncRecorder.StepApart("the guest's seeker sees nobody");
                     seeker.homingRadius = SeesNobody;
                     // As if its own look had found somebody: over in the same call, so that no picture shows it.
-                    if (!puppet.Hurries && Pace.GetValue(seeker.fsm.currentState) is NumVarStatMod pace)
+                    if (!puppet.Hurries && ((Seeker.SeekerIdleState)seeker.fsm.currentState).animSpeedMod is NumVarStatMod pace)
                     {
                         seeker.animSpeedHandler.Modify(pace, true);
                         SeekerSync.Go(seeker, seeker.facingDirection, puppet.Hurries);
@@ -1386,8 +1368,6 @@ namespace WolMultiplayer.AutoTest
                 if (!Test.IsHostRole || Time.time - since >= ToldSec) _hurried.Add(puppet.Id);
             }
         }
-
-        private static readonly System.Reflection.FieldInfo Pace = AccessTools.Field(typeof(Seeker.SeekerIdleState), "animSpeedMod");
         private int _turnedAlone, _blowLeft; // _blowLeft: frames in which a familiar beside its wizard could strike
 
         // Guest: farther than an earth seeker leaps from.
@@ -1400,14 +1380,11 @@ namespace WolMultiplayer.AutoTest
                 var there = new GameObject("turn-there");
                 there.transform.position = seeker.transform.position + 8f * (before == FacingDirection.Left ? Vector3.right : Vector3.left);
                 Diagnostics.SyncRecorder.StepApart("the seeker turns by itself");
-                Move.Invoke(seeker.fsm.GetState("Idle"), new object[] { there.transform });
+                ((Seeker.SeekerIdleState)seeker.fsm.GetState("Idle")).HandleMovement(there.transform);
                 if (seeker.facingDirection != before) _turnedAlone++;
                 UnityEngine.Object.Destroy(there);
             }
         }
-
-        private static readonly AccessTools.FieldRef<ChaosMinion.ChaosMinionAttackState, bool> LaserIsOff =
-            AccessTools.FieldRefAccess<ChaosMinion.ChaosMinionAttackState, bool>("blastCompleted");
         private const int PosedFrames = 3; // the picture follows the state a frame later
         private readonly Dictionary<ChaosMinion, int> _growing = new Dictionary<ChaosMinion, int>(); // frames in this attack until now
         private int _posed;
@@ -1417,7 +1394,7 @@ namespace WolMultiplayer.AutoTest
             foreach (var puppet in Known())
             {
                 if (!(puppet.Entity is ChaosMinion minion)) continue;
-                if (minion.isEnemy || minion.isUltimate || !(minion.fsm?.currentState is ChaosMinion.ChaosMinionAttackState attack) || LaserIsOff(attack))
+                if (minion.isEnemy || minion.isUltimate || !(minion.fsm?.currentState is ChaosMinion.ChaosMinionAttackState attack) || attack.blastCompleted)
                 {
                     _growing.Remove(minion);
                     continue;

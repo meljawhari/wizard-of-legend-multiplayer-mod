@@ -9,12 +9,6 @@ namespace WolMultiplayer
     // the like stay, but OnGUI paints over the game's windows: what would lie on this one has to give way.
     internal static class EquipmentPanel
     {
-        private static readonly AccessTools.FieldRef<LowerHUD, bool> Open = AccessTools.FieldRefAccess<LowerHUD, bool>("equipMenuActive");
-        private static readonly AccessTools.FieldRef<LowerHUD, EquipMenu> Arcana = AccessTools.FieldRefAccess<LowerHUD, EquipMenu>("equipMenu");
-        private static readonly AccessTools.FieldRef<LowerHUD, InventoryMenu> Relics = AccessTools.FieldRefAccess<LowerHUD, InventoryMenu>("inventoryMenu");
-        private static readonly AccessTools.FieldRef<LowerHUD, OutfitMenu> Outfit = AccessTools.FieldRefAccess<LowerHUD, OutfitMenu>("outfitMenu");
-        private static readonly AccessTools.FieldRef<LowerHUD, GameObject> Info = AccessTools.FieldRefAccess<LowerHUD, GameObject>("infoWindow");
-
         private static readonly List<Image> Pictures = new List<Image>();
         private static int _frame = -1;
         private static ScreenBox? _box;
@@ -30,11 +24,11 @@ namespace WolMultiplayer
                 var players = GameController.playerScripts;
                 int own = SessionLoadout.OwnSlot;
                 var hud = players != null && own < players.Length && players[own] != null ? players[own].lowerHUD : null;
-                if (hud == null || !Open(hud)) return _box;
-                AddAll(Arcana(hud).gameObject);
-                AddAll(Relics(hud).gameObject);
-                AddAll(Outfit(hud).gameObject);
-                AddAll(Info(hud));
+                if (hud == null || !hud.equipMenuActive) return _box;
+                AddAll(hud.equipMenu.gameObject);
+                AddAll(hud.inventoryMenu.gameObject);
+                AddAll(hud.outfitMenu.gameObject);
+                AddAll(hud.infoWindow);
                 return _box;
             }
         }

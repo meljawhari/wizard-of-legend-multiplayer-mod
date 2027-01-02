@@ -11,9 +11,6 @@ namespace WolMultiplayer
     {
         private const string Extension = ".prefab";
 
-        private static readonly AccessTools.FieldRef<SpikeDecorationBase, bool> AutoSpikes =
-            AccessTools.FieldRefAccess<SpikeDecorationBase, bool>("autoSpikes");
-
         private static readonly Dictionary<GameObject, string> _paths = new Dictionary<GameObject, string>();
         private static Dictionary<string, List<string>>? _byName; // file name without extension, lower case
 
@@ -31,7 +28,7 @@ namespace WolMultiplayer
         private static Dictionary<string, List<string>> ReadBundle()
         {
             var byName = new Dictionary<string, List<string>>();
-            var bundle = (AssetBundle)AccessTools.Field(typeof(ChaosBundle), "coreBundle").GetValue(null);
+            var bundle = ChaosBundle.coreBundle;
             foreach (string path in bundle.GetAllAssetNames())
             {
                 string lower = path.ToLowerInvariant();
@@ -48,7 +45,7 @@ namespace WolMultiplayer
         // at the right wall faces left. 0: as the prefab is.
         internal static byte SettingOf(Decoration decoration)
         {
-            if (decoration is SpikeDecorationBase spikes && AutoSpikes(spikes)) return (byte)FloorSpike.FloorSpikeMode.Auto;
+            if (decoration is SpikeDecorationBase spikes && spikes.autoSpikes) return (byte)FloorSpike.FloorSpikeMode.Auto;
             if (decoration is BenchVertRightWallDecoration) return (byte)FacingDirection.Left;
             return 0;
         }
@@ -87,7 +84,7 @@ namespace WolMultiplayer
         }
 
         internal static FloorSpike.FloorSpikeState StateOf(FloorSpike spike) =>
-            (FloorSpike.FloorSpikeState)AccessTools.Field(typeof(FloorSpike), "currentState").GetValue(spike);
+            spike.currentState;
 
         internal static readonly List<PlacedObject> Placed = new List<PlacedObject>();
 

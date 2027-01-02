@@ -25,8 +25,6 @@ namespace WolMultiplayer
 
         private static readonly List<Shot> _shots = new List<Shot>(); // guest: those that fly
         private static readonly EarlyNews<TargetCaught> _early = new EarlyNews<TargetCaught>(WaitSec, MostWaiting);
-        private static readonly AccessTools.FieldRef<VacuumShot, List<Entity>> Holds = AccessTools.FieldRefAccess<VacuumShot, List<Entity>>("hitList");
-        private static readonly AccessTools.FieldRef<VacuumShot, bool> AtWall = AccessTools.FieldRefAccess<VacuumShot, bool>("hitWall");
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) =>
             Pump.Add(652, "vacuum shots", () => _early.Show(Time.time, Show, word => // the word is heard at 650
@@ -36,8 +34,8 @@ namespace WolMultiplayer
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(VacuumLanes), name);
             GoneThings.Sweep(_shots, shot => shot.It == null);
-            h.Patch(AccessTools.DeclaredMethod(typeof(VacuumShot), "Start"), postfix: Own(nameof(Flies)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(VacuumShot), "GrabTargetOnContact"), prefix: Own(nameof(Before)), postfix: Own(nameof(After)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(VacuumShot), nameof(VacuumShot.Start)), postfix: Own(nameof(Flies)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(VacuumShot), nameof(VacuumShot.GrabTargetOnContact)), prefix: Own(nameof(Before)), postfix: Own(nameof(After)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -93,12 +91,12 @@ namespace WolMultiplayer
             // Over already, or he is: nothing is left to move.
             if (shot == null) return AttackDice.TryFindShot(word.Thing, out _);
             var target = TargetCaughtSync.TargetOf(word);
-            if (target == null || AtWall(shot.It)) return true;
+            if (target == null || shot.It.hitWall) return true;
             if (!shot.Told.Contains(target)) shot.Told.Add(target);
             int others = 0;
             foreach (var other in _shots)
-                if (other != shot && other.Volley == shot.Volley && other.It != null && !other.Told.Contains(target) && Holds(other.It).Remove(target)) others++;
-            if (!Holds(shot.It).Contains(target)) Holds(shot.It).Add(target);
+                if (other != shot && other.Volley == shot.Volley && other.It != null && !other.Told.Contains(target) && other.It.hitList.Remove(target)) others++;
+            if (!shot.It.hitList.Contains(target)) shot.It.hitList.Add(target);
             if (others > 0) ThrottledLog.Info("vacuum-lane", $"[Vacuum] P{word.Caster}'s shot {word.Thing:X8} carries {target.name}, not the one beside it", burst: 5);
             return true;
         }

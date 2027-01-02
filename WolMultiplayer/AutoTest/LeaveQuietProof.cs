@@ -35,8 +35,6 @@ namespace WolMultiplayer.AutoTest
         private const string TitleScene = "TitleScreen", VersusRoom = "PvP", MusicPlayer = "BgmPlayer";
         private static readonly string[] Loops = { "TornadoLoop", "FireWallLoop", "ElectricField" };
 
-        private static readonly AccessTools.FieldRef<AudioSource[]> Sources = AccessTools.StaticFieldRefAccess<AudioSource[]>(AccessTools.Field(typeof(SoundManager), "audioSources"));
-
         private readonly IScenarioHost _host;
         private readonly Case _case;
         private readonly StepScript _script;
@@ -264,7 +262,7 @@ namespace WolMultiplayer.AutoTest
         private static List<string> Playing() => SceneThings.All<AudioSource>().Where(one => one.isPlaying)
             .Select(one => $"{(one.clip != null ? one.clip.name : "?")} on {one.gameObject.name}{(one.loop ? ", goes on" : "")}, {one.volume:F2}").OrderBy(one => one, StringComparer.Ordinal).ToList();
 
-        private static List<string> OfTheSources() => Sources().Where(one => one != null && one.isPlaying).Select(one => one.clip != null ? one.clip.name : "?").ToList();
+        private static List<string> OfTheSources() => SoundManager.audioSources.Where(one => one != null && one.isPlaying).Select(one => one.clip != null ? one.clip.name : "?").ToList();
 
         private static List<string> Living()
         {
@@ -298,7 +296,7 @@ namespace WolMultiplayer.AutoTest
             while (Time.unscaledTime - from < ListenSec || looks < 2)
             {
                 pictures++;
-                foreach (var source in Sources())
+                foreach (var source in SoundManager.audioSources)
                 {
                     if (source == null || !source.isPlaying) continue;
                     string name = source.clip != null ? source.clip.name : "?";

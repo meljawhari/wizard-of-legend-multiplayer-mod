@@ -339,7 +339,7 @@ namespace WolMultiplayer.AutoTest
                 var dev = new ChaosInputDevice(rewired);
                 if (ReInput.controllers.Keyboard != null)
                     dev.SetPrimaryController(ReInput.controllers.Keyboard);
-                AccessTools.Field(typeof(PlayerCharacterSelectUI), "playerInputDev").SetValue(ui, dev);
+                ui.playerInputDev = dev;
                 ui.SpawnPlayer();                           // real vanilla join path
                 ui.Disable(false);
                 _host.Note("host-wizard-spawned", "P1 panel SpawnPlayer executed (real join path)");

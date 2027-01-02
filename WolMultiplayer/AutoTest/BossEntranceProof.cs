@@ -17,7 +17,6 @@ namespace WolMultiplayer.AutoTest
     {
         private const string Pace = "pace", RoomName = "AirBossLevel", Watch = "watch", Ready = "ready";
         private const float LimitSec = 20f, EntranceSec = 30f, ShownSec = 1.5f, OwnPace = 1f, AnyDifference = 0.01f;
-        private static readonly AccessTools.FieldRef<AirBoss.AirBossIntroState, ChaosQuickStopwatch> Pause = AccessTools.FieldRefAccess<AirBoss.AirBossIntroState, ChaosQuickStopwatch>("idleStopwatch");
 
         private bool _came, _over; // he was seen in his entrance, and after it
         private float _laughed, _after;      // the pace in the last picture of the entrance, and of the first after it
@@ -69,7 +68,7 @@ namespace WolMultiplayer.AutoTest
             {
                 _came = true;
                 _laughed = boss.anim.speed;
-                if (Pause(intro) is ChaosQuickStopwatch pause && pause.IsRunning) pause.IsRunning = false;
+                if (intro.idleStopwatch is ChaosQuickStopwatch pause && pause.IsRunning) pause.IsRunning = false;
             }
             else if (_came)
             {

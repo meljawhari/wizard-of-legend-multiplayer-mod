@@ -24,20 +24,9 @@ namespace WolMultiplayer
         }
 
         private static readonly List<Free> _free = new List<Free>();
-
-        private static readonly AccessTools.FieldRef<Player.UseBuffSkill, ChaosQuickStopwatch> BuffTime =
-            AccessTools.FieldRefAccess<Player.UseBuffSkill, ChaosQuickStopwatch>("durationStopwatch");
-        private static readonly AccessTools.FieldRef<Player.UseAeroRing, ChaosQuickStopwatch> RingTime =
-            AccessTools.FieldRefAccess<Player.UseAeroRing, ChaosQuickStopwatch>("durationStopwatch");
         /// <summary>The clock of how long this arcana makes its wizard stronger, if it is one that does.</summary>
         internal static int? BuffClock(Player.SkillState arcana) =>
-            arcana is Player.UseBuffSkill buff ? BuffTime(buff)?.ID : arcana is Player.UseAeroRing ring ? RingTime(ring)?.ID : null;
-
-        private static readonly AccessTools.FieldRef<Player.UseBuffSkill, float> BuffLasts =
-            AccessTools.FieldRefAccess<Player.UseBuffSkill, float>("buffDuration");
-        private static readonly System.Reflection.MethodInfo ActivateBuff = AccessTools.DeclaredMethod(typeof(Player.UseBuffSkill), "ActivateBuff");
-
-        private static readonly System.Reflection.MethodInfo ActivateRing = AccessTools.DeclaredMethod(typeof(Player.UseAeroRing), "ActivateBuff");
+            arcana is Player.UseBuffSkill buff ? buff.durationStopwatch?.ID : arcana is Player.UseAeroRing ring ? ring.durationStopwatch?.ID : null;
 
         /// <summary>How long this arcana makes its wizard stronger yet (s); 0 = it does not. The swords and the ring around the wizard: StandingThings.</summary>
         internal static float BuffLeft(Player.SkillState? arcana)
@@ -51,33 +40,23 @@ namespace WolMultiplayer
         internal static bool GoOn(Player wizard, Player.SkillState? arcana, float sec)
         {
             if (sec <= 0f || !wizard.isActiveAndEnabled) return false;
-            if (arcana is Player.UseAeroRing ring && !RingTime(ring).IsRunning)
+            if (arcana is Player.UseAeroRing ring && !ring.durationStopwatch.IsRunning)
             {
-                wizard.StartCoroutine((System.Collections.IEnumerator)ActivateRing.Invoke(ring, null)); // begins its clock at once
-                ChaosStopwatch.Refresh(RingTime(ring).ID, sec);
+                wizard.StartCoroutine(ring.ActivateBuff()); // begins its clock at once
+                ChaosStopwatch.Refresh(ring.durationStopwatch.ID, sec);
                 return true;
             }
             if (!(arcana is Player.UseBuffSkill buff) || buff.buffIsActive) return false;
-            BuffLasts(buff) = sec; // an Overcharge aura shines for so long. The next cast sets both to the usual time.
-            BuffTime(buff).SetDelay(sec, false, false);
-            wizard.StartCoroutine((System.Collections.IEnumerator)ActivateBuff.Invoke(buff, null));
+            buff.buffDuration = sec; // an Overcharge aura shines for so long. The next cast sets both to the usual time.
+            buff.durationStopwatch.SetDelay(sec, false, false);
+            wizard.StartCoroutine(buff.ActivateBuff());
             return true;
         }
 
-        private static readonly AccessTools.FieldRef<Player.UseChaosWeapons, ChaosWeapon[]> Weapons =
-            AccessTools.FieldRefAccess<Player.UseChaosWeapons, ChaosWeapon[]>("cwArray");
-        private static readonly AccessTools.FieldRef<Player.UseSeekers, List<Seeker>> Seekers =
-            AccessTools.FieldRefAccess<Player.UseSeekers, List<Seeker>>("seekerList");
-
         /// <summary>Those of this wizard that are out.</summary>
-        internal static List<Seeker>? SeekersOf(Player.UseSeekers arcana) => Seekers(arcana);
-
-        private static readonly AccessTools.FieldRef<Player.SummonDecoyDash, bool> Hidden =
-            AccessTools.FieldRefAccess<Player.SummonDecoyDash, bool>("isStealthed");
-        private static readonly AccessTools.FieldRef<Player.SummonDecoyDash, int> HiddenTime =
-            AccessTools.FieldRefAccess<Player.SummonDecoyDash, int>("stealthStopwatchID");
+        internal static List<Seeker>? SeekersOf(Player.UseSeekers arcana) => arcana.seekerList;
         /// <summary>The clock of how long a decoy hides its wizard.</summary>
-        internal static int HiddenClock(Player.SummonDecoyDash decoy) => HiddenTime(decoy);
+        internal static int HiddenClock(Player.SummonDecoyDash decoy) => decoy.stealthStopwatchID;
 
         // The level of each arcana before its last cast. Many set their own as they are cast, and what the host did not cast never did.
         // The arcana's own number and that of its data: Fireball and Bolt Claymore set only their own. After a signature that was 3, a refused cast brought it
@@ -90,22 +69,14 @@ namespace WolMultiplayer
 
         private static readonly Dictionary<Player.SkillState, Levels> _levels = new Dictionary<Player.SkillState, Levels>();
 
-        // The arcana that throw their own wizard, and what they do it with. A Heroic Leap is no BaseJumpState but flies like one. It was missing here: refused in the
+        // (FlightOf:) The arcana that throw their own wizard, and what they do it with. A Heroic Leap is no BaseJumpState but flies like one. It was missing here: refused in the
         // moment of its jump, it held the own wizard three units from the host's for 0.45 s after the stun (moments-versus 2026-12-29_02-04-29, 220.1 s).
         // PatchCheck's Leaping.cs finds one that is missing.
-        private static readonly Dictionary<System.Type, System.Reflection.FieldInfo> Flights = new Dictionary<System.Type, System.Reflection.FieldInfo>
-        {
-            { typeof(Player.BaseJumpState), AccessTools.DeclaredField(typeof(Player.BaseJumpState), "parentThrow") },
-            { typeof(Player.UseHeroicLeap), AccessTools.DeclaredField(typeof(Player.UseHeroicLeap), "parentThrow") },
-        };
-
         /// <summary>The flight that this arcana's wizard is on; null: none.</summary>
         internal static ThrownItem? FlightOf(Player.SkillState? arcana)
         {
-            for (var type = arcana?.GetType(); type != null; type = type.BaseType)
-                if (Flights.TryGetValue(type, out var field))
-                    return field.GetValue(arcana) is ThrownItem flight && flight != null && flight.throwInitiated && !flight.throwComplete ? flight : null;
-            return null;
+            ThrownItem? flight = arcana is Player.BaseJumpState leap ? leap.parentThrow : arcana is Player.UseHeroicLeap heroic ? heroic.parentThrow : null;
+            return flight != null && flight.throwInitiated && !flight.throwComplete ? flight : null;
         }
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(98, "cost of refused casts", KeepFree);
@@ -113,8 +84,8 @@ namespace WolMultiplayer
         // Before the state is entered: there the level is set.
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(FSM), "ChangeState"), prefix: new HarmonyMethod(typeof(RefusedCasts), nameof(Entering)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseAquaCooling), "LowerEquippedCDs"),
+            h.Patch(AccessTools.Method(typeof(FSM), nameof(FSM.ChangeState)), prefix: new HarmonyMethod(typeof(RefusedCasts), nameof(Entering)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseAquaCooling), nameof(Player.UseAquaCooling.LowerEquippedCDs)),
                 prefix: new HarmonyMethod(typeof(RefusedCasts), nameof(BeforeItCools)), postfix: new HarmonyMethod(typeof(RefusedCasts), nameof(HasCooled)));
             foreach (var steps in new[] { StepsOf(typeof(Player.UseBuffSkill)), StepsOf(typeof(Player.UseAeroRing)) })
                 h.Patch(steps, prefix: new HarmonyMethod(typeof(RefusedCasts), nameof(BuffGoesOn)), finalizer: new HarmonyMethod(typeof(RefusedCasts), nameof(BuffWentOn)));
@@ -142,7 +113,7 @@ namespace WolMultiplayer
         {
             if (!NetManager.IsConnected || NetManager.IsHost) return;
             // It begins, or this wizard's last one is long over.
-            if (!BuffTime(__instance).IsRunning) _off.RemoveAll(one => ReferenceEquals(one.By, __instance));
+            if (!__instance.durationStopwatch.IsRunning) _off.RemoveAll(one => ReferenceEquals(one.By, __instance));
             foreach (var arcana in Cooled(__instance.parent))
                 if (arcana.cooldownRef.RemainingTime > 0f) _off.Add(new TakenOff { By = __instance, Arcana = arcana, Sec = arcana.cooldownRef.RemainingTime, At = -1f });
         }
@@ -258,13 +229,13 @@ namespace WolMultiplayer
             if (cast.Number == 1) CastHands.NeverWas(arcana, wizard.playerID);
             if (cast.Number == 1) OldAxes.PutBack(arcana);
             // The decoy dash hides its wizard until a stopwatch has run out; the game asks for that in every frame.
-            if (arcana is Player.SummonDecoyDash decoy && Hidden(decoy)) ChaosStopwatch.Stop(HiddenTime(decoy));
+            if (arcana is Player.SummonDecoyDash decoy && decoy.isStealthed) ChaosStopwatch.Stop(decoy.stealthStopwatchID);
             // A leap flies on after the blow that cut its cast, and the own wizard was 4 units away as the stun ended (Frost Surf). The
             // game's way to cut a flight short, to where the wizard is.
             EndFlight(arcana, wizard.transform.position);
             EndBuff(arcana);
             // Seekers that are out keep the arcana from a second cast, so all of them are of this one.
-            if (arcana is Player.UseSeekers seeking && Seekers(seeking) is List<Seeker> seekers)
+            if (arcana is Player.UseSeekers seeking && seeking.seekerList is List<Seeker> seekers)
             {
                 foreach (var seeker in seekers)
                     if (seeker != null)
@@ -301,16 +272,16 @@ namespace WolMultiplayer
             {
                 if (buff is Player.UseAquaCooling cooling) GiveBack(cooling);
                 // Its weapons would fly.
-                if (buff is Player.UseChaosWeapons weapons && Weapons(weapons) is ChaosWeapon[] held)
+                if (buff is Player.UseChaosWeapons weapons && weapons.cwArray is ChaosWeapon[] held)
                     for (int i = 0; i < held.Length; i++)
                     {
                         if (held[i] != null) CastThings.End(held[i]);
                         held[i] = null!;
                     }
-                BuffTime(buff).IsRunning = false; // the game ends it in its own way
+                buff.durationStopwatch.IsRunning = false; // the game ends it in its own way
             }
             // Its speed lasts as long as its stopwatch runs.
-            if (arcana is Player.UseAeroRing ring) RingTime(ring).IsRunning = false;
+            if (arcana is Player.UseAeroRing ring) ring.durationStopwatch.IsRunning = false;
         }
 
         // The host's wizard never cast, so it has no cooldown to wait for.

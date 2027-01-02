@@ -11,23 +11,21 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class OutfitUpgrade
     {
-        private static readonly FieldInfo Served = AccessTools.Field(typeof(TailorNpc), "playerBuffed");
-        private static readonly FieldInfo LevelLimit = AccessTools.Field(typeof(Outfit), "levelModStat");
-        private static readonly MethodInfo UpgradeOutfit = AccessTools.Method(typeof(TailorNpc), "UpgradePlayerOutfit");
+        private static readonly MethodInfo UpgradeOutfit = AccessTools.Method(typeof(TailorNpc), nameof(TailorNpc.UpgradePlayerOutfit));
         private static readonly Player?[] _upgraded = new Player[NetManager.MaxSlots]; // by slot, the wizard it was done for
 
-        internal static readonly int GoldCost = (int)AccessTools.Field(typeof(TailorNpc), "goldCost").GetValue(null);
-        internal static readonly int HealthCost = (int)AccessTools.Field(typeof(TailorNpc), "healthCost").GetValue(null);
+        internal static int GoldCost => TailorNpc.goldCost;
+        internal static int HealthCost => TailorNpc.healthCost;
 
         private static void Patch(Harmony h)
         {
             h.Patch(UpgradeOutfit,
                 prefix: new HarmonyMethod(typeof(OutfitUpgrade), nameof(UpgradePrefix)),
                 postfix: new HarmonyMethod(typeof(OutfitUpgrade), nameof(UpgradePostfix)));
-            h.Patch(AccessTools.Method(typeof(TailorNpc), "HandleUpgradeOutfit"),
+            h.Patch(AccessTools.Method(typeof(TailorNpc), nameof(TailorNpc.HandleUpgradeOutfit)),
                 prefix: new HarmonyMethod(typeof(OutfitUpgrade), nameof(TradePrefix)),
                 postfix: new HarmonyMethod(typeof(OutfitUpgrade), nameof(TradePostfix)));
-            h.Patch(AccessTools.Method(typeof(Player), "EquipOutfit"),
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.EquipOutfit)),
                 postfix: new HarmonyMethod(typeof(OutfitUpgrade), nameof(EquipPostfix)));
         }
 
@@ -60,7 +58,7 @@ namespace WolMultiplayer
             if (better.useLeveling)
             {
                 // It only grows further with the tailor's work. Put on again, it would have to grow anew.
-                ((SyncedNumVarStat)LevelLimit.GetValue(better)).RemoveMod("TailorNPC");
+                (better.levelModStat).RemoveMod("TailorNPC");
                 NotUpgraded(wizard);
             }
             else
@@ -81,7 +79,7 @@ namespace WolMultiplayer
             {
                 var tailor = stage.AddComponent<TailorNpc>();
                 tailor.player = wizard;
-                SessionLoadout.WithAnyOutfit(wizard, () => UpgradeOutfit.Invoke(tailor, null));
+                SessionLoadout.WithAnyOutfit(wizard, () => tailor.UpgradePlayerOutfit());
             }
             finally { Object.Destroy(stage); }
         }
@@ -137,6 +135,6 @@ namespace WolMultiplayer
             if (__state && !__0 && On(__instance.player)) FloorLootSync.PayTailor();
         }
 
-        private static void SetServed(Player wizard, bool served) => ((bool[])Served.GetValue(null))[wizard.playerID] = served;
+        private static void SetServed(Player wizard, bool served) => (TailorNpc.playerBuffed)[wizard.playerID] = served;
     }
 }

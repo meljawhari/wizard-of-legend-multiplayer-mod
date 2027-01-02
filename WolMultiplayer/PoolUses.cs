@@ -39,7 +39,7 @@ namespace WolMultiplayer
             {
                 if (places == 0) throw new InvalidOperationException("no place takes from a pool of a boss");
                 // An area attack of the game's pool, too, is another one at its next use.
-                h.Patch(AccessTools.DeclaredMethod(typeof(AttackGeneric), "Reset"), postfix: new HarmonyMethod(typeof(PoolUses), nameof(AreaOver)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(AttackGeneric), nameof(AttackGeneric.Reset)), postfix: new HarmonyMethod(typeof(PoolUses), nameof(AreaOver)));
             };
         }
 

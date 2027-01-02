@@ -50,7 +50,7 @@ namespace WolMultiplayer.AutoTest
         private static ScreenBox? Bar(PlayerStatusBar? bar)
         {
             if (bar == null) return null;
-            var frame = (Image)AccessTools.Field(typeof(PlayerStatusBar), "statusBarBG").GetValue(bar);
+            var frame = bar.statusBarBG;
             return frame != null && frame.isActiveAndEnabled ? OwnStatusBar.OnScreen(frame.rectTransform, frame.canvas) : (ScreenBox?)null;
         }
 

@@ -50,15 +50,6 @@ namespace WolMultiplayer.AutoTest
         private const int DiceOfTheTest = 77777;
 
         private static readonly BoolVarStatMod _survive = new BoolVarStatMod("ReachEdge", true, 0), _noFall = new BoolVarStatMod("ReachEdge", true, 0);
-        private static readonly AccessTools.FieldRef<VinePull, Transform?> VineHolds = AccessTools.FieldRefAccess<VinePull, Transform?>("targetTrans");
-        private static readonly AccessTools.FieldRef<VinePull, bool> VineIsOut = AccessTools.FieldRefAccess<VinePull, bool>("initialized");
-        private static readonly AccessTools.FieldRef<Wave, Transform?> WaveHunts = AccessTools.FieldRefAccess<Wave, Transform?>("targetTrans");
-        private static readonly AccessTools.FieldRef<Player.SummonIceWaveState, IceWaveBase> NewWave = AccessTools.FieldRefAccess<Player.SummonIceWaveState, IceWaveBase>("currentIW");
-        private static readonly AccessTools.FieldRef<Player.TeleStrikeState, bool> HasStruck = AccessTools.FieldRefAccess<Player.TeleStrikeState, bool>("atkCompleted");
-        private static readonly AccessTools.FieldRef<Player.UseGraspingEarth, GraspingEarthWave> NewRock = AccessTools.FieldRefAccess<Player.UseGraspingEarth, GraspingEarthWave>("currentWave");
-        private static readonly AccessTools.FieldRef<Player.UseGraspingEarth, float> Radius = AccessTools.FieldRefAccess<Player.UseGraspingEarth, float>("calcRadius");
-        private static readonly AccessTools.FieldRef<Player.ShootArrowState, Arrow> NewArrow = AccessTools.FieldRefAccess<Player.ShootArrowState, Arrow>("currentAS");
-        private static readonly AccessTools.FieldRef<Arrow, bool> Breaks = AccessTools.FieldRefAccess<Arrow, bool>("waitingForReset");
 
         // Of the present cast on this screen.
         private static Player.SkillState? _arcana;
@@ -81,17 +72,17 @@ namespace WolMultiplayer.AutoTest
             HarmonyMethod Own(string name, int priority = Priority.Normal) => new HarmonyMethod(typeof(ReachEdgeProof), name) { priority = priority };
             var h = F4Patches.Harmony;
             // Before AttackDice ranks them.
-            h.Patch(AccessTools.Method(typeof(Entity), "GetAllTargetsInRange"), postfix: Own(nameof(SeesNobody), Priority.First));
-            h.Patch(AccessTools.Method(typeof(Entity), "GetClosestTarget", new[] { typeof(List<GameObject>), typeof(Vector3), typeof(float), typeof(bool), typeof(List<GameObject>), typeof(GameObject), typeof(bool), typeof(int) }),
+            h.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.GetAllTargetsInRange)), postfix: Own(nameof(SeesNobody), Priority.First));
+            h.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.GetClosestTarget), new[] { typeof(List<GameObject>), typeof(Vector3), typeof(float), typeof(bool), typeof(List<GameObject>), typeof(GameObject), typeof(bool), typeof(int) }),
                 postfix: Own(nameof(FindsNobody), Priority.First));
             h.Patch(AccessTools.DeclaredMethod(typeof(ReboundSync), "ArrowGoesOn"), postfix: Own(nameof(ArrowWentOn)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseGraspingEarth), "CreateGraspingWave"), postfix: Own(nameof(RockMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(VinePull), "Initialize"), postfix: Own(nameof(VineMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonIceWaveState), "SetUltVars"), postfix: Own(nameof(WaveMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), "SpawnNewTeleStrike"), postfix: Own(nameof(StrikeMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), "SpawnNewTeleStrike"), postfix: Own(nameof(StrikeGoes)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseGraspingEarth), nameof(Player.UseGraspingEarth.CreateGraspingWave)), postfix: Own(nameof(RockMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(VinePull), nameof(VinePull.Initialize)), postfix: Own(nameof(VineMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonIceWaveState), nameof(Player.SummonIceWaveState.SetUltVars)), postfix: Own(nameof(WaveMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), nameof(Player.TeleStrikeState.SpawnNewTeleStrike)), postfix: Own(nameof(StrikeMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), nameof(Player.TeleStrikeState.SpawnNewTeleStrike)), postfix: Own(nameof(StrikeGoes)));
             h.Patch(AccessTools.DeclaredMethod(typeof(LateMeets), "LateStrike"), prefix: Own(nameof(StrikeIsLate)));
-            h.Patch(AccessTools.Method(typeof(Entity), "GetAllTargetsInRange"), postfix: Own(nameof(EachRowTakesItsOwn), Priority.First));
+            h.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.GetAllTargetsInRange)), postfix: Own(nameof(EachRowTakesItsOwn), Priority.First));
             h.Patch(AccessTools.DeclaredMethod(typeof(LateShots), "TakeBack", new[] { typeof(int), typeof(Component), typeof(string), typeof(string), typeof(float) }), prefix: Own(nameof(TakenBack)));
             h.Patch(AccessTools.DeclaredMethod(typeof(InReach), "Show"), postfix: Own(nameof(WordShown)));
         }
@@ -116,12 +107,12 @@ namespace WolMultiplayer.AutoTest
 
         private static void ArrowWentOn(Arrow __0)
         {
-            if (ReferenceEquals(__0, _arrow) && !Breaks(__0)) _wentOn = true;
+            if (ReferenceEquals(__0, _arrow) && !__0.waitingForReset) _wentOn = true;
         }
 
         private static void RockMade(Player.UseGraspingEarth __instance, Entity? __0)
         {
-            if (_kind == Rocks && ReferenceEquals(__instance, _arcana) && __0 != null) _made.Add(NewRock(__instance));
+            if (_kind == Rocks && ReferenceEquals(__instance, _arcana) && __0 != null) _made.Add(__instance.currentWave);
         }
 
         private static float ReachOf(string kind) => kind == Rocks ? RockReach : kind == Vines ? 4.25f : kind == Waves ? 12f : 9f;
@@ -133,7 +124,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void WaveMade(Player.SummonIceWaveState __instance)
         {
-            if (_kind == Waves && ReferenceEquals(__instance, _arcana)) _made.Add(NewWave(__instance));
+            if (_kind == Waves && ReferenceEquals(__instance, _arcana)) _made.Add(__instance.currentIW);
         }
 
         private static void StrikeMade(Player.TeleStrikeState __instance)
@@ -155,8 +146,6 @@ namespace WolMultiplayer.AutoTest
         private static readonly List<string> _lines = new List<string>();
         private static readonly Enemy?[] _ofRow = new Enemy?[2];
         private static bool _inRows;
-        private static readonly Type RowType = AccessTools.Inner(typeof(Player.TeleStrikeState), "TSHVars");
-        private static readonly System.Reflection.FieldInfo LineFrom = AccessTools.Field(RowType, "lastPos"), LineTo = AccessTools.Field(RowType, "nextPos"), Side = AccessTools.Field(RowType, "animIndex");
         private static readonly List<KeyValuePair<Vector2, string>> _ends = new List<KeyValuePair<Vector2, string>>();
         private static Vector2 _castFrom;
 
@@ -170,7 +159,7 @@ namespace WolMultiplayer.AutoTest
         private static void StrikeGoes(Player.TeleStrikeState __instance, object __0, Vector3 __1)
         {
             if (!_inRows || !ReferenceEquals(__instance, _arcana)) return;
-            Vector2 from = (Vector2)LineFrom.GetValue(__0), to = (Vector2)LineTo.GetValue(__0), aside = to - (Vector2)__1;
+            Vector2 from = ((Player.TeleStrikeState.TSHVars)__0).lastPos, to = ((Player.TeleStrikeState.TSHVars)__0).nextPos, aside = to - (Vector2)__1;
             string whom = Whose(__1), whence = Vector2.Distance(from, _castFrom) < SamePlace ? "caster" : "nowhere";
             foreach (var end in _ends)
                 if (Vector2.Distance(end.Key, from) < SamePlace) whence = end.Value;
@@ -221,8 +210,8 @@ namespace WolMultiplayer.AutoTest
             var all = new List<string>();
             foreach (var one in _made)
             {
-                if (one == null || !one.gameObject.activeInHierarchy || one is VinePull pooled && !VineIsOut(pooled)) continue;
-                var at = one is VinePull vine ? VineHolds(vine) : one is GraspingEarthWave rock ? rock.targetEntity.transform : WaveHunts((Wave)one);
+                if (one == null || !one.gameObject.activeInHierarchy || one is VinePull pooled && !pooled.initialized) continue;
+                var at = one is VinePull vine ? vine.targetTrans : one is GraspingEarthWave rock ? rock.targetEntity.transform : ((Wave)one).targetTrans;
                 var id = at != null ? at.GetComponentInParent<EnemyNetId>() : null;
                 all.Add(id != null ? id.Id.ToString(CultureInfo.InvariantCulture) : "-");
             }
@@ -249,19 +238,19 @@ namespace WolMultiplayer.AutoTest
             _ends.Clear();
             bool before = _arcana.isUltimate;
             _arcana.isUltimate = kind == Waves || kind == Arrows;
-            AccessTools.Field(typeof(Player.SkillState), "inputVector").SetValue(_arcana, aim);
+            _arcana.inputVector = aim;
             AttackDice.Give(_arcana, DiceOfTheTest + order);
             try
             {
-                if (_arcana is Player.UseGraspingEarth earth) Radius(earth) = RockReach;
+                if (_arcana is Player.UseGraspingEarth earth) earth.calcRadius = RockReach;
                 if (_arcana is Player.ShootArrowState shoots)
                 {
-                    AccessTools.DeclaredMethod(shoots.GetType(), "FireChainProjectile").Invoke(shoots, null);
-                    _arrow = NewArrow(shoots);
+                    ((Player.ShootArrowState)shoots).FireChainProjectile();
+                    _arrow = shoots.currentAS;
                     _arrowsLine = _arrow.transform.position.x;
                     _arrowLooksAt = Time.time + ArrowLooksSec;
                 }
-                else if (kind == Waves || kind == Rocks) AccessTools.DeclaredMethod(_arcana.GetType(), "ExecuteSkill").Invoke(_arcana, null);
+                else if (kind == Waves || kind == Rocks) _arcana.ExecuteSkill();
                 else if (kind == Vines)
                 {
                     // Over at once: only whom it takes is asked for, and the dash would move the wizard.
@@ -281,18 +270,15 @@ namespace WolMultiplayer.AutoTest
         private static void BeginStrikes(Player.TeleStrikeState state, int count)
         {
             state.OnEnter();
-            AccessTools.Field(typeof(Player.TeleStrikeState), "targetHit").SetValue(state, true);
-            var type = AccessTools.Inner(typeof(Player.TeleStrikeState), "TSHVars");
-            float beat = (float)AccessTools.Field(typeof(Player.TeleStrikeState), "hitInterval").GetValue(null);
-            object NewRow() => AccessTools.FirstConstructor(type, c => c.GetParameters().Length == 4).Invoke(new[]
-                { (object)(Vector2)state.parent.transform.position, beat, AccessTools.Field(typeof(Player.TeleStrikeState), "hitCount").GetValue(state), beat });
-            var rows = (IList)AccessTools.Field(typeof(Player.TeleStrikeState), "tshList").GetValue(state);
+            state.targetHit = true;
+            float beat = Player.TeleStrikeState.hitInterval;
+            var rows = state.tshList;
             rows.Clear();
             _castFrom = state.parent.transform.position;
             for (int i = 0; i < count; i++)
             {
-                rows.Add(NewRow()); // begun in one picture, they are due in one
-                Side.SetValue(rows[i], i); // the dice of a real cast roll it alike on every screen
+                rows.Add(new Player.TeleStrikeState.TSHVars(state.parent.transform.position, beat, state.hitCount, beat)); // begun in one picture, they are due in one
+                rows[i].animIndex = i; // the dice of a real cast roll it alike on every screen
             }
         }
 
@@ -449,7 +435,7 @@ namespace WolMultiplayer.AutoTest
                 _lookAt = Time.time + LookSec;
                 Cast(int.Parse(order[0], CultureInfo.InvariantCulture), order[2], order[3], int.Parse(order[4], CultureInfo.InvariantCulture), order[3] == Arrows ? Vector2.up : Vector2.right); // an arrow passes the knight
             }
-            else if (_strikes && _arcana is Player.TeleStrikeState state && !HasStruck(state)) state.Update();
+            else if (_strikes && _arcana is Player.TeleStrikeState state && !state.atkCompleted) state.Update();
             if (_arrow != null && _arrow.gameObject.activeInHierarchy && Mathf.Abs(_arrow.transform.position.x - _arrowsLine) > Aside) _aside = true;
             if (_arrowLooksAt >= 0f && Time.time >= _arrowLooksAt)
             {
@@ -458,7 +444,7 @@ namespace WolMultiplayer.AutoTest
                 if (_arrow != null && !_wentOn)
                 {
                     _arrow.ResetProjectile();
-                    _wentOn = _arrow.nextTargetInfo != null && !Breaks(_arrow);
+                    _wentOn = _arrow.nextTargetInfo != null && !_arrow.waitingForReset;
                 }
                 _blind = false;
             }

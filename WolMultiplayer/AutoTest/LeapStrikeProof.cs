@@ -139,8 +139,8 @@ namespace WolMultiplayer.AutoTest
         public LeapStrikeProof(IScenarioHost test) : base(test, false)
         {
             var leap = typeof(Lancer.LancerLeapAttackState);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(leap, "CreateLanceStrike"), postfix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(Strikes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(leap, "OnEnter"), postfix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(Begins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(leap, nameof(Lancer.LancerLeapAttackState.CreateLanceStrike)), postfix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(Strikes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(leap, nameof(Lancer.LancerLeapAttackState.OnEnter)), postfix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(Begins)));
             foreach (var state in _landings.Select(one => one.State).Distinct())
             {
                 F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(state, "OnLanding"),
@@ -148,16 +148,16 @@ namespace WolMultiplayer.AutoTest
                     postfix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(Lands)));
                 F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(state, "OnEnter"), postfix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(IsLate)));
             }
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossHeelDropState), "CreateCombustionWave"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossHeelDropState), nameof(FireBoss.FireBossHeelDropState.CreateCombustionWave)),
                 prefix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(MakesWave)));
             _hurries = !test.IsHostRole;
             if (test.IsHostRole) return;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindLancer.WindLancerWindSlamState), "Update"), prefix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(SlamsSoon)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), "InitThrow"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindLancer.WindLancerWindSlamState), nameof(WindLancer.WindLancerWindSlamState.Update)), prefix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(SlamsSoon)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), nameof(ThrownItem.InitThrow)),
                 prefix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(SlamsSlowly)), postfix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(TakesOff)));
             Camera.onPreCull += Draws;
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AttackBeats), "AwaitsDeath"), postfix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(Waits)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Lancer.LancerLeapAttackState), "OnExit"), prefix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(Ends)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Lancer.LancerLeapAttackState), nameof(Lancer.LancerLeapAttackState.OnExit)), prefix: new HarmonyMethod(typeof(LeapStrikeProof), nameof(Ends)));
         }
 
         private static bool _hurries;
@@ -307,10 +307,6 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> LeapsFrom = AccessTools.FieldRefAccess<ThrownItem, Vector2>("startPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> LeapsTo = AccessTools.FieldRefAccess<ThrownItem, Vector2>("targetPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, float> LeapDone = AccessTools.FieldRefAccess<ThrownItem, float>("percentComplete");
-
         private static void IsLate(Enemy.SkillState __instance)
         {
             if (!(_bodyLate > 0f && EnemyStateSync.PuppetOf(__instance.parent) is EnemyNetId copy)) return;
@@ -329,7 +325,7 @@ namespace WolMultiplayer.AutoTest
             _shownIn = Time.frameCount;
             var leap = __instance.parent.GetComponent<ThrownItem>();
             _wasCut = !leap.throwComplete;
-            _shown = __instance is WindLancer.WindLancerWindSlamState ? Vector2.Lerp(LeapsFrom(leap), LeapsTo(leap), LeapDone(leap))
+            _shown = __instance is WindLancer.WindLancerWindSlamState ? Vector2.Lerp(leap.startPosition, leap.targetPosition, leap.percentComplete)
                 : _wasCut && _leaper == leap && _drawn is Vector2 pictured ? pictured : (Vector2)__instance.parent.transform.position;
         }
 
@@ -677,11 +673,10 @@ namespace WolMultiplayer.AutoTest
             _body = leaper.transform;
             leaper.fsm.ChangeState(AttackMeetsProof.StateOf(leaper, one.State), true);
             var leap = leaper.GetComponent<ThrownItem>();
-            var done = AccessTools.Field(typeof(ThrownItem), "percentComplete");
             bool isCut = false;
             yield return Within(LimitSec, () =>
             {
-                if (one.Cut && !isCut && (one.BeforeSlam || one.Held || _struck != null) && (float)done.GetValue(leap) >= (one.BeforeSlam ? CutBeforeSlam : CutAt))
+                if (one.Cut && !isCut && (one.BeforeSlam || one.Held || _struck != null) && leap.percentComplete >= (one.BeforeSlam ? CutBeforeSlam : CutAt))
                 {
                     isCut = true;
                     _hitAt = leaper.transform.position;

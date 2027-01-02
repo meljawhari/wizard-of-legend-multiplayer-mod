@@ -27,8 +27,6 @@ namespace WolMultiplayer.AutoTest
             typeof(Player.UseDragonBreath)
         };
 
-        private static readonly AccessTools.FieldRef<VortexOrbital, Transform> Circled = AccessTools.FieldRefAccess<VortexOrbital, Transform>("orbitTrans");
-
         private static bool _patched;
         private static Player? _aside; // guest: its wizard, while a step waits for its cast
 
@@ -65,23 +63,23 @@ namespace WolMultiplayer.AutoTest
             var harmony = new Harmony("wol.autotest.set-down");
             // Where each sets its thing down.
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(SetDownStep), name);
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ShootBoltClaymore), "ExecuteSkill"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseAirSentry), "ExecuteSkill"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseWardState), "ExecuteSkill"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameTrap), "ExecuteSkill"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ShootBoltClaymore), nameof(Player.ShootBoltClaymore.ExecuteSkill)), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseAirSentry), nameof(Player.UseAirSentry.ExecuteSkill)), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseWardState), nameof(Player.BaseWardState.ExecuteSkill)), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameTrap), nameof(Player.UseFlameTrap.ExecuteSkill)), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
             foreach (var thrown in new[] { typeof(Player.SummonShark), typeof(Player.UseThunderAnchor), typeof(Player.UseChaosCluster), typeof(Player.SummonBlizzardState), typeof(Player.UseVoidShift),
                          typeof(Player.UseCircleBurner), typeof(Player.UsePlantBarrage), typeof(Player.UseDragonBreath) })
-                harmony.Patch(AccessTools.DeclaredMethod(thrown, "ExecuteSkill"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.FireMineDash), "OnEnter"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
+                harmony.Patch(AccessTools.DeclaredMethod(thrown, nameof(Player.UseDragonBreath.ExecuteSkill)), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.FireMineDash), nameof(Player.FireMineDash.OnEnter)), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
             // The pieces stand around the place that the cast takes as it begins, a while before it makes them: put aside in ExecuteSkill its wizard moved none of them, and the step
             // proved nothing in all four of its runs (helpers-1 and -2, 29 December).
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChessPiece), "OnEnter"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), "OnEnter"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SlicingFieldDash), "OnEnter"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PoisonDash), "OnEnter"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.IceDashState), "OnEnter"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.AirTrapDash), "OnExit"), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(VortexOrbital), "FixedUpdate"), prefix: Own(nameof(BeforeItFliesOff)),
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChessPiece), nameof(Player.UseChessPiece.OnEnter)), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), nameof(Player.UseShockNova.OnEnter)), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SlicingFieldDash), nameof(Player.SlicingFieldDash.OnEnter)), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PoisonDash), nameof(Player.PoisonDash.OnEnter)), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.IceDashState), nameof(Player.IceDashState.OnEnter)), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.AirTrapDash), nameof(Player.AirTrapDash.OnExit)), prefix: Own(nameof(StepAside)), finalizer: Own(nameof(StepBack)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(VortexOrbital), nameof(VortexOrbital.FixedUpdate)), prefix: Own(nameof(BeforeItFliesOff)),
                 postfix: new HarmonyMethod(typeof(SetDownStep), nameof(FliesOffAside)) { priority = Priority.First }); // before the mod looks where it is
         }
 
@@ -99,7 +97,7 @@ namespace WolMultiplayer.AutoTest
         // method: that sets the speed towards the circle once more, and one that already stood 1.2 units beside it flew off with 12 units a second too many, back over
         // them. It ended 4.8 units below the host's, and after the host's second word still crept by 0.2 (helpers-4 2026-12-30_14-09-42).
         private static void BeforeItFliesOff(VortexOrbital __instance, ref bool __state) =>
-            __state = _aside != null && LastingThings.Circles(__instance) && Circled(__instance) == _aside.transform;
+            __state = _aside != null && LastingThings.Circles(__instance) && __instance.orbitTrans == _aside.transform;
 
         private static void FliesOffAside(VortexOrbital __instance, bool __state)
         {

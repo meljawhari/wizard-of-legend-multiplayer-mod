@@ -18,8 +18,9 @@ namespace WolMultiplayer.PatchCheck
             var mod = Opened.Of(dll);
             var game = Opened.Of(Path.Combine(managed, "Assembly-CSharp.dll"));
             var faults = Faults(mod, game, out int seen);
-            Console.WriteLine($"{seen} values of the game taken once for all");
-            if (seen == 0) faults.Add("no class of the mod takes a value of the game once: tools/PatchCheck/TakenOnce.cs looks for the wrong thing");
+            int starts = mod.GetTypes().Count(type => type.Methods.Any(method => method.IsConstructor && method.IsStatic && method.HasBody));
+            Console.WriteLine($"{seen} values of the game taken once for all, in {starts} classes that do something as they are first used");
+            if (starts < 100) faults.Add($"only {starts} classes of the mod do something as they are first used: tools/PatchCheck/TakenOnce.cs looks for the wrong thing");
             return faults;
         }
 

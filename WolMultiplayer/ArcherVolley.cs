@@ -13,23 +13,16 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class ArcherVolley
     {
-        private static readonly AccessTools.FieldRef<FrostArcher.FrostArcherAttackState, List<IceShard>> Shards =
-            AccessTools.FieldRefAccess<FrostArcher.FrostArcherAttackState, List<IceShard>>("projectileList");
-        private static readonly AccessTools.FieldRef<FrostArcher.FrostArcherAttackState, int> Made =
-            AccessTools.FieldRefAccess<FrostArcher.FrostArcherAttackState, int>("projectileCounter");
-        private static readonly AccessTools.FieldRef<FlameArcher.FlameArcherFireArrowState, FireArrow[]> FireArrows =
-            AccessTools.FieldRefAccess<FlameArcher.FlameArcherFireArrowState, FireArrow[]>("fireArrowArray");
-
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(ArcherVolley), name);
             foreach (var attack in new[] { typeof(Archer.ArcherAttackSkillState), typeof(SuperArcher.SuperArcherAttackState) })
-                h.Patch(AccessTools.DeclaredMethod(attack, "OnEnter"), postfix: Own(nameof(Begins)));
+                h.Patch(AccessTools.DeclaredMethod(attack, nameof(SuperArcher.SuperArcherAttackState.OnEnter)), postfix: Own(nameof(Begins)));
             foreach (var attack in new[] { typeof(Archer.ArcherAttackSkillState), typeof(FrostArcher.FrostArcherAttackState), typeof(SuperArcher.SuperArcherAttackState) })
-                h.Patch(AccessTools.DeclaredMethod(attack, "Update"), prefix: Own(nameof(Before)), postfix: Own(nameof(After)));
+                h.Patch(AccessTools.DeclaredMethod(attack, nameof(SuperArcher.SuperArcherAttackState.Update)), prefix: Own(nameof(Before)), postfix: Own(nameof(After)));
             foreach (var attack in new[] { typeof(Archer.ArcherAttackSkillState), typeof(FlameArcher.FlameArcherFireArrowState),
                          typeof(FrostArcher.FrostArcherAttackState), typeof(SuperArcher.SuperArcherAttackState), typeof(WindArcher.WindArcherChargedArrowState) })
-                h.Patch(AccessTools.DeclaredMethod(attack, "ReleaseProjectile"), prefix: Own(nameof(LetsGo)));
+                h.Patch(AccessTools.DeclaredMethod(attack, nameof(WindArcher.WindArcherChargedArrowState.ReleaseProjectile)), prefix: Own(nameof(LetsGo)));
         }
 
         internal static bool Counts(IState? attack) => attack is Archer.ArcherAttackSkillState || attack is SuperArcher.SuperArcherAttackState;
@@ -39,7 +32,7 @@ namespace WolMultiplayer
         {
             switch (attack)
             {
-                case FrostArcher.FrostArcherAttackState frost: return 2 * Made(frost) - Shards(frost).Count;
+                case FrostArcher.FrostArcherAttackState frost: return 2 * frost.projectileCounter - frost.projectileList.Count;
                 case Archer.ArcherAttackSkillState shot: return Steps(shot.projectileCreated, shot.projectileReleased);
                 case SuperArcher.SuperArcherAttackState shot: return Steps(shot.projectileCreated, shot.projectileReleased);
                 default: return 0;
@@ -49,15 +42,7 @@ namespace WolMultiplayer
         /// <summary>The sound of the bow being drawn, a quarter into the draw. It comes between two steps, so a blow and a death say it by themselves: hit 16 ms after it,
         /// an archer had made it on no guest's screen (playthrough-earth 2026-12-28_11-06-13, 875.4 s, and -loop 10-42-21, 1926.0 s).</summary>
         internal static bool Sounded(IState? attack) =>
-            attack is Archer.ArcherAttackSkillState bow ? BowSounded(bow) : attack is SuperArcher.SuperArcherAttackState large && LargeBowSounded(large);
-
-        private static readonly AccessTools.FieldRef<Archer.ArcherAttackSkillState, bool> BowSounded =
-            AccessTools.FieldRefAccess<Archer.ArcherAttackSkillState, bool>("drawSoundPlayed");
-        private static readonly AccessTools.FieldRef<SuperArcher.SuperArcherAttackState, bool> LargeBowSounded =
-            AccessTools.FieldRefAccess<SuperArcher.SuperArcherAttackState, bool>("drawSoundPlayed");
-
-        private static readonly AccessTools.FieldRef<Archer.ArcherAttackSkillState, float> Charge = AccessTools.FieldRefAccess<Archer.ArcherAttackSkillState, float>("chargeTime");
-        private static readonly AccessTools.FieldRef<SuperArcher.SuperArcherAttackState, float> LargeCharge = AccessTools.FieldRefAccess<SuperArcher.SuperArcherAttackState, float>("chargeTime");
+            attack is Archer.ArcherAttackSkillState bow ? bow.drawSoundPlayed : attack is SuperArcher.SuperArcherAttackState large && large.drawSoundPlayed;
         private const float SoundsAt = 0.25f; // of the draw (Update)
 
         /// <summary>Guest: the host's bow was heard in the attack that the copy leaves now, and lasted so long. If the copy's was not, it is now.</summary>
@@ -68,13 +53,13 @@ namespace WolMultiplayer
             float heardFor = float.PositiveInfinity; // a frost archer's rings on after its attack
             if (attack is Archer.ArcherAttackSkillState bow)
             {
-                BowSounded(bow) = true;
-                if (!(bow is FrostArcher.FrostArcherAttackState)) heardFor = ranOnHost - SoundsAt * Charge(bow);
+                bow.drawSoundPlayed = true;
+                if (!(bow is FrostArcher.FrostArcherAttackState)) heardFor = ranOnHost - SoundsAt * bow.chargeTime;
             }
             else if (attack is SuperArcher.SuperArcherAttackState large)
             {
-                LargeBowSounded(large) = true;
-                heardFor = ranOnHost - SoundsAt * LargeCharge(large);
+                large.drawSoundPlayed = true;
+                heardFor = ranOnHost - SoundsAt * large.chargeTime;
             }
             else return;
             DrawFor(archer, heardFor);
@@ -107,9 +92,9 @@ namespace WolMultiplayer
             switch (attack)
             {
                 case FrostArcher.FrostArcherAttackState frost:
-                    foreach (var shard in Shards(frost)) into.Add(shard);
+                    foreach (var shard in frost.projectileList) into.Add(shard);
                     break;
-                case FlameArcher.FlameArcherFireArrowState flames: into.AddRange(FireArrows(flames)); break;
+                case FlameArcher.FlameArcherFireArrowState flames: into.AddRange(flames.fireArrowArray); break;
                 case Archer.ArcherAttackSkillState shot: into.Add(shot.currentProjectile); break;
                 default: into.Add(((SuperArcher.SuperArcherAttackState)attack).currentProjectile); break;
             }
@@ -122,18 +107,13 @@ namespace WolMultiplayer
         internal static bool CameToNothing(IState? attack, EnemyNetId archer) =>
             attack is Archer.ArcherAttackSkillState && archer.VolleySteps == 0;
 
-        private static readonly AccessTools.FieldRef<FrostArcher.FrostArcherAttackState, int> ShardClock =
-            AccessTools.FieldRefAccess<FrostArcher.FrostArcherAttackState, int>("projectileSpawnStopwatchID");
-        private static readonly AccessTools.FieldRef<FrostArcher.FrostArcherAttackState, int> FlyClock =
-            AccessTools.FieldRefAccess<FrostArcher.FrostArcherAttackState, int>("projectileReleaseStopwatchID");
-
         /// <summary>Guest: the clock that the next arrow waits for has run out (MageVolley.MakeDue). The first is there with the first update, and not due to fly in it.</summary>
         internal static void MakeDue(IState attack)
         {
             if (attack is FrostArcher.FrostArcherAttackState frost)
             {
                 if (frost.projectileCreated) ChaosStopwatch.Stop(frost.chargeDelayStopwatchID);
-                MageVolley.RunsOut(frost.projectileCreated ? FlyClock(frost) : ShardClock(frost));
+                MageVolley.RunsOut(frost.projectileCreated ? frost.projectileReleaseStopwatchID : frost.projectileSpawnStopwatchID);
             }
             else if (attack is Archer.ArcherAttackSkillState bow && bow.projectileCreated)
             {
@@ -196,12 +176,10 @@ namespace WolMultiplayer
             if (!(EnemyStateSync.IdOf(bow.fsm) is EnemyNetId archer) || archer.DrawHeard) return;
             archer.DrawHeard = true;
             if (bow is FlameArcher.FlameArcherFireArrowState)
-                SoundManager.PlayAudioWithDistance("FireArrowStart", (Vector2)Bow(bow.parent).position, null, 24f, -1f, SoundManager.StandardPitchRange, false);
+                SoundManager.PlayAudioWithDistance("FireArrowStart", (Vector2)bow.parent.arrowSpawn.position, null, 24f, -1f, SoundManager.StandardPitchRange, false);
             else if (bow is WindArcher.WindArcherChargedArrowState)
                 SoundManager.PlayAudioWithDistance("WindBuildup", (Vector2)bow.parent.transform.position, null, 24f, 0.1f, 1f, false);
         }
-
-        private static readonly AccessTools.FieldRef<Archer, Transform> Bow = AccessTools.FieldRefAccess<Archer, Transform>("arrowSpawn");
 
         // Guest: the host's archer went on to something else after so many steps. The copy, a little behind, lets no more fly.
         private static bool LetsGo(Enemy.SkillState __instance) =>
@@ -227,7 +205,7 @@ namespace WolMultiplayer
         private static Projectile[]? FlownOf(Enemy.SkillState attack)
         {
             if (attack is FrostArcher.FrostArcherAttackState frost)
-                return _ready.FindAll(shard => !Shards(frost).Contains((IceShard)shard)).ToArray();
+                return _ready.FindAll(shard => !frost.projectileList.Contains((IceShard)shard)).ToArray();
             return StepsOf(attack) == 2 ? _ready.ToArray() : null;
         }
     }

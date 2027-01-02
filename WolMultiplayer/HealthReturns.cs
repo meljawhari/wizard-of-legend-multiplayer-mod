@@ -15,15 +15,6 @@ namespace WolMultiplayer
     {
         private const float Density = 40f; // the game's own: how many sparks a second. It has no time of its own: full health, a blow or a fall ends it, and the host says so
 
-        private static readonly AccessTools.FieldRef<Player, ParticleEffect?> Glow = AccessTools.FieldRefAccess<Player, ParticleEffect?>("regenEffect");
-        private static readonly AccessTools.FieldRef<Player, bool> Played = AccessTools.FieldRefAccess<Player, bool>("regenEffectPlayed");
-        private static readonly AccessTools.FieldRef<Player, bool> Completed = AccessTools.FieldRefAccess<Player, bool>("regenCompleted");
-        private static readonly AccessTools.FieldRef<Player, int> Points = AccessTools.FieldRefAccess<Player, int>("regenAudioInterval");
-        private static readonly System.Reflection.MethodInfo Complete = AccessTools.Method(typeof(Player), "OnRegenCompleted");
-
-        private static readonly AccessTools.FieldRef<ParticleEffect, bool> Plays = AccessTools.FieldRefAccess<ParticleEffect, bool>("playing");
-        private static readonly AccessTools.FieldRef<ParticleEffect, ParticleSystem> Sparks = AccessTools.FieldRefAccess<ParticleEffect, ParticleSystem>("effectEmitter");
-
         private struct Before
         {
             public bool Hosts, Played, Completed;
@@ -35,7 +26,7 @@ namespace WolMultiplayer
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => NetManager.Handle(MsgType.HealthReturn, (from, data) => Hear(data));
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(Player), "HandleHealthRegen"), prefix: new HarmonyMethod(typeof(HealthReturns), nameof(Count)),
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.HandleHealthRegen)), prefix: new HarmonyMethod(typeof(HealthReturns), nameof(Count)),
                 postfix: new HarmonyMethod(typeof(HealthReturns), nameof(Tell)));
 
         private static void OnSessionEnd() => System.Array.Clear(_told, 0, _told.Length);
@@ -45,7 +36,7 @@ namespace WolMultiplayer
             __state = default;
             if (!NetManager.IsConnected) return true;
             if (!NetManager.IsHost) return false;
-            __state = new Before { Hosts = true, Played = Played(__instance), Completed = Completed(__instance), Points = Points(__instance) };
+            __state = new Before { Hosts = true, Played = __instance.regenEffectPlayed, Completed = __instance.regenCompleted, Points = __instance.regenAudioInterval };
             return true;
         }
 
@@ -53,14 +44,14 @@ namespace WolMultiplayer
         {
             int slot = __instance.playerID;
             if (!__state.Hosts || slot < 0 || slot >= _told.Length) return;
-            if (HealthReturnWire.Sounds(__state.Points, Points(__instance))) Send(slot, HealthReturnWire.Rises);
-            if (!__state.Played && Played(__instance))
+            if (HealthReturnWire.Sounds(__state.Points, __instance.regenAudioInterval)) Send(slot, HealthReturnWire.Rises);
+            if (!__state.Played && __instance.regenEffectPlayed)
             {
                 _told[slot] = true;
                 Send(slot, HealthReturnWire.Begins);
             }
-            if (!__state.Completed && Completed(__instance)) Over(slot, HealthReturnWire.Through);
-            else if (_told[slot] && Glow(__instance) == null) Over(slot, HealthReturnWire.Ends); // a blow ends it between two frames
+            if (!__state.Completed && __instance.regenCompleted) Over(slot, HealthReturnWire.Through);
+            else if (_told[slot] && __instance.regenEffect == null) Over(slot, HealthReturnWire.Ends); // a blow ends it between two frames
         }
 
         /// <summary>Host: a guest that has just taken over the run hears who glows. It heard only of a glow that begins.</summary>
@@ -108,7 +99,7 @@ namespace WolMultiplayer
                     GoOut(wizard);
                     break;
                 case HealthReturnWire.Through:
-                    Complete.Invoke(wizard, null);
+                    wizard.OnRegenCompleted();
                     break;
             }
 #if DEBUG
@@ -121,17 +112,17 @@ namespace WolMultiplayer
             var glow = PoolManager.GetPoolItem<ParticleEffect>("RegenEffect");
             glow.followTransform = wizard.transform;
             glow.Play(Density, null, null, null, null, null, 0f, true);
-            Glow(wizard) = glow;
+            wizard.regenEffect = glow;
         }
 
         // To be seen it needs sparks: who took over a run was told a density of 0, for the seconds that were left of a time that the glow does not have.
-        internal static bool IsGlowing(Player wizard) => Glow(wizard) is ParticleEffect glow && glow != null && Plays(glow) && Sparks(glow).emission.rateOverTime.constant > 0f;
+        internal static bool IsGlowing(Player wizard) => wizard.regenEffect is ParticleEffect glow && glow != null && glow.playing && glow.effectEmitter.emission.rateOverTime.constant > 0f;
 
         private static void GoOut(Player wizard)
         {
-            ParticleEffect? glow = Glow(wizard);
+            ParticleEffect? glow = wizard.regenEffect;
             if (glow != null) glow.Stop();
-            Glow(wizard) = null;
+            wizard.regenEffect = null;
         }
     }
 }

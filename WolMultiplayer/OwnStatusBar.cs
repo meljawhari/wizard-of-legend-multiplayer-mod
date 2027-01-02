@@ -13,15 +13,10 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class OwnStatusBar
     {
-        private static readonly FieldInfo Holder = AccessTools.Field(typeof(PlayerStatusBar), "player");
-        private static readonly FieldInfo Moved = AccessTools.Field(typeof(PlayerStatusBar), "initialized");
-        private static readonly FieldInfo Frame = AccessTools.Field(typeof(PlayerStatusBar), "statusBarBG");
-        private static readonly MethodInfo ClaimBar = AccessTools.Method(typeof(PlayerStatusBar), "Claim");
-
         // Its relic icons were a session's, and have to go before the game alone uses it again.
         private static bool _used;
 
-        internal static Player? HolderOf(PlayerStatusBar bar) => (Player?)Holder.GetValue(bar);
+        internal static Player? HolderOf(PlayerStatusBar bar) => bar.player;
 
         /// <summary>In screen pixels, y down, with what is above it and, in versus, the score beside it. Null = it is not shown.</summary>
         internal static ScreenBox? Box
@@ -41,7 +36,7 @@ namespace WolMultiplayer
             {
                 var bars = GameController.playerStatusBars;
                 if (bars == null || bars[0] == null) return null;
-                var frame = (Image)Frame.GetValue(bars[0]);
+                var frame = bars[0].statusBarBG;
                 if (frame == null || !frame.isActiveAndEnabled || !frame.canvas.enabled) return null;
                 return OnScreen(frame.rectTransform, frame.canvas);
             }
@@ -74,10 +69,10 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(OwnStatusBar), name);
-            h.Patch(AccessTools.Method(typeof(PlayerStatusBar), "ClaimPlayerStatusBar"), prefix: Own(nameof(NewWizardPrefix)));
-            h.Patch(AccessTools.Method(typeof(PlayerStatusBar), "ClaimWithoutInit"), prefix: Own(nameof(NewColorPrefix)));
-            h.Patch(AccessTools.Method(typeof(Item), "UpdateItemBar"), prefix: Own(nameof(HasIcons)));
-            h.Patch(AccessTools.Method(typeof(Item), "RemoveFromItemBar"), prefix: Own(nameof(HasIcons)));
+            h.Patch(AccessTools.Method(typeof(PlayerStatusBar), nameof(PlayerStatusBar.ClaimPlayerStatusBar)), prefix: Own(nameof(NewWizardPrefix)));
+            h.Patch(AccessTools.Method(typeof(PlayerStatusBar), nameof(PlayerStatusBar.ClaimWithoutInit)), prefix: Own(nameof(NewColorPrefix)));
+            h.Patch(AccessTools.Method(typeof(Item), nameof(Item.UpdateItemBar)), prefix: Own(nameof(HasIcons)));
+            h.Patch(AccessTools.Method(typeof(Item), nameof(Item.RemoveFromItemBar)), prefix: Own(nameof(HasIcons)));
         }
 
         private static bool NewWizardPrefix(Player newPlayer, ref PlayerStatusBar? __result)
@@ -113,8 +108,8 @@ namespace WolMultiplayer
         // The game moves a bar to the right for any but player 1, once.
         private static void Take(PlayerStatusBar bar, Player wizard)
         {
-            Moved.SetValue(bar, true);
-            ClaimBar.Invoke(bar, new object[] { wizard });
+            bar.initialized = true;
+            bar.Claim(wizard);
         }
 
         // For player 1 (the second) Initialize orders the icons from the right edge; here they begin at the left.

@@ -47,10 +47,10 @@ namespace WolMultiplayer.AutoTest
 
         public HubPlacesProof(IScenarioHost host) : base(host, "hub-places", players: 2, totalLimitSec: 790f)
         {
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(BroomNpc), "BroomRoamState"), "OnEnter"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(BroomNpc), nameof(BroomNpc.BroomRoamState)), nameof(BroomNpc.BroomRoamState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(HubPlacesProof), nameof(SeesOtherWays)), postfix: new HarmonyMethod(typeof(HubPlacesProof), nameof(BroomSetsOff)));
             _guestSeesOtherWays = !_isHost;
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(StoreItem), "OnTriggerStay2D"), prefix: new HarmonyMethod(typeof(HubPlacesProof), nameof(Touched)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(StoreItem), nameof(StoreItem.OnTriggerStay2D)), prefix: new HarmonyMethod(typeof(HubPlacesProof), nameof(Touched)));
             if (_isHost) _user.Clear();
             if (!_isHost) _guestRoams.Clear();
             var steps = new List<Step>
@@ -175,8 +175,8 @@ namespace WolMultiplayer.AutoTest
 
         private Npc? _looker;
 
-        private static bool Turns(Npc npc) => (bool)AccessTools.Field(typeof(Npc), "autoFacePlayer").GetValue(npc);
-        private static bool LooksRight(Npc npc) => (bool)AccessTools.Field(typeof(Npc), "facingRight").GetValue(npc);
+        private static bool Turns(Npc npc) => npc.autoFacePlayer;
+        private static bool LooksRight(Npc npc) => npc.facingRight;
 
         // The guest stays at the right side when the host comes to the left: they look at the lower slot.
         private bool LooksAt(int user, float side, float now)
@@ -215,19 +215,18 @@ namespace WolMultiplayer.AutoTest
         private static bool _guestSeesOtherWays;
         private const int Everything = ~0;
         private static int? _mask;
-        private static readonly AccessTools.FieldRef<BroomNpc, int> MaskOf = AccessTools.FieldRefAccess<BroomNpc, int>("collisionLayerMask");
 
         private static void SeesOtherWays(State<BroomNpc> __instance)
         {
             if (!_guestSeesOtherWays) return;
-            _mask = MaskOf(__instance.parent);
-            MaskOf(__instance.parent) = Everything;
+            _mask = __instance.parent.collisionLayerMask;
+            __instance.parent.collisionLayerMask = Everything;
         }
 
         private static void BroomSetsOff(State<BroomNpc> __instance)
         {
             BroomNpc broom = __instance.parent;
-            if (_mask != null) MaskOf(broom) = _mask.Value;
+            if (_mask != null) broom.collisionLayerMask = _mask.Value;
             _mask = null;
             _roams.Add(new Roam { Broom = broom, From = broom.transform.position, At = DateTime.UtcNow.Ticks / (double)TimeSpan.TicksPerSecond, Since = Time.time });
         }

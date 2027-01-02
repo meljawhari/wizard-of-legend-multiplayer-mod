@@ -44,12 +44,12 @@ namespace WolMultiplayer.AutoTest
             InputCapture.SetScriptedProvider(Poll);
             HarmonyMethod Mine(string name) => new HarmonyMethod(typeof(SpikeTurnedProof), name);
             var spike = typeof(Player.EarthSpikeBasic);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(spike, "OnEnter"), prefix: Mine(nameof(Begins)), postfix: Mine(nameof(Begun)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(spike, "ExecuteAttack"), prefix: Mine(nameof(GoesOff)), postfix: Mine(nameof(WentOff)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), "Emit"), prefix: Mine(nameof(Bursts)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Chaos.AnimatorExtensions.AnimationExtension), "PlayDirectional", new[] { typeof(Animator), typeof(string), typeof(int), typeof(float) }),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(spike, nameof(Player.EarthSpikeBasic.OnEnter)), prefix: Mine(nameof(Begins)), postfix: Mine(nameof(Begun)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(spike, nameof(Player.EarthSpikeBasic.ExecuteAttack)), prefix: Mine(nameof(GoesOff)), postfix: Mine(nameof(WentOff)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), nameof(ParticleEffect.Emit)), prefix: Mine(nameof(Bursts)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Chaos.AnimatorExtensions.AnimationExtension), nameof(Chaos.AnimatorExtensions.AnimationExtension.PlayDirectional), new[] { typeof(Animator), typeof(string), typeof(int), typeof(float) }),
                 prefix: Mine(nameof(Shows)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosInputDevice), "GetAimVector"), postfix: new HarmonyMethod(typeof(SpikeTurnedProof), nameof(LooksOn)) { priority = Priority.Last });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosInputDevice), nameof(ChaosInputDevice.GetAimVector)), postfix: new HarmonyMethod(typeof(SpikeTurnedProof), nameof(LooksOn)) { priority = Priority.Last });
             foreach (var told in AccessTools.GetDeclaredMethods(typeof(NetManager)).Where(method => method.Name == nameof(NetManager.SwingTold)))
                 F4Patches.Harmony.Patch(told, prefix: Mine(nameof(IsHidden)));
         }

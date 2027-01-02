@@ -15,13 +15,7 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class WavePieces
     {
-        private static readonly AccessTools.FieldRef<Wave, int> Up = AccessTools.FieldRefAccess<Wave, int>("wavesElapsed");
-        private static readonly AccessTools.FieldRef<Wave, Transform[]> Pool = AccessTools.FieldRefAccess<Wave, Transform[]>("wavePoolTrans");
-        private static readonly AccessTools.FieldRef<Wave, bool> Stopping = AccessTools.FieldRefAccess<Wave, bool>("stopSpawning");
-        private static readonly AccessTools.FieldRef<Wave, string> Skill = AccessTools.FieldRefAccess<Wave, string>("waveSkillID");
-
-        private static readonly AccessTools.FieldRef<Wave, Vector2> LastPlace = AccessTools.FieldRefAccess<Wave, Vector2>("lastWavePosition");
-        private static readonly MethodInfo ComeUp = AccessTools.Method(typeof(Wave), "ActivateWave"); // virtual: that of the wave itself
+         // virtual: that of the wave itself
 
         private const int MostWaves = 32;
 
@@ -87,7 +81,7 @@ namespace WolMultiplayer
                 if (_waves.Count >= MostWaves) _waves.RemoveAt(0);
                 _waves.Add(new KeyValuePair<Wave, Dictionary<int, Piece>>(__instance, pieces = new Dictionary<int, Piece>()));
             }
-            pieces[Up(__instance)] = new Piece { At = Time.unscaledTime, Came = came };
+            pieces[__instance.wavesElapsed] = new Piece { At = Time.unscaledTime, Came = came };
         }
 
         private static Dictionary<int, Piece>? PiecesOf(Wave wave)
@@ -116,11 +110,11 @@ namespace WolMultiplayer
         }
 
         /// <summary>Host: how many pieces of the wave of this state have come up.</summary>
-        internal static byte CameUp(IState? state) => Of(state) is Wave wave ? WireFit.Byte("pieces of a wave", Up(wave)) : (byte)0;
+        internal static byte CameUp(IState? state) => Of(state) is Wave wave ? WireFit.Byte("pieces of a wave", wave.wavesElapsed) : (byte)0;
 
         /// <summary>Guest: how many pieces the host's wave had more than this one. 0 if none can come up here any more.</summary>
         internal static int Owed(Wave wave, int pieces) =>
-            Pool(wave) == null || Stopping(wave) || pieces >= byte.MaxValue ? 0 : Math.Max(0, Math.Min(pieces, wave.wavePoolSize) - Up(wave));
+            wave.wavePoolTrans == null || wave.stopSpawning || pieces >= byte.MaxValue ? 0 : Math.Max(0, Math.Min(pieces, wave.wavePoolSize) - wave.wavesElapsed);
 
         /// <summary>
         /// Guest: the enemy is put to the end of its way, and its wave has laid fewer pieces there than the host's: a flame rogue's rush that was cut short here left up to eight fires less, and they hurt.
@@ -128,46 +122,46 @@ namespace WolMultiplayer
         /// </summary>
         internal static void LayOwed(Wave wave, int pieces, Transform body)
         {
-            int up = Up(wave), owed = Owed(wave, pieces);
+            int up = wave.wavesElapsed, owed = Owed(wave, pieces);
             if (!IsGuest || owed <= 0 || wave.spawnTransform != body) return;
-            Vector3 end = body.position, from = up > 0 ? (Vector3)LastPlace(wave) : wave.transform.position;
+            Vector3 end = body.position, from = up > 0 ? (Vector3)wave.lastWavePosition : wave.transform.position;
             from.z = end.z;
             try
             {
                 for (int i = 1; i <= owed; i++)
                 {
                     body.position = Vector3.Lerp(from, end, i / (owed + 0.5f)); // the host's last one came up a little before the end
-                    ComeUp.Invoke(wave, null);
+                    wave.ActivateWave();
                 }
             }
             finally { body.position = end; }
-            ThrottledLog.Info("wave-owed", $"[EnemySync] A wave of {Skill(wave)} lacked {owed} of {pieces} pieces here as the host's ended: they come up now");
+            ThrottledLog.Info("wave-owed", $"[EnemySync] A wave of {wave.waveSkillID} lacked {owed} of {pieces} pieces here as the host's ended: they come up now");
         }
 
         /// <summary>Guest: the attack was stopped here as on the host. A wave that goes on there, as most of a boss's, is left alone.</summary>
         internal static void HideIfStopped(Wave? wave, int pieces)
         {
-            if (wave != null && Stopping(wave)) HideBeyond(wave, pieces);
+            if (wave != null && wave.stopSpawning) HideBeyond(wave, pieces);
         }
 
         /// <summary>Guest: the host's wave ended with this many pieces up (Wave.wavesElapsed). What came up here after them goes.</summary>
         internal static void HideBeyond(Wave wave, int pieces)
         {
             if (!IsGuest || wave == null || pieces >= byte.MaxValue) return;
-            var pool = Pool(wave);
-            int up = Up(wave);
+            var pool = wave.wavePoolTrans;
+            int up = wave.wavesElapsed;
             if (pool == null || pool.Length == 0 || up <= pieces) return;
             var came = PiecesOf(wave);
             // The pool is used round: of more than it holds only the last ones are still there.
             for (int i = Mathf.Max(pieces + 1, up - pool.Length + 1); i <= up; i++) Hide(wave, pool, came, i);
-            ThrottledLog.Info("wave-pieces", $"[EnemySync] A wave of {Skill(wave)} came up further here than on the host: {pieces} of {up} pieces stay");
+            ThrottledLog.Info("wave-pieces", $"[EnemySync] A wave of {wave.waveSkillID} came up further here than on the host: {pieces} of {up} pieces stay");
         }
 
         /// <summary>Guest: the host's wave left out this one of its pieces (WaveGaps).</summary>
         internal static void HideOne(Wave wave, int nth)
         {
-            var pool = Pool(wave);
-            if (IsGuest && pool != null && nth > Up(wave) - pool.Length && nth <= Up(wave)) Hide(wave, pool, PiecesOf(wave), nth);
+            var pool = wave.wavePoolTrans;
+            if (IsGuest && pool != null && nth > wave.wavesElapsed - pool.Length && nth <= wave.wavesElapsed) Hide(wave, pool, PiecesOf(wave), nth);
         }
 
         private static void Hide(Wave wave, Transform[] pool, Dictionary<int, Piece>? came, int nth)
@@ -176,7 +170,7 @@ namespace WolMultiplayer
             if (piece == null || !piece.gameObject.activeSelf) return;
             Piece noted = default(Piece);
             bool known = came != null && came.TryGetValue(nth, out noted);
-            if (SyncRecorder.On) SyncRecorder.StrikeTakenBack(piece, Skill(wave) ?? "", known ? Time.unscaledTime - noted.At : 0f);
+            if (SyncRecorder.On) SyncRecorder.StrikeTakenBack(piece, wave.waveSkillID ?? "", known ? Time.unscaledTime - noted.At : 0f);
             piece.gameObject.SetActive(false);
             if (known) EnemyStrikes.GoOut(noted.Came!);
 #if DEBUG

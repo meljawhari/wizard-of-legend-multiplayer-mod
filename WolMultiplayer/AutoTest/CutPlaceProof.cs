@@ -66,11 +66,11 @@ namespace WolMultiplayer.AutoTest
             _patched = true;
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(DashEndPlace), "Cut"), prefix: new HarmonyMethod(typeof(CutPlaceProof), nameof(StepAside)));
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(LateShots), "EndCast", new[] { typeof(Player), typeof(WizardHit), typeof(bool) }), prefix: new HarmonyMethod(typeof(CutPlaceProof), nameof(GoesAhead)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BubbleDash), "CreateBubbleProjectile"), postfix: new HarmonyMethod(typeof(CutPlaceProof), nameof(Bubble)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BubbleDash), nameof(Player.BubbleDash.CreateBubbleProjectile)), postfix: new HarmonyMethod(typeof(CutPlaceProof), nameof(Bubble)));
             foreach (var type in LetGoEarly)
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(type, "ExecuteSkill"), prefix: new HarmonyMethod(typeof(CutPlaceProof), nameof(Steps)) { priority = Priority.Last });
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(type, nameof(Player.FreezingLungeState.ExecuteSkill)), prefix: new HarmonyMethod(typeof(CutPlaceProof), nameof(Steps)) { priority = Priority.Last });
             foreach (var type in DashEndPlace.Leave.Keys)
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(type, "OnExit"), prefix: new HarmonyMethod(typeof(CutPlaceProof), nameof(Ends)) { priority = Priority.Last },
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(type, nameof(Player.FreezingLungeState.OnExit)), prefix: new HarmonyMethod(typeof(CutPlaceProof), nameof(Ends)) { priority = Priority.Last },
                     finalizer: new HarmonyMethod(typeof(CutPlaceProof), nameof(StepBack)) { priority = Priority.Last });
         }
 

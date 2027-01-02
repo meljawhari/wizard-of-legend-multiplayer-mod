@@ -18,9 +18,9 @@ namespace WolMultiplayer.Network
     {
         // Wire: [u8 slot][u16 seq][f32 move.x][f32 move.y][f32 aim.x][f32 aim.y]
         //       [u16 held][u16 pressed][u16 released][u8 aim options][u8 mouse distance * 32]
-        //       [u8 shot][u32 rest of a swing's name][u16 its direction, a full turn = 65536][u48 hand][u8 cut][u8 0, or the run out of a cast: see RunOut][u8 where it looks: see Looks]
+        //       [u8 shot][u32 rest of a swing's name][u16 its direction, a full turn = 65536][u48 hand][u8 cut][u8 0, or the run out of a cast: see RunOut][u8 where it looks: see Looks][2 * s8 which way it ran last: see StopWay]
         // Bit i of a mask = InputCapture.GameplayActions[i]; unknown bits are ignored.
-        public const int WireSize = 43;
+        public const int WireSize = 45;
 
         // WHICH player this input drives: the host relays the inputs of up to 3 guests, and each
         // guest needs every OTHER player's stream for its puppets.
@@ -53,6 +53,8 @@ namespace WolMultiplayer.Network
         public byte Cut;
         // The last cast out of which the own wizard ran, and which way (see RunOut).
         internal RunOut Ran;
+        // With the stick at rest: which way the own wizard ran in the last picture before that (RunSlide). 0 = it did not run then.
+        internal Vector2 StopWay;
         public HashSet<string> HeldButtons = new HashSet<string>();
         public HashSet<string> PressedButtons = new HashSet<string>();
         public HashSet<string> ReleasedButtons = new HashSet<string>();
@@ -109,6 +111,7 @@ namespace WolMultiplayer.Network
             w.Write(Cut);
             Ran.Write(w);
             w.Write(Looks);
+            RunOut.WriteWay(w, StopWay);
         }
 
         // Vectors come out finite and at most 1 long, whatever was sent.
@@ -138,6 +141,7 @@ namespace WolMultiplayer.Network
             Cut = r.ReadByte();
             Ran = RunOut.Read(r);
             Looks = r.ReadByte();
+            StopWay = RunOut.ReadWay(r);
         }
 
         private const double FullTurn = 2.0 * System.Math.PI;

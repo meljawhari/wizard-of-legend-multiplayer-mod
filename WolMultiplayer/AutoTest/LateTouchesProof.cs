@@ -38,12 +38,6 @@ namespace WolMultiplayer.AutoTest
         private static readonly Vector2 FarOff = new Vector2(0f, 500f);
 
         private static LateTouchesProof? _running;
-        private static readonly AccessTools.FieldRef<FireMine, bool> Smokes = AccessTools.FieldRefAccess<FireMine, bool>("smokePlaying");
-        private static readonly AccessTools.FieldRef<FireMine, Vector2> Towards = AccessTools.FieldRefAccess<FireMine, Vector2>("targetVector");
-        private static readonly System.Reflection.FieldInfo Faster = AccessTools.Field(typeof(WindSlashProjectile), "fasterOvertime"),
-            Gains = AccessTools.Field(typeof(WindSlashProjectile), "speedUpPerTick");
-
-        private static readonly AccessTools.FieldRef<AquaDragon, FSM> States = AccessTools.FieldRefAccess<AquaDragon, FSM>("fsm");
 
         private Projectile? _shot;
         private AquaDragon? _dragon;
@@ -56,7 +50,7 @@ namespace WolMultiplayer.AutoTest
         public LateTouchesProof(IScenarioHost test) : base(test, false)
         {
             _running = this;
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayWithDistAndSPR", new[] { typeof(string), typeof(Vector2), typeof(float) }),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayWithDistAndSPR), new[] { typeof(string), typeof(Vector2), typeof(float) }),
                 prefix: new HarmonyMethod(typeof(LateTouchesProof), nameof(Heard)));
         }
 
@@ -207,7 +201,7 @@ namespace WolMultiplayer.AutoTest
             if (Test.IsHostRole || stood > 0) Touches(_shot, false);
             float left = HostsWord.FlightLeft(_shot), past = 0f;
             if (left > LeftSec) _flies = true; // its clock begins with its Start, a frame after it was made
-            if (!(_shot is FireMine mine ? Smokes(mine) : _flies && left <= LeftSec)) return;
+            if (!(_shot is FireMine mine ? mine.smokePlaying : _flies && left <= LeftSec)) return;
             if (!(_shot is FireMine)) past = _shot.moveSpeed * (LeftSec - left); // where it was at that very time, however long the pictures are
             _lastSaid = $"at {(Vector2.Distance(_from, _shot.transform.position) - past).ToString("F2", CultureInfo.InvariantCulture)} {stood}";
             Answer(order, _lastSaid);
@@ -222,14 +216,14 @@ namespace WolMultiplayer.AutoTest
             shot.UpdateCalculatedDamage(true);
             shot.moveVector = Vector2.right;
             shot.disableOnHit = true;
-            if (shot is FireMine mine) Towards(mine) = Vector2.right;
+            if (shot is FireMine mine) mine.targetVector = Vector2.right;
             else shot.flyTime = shot.lifeTime = AirSec;
             if (shot is Arrow) shot.moveSpeed = ArrowSpeed;
             if (shot is WindSlashProjectile)
             {
                 shot.moveSpeed = SlashSpeed;
-                Faster.SetValue(shot, true);
-                Gains.SetValue(shot, SlashGains);
+                ((WindSlashProjectile)shot).fasterOvertime = true;
+                ((WindSlashProjectile)shot).speedUpPerTick = SlashGains;
             }
             AttackDice.Renumber(shot, number); // the host's word goes by that: it never comes here, as the host's meets nobody
             return shot;
@@ -264,7 +258,7 @@ namespace WolMultiplayer.AutoTest
             {
                 _dragon.transform.position = new Vector3(from.x, from.y, _dragon.transform.position.z);
                 _dragon.GetComponent<Rigidbody2D>().position = from;
-                if (States(_dragon).currentStateName != "Attack") States(_dragon).ChangeState("Attack", false);
+                if (_dragon.fsm.currentStateName != "Attack") _dragon.fsm.ChangeState("Attack", false);
                 _cries = 0; // it cries as it is made
                 _brokeAt = Time.time;
                 if (Time.time - _startedAt > 0.3f) Answer(order, Ready);

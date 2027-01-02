@@ -14,8 +14,7 @@ namespace WolMultiplayer
     internal static class WeaponRing
     {
         private const string Arcana = "UseChaosWeapons";
-        private static readonly AccessTools.FieldRef<Player.UseChaosWeapons, Vector2> StandsFor = AccessTools.FieldRefAccess<Player.UseChaosWeapons, Vector2>("curDirVec");
-        private static readonly System.Reflection.MethodInfo Turn = AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), "WhileBuffActive");
+        private static readonly System.Reflection.MethodInfo Turn = AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), nameof(Player.UseChaosWeapons.WhileBuffActive));
 
         private static readonly RingWords _words = new RingWords(NetManager.MaxSlots);
 
@@ -30,7 +29,7 @@ namespace WolMultiplayer
         {
             if (!NetManager.IsConnected || !NetManager.IsHost || __instance.parent == null) return;
             int slot = __instance.parent.playerID;
-            var way = StandsFor(__instance);
+            var way = __instance.curDirVec;
             byte heading = Heading.Of(way.x, way.y);
             if (slot >= 0 && slot < NetManager.MaxSlots && _words.Tells(slot, heading, Time.time)) NetManager.SendMsg(MsgType.RingWay, RingWayWire.Write(slot, heading));
         }
@@ -41,7 +40,7 @@ namespace WolMultiplayer
             _words.Hear(slot, heading, Time.time);
             ThrottledLog.Info("weapon-ring", $"[Weapons] the ring of P{slot} stands for way {heading} of {Heading.Steps}, as the host's", burst: 5);
             var wizard = GameController.playerScripts[slot];
-            if (wizard != null && wizard.skillsDict != null && wizard.skillsDict.TryGetValue(Arcana, out var arcana) && arcana is Player.UseChaosWeapons weapons) Turn.Invoke(weapons, null);
+            if (wizard != null && wizard.skillsDict != null && wizard.skillsDict.TryGetValue(Arcana, out var arcana) && arcana is Player.UseChaosWeapons weapons) ((Player.UseChaosWeapons)weapons).WhileBuffActive();
         }
 
         /// <summary>Guest: the way for which the host's ring of this wizard stands. False: none is told, or the own wizard goes by itself.</summary>

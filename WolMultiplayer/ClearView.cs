@@ -77,10 +77,7 @@ namespace WolMultiplayer
         }
 
         private static readonly List<Copies> _copies = new List<Copies>();
-        private static readonly AccessTools.FieldRef<Headgear, SpriteRenderer> PictureOf = AccessTools.FieldRefAccess<Headgear, SpriteRenderer>("spriteRenderer");
         private static readonly List<ChaosClone> _clones = new List<ChaosClone>();
-        private static readonly AccessTools.FieldRef<ChaosClone, Player> WizardOf = AccessTools.FieldRefAccess<ChaosClone, Player>("parentPlayer");
-        private static readonly AccessTools.FieldRef<ChaosClone, SpriteRenderer> PictureOfClone = AccessTools.FieldRefAccess<ChaosClone, SpriteRenderer>("sprite");
         private static GameObject? _root;
         private static int _used, _shown;
         private static int _made; // pictures made in this drawing
@@ -172,7 +169,7 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             GoneThings.Sweep(_clones, clone => clone == null);
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone), "Initialize"), postfix: new HarmonyMethod(typeof(ClearView), nameof(CloneMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone), nameof(ChaosClone.Initialize)), postfix: new HarmonyMethod(typeof(ClearView), nameof(CloneMade)));
         }
 
         // Every kind of clone is made ready by this one method. They are kept whatever the option says: it can be switched on while one is there.
@@ -292,8 +289,8 @@ namespace WolMultiplayer
             for (int i = 0; i < _clones.Count; i++)
             {
                 var clone = _clones[i];
-                if (clone == null || !clone.gameObject.activeInHierarchy || WizardOf(clone) == null || WizardOf(clone).playerID == own || !IsSeen(PictureOfClone(clone))) continue;
-                if (Follow(PictureOfClone(clone), kind, number, WizardOf(clone).spriteRenderer)) number++;
+                if (clone == null || !clone.gameObject.activeInHierarchy || clone.parentPlayer == null || clone.parentPlayer.playerID == own || !IsSeen(clone.sprite)) continue;
+                if (Follow(clone.sprite, kind, number, clone.parentPlayer.spriteRenderer)) number++;
             }
             var decoys = IceDecoys.Here;
             for (int i = 0; i < decoys.Count; i++)
@@ -349,9 +346,9 @@ namespace WolMultiplayer
         private static bool IsSecret(Entity body)
         {
             if (body.health != null && body.health.CurrentHealthValue <= 0) return true;
-            if (body is SuperRogue rogue && EnemyStateSync.HidingOf(rogue) is SuperRogue.SuperRogueStealthState his && EnemyStateSync.IsHidden(his)) return true;
+            if (body is SuperRogue rogue && rogue.stealthState is SuperRogue.SuperRogueStealthState his && his.isStealthed) return true;
             var state = body.fsm?.currentState;
-            return state is MimicEnemy.MimicIdleState || state is Enemy.StealthState hides && EnemyStateSync.IsHidden(hides)
+            return state is MimicEnemy.MimicIdleState || state is Enemy.StealthState hides && hides.isStealthed
                 || state is Enemy.IdleState && (body is Coffin || body is MovingStatue) && IsUnhurt(body) || state is PoisonPlant.PoisonPlantSpawnState;
         }
 
@@ -370,7 +367,7 @@ namespace WolMultiplayer
 #endif
             if (!Headgear.EquippedHeadgearList.TryGetValue(body, out var hats) || hats == null) return;
             for (int i = 0; i < hats.Count; i++)
-                if (hats[i] != null && IsSeen(PictureOf(hats[i]))) Follow(PictureOf(hats[i]), kind, number, signed);
+                if (hats[i] != null && IsSeen(hats[i].spriteRenderer)) Follow(hats[i].spriteRenderer, kind, number, signed);
         }
 
         // signed: at whose picture the game's sign is; everyone has to say it. False: it has no edge, as it is not to be seen. Whatever it is drawn with: wizards and many enemies have a palette; minions, seekers and others have

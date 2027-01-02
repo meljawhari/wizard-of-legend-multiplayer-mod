@@ -268,9 +268,7 @@ namespace WolMultiplayer
         {
             if (!HasTaker(orb, collector)) return;
             FloorLootSync.Taken(orb, collector!);
-            int amount = FallbackHealAmount;
-            var f = AccessUtilHealField();
-            if (f != null) amount = Mathf.Max(1, (int)f.GetValue(orb));
+            int amount = Mathf.Max(1, orb.healAmount);
             LastRelayedHealAmount = amount;
             CoverageHit("F7.pickup.heal-relay");
             RelayHeal(collector!, amount);
@@ -290,14 +288,6 @@ namespace WolMultiplayer
             CoverageHit("F7.pickup.item-relay");
             string id = drop.itemID;
             SendEvent(KindItem, (byte)collector!.playerID, w => w.Write(id));
-        }
-
-        private static System.Reflection.FieldInfo? _healField;
-        private static System.Reflection.FieldInfo AccessUtilHealField()
-        {
-            if (_healField == null)
-                _healField = HarmonyLib.AccessTools.Field(typeof(HealthPowerup), "healAmount");
-            return _healField;
         }
 
         // Called by the pump for each received LootEvent. senderSlot 0 = the host.
@@ -600,32 +590,27 @@ namespace WolMultiplayer
         private static bool _wasCollected;
         private static bool _wasActive;
 
-        private static readonly System.Reflection.FieldInfo GoldCollectedField =
-            HarmonyLib.AccessTools.Field(typeof(Gold), "isCollected");
-        private static readonly System.Reflection.FieldInfo PlatCollectedField =
-            HarmonyLib.AccessTools.Field(typeof(Platinum), "isCollected");
-
         private static int _debtBefore;
 
         internal static void GoldPrefix(Gold __instance)
         {
             _debtBefore = Player.goldDebtWallet.balance;
-            _wasCollected = GoldCollectedField != null && (bool)GoldCollectedField.GetValue(__instance);
+            _wasCollected = __instance.isCollected;
         }
         internal static void GoldPostfix(Gold __instance, Collider2D __0)
         {
-            if (!HostRelays || _wasCollected || GoldCollectedField == null) return;
-            if (!(bool)GoldCollectedField.GetValue(__instance)) return;
+            if (!HostRelays || _wasCollected) return;
+            if (!__instance.isCollected) return;
             RelayGoldCollected(__instance, __0);
         }
         internal static void PlatinumPrefix(Platinum __instance)
         {
-            _wasCollected = PlatCollectedField != null && (bool)PlatCollectedField.GetValue(__instance);
+            _wasCollected = __instance.isCollected;
         }
         internal static void PlatinumPostfix(Platinum __instance, Collider2D __0)
         {
-            if (!HostRelays || _wasCollected || PlatCollectedField == null) return;
-            if (!(bool)PlatCollectedField.GetValue(__instance)) return;
+            if (!HostRelays || _wasCollected) return;
+            if (!__instance.isCollected) return;
             RelayPlatCollected(__instance, __0);
         }
         // HealthPowerup / ItemDrop disable themselves on a successful

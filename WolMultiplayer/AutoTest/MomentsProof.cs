@@ -381,9 +381,8 @@ namespace WolMultiplayer.AutoTest
         }
 
         private const float CarriedOff = 1.5f; // the dummy walks a little
-        private static readonly AccessTools.FieldRef<VoidShift, bool> HasGoneOff = AccessTools.FieldRefAccess<VoidShift, bool>("detonateQueued");
 
-        private static bool ShiftIsOpen() => SceneThings.All<VoidShift>().Any(shift => shift != null && shift.gameObject.activeInHierarchy && !HasGoneOff(shift));
+        private static bool ShiftIsOpen() => SceneThings.All<VoidShift>().Any(shift => shift != null && shift.gameObject.activeInHierarchy && !shift.detonateQueued);
 
         private bool OthersAreFree(MomentCell cell) => Party().All(slot => slot == cell.Caster || IsFree(Wizard(slot)) || Wizard(slot).IsDead);
 
@@ -865,7 +864,7 @@ namespace WolMultiplayer.AutoTest
             if ((there.Any(one => !_empty.Contains(one)) || Versus && Enumerable.Range(0, 3).Any(slot => Wizard(slot).dotManager is DoTManager dots && dots.ActiveDotCount > 0))
                 && now - _armAt < QuietLimitSec) return;
             if (cell.Relic == OnBasicFireArcItem.staticID) // else by chance, and each screen would roll
-                AccessTools.Field(typeof(OnBasicUseItem), "activationChance").SetValue(caster.inventory.GetItem(cell.Relic), 1000f);
+                ((OnBasicUseItem)caster.inventory.GetItem(cell.Relic)).activationChance = 1000f;
             for (int slot = 0; slot < 3; slot++) Wizard(slot).cooldownManager.ResetCooldowns();
             _ready = true;
             MomentWatch.Begin(cell.Name);

@@ -71,7 +71,7 @@ namespace WolMultiplayer.AutoTest
                 Diagnostics.SyncRecorder.NewsHeld(false);
             }
             foreach (var enemy in LivingEnemies())
-                _burned |= enemy.dotManager != null && EnemyStatusSync.RunningOn(enemy.dotManager).Values.Any(status => status is BurnDoTEffect);
+                _burned |= enemy.dotManager != null && enemy.dotManager.dotDict.Values.Any(status => status is BurnDoTEffect);
         }
 
         private IEnumerator BurnsBeforeItComes(Vector2 at)

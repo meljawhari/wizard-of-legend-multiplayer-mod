@@ -29,12 +29,12 @@ namespace WolMultiplayer
 
         // Read in the game: these fly, and then stand until the cast is over. The field says that the last flight is over. Chaos Drop was missing: its wizard, pushed as it cast,
         // slid 2.3 units on while nobody saw it, stood there in sight again and only then jumped to the host's place (moments-random-fight 2026-12-31_02-18-57, 193.1 s).
-        private static readonly Dictionary<Type, FieldInfo> Stands = new Dictionary<Type, FieldInfo>
+        private static readonly Dictionary<Type, Func<object, bool>> Stands = new Dictionary<Type, Func<object, bool>>
         {
-            { typeof(Player.UseWaterSlam), Flag(typeof(Player.BaseJumpState), "hasLanded") }, { typeof(Player.UseFlameLeap), Flag(typeof(Player.BaseJumpState), "hasLanded") },
-            { typeof(Player.UseEarthJump), Flag(typeof(Player.BaseJumpState), "hasLanded") }, { typeof(Player.UseRisingDragon), Flag(typeof(Player.BaseJumpState), "hasLanded") },
-            { typeof(Player.UseWhirlpool), Flag(typeof(Player.BaseJumpState), "hasLanded") }, { typeof(Player.UseThunderDrop), Flag(typeof(Player.BaseJumpState), "hasLanded") },
-            { typeof(Player.UseChaosDrop), Flag(typeof(Player.UseChaosDrop), "moveCompleted") }, { typeof(Player.UseHeroicLeap), Flag(typeof(Player.UseHeroicLeap), "hasLanded") },
+            { typeof(Player.UseWaterSlam), cast => ((Player.BaseJumpState)cast).hasLanded }, { typeof(Player.UseFlameLeap), cast => ((Player.BaseJumpState)cast).hasLanded },
+            { typeof(Player.UseEarthJump), cast => ((Player.BaseJumpState)cast).hasLanded }, { typeof(Player.UseRisingDragon), cast => ((Player.BaseJumpState)cast).hasLanded },
+            { typeof(Player.UseWhirlpool), cast => ((Player.BaseJumpState)cast).hasLanded }, { typeof(Player.UseThunderDrop), cast => ((Player.BaseJumpState)cast).hasLanded },
+            { typeof(Player.UseChaosDrop), cast => ((Player.UseChaosDrop)cast).moveCompleted }, { typeof(Player.UseHeroicLeap), cast => ((Player.UseHeroicLeap)cast).hasLanded },
         };
 
         // These fly again in the same cast, move on by themselves, or are over as they arrive. PatchCheck (Leaping.Standing) wants each arcana that flies here or in Stands.
@@ -44,8 +44,6 @@ namespace WolMultiplayer
             typeof(Player.UseFrostSurf), typeof(Player.UseVineJump), typeof(Player.UseFlamePunch), typeof(Player.UsePentaVortex), // walk, slide or dash on
             typeof(Player.ChaosDashState), typeof(Player.TeleStrikeState), // over
         };
-
-        private static FieldInfo Flag(Type type, string name) => AccessTools.DeclaredField(type, name) ?? throw new MissingFieldException(type.Name, name);
 
         private static readonly Flight[] _flights = Enumerable.Range(0, NetManager.MaxSlots).Select(_ => new Flight()).ToArray();
         private static readonly MethodInfo ByTheGame = AccessTools.Method(typeof(Rigidbody2D), "MovePosition", new[] { typeof(Vector2) });
@@ -88,13 +86,11 @@ namespace WolMultiplayer
                 }
         }
 
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> NextPlace = AccessTools.FieldRefAccess<ThrownItem, Vector2>("lineLerpPosition");
-
         /// <summary>A flight that is over before its time, here. Each step of the physics moves the wizard to the place that the step before has worked out, once more after the end: it went back into
         /// the middle of its leap for a step, and the signature that ended the leap began there, 3.6 units off (landing-cut at 120 pictures a second, 2026-12-31_16-41-56, 71.9 s).</summary>
         internal static void EndAt(ThrownItem flight, Vector2 at)
         {
-            if (flight.throwInitiated && !flight.throwComplete) NextPlace(flight) = at;
+            if (flight.throwInitiated && !flight.throwComplete) flight.lineLerpPosition = at;
             flight.EndThrow(at);
         }
 
@@ -115,7 +111,7 @@ namespace WolMultiplayer
         internal static bool Covers(Player wizard) =>
             wizard.playerID >= 0 && wizard.playerID < _flights.Length && _flights[wizard.playerID].Covers(wizard.fsm?.currentState, Time.time, Time.unscaledTime, WasLast(wizard.fsm?.currentState));
 
-        private static bool WasLast(object? cast) => cast != null && Stands.TryGetValue(cast.GetType(), out var over) && (bool)over.GetValue(cast);
+        private static bool WasLast(object? cast) => cast != null && Stands.TryGetValue(cast.GetType(), out var over) && over(cast);
 
         /// <summary>Its signature slows the time down from now on.</summary>
         internal static void SignatureBegins(int slot)

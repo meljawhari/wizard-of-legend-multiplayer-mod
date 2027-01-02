@@ -19,25 +19,11 @@ namespace WolMultiplayer
     [HarmonyPatch(typeof(PauseMenuUI))]
     internal static class PauseMenuSettingsPatch
     {
-        private static readonly AccessTools.FieldRef<PauseMenuUI, List<Text>> Options =
-            AccessTools.FieldRefAccess<PauseMenuUI, List<Text>>("pauseMenuOptions");
-        private static readonly AccessTools.FieldRef<PauseMenuUI, int> OptionsCount = Field<int>("optionsCount");
-        private static readonly AccessTools.FieldRef<PauseMenuUI, int> CurrentIndex = Field<int>("currentIndex");
-        private static readonly AccessTools.FieldRef<PauseMenuUI, bool> OptionClicked = Field<bool>("optionClicked");
-        private static readonly AccessTools.FieldRef<PauseMenuUI, bool> HasFocus = Field<bool>("hasFocus");
-        internal static readonly AccessTools.FieldRef<PauseMenuUI, OptionsMenu> GameOptions = Field<OptionsMenu>("optionsMenu");
-        private static readonly AccessTools.FieldRef<OptionsMenu, ConfigMenu> KeyBindings =
-            AccessTools.FieldRefAccess<OptionsMenu, ConfigMenu>("configMenu");
-
-        private static AccessTools.FieldRef<PauseMenuUI, T> Field<T>(string name) =>
-            AccessTools.FieldRefAccess<PauseMenuUI, T>(name);
-
         private static bool _choiceMapped;  // the switch was found, so an extra entry is safe
         private static bool _screenOpen;    // we hold the pause menu's focus
         private static Text? _settings;     // our entries; null when not there
         private static Text? _hostTitle;
         private const string TitleKey = "pauseMenu-titleScreen";
-        private static readonly AccessTools.FieldRef<PauseMenuUI, Text> SecondEntry = Field<Text>("titleScreenText");
         private static readonly List<Behaviour> _muted = new List<Behaviour>();
         private static readonly List<EventTrigger> _added = new List<EventTrigger>();
         private static readonly List<HoverLine> _hovers = new List<HoverLine>();
@@ -55,12 +41,12 @@ namespace WolMultiplayer
                 ClosedFrame = Time.frameCount;
                 return;
             }
-            var options = Options(__instance);
+            var options = __instance.pauseMenuOptions;
             RemoveEntries(options);
             if (NetManager.SessionActive && _choiceMapped)
             {
                 if (NetManager.IsConnected && !NetManager.IsHost && Globals.IsMuseum)
-                    TextManager.AddUIRef(TitleKey, SecondEntry(__instance), true);
+                    TextManager.AddUIRef(TitleKey, __instance.titleScreenText, true);
                 else if (NetManager.IsHost && Globals.IsTutorial)
                     _hostTitle = AddEntry(options, 2, "TitleScreen2", TextManager.GetUIText(TitleKey));
                 _settings = AddEntry(options, options.Count - 1, "MultiplayerEntry", "Multiplayer"); // Quit stays last; not the name of the window it opens
@@ -68,7 +54,7 @@ namespace WolMultiplayer
                 // The mouse handlers carry a fixed index, which is wrong from the first new entry on.
                 for (int i = 2; i < options.Count; i++) Rewire(__instance, options[i].transform.parent.gameObject, i);
             }
-            OptionsCount(__instance) = options.Count;
+            __instance.optionsCount = options.Count;
         }
 
         // A copy of the entry above it.
@@ -130,12 +116,12 @@ namespace WolMultiplayer
                 var trigger = target.AddComponent<EventTrigger>();
                 _hovers.Add(HoverLine.Add(target, () =>
                 {
-                    if (HasFocus(menu) && CurrentIndex(menu) != index) menu.SelectOption(index);
+                    if (menu.hasFocus && menu.currentIndex != index) menu.SelectOption(index);
                 }));
                 var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
                 click.callback.AddListener(data =>
                 {
-                    if (((PointerEventData)data).button != PointerEventData.InputButton.Left || !HasFocus(menu)) return;
+                    if (((PointerEventData)data).button != PointerEventData.InputButton.Left || !menu.hasFocus) return;
                     menu.SelectOption(index);
                     menu.OptionWasClicked();
                 });
@@ -169,14 +155,14 @@ namespace WolMultiplayer
         {
             if (!Globals.IsTutorial) return false;
             if (NetManager.IsConnected && !NetManager.IsHost) return false;
-            return _hostTitle == null || Options(GameUI.pauseMenu)[CurrentIndex(GameUI.pauseMenu)] != _hostTitle;
+            return _hostTitle == null || GameUI.pauseMenu.pauseMenuOptions[GameUI.pauseMenu.currentIndex] != _hostTitle;
         }
 
         // Position on screen -> the position the game's switch knows. The settings match no case.
         private static int MapChoice(int chosen)
         {
             var menu = GameUI.pauseMenu;
-            var options = Options(menu);
+            var options = menu.pauseMenuOptions;
             if (_settings == null) return chosen;
             if (options[chosen] == _hostTitle) return 1;
             if (options[chosen] != _settings)
@@ -187,8 +173,8 @@ namespace WolMultiplayer
                 return position;
             }
 
-            OptionClicked(menu) = false;
-            HasFocus(menu) = false;          // the pause menu and the pause key now ignore input
+            menu.optionClicked = false;
+            menu.hasFocus = false;          // the pause menu and the pause key now ignore input
             _screenOpen = true;
             SoundManager.PlayConfirmAudio();
             SettingsMenu.Open(GameController.gameUI.transform, OnScreenClosed);
@@ -217,7 +203,7 @@ namespace WolMultiplayer
 
             // Focus comes back a frame after closing, so the closing press is not read twice.
             _screenOpen = false;
-            HasFocus(__instance) = true;
+            __instance.hasFocus = true;
             return true;
         }
 
@@ -233,10 +219,10 @@ namespace WolMultiplayer
                 _screenOpen = false;
                 SettingsMenu.Close();
             }
-            var options = GameOptions(menu);
-            var keys = options != null ? KeyBindings(options) : null;
+            var options = menu.optionsMenu;
+            var keys = options != null ? options.configMenu : null;
             if (keys != null && keys.isActive) keys.ExitMenu(false); // or Options would stay locked
-            HasFocus(menu) = true;
+            menu.hasFocus = true;
         }
 
         [HarmonyPostfix, HarmonyPatch("OnDisable")]

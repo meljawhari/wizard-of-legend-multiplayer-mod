@@ -29,11 +29,6 @@ namespace WolMultiplayer.AutoTest
         private const int Churning = 0, ChurningOwn = 1, Vortex = 2, Combustion = 3;
         private static readonly string[] Names = { "churning", "churning-own", "vortex", "combustion" };
 
-        private static readonly AccessTools.FieldRef<Wave, int> Up = AccessTools.FieldRefAccess<Wave, int>("wavesElapsed");
-        private static readonly AccessTools.FieldRef<Wave, Transform[]> Pool = AccessTools.FieldRefAccess<Wave, Transform[]>("wavePoolTrans");
-        private static readonly AccessTools.FieldRef<Wave, Vector2> Last = AccessTools.FieldRefAccess<Wave, Vector2>("lastWavePosition");
-        private static readonly AccessTools.FieldRef<Wave, float> Spacing = AccessTools.FieldRefAccess<Wave, float>("calculatedSpacing");
-
         private readonly BoolVarStatMod _survive = new BoolVarStatMod(Other, true, 0);
         private readonly HashSet<int> _before = new HashSet<int>();
         private readonly Dictionary<int, float> _shown = new Dictionary<int, float>(); // tenths of a unit from the start, and for how long
@@ -189,17 +184,17 @@ namespace WolMultiplayer.AutoTest
             if (!_found)
             {
                 _wave = SceneThings.All<Wave>().FirstOrDefault(w => !_before.Contains(w.GetInstanceID()) && IsOfKind(kind, w));
-                if (_wave == null || Spacing(_wave) <= 0f || _wave.moveVector == Vector2.zero) return;
+                if (_wave == null || _wave.calculatedSpacing <= 0f || _wave.moveVector == Vector2.zero) return;
                 _found = true;
                 _foundAt = Time.time;
                 _way = _wave.moveVector.normalized;
-                _step = Spacing(_wave);
-                _from = Last(_wave) - Up(_wave) * _step * _way;
+                _step = _wave.calculatedSpacing;
+                _from = _wave.lastWavePosition - _wave.wavesElapsed * _step * _way;
                 _place = InTheWay * _step;
-                if (Up(_wave) < InTheWay) PutInTheWay(_from + _place * _way, there); // else it is too late, and the host's shows it
+                if (_wave.wavesElapsed < InTheWay) PutInTheWay(_from + _place * _way, there); // else it is too late, and the host's shows it
             }
             if (_wave != null)
-                foreach (var piece in Pool(_wave).Where(piece => piece != null && piece.gameObject.activeSelf))
+                foreach (var piece in _wave.wavePoolTrans.Where(piece => piece != null && piece.gameObject.activeSelf))
                 {
                     int along = Mathf.RoundToInt(10f * Vector2.Dot((Vector2)piece.position - _from, _way));
                     _shown.TryGetValue(along, out float shown);

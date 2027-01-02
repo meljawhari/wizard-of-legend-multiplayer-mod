@@ -35,11 +35,6 @@ namespace WolMultiplayer
         private static bool _applying; // guest: this is the host's word
         private static BoolVarStatMod _survive = null!;
 
-        private static readonly AccessTools.FieldRef<KnockbackWall, int> Life = AccessTools.FieldRefAccess<KnockbackWall, int>("lifeStopwatchID");
-        private static readonly AccessTools.FieldRef<KnockbackWall, bool> HasBurst = AccessTools.FieldRefAccess<KnockbackWall, bool>("explosionSpawned");
-        private static readonly AccessTools.FieldRef<KnockbackWall, bool> Flies = AccessTools.FieldRefAccess<KnockbackWall, bool>("isMoving");
-        private static readonly AccessTools.FieldRef<KnockbackWall, ChaosQuickStopwatch> Trail = AccessTools.FieldRefAccess<KnockbackWall, ChaosQuickStopwatch>("emitTimer");
-
 #if DEBUG
         /// <summary>Where the walls burst on this screen, by their number in the wave, while it is not null.</summary>
         internal static Dictionary<int, Vector2>? Places = null;
@@ -70,12 +65,12 @@ namespace WolMultiplayer
             GoneThings.Sweep(_walls, wall => wall.It == null);
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(KnockWallSync), name);
             _survive = new BoolVarStatMod("WolMpHostBreaksWalls", true, 0);
-            h.Patch(AccessTools.DeclaredMethod(typeof(EarthBoss.EarthBossWallWaveState), "SummonWall"), postfix: Own(nameof(WaveMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(KnockbackWall.KnockbackWallHurtState), "OnEnter"), prefix: Own(nameof(MayBeStruck)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(KnockbackWall), "WallStruck"), prefix: Own(nameof(MaySendOff)), postfix: Own(nameof(SentOff)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(KnockbackWall), "OnImpact"), prefix: Own(nameof(MayMeet)), postfix: Own(nameof(Met)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(KnockbackWall), "Break"), postfix: Own(nameof(Broke)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(KnockbackWall), "Update"), prefix: Own(nameof(BeforeUpdate)), postfix: Own(nameof(AfterUpdate)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(EarthBoss.EarthBossWallWaveState), nameof(EarthBoss.EarthBossWallWaveState.SummonWall)), postfix: Own(nameof(WaveMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(KnockbackWall.KnockbackWallHurtState), nameof(KnockbackWall.KnockbackWallHurtState.OnEnter)), prefix: Own(nameof(MayBeStruck)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(KnockbackWall), nameof(KnockbackWall.WallStruck)), prefix: Own(nameof(MaySendOff)), postfix: Own(nameof(SentOff)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(KnockbackWall), nameof(KnockbackWall.OnImpact)), prefix: Own(nameof(MayMeet)), postfix: Own(nameof(Met)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(KnockbackWall), nameof(KnockbackWall.Break)), postfix: Own(nameof(Broke)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(KnockbackWall), nameof(KnockbackWall.Update)), prefix: Own(nameof(BeforeUpdate)), postfix: Own(nameof(AfterUpdate)));
         }
 
         private static void OnSceneLoaded(string scene) => _walls.Clear();
@@ -155,7 +150,7 @@ namespace WolMultiplayer
 
         private static void BeforeUpdate(KnockbackWall __instance, out bool __state)
         {
-            __state = HasBurst(__instance);
+            __state = __instance.explosionSpawned;
             if (IsGuest && Of(__instance) is Wall wall) Follow(wall);
         }
 
@@ -167,7 +162,7 @@ namespace WolMultiplayer
         private static void AfterUpdate(KnockbackWall __instance, bool __state)
         {
             if (__state || !(Of(__instance) is Wall wall)) return;
-            if (HasBurst(__instance)) Ends(wall, WallEvent.Bursts);
+            if (__instance.explosionSpawned) Ends(wall, WallEvent.Bursts);
             else if (NetManager.IsHost && wall.Punched) SayCourse(wall);
         }
 
@@ -182,8 +177,8 @@ namespace WolMultiplayer
         // The game breaks it at the end of its time too, and the burst follows in the same Update.
         private static void Broke(KnockbackWall __instance)
         {
-            if (ChaosStopwatch.Check(Life(__instance)) || !(Of(__instance) is Wall wall)) return;
-            bool dust = Flies(__instance) && !Trail(__instance).IsRunning;
+            if (ChaosStopwatch.Check(__instance.lifeStopwatchID) || !(Of(__instance) is Wall wall)) return;
+            bool dust = __instance.isMoving && !__instance.emitTimer.IsRunning;
             if (NetManager.IsHost) LeaveDust(__instance, dust);
             Ends(wall, WallEvent.Broken, dust);
         }
@@ -193,8 +188,8 @@ namespace WolMultiplayer
         // it is kept to on the host too: the clock could run out before that Update.
         private static void LeaveDust(KnockbackWall it, bool dust)
         {
-            if (dust) Flies(it) = true;
-            Trail(it).IsRunning = !dust;
+            if (dust) it.isMoving = true;
+            it.emitTimer.IsRunning = !dust;
         }
 
         private static void Ends(Wall wall, WallEvent how, bool dust = false)
@@ -268,7 +263,7 @@ namespace WolMultiplayer
                     break;
                 case WallEvent.Bursts:
                     it.rigidbody2D.velocity = Vector2.zero;
-                    ChaosStopwatch.Stop(Life(it)); // its Update, which comes now, ends it
+                    ChaosStopwatch.Stop(it.lifeStopwatchID); // its Update, which comes now, ends it
                     break;
                 case WallEvent.Broken:
                     it.health.deathProof.RemoveMod(_survive.ID);

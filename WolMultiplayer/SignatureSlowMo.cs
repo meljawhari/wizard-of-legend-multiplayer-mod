@@ -20,14 +20,14 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "HandleOverdrive"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.HandleOverdrive)),
                 prefix: Own(nameof(SignatureBegins)), finalizer: Own(nameof(SignatureEnds)));
             var freeze = AccessTools.Inner(typeof(TimeScaleController), "<FreezeEaseOut>c__Iterator1")
                 ?? throw new MissingMethodException("TimeScaleController", "FreezeEaseOut");
             _pc = AccessTools.Field(freeze, "$PC");
             h.Patch(AccessTools.DeclaredMethod(freeze, "MoveNext"), prefix: Own(nameof(FreezeSteps)), finalizer: Own(nameof(FreezeStepped)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(TimeScaleController), "StandardFreezeIntoEaseOutTimeScale"), prefix: Own(nameof(FreezeBegins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(TimeScaleController), "SetTimeScaleDelayOverRealTime"), prefix: Own(nameof(SlowMotionSet)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(TimeScaleController), nameof(TimeScaleController.StandardFreezeIntoEaseOutTimeScale)), prefix: Own(nameof(FreezeBegins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(TimeScaleController), nameof(TimeScaleController.SetTimeScaleDelayOverRealTime)), prefix: Own(nameof(SlowMotionSet)));
         }
 
         private static HarmonyMethod Own(string name) => new HarmonyMethod(typeof(SignatureSlowMo), name);
@@ -40,7 +40,7 @@ namespace WolMultiplayer
         {
             if (!NetManager.IsConnected) return;
             WizardFlights.SignatureBegins(_casting);
-            var controller = Instance.GetValue(null) as TimeScaleController;
+            var controller = TimeScaleController.instance as TimeScaleController;
             if (controller != null) controller.StopAllCoroutines();
         }
 
@@ -68,15 +68,13 @@ namespace WolMultiplayer
         internal static void Refused(int slot, int skill, ushort press)
         {
             if (!_owner.Refused(slot, skill, press, Time.unscaledTime)) return;
-            var controller = Instance.GetValue(null) as TimeScaleController;
+            var controller = TimeScaleController.instance as TimeScaleController;
             if (controller == null) return;
             OwnActionPrediction.SeesSpentMeter(slot);
             controller.StopAllCoroutines(); // its own only: the freeze and the delay that it runs
             TimeScaleController.StopTimeScaleDelay();
             ThrottledLog.Info("refused-slow", $"[Shots] P{slot}: the slow motion of its refused signature ends.");
         }
-
-        private static readonly FieldInfo Instance = AccessTools.Field(typeof(TimeScaleController), "instance");
 
         private static void OnSceneLoaded(string scene) => _owner.Other();
         private static void OnSessionEnd() => _owner.Other();

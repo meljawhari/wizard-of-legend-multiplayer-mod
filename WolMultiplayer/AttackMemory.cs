@@ -18,7 +18,6 @@ namespace WolMultiplayer
         private const float LookEverySec = 10f;
         private const float KeepSec = 60f;
 
-        private static readonly FieldInfo? History = AccessTools.Field(typeof(Attack), "attackHistory");
         private static float _next;
         private static int _forgotten;
 
@@ -26,8 +25,8 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Attack), "CheckAttackHistory"), postfix: new HarmonyMethod(typeof(AttackMemory), nameof(Looked)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Attack), "Awake"), postfix: new HarmonyMethod(typeof(AttackMemory), nameof(IsMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Attack), nameof(Attack.CheckAttackHistory)), postfix: new HarmonyMethod(typeof(AttackMemory), nameof(Looked)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Attack), nameof(Attack.Awake)), postfix: new HarmonyMethod(typeof(AttackMemory), nameof(IsMade)));
         }
 
         private static void Looked(ref FixedSizeQueue<AttackInfo>? ___atkHistQueue, ref AttackInfo? ___atkHistInfo)
@@ -36,11 +35,6 @@ namespace WolMultiplayer
             ___atkHistQueue = null;
             ___atkHistInfo = null;
         }
-
-        private static readonly AccessTools.FieldRef<Attack, Health?> Target = AccessTools.FieldRefAccess<Attack, Health?>("targetHealth");
-        private static readonly AccessTools.FieldRef<Attack, Entity?> By = AccessTools.FieldRefAccess<Attack, Entity?>("generatedEntity");
-        private static readonly AccessTools.FieldRef<Attack, AttackInfo?> Made = AccessTools.FieldRefAccess<Attack, AttackInfo?>("generatedAtkInfo"),
-            OnHit = AccessTools.FieldRefAccess<Attack, AttackInfo?>("onHitAtkInfo");
 
         // An attack of a pool outlives its wizard, and names it, whom it hit last, and the numbers of its last use: 24 to 43 MB hung on such attacks after half an hour of
         // versus ("scene Attack", soak-versus-4p 2026-12-30_08-25-10). ExecuteAttack and GenerateAttackInfo write the first four before they read them, and one that comes
@@ -63,10 +57,10 @@ namespace WolMultiplayer
 
         private static void LetGo(Attack attack)
         {
-            if (IsGone(Target(attack))) Target(attack) = null;
-            if (IsGone(By(attack))) By(attack) = null;
-            if (IsGone(Made(attack)?.entity)) Made(attack) = null;
-            if (IsGone(OnHit(attack)?.entity)) OnHit(attack) = null;
+            if (IsGone(attack.targetHealth)) attack.targetHealth = null;
+            if (IsGone(attack.generatedEntity)) attack.generatedEntity = null;
+            if (IsGone(attack.generatedAtkInfo?.entity)) attack.generatedAtkInfo = null;
+            if (IsGone(attack.onHitAtkInfo?.entity)) attack.onHitAtkInfo = null;
             if (attack.gameObject.activeInHierarchy) return;
             if (attack.atkInfo != null && IsGone(attack.atkInfo.entity)) attack.atkInfo.entity = null;
             if (IsGone(attack.entityScript)) attack.entityScript = null;
@@ -80,7 +74,7 @@ namespace WolMultiplayer
         {
             int gone = 0;
             foreach (var attack in Resources.FindObjectsOfTypeAll<Attack>())
-                if (IsGone(Target(attack)) || IsGone(By(attack)) || !attack.gameObject.activeInHierarchy && (IsGone(attack.atkInfo?.entity) || IsGone(attack.entityScript))) gone++;
+                if (IsGone(attack.targetHealth) || IsGone(attack.generatedEntity) || !attack.gameObject.activeInHierarchy && (IsGone(attack.atkInfo?.entity) || IsGone(attack.entityScript))) gone++;
             return gone;
         }
 #endif
@@ -93,7 +87,7 @@ namespace WolMultiplayer
             if (Hits is { } all) _forgotten += Forgetting.Old(all, CountsUntil, Time.time - KeepSec);
         }
 
-        private static Dictionary<string, FixedSizeQueue<AttackInfo>>? Hits => History?.GetValue(null) as Dictionary<string, FixedSizeQueue<AttackInfo>>;
+        private static Dictionary<string, FixedSizeQueue<AttackInfo>>? Hits => Attack.attackHistory;
 
 #if DEBUG
         /// <summary>For the tests: null if it forgets in time and has had something to forget, else what is wrong.</summary>

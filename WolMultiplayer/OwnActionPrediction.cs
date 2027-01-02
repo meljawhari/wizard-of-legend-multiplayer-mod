@@ -58,7 +58,6 @@ namespace WolMultiplayer
         private static Player.SkillState? _entered;
 
         private static readonly SpentMeter[] _meters = { new SpentMeter(), new SpentMeter(), new SpentMeter(), new SpentMeter() }; // per slot
-        private static readonly AccessTools.FieldRef<Player, float> MeterEmpty = AccessTools.FieldRefAccess<Player, float>("overdriveMinValue");
 
         /// <summary>Signatures that were ready on this screen only.</summary>
         internal static int StatTakenBack { get; private set; }
@@ -94,14 +93,14 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(OwnActionPrediction), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "FixedUpdate"), postfix: Own(nameof(Drift)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "Update"), prefix: Own(nameof(BeforeButtons)), postfix: Own(nameof(AfterButtons)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "HandleOverdrive"), prefix: Own(nameof(BeforeSignature)), postfix: Own(nameof(AfterSignature)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "BaseOnEnter"), postfix: Own(nameof(Entered)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Movement), "MoveToMoveVector"), postfix: Own(nameof(Walked)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Movement), "EndMovement"), postfix: Own(nameof(Stopped)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Health), "HandleOverdriveProgress"), prefix: Own(nameof(BeforeFilling)), postfix: Own(nameof(AfterFilling)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), "OnExit"), postfix: Own(nameof(Landed)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.FixedUpdate)), postfix: Own(nameof(Drift)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.Update)), prefix: Own(nameof(BeforeButtons)), postfix: Own(nameof(AfterButtons)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.HandleOverdrive)), prefix: Own(nameof(BeforeSignature)), postfix: Own(nameof(AfterSignature)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.BaseOnEnter)), postfix: Own(nameof(Entered)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Movement), nameof(Movement.MoveToMoveVector)), postfix: Own(nameof(Walked)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Movement), nameof(Movement.EndMovement)), postfix: Own(nameof(Stopped)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Health), nameof(Health.HandleOverdriveProgress)), prefix: Own(nameof(BeforeFilling)), postfix: Own(nameof(AfterFilling)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), nameof(Player.PlayerTeleToLocState.OnExit)), postfix: Own(nameof(Landed)));
         }
 
         private static void OnSessionEnd()
@@ -838,13 +837,9 @@ namespace WolMultiplayer
             own.transform.position = new Vector3(to.x, to.y, own.transform.position.z);
         }
 
-        private static readonly System.Reflection.MethodInfo TransitionToFall = HarmonyLib.AccessTools.Method(typeof(global::Fall), "TransitionToFall");
-
-        private static readonly System.Reflection.MethodInfo IsOnPit = HarmonyLib.AccessTools.Method(typeof(global::Fall), "CheckOnPit");
-
         // Asked only while the host's wizard falls.
         internal static bool StandsFirmly(Player own) =>
-            own.fsm != null && own.fsm.currentStateName == "Idle" && own.fall != null && !(bool)IsOnPit.Invoke(own.fall, null);
+            own.fsm != null && own.fsm.currentStateName == "Idle" && own.fall != null && !own.fall.CheckOnPit();
 
         // The host's wizard fell into a pit and this one did not: it goes to the same place and falls the game's way.
         internal static void Fall(Player own, Vector2 hostPosition)
@@ -865,7 +860,7 @@ namespace WolMultiplayer
 
         internal static void LetFall(Player wizard)
         {
-            if (wizard.fall != null) TransitionToFall.Invoke(wizard.fall, null);
+            if (wizard.fall != null) wizard.fall.TransitionToFall();
         }
 
         // The host put it somewhere else after its flight back out of a pit, or the pull of a room, had ended there. Here that flight still runs, and its last
@@ -875,7 +870,7 @@ namespace WolMultiplayer
         {
             bool flies = own.fsm?.currentState is Player.PlayerTeleToLocState;
             if (FlightHome.EndsAtOnce(flies, hostMovedIt: true, hostFalls, hostFlies: false, hostDead: false)) PitReturn.EndFlight(own);
-            else if (flies) SurvivalRoomSync.PulledTo.SetValue(own, (Vector2)own.transform.position);
+            else if (flies) own.reqTeleLocation = (Vector2)own.transform.position;
         }
 
         // Dead on the host: nothing is left to predict, and the body lies where the host's lies. In a pit
@@ -948,15 +943,13 @@ namespace WolMultiplayer
             _history.Corrected(step);
         }
 
-        private static readonly AccessTools.FieldRef<Player, float> MeterValue = AccessTools.FieldRefAccess<Player, float>("overdriveValue");
-
         /// <summary>
         /// What the host says, or what stood there before, goes into the meter. The game's own setter takes no gain while the wizard carries DamageUpNoOverdrive. The host's meter can be
         /// full all the same, filled before that relic came, and then nobody but the host saw the signature ready, its owner included (soak-coop-3p 2026-12-30_16-33-58, 1427.3 s, for 21 s).
         /// </summary>
         internal static void SetMeter(Player wizard, float charge)
         {
-            if (charge > wizard.OverdriveProgress && wizard.ignoreODValMod.CurrentValue) MeterValue(wizard) = Mathf.Clamp(charge, 0f, 100f);
+            if (charge > wizard.OverdriveProgress && wizard.ignoreODValMod.CurrentValue) wizard.overdriveValue = Mathf.Clamp(charge, 0f, 100f);
             else wizard.OverdriveProgress = charge;
         }
 
@@ -1100,7 +1093,7 @@ namespace WolMultiplayer
             if (__state || !__instance.overdriveReady || !NetManager.IsConnected || NetManager.IsHost || slot == NetManager.OwnSlot || slot < 0 || slot >= _meters.Length) return;
             int skill = System.Array.IndexOf(__instance.assignedSkills, __instance.GetSignatureSkill());
             if (skill < 0 || skill >= InputState.Skills || !_meters[slot].IsForSignature(NetManager.LastPress(slot, skill)) || !MayBeginSignature(__instance)) return;
-            HandleOverdrive.Invoke(__instance, null);
+            __instance.HandleOverdrive();
         }
 
         private static bool CastsItsSignature(Player wizard)
@@ -1165,13 +1158,11 @@ namespace WolMultiplayer
             var wizard = WizardIn(slot);
             if (wizard == null || !wizard.overdriveReady || HasSignature(wizard)) return;
             _seesSpent = true;
-            try { HandleOverdrive.Invoke(wizard, null); }
+            try { wizard.HandleOverdrive(); }
             finally { _seesSpent = false; }
         }
 
-        private static readonly System.Reflection.MethodInfo HandleOverdrive = AccessTools.DeclaredMethod(typeof(Player), "HandleOverdrive");
-
         // The game empties the meter when the signature is used, but calls it ready until the next frame.
-        internal static bool HasSignature(Player wizard) => wizard.overdriveReady && wizard.OverdriveProgress > MeterEmpty(wizard);
+        internal static bool HasSignature(Player wizard) => wizard.overdriveReady && wizard.OverdriveProgress > wizard.overdriveMinValue;
     }
 }

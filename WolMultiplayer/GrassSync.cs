@@ -55,7 +55,7 @@ namespace WolMultiplayer
         }
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(TallGrass), "CutGrass"), prefix: new HarmonyMethod(typeof(GrassSync), nameof(CutPrefix)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(TallGrass), nameof(TallGrass.CutGrass)), prefix: new HarmonyMethod(typeof(GrassSync), nameof(CutPrefix)));
 
         private static void OnSceneLoaded(string scene)
         {

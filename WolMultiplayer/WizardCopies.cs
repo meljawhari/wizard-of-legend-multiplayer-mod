@@ -53,7 +53,8 @@ namespace WolMultiplayer
         {
             int id = wizard.playerID;
             bool casts = wizard.fsm == null || wizard.fsm.currentState is Player.SkillState;
-            if (!_stopped[id].Hear(!casts && BeginPlaces.Flies(wizard), hostStands, Time.time)) return;
+            bool flies = !casts && BeginPlaces.Flies(wizard);
+            if (!_stopped[id].Hear(flies, flies ? Vector2.Distance(host, wizard.throwScript.targetPosition) : 0f, hostStands, Time.time)) return;
             _stopped[id].Clear();
             WizardFlights.EndAt(wizard.throwScript, host);
 #if DEBUG
@@ -86,7 +87,7 @@ namespace WolMultiplayer
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(602, "copies of wizards", Look); // "player state" is 605
 
-        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(Player), "FixedUpdate"),
+        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.FixedUpdate)),
             postfix: new HarmonyMethod(typeof(WizardCopies), nameof(Steps)));
 
         private static void OnSessionEnd()

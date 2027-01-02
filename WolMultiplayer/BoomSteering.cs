@@ -24,8 +24,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class BoomSteering
     {
-        private static readonly AccessTools.FieldRef<Player.UseSonicBoom, bool> Steers = AccessTools.FieldRefAccess<Player.UseSonicBoom, bool>("isTracking");
-        private static readonly AccessTools.FieldRef<Player.UseSonicBoom, Projectile> Newest = AccessTools.FieldRefAccess<Player.UseSonicBoom, Projectile>("currentSB");
         private const int Throws = 12, TheEnd = Throws + 1; // the steps of this arcana: the game's throws, 0.05 s apart, and the end of the steering
         private const float WordSec = ToldShots.FreshMs / 1000f;
 
@@ -64,19 +62,17 @@ namespace WolMultiplayer
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(652, "sonic booms", HearTheWay);
 
-        private static readonly System.Reflection.MethodInfo Steering = AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), "HandleTracking");
-        private static readonly AccessTools.FieldRef<Player.UseSonicBoom, bool> HasBegun = AccessTools.FieldRefAccess<Player.UseSonicBoom, bool>("atkStarted");
-        private static readonly AccessTools.FieldRef<Player.UseSonicBoom, int> Clock = AccessTools.FieldRefAccess<Player.UseSonicBoom, int>("atkStopwatchID");
+        private static readonly System.Reflection.MethodInfo Steering = AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), nameof(Player.UseSonicBoom.HandleTracking));
 
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(BoomSteering), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), "OnEnter"), prefix: Own(nameof(Begins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), "CreateSonicBoom"), postfix: Own(nameof(IsOut)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), "ExecuteSkill"), prefix: Own(nameof(MayThrow)), postfix: Own(nameof(HasThrown)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), nameof(Player.UseSonicBoom.OnEnter)), prefix: Own(nameof(Begins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), nameof(Player.UseSonicBoom.CreateSonicBoom)), postfix: Own(nameof(IsOut)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), nameof(Player.UseSonicBoom.ExecuteSkill)), prefix: Own(nameof(MayThrow)), postfix: Own(nameof(HasThrown)));
             h.Patch(Steering, prefix: Own(nameof(BeforeSteering)), postfix: Own(nameof(StillSteers)),
                 transpiler: Own(nameof(ByTheTime)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), "OnExit"), prefix: Own(nameof(Ends)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), nameof(Player.UseSonicBoom.OnExit)), prefix: Own(nameof(Ends)));
         }
 
         private static void OnSessionEnd()
@@ -123,7 +119,7 @@ namespace WolMultiplayer
             if (shares.Count != 1) throw new InvalidOperationException($"the sonic booms are steered by {shares.Count} shares of the aim, not one");
             shares[0].opcode = System.Reflection.Emit.OpCodes.Call;
             shares[0].operand = AccessTools.Method(typeof(BoomSteering), nameof(Share));
-            var asks = AccessTools.DeclaredMethod(typeof(Player), "GetInputVector", new[] { typeof(bool), typeof(bool), typeof(bool) });
+            var asks = AccessTools.DeclaredMethod(typeof(Player), nameof(Player.GetInputVector), new[] { typeof(bool), typeof(bool), typeof(bool) });
             var aims = all.Where(one => Equals(one.operand, asks)).ToList();
             if (aims.Count != 1) throw new InvalidOperationException($"the sonic booms ask {aims.Count} times for the aim, not once");
             aims[0].opcode = System.Reflection.Emit.OpCodes.Call;
@@ -153,7 +149,7 @@ namespace WolMultiplayer
             return cast.Aims.Then(Time.time, out float x, out float y) ? new Vector2(x, y) : aim;
         }
 
-        private static bool IsDue(Player.UseSonicBoom arcana) => HasBegun(arcana) && ChaosStopwatch.GetRemainingCharges(Clock(arcana)) > 0;
+        private static bool IsDue(Player.UseSonicBoom arcana) => arcana.atkStarted && ChaosStopwatch.GetRemainingCharges(arcana.atkStopwatchID) > 0;
 
         private static bool MayThrow(Player.UseSonicBoom __instance, out int __state)
         {
@@ -168,7 +164,7 @@ namespace WolMultiplayer
             if (step == 1 || step > Throws || !IsDue(__instance)) return true;
             if (!StepShots.MakesNow(slot) && cast.Waits.Holds(false, NetManager.AwaitsStep(slot, step), Time.unscaledTime, AwaitWord.WaitSec))
             {
-                Steering.Invoke(__instance, null); // those that are out turn on, and a dash ends the cast
+                __instance.HandleTracking(); // those that are out turn on, and a dash ends the cast
                 return false;
             }
 #if DEBUG
@@ -215,9 +211,9 @@ namespace WolMultiplayer
         {
             var cast = Of(__instance);
             if (cast == null) return;
-            cast.Booms.Add(Newest(__instance));
+            cast.Booms.Add(__instance.currentSB);
 #if DEBUG
-            var made = Newest(__instance);
+            var made = __instance.currentSB;
             _inTheAir.RemoveAll(one => ReferenceEquals(one.Key, made)); // it had struck, and the game took it out of its store again
             float from = made.transform.position.x;
             var flight = new Flight { Throw = cast.Thrown + 1, From = from, At = from };
@@ -233,7 +229,7 @@ namespace WolMultiplayer
 
         private static void BeforeSteering(Player.UseSonicBoom __instance, out bool __state)
         {
-            __state = Steers(__instance);
+            __state = __instance.isTracking;
             // Only the picture goes by the throw. With the aim at rest the game steers to where the wizard looks, and that is the newest.
             var cast = Of(__instance);
             if (cast == null) return;
@@ -247,10 +243,10 @@ namespace WolMultiplayer
             if (cast == null) return;
             if (__state) Steer(cast, __instance.inputVector);
 #if DEBUG
-            if (NoneFlies && __instance.parent.playerID != NetManager.OwnSlot) Steers(__instance) = false;
+            if (NoneFlies && __instance.parent.playerID != NetManager.OwnSlot) __instance.isTracking = false;
 #endif
-            if (!__instance.skillExecuted) Steers(__instance) = true;
-            else if (!Steers(__instance)) End(cast, __instance.parent);
+            if (!__instance.skillExecuted) __instance.isTracking = true;
+            else if (!__instance.isTracking) End(cast, __instance.parent);
         }
 
         // As the game has just steered those that fly.

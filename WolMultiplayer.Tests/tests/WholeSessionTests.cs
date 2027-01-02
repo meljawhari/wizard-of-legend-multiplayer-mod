@@ -924,6 +924,7 @@ namespace WolMultiplayer.Tests
             var released = System.IO.File.ReadAllLines(System.IO.Path.Combine(root, "coverage/released-wire.tsv")).Where(l => l.Length > 0 && l[0] != '#')
                 .Select(l => l.Split('\t')).Select(r => (Version: r[0], Protocol: ushort.Parse(r[1]))).ToList();
             T.Check(released.Any(r => r.Version == "1.9.2" && r.Protocol == 9), "1.9.2 with protocol 9 is among them");
+            T.Check(released.Any(r => r.Version == "1.9.3" && r.Protocol == 10), "1.9.3 with protocol 10 is among them");
             foreach (var (version, protocol) in released)
             {
                 byte reason = protocol == Handshake.Protocol ? Handshake.RejectOtherMod : Handshake.RejectVersion;

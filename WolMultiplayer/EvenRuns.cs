@@ -12,9 +12,9 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Movement), "MoveOnInput"), postfix: new HarmonyMethod(typeof(EvenRuns), nameof(Given)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Movement), nameof(Movement.MoveOnInput)), postfix: new HarmonyMethod(typeof(EvenRuns), nameof(Given)));
             // Before all others that look at a runner's speed in the step or take it away.
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "FixedUpdate"), postfix: new HarmonyMethod(typeof(EvenRuns), nameof(Steps)) { priority = Priority.First });
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.FixedUpdate)), postfix: new HarmonyMethod(typeof(EvenRuns), nameof(Steps)) { priority = Priority.First });
         }
 
         private static void OnSessionEnd()

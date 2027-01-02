@@ -26,15 +26,12 @@ namespace WolMultiplayer
         private static Fan? _throwing;
         private static int _next;
 
-        private static readonly AccessTools.FieldRef<Player.UseThunderFan, bool> IsFirst = AccessTools.FieldRefAccess<Player.UseThunderFan, bool>("isFirstFan");
-        private static readonly AccessTools.FieldRef<Player.UseThunderFan, ThunderFanProjectile> Bolt = AccessTools.FieldRefAccess<Player.UseThunderFan, ThunderFanProjectile>("currentFP");
-
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(FanLightning), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThunderFan), "ThrowFan"), prefix: Own(nameof(Throws)), finalizer: Own(nameof(HasThrown)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThunderFan), "ThrowFanProjectile"), postfix: Own(nameof(Thrown)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanProjectile), "ResetProjectile"), prefix: Own(nameof(BoltEnds)), postfix: Own(nameof(BoltHasEnded)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThunderFan), nameof(Player.UseThunderFan.ThrowFan)), prefix: Own(nameof(Throws)), finalizer: Own(nameof(HasThrown)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThunderFan), nameof(Player.UseThunderFan.ThrowFanProjectile)), postfix: Own(nameof(Thrown)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanProjectile), nameof(ThunderFanProjectile.ResetProjectile)), prefix: Own(nameof(BoltEnds)), postfix: Own(nameof(BoltHasEnded)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -64,7 +61,7 @@ namespace WolMultiplayer
             if (caster < 0 || caster >= NetManager.MaxSlots) return;
             ushort cast = AttackDice.CastNumber(__instance);
             // Another cast that has the same number, as every one has that no button made: what the host said of the bolts before is not for these.
-            if (IsFirst(__instance)) _fans.RemoveAll(f => f.Caster == caster && f.Cast == cast && !ReferenceEquals(f.Bolts[0], null));
+            if (__instance.isFirstFan) _fans.RemoveAll(f => f.Caster == caster && f.Cast == cast && !ReferenceEquals(f.Bolts[0], null));
             _throwing = _fans.Find(f => f.Caster == caster && f.Cast == cast);
             if (_throwing == null)
             {
@@ -72,12 +69,12 @@ namespace WolMultiplayer
                 _fans.Add(_throwing);
             }
             _throwing.Count.Ends(Time.time); // it is kept for a while from here
-            _next = FanCount.FirstOf(IsFirst(__instance));
+            _next = FanCount.FirstOf(__instance.isFirstFan);
         }
 
         private static void Thrown(Player.UseThunderFan __instance)
         {
-            if (NetManager.IsConnected && _throwing != null && _next < FanCount.Most) _throwing.Bolts[_next++] = Bolt(__instance);
+            if (NetManager.IsConnected && _throwing != null && _next < FanCount.Most) _throwing.Bolts[_next++] = __instance.currentFP;
         }
 
         private static void HasThrown()

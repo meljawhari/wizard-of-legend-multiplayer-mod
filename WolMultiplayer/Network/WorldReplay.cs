@@ -331,7 +331,7 @@ namespace WolMultiplayer.Network
 
     // Runs before RoomTransitionPatch broadcasts, on the same calls: every load except the
     // game's own second call for a load that is already queued.
-    [HarmonyPatch(typeof(GameController), "LoadLevel")]
+    [HarmonyPatch(typeof(GameController), nameof(GameController.LoadLevel))]
     internal static class JoinReplayTransitionPatch
     {
         [HarmonyPrefix]

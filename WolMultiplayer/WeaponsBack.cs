@@ -27,19 +27,6 @@ namespace WolMultiplayer
             internal Vector3 Turn, PictureTurn, Spin;
         }
 
-        private static readonly AccessTools.FieldRef<Player.UseChaosWeapons, ChaosWeapon[]> Weapons =
-            AccessTools.FieldRefAccess<Player.UseChaosWeapons, ChaosWeapon[]>("cwArray");
-        private static readonly AccessTools.FieldRef<ChaosWeapon, bool> IsLetGo = AccessTools.FieldRefAccess<ChaosWeapon, bool>("releaseQueued"),
-            Flies = AccessTools.FieldRefAccess<ChaosWeapon, bool>("relCompleted"), LooksRight = AccessTools.FieldRefAccess<ChaosWeapon, bool>("isBladeRight");
-        private static readonly AccessTools.FieldRef<ChaosWeapon, int> DrawsBack = AccessTools.FieldRefAccess<ChaosWeapon, int>("relStopwatchID");
-        private static readonly AccessTools.FieldRef<Projectile, int> FlightClock = AccessTools.FieldRefAccess<Projectile, int>("flyStopwatchID"),
-            LifeClock = AccessTools.FieldRefAccess<Projectile, int>("lifeStopwatchID");
-        private static readonly AccessTools.FieldRef<Projectile, Vector3> Spin = AccessTools.FieldRefAccess<Projectile, Vector3>("rotationVector");
-        private static readonly AccessTools.FieldRef<Projectile, GameObject> Picture = AccessTools.FieldRefAccess<Projectile, GameObject>("projectileSprite");
-        private static readonly AccessTools.FieldRef<Projectile, Animator> Moves = AccessTools.FieldRefAccess<Projectile, Animator>("anim");
-        private static readonly System.Reflection.MethodInfo LookLeft = AccessTools.DeclaredMethod(typeof(ChaosWeapon), "SetDirection", new[] { typeof(bool) });
-
-
         private static UnfiredShots<LetGo>[] _gone = New();
         private static Player.UseChaosWeapons? _of; // guest: they are asked to let go right now, by _by
         private static Player.SkillState? _by;
@@ -56,9 +43,9 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(WeaponsBack), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), "OnSkillEnter"), prefix: Own(nameof(CastBegins)), finalizer: Own(nameof(Asked)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), "OnSkillExec"), prefix: Own(nameof(CastWorks)), finalizer: Own(nameof(Asked)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWeapon), "FireWeapon"), prefix: Own(nameof(Goes)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), nameof(Player.UseChaosWeapons.OnSkillEnter)), prefix: Own(nameof(CastBegins)), finalizer: Own(nameof(Asked)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), nameof(Player.UseChaosWeapons.OnSkillExec)), prefix: Own(nameof(CastWorks)), finalizer: Own(nameof(Asked)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWeapon), nameof(ChaosWeapon.FireWeapon)), prefix: Own(nameof(Goes)));
         }
 
         private static void ForgetGone()
@@ -101,10 +88,10 @@ namespace WolMultiplayer
             int slot = _by.parent.playerID;
             var one = new LetGo
             {
-                It = __instance, Of = _of, Place = Array.IndexOf(Weapons(_of), __instance), At = Time.time, BuffLeft = _buffLeft,
-                FlightLeft = ChaosStopwatch.GetRemainingTime(FlightClock(__instance)), LifeLeft = ChaosStopwatch.GetRemainingTime(LifeClock(__instance)),
-                LooksRight = LooksRight(__instance), Turn = __instance.transform.localEulerAngles, Spin = Spin(__instance),
-                PictureTurn = Picture(__instance) != null ? Picture(__instance).transform.localEulerAngles : Vector3.zero,
+                It = __instance, Of = _of, Place = Array.IndexOf(_of.cwArray, __instance), At = Time.time, BuffLeft = _buffLeft,
+                FlightLeft = ChaosStopwatch.GetRemainingTime(__instance.flyStopwatchID), LifeLeft = ChaosStopwatch.GetRemainingTime(__instance.lifeStopwatchID),
+                LooksRight = __instance.isBladeRight, Turn = __instance.transform.localEulerAngles, Spin = __instance.rotationVector,
+                PictureTurn = __instance.projectileSprite != null ? __instance.projectileSprite.transform.localEulerAngles : Vector3.zero,
             };
             _gone[slot].Fired(one, cast.Skill, -1, slot == NetManager.OwnSlot ? NetManager.LastInputSeq : NetManager.MetInput(slot), cast.Press, Time.unscaledTime, cast,
                 _begins ? UnfiredShots<LetGo>.AsItBegan : UnfiredShots<LetGo>.OfARelic);
@@ -140,25 +127,25 @@ namespace WolMultiplayer
         private static void Return(Player wizard, LetGo one)
         {
             var it = one.It;
-            if (it == null || !it.gameObject.activeSelf || !IsLetGo(it) || one.Place < 0) return;
-            var all = Weapons(one.Of);
+            if (it == null || !it.gameObject.activeSelf || !it.releaseQueued || one.Place < 0) return;
+            var all = one.Of.cwArray;
             if (all[one.Place] != null) return; // there are new ones already
-            if (Flies(it))
+            if (it.relCompleted)
             {
                 ThrottledLog.Info("weapon-gone", $"[Weapons] P{wizard.playerID}: one flies already that the host's cast never let go", burst: 5);
                 return;
             }
             float ago = Time.time - one.At;
-            IsLetGo(it) = false;
-            ChaosStopwatch.Stop(DrawsBack(it));
+            it.releaseQueued = false;
+            ChaosStopwatch.Stop(it.relStopwatchID);
             AttackDice.Again(it, "FireWeapon"); // the host's rolls for the first time when it goes
-            ChaosStopwatch.Refresh(FlightClock(it), WeaponsLetGo.StillLeft(one.FlightLeft, ago));
-            if (one.LifeLeft > 0f) ChaosStopwatch.Refresh(LifeClock(it), WeaponsLetGo.StillLeft(one.LifeLeft, ago));
+            ChaosStopwatch.Refresh(it.flyStopwatchID, WeaponsLetGo.StillLeft(one.FlightLeft, ago));
+            if (one.LifeLeft > 0f) ChaosStopwatch.Refresh(it.lifeStopwatchID, WeaponsLetGo.StillLeft(one.LifeLeft, ago));
             it.transform.localEulerAngles = one.Turn;
-            Spin(it) = one.Spin;
-            if (Picture(it) != null) Picture(it).transform.localEulerAngles = one.PictureTurn;
-            LookLeft.Invoke(it, new object[] { !one.LooksRight });
-            if (Moves(it) != null) Moves(it).Play("Idle", -1, 0f);
+            it.rotationVector = one.Spin;
+            if (it.projectileSprite != null) it.projectileSprite.transform.localEulerAngles = one.PictureTurn;
+            it.SetDirection(!one.LooksRight);
+            if (it.anim != null) it.anim.Play("Idle", -1, 0f);
             all[one.Place] = it;
             HangOn(wizard, one.Of, WeaponsLetGo.StillLeft(one.BuffLeft, ago));
 #if DEBUG
@@ -189,11 +176,11 @@ namespace WolMultiplayer
             left = 0f;
             int count = 0;
             if (!wizard.skillsDict.TryGetValue(Arcana, out var arcana) || !(arcana is Player.UseChaosWeapons weapons)) return 0;
-            foreach (var one in Weapons(weapons))
+            foreach (var one in weapons.cwArray)
             {
-                if (one == null || IsLetGo(one)) continue;
+                if (one == null || one.releaseQueued) continue;
                 count++;
-                left = Mathf.Max(left, ChaosStopwatch.GetRemainingTime(FlightClock(one)));
+                left = Mathf.Max(left, ChaosStopwatch.GetRemainingTime(one.flyStopwatchID));
             }
             return count;
         }
@@ -201,7 +188,7 @@ namespace WolMultiplayer
         /// <summary>For the test: all but the first so many go, on this screen, without a sound.</summary>
         internal static void Leave(Player wizard, int count)
         {
-            var all = Weapons((Player.UseChaosWeapons)wizard.skillsDict[Arcana]);
+            var all = ((Player.UseChaosWeapons)wizard.skillsDict[Arcana]).cwArray;
             for (int i = count; i < all.Length; i++)
             {
                 if (all[i] != null) CastThings.End(all[i]);

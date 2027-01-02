@@ -403,7 +403,7 @@ namespace WolMultiplayer.PatchCheck
         private static string? Changes(Instruction step)
         {
             bool OfGame(TypeReference type) => type.Scope.Name.StartsWith("Assembly-CSharp");
-            if ((step.OpCode == OpCodes.Stfld || step.OpCode == OpCodes.Stsfld) && step.Operand is FieldReference field && OfGame(field.DeclaringType)) return field.DeclaringType.Name + "." + field.Name;
+            if (step.Operand is FieldReference field && ByAddress.IsWritten(step) && OfGame(field.DeclaringType)) return field.DeclaringType.Name + "." + field.Name;
             if (step.OpCode == OpCodes.Stsfld && step.Operand is FieldDefinition own && !IsTest(own.DeclaringType) && !own.DeclaringType.IsValueType) return "mod:" + own.DeclaringType.Name + "." + own.Name;
             if (!(step.Operand is MethodReference called) || step.OpCode == OpCodes.Ldftn) return null;
             string type = called.DeclaringType.Name, name = called.Name;

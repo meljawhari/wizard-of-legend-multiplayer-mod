@@ -118,7 +118,7 @@ namespace WolMultiplayer.AutoTest
             InputCapture.SetScriptedProvider(Poll);
             _refuses = "";
             if (part > 0 || test.IsHostRole) return;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "IsReady"), postfix: new HarmonyMethod(typeof(NoAimProof), nameof(NotYet)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.IsReady)), postfix: new HarmonyMethod(typeof(NoAimProof), nameof(NotYet)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(PlayerStateSync), "CastWithPress"), prefix: new HarmonyMethod(typeof(NoAimProof), nameof(NowItMay)));
         }
 

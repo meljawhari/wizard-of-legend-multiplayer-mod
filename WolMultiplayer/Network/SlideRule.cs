@@ -15,6 +15,19 @@ namespace WolMultiplayer.Network
         /// </summary>
         internal static bool Slides(bool here, float ranSec, float neededSec, bool told) => IsNear(ranSec, neededSec) ? told : here;
 
+        /// <summary>
+        /// Whether a copy whose player let go of the stick runs one picture more first, the way in which its player's own ran last. way: along which it runs here;
+        /// told: that word, 0 = none. A turn just before the stop can be missing here: it is sent only 60 times a second, and a lost or overtaken message has it alone.
+        /// </summary>
+        internal static bool TurnsFirst(float wayX, float wayY, float toldX, float toldY)
+        {
+            double told = System.Math.Sqrt(toldX * toldX + toldY * toldY), way = System.Math.Sqrt(wayX * wayX + wayY * wayY);
+            if (told < 0.01) return false;
+            return way < 0.01 || (wayX * toldX + wayY * toldY) / (told * way) < AsGood;
+        }
+
+        private const double AsGood = 0.9962; // 5 degrees: 0.1 units aside at the end of a slide
+
         internal static bool IsNear(float ranSec, float neededSec) => System.Math.Abs(ranSec - neededSec) <= NearSec;
 
         /// <summary>

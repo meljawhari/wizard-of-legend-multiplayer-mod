@@ -18,8 +18,8 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(ChargedSwings), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.MeleeAttackState), "OnEnter"), postfix: Own(nameof(Begins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.NegMeleeState), "HandleHoldButton"), prefix: Own(nameof(BeforeItLooks)), postfix: Own(nameof(HasLooked)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.MeleeAttackState), nameof(Player.MeleeAttackState.OnEnter)), postfix: Own(nameof(Begins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.NegMeleeState), nameof(Player.NegMeleeState.HandleHoldButton)), prefix: Own(nameof(BeforeItLooks)), postfix: Own(nameof(HasLooked)));
         }
 
         private static void OnSessionEnd()

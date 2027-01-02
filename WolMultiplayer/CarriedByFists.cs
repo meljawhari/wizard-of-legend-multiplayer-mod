@@ -20,31 +20,29 @@ namespace WolMultiplayer
             public readonly List<Entity> Who = new List<Entity>();
             public float Until;
         }
-
-        private static readonly AccessTools.FieldRef<BlazingComboProjectile, bool> Grabs = AccessTools.FieldRefAccess<BlazingComboProjectile, bool>("grabTargets");
         private static readonly Dictionary<BlazingComboProjectile, Load> _carried = new Dictionary<BlazingComboProjectile, Load>();
 
         private static bool IsGuest => NetManager.IsConnected && !NetManager.IsHost;
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(BlazingComboProjectile), "OnTargetHit"), postfix: new HarmonyMethod(typeof(CarriedByFists), nameof(Meets)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(BlazingComboProjectile), nameof(BlazingComboProjectile.OnTargetHit)), postfix: new HarmonyMethod(typeof(CarriedByFists), nameof(Meets)));
             // Before FriendShots, which would let a friend's fist wait there.
-            h.Patch(AccessTools.Method(typeof(Attack), "ExecuteAttack"), prefix: new HarmonyMethod(typeof(CarriedByFists), nameof(MayStrike)) { priority = Priority.High });
+            h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.ExecuteAttack)), prefix: new HarmonyMethod(typeof(CarriedByFists), nameof(MayStrike)) { priority = Priority.High });
             GoneThings.Sweep(_carried, (fist, load) => fist == null || Time.time > load.Until);
         }
 
         private static void OnSceneLoaded(string scene) => _carried.Clear();
         private static void OnSessionEnd() => _carried.Clear();
 
-        internal static bool IsThrown(BlazingComboProjectile fist) => !Grabs(fist);
+        internal static bool IsThrown(BlazingComboProjectile fist) => !fist.grabTargets;
 
         internal static bool Carries(BlazingComboProjectile fist, Entity who) => _carried.TryGetValue(fist, out var load) && Time.time <= load.Until && load.Who.Contains(who);
 
         // The game keeps a list of its own, but takes off it whoever is left behind.
         private static void Meets(BlazingComboProjectile __instance, Entity __0)
         {
-            if (!IsGuest || !Grabs(__instance) || __0 == null || __0 is Destructible || __0.health == null || __0.health.ignoreGrab) return;
+            if (!IsGuest || !__instance.grabTargets || __0 == null || __0 is Destructible || __0.health == null || __0.health.ignoreGrab) return;
             if (!_carried.TryGetValue(__instance, out var load)) _carried[__instance] = load = new Load();
             if (Time.time > load.Until) load.Who.Clear();
             load.Until = Time.time + ForgetSec;

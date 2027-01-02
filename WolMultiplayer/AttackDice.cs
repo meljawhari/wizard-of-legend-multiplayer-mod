@@ -386,42 +386,42 @@ namespace WolMultiplayer
         private static void PatchWithoutAwake(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(AttackDice), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(ShockLace), "SetSkillInfo"), postfix: Own(nameof(Created)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FlakFieldProjectile), "CreateFlakField"), postfix: Own(nameof(FlakCreated))); // of a FlakField
-            h.Patch(AccessTools.DeclaredMethod(typeof(DragonGrade), "Init"), postfix: Own(nameof(Created)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Wave), "Awake"), postfix: Own(nameof(StompCreated)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(IceChargeSword), "Init"), postfix: Own(nameof(Created)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(VortexTrap), "SetSkillInfo"), postfix: Own(nameof(Created)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirSlideTrap), "Initialize"), postfix: Own(nameof(Created)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(HazardIceShard), "OnWindup"), postfix: Own(nameof(ShardMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PlantBarrage), "Initialize"), prefix: Own(nameof(Created))); // it asks in there
+            h.Patch(AccessTools.DeclaredMethod(typeof(ShockLace), nameof(ShockLace.SetSkillInfo)), postfix: Own(nameof(Created)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FlakFieldProjectile), nameof(FlakFieldProjectile.CreateFlakField)), postfix: Own(nameof(FlakCreated))); // of a FlakField
+            h.Patch(AccessTools.DeclaredMethod(typeof(DragonGrade), nameof(DragonGrade.Init)), postfix: Own(nameof(Created)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Wave), nameof(Wave.Awake)), postfix: Own(nameof(StompCreated)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(IceChargeSword), nameof(IceChargeSword.Init)), postfix: Own(nameof(Created)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(VortexTrap), nameof(VortexTrap.SetSkillInfo)), postfix: Own(nameof(Created)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirSlideTrap), nameof(AirSlideTrap.Initialize)), postfix: Own(nameof(Created)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(HazardIceShard), nameof(HazardIceShard.OnWindup)), postfix: Own(nameof(ShardMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PlantBarrage), nameof(PlantBarrage.Initialize)), prefix: Own(nameof(Created))); // it asks in there
         }
 
         private static void PatchRest(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(AttackDice), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Entity), "GetAllTargetsInRange"), postfix: Own(nameof(OneTarget)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Entity), nameof(Entity.GetAllTargetsInRange)), postfix: Own(nameof(OneTarget)));
             // The constructor without a seed ends here too, and is short enough to be inlined.
             h.Patch(AccessTools.Constructor(typeof(System.Random), new[] { typeof(int) }), prefix: Own(nameof(SeedShuffle)));
-            h.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(LightningBoss), "LightningBossShockNetState"), "CreateAllOrbs"),
+            h.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(LightningBoss), nameof(LightningBoss.LightningBossShockNetState)), nameof(LightningBoss.LightningBossShockNetState.CreateAllOrbs)),
                 transpiler: Own(nameof(TurnsFromTheStart)));
             foreach (var state in new[] { typeof(FireBoss.FireBossIdleState), typeof(EarthBoss.EarthBossIdleState) })
-                h.Patch(AccessTools.DeclaredMethod(state, "OnEnter"), prefix: Own(nameof(IdleBegins)));
+                h.Patch(AccessTools.DeclaredMethod(state, nameof(EarthBoss.EarthBossIdleState.OnEnter)), prefix: Own(nameof(IdleBegins)));
             // First, because relics roll in there.
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "BaseOnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.BaseOnEnter)),
                 prefix: Own(nameof(CastBegins)), postfix: Own(nameof(CastBegun)));
 
             // The camera shakes on one screen and not on another: three shakes at once at most, and none for a player who has turned them off. The first jolt
             // rolls at once, in the middle of the attack, and moved its dice on: the waves of an earth spirit went 60 degrees beside the host's
             // (playthrough-loop 2026-12-28 on 588, 1501.2 s, four spirits striking within 0.1 s).
-            h.Patch(AccessTools.Method(typeof(CameraController), "ShakeCamera"), prefix: Own(nameof(CameraShakes)), finalizer: Own(nameof(CameraHasShaken)));
+            h.Patch(AccessTools.Method(typeof(CameraController), nameof(CameraController.ShakeCamera)), prefix: Own(nameof(CameraShakes)), finalizer: Own(nameof(CameraHasShaken)));
 
             // An enemy that dies may still finish the attack, so the dice are set when the state begins.
-            h.Patch(AccessTools.Method(typeof(FSM), "ChangeState"), postfix: Own(nameof(StateBegun)));
+            h.Patch(AccessTools.Method(typeof(FSM), nameof(FSM.ChangeState)), postfix: Own(nameof(StateBegun)));
 
             // Inside an attack only the host makes these choices. Its dice must be where the guests' are afterwards.
             foreach (var type in new[] { typeof(Boss), typeof(FinalBoss) })
-                foreach (string choice in new[] { "UpdateTargetInfo", "TransitionToNextState" })
+                foreach (string choice in new[] { nameof(FinalBoss.UpdateTargetInfo), nameof(FinalBoss.TransitionToNextState) })
                     h.Patch(AccessTools.DeclaredMethod(type, choice), prefix: Own(nameof(HostChooses)), finalizer: Own(nameof(HostHasChosen)));
         }
 
@@ -435,7 +435,7 @@ namespace WolMultiplayer
             _running = roll;
             try
             {
-                AccessTools.DeclaredMethod(typeof(ParticleEffect), "SetRandomSeed").Invoke(emitter, null);
+                emitter.SetRandomSeed();
                 return !Random.state.Equals(roll.Start);
             }
             finally { End(roll); }
@@ -450,12 +450,12 @@ namespace WolMultiplayer
             // An emitter of sparks or dust rolls its own look once, as it is made. That is whenever the pool of a screen has none free, and all that the attack rolled
             // after it came out otherwise there: rings of an earth zone's waves lay turned by half a step (playthrough-loop 2026-12-28_13-56-09, 1501.2 s: 3 of 8).
             // The shock net's ring (TurnsFromTheStart) most likely turned by this too.
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), "SetRandomSeed"), prefix: new HarmonyMethod(typeof(AttackDice), nameof(HostChooses)), finalizer: new HarmonyMethod(typeof(AttackDice), nameof(HostHasChosen)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ParticleAutoSeed), "Awake"), prefix: new HarmonyMethod(typeof(AttackDice), nameof(HostChooses)), finalizer: new HarmonyMethod(typeof(AttackDice), nameof(HostHasChosen)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), nameof(ParticleEffect.SetRandomSeed)), prefix: new HarmonyMethod(typeof(AttackDice), nameof(HostChooses)), finalizer: new HarmonyMethod(typeof(AttackDice), nameof(HostHasChosen)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ParticleAutoSeed), nameof(ParticleAutoSeed.Awake)), prefix: new HarmonyMethod(typeof(AttackDice), nameof(HostChooses)), finalizer: new HarmonyMethod(typeof(AttackDice), nameof(HostHasChosen)));
             foreach (var each in Things)
             {
                 var type = each;
-                yield return () => h.Patch(AccessTools.DeclaredMethod(type, "Awake"), postfix: new HarmonyMethod(typeof(AttackDice), nameof(Created)));
+                yield return () => h.Patch(AccessTools.DeclaredMethod(type, nameof(AirChannel.Awake)), postfix: new HarmonyMethod(typeof(AttackDice), nameof(Created)));
             }
             yield return () => PatchWithoutAwake(h);
             yield return () => PatchRest(h);
@@ -463,7 +463,7 @@ namespace WolMultiplayer
             // host before the needles began, the hum counted as a use, and each volley of that cast flew where the guest's next one did (held-casts-versus 2026-12-29_16-18-00, 25.7 s, and
             // 16-18-55, 22.1 s). SoundManager.StandardPitchRange itself is written into its callers by Mono. The 17 parts that ask it past these two do so together with their attack.
             // HostChooses: what it rolls goes on with the game's own dice.
-            foreach (string each in new[] { "PlayWithDistAndSPR", "PlayIfNotPlaying" })
+            foreach (string each in new[] { nameof(SoundManager.PlayWithDistAndSPR), nameof(SoundManager.PlayIfNotPlaying) })
             {
                 string sound = each;
                 yield return () => h.Patch(AccessTools.Method(typeof(SoundManager), sound), prefix: new HarmonyMethod(typeof(AttackDice), nameof(HostChooses)), finalizer: new HarmonyMethod(typeof(AttackDice), nameof(HostHasChosen)));

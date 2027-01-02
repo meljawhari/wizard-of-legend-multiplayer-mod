@@ -16,11 +16,7 @@ namespace WolMultiplayer
         private const float WaitSec = 1.5f, JoinerSec = 10f; // longer than ShotsMeet waits for a shot. The shield can still be to come: an enemy is shown later, a joiner builds up the run
 
         private static readonly EarlyNews<ShotMet> _news = new EarlyNews<ShotMet>(WaitSec);
-        private static readonly MethodInfo Break = AccessTools.DeclaredMethod(typeof(ReflectShield), "Reset");
-
-        private static readonly AccessTools.FieldRef<ReflectShield, bool> IsBroken = AccessTools.FieldRefAccess<ReflectShield, bool>("waitingForRefresh");
-        private static readonly AccessTools.FieldRef<ReflectShield, bool> IsOver = AccessTools.FieldRefAccess<ReflectShield, bool>("markedForDestroy");
-        private static readonly AccessTools.FieldRef<ReflectShield, int> BackIn = AccessTools.FieldRefAccess<ReflectShield, int>("refreshStopwatchID");
+        private static readonly MethodInfo Break = AccessTools.DeclaredMethod(typeof(ReflectShield), nameof(ReflectShield.Reset));
 
         private static bool IsGuest => NetManager.IsConnected && !NetManager.IsHost;
 
@@ -33,9 +29,9 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(ShieldCount), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(ReflectShield), "ReflectShieldHit"), postfix: Own(nameof(HasThrownBack)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ReflectShield), nameof(ReflectShield.ReflectShieldHit)), postfix: Own(nameof(HasThrownBack)));
             h.Patch(Break, prefix: Own(nameof(Breaks)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(EarthKnight.EarthKnightReflectShieldState), "OnExit"), prefix: Own(nameof(Stopped)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(EarthKnight.EarthKnightReflectShieldState), nameof(EarthKnight.EarthKnightReflectShieldState.OnExit)), prefix: Own(nameof(Stopped)));
         }
 
         private static void OnSessionEnd() => _news.Clear();
@@ -72,8 +68,8 @@ namespace WolMultiplayer
         {
             foreach (var shield in SceneLook.All<ReflectShield>())
             {
-                if (!IsBroken(shield)) continue;
-                float left = ChaosStopwatch.GetRemainingTime(BackIn(shield));
+                if (!shield.waitingForRefresh) continue;
+                float left = ChaosStopwatch.GetRemainingTime(shield.refreshStopwatchID);
                 if (left > 0f && Describe(shield, left, out var news)) NetManager.SendToSlot(slot, MsgType.ShotMet, ShotMetWire.Write(news));
             }
         }
@@ -96,20 +92,15 @@ namespace WolMultiplayer
 
         private static void Lost(ShotMet news) => ThrottledLog.Info("shield", $"[Shield] none here to break, of {news.Wizard}, enemy {news.EnemyId}");
 
-        private static readonly AccessTools.FieldRef<ReflectShield, ChaosQuickStopwatch> RisenFor =
-            AccessTools.FieldRefAccess<ReflectShield, ChaosQuickStopwatch>("durationStopwatch");
-        private static readonly AccessTools.FieldRef<EarthKnight.EarthKnightReflectShieldState, ReflectShield> Raised =
-            AccessTools.FieldRefAccess<EarthKnight.EarthKnightReflectShieldState, ReflectShield>("currentRS");
-
         // A shield is seen and heard only from its Start, a frame after it is made.
-        private static bool HasRisen(ReflectShield shield) => RisenFor(shield) != null;
+        private static bool HasRisen(ReflectShield shield) => shield.durationStopwatch != null;
 
         /// <summary>
         /// Guest: an earth knight's copy has made its shield and it has not started yet. A blow that ends the attack in this frame takes it away
         /// before anybody saw or heard it, and the host's was there (playthrough-lightning 2026-12-28_12-22-49, 807.7 s, both guests).
         /// </summary>
         internal static bool StillRises(IState? state) =>
-            state is EarthKnight.EarthKnightReflectShieldState raising && Raised(raising) != null && !HasRisen(Raised(raising));
+            state is EarthKnight.EarthKnightReflectShieldState raising && raising.currentRS != null && !HasRisen(raising.currentRS);
 
         private static bool Show(ShotMet news)
         {
@@ -117,7 +108,7 @@ namespace WolMultiplayer
             if (owner == null || ShotsMeet.HasToThrowBack(owner)) return false;
             foreach (var shield in _shields.Look(Time.time))
             {
-                if (shield == null || !ReferenceEquals(shield.parentEntity, owner) || !HasRisen(shield) || IsBroken(shield) || IsOver(shield)) continue;
+                if (shield == null || !ReferenceEquals(shield.parentEntity, owner) || !HasRisen(shield) || shield.waitingForRefresh || shield.markedForDestroy) continue;
                 AutoTestHit();
                 if (news.Kind == ShotMetKind.ShieldGone)
                 {
@@ -126,13 +117,13 @@ namespace WolMultiplayer
                 }
                 if (news.BackSec <= 0f)
                 {
-                    Break.Invoke(shield, null);
+                    shield.Reset();
                     return true;
                 }
                 // Broken before this screen joined: without the effect, and back when the host's is.
                 float usual = shield.refreshTime;
                 shield.refreshTime = news.BackSec;
-                try { PropSync.Quietly(() => Break.Invoke(shield, null)); }
+                try { PropSync.Quietly(() => shield.Reset()); }
                 finally { shield.refreshTime = usual; }
                 return true;
             }

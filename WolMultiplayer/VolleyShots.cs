@@ -30,10 +30,10 @@ namespace WolMultiplayer
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(VolleyShots), name);
             var volley = typeof(Player.ProjectileChainAttackState);
-            h.Patch(AccessTools.DeclaredMethod(volley, "OnEnter"), prefix: Own(nameof(Unsaid)), postfix: Own(nameof(Begins)));
-            h.Patch(AccessTools.DeclaredMethod(volley, "OnExit"), prefix: Own(nameof(Ends)));
-            h.Patch(AccessTools.DeclaredMethod(volley, "HandleHoldButton"), prefix: Own(nameof(BeforeShot)), postfix: Own(nameof(AfterShot)));
-            h.Patch(AccessTools.DeclaredMethod(volley, "StartAttack"), prefix: Own(nameof(Starting)), postfix: Own(nameof(Started)));
+            h.Patch(AccessTools.DeclaredMethod(volley, nameof(Player.ProjectileChainAttackState.OnEnter)), prefix: Own(nameof(Unsaid)), postfix: Own(nameof(Begins)));
+            h.Patch(AccessTools.DeclaredMethod(volley, nameof(Player.ProjectileChainAttackState.OnExit)), prefix: Own(nameof(Ends)));
+            h.Patch(AccessTools.DeclaredMethod(volley, nameof(Player.ProjectileChainAttackState.HandleHoldButton)), prefix: Own(nameof(BeforeShot)), postfix: Own(nameof(AfterShot)));
+            h.Patch(AccessTools.DeclaredMethod(volley, nameof(Player.ProjectileChainAttackState.StartAttack)), prefix: Own(nameof(Starting)), postfix: Own(nameof(Started)));
         }
 
         // The word leaves its player's game a frame after the shot and may go through the host: a frame or two more than the press
@@ -234,8 +234,6 @@ namespace WolMultiplayer
             return wizard != null && wizard.fsm != null && StunnedInput.IceWins(wizard.fsm.queuedState);
         }
 
-        private static readonly System.Reflection.MethodInfo FireOne = AccessTools.Method(typeof(Player.ProjectileChainAttackState), "FireChainProjectile");
-
         /// <summary>Guest: fires the volley of this arcana at once while it is behind the host's. A shot can be several projectiles.</summary>
         internal static bool FireOwed(int slot, int skill, System.Func<bool> isBehind)
         {
@@ -254,7 +252,7 @@ namespace WolMultiplayer
                     if (volley.GetInputVector(false, true, false) != Vector2.zero) volley.inputVector = volley.GetInputVector(true, true, false);
                     _ = volley.OnHoldAnimStr;
                 }
-                FireOne.Invoke(volley, null);
+                volley.FireChainProjectile();
                 _counts[slot].Fires(Time.frameCount);
                 fired = true;
             }

@@ -49,17 +49,17 @@ namespace WolMultiplayer.AutoTest
         {
             var h = F4Patches.Harmony;
             var after = new HarmonyMethod(typeof(RefusedSweepProof), nameof(MakingEnds));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), "CreateArrow"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), nameof(AirSentry.CreateArrow)),
                 prefix: new HarmonyMethod(typeof(RefusedSweepProof), nameof(Arrow)), finalizer: after);
             foreach (var type in new[] { typeof(Ward), typeof(LightningWard), typeof(ChaosWard) })
             {
-                var pulse = AccessTools.DeclaredMethod(type, "OnPulseActivate");
+                var pulse = AccessTools.DeclaredMethod(type, nameof(ChaosWard.OnPulseActivate));
                 if (pulse != null) h.Patch(pulse, prefix: new HarmonyMethod(typeof(RefusedSweepProof), nameof(Pulse)), finalizer: after);
             }
             var named = new HarmonyMethod(typeof(RefusedSweepProof), nameof(Named)) { priority = Priority.Last }; // after RefusedAttacks
-            h.Patch(AccessTools.Method(typeof(Attack), "SetAttackInfo", new[] { typeof(string), typeof(string), typeof(int), typeof(bool) }), postfix: named);
-            h.Patch(AccessTools.Method(typeof(Attack), "SetAttackInfo", new[] { typeof(AttackInfo), typeof(int) }), postfix: named);
-            h.Patch(AccessTools.Method(typeof(Health), "TakeDamage"),
+            h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.SetAttackInfo), new[] { typeof(string), typeof(string), typeof(int), typeof(bool) }), postfix: named);
+            h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.SetAttackInfo), new[] { typeof(AttackInfo), typeof(int) }), postfix: named);
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)),
                 prefix: new HarmonyMethod(typeof(RefusedSweepProof), nameof(Hit)) { priority = Priority.First });
         }
 
@@ -130,7 +130,7 @@ namespace WolMultiplayer.AutoTest
                 _first.Add(one.GetInstanceID());
                 if (one is AirSentry sentry)
                 {
-                    _holds = (int)AccessTools.Field(typeof(AirSentry), "sentryCount").GetValue(sentry);
+                    _holds = sentry.sentryCount;
                     // It waits for its target longer than its flight would last.
                     sentry.flyTime = sentry.lifeTime = SentryStaysSec;
                     sentry.RefreshFlightTime(false);

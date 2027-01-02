@@ -43,22 +43,20 @@ namespace WolMultiplayer
         private static readonly List<Strike> _struck = new List<Strike>(); // guest: those that no word was here for
         private static readonly List<Wait> _waiting = new List<Wait>();
         private static ShotPlace? _word; // guest: of the strike that is made right now
-        private static readonly AccessTools.FieldRef<WaterMinion.WaterMinionAttackState, int> WaterWindsUp = AccessTools.FieldRefAccess<WaterMinion.WaterMinionAttackState, int>("delayStopwatchID");
-        private static readonly AccessTools.FieldRef<LightningMinion.LightningMinionAttackState, int> BoltWindsUp = AccessTools.FieldRefAccess<LightningMinion.LightningMinionAttackState, int>("delayStopwatchID");
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) { }
 
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(MinionStrikes), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(LightningMinion.LightningMinionAttackState), "FireLightningStream"), prefix: Own(nameof(BoltGoes)), postfix: Own(nameof(BoltIsMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(WaterMinion.WaterMinionAttackState), "ShootProjectiles"), prefix: Own(nameof(WaterGoes)), postfix: Own(nameof(WaterIsMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FireMinion.FireMinionAttackState), "FireProjectile"), prefix: Own(nameof(FireGoes)), postfix: Own(nameof(FireIsMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(LightningMinion.LightningMinionAttackState), nameof(LightningMinion.LightningMinionAttackState.FireLightningStream)), prefix: Own(nameof(BoltGoes)), postfix: Own(nameof(BoltIsMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WaterMinion.WaterMinionAttackState), nameof(WaterMinion.WaterMinionAttackState.ShootProjectiles)), prefix: Own(nameof(WaterGoes)), postfix: Own(nameof(WaterIsMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FireMinion.FireMinionAttackState), nameof(FireMinion.FireMinionAttackState.FireProjectile)), prefix: Own(nameof(FireGoes)), postfix: Own(nameof(FireIsMade)));
             var stepsBack = Own(nameof(StepsBack));
-            h.Patch(AccessTools.DeclaredMethod(typeof(LightningMinion.LightningMinionAttackState), "Update"), prefix: Own(nameof(BoltMayGo)), finalizer: stepsBack);
-            h.Patch(AccessTools.DeclaredMethod(typeof(WaterMinion.WaterMinionAttackState), "Update"), prefix: Own(nameof(WaterMayGo)), finalizer: stepsBack);
-            h.Patch(AccessTools.DeclaredMethod(typeof(FireMinion.FireMinionAttackState), "Update"), prefix: Own(nameof(FireMayGo)), finalizer: stepsBack);
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindMinion.WindMinionAttackState), "FixedUpdate"), prefix: Own(nameof(WindMayGo)), finalizer: stepsBack);
+            h.Patch(AccessTools.DeclaredMethod(typeof(LightningMinion.LightningMinionAttackState), nameof(LightningMinion.LightningMinionAttackState.Update)), prefix: Own(nameof(BoltMayGo)), finalizer: stepsBack);
+            h.Patch(AccessTools.DeclaredMethod(typeof(WaterMinion.WaterMinionAttackState), nameof(WaterMinion.WaterMinionAttackState.Update)), prefix: Own(nameof(WaterMayGo)), finalizer: stepsBack);
+            h.Patch(AccessTools.DeclaredMethod(typeof(FireMinion.FireMinionAttackState), nameof(FireMinion.FireMinionAttackState.Update)), prefix: Own(nameof(FireMayGo)), finalizer: stepsBack);
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindMinion.WindMinionAttackState), nameof(WindMinion.WindMinionAttackState.FixedUpdate)), prefix: Own(nameof(WindMayGo)), finalizer: stepsBack);
         }
 
         // A match in versus makes its wizards anew for each round and loads no scene (GoneThings).
@@ -73,8 +71,8 @@ namespace WolMultiplayer
         }
 
         /// <summary>It lets its strike off in this update.</summary>
-        internal static bool IsDue(LightningMinion.LightningMinionAttackState attack, LightningMinion minion) => OwnKicks.NextOf(minion) != OwnKicks.Nothing && ChaosStopwatch.Check(BoltWindsUp(attack));
-        internal static bool IsDue(WaterMinion.WaterMinionAttackState attack, WaterMinion minion) => OwnKicks.NextOf(minion) != OwnKicks.Nothing && ChaosStopwatch.Check(WaterWindsUp(attack));
+        internal static bool IsDue(LightningMinion.LightningMinionAttackState attack, LightningMinion minion) => OwnKicks.NextOf(minion) != OwnKicks.Nothing && ChaosStopwatch.Check(attack.delayStopwatchID);
+        internal static bool IsDue(WaterMinion.WaterMinionAttackState attack, WaterMinion minion) => OwnKicks.NextOf(minion) != OwnKicks.Nothing && ChaosStopwatch.Check(attack.delayStopwatchID);
 
         // False: not yet. The game asks again in the next frame.
         private static bool BoltMayGo(LightningMinion.LightningMinionAttackState __instance, LightningMinion ___parent, out Vector3? __state) =>

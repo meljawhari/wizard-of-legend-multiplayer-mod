@@ -23,9 +23,6 @@ namespace WolMultiplayer
 
         private static readonly RogueWays _ways = new RogueWays();
         private static readonly List<Turned> _turned = new List<Turned>(); // the last turn of each
-        private static readonly AccessTools.FieldRef<PhantomRogue, Vector2> Aim = AccessTools.FieldRefAccess<PhantomRogue, Vector2>("atkVector");
-        private static readonly AccessTools.FieldRef<PhantomRogue, Vector3> Turn = AccessTools.FieldRefAccess<PhantomRogue, Vector3>("roteVector");
-        private static readonly AccessTools.FieldRef<PhantomRogue, Attack> Slash = AccessTools.FieldRefAccess<PhantomRogue, Attack>("atkBox");
 #if DEBUG
         internal static bool Aside;  // a guest's turns to the wrong side by itself, as one does that met another one
         internal static int Asides;  // how often it did
@@ -35,7 +32,7 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomRogue), "Update"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomRogue), nameof(PhantomRogue.Update)),
                 prefix: new HarmonyMethod(typeof(RogueTurns), nameof(Before)), postfix: new HarmonyMethod(typeof(RogueTurns), nameof(After)));
             GoneThings.Sweep(_turned, one => one.Rogue == null);
         }
@@ -75,7 +72,7 @@ namespace WolMultiplayer
                 if (turns && Aside)
                 {
                     Asides++;
-                    Face(__instance, Quaternion.Euler(0f, 0f, 120f) * Aim(__instance));
+                    Face(__instance, Quaternion.Euler(0f, 0f, 120f) * __instance.atkVector);
                 }
 #endif
                 if (___atkStarted && !_ways.IsEmpty) Follow(__instance, ___atkCompleted);
@@ -90,7 +87,7 @@ namespace WolMultiplayer
             int caster = ArcanaMeets.CasterOf(rogue), number = ArcanaMeets.SeedNumber(rogue);
             if (caster < 0 || caster >= NetManager.MaxSlots || number == 0) return;
             var wizard = target as Player;
-            var way = Aim(rogue);
+            var way = rogue.atkVector;
             NetManager.SendMsg(MsgType.TargetCaught, TargetCaughtWire.Write(new TargetCaught
             {
                 Caster = (byte)caster, By = again ? Catcher.RogueStrikesAgain : Catcher.RogueStrikes, Target = wizard != null ? (byte)wizard.playerID : TargetCaught.Enemy,
@@ -106,19 +103,19 @@ namespace WolMultiplayer
             int number = ArcanaMeets.SeedNumber(rogue), caster = ArcanaMeets.CasterOf(rogue);
             if (!_ways.TryTake(caster, number, again, Time.time, out float x, out float y)) return;
             var way = new Vector2(x, y);
-            float off = Vector2.Angle(Aim(rogue), way);
+            float off = Vector2.Angle(rogue.atkVector, way);
             if (off < 1f) return;
             bool isSeen = SinceTurn(rogue) >= BlowSec;
             float first = _turned.Find(one => one.Rogue == rogue).First;
             if (isSeen)
             {
-                Diagnostics.TurnRecorder.WordTooLate(Slash(rogue).transform, first, again, way);
-                Aim(rogue) = way; // it jumps back from there
+                Diagnostics.TurnRecorder.WordTooLate(rogue.atkBox.transform, first, again, way);
+                rogue.atkVector = way; // it jumps back from there
             }
             else
             {
                 Face(rogue, way);
-                Diagnostics.TurnRecorder.TurnedByTheWord(Slash(rogue).transform, first, again);
+                Diagnostics.TurnRecorder.TurnedByTheWord(rogue.atkBox.transform, first, again);
             }
             ThrottledLog.Info("rogue-turns", $"[Meets] P{caster}'s phantom rogue strikes {off:0} degrees another way on the host: {(isSeen ? "too late for its slash" : "turned")}", burst: 5);
         }
@@ -128,14 +125,14 @@ namespace WolMultiplayer
         // As the game has it in PhantomRogue.Update.
         private static void Face(PhantomRogue rogue, Vector2 way)
         {
-            Aim(rogue) = way;
+            rogue.atkVector = way;
             rogue.FaceTarget(rogue.transform.position + (Vector3)way, 2, false);
             rogue.SetXScale();
-            var slash = Slash(rogue);
+            var slash = rogue.atkBox;
             slash.knockbackOverwriteVector = way;
             var turn = Globals.GetRotationVector(way);
             if (!rogue.isFacingRight) turn.z *= -1f;
-            Turn(rogue) = turn;
+            rogue.roteVector = turn;
             slash.transform.localEulerAngles = turn;
         }
 
@@ -143,7 +140,7 @@ namespace WolMultiplayer
         private static void See(PhantomRogue rogue, bool again)
         {
             if (SinceTurn(rogue) < BlowSec || !_seen.Add(rogue.GetInstanceID() * 2 + (again ? 1 : 0))) return;
-            float turn = Slash(rogue).transform.localEulerAngles.z; // of the slash itself; it is mirrored with the rogue
+            float turn = rogue.atkBox.transform.localEulerAngles.z; // of the slash itself; it is mirrored with the rogue
             Struck.Add(Mathf.DeltaAngle(0f, rogue.isFacingRight ? turn : -turn));
         }
 

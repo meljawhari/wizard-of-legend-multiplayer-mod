@@ -115,30 +115,8 @@ namespace WolMultiplayer
         private static readonly EarlyNews<Rebound> _waiting = new EarlyNews<Rebound>(WaitSec, MostWaiting);
         private static readonly List<Projectile> _bounced = new List<Projectile>(); // in this frame
         private static bool _applying;
-
-        private static readonly AccessTools.FieldRef<Projectile, int> Count = AccessTools.FieldRefAccess<Projectile, int>("ricochetCounter");
-        private static readonly AccessTools.FieldRef<ShockBoomerang, Transform?> Partner = AccessTools.FieldRefAccess<ShockBoomerang, Transform?>("otherTrans");
-        private static readonly AccessTools.FieldRef<SwordThrowProjectile, SwordThrowProjectile?> Shadow =
-            AccessTools.FieldRefAccess<SwordThrowProjectile, SwordThrowProjectile?>("empoweredSTP");
-        private static readonly AccessTools.FieldRef<VoltSplinterProjectile, bool> HasHit = AccessTools.FieldRefAccess<VoltSplinterProjectile, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<VoltSplinterProjectile, bool> Orbits = AccessTools.FieldRefAccess<VoltSplinterProjectile, bool>("isOrbiting");
-        private static readonly AccessTools.FieldRef<ThunderOrbProjectile, bool> OrbIsOver = AccessTools.FieldRefAccess<ThunderOrbProjectile, bool>("destroyQueued");
-        private static readonly AccessTools.FieldRef<ThunderOrbProjectile, bool> HasBurst = AccessTools.FieldRefAccess<ThunderOrbProjectile, bool>("burstCreated");
-        private static readonly AccessTools.FieldRef<WaterBounceProjectile, Vector2> ImpactPoint = AccessTools.FieldRefAccess<WaterBounceProjectile, Vector2>("impactPoint");
-        private static readonly AccessTools.FieldRef<FlameReturner, bool> QuickArc = AccessTools.FieldRefAccess<FlameReturner, bool>("quickArc");
-        private static readonly AccessTools.FieldRef<FlameReturner, float> ReturnBias = AccessTools.FieldRefAccess<FlameReturner, float>("returnBias");
-        private static readonly AccessTools.FieldRef<ShockDart, bool> DartHasHit = AccessTools.FieldRefAccess<ShockDart, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<ShockSpear, bool> SpearHasHit = AccessTools.FieldRefAccess<ShockSpear, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<ShockSpear, bool> SpearIsStronger = AccessTools.FieldRefAccess<ShockSpear, bool>("ricochetCalled");
-        private static readonly AccessTools.FieldRef<ShockSpear, Entity?> SpearsLast = AccessTools.FieldRefAccess<ShockSpear, Entity?>("lastHitEntity");
-        private static readonly AccessTools.FieldRef<ShockSpear, Vector2> SpearsPlace = AccessTools.FieldRefAccess<ShockSpear, Vector2>("targetHitPosition");
-        private static readonly AccessTools.FieldRef<ShockSpear, int> SpearsLevel = AccessTools.FieldRefAccess<ShockSpear, int>("ricochetAtkLevel");
-        private static readonly AccessTools.FieldRef<ShockSpear, ParticleEffect?> SpearsGlow = AccessTools.FieldRefAccess<ShockSpear, ParticleEffect?>("lightningEmitter");
-        private static readonly System.Reflection.MethodInfo SetMode = AccessTools.DeclaredMethod(typeof(ShockSpear), "SetMode");
-        private static readonly System.Reflection.MethodInfo Strike = AccessTools.DeclaredMethod(typeof(Attack), "ExecuteAttack");
-        private static readonly System.Reflection.MethodInfo Splash = AccessTools.DeclaredMethod(typeof(WaterBounceProjectile), "OnImpact"); // where it touched, and the way there
-        private static readonly System.Reflection.MethodInfo Burst = AccessTools.DeclaredMethod(typeof(ThunderOrbProjectile), "CreateBurst");
-        private static readonly System.Reflection.MethodInfo Collide = AccessTools.DeclaredMethod(typeof(Projectile), "HandleCollision");
+        private static readonly System.Reflection.MethodInfo Splash = AccessTools.DeclaredMethod(typeof(WaterBounceProjectile), nameof(WaterBounceProjectile.OnImpact)); // where it touched, and the way there
+        private static readonly System.Reflection.MethodInfo Collide = AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.HandleCollision));
 
         /// <summary>Whether the host says each touch of such a shot here.</summary>
         internal static bool Tells(Projectile shot) => Array.IndexOf(Chains, shot.GetType()) >= 0 || Array.IndexOf(Boomerangs, shot.GetType()) >= 0;
@@ -175,8 +153,8 @@ namespace WolMultiplayer
                 var type = each;
                 yield return () =>
                 {
-                    h.Patch(AccessTools.DeclaredMethod(type, "Start"), postfix: Own(nameof(Started)));
-                    h.Patch(AccessTools.DeclaredMethod(type, "Update"), prefix: Own(nameof(MayTurn)), postfix: Own(nameof(HasTurned)));
+                    h.Patch(AccessTools.DeclaredMethod(type, nameof(WaterBounceProjectile.Start)), postfix: Own(nameof(Started)));
+                    h.Patch(AccessTools.DeclaredMethod(type, nameof(WaterBounceProjectile.Update)), prefix: Own(nameof(MayTurn)), postfix: Own(nameof(HasTurned)));
                 };
             }
             foreach (var each in Chains)
@@ -184,31 +162,31 @@ namespace WolMultiplayer
                 var type = each;
                 yield return () =>
                 {
-                    h.Patch(AccessTools.DeclaredMethod(type, "Start"), postfix: Own(nameof(Started)));
+                    h.Patch(AccessTools.DeclaredMethod(type, nameof(WaterBounceProjectile.Start)), postfix: Own(nameof(Started)));
                     // The spear has none of its own. None of the others' calls the base one, so a touch is told once.
-                    h.Patch(AccessTools.DeclaredMethod(type, "HandleCollision") ?? Collide, prefix: Own(nameof(Touches)), postfix: Own(nameof(Touched)));
+                    h.Patch(AccessTools.DeclaredMethod(type, nameof(WaterBounceProjectile.HandleCollision)) ?? Collide, prefix: Own(nameof(Touches)), postfix: Own(nameof(Touched)));
                 };
             }
             foreach (var each in Vanish)
             {
                 var type = each;
-                yield return () => h.Patch(AccessTools.DeclaredMethod(type, "ResetProjectile"), prefix: Own(nameof(MayEnd)));
+                yield return () => h.Patch(AccessTools.DeclaredMethod(type, nameof(WaterBounceProjectile.ResetProjectile)), prefix: Own(nameof(MayEnd)));
             }
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ThunderOrbProjectile), "ResetProjectile"), prefix: Own(nameof(OrbEnds)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ThunderOrbProjectile), nameof(ThunderOrbProjectile.ResetProjectile)), prefix: Own(nameof(OrbEnds)));
             yield return () => PatchRest(h);
         }
 
         private static void PatchRest(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(ReboundSync), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(FireBoomerang), "ResetProjectile"), prefix: Own(nameof(Bursts)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Attack), "CheckCollision"), postfix: Own(nameof(MayStrike)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ShockSpear), "HandleEntityCollision"), prefix: Own(nameof(Sparks)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(WaterBounceProjectile), "OnCollisionEnter2D"), postfix: Own(nameof(Bounces)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FireBoomerang), nameof(FireBoomerang.ResetProjectile)), prefix: Own(nameof(Bursts)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Attack), nameof(Attack.CheckCollision)), postfix: Own(nameof(MayStrike)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ShockSpear), nameof(ShockSpear.HandleEntityCollision)), prefix: Own(nameof(Sparks)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WaterBounceProjectile), nameof(WaterBounceProjectile.OnCollisionEnter2D)), postfix: Own(nameof(Bounces)));
             h.Patch(Splash, prefix: Own(nameof(MaySplash)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(WaterBounceProjectile), "LateUpdate"), postfix: Own(nameof(HasBounced)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Arrow), "Start"), postfix: Own(nameof(Started)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Arrow), "ResetProjectile"), prefix: Own(nameof(ArrowMayGoOn)), postfix: Own(nameof(ArrowWentOn)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WaterBounceProjectile), nameof(WaterBounceProjectile.LateUpdate)), postfix: Own(nameof(HasBounced)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Arrow), nameof(Arrow.Start)), postfix: Own(nameof(Started)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Arrow), nameof(Arrow.ResetProjectile)), prefix: Own(nameof(ArrowMayGoOn)), postfix: Own(nameof(ArrowWentOn)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -306,19 +284,19 @@ namespace WolMultiplayer
         // The orb without the upgrade ends at whom it touches, and that was not told either: Touches asks for a ricochet, and PropSync leaves the orb to this class (Tells).
         private static void OrbEnds(ThunderOrbProjectile __instance)
         {
-            if (_flights.Count == 0 || OrbIsOver(__instance) || !(Of(__instance) is Flight flight)) return;
+            if (_flights.Count == 0 || __instance.destroyQueued || !(Of(__instance) is Flight flight)) return;
             Vector2 at = __instance.transform.position;
 #if DEBUG
             flight.Log.EndedAt(at.x, at.y);
 #endif
             if (NetManager.IsHost)
             {
-                if (!flight.Told && FlightEnd.TellsOrbsEnd(HasBurst(__instance), flight.LastTouchTold)) TellGone(flight);
+                if (!flight.Told && FlightEnd.TellsOrbsEnd(__instance.burstCreated, flight.LastTouchTold)) TellGone(flight);
                 flight.Told = true;
                 return;
             }
             flight.OverAt = at;
-            flight.MetSomething |= __instance.flagForReset || HasBurst(__instance);
+            flight.MetSomething |= __instance.flagForReset || __instance.burstCreated;
             flight.ByTime = !flight.MetSomething;
         }
 
@@ -353,12 +331,8 @@ namespace WolMultiplayer
         private static void ArrowIsOver(Arrow arrow)
         {
             if (arrow.useHoming) arrow.useHoming = false;
-            else if (arrow.gameObject.activeInHierarchy && !Breaks(arrow)) arrow.ResetProjectile();
+            else if (arrow.gameObject.activeInHierarchy && !arrow.waitingForReset) arrow.ResetProjectile();
         }
-
-        private static readonly AccessTools.FieldRef<Arrow, bool> Breaks = AccessTools.FieldRefAccess<Arrow, bool>("waitingForReset"), FullLight = AccessTools.FieldRefAccess<Arrow, bool>("fullLight"),
-            SlowsDown = AccessTools.FieldRefAccess<Arrow, bool>("startSpeedDecrement");
-        private static readonly AccessTools.FieldRef<Arrow, Light> LightOf = AccessTools.FieldRefAccess<Arrow, Light>("light");
         private const float ArrowsSpeed = 32f, ArrowsLight = 8f; // as in the game
 
         // Guest: the host's arrow goes for a second one, whether or not there is somebody in reach of this one. As Arrow.ResetProjectile does it.
@@ -366,9 +340,9 @@ namespace WolMultiplayer
         private static void ArrowGoesOn(Arrow arrow, byte way)
         {
             if (!arrow.gameObject.activeInHierarchy) return;
-            if (Breaks(arrow))
+            if (arrow.waitingForReset)
             {
-                Breaks(arrow) = arrow.flagForReset = false;
+                arrow.waitingForReset = arrow.flagForReset = false;
                 if (Of(arrow) is Flight flight && flight.Flies != 0)
                 {
                     arrow.anim.speed = flight.FliesFast;
@@ -378,9 +352,9 @@ namespace WolMultiplayer
             }
             arrow.useHoming = false;
             arrow.TargetsHitList.Clear();
-            FullLight(arrow) = SlowsDown(arrow) = false;
-            LightOf(arrow).range = 0f;
-            LightOf(arrow).intensity = ArrowsLight;
+            arrow.fullLight = arrow.startSpeedDecrement = false;
+            arrow.light.range = 0f;
+            arrow.light.intensity = ArrowsLight;
             arrow.moveSpeed = ArrowsSpeed;
             arrow.RefreshFlightTime(false);
             FlyOn(arrow, way);
@@ -401,7 +375,7 @@ namespace WolMultiplayer
         private static void ArrowMayGoOn(Arrow __instance, out bool __state)
         {
             __state = __instance.useHoming;
-            if (IsGuest && !Breaks(__instance) && __instance.anim != null && Of(__instance) is Flight flight)
+            if (IsGuest && !__instance.waitingForReset && __instance.anim != null && Of(__instance) is Flight flight)
             {
                 flight.Flies = __instance.anim.GetCurrentAnimatorStateInfo(0).fullPathHash;
                 flight.FliesFast = __instance.anim.speed;
@@ -444,7 +418,7 @@ namespace WolMultiplayer
                 flight.FlewPast |= AsksFirst(flight); // if the word finds it over, that burst is still to be shown
                 return false;
             }
-            _nth = WireFit.Byte("hits of a rebound", Count(__instance) + 1); // the game counts from 0 again after the last
+            _nth = WireFit.Byte("hits of a rebound", __instance.ricochetCounter + 1); // the game counts from 0 again after the last
             __state = new KeyValuePair<Flight, Entity>(flight, target);
             if (IsGuest && !(target is Destructible))
             {
@@ -529,7 +503,7 @@ namespace WolMultiplayer
         private static void StrikeAfterwards(Attack attack, Collider2D at)
         {
             if (attack == null || at == null || !at.gameObject.activeInHierarchy || !at.enabled) return;
-            if (at.GetComponentInParent<Destructible>() is Destructible prop && !prop.destroyed) Strike.Invoke(attack, new object[] { at });
+            if (at.GetComponentInParent<Destructible>() is Destructible prop && !prop.destroyed) attack.ExecuteAttack(at);
         }
 
         // The shot turns and plays its bounce at once.
@@ -563,7 +537,7 @@ namespace WolMultiplayer
             }
             Vector2 at = it.transform.position;
             flight.Looks.Add(() => StruckWallAt(it, at), Time.time);
-            if (++Count(it) >= it.ricochetAmount) HostsWord.EndFlight(it);
+            if (++it.ricochetCounter >= it.ricochetAmount) HostsWord.EndFlight(it);
             return true;
         }
 
@@ -590,7 +564,7 @@ namespace WolMultiplayer
         }
 
         private static bool EndsAtWalls(Projectile it) => !it.goThroughWalls && !(it is WaterBounceProjectile) && Array.IndexOf(Chains, it.GetType()) >= 0
-            && !(it is ThunderOrbProjectile orb && HasBurst(orb));
+            && !(it is ThunderOrbProjectile orb && orb.burstCreated);
 
         private static void TellTurn(Flight flight, byte way)
         {
@@ -607,10 +581,10 @@ namespace WolMultiplayer
         // The host's boomerang, or arrow with a second target, turned at a wall.
         private static void TurnedAtWall(Flight flight, Rebound word)
         {
-            if (flight.It is FlameReturner fire && QuickArc(fire)) // as in its HandleWallCollision
+            if (flight.It is FlameReturner fire && fire.quickArc) // as in its HandleWallCollision
             {
-                QuickArc(fire) = false;
-                ReturnBias(fire) = 10f;
+                fire.quickArc = false;
+                fire.returnBias = 10f;
             }
             if (HasStruck(flight, word)) return;
             ShowWall(flight, new Vector2(word.X, word.Y), new Vector2(word.X, word.Y));
@@ -624,7 +598,7 @@ namespace WolMultiplayer
             bool isOrb = it is ThunderOrbProjectile;
             // An orb can go on from a wall, so where it was counts. The others are over at any wall, but one that this one met after a touch that the host's never had was another one.
             bool struck = isOrb ? HasStruck(flight, word) : flight.SparkTime > float.MinValue && !(IsStraight(it) && flight.Log.Waits);
-            bool over = it == null || it.flagForReset || flight.Rests || flight.Ended || isOrb && OrbIsOver(orb!);
+            bool over = it == null || it.flagForReset || flight.Rests || flight.Ended || isOrb && orb!.destroyQueued;
             if (!FlightEnd.ShowsWall(struck, over, flight.Log.Waits || flight.Log.WentBack > 0))
             {
                 flight.HostIsOver = !isOrb; // whom it touches from now on, the host's never did
@@ -642,8 +616,8 @@ namespace WolMultiplayer
                 flight.Log.Walls++;
                 if (!HasShownIt(flight, word))
                 {
-                    HasBurst(orb!) = false;
-                    Burst.Invoke(it, new object[] { at });
+                    orb!.burstCreated = false;
+                    orb.CreateBurst(at);
                 }
                 ExplodesAt(it, at);
             }
@@ -697,10 +671,10 @@ namespace WolMultiplayer
                 Way = it is WaterBounceProjectile ? Heading.Of(speed.x, speed.y) : WayOf(it),
                 At = it.transform.position, Since = Time.time,
                 Until = Time.time + ChaosStopwatch.GetRemainingTime(it.flyStopwatchID),
-                Count = Count(it), Hit = it.TargetsHitList.ToArray(), OnItsWay = it is VoltSplinterProjectile splinter && HasHit(splinter),
+                Count = it.ricochetCounter, Hit = it.TargetsHitList.ToArray(), OnItsWay = it is VoltSplinterProjectile splinter && splinter.targetHit,
                 Speed = it.moveSpeed, FlyTime = it.flyTime,
-                HasHit = it is ShockDart dart ? DartHasHit(dart) : it is ShockSpear spear && SpearHasHit(spear),
-                Last = it is ShockSpear last ? SpearsLast(last) : null, LastAt = it is ShockSpear there ? SpearsPlace(there) : Vector2.zero,
+                HasHit = it is ShockDart dart ? dart.targetHit : it is ShockSpear spear && spear.targetHit,
+                Last = it is ShockSpear last ? last.lastHitEntity : null, LastAt = it is ShockSpear there ? there.targetHitPosition : Vector2.zero,
                 NoReflect = it.ignoreReflect, NoNegate = it.ignoreNegate, NoCollisions = it.ignoreProjectileCollisions,
 #if DEBUG
                 Walls = WallsStop(it)
@@ -715,30 +689,30 @@ namespace WolMultiplayer
         {
             it.moveSpeed = was.Speed;
             it.flyTime = was.FlyTime;
-            Count(it) = was.Count;
+            it.ricochetCounter = was.Count;
             it.flagForReset = false;
             it.TargetsHitList.Clear();
             it.TargetsHitList.AddRange(was.Hit);
-            if (it is ShockDart dart) DartHasHit(dart) = was.HasHit;
+            if (it is ShockDart dart) dart.targetHit = was.HasHit;
             if (!(it is ShockSpear spear)) return;
-            SpearsLast(spear) = was.Last;
-            SpearsPlace(spear) = was.LastAt;
-            if (was.HasHit || !SpearHasHit(spear)) return;
-            SpearHasHit(spear) = false;
-            SetMode.Invoke(spear, new object[] { "Flying" });
+            spear.lastHitEntity = was.Last;
+            spear.targetHitPosition = was.LastAt;
+            if (was.HasHit || !spear.targetHit) return;
+            spear.targetHit = false;
+            spear.SetMode("Flying");
             spear.ignoreReflect = was.NoReflect;
             spear.ignoreNegate = was.NoNegate;
             spear.ignoreProjectileCollisions = was.NoCollisions;
             if (spear.projectileLight != null) spear.projectileLight.SetActive(true);
-            if (SpearsGlow(spear) is ParticleEffect glow && glow != null && spear.wallCollider != null) // as in its Start
+            if (spear.lightningEmitter is ParticleEffect glow && glow != null && spear.wallCollider != null) // as in its Start
             {
                 // Stop has taken this away: the glow goes out once the spear is gone. Without it, it lay there until the next floor (rebound-3 2026-12-31_03-39-21, up to 99 s).
                 glow.reqFollowTrans = true;
                 glow.Play(10f, spear.wallCollider.transform.position, null, null, spear.wallCollider.transform, null, 0f, true);
             }
-            if (!SpearIsStronger(spear)) return;
-            SpearIsStronger(spear) = false;
-            if (spear.attackBox != null) spear.attackBox.ChangeAttackInfoLevel(SpearsLevel(spear) - 1);
+            if (!spear.ricochetCalled) return;
+            spear.ricochetCalled = false;
+            if (spear.attackBox != null) spear.attackBox.ChangeAttackInfoLevel(spear.ricochetAtkLevel - 1);
         }
 
         // It used to end here. But the host's flies on, a splinter around its wizard for up to 3.75 s, and what that one touched next was not shown
@@ -783,8 +757,8 @@ namespace WolMultiplayer
             ChaosStopwatch.Refresh(it.flyStopwatchID, left);
             if (it is VoltSplinterProjectile splinter)
             {
-                HasHit(splinter) = was.OnItsWay;
-                Orbits(splinter) = false; // it flies home first
+                splinter.targetHit = was.OnItsWay;
+                splinter.isOrbiting = false; // it flies home first
             }
             FlyOn(it, was.Way);
         }
@@ -803,12 +777,12 @@ namespace WolMultiplayer
         // Guest: the word about its touch is late, so most likely the host's did not touch that one and is still on its way around its wizard. Then this one flies there too.
         private static void TurnsHome(Flight flight, VoltSplinterProjectile it)
         {
-            if (flight.Rests || flight.Ended || flight.Over || flight.WasOnItsWay != null || !HasHit(it)) return;
+            if (flight.Rests || flight.Ended || flight.Over || flight.WasOnItsWay != null || !it.targetHit) return;
             int late = flight.Log.FirstLate(HeardTime);
             if (late == 0 || !flight.Befores.TryGetValue(late, out var was) || was.OnItsWay) return;
             flight.WasOnItsWay = Now(it);
-            HasHit(it) = false;
-            Orbits(it) = false; // it flies home first
+            it.targetHit = false;
+            it.isOrbiting = false; // it flies home first
         }
 
         // The word came after all.
@@ -816,8 +790,8 @@ namespace WolMultiplayer
         {
             if (flight.WasOnItsWay is not Before was || flight.Log.FirstLate(HeardTime) > 0) return;
             flight.WasOnItsWay = null;
-            HasHit(it) = true;
-            Orbits(it) = false;
+            it.targetHit = true;
+            it.isOrbiting = false;
             FliesAsBefore(it, was);
             FlyOn(it, was.Way);
         }
@@ -843,7 +817,7 @@ namespace WolMultiplayer
             if (NetManager.IsHost)
             {
 #if DEBUG
-                flight.Log.EndedAt(__instance.transform.position.x, __instance.transform.position.y, Count(__instance), __instance.ricochetAmount);
+                flight.Log.EndedAt(__instance.transform.position.x, __instance.transform.position.y, __instance.ricochetCounter, __instance.ricochetAmount);
 #endif
                 if (flight.End != null)
                 {
@@ -854,7 +828,7 @@ namespace WolMultiplayer
                 }
                 // A wall has been told already, and the last touch is told as such. Else its time was up: a guest's may have gone another way.
                 // Not a thunder archer's bolt: it goes on to nobody, and whom it hits PropSync tells. This word took the guest's away while it still lay on the bow.
-                else if (IsStraight(__instance) && __instance.parentEntity is Player && !flight.Told && flight.SparkTime == float.MinValue && Count(__instance) < __instance.ricochetAmount) TellGone(flight);
+                else if (IsStraight(__instance) && __instance.parentEntity is Player && !flight.Told && flight.SparkTime == float.MinValue && __instance.ricochetCounter < __instance.ricochetAmount) TellGone(flight);
                 flight.Told = true;
                 flight.End = null;
                 return true;
@@ -870,13 +844,13 @@ namespace WolMultiplayer
             if (_applying || !IsGuest || flight.Over)
             {
 #if DEBUG
-                flight.Log.EndedAt(__instance.transform.position.x, __instance.transform.position.y, Count(__instance), __instance.ricochetAmount);
+                flight.Log.EndedAt(__instance.transform.position.x, __instance.transform.position.y, __instance.ricochetCounter, __instance.ricochetAmount);
 #endif
                 return true;
             }
             if (flight.Rests) return false;
             if (__instance.destroyOnDisable && FlightEnd.WaitsForWord(IsStraight(__instance) && IsGuest && __instance.parentEntity is Player, flight.Touching || flight.Ended || flight.Log.Waits, flight.Log.Lost,
-                flight.HostIsOver || flight.SparkTime > float.MinValue || __instance.flagForReset, Count(__instance) < __instance.ricochetAmount))
+                flight.HostIsOver || flight.SparkTime > float.MinValue || __instance.flagForReset, __instance.ricochetCounter < __instance.ricochetAmount))
             {
                 ShowsItsEnd(flight);
                 return false;
@@ -900,16 +874,13 @@ namespace WolMultiplayer
             if (!flight.Touching && (!(flight.Ended || IsStraight(__instance)) || !flight.Log.Waits))
             {
 #if DEBUG
-                flight.Log.EndedAt(__instance.transform.position.x, __instance.transform.position.y, Count(__instance), __instance.ricochetAmount);
+                flight.Log.EndedAt(__instance.transform.position.x, __instance.transform.position.y, __instance.ricochetCounter, __instance.ricochetAmount);
 #endif
                 return true;
             }
             flight.Rests = true;
             return false;
         }
-
-        private static readonly AccessTools.FieldRef<Projectile, int> LifeOf = AccessTools.FieldRefAccess<Projectile, int>("lifeStopwatchID");
-        private static readonly AccessTools.FieldRef<ShockDart, ParticleSystem?> GlowOf = AccessTools.FieldRefAccess<ShockDart, ParticleSystem?>("lightPartSys");
         private static bool IsOwn(Projectile it) => IsGuest && it.parentEntity is Player wizard && wizard.playerID == NetManager.OwnSlot;
 
         // The own dart is ahead of the host's word. The host's touched a wizard 1.5 units before the end of its flight, turned and flew on; the guest's had passed that place, and was over when the
@@ -927,9 +898,9 @@ namespace WolMultiplayer
 #endif
             if (it is ShockDart dart)
             {
-                if (GlowOf(dart) != null)
+                if (dart.lightPartSys != null)
                 {
-                    flight.Glow = GlowOf(dart)!;
+                    flight.Glow = dart.lightPartSys!;
                     flight.GlowAt = flight.Glow.transform.localPosition;
                     flight.Glow.Stop();
                     flight.Glow.transform.SetParent(null);
@@ -954,7 +925,7 @@ namespace WolMultiplayer
             flight.Unseen = true;
             flight.Over = true;
             ChaosStopwatch.Stop(it.flyStopwatchID);
-            ChaosStopwatch.Stop(LifeOf(it));
+            ChaosStopwatch.Stop(it.lifeStopwatchID);
             if (flight.Glow != null) UnityEngine.Object.Destroy(flight.Glow.gameObject, 0.25f);
             UnityEngine.Object.Destroy(it.gameObject);
         }
@@ -984,7 +955,7 @@ namespace WolMultiplayer
         {
             if (!(it is WaterBounceProjectile water) || !_bounced.Contains(it)) return 0;
             // A crate or an icicle: the game sets impactPoint only at a wall.
-            Vector2 towards = (Of(it)?.Thing is Vector2 thing ? thing : ImpactPoint(water)) - (Vector2)it.transform.position;
+            Vector2 towards = (Of(it)?.Thing is Vector2 thing ? thing : water.impactPoint) - (Vector2)it.transform.position;
             return Heading.Of(towards.x, towards.y);
         }
 
@@ -996,7 +967,7 @@ namespace WolMultiplayer
             var towards = new Vector2(x, y);
             Vector2 at = it.transform.position;
             var wall = Physics2D.Raycast(at, towards, SinceTheWall, ChaosCollisions.layerAllWallAndObst);
-            Splash.Invoke(it, new object[] { wall.collider != null ? wall.point : at + OffTheWall * towards, towards }); // the flight is over: not held (LooksWait)
+            ((WaterBounceProjectile)it).OnImpact(wall.collider != null ? wall.point : at + OffTheWall * towards, towards); // the flight is over: not held (LooksWait)
             if (wall.collider != null && wall.collider.GetComponentInParent<Destructible>() != null)
                 PoolManager.GetPoolItem<HitSparkEmitter>().EmitSingle(HitSparkType.Small, at, at, null, null, 0f);
             else StruckWallAt(it, at);
@@ -1124,21 +1095,21 @@ namespace WolMultiplayer
         }
 
         // A splinter that has just touched its nth one and found nobody to go on to.
-        private static bool GoesHome(Projectile it, int nth) => it is VoltSplinterProjectile splinter && !HasHit(splinter) && !it.flagForReset && nth < it.ricochetAmount;
+        private static bool GoesHome(Projectile it, int nth) => it is VoltSplinterProjectile splinter && !splinter.targetHit && !it.flagForReset && nth < it.ricochetAmount;
 
         /// <summary>Guest: the splinter goes on to somebody, or home to its wizard, as the host's did after the touch of this word.</summary>
         /// <param name="until">When its flight was to be over before that touch: only one that goes on gets its whole time anew.</param>
         private static void GoesAsHosts(Flight flight, VoltSplinterProjectile it, bool on, float until)
         {
-            if (HasHit(it) != on)
+            if (it.targetHit != on)
             {
                 flight.Log.Homeward++;
                 float left = on ? it.flyTime : until - Time.time;
                 if (left > 0f) ChaosStopwatch.Refresh(it.flyStopwatchID, left);
                 else HostsWord.EndFlight(it); // it is over in its next Update
-                HasHit(it) = on;
+                it.targetHit = on;
             }
-            Orbits(it) = false; // it flies home first
+            it.isOrbiting = false; // it flies home first
             if (!on) it.TargetsHitList.Clear(); // as the game does then
         }
 
@@ -1158,7 +1129,7 @@ namespace WolMultiplayer
             }
         }
 
-        private static bool GoesOn(Projectile it) => !it.flagForReset && Count(it) < it.ricochetAmount && !ChaosStopwatch.Check(it.flyStopwatchID)
+        private static bool GoesOn(Projectile it) => !it.flagForReset && it.ricochetCounter < it.ricochetAmount && !ChaosStopwatch.Check(it.flyStopwatchID)
             && (it.nextTargetInfo != null || !(it is VoltSplinterProjectile)); // that one goes back to its wizard
 
         // -- The water shot at a wall, and every shot at a thing that breaks -----------------------
@@ -1191,7 +1162,7 @@ namespace WolMultiplayer
             flight.Looks.Bounced(flight.Log.Bounces.Length);
             if (!NetManager.IsHost) return;
             var word = Word(flight, WireFit.Byte("bounces of a shot", flight.Log.Bounces.Length), null, way);
-            word.EnemyId = WireFit.Byte("targets of a shot", Count(flight.It), Rebound.MostCounted);
+            word.EnemyId = WireFit.Byte("targets of a shot", flight.It.ricochetCounter, Rebound.MostCounted);
             NetManager.SendMsg(MsgType.Rebound, ReboundWire.Write(word));
         }
 
@@ -1279,14 +1250,14 @@ namespace WolMultiplayer
             var flight = _flights.Find(f => f.Id == turn.Flight);
             if (flight == null) return false;
 #if DEBUG
-            if (TimeIsUpFirst && turn.Nth > 0 && flight.It is ThunderOrbProjectile early && early != null && !OrbIsOver(early))
+            if (TimeIsUpFirst && turn.Nth > 0 && flight.It is ThunderOrbProjectile early && early != null && !early.destroyQueued)
             {
                 Place(early, turn);
                 early.ResetProjectile();
             }
 #endif
             if (turn.IsAtWall && Array.IndexOf(Chains, flight.It.GetType()) >= 0 && !(flight.It is WaterBounceProjectile)) EndedAtWall(flight, turn);
-            else if (flight.It is ThunderOrbProjectile orb && (orb == null || OrbIsOver(orb)))
+            else if (flight.It is ThunderOrbProjectile orb && (orb == null || orb.destroyQueued))
             {
                 if (turn.IsGone) OrbIsGone(flight, orb!, turn);
                 else BurstAfterwards(flight, orb!, turn);
@@ -1331,8 +1302,8 @@ namespace WolMultiplayer
         {
             ThrottledLog.Info("rebound", $"[Rebound] The orb is over here, it bursts at ({turn.X:F1}, {turn.Y:F1}) too", burst: 5);
             flight.Log.Afterwards++;
-            HasBurst(orb) = false;
-            Burst.Invoke(orb, new object[] { new Vector2(turn.X, turn.Y) });
+            orb.burstCreated = false;
+            orb.CreateBurst(new Vector2(turn.X, turn.Y));
         }
 
         private static void Show(Flight flight, Rebound turn)
@@ -1362,8 +1333,8 @@ namespace WolMultiplayer
                     case FlightFix.Shift:
                         Move(it.transform, dx, dy);
                         // What turned with it.
-                        if (it is ShockBoomerang shock && Partner(shock) != null) Move(Partner(shock)!, dx, dy);
-                        if (it is SwordThrowProjectile sword && Shadow(sword) != null) Move(Shadow(sword)!.transform, dx, dy);
+                        if (it is ShockBoomerang shock && shock.otherTrans != null) Move(shock.otherTrans!, dx, dy);
+                        if (it is SwordThrowProjectile sword && sword.empoweredSTP != null) Move(sword.empoweredSTP!.transform, dx, dy);
                         if (it is FireBoomerang) BendAsHosts(flight, turn.Way);
                         else FlyOn(it, turn.Way);
                         break;
@@ -1390,14 +1361,14 @@ namespace WolMultiplayer
                         float flown = Vector2.Distance(it.transform.position, left);
                         Heading.Read(turn.Way, out float x, out float y);
                         it.transform.position = new Vector3(turn.X + x * flown, turn.Y + y * flown, it.transform.position.z);
-                        if (turn.IsBounce) Count(it) = turn.EnemyId;
+                        if (turn.IsBounce) it.ricochetCounter = turn.EnemyId;
                         FlyOn(it, turn.Way);
                         if (splinter != null) GoesAsHosts(flight, splinter, turn.Way != 0, until);
                         break;
                     case FlightFix.Touch:
                         Place(it, turn);
                         var target = TargetOf(turn);
-                        Count(it) = turn.Nth - 1;
+                        it.ricochetCounter = turn.Nth - 1;
                         it.flagForReset = false;
                         if (target != null && target.hurtBoxCollider != null)
                         {
@@ -1411,12 +1382,12 @@ namespace WolMultiplayer
                         else
                         {
                             // Gone at once as it died, like a seeker. An orb's burst is its whole blow (BurstAfterwards), and needs nobody.
-                            Count(it) = turn.Nth;
+                            it.ricochetCounter = turn.Nth;
                             if (it is ThunderOrbProjectile burst)
                             {
-                                HasBurst(burst) = false;
-                                Burst.Invoke(burst, new object[] { new Vector2(turn.X, turn.Y) });
-                                HasBurst(burst) = false; // as OnRicochet: it bursts at its end too
+                                burst.burstCreated = false;
+                                burst.CreateBurst(new Vector2(turn.X, turn.Y));
+                                burst.burstCreated = false; // as OnRicochet: it bursts at its end too
                             }
                         }
                         FlyOn(it, turn.Way);
@@ -1429,7 +1400,7 @@ namespace WolMultiplayer
                         Heading.Read(turn.Way, out float awayX, out float awayY);
                         Vector2 came = it.rigidbody2D.velocity.normalized;
                         it.transform.position = new Vector3(turn.X + awayX * OffTheWall, turn.Y + awayY * OffTheWall, it.transform.position.z);
-                        Count(it) = turn.EnemyId;
+                        it.ricochetCounter = turn.EnemyId;
                         _bounced.Remove(it);
                         flight.PutAt = it.transform.position;
                         flight.PutTime = Time.time;
@@ -1447,7 +1418,7 @@ namespace WolMultiplayer
                             {
                                 FlightLog.TowardsWall(came.x, came.y, awayX, awayY, out float wallX, out float wallY);
                                 var towards = new Vector2(wallX, wallY);
-                                Splash.Invoke(it, new object[] { new Vector2(turn.X, turn.Y) + OffTheWall * towards, towards });
+                                ((WaterBounceProjectile)it).OnImpact(new Vector2(turn.X, turn.Y) + OffTheWall * towards, towards);
                             }
                         }
                         break;
@@ -1463,7 +1434,7 @@ namespace WolMultiplayer
         {
             var place = it.transform.position;
             it.transform.position = new Vector3(wall.point.x, wall.point.y, place.z);
-            Splash.Invoke(it, new object[] { wall.point, -wall.normal });
+            ((WaterBounceProjectile)it).OnImpact(wall.point, -wall.normal);
             it.transform.position = place;
             if (wall.collider.GetComponentInParent<Destructible>() == null)
             {

@@ -21,22 +21,22 @@ namespace WolMultiplayer
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(OwnHud), name);
             yield return () =>
             {
-                h.Patch(AccessTools.Method(typeof(GameUI), "ClaimLowerHUD"), prefix: Own(nameof(ClaimPrefix)));
-                h.Patch(AccessTools.Method(typeof(GameUI), "ToggleLowerHud"), prefix: Own(nameof(TogglePrefix)));
-                h.Patch(AccessTools.Method(typeof(CharacterSelectUI), "Update"), prefix: Own(nameof(JoinPanelsPrefix)),
+                h.Patch(AccessTools.Method(typeof(GameUI), nameof(GameUI.ClaimLowerHUD)), prefix: Own(nameof(ClaimPrefix)));
+                h.Patch(AccessTools.Method(typeof(GameUI), nameof(GameUI.ToggleLowerHud)), prefix: Own(nameof(TogglePrefix)));
+                h.Patch(AccessTools.Method(typeof(CharacterSelectUI), nameof(CharacterSelectUI.Update)), prefix: Own(nameof(JoinPanelsPrefix)),
                     postfix: Own(nameof(JoinPanelsPostfix)));
-                h.Patch(AccessTools.Method(typeof(CameraHurtEffect), "FlashRed"), prefix: Own(nameof(HurtBorderPrefix)));
+                h.Patch(AccessTools.Method(typeof(CameraHurtEffect), nameof(CameraHurtEffect.FlashRed)), prefix: Own(nameof(HurtBorderPrefix)));
             };
             yield return () =>
             {
                 // These refresh the arcana on a wizard's bar without asking whether it has one.
                 foreach (var place in new[]
                 {
-                    AccessTools.Method(typeof(Player), "PickUpSkill"),
-                    AccessTools.Method(typeof(Player), "RemoveSkill", new[] { typeof(Player.SkillState) }),
-                    AccessTools.Method(typeof(Player), "RandomizeBuild"),
-                    AccessTools.Method(typeof(ChallengeMerchant), "EditPlayerSkills"),
-                    AccessTools.Method(typeof(MuseumNpc), "AssignSkillToPlayers"),
+                    AccessTools.Method(typeof(Player), nameof(Player.PickUpSkill)),
+                    AccessTools.Method(typeof(Player), nameof(Player.RemoveSkill), new[] { typeof(Player.SkillState) }),
+                    AccessTools.Method(typeof(Player), nameof(Player.RandomizeBuild)),
+                    AccessTools.Method(typeof(ChallengeMerchant), nameof(ChallengeMerchant.EditPlayerSkills)),
+                    AccessTools.Method(typeof(MuseumNpc), nameof(MuseumNpc.AssignSkillToPlayers)),
                 })
                     h.Patch(place, transpiler: Own(nameof(RefreshIfThereIsABar)));
             };
@@ -44,12 +44,12 @@ namespace WolMultiplayer
             {
                 foreach (var place in new[]
                 {
-                    AccessTools.Method(typeof(EmpowerArcanaOnStageLoad), "SetEmpoweredStatus"),
-                    AccessTools.Method(typeof(RandomSkillAfterUse), "HandleSkillUse"),
-                    AccessTools.Method(typeof(Epilogue), "LoadPlayerMuseumSpells"),
-                    AccessTools.Method(typeof(LoadoutUI), "EquipSelected"),
-                    AccessTools.Method(typeof(EquipWindowUI), "Update"),
-                    AccessTools.Method(typeof(SpellBookUI), "AssignPlayerSkill"),
+                    AccessTools.Method(typeof(EmpowerArcanaOnStageLoad), nameof(EmpowerArcanaOnStageLoad.SetEmpoweredStatus)),
+                    AccessTools.Method(typeof(RandomSkillAfterUse), nameof(RandomSkillAfterUse.HandleSkillUse)),
+                    AccessTools.Method(typeof(Epilogue), nameof(Epilogue.LoadPlayerMuseumSpells)),
+                    AccessTools.Method(typeof(LoadoutUI), nameof(LoadoutUI.EquipSelected)),
+                    AccessTools.Method(typeof(EquipWindowUI), nameof(EquipWindowUI.Update)),
+                    AccessTools.Method(typeof(SpellBookUI), nameof(SpellBookUI.AssignPlayerSkill)),
                 })
                     h.Patch(place, transpiler: Own(nameof(RefreshIfThereIsABar)));
             };
@@ -101,18 +101,15 @@ namespace WolMultiplayer
             var panel = CharacterSelectUI.P2CharacterSelectUI;
             if (panel == null || !panel.activated) return;
             _panelHidden = NetManager.HostsSession;
-            bool drawn = !_panelHidden && !(bool)PanelClaimed.GetValue(panel);
+            bool drawn = !_panelHidden && !panel.inputDeviceClaimed;
             PanelBack(panel).enabled = drawn;
             PanelPrompt(panel).SetActive(drawn);
         }
 
         private static bool _panelHidden;
-        private static readonly FieldInfo PanelClaimed = AccessTools.Field(typeof(PlayerCharacterSelectUI), "inputDeviceClaimed");
-        private static readonly FieldInfo BackField = AccessTools.Field(typeof(PlayerCharacterSelectUI), "joinPromptBG");
-        private static readonly FieldInfo PromptField = AccessTools.Field(typeof(PlayerCharacterSelectUI), "joinPrompt");
 
-        private static Image PanelBack(PlayerCharacterSelectUI panel) => (Image)BackField.GetValue(panel);
-        private static GameObject PanelPrompt(PlayerCharacterSelectUI panel) => (GameObject)PromptField.GetValue(panel);
+        private static Image PanelBack(PlayerCharacterSelectUI panel) => panel.joinPromptBG;
+        private static GameObject PanelPrompt(PlayerCharacterSelectUI panel) => panel.joinPrompt;
 
 #if DEBUG
         /// <summary>Whether this player is asked to join where that is not up to them.</summary>
@@ -131,8 +128,8 @@ namespace WolMultiplayer
         private static IEnumerable<CodeInstruction> RefreshIfThereIsABar(IEnumerable<CodeInstruction> instructions)
         {
             var code = new List<CodeInstruction>(instructions);
-            var bar = AccessTools.Field(typeof(Player), "lowerHUD");
-            var refresh = AccessTools.Method(typeof(CooldownUI), "RefreshEntries");
+            var bar = AccessTools.Field(typeof(Player), nameof(Player.lowerHUD));
+            var refresh = AccessTools.Method(typeof(CooldownUI), nameof(CooldownUI.RefreshEntries));
             int changed = 0;
             for (int i = 0; i + 2 < code.Count; i++)
             {

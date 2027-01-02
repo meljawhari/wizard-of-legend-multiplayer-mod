@@ -45,103 +45,27 @@ namespace WolMultiplayer
 
         private static readonly SpentShots<Sequel> _spent = new SpentShots<Sequel>();
         private static readonly LaterList<Transform?> _later = new LaterList<Transform?>(); // null: it needs nobody
-
-        private static AccessTools.FieldRef<CurrentBurst, Transform> Met = null!;
-        private static AccessTools.FieldRef<CurrentBurst, string> Category = null!, Id = null!;
-        private static AccessTools.FieldRef<CurrentBurst, int> Level = null!, Hits = null!;
-        private static AccessTools.FieldRef<CurrentBurst, bool> Ultimate = null!;
-
-        private static AccessTools.FieldRef<WaterBallProjectile, bool> WaterMet = null!, WaterFlies = null!, WaterUltimate = null!;
-        private static AccessTools.FieldRef<WaterBallProjectile, int> WaterHits = null!;
-        private static AccessTools.FieldRef<WaterBallProjectile, float> WaterPause = null!, WaterSlower = null!;
-        private static AccessTools.FieldRef<ExplodingBoulder, bool> BoulderMet = null!, BoulderFlies = null!;
-        private static AccessTools.FieldRef<ExplodingBoulder, int> BoulderHits = null!;
-        private static AccessTools.FieldRef<ExplodingBoulder, float> BoulderPause = null!;
-        private static AccessTools.FieldRef<WindArcherChargedArrow, bool> ArrowMet = null!;
-        private static AccessTools.FieldRef<WindArcherChargedArrow, int> ArrowHits = null!;
-        private static AccessTools.FieldRef<WindArcherChargedArrow, float> ArrowPause = null!;
-        private static AccessTools.FieldRef<ChaosBall, bool> ChaosMet = null!, IsMain = null!, Homes = null!;
-        private static AccessTools.FieldRef<ChaosBall, List<ChaosBall>?> Small = null!;
-        private static System.Reflection.MethodInfo WaterBurst = null!, SetColliders = null!, GoFor = null!;
         private const float BoulderSpeed = 3f, ArrowSpeed = 5f; // once they have met somebody, in their OnTargetHit
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(652, "late lightning", Tick); // the word is followed at 651
 
         private static void Patch(Harmony h)
         {
-            Met = AccessTools.FieldRefAccess<CurrentBurst, Transform>("targetTrans");
-            Category = AccessTools.FieldRefAccess<CurrentBurst, string>("skillCat");
-            Id = AccessTools.FieldRefAccess<CurrentBurst, string>("skillID");
-            Level = AccessTools.FieldRefAccess<CurrentBurst, int>("skillLv");
-            Hits = AccessTools.FieldRefAccess<CurrentBurst, int>("hitCount");
-            Ultimate = AccessTools.FieldRefAccess<CurrentBurst, bool>("skillUlt");
-            WaterMet = AccessTools.FieldRefAccess<WaterBallProjectile, bool>("targetHit");
-            WaterFlies = AccessTools.FieldRefAccess<WaterBallProjectile, bool>("released");
-            WaterUltimate = AccessTools.FieldRefAccess<WaterBallProjectile, bool>("isUltimate");
-            WaterHits = AccessTools.FieldRefAccess<WaterBallProjectile, int>("currentCharge");
-            WaterPause = AccessTools.FieldRefAccess<WaterBallProjectile, float>("hitDelay");
-            WaterSlower = AccessTools.FieldRefAccess<WaterBallProjectile, float>("slowDownMultiplier");
-            BoulderMet = AccessTools.FieldRefAccess<ExplodingBoulder, bool>("targetHit");
-            BoulderFlies = AccessTools.FieldRefAccess<ExplodingBoulder, bool>("released");
-            BoulderHits = AccessTools.FieldRefAccess<ExplodingBoulder, int>("currentCharge");
-            BoulderPause = AccessTools.FieldRefAccess<ExplodingBoulder, float>("hitDelay");
-            ArrowMet = AccessTools.FieldRefAccess<WindArcherChargedArrow, bool>("targetHit");
-            ArrowHits = AccessTools.FieldRefAccess<WindArcherChargedArrow, int>("hitCount");
-            ArrowPause = AccessTools.FieldRefAccess<WindArcherChargedArrow, float>("hitDelay");
-            ChaosMet = AccessTools.FieldRefAccess<ChaosBall, bool>("targetHit");
-            IsMain = AccessTools.FieldRefAccess<ChaosBall, bool>("isMain");
-            Homes = AccessTools.FieldRefAccess<ChaosBall, bool>("homingStarted");
-            Small = AccessTools.FieldRefAccess<ChaosBall, List<ChaosBall>?>("subProjList");
-            WaterBurst = Method(typeof(WaterBallProjectile), "CreateWaterBurst");
-            SetColliders = Method(typeof(ChaosBall), "EnableColliders");
-            GoFor = Method(typeof(ChaosBall), "InitHoming");
             // A wall ends these two as a meeting does: the game marks them as having met somebody, and takes their way from them.
-            h.Patch(Method(typeof(WaterBallProjectile), "HandleWallCollision"), prefix: new HarmonyMethod(typeof(LateBursts), nameof(WaterAtWall)));
-            h.Patch(Method(typeof(ExplodingBoulder), "HandleWallCollision"), prefix: new HarmonyMethod(typeof(LateBursts), nameof(BoulderAtWall)));
-            WaterWall = AccessTools.FieldRefAccess<WaterBallProjectile, bool>("hitWall");
-            BoulderWall = AccessTools.FieldRefAccess<ExplodingBoulder, bool>("hitWall");
+            h.Patch(Method(typeof(WaterBallProjectile), nameof(WaterBallProjectile.HandleWallCollision)), prefix: new HarmonyMethod(typeof(LateBursts), nameof(WaterAtWall)));
+            h.Patch(Method(typeof(ExplodingBoulder), nameof(ExplodingBoulder.HandleWallCollision)), prefix: new HarmonyMethod(typeof(LateBursts), nameof(BoulderAtWall)));
             Before(typeof(CurrentBurst), nameof(Ends));
             Before(typeof(WaterBallProjectile), nameof(WaterEnds));
             Before(typeof(ExplodingBoulder), nameof(BoulderEnds));
             Before(typeof(WindArcherChargedArrow), nameof(ArrowEnds));
             Before(typeof(ChaosBall), nameof(ChaosEnds));
             Before(typeof(ChaosLunge), nameof(LungeEnds));
-            LungeCategory = AccessTools.FieldRefAccess<ChaosLunge, string>("skillCat");
-            LungeId = AccessTools.FieldRefAccess<ChaosLunge, string>("skillID");
-            LungeLevel = AccessTools.FieldRefAccess<ChaosLunge, int>("skillLv");
+            h.Patch(Method(typeof(ChaosPillar), nameof(ChaosPillar.StopAttack)), prefix: new HarmonyMethod(typeof(LateBursts), nameof(PillarEnds)));
+            h.Patch(Method(typeof(ChaosBeam), nameof(ChaosBeam.StopBeam)), prefix: new HarmonyMethod(typeof(LateBursts), nameof(BeamEnds)));
+            h.Patch(Method(typeof(ChaosCircle), nameof(ChaosCircle.HandleAudio)), prefix: new HarmonyMethod(typeof(LateBursts), nameof(CircleEnds)));
+            h.Patch(Method(typeof(LightningSword), nameof(LightningSword.OnDestroy)), prefix: new HarmonyMethod(typeof(LateBursts), nameof(SwordEnds)));
 
-            PillarMet = AccessTools.FieldRefAccess<ChaosPillar, bool>("targetHit");
-            PillarOver = AccessTools.FieldRefAccess<ChaosPillar, bool>("attackComplete");
-            PillarPicture = AccessTools.FieldRefAccess<ChaosPillar, Animator>("anim");
-            PillarSparks = AccessTools.FieldRefAccess<ChaosPillar, ParticleSystem>("chaosEmitter");
-            PillarSound = Method(typeof(ChaosPillar), "HandleAudio");
-            h.Patch(Method(typeof(ChaosPillar), "StopAttack"), prefix: new HarmonyMethod(typeof(LateBursts), nameof(PillarEnds)));
-
-            BeamMet = AccessTools.FieldRefAccess<ChaosBeam, bool>("targetHit");
-            BeamBurns = AccessTools.FieldRefAccess<Beam, bool>("beamActive");
-            BeamWide = AccessTools.FieldRefAccess<ChaosBeam, float>("expandedWidth");
-            BeamThick = AccessTools.FieldRefAccess<Beam, float>("beamThickness");
-            BeamReach = AccessTools.FieldRefAccess<Beam, float>("currentMaxRange");
-            BeamMost = AccessTools.FieldRefAccess<Beam, float>("maxRange");
-            BeamPicture = AccessTools.FieldRefAccess<Beam, SpriteRenderer>("beamSprite");
-            BeamTip = AccessTools.FieldRefAccess<Beam, Transform>("beamTipTrans");
-            BeamRoot = AccessTools.FieldRefAccess<Beam, GameObject>("beamStartObj");
-            BeamSparks = AccessTools.FieldRefAccess<ChaosBeam, ParticleSystem>("lightningEmitter");
-            h.Patch(Method(typeof(ChaosBeam), "StopBeam"), prefix: new HarmonyMethod(typeof(LateBursts), nameof(BeamEnds)));
-
-            CircleMet = AccessTools.FieldRefAccess<ChaosCircle, bool>("targetHit");
-            CircleOver = AccessTools.FieldRefAccess<ChaosCircle, bool>("attackComplete");
-            CirclePicture = AccessTools.FieldRefAccess<ChaosCircle, Animator>("anim");
-            CircleSparks = AccessTools.FieldRefAccess<ChaosCircle, ParticleSystem>("chaosEmitter");
-            h.Patch(Method(typeof(ChaosCircle), "HandleAudio"), prefix: new HarmonyMethod(typeof(LateBursts), nameof(CircleEnds)));
-
-            SwordMet = AccessTools.FieldRefAccess<LightningSword, Transform?>("targetTrans");
-            SwordWay = AccessTools.FieldRefAccess<LightningSword, Vector2>("atkVec");
-            SwordAttack = AccessTools.FieldRefAccess<LightningSword, Attack>("attack");
-            AttackOwner = AccessTools.FieldRefAccess<ComponentBase, Entity>("entityScript");
-            h.Patch(Method(typeof(LightningSword), "OnDestroy"), prefix: new HarmonyMethod(typeof(LateBursts), nameof(SwordEnds)));
-
-            void Before(Type type, string mine) => h.Patch(Method(type, "ResetProjectile"), prefix: new HarmonyMethod(typeof(LateBursts), mine));
+            void Before(Type type, string mine) => h.Patch(Method(type, nameof(ChaosLunge.ResetProjectile)), prefix: new HarmonyMethod(typeof(LateBursts), mine));
         }
 
         // In a frame of their own: with those above they would be too many for one.
@@ -149,22 +73,15 @@ namespace WolMultiplayer
         {
             yield return () =>
             {
-                FalconBlows = AccessTools.FieldRefAccess<WindFalcon, int>("maxHits");
-                IsCalled = AccessTools.FieldRefAccess<WindFalcon, bool>("skipInitialAirBurst");
                 var ends = new HarmonyMethod(typeof(LateBursts), nameof(FalconEnds));
-                h.Patch(Method(typeof(WindFalcon), "ResetProjectile"), prefix: ends);
-                h.Patch(Method(typeof(WindFalcon), "HandleWallCollision"), prefix: ends);
+                h.Patch(Method(typeof(WindFalcon), nameof(WindFalcon.ResetProjectile)), prefix: ends);
+                h.Patch(Method(typeof(WindFalcon), nameof(WindFalcon.HandleWallCollision)), prefix: ends);
             };
         }
 
-        private static AccessTools.FieldRef<ChaosPillar, bool> PillarMet = null!, PillarOver = null!;
-        private static AccessTools.FieldRef<ChaosPillar, Animator> PillarPicture = null!;
-        private static AccessTools.FieldRef<ChaosPillar, ParticleSystem> PillarSparks = null!;
-        private static System.Reflection.MethodInfo PillarSound = null!;
-
         private static void PillarEnds(ChaosPillar __instance)
         {
-            if (PillarMet(__instance) || !NetManager.IsConnected || NetManager.IsHost) return;
+            if (__instance.targetHit || !NetManager.IsConnected || NetManager.IsHost) return;
             int caster = ArcanaMeets.CasterOf(__instance);
             if (caster >= 0) PillarSpent(caster, __instance);
         }
@@ -179,32 +96,23 @@ namespace WolMultiplayer
         private static int GoesOn(ChaosPillar pillar, Entity target)
         {
             if (pillar == null) return 0;
-            PillarOver(pillar) = false;
-            PillarPicture(pillar).Play("Burst", -1, 0f);
-            var sparks = PillarSparks(pillar);
+            pillar.attackComplete = false;
+            pillar.anim.Play("Burst", -1, 0f);
+            var sparks = pillar.chaosEmitter;
             if (sparks != null)
             {
                 var emission = sparks.emission;
                 emission.enabled = true;
                 sparks.Play();
             }
-            PillarSound.Invoke(pillar, new object[] { true });
+            pillar.HandleAudio(true);
             ArcanaMeets.MeetsByWord(Catcher.ChaosPillar, pillar, target);
             return 1;
         }
 
-        private static AccessTools.FieldRef<ChaosBeam, bool> BeamMet = null!;
-        private static AccessTools.FieldRef<Beam, bool> BeamBurns = null!;
-        private static AccessTools.FieldRef<ChaosBeam, float> BeamWide = null!;
-        private static AccessTools.FieldRef<Beam, float> BeamThick = null!, BeamReach = null!, BeamMost = null!;
-        private static AccessTools.FieldRef<Beam, SpriteRenderer> BeamPicture = null!;
-        private static AccessTools.FieldRef<Beam, Transform> BeamTip = null!;
-        private static AccessTools.FieldRef<Beam, GameObject> BeamRoot = null!;
-        private static AccessTools.FieldRef<ChaosBeam, ParticleSystem> BeamSparks = null!;
-
         private static void BeamEnds(ChaosBeam __instance)
         {
-            if (BeamMet(__instance) || !NetManager.IsConnected || NetManager.IsHost) return;
+            if (__instance.targetHit || !NetManager.IsConnected || NetManager.IsHost) return;
             int caster = ArcanaMeets.CasterOf(__instance);
             if (caster >= 0) BeamSpent(caster, __instance);
         }
@@ -219,25 +127,21 @@ namespace WolMultiplayer
         private static int BurnsOn(ChaosBeam beam, Entity target)
         {
             if (beam == null) return 0;
-            BeamBurns(beam) = true;
-            BeamThick(beam) = BeamWide(beam);
-            BeamReach(beam) = BeamMost(beam);
-            BeamPicture(beam).enabled = true;
-            BeamTip(beam).gameObject.SetActive(true);
-            BeamRoot(beam).SetActive(true);
-            BeamSparks(beam).Play();
+            beam.beamActive = true;
+            beam.beamThickness = beam.expandedWidth;
+            beam.currentMaxRange = beam.maxRange;
+            beam.beamSprite.enabled = true;
+            beam.beamTipTrans.gameObject.SetActive(true);
+            beam.beamStartObj.SetActive(true);
+            beam.lightningEmitter.Play();
             ArcanaMeets.MeetsByWord(Catcher.ChaosBeam, beam, target);
             return 1;
         }
 
-        private static AccessTools.FieldRef<ChaosCircle, bool> CircleMet = null!, CircleOver = null!;
-        private static AccessTools.FieldRef<ChaosCircle, Animator> CirclePicture = null!;
-        private static AccessTools.FieldRef<ChaosCircle, ParticleSystem> CircleSparks = null!;
-
         // The game ends it in the middle of FixedUpdate, and stops its sound just after that.
         private static void CircleEnds(ChaosCircle __instance, bool __0)
         {
-            if (__0 || !CircleOver(__instance) || CircleMet(__instance) || !NetManager.IsConnected || NetManager.IsHost) return;
+            if (__0 || !__instance.attackComplete || __instance.targetHit || !NetManager.IsConnected || NetManager.IsHost) return;
             int caster = ArcanaMeets.CasterOf(__instance);
             if (caster >= 0) CircleSpent(caster, __instance);
         }
@@ -246,52 +150,43 @@ namespace WolMultiplayer
         {
             Vector2 at = circle.transform.position;
             // The picture that dissolves begins only with the next step of the animator: this is still the one of a circle that burns.
-            int picture = CirclePicture(circle).GetCurrentAnimatorStateInfo(0).shortNameHash;
+            int picture = circle.anim.GetCurrentAnimatorStateInfo(0).shortNameHash;
             _spent.Add(KeyOf(Catcher.ChaosCircle, caster), at.x, at.y, 0f, 0f, Time.time, (where, target) => BurnsOn(circle, picture, target), AttackDice.SeedOf(circle));
         }
 
         private static int BurnsOn(ChaosCircle circle, int picture, Entity target)
         {
             if (circle == null) return 0;
-            CircleOver(circle) = false;
-            CirclePicture(circle).Play(picture, -1, 0f);
-            CircleSparks(circle).Play();
+            circle.attackComplete = false;
+            circle.anim.Play(picture, -1, 0f);
+            circle.chaosEmitter.Play();
             ArcanaMeets.MeetsByWord(Catcher.ChaosCircle, circle, target);
             return 1;
         }
 
-        private static AccessTools.FieldRef<LightningSword, Transform?> SwordMet = null!;
-        private static AccessTools.FieldRef<LightningSword, Vector2> SwordWay = null!;
-
-        private static AccessTools.FieldRef<LightningSword, Attack> SwordAttack = null!;
-        private static AccessTools.FieldRef<ComponentBase, Entity> AttackOwner = null!;
-
         private static void SwordEnds(LightningSword __instance)
         {
-            if (!ReferenceEquals(SwordMet(__instance), null) || !NetManager.IsConnected || NetManager.IsHost) return;
+            if (!ReferenceEquals(__instance.targetTrans, null) || !NetManager.IsConnected || NetManager.IsHost) return;
             int caster = ArcanaMeets.CasterOf(__instance);
             if (caster >= 0) SwordSpent(caster, __instance);
         }
 
         private static void SwordSpent(int caster, LightningSword sword)
         {
-            Vector2 at = sword.transform.position, way = SwordWay(sword);
+            Vector2 at = sword.transform.position, way = sword.atkVec;
             _spent.Add(KeyOf(Catcher.LightningSword, caster), at.x, at.y, 0f, 0f, Time.time, (where, target) =>
             {
                 // The sword is gone. Its end makes the way longer, which is the distance of the others.
-                SwordWay(sword) = way;
+                sword.atkVec = way;
                 // Its hit method asks its attack for the numbers of the other swords, and an attack without an owner looks for the one who
                 // strikes by its own place in the scene, which it no longer has. It is given the wizard who cast.
                 var wizards = GameController.playerScripts;
                 if (wizards == null || caster >= wizards.Length || wizards[caster] == null) return 0;
-                AttackOwner(SwordAttack(sword)) = wizards[caster];
+                sword.attack.entityScript = wizards[caster];
                 ArcanaMeets.MeetsByWord(Catcher.LightningSword, sword, target);
                 return 1;
             });
         }
-
-        private static AccessTools.FieldRef<ChaosLunge, string> LungeCategory = null!, LungeId = null!;
-        private static AccessTools.FieldRef<ChaosLunge, int> LungeLevel = null!;
 
         // It can mark more than one, so also one that has met somebody.
         private static void LungeEnds(ChaosLunge __instance)
@@ -302,8 +197,8 @@ namespace WolMultiplayer
 
         private static void LungeSpent(int caster, ChaosLunge lunge)
         {
-            string category = LungeCategory(lunge), id = LungeId(lunge);
-            int level = LungeLevel(lunge) + 1; // as in its OnTargetEntHit
+            string category = lunge.skillCat, id = lunge.skillID;
+            int level = lunge.skillLv + 1; // as in its OnTargetEntHit
             var by = lunge.parentEntity;
             Remember(Catcher.Lunge, caster, lunge, (at, target) =>
             {
@@ -312,9 +207,7 @@ namespace WolMultiplayer
                 return 1;
             });
         }
-
-        private static AccessTools.FieldRef<WindFalcon, int> FalconBlows = null!;
-        private static AccessTools.FieldRef<WindFalcon, bool> IsCalled = null!; // one of the five
+         // one of the five
 
         // Also before a wall: the game turns its way round there, and the signature's calls its five, before it ends. The ordinary one comes here twice then.
         private static void FalconEnds(WindFalcon __instance)
@@ -326,8 +219,8 @@ namespace WolMultiplayer
 
         private static void FalconSpent(int caster, WindFalcon falcon)
         {
-            bool five = ArcanaMeets.CallsFive(falcon);
-            int number = AttackDice.SeedOf(falcon), blows = FalconBlows(falcon);
+            bool five = falcon.isUltimate;
+            int number = AttackDice.SeedOf(falcon), blows = falcon.maxHits;
             float speed = falcon.moveSpeed;
             Vector2 way = falcon.moveVector;
             var info = falcon.attackBox.atkInfo;
@@ -338,21 +231,21 @@ namespace WolMultiplayer
                 var back = new List<WindFalcon>(); // those that it called at the wall
                 if (five)
                     foreach (var one in UnityEngine.Object.FindObjectsOfType<WindFalcon>())
-                        if (IsCalled(one) && !ArcanaMeets.FalconDives(one) && ReferenceEquals(one.parentEntity, by)) back.Add(one);
+                        if (one.skipInitialAirBurst && !one.targetHit && ReferenceEquals(one.parentEntity, by)) back.Add(one);
                 // As UseWindFalcon makes it, with the number that it had: what it calls and where that turns goes by it, as on the host.
                 var again = (WindFalcon)Projectile.CreateProjectile(by, WindFalcon.Prefab, at, Globals.GetRotationQuaternion(way), null);
                 if (number != 0) AttackDice.Renumber(again, number);
                 again.attackBox.SetAttackInfo(info, -1);
                 again.moveVector = way;
                 again.moveSpeed = speed;
-                again.disableOnHit = ArcanaMeets.CallsFive(again) = five;
-                FalconBlows(again) = blows;
+                again.disableOnHit = again.isUltimate = five;
+                again.maxHits = blows;
                 ArcanaMeets.MeetsByWord(Catcher.Falcon, again, target); // the signature's is over with that
                 if (!five) return 1;
                 int called = 0;
                 foreach (var one in UnityEngine.Object.FindObjectsOfType<WindFalcon>())
                 {
-                    if (!IsCalled(one) || !ArcanaMeets.FalconDives(one) || !ReferenceEquals(one.parentEntity, by)) continue;
+                    if (!one.skipInitialAirBurst || !one.targetHit || !ReferenceEquals(one.parentEntity, by)) continue;
                     int its = AttackDice.SeedOf(one);
                     var same = back.Find(old => AttackDice.SeedOf(old) == its);
                     if (same != null)
@@ -400,47 +293,44 @@ namespace WolMultiplayer
         private static void Ends(CurrentBurst __instance)
         {
             // One that has met somebody comes here twice: before its lightning and after it. The one it met can be gone by then.
-            int caster = CasterOf(__instance, !ReferenceEquals(Met(__instance), null));
+            int caster = CasterOf(__instance, !ReferenceEquals(__instance.targetTrans, null));
             if (caster >= 0) BurstSpent(caster, __instance);
         }
 
         private static void WaterEnds(WaterBallProjectile __instance)
         {
-            int caster = CasterOf(__instance, WaterMet(__instance) || !WaterFlies(__instance));
+            int caster = CasterOf(__instance, __instance.targetHit || !__instance.released);
             if (caster >= 0) WaterSpent(caster, __instance);
         }
-
-        private static AccessTools.FieldRef<WaterBallProjectile, bool> WaterWall = null!;
-        private static AccessTools.FieldRef<ExplodingBoulder, bool> BoulderWall = null!;
 
         // One that reaches a wall and has met nobody is over for the host's word from here on.
         private static void WaterAtWall(WaterBallProjectile __instance)
         {
-            if (!WaterWall(__instance)) WaterEnds(__instance);
+            if (!__instance.hitWall) WaterEnds(__instance);
         }
 
         private static void BoulderAtWall(ExplodingBoulder __instance)
         {
-            if (!BoulderWall(__instance)) BoulderEnds(__instance);
+            if (!__instance.hitWall) BoulderEnds(__instance);
         }
 
         private static void BoulderEnds(ExplodingBoulder __instance)
         {
-            int caster = CasterOf(__instance, BoulderMet(__instance) || !BoulderFlies(__instance));
+            int caster = CasterOf(__instance, __instance.targetHit || !__instance.released);
             if (caster >= 0) BoulderSpent(caster, __instance);
         }
 
         private static void ArrowEnds(WindArcherChargedArrow __instance)
         {
-            int caster = CasterOf(__instance, ArrowMet(__instance));
+            int caster = CasterOf(__instance, __instance.targetHit);
             if (caster >= 0) ArrowSpent(caster, __instance);
         }
 
         private static void ChaosEnds(ChaosBall __instance)
         {
             // The small ones and the needles are of the same type and have none.
-            if (!IsMain(__instance) || !(Small(__instance) is List<ChaosBall> small) || small.Count == 0) return;
-            int caster = CasterOf(__instance, ChaosMet(__instance));
+            if (!__instance.isMain || !(__instance.subProjList is List<ChaosBall> small) || small.Count == 0) return;
+            int caster = CasterOf(__instance, __instance.targetHit);
             if (caster >= 0) ChaosSpent(caster, __instance, small);
         }
 
@@ -449,7 +339,7 @@ namespace WolMultiplayer
             var ball = new Ball
             {
                 Back = -shot.moveVector * (shot.moveSpeed * BackSpeed * shot.flyTime), BackSec = shot.flyTime,
-                Category = Category(shot), Id = Id(shot), Level = Level(shot), Hits = Hits(shot), Ultimate = Ultimate(shot)
+                Category = shot.skillCat, Id = shot.skillID, Level = shot.skillLv, Hits = shot.hitCount, Ultimate = shot.skillUlt
             };
             Remember(Catcher.CurrentBurst, caster, shot, (at, target) =>
             {
@@ -462,8 +352,8 @@ namespace WolMultiplayer
         // As WaterBallProjectile.OnTargetHit and FixedUpdate.
         private static void WaterSpent(int caster, WaterBallProjectile ball)
         {
-            int hits = WaterUltimate(ball) ? WaterHits(ball) : 0;
-            float pause = WaterPause(ball), speed = ball.moveSpeed, slower = WaterSlower(ball);
+            int hits = ball.isUltimate ? ball.currentCharge : 0;
+            float pause = ball.hitDelay, speed = ball.moveSpeed, slower = ball.slowDownMultiplier;
             Vector2 way = ball.moveVector;
             var info = ball.attackBox.atkInfo; // its end puts another in this place
             Remember(Catcher.WaterBall, caster, ball, (at, target) =>
@@ -475,7 +365,7 @@ namespace WolMultiplayer
                     if (ball == null) return;
                     ball.moveVector = way;
                     ball.attackBox.atkInfo = info;
-                    WaterBurst.Invoke(ball, new object[] { place, beat == 0 ? 3.5f : 2.5f });
+                    ball.CreateWaterBurst(place, beat == 0 ? 3.5f : 2.5f);
                 });
             });
         }
@@ -483,8 +373,8 @@ namespace WolMultiplayer
         // As ExplodingBoulder.OnTargetHit and FixedUpdate.
         private static void BoulderSpent(int caster, ExplodingBoulder boulder)
         {
-            int hits = BoulderHits(boulder);
-            float pause = BoulderPause(boulder);
+            int hits = boulder.currentCharge;
+            float pause = boulder.hitDelay;
             Vector2 way = boulder.moveVector;
             Remember(Catcher.Boulder, caster, boulder, (at, target) => Beats(hits, pause, at, way * BoulderSpeed,
                 (place, beat) => SoundManager.PlayWithDistAndSPR("PopSnap", place, 1f)));
@@ -493,8 +383,8 @@ namespace WolMultiplayer
         // As WindArcherChargedArrow.OnTargetHit, FixedUpdate and CreateSpinEffect.
         private static void ArrowSpent(int caster, WindArcherChargedArrow arrow)
         {
-            int hits = ArrowHits(arrow);
-            float pause = ArrowPause(arrow);
+            int hits = arrow.hitCount;
+            float pause = arrow.hitDelay;
             Vector2 way = arrow.moveVector;
             Remember(Catcher.ChargedArrow, caster, arrow, (at, target) => Beats(hits, pause, at, way * ArrowSpeed, (place, beat) =>
             {
@@ -523,9 +413,9 @@ namespace WolMultiplayer
                     var one = small[i];
                     if (one == null || !one.gameObject.activeInHierarchy) continue; // over as well
                     one.moveSpeed = speeds[i];
-                    IsMain(one) = Homes(one) = false;
-                    SetColliders.Invoke(one, new object[] { false }); // until it sets off
-                    GoFor.Invoke(one, new object[] { target, target.hurtBoxTransform, at, way, true });
+                    one.isMain = one.homingStarted = false;
+                    one.EnableColliders(false); // until it sets off
+                    one.InitHoming(target, target.hurtBoxTransform, at, way, true);
                     turned++;
                 }
                 return turned;

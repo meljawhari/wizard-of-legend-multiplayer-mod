@@ -30,8 +30,8 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Entity.FrozenState), "OnEnter"), prefix: new HarmonyMethod(typeof(BeginPlaces), nameof(FreezesThere)));
-            h.Patch(AccessTools.Method(typeof(Player), "RequestTeleportMoveToLocation"), prefix: new HarmonyMethod(typeof(BeginPlaces), nameof(FliesFromThere)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Entity.FrozenState), nameof(Entity.FrozenState.OnEnter)), prefix: new HarmonyMethod(typeof(BeginPlaces), nameof(FreezesThere)));
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.RequestTeleportMoveToLocation)), prefix: new HarmonyMethod(typeof(BeginPlaces), nameof(FliesFromThere)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();

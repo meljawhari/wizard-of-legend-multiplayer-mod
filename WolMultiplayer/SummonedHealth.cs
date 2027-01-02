@@ -16,11 +16,11 @@ namespace WolMultiplayer
         // Those whose guests' copies are stopped by GuestSummonBlock: everything that calls enemies during play, but factories and chests, which leave the health as it is.
         private static void Patch(Harmony h)
         {
-            Of(h, typeof(Enemy.SummonState), "SummonEnemy");
-            Of(h, typeof(SuperSummoner.SuperSummonerSummonState), "SummonOrbFamiliar");
-            Of(h, typeof(SuperRogue), "SummonClone");
-            Of(h, typeof(FinalBoss.FinalBossChaosSummonState), "SpawnLaserOrb");
-            Of(h, typeof(LightningBoss.LightningBossShockBlenderState), "SummonMetalOrb");
+            Of(h, typeof(Enemy.SummonState), nameof(Enemy.SummonState.SummonEnemy));
+            Of(h, typeof(SuperSummoner.SuperSummonerSummonState), nameof(SuperSummoner.SuperSummonerSummonState.SummonOrbFamiliar));
+            Of(h, typeof(SuperRogue), nameof(SuperRogue.SummonClone));
+            Of(h, typeof(FinalBoss.FinalBossChaosSummonState), nameof(FinalBoss.FinalBossChaosSummonState.SpawnLaserOrb));
+            Of(h, typeof(LightningBoss.LightningBossShockBlenderState), nameof(LightningBoss.LightningBossShockBlenderState.SummonMetalOrb));
         }
 
         private static void Of(Harmony h, Type type, string method) =>

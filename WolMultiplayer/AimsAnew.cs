@@ -23,7 +23,7 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class AimsAnew
     {
-        private static readonly MethodInfo Beat = AccessTools.Method(typeof(ChaosStopwatch), "CheckInterval");
+        private static readonly MethodInfo Beat = AccessTools.Method(typeof(ChaosStopwatch), nameof(ChaosStopwatch.CheckInterval));
 
         // tools/PatchCheck/Aiming.cs asks whether every such attack is here.
         private static readonly Type[] States =
@@ -37,7 +37,7 @@ namespace WolMultiplayer
             foreach (var state in States)
             {
                 var one = state;
-                yield return () => h.Patch(AccessTools.DeclaredMethod(one, "ExecuteSkill"), transpiler: new HarmonyMethod(typeof(AimsAnew), nameof(AsksForTheWord)));
+                yield return () => h.Patch(AccessTools.DeclaredMethod(one, nameof(LightningBoss.LightningBossTeleStrikeState.ExecuteSkill)), transpiler: new HarmonyMethod(typeof(AimsAnew), nameof(AsksForTheWord)));
             }
         }
 
@@ -84,21 +84,15 @@ namespace WolMultiplayer
         private const float DashAfterSec = 0.5f, LifeSec = 5f; // the game's: her clock begins so much after that of the orbs; how long an orb lives
         private const float FrameSec = 0.01f;                  // the two clocks are read in whole frames; an orb flies up to half a unit in one
 
-        private static readonly AccessTools.FieldRef<LightningBoss.LightningBossTeleStrikeState, List<ShockBurstOrb>> Orbs =
-            AccessTools.FieldRefAccess<LightningBoss.LightningBossTeleStrikeState, List<ShockBurstOrb>>("orbList");
-        private static readonly AccessTools.FieldRef<LightningBoss.LightningBossTeleStrikeState, bool> AllThrown =
-            AccessTools.FieldRefAccess<LightningBoss.LightningBossTeleStrikeState, bool>("orbCompleted");
-        private static readonly AccessTools.FieldRef<ShockBurstOrb, ChaosQuickStopwatch> Life = AccessTools.FieldRefAccess<ShockBurstOrb, ChaosQuickStopwatch>("lifeStopwatch");
-
         private static StopwatchState DashToTheOrb(int clock, bool takes, Boss.BossSkillState state) =>
             IsOrbLate((LightningBoss.LightningBossTeleStrikeState)state) ? StopwatchState.Running : ChaosStopwatch.CheckInterval(clock, takes);
 
         private static bool IsOrbLate(LightningBoss.LightningBossTeleStrikeState state)
         {
             if (state.isUltimate || PuppetHere(state) == null) return false;
-            var orbs = Orbs(state);
-            if (orbs.Count == 0) return !AllThrown(state);
-            return orbs[0] != null && LifeSec - ChaosStopwatch.GetRemainingTime(Life(orbs[0]).ID) < DashAfterSec - FrameSec;
+            var orbs = state.orbList;
+            if (orbs.Count == 0) return !state.orbCompleted;
+            return orbs[0] != null && LifeSec - ChaosStopwatch.GetRemainingTime(orbs[0].lifeStopwatch.ID) < DashAfterSec - FrameSec;
         }
 
         private static bool IsToWait(int clock, Boss.BossSkillState state)

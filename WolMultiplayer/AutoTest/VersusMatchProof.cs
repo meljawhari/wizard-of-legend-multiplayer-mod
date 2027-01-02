@@ -242,7 +242,7 @@ namespace WolMultiplayer.AutoTest
         // -- A match ----------------------------------------------------------------------------------------
 
         private int RoundsToWin =>
-            (int)((int)AccessTools.Field(typeof(PvpController), "maxRoundCount").GetValue(PvpMatchEnd.Controller) * 0.5f + 1f); // as MatchOver
+            (int)(PvpMatchEnd.Controller!.maxRoundCount * 0.5f + 1f); // as MatchOver
 
         private bool Match(float now)
         {

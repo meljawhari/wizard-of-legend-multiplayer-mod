@@ -11,9 +11,6 @@ namespace WolMultiplayer
     // the end of a match. All in screen pixels, y down.
     internal static class VersusScreen
     {
-        private static readonly AccessTools.FieldRef<PvpController, GameObject> Buttons =
-            AccessTools.FieldRefAccess<PvpController, GameObject>("buttonPrompts");
-
         private static readonly List<ScreenBox> _scores = new List<ScreenBox>(NetManager.MaxSlots);
         private static readonly List<Graphic> _graphics = new List<Graphic>();
         private static ScreenBox? _prompt;
@@ -42,7 +39,7 @@ namespace WolMultiplayer
             if (match == null) return;
             for (int slot = 0; slot < NetManager.MaxSlots; slot++)
                 if (VersusScore.BoxOf(slot) is ScreenBox score) _scores.Add(score);
-            GameObject buttons = Buttons(match);
+            GameObject buttons = match.buttonPrompts;
             if (buttons != null && buttons.activeInHierarchy) _prompt = Around(buttons.transform);
         }
 

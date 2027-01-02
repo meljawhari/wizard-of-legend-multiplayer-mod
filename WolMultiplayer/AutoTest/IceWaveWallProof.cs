@@ -22,12 +22,6 @@ namespace WolMultiplayer.AutoTest
         private const float ApartY = 20f;
         private static readonly Vector2 Far = new Vector2(300f, 300f);
 
-        private static readonly AccessTools.FieldRef<Wave, int> Step = AccessTools.FieldRefAccess<Wave, int>("wavesElapsed");
-        private static readonly AccessTools.FieldRef<Wave, Vector2> Last = AccessTools.FieldRefAccess<Wave, Vector2>("lastWavePosition");
-        private static readonly AccessTools.FieldRef<Wave, bool> MetWall = AccessTools.FieldRefAccess<Wave, bool>("hitStopLayerMask");
-        private static readonly AccessTools.FieldRef<Wave, float> Radius = AccessTools.FieldRefAccess<Wave, float>("layerMaskRadius");
-        private static readonly AccessTools.FieldRef<IceWaveBase, IceWaveBase> WayBack = AccessTools.FieldRefAccess<IceWaveBase, IceWaveBase>("returnWave");
-
         private sealed class Lap
         {
             public IceWaveBase? It;
@@ -63,17 +57,17 @@ namespace WolMultiplayer.AutoTest
             var wall = new GameObject("IceWaveWall") { layer = LayerMask.NameToLayer("Wall") }; // ice stops at walls only
             var box = wall.AddComponent<BoxCollider2D>();
             box.size = new Vector2(2f * Spacing, 2f);
-            wall.transform.position = way + new Vector2(WallAt * Spacing, Radius(wave) + Free + box.size.y / 2f);
+            wall.transform.position = way + new Vector2(WallAt * Spacing, wave.layerMaskRadius + Free + box.size.y / 2f);
             return new Lap { It = wave, At = now };
         }
 
         private static void Look(Lap lap, int number)
         {
             if (lap.It == null) return;
-            lap.Came = Mathf.Max(lap.Came, Step(lap.It));
-            lap.Wall |= MetWall(lap.It);
-            if (lap.First == null && Step(lap.It) == 1) lap.First = Last(lap.It).y - WayOf(number).y;
-            var back = WayBack(lap.It);
+            lap.Came = Mathf.Max(lap.Came, lap.It.wavesElapsed);
+            lap.Wall |= lap.It.hitStopLayerMask;
+            if (lap.First == null && lap.It.wavesElapsed == 1) lap.First = lap.It.lastWavePosition.y - WayOf(number).y;
+            var back = lap.It.returnWave;
             if (back != null) lap.Back.Add(back.GetInstanceID());
         }
 

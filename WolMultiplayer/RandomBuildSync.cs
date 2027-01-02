@@ -28,7 +28,7 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(RandomBuildSync), name);
-            h.Patch(AccessTools.Method(typeof(Player), "RandomizeBuild"), prefix: Own(nameof(RollPrefix)), postfix: Own(nameof(RollPostfix)));
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.RandomizeBuild)), prefix: Own(nameof(RollPrefix)), postfix: Own(nameof(RollPostfix)));
             h.Patch(AccessTools.Method(AccessTools.Inner(typeof(RandRunMod), "<AnnounceRandItems>c__Iterator0"), "MoveNext"),
                 prefix: Own(nameof(AnnouncePrefix)), finalizer: Own(nameof(AnnounceFinalizer)));
         }

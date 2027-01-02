@@ -1,0 +1,18 @@
+# What is heard of each status that the host tells of, as it begins on somebody and as a further blow makes it longer. A guest plays what the host heard (EnemyStatus.SoundsNow).
+#   class of the game <TAB> StatusKind <TAB> as it begins <TAB> made longer <TAB> where in the game
+# heard:   the game plays a sound then
+# unheard: its code asks for one, but nothing comes of it, and the last field says why
+# silent:  its code asks for none
+# tools/PatchCheck (StatusSounds.cs) holds this against the game's code (Init, InitDotVars, Refresh, and what of the same kind they call), StatusSoundsTests the mod against this.
+# Ice on somebody is a state and no status: the stream of states brings it.
+BurnDoTEffect	Burn	heard	silent	Init plays FlameLight, and a longer one goes through InitDotVars and Refresh only
+SlowDotEffect	Slow	heard	heard	Init makes its picture (CreateEffectObject), which calls PlayAudio, and so does its own Refresh: SlowEffect
+PoisonDotEffect	Poison	heard	heard	InitDotVars plays ImpactPoison, and that runs both times
+ChaosDotEffect	Chaos	unheard	heard	InitDotVars plays ChaosLightningCrackle, but as it begins Init has not noted yet on whom it is
+ShockDotEffect	Shock	silent	silent	neither Init nor InitDotVars nor Refresh asks for a sound
+RootDotEffect	Root	silent	silent	neither Init nor InitDotVars nor Refresh asks for a sound
+MindControlCloudDotEffect	Charm	silent	silent	neither Init nor its own Refresh asks for a sound
+ElementalWeaknessDotEffect	Weak	silent	silent	Init makes its picture, which has no sound
+DamageTakenDotEffect	Harm	silent	silent	neither Init nor InitDotVars nor Refresh asks for a sound
+CreepingTendrilDotEffect	Tendril	silent	silent	neither Init nor InitDotVars nor Refresh asks for a sound
+SkillLockDotEffect	Lock	silent	silent	neither Init nor InitDotVars nor Refresh asks for a sound

@@ -22,14 +22,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class ArrowEnds
     {
-        private static readonly AccessTools.FieldRef<WindArcherChargedArrow, bool> Touched =
-            AccessTools.FieldRefAccess<WindArcherChargedArrow, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<WindArcherChargedArrow, int> Strikes =
-            AccessTools.FieldRefAccess<WindArcherChargedArrow, int>("hitCDStopwatchID");
-        private static readonly AccessTools.FieldRef<Projectile, bool> Ends = AccessTools.FieldRefAccess<Projectile, bool>("flagForReset");
-        private static readonly AccessTools.FieldRef<Projectile, bool> Forced = AccessTools.FieldRefAccess<Projectile, bool>("forcedReturn");
-        private static readonly AccessTools.FieldRef<Projectile, int> Flight = AccessTools.FieldRefAccess<Projectile, int>("flyStopwatchID");
-
         private const float Reach = 2f; // how far the guest's arrow may be from the host's
         private static readonly Dictionary<Projectile, int> _numbers = new Dictionary<Projectile, int>(); // which one of its fan, from 1 on
         private static readonly Dictionary<Projectile, float> _let = new Dictionary<Projectile, float>();           // when it was let go
@@ -87,17 +79,17 @@ namespace WolMultiplayer
         internal static void FliesOn(Projectile arrow)
         {
             // It is not in _met yet if the word comes in the very frame in which it met something.
-            bool stopped = Ends(arrow) || Forced(arrow);
+            bool stopped = arrow.flagForReset || arrow.forcedReturn;
             if (!_met.Remove(arrow) && !(stopped && IsOfFan(arrow) && arrow.gameObject.activeInHierarchy)) return;
-            Ends(arrow) = false;
-            if (!Forced(arrow)) return;
+            arrow.flagForReset = false;
+            if (!arrow.forcedReturn) return;
             // A blade takes a shot away by Projectile.ForceProjectileToReturn, which also stops the clock of its flight and has it fly to its wizard. With that clock
             // stopped it ended in its next frame: 14 ms after it had been thrown back, while the host's flew on for 19 units (attack-meets-2 2026-12-29_04-46-19, 189.6 s),
             // or, if the word had to wait for it to come to the shield, before it was thrown back at all (2026-12-29_04-31-29, 191.9 s).
-            Forced(arrow) = false;
+            arrow.forcedReturn = false;
             arrow.boomerangReturning = false; // none of the fan is a boomerang
             float ran = _since.TryGetValue(arrow, out float at) || _let.TryGetValue(arrow, out at) ? Time.time - at : 0f; // a touch begins its time anew
-            ChaosStopwatch.Refresh(Flight(arrow), Mathf.Max(0f, arrow.flyTime - ran));
+            ChaosStopwatch.Refresh(arrow.flyStopwatchID, Mathf.Max(0f, arrow.flyTime - ran));
         }
 
         private static void Patch(Harmony h)
@@ -111,11 +103,11 @@ namespace WolMultiplayer
             GoneThings.Sweep(_keys, (arrow, _) => arrow == null);
             GoneThings.Sweep(_met, arrow => arrow == null);
             GoneThings.Sweep(_told, arrow => arrow == null);
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossGaleBlastState), "CreateGaleBlast"), postfix: Own(nameof(BlastMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), "OnTargetHit"), postfix: Own(nameof(Touches)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), "FixedUpdate"), prefix: Own(nameof(MayGoOn)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), "ResetProjectile"), prefix: Own(nameof(MayEnd)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "HandleProjectileCollision"), prefix: Own(nameof(MayMeet)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossGaleBlastState), nameof(AirBoss.AirBossGaleBlastState.CreateGaleBlast)), postfix: Own(nameof(BlastMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.OnTargetHit)), postfix: Own(nameof(Touches)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.FixedUpdate)), prefix: Own(nameof(MayGoOn)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.ResetProjectile)), prefix: Own(nameof(MayEnd)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.HandleProjectileCollision)), prefix: Own(nameof(MayMeet)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -164,7 +156,7 @@ namespace WolMultiplayer
 
         private static void Touches(WindArcherChargedArrow __instance)
         {
-            if (Touched(__instance) && !_since.ContainsKey(__instance) && IsOfFan(__instance)) _since[__instance] = Time.time;
+            if (__instance.targetHit && !_since.ContainsKey(__instance) && IsOfFan(__instance)) _since[__instance] = Time.time;
         }
 
         private static float RanFor(Projectile arrow) => _since.TryGetValue(arrow, out float at) ? Time.time - at : 0f;
@@ -174,14 +166,14 @@ namespace WolMultiplayer
         private static bool MayEnd(WindArcherChargedArrow __instance)
         {
             if (NetManager.IsConnected && NetManager.IsHost && __instance.gameObject.activeInHierarchy && BackNumberOf(__instance) > 0 && !_told.Contains(__instance)
-                && AttackTouchWire.IsNewsOfOneThrownBack(Touched(__instance), Ends(__instance) || Forced(__instance), ReferenceEquals(__instance, WallContacts.AtWall)))
+                && AttackTouchWire.IsNewsOfOneThrownBack(__instance.targetHit, __instance.flagForReset || __instance.forcedReturn, ReferenceEquals(__instance, WallContacts.AtWall)))
             {
                 Tell(__instance, false, 0);
                 return true;
             }
             if (!NetManager.IsConnected || !IsOfFan(__instance) || !__instance.gameObject.activeInHierarchy || ReferenceEquals(__instance, _ending)) return true;
-            bool touched = Touched(__instance), stopped = Ends(__instance) || Forced(__instance), atWall = ReferenceEquals(__instance, WallContacts.AtWall);
-            int left = touched ? ChaosStopwatch.GetRemainingIntervals(Strikes(__instance)) : 0;
+            bool touched = __instance.targetHit, stopped = __instance.flagForReset || __instance.forcedReturn, atWall = ReferenceEquals(__instance, WallContacts.AtWall);
+            int left = touched ? ChaosStopwatch.GetRemainingIntervals(__instance.hitCDStopwatchID) : 0;
             if (!NetManager.IsHost)
             {
                 bool timeOver = !_let.TryGetValue(__instance, out float at) || Time.time - at >= __instance.flyTime;
@@ -194,7 +186,7 @@ namespace WolMultiplayer
                 return false;
             }
             if (!_told.Contains(__instance) && AttackTouchWire.IsNews(touched, left, stopped,
-                ArrowNumbers.EndsAtItsBall(NumberOf(__instance)) || ChaosStopwatch.Check(Flight(__instance)), atWall)) Tell(__instance, touched, left);
+                ArrowNumbers.EndsAtItsBall(NumberOf(__instance)) || ChaosStopwatch.Check(__instance.flyStopwatchID), atWall)) Tell(__instance, touched, left);
             return true;
         }
 
@@ -228,10 +220,10 @@ namespace WolMultiplayer
             foreach (var one in _numbers)
             {
                 if (one.Value != end.Arrow || !(one.Key is WindArcherChargedArrow arrow) || arrow == null || !arrow.gameObject.activeInHierarchy
-                    || NumberOf(arrow) == 0 && (touched || BackNumberOf(arrow) == 0) || arrow.attackBox.atkInfo.skillID != end.Skill || BackNumberOf(arrow) == 0 && Touched(arrow) != touched) continue;
+                    || NumberOf(arrow) == 0 && (touched || BackNumberOf(arrow) == 0) || arrow.attackBox.atkInfo.skillID != end.Skill || BackNumberOf(arrow) == 0 && arrow.targetHit != touched) continue;
                 Vector2 left = new Vector2(end.X, end.Y) - (Vector2)arrow.attackBox.transform.position, way = arrow.moveVector.normalized;
                 bool isThere = AttackTouchWire.IsThere(left.x, left.y, way.x, way.y, arrow.moveSpeed * Time.deltaTime, out float beside);
-                if (touched || Touched(arrow)) // it spins there and hardly moves
+                if (touched || arrow.targetHit) // it spins there and hardly moves
                 {
                     isThere = true;
                     beside = left.magnitude;
@@ -265,7 +257,7 @@ namespace WolMultiplayer
         private static bool MayGoOn(WindArcherChargedArrow __instance)
         {
             if (_ends.Count == 0 || !_ends.TryGetValue(__instance, out var end)) return true;
-            int id = Strikes(__instance);
+            int id = __instance.hitCDStopwatchID;
             if (!AttackTouchWire.EndsNow(end, ChaosStopwatch.GetRemainingIntervals(id), ChaosStopwatch.GetRemainingCharges(id) > 0, RanFor(__instance))) return true;
             _ends.Remove(__instance);
             End(__instance);

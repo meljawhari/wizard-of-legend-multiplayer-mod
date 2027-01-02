@@ -17,13 +17,10 @@ namespace WolMultiplayer.AutoTest
     internal static class Arena
     {
         internal const string Scene = "PvPArena";
-        private static readonly FieldInfo Ready = AccessTools.Field(typeof(PvpController), "playersReady");
-        private static readonly FieldInfo Over = AccessTools.Field(typeof(PvpController), "matchOver");
-        private static readonly FieldInfo WinCounts = AccessTools.Field(typeof(PvpController), "playerWinCounts");
 
         private static PvpController? Controller => PvpMatchEnd.Controller != null ? PvpMatchEnd.Controller : null;
 
-        internal static bool RoundRunning => Controller != null && (bool)Ready.GetValue(Controller) && !(bool)Over.GetValue(Controller);
+        internal static bool RoundRunning => Controller != null && Controller.playersReady && !Controller.matchOver;
 
         // The bell has rung for everybody: until then the game keeps the wizards invulnerable.
         internal static bool RoundFresh(IEnumerable<int> slots)
@@ -39,7 +36,7 @@ namespace WolMultiplayer.AutoTest
 
         internal static int[] Wins()
         {
-            var counts = Controller != null ? WinCounts.GetValue(Controller) as int[] : null;
+            var counts = Controller != null ? Controller.playerWinCounts as int[] : null;
             return counts != null ? (int[])counts.Clone() : new int[0];
         }
     }
@@ -55,7 +52,7 @@ namespace WolMultiplayer.AutoTest
         internal static bool Counting;
 
         internal static void Apply() =>
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), "TakeDamage"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)),
                 prefix: new HarmonyMethod(typeof(Blows), nameof(Before)) { priority = Priority.First },
                 postfix: new HarmonyMethod(typeof(Blows), nameof(After)));
 
@@ -1087,7 +1084,7 @@ namespace WolMultiplayer.AutoTest
                 yield return Until("buy", BuyTrySec + 5f, () =>
                 {
                     if (_lastBuyer == slot || Time.unscaledTime >= until || item == null || !IsLiving(buyer)) return true;
-                    if (Time.unscaledTime < place || ((List<Player>)Shoppers.GetValue(item)).Contains(buyer)) return false;
+                    if (Time.unscaledTime < place || (item.shoppers).Contains(buyer)) return false;
                     // The counter pushes a wizard away, on a side that differs from shop to shop.
                     place = Time.unscaledTime + 1.5f;
                     var area = item.promptTrigger.bounds;
@@ -1107,7 +1104,6 @@ namespace WolMultiplayer.AutoTest
 
         private const float BuyTrySec = 10f;
         private static readonly Vector2[] CounterSides = { Vector2.zero, new Vector2(0f, -0.6f), new Vector2(0f, 0.6f), new Vector2(-0.6f, 0f), new Vector2(0.6f, 0f) };
-        private static readonly FieldInfo Shoppers = AccessTools.Field(typeof(StoreItem), "shoppers");
         private static int _lastBuyer = -1;
 
         protected IEnumerator Kill(int slot)

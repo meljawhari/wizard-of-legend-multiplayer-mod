@@ -28,7 +28,7 @@ namespace WolMultiplayer
         private static readonly CastId[] _made = new CastId[NetManager.MaxSlots]; // guest: whose burst was made here without a hammer
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseHammerThrow), "OnExit"), prefix: new HarmonyMethod(typeof(HandBursts), nameof(Leaves)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseHammerThrow), nameof(Player.UseHammerThrow.OnExit)), prefix: new HarmonyMethod(typeof(HandBursts), nameof(Leaves)));
 
         private static void OnSceneLoaded(string scene) => Clear();
 

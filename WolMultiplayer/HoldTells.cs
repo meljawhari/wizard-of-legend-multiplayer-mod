@@ -54,13 +54,13 @@ namespace WolMultiplayer
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(HoldTells), name);
             var skill = typeof(Player.SkillState);
-            h.Patch(AccessTools.DeclaredMethod(skill, "BaseOnEnter"), postfix: Own(nameof(Begins)));
-            h.Patch(AccessTools.DeclaredMethod(skill, "Update"), prefix: Own(nameof(Watch)));
-            h.Patch(AccessTools.DeclaredMethod(skill, "HandleHoldButton"), postfix: Own(nameof(Looks)));
+            h.Patch(AccessTools.DeclaredMethod(skill, nameof(Player.SkillState.BaseOnEnter)), postfix: Own(nameof(Begins)));
+            h.Patch(AccessTools.DeclaredMethod(skill, nameof(Player.SkillState.Update)), prefix: Own(nameof(Watch)));
+            h.Patch(AccessTools.DeclaredMethod(skill, nameof(Player.SkillState.HandleHoldButton)), postfix: Own(nameof(Looks)));
             // These ask by themselves, without the one above.
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ThrowIceLance), "HandleHoldButton"), postfix: Own(nameof(Looks)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), "HandleHoldButton"), postfix: Own(nameof(Looks)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseGraspingEarth), "HandleHoldButton"), postfix: Own(nameof(Looks)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ThrowIceLance), nameof(Player.ThrowIceLance.HandleHoldButton)), postfix: Own(nameof(Looks)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), nameof(Player.UseShockNova.HandleHoldButton)), postfix: Own(nameof(Looks)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseGraspingEarth), nameof(Player.UseGraspingEarth.HandleHoldButton)), postfix: Own(nameof(Looks)));
         }
 
         private static void OnSessionEnd()

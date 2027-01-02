@@ -29,22 +29,19 @@ namespace WolMultiplayer
         }
 
         private static readonly List<Sentry> _sentries = new List<Sentry>();
-        private static readonly AccessTools.FieldRef<AirSentry, int> Held = AccessTools.FieldRefAccess<AirSentry, int>("sentryCount");
-        private static readonly AccessTools.FieldRef<AirSentry, GameObject[]> Orbs = AccessTools.FieldRefAccess<AirSentry, GameObject[]>("sentryObjArr");
-        private static readonly AccessTools.FieldRef<AirSentry, ChaosQuickStopwatch> Clock = AccessTools.FieldRefAccess<AirSentry, ChaosQuickStopwatch>("targetStopwatch");
 
         private static void Patch(Harmony h)
         {
             GoneThings.Sweep(_sentries, sentry => sentry.It == null);
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(SentryShots), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), "Start"), postfix: Own(nameof(Started)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), "Update"), prefix: Own(nameof(Looks)), postfix: Own(nameof(HasLooked)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), "ResetProjectile"), prefix: Own(nameof(Ends)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), nameof(AirSentry.Start)), postfix: Own(nameof(Started)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), nameof(AirSentry.Update)), prefix: Own(nameof(Looks)), postfix: Own(nameof(HasLooked)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), nameof(AirSentry.ResetProjectile)), prefix: Own(nameof(Ends)));
         }
 
 #if DEBUG
         internal static int LeftAtEnd = -1, EndsUnsaid; // for crate-shot: what the last one still held as it ended here; ends without the host's word
-        internal static int HeldBy(AirSentry it) => Held(it);
+        internal static int HeldBy(AirSentry it) => it.sentryCount;
         internal static readonly List<Vector2> From = new List<Vector2>(); // for crate-shot, which empties it: where each arrow left that was thrown at somebody
 #endif
 
@@ -72,14 +69,14 @@ namespace WolMultiplayer
         private static void Looks(AirSentry __instance)
         {
             if (!(Of(__instance) is Sentry sentry)) return;
-            sentry.Before = Held(__instance);
+            sentry.Before = __instance.sentryCount;
             sentry.Aims.Clear();
             sentry.HeldAfter = -1;
             sentry.Looks = true;
             if (!IsGuest) return;
             WaitForTheHost(sentry);
             // The game looks when this clock has stopped.
-            var clock = Clock(__instance);
+            var clock = __instance.targetStopwatch;
             if (sentry.Words.Any) clock.IsRunning = false;
             else if (!clock.IsRunning) clock.IsRunning = true;
         }
@@ -126,8 +123,8 @@ namespace WolMultiplayer
             if (!(Of(it) is Sentry sentry)) return;
             if (IsGuest) TakeTheHosts(sentry, targets);
             else sentry.Aims.AddRange(targets);
-            for (int i = 0; i < targets.Count && Held(it) > i; i++)
-                Diagnostics.SyncRecorder.SentryAims(OrbAt(it, Held(it) - 1 - i), targets[i]);
+            for (int i = 0; i < targets.Count && it.sentryCount > i; i++)
+                Diagnostics.SyncRecorder.SentryAims(OrbAt(it, it.sentryCount - 1 - i), targets[i]);
         }
 
         private static void TakeTheHosts(Sentry sentry, List<GameObject> targets)
@@ -136,10 +133,10 @@ namespace WolMultiplayer
             targets.Clear();
             var due = sentry.Words.Take();
             if (due.Count == 0) return;
-            var orbs = Orbs(sentry.It);
+            var orbs = sentry.It.sentryObjArr;
             int held = Mathf.Min(due[0].Nth, orbs.Length);
-            if (held != Held(sentry.It)) ThrottledLog.Info("sentry-shots", $"[Sentry] holds {held} arrows as the host's does, not {Held(sentry.It)}", burst: 5);
-            Held(sentry.It) = held;
+            if (held != sentry.It.sentryCount) ThrottledLog.Info("sentry-shots", $"[Sentry] holds {held} arrows as the host's does, not {sentry.It.sentryCount}", burst: 5);
+            sentry.It.sentryCount = held;
             foreach (var word in due)
             {
                 var target = TargetOf(word, inReach);
@@ -161,7 +158,7 @@ namespace WolMultiplayer
 
         private static Vector3 OrbAt(AirSentry it, int orb)
         {
-            var orbs = Orbs(it);
+            var orbs = it.sentryObjArr;
             return orbs != null && orb >= 0 && orb < orbs.Length && orbs[orb] != null ? orbs[orb].transform.position : it.transform.position;
         }
 
@@ -180,7 +177,7 @@ namespace WolMultiplayer
                 return;
             }
             if (!NetManager.IsHost || !NetManager.IsConnected) return;
-            for (int i = 0; i < sentry.Before - Held(__instance) && i < sentry.Aims.Count; i++)
+            for (int i = 0; i < sentry.Before - __instance.sentryCount && i < sentry.Aims.Count; i++)
             {
                 Vector2 at = OrbAt(__instance, sentry.Before - 1 - i);
 #if DEBUG
@@ -222,7 +219,7 @@ namespace WolMultiplayer
             if (NetManager.IsHost)
             {
                 sentry.IsOver = true;
-                sentry.Left = Held(__instance);
+                sentry.Left = __instance.sentryCount;
 #if DEBUG
                 LeftAtEnd = sentry.Left;
 #endif
@@ -235,7 +232,7 @@ namespace WolMultiplayer
                 if (sentry.Words.Ends >= 0) Hold(sentry, sentry.Words.Ends);
 #if DEBUG
                 else EndsUnsaid++;
-                LeftAtEnd = Held(__instance);
+                LeftAtEnd = __instance.sentryCount;
 #endif
                 return true;
             }
@@ -250,9 +247,9 @@ namespace WolMultiplayer
         // Orbs that it holds no more are not to be seen, also of an arrow that found nobody here.
         private static void Hold(Sentry sentry, int arrows)
         {
-            var orbs = Orbs(sentry.It);
-            Held(sentry.It) = Mathf.Min(arrows, orbs.Length);
-            for (int i = Held(sentry.It); i < orbs.Length; i++)
+            var orbs = sentry.It.sentryObjArr;
+            sentry.It.sentryCount = Mathf.Min(arrows, orbs.Length);
+            for (int i = sentry.It.sentryCount; i < orbs.Length; i++)
                 if (orbs[i] != null) orbs[i].SetActive(false);
         }
 

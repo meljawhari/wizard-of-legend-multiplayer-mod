@@ -21,7 +21,7 @@ namespace WolMultiplayer
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => GoneThings.Sweep(_stopped, one => one.Shot == null);
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "ResetProjectile"), postfix: new HarmonyMethod(typeof(StoredShots), nameof(GoesBack)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.ResetProjectile)), postfix: new HarmonyMethod(typeof(StoredShots), nameof(GoesBack)));
 
         /// <summary>It ends where it is, and flies no further until then.</summary>
         internal static void Stop(Projectile shot)

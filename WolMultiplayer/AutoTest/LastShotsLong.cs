@@ -24,8 +24,6 @@ namespace WolMultiplayer.AutoTest
         private const float ThrownSpeed = 25f, ThrownSec = 0.06f, LeastSpeed = 12f; // units a second, as the barrel threw the ghoul
         private const float MostInAPicture = 1.5f; // a glide goes at twice the body's speed at most: 0.8 in a sixtieth of a second
 
-        private static readonly AccessTools.FieldRef<Enemy, float> BlowSoundsAt = AccessTools.FieldRefAccess<Enemy, float>("attackAnimAudioPlayTime");
-
         private readonly Dictionary<string, List<string>> _longTries = new Dictionary<string, List<string>>();
         private readonly HashSet<string> _longWrong = new HashSet<string>();
         private string _napFor = "";   // guest: the moment that it still waits for
@@ -40,7 +38,7 @@ namespace WolMultiplayer.AutoTest
             if (!(enemy.fsm.currentState is Enemy.AttackState) || enemy.anim == null || enemy.anim.speed <= 0f) return -1f;
             var clips = enemy.anim.GetCurrentAnimatorClipInfo(0);
             if (clips.Length == 0 || !clips[0].clip.name.Contains("Attack")) return -1f;
-            return Mathf.Max(0f, BlowSoundsAt(enemy) - enemy.anim.GetAnimTime()) * clips[0].clip.length / enemy.anim.speed;
+            return Mathf.Max(0f, enemy.attackAnimAudioPlayTime - enemy.anim.GetAnimTime()) * clips[0].clip.length / enemy.anim.speed;
         }
 
         // True: the order is one of these.

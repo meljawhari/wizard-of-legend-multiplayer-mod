@@ -27,8 +27,8 @@ namespace WolMultiplayer
         private sealed class Row
         {
             public MethodInfo Makes = null!;
-            public FieldInfo Made = null!; // where the arcana keeps the last one
-            public FieldInfo? Place;       // of the first argument, if that is not a place itself
+            public Func<Player.SkillState, Component> Made = null!; // the last one, which the arcana keeps
+            public Action<Player.SkillState, object[], Vector2> MakeAt = null!; // the same call again, for this place
         }
 
         private sealed class Gap
@@ -54,12 +54,6 @@ namespace WolMultiplayer
         private static readonly List<Gap> _open = new List<Gap>(); // guest: of these the host's word can still come
         private static Gap? _now, _again; // the place that is asked about right now, and the one that is filled by the host's word
 
-        private static readonly AccessTools.FieldRef<Player.UseChaosDrop, ChaosDropClone> Shadow = AccessTools.FieldRefAccess<Player.UseChaosDrop, ChaosDropClone>("currentDC");
-        private static readonly FieldInfo[] Struck = new[] { "curDrop", "curHado", "curPillar" }.Select(made => AccessTools.DeclaredField(typeof(ChaosDropClone), made)).ToArray();
-        private static readonly AccessTools.FieldRef<Player.SkillState, Vector2> Way = AccessTools.FieldRefAccess<Player.SkillState, Vector2>("inputVector");
-        private static readonly AccessTools.FieldRef<ChaosClone, FSM?> Does = AccessTools.FieldRefAccess<ChaosClone, FSM?>("fsm");
-        private static readonly AccessTools.FieldRef<ChaosDropClone, bool> InAWall = AccessTools.FieldRefAccess<ChaosDropClone, bool>("forceDrop");
-
 #if DEBUG
         /// <summary>For the wall-gaps steps: this screen finds a wall at that place of each cast. -1: nowhere.</summary>
         internal static int WallAt = -1;
@@ -73,20 +67,23 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            Watch(h, typeof(Player.UseChaosBeam), "CreateChaosBeamOrb", "currentCB", null);
-            Watch(h, typeof(Player.ShootVacuumShot), "CreateVacuumShot", "currentVS", null);
-            Watch(h, typeof(Player.UseChessPiece), "CreateChessPiece", "currentCP", "spawnVector");
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosDrop), "CreateDropClone"), postfix: new HarmonyMethod(typeof(WallGaps), nameof(ShadowMade)));
+            Watch<Player.UseChaosBeam>(h, nameof(Player.UseChaosBeam.CreateChaosBeamOrb), arcana => arcana.currentCB, (arcana, with, at) => arcana.CreateChaosBeamOrb(at, (Vector2)with[1], (bool)with[2]));
+            Watch<Player.ShootVacuumShot>(h, nameof(Player.ShootVacuumShot.CreateVacuumShot), arcana => arcana.currentVS, (arcana, with, at) => arcana.CreateVacuumShot(at));
+            Watch<Player.UseChessPiece>(h, nameof(Player.UseChessPiece.CreateChessPiece), arcana => arcana.currentCP, (arcana, with, at) =>
+            {
+                var piece = (Player.UseChessPiece.ChessPieceVars)with[0];
+                piece.spawnVector = at;
+                arcana.CreateChessPiece(piece, (float)with[1]);
+            });
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosDrop), nameof(Player.UseChaosDrop.CreateDropClone)), postfix: new HarmonyMethod(typeof(WallGaps), nameof(ShadowMade)));
         }
 
-        private static void Watch(Harmony h, Type arcana, string makes, string made, string? place)
+        private static void Watch<T>(Harmony h, string makes, Func<T, Component> made, Action<T, object[], Vector2> makeAt) where T : Player.SkillState
         {
-            var method = AccessTools.DeclaredMethod(arcana, makes) ?? throw new MissingMethodException(arcana.Name, makes);
+            var method = AccessTools.DeclaredMethod(typeof(T), makes) ?? throw new MissingMethodException(typeof(T).Name, makes);
             _rows[method] = new Row
             {
-                Makes = method,
-                Made = AccessTools.DeclaredField(arcana, made) ?? throw new MissingFieldException(arcana.Name, made),
-                Place = place == null ? null : AccessTools.Field(method.GetParameters()[0].ParameterType, place) ?? throw new MissingFieldException(arcana.Name, place),
+                Makes = method, Made = arcana => made((T)arcana), MakeAt = (arcana, with, at) => makeAt((T)arcana, with, at)
             };
             // The postfix comes before the finalizer of AttackDice, which looks whether this use of the dice made anything.
             h.Patch(method, prefix: new HarmonyMethod(typeof(WallGaps), nameof(Asks)), postfix: new HarmonyMethod(typeof(WallGaps), nameof(HasMade)),
@@ -95,7 +92,7 @@ namespace WolMultiplayer
 
         private static IEnumerable<CodeInstruction> AsksUs(IEnumerable<CodeInstruction> code)
         {
-            var check = AccessTools.Method(typeof(Globals), "CheckCircle", new[] { typeof(Vector3), typeof(float), typeof(LayerMask) });
+            var check = AccessTools.Method(typeof(Globals), nameof(Globals.CheckCircle), new[] { typeof(Vector3), typeof(float), typeof(LayerMask) });
             var all = code.ToList();
             var asks = all.Where(one => one.opcode == OpCodes.Call && Equals(one.operand, check)).ToList();
             if (asks.Count != 1) throw new InvalidOperationException($"it looks for a wall {asks.Count} times, not once");
@@ -138,7 +135,7 @@ namespace WolMultiplayer
                 Filled.Clear();
 #endif
             }
-            var gap = new Gap { Arcana = arcana, Cast = cast, Nth = known.Next, Seed = AttackDice.NumberFrom(arcana, Kind, known.Next), Since = Time.time, Way = Way(arcana), IsSignature = arcana.isUltimate };
+            var gap = new Gap { Arcana = arcana, Cast = cast, Nth = known.Next, Seed = AttackDice.NumberFrom(arcana, Kind, known.Next), Since = Time.time, Way = arcana.inputVector, IsSignature = arcana.isUltimate };
             known.Next++;
             _casts[arcana] = known;
             return gap;
@@ -150,7 +147,7 @@ namespace WolMultiplayer
             _now = _again ?? Next(__instance);
             if (_now == null) return;
             _now.Row = _rows[__originalMethod];
-            _now.Before = _now.Row.Made.GetValue(__instance);
+            _now.Before = _now.Row.Made(__instance);
             _now.Args = (object[])__args.Clone();
         }
 
@@ -192,8 +189,8 @@ namespace WolMultiplayer
         {
             var gap = _now;
             if (gap == null) return;
-            object? made = gap.Row.Made.GetValue(__instance);
-            gap.Made = ReferenceEquals(made, gap.Before) ? null : made as Component;
+            Component made = gap.Row.Made(__instance);
+            gap.Made = ReferenceEquals(made, gap.Before) ? null : made;
             if (ReferenceEquals(gap.Made, null)) AttackDice.CountsAllTheSame(__instance);
 #if DEBUG
             if (!ReferenceEquals(gap.Made, null)) Filled[gap.Nth] = gap.Made;
@@ -231,9 +228,9 @@ namespace WolMultiplayer
         // It chooses as it starts. Until it has struck it can begin anew.
         private static void StrikeAs(ChaosDropClone shadow, bool inAWall)
         {
-            InAWall(shadow) = inAWall;
-            var fsm = Does(shadow);
-            if (fsm?.currentState == null || fsm.currentStateName == "Dead" || Struck.Any(made => made.GetValue(shadow) != null)) return;
+            shadow.forceDrop = inAWall;
+            var fsm = shadow.fsm;
+            if (fsm?.currentState == null || fsm.currentStateName == "Dead" || shadow.curDrop is object || shadow.curHado is object || shadow.curPillar is object) return;
             fsm.ChangeState(inAWall ? "Drop" : "Hado", false);
         }
 
@@ -259,25 +256,18 @@ namespace WolMultiplayer
             var arcana = gap.Arcana;
             // Its next cast has begun: what the arcana knows is of that one. Or the wizard is gone.
             if (arcana.parent == null || AttackDice.SeedOfCast(arcana) != gap.Cast) return;
-            if (gap.Row.Place != null)
-            {
-                object first = gap.Args[0];
-                gap.Row.Place.SetValue(first, place);
-                gap.Args[0] = first;
-            }
-            else gap.Args[0] = place;
             // The cast can be over by now.
             bool isSignature = arcana.isUltimate;
-            var way = Way(arcana);
+            var way = arcana.inputVector;
             _again = gap;
             arcana.isUltimate = gap.IsSignature;
-            Way(arcana) = gap.Way;
-            try { AttackDice.AsUse(arcana, gap.Row.Makes.Name, gap.Nth, () => gap.Row.Makes.Invoke(arcana, gap.Args)); }
+            arcana.inputVector = gap.Way;
+            try { AttackDice.AsUse(arcana, gap.Row.Makes.Name, gap.Nth, () => gap.Row.MakeAt(arcana, gap.Args, place)); }
             finally
             {
                 _again = null;
                 arcana.isUltimate = isSignature;
-                Way(arcana) = way;
+                arcana.inputVector = way;
             }
             ThrottledLog.Info("gap-late", $"[WallGaps] P{arcana.parent.playerID}: {arcana.skillID} makes its number {gap.Nth} at {place} too, as on the host", burst: 5);
         }
@@ -288,7 +278,7 @@ namespace WolMultiplayer
             if (!__4) return;
             var gap = Next(__instance);
             if (gap == null) return;
-            var shadow = Shadow(__instance);
+            var shadow = __instance.currentDC;
             Vector2 at = shadow.transform.position;
             gap.Made = shadow;
             gap.At = at;
@@ -299,7 +289,7 @@ namespace WolMultiplayer
             if (WallAt == gap.Nth)
             {
                 gap.Free = false;
-                InAWall(shadow) = true;
+                shadow.forceDrop = true;
             }
             Filled[gap.Nth] = shadow;
 #endif
@@ -312,7 +302,7 @@ namespace WolMultiplayer
 #if DEBUG
         /// <summary>Whether this shadow strikes as one in a wall does, null: not as it was told.</summary>
         internal static bool? StrikesInAWall(ChaosDropClone shadow) =>
-            Does(shadow)?.currentStateName == (InAWall(shadow) ? "Hado" : "Drop") ? (bool?)null : InAWall(shadow);
+            shadow.fsm?.currentStateName == (shadow.forceDrop ? "Hado" : "Drop") ? (bool?)null : shadow.forceDrop;
 #endif
     }
 }

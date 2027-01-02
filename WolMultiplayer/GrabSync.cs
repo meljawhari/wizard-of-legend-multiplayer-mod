@@ -68,7 +68,7 @@ namespace WolMultiplayer
                 string one = mover;
                 yield return () => PatchMover(h, one);
             }
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(VacuumShot), "FixedUpdate"), prefix: new HarmonyMethod(typeof(GrabSync), nameof(HoldsOn)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(VacuumShot), nameof(VacuumShot.FixedUpdate)), prefix: new HarmonyMethod(typeof(GrabSync), nameof(HoldsOn)));
         }
 
         private static void PatchMover(Harmony h, string mover)
@@ -103,7 +103,7 @@ namespace WolMultiplayer
                 { AccessTools.PropertySetter(typeof(Rigidbody2D), "velocity"), nameof(SetVelocity) },
                 { AccessTools.Method(typeof(Rigidbody2D), "MovePosition"), nameof(MovePosition) },
                 { AccessTools.PropertySetter(typeof(Transform), "position"), nameof(SetPosition) },
-                { AccessTools.Method(typeof(RootDotEffect), "ToggleMovementMods"), nameof(ToggleMovement) }
+                { AccessTools.Method(typeof(RootDotEffect), nameof(RootDotEffect.ToggleMovementMods)), nameof(ToggleMovement) }
             };
             var code = new List<CodeInstruction>();
             int changed = 0;

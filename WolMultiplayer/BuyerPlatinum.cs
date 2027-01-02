@@ -51,11 +51,11 @@ namespace WolMultiplayer
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(BuyerPlatinum), name);
 
             foreach (var relic in new[] { typeof(DamageUpWithPlatCount), typeof(ArmorUpWithPlatCount) })
-                h.Patch(AccessTools.Method(relic, "CalculateStatValue"),
+                h.Patch(AccessTools.Method(relic, nameof(ArmorUpWithPlatCount.CalculateStatValue)),
                     prefix: Own(nameof(RelicPrefix)), finalizer: Own(nameof(PutBack)));
             // Nothing in a purchase for gold saves the game today; if something ever does, it must not write
             // the buyer's platinum into the host's save.
-            h.Patch(AccessTools.Method(typeof(GameData), "PushPlatinumBalance"),
+            h.Patch(AccessTools.Method(typeof(GameData), nameof(GameData.PushPlatinumBalance)),
                 prefix: Own(nameof(SavePrefix)), finalizer: Own(nameof(PutBack)));
         }
 

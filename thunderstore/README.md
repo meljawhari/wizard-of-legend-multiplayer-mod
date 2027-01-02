@@ -14,7 +14,8 @@ versus matches. The game itself only knows two players at one screen.
 1. In your mod manager, choose **Wizard of Legend**, look for **Online Multiplayer** and install it.
    The loader **BepInEx** comes along by itself.
 2. Start the game with the manager's button for the game **with mods**. A black window with text opens beside the game.
-   That is normal: leave it open. A yellow line in it says that the mod "targets a wrong version of BepInEx". That does no harm.
+   That is normal: leave it open, closing it closes the game too. A yellow line in it says that the mod "targets a wrong version of BepInEx". That does no harm.
+   To turn it off, set **Enabled** under **Logging.Console** to off in the manager's settings for **BepInEx**.
 3. The title screen has a new line **Online**, below **Versus**. That's it.
 
 **Everybody you play with needs their own copy of the game and the same version of this mod.** When there is an update, all of
@@ -63,7 +64,8 @@ Then an invite also works while the game is closed. You do this once:
 2. In Steam, right-click the game and choose **Properties...**, page **General**.
 3. Click into the box **Launch Options** and press **Ctrl+V**. From then on, start the game from Steam.
 
-This is new and has not been tried with real Steam yet. Do it again after you have changed the profile, and empty the box before you remove the mod.
+After Copy the line in the menu is called **Steam Invites Help**: there you can copy it again. Steam has started the game with the mod this way
+once, on 2 January 2027; accepting an invite while the game is closed has not been tried yet. Do it again after you have changed the profile, and empty the box before you remove the mod.
 
 ## Remove it
 

@@ -55,53 +55,22 @@ namespace WolMultiplayer
         private static int _lancersOf = -1; // the slot whose cast makes lancers right now
         private static ushort _lancersCast;
 
-        private static readonly AccessTools.FieldRef<Player.UsePhantomArchers, PhantomArcher> Archer =
-            AccessTools.FieldRefAccess<Player.UsePhantomArchers, PhantomArcher>("currentPA");
-        private static readonly AccessTools.FieldRef<Player.UsePhantomSummoners, PhantomSummoner> Summoner =
-            AccessTools.FieldRefAccess<Player.UsePhantomSummoners, PhantomSummoner>("curSum");
-        private static readonly AccessTools.FieldRef<PhantomSummoner, PhantomOrb> NewOrb = AccessTools.FieldRefAccess<PhantomSummoner, PhantomOrb>("currentPO");
-        private static readonly AccessTools.FieldRef<PhantomSummoner, List<PhantomOrb>> Orbs = AccessTools.FieldRefAccess<PhantomSummoner, List<PhantomOrb>>("orbList");
-
-        private static readonly AccessTools.FieldRef<PhantomLancer, TargetInfo?> LancerTarget = AccessTools.FieldRefAccess<PhantomLancer, TargetInfo?>("targetInfo");
-        private static readonly AccessTools.FieldRef<PhantomLancer, Vector2> LancerGoal = AccessTools.FieldRefAccess<PhantomLancer, Vector2>("targetPosition");
-        private static readonly AccessTools.FieldRef<PhantomLancer, bool> Jumps = AccessTools.FieldRefAccess<PhantomLancer, bool>("jumpStarted");
-        private static readonly AccessTools.FieldRef<PhantomLancer, ThrownItem> Throw = AccessTools.FieldRefAccess<PhantomLancer, ThrownItem>("throwScript");
-        private static readonly AccessTools.FieldRef<ThrownItem, bool> StopsShort = AccessTools.FieldRefAccess<ThrownItem, bool>("useLineCastPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> ThrowGoal = AccessTools.FieldRefAccess<ThrownItem, Vector2>("targetPosition");
-        private static readonly AccessTools.FieldRef<PhantomArcher, TargetInfo?> ArcherTarget = AccessTools.FieldRefAccess<PhantomArcher, TargetInfo?>("targetInfo");
-        private static readonly AccessTools.FieldRef<PhantomArcher, bool> Opens = AccessTools.FieldRefAccess<PhantomArcher, bool>("isFirstAtk");
-        private static readonly AccessTools.FieldRef<PhantomArcher, bool> Leaves = AccessTools.FieldRefAccess<PhantomArcher, bool>("resetQueued");
-        private static readonly AccessTools.FieldRef<PhantomArcher, bool> Stands = AccessTools.FieldRefAccess<PhantomArcher, bool>("dashCompleted");
-        private static readonly AccessTools.FieldRef<PhantomArcher, bool> Shoots = AccessTools.FieldRefAccess<PhantomArcher, bool>("atkStarted");
-        private static readonly AccessTools.FieldRef<PhantomArcher, int> Pause = AccessTools.FieldRefAccess<PhantomArcher, int>("delayStopwatchID");
-        private static readonly AccessTools.FieldRef<PhantomOrb, TargetInfo?> OrbTarget = AccessTools.FieldRefAccess<PhantomOrb, TargetInfo?>("targetInfo");
-        private static readonly AccessTools.FieldRef<PhantomOrb, Vector2> OrbWay = AccessTools.FieldRefAccess<PhantomOrb, Vector2>("atkVector");
-        private static readonly AccessTools.FieldRef<PhantomOrb, float> OrbAngle = AccessTools.FieldRefAccess<PhantomOrb, float>("targetAngle");
-        private static readonly AccessTools.FieldRef<PhantomLancer, bool> LancerLeaves = AccessTools.FieldRefAccess<PhantomLancer, bool>("resetQueued");
-        private static readonly AccessTools.FieldRef<PhantomLancer, bool> Jumped = AccessTools.FieldRefAccess<PhantomLancer, bool>("jumpCompleted");
-        private static readonly AccessTools.FieldRef<PhantomLancer, Vector2> JumpedFrom = AccessTools.FieldRefAccess<PhantomLancer, Vector2>("currentPosition");
-        private static readonly System.Reflection.MethodInfo LancerEnds = AccessTools.DeclaredMethod(typeof(PhantomLancer), "EndAttack");
-        private static readonly System.Reflection.MethodInfo ArcherEnds = AccessTools.DeclaredMethod(typeof(PhantomArcher), "EndAttack");
-        private static readonly System.Reflection.MethodInfo OrbEnds = AccessTools.DeclaredMethod(typeof(PhantomOrb), "DestroyOrb");
-        private static readonly AccessTools.FieldRef<Entity, Movement> Moves = AccessTools.FieldRefAccess<Entity, Movement>("movement");
-        private static readonly AccessTools.FieldRef<Entity, Attack> Strikes = AccessTools.FieldRefAccess<Entity, Attack>("attack");
-
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(PhantomTargetSync), name);
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePhantomLancers), "ExecuteSkill"), prefix: Own(nameof(LancersBegin)), finalizer: Own(nameof(LancersMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(PhantomLancer), "Awake"), postfix: Own(nameof(Lancer)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePhantomArchers), "ExecuteSkill"), prefix: Own(nameof(ArchersBegin)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePhantomArchers), "CreateArcher"), postfix: Own(nameof(ArcherMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePhantomSummoners), "ExecuteSkill"), prefix: Own(nameof(SummonersBegin)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePhantomSummoners), "CreateSummoner"), postfix: Own(nameof(SummonerMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(PhantomSummoner), "CreateOrb"), postfix: Own(nameof(OrbMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePhantomLancers), nameof(Player.UsePhantomLancers.ExecuteSkill)), prefix: Own(nameof(LancersBegin)), finalizer: Own(nameof(LancersMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(PhantomLancer), nameof(PhantomLancer.Awake)), postfix: Own(nameof(Lancer)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePhantomArchers), nameof(Player.UsePhantomArchers.ExecuteSkill)), prefix: Own(nameof(ArchersBegin)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePhantomArchers), nameof(Player.UsePhantomArchers.CreateArcher)), postfix: Own(nameof(ArcherMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePhantomSummoners), nameof(Player.UsePhantomSummoners.ExecuteSkill)), prefix: Own(nameof(SummonersBegin)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePhantomSummoners), nameof(Player.UsePhantomSummoners.CreateSummoner)), postfix: Own(nameof(SummonerMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(PhantomSummoner), nameof(PhantomSummoner.CreateOrb)), postfix: Own(nameof(OrbMade)));
             foreach (var type in new[] { typeof(PhantomLancer), typeof(PhantomArcher), typeof(PhantomOrb) })
-                yield return () => h.Patch(AccessTools.DeclaredMethod(type, "FindTarget"), postfix: Own(nameof(Picked)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), "Update"), prefix: Own(nameof(ArcherGoesOn)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(PhantomOrb), "Attack"), prefix: Own(nameof(OrbLooks)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(PhantomOrb), "DestroyOrb"), prefix: Own(nameof(OrbMayBurst)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(PhantomOrb), "Update"), postfix: Own(nameof(OrbWaited)));
+                yield return () => h.Patch(AccessTools.DeclaredMethod(type, nameof(PhantomOrb.FindTarget)), postfix: Own(nameof(Picked)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), nameof(PhantomArcher.Update)), prefix: Own(nameof(ArcherGoesOn)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(PhantomOrb), nameof(PhantomOrb.Attack)), prefix: Own(nameof(OrbLooks)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(PhantomOrb), nameof(PhantomOrb.DestroyOrb)), prefix: Own(nameof(OrbMayBurst)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(PhantomOrb), nameof(PhantomOrb.Update)), postfix: Own(nameof(OrbWaited)));
         }
 
         private static void OnSessionEnd()
@@ -143,7 +112,7 @@ namespace WolMultiplayer
         private static void ArcherMade(Player.UsePhantomArchers __instance)
         {
             int caster = __instance.parent.playerID;
-            if (Wizard(caster)) Add(Archer(__instance), ShotTarget.Archer, caster, AttackDice.CastNumber(__instance), _archers[caster]++);
+            if (Wizard(caster)) Add(__instance.currentPA, ShotTarget.Archer, caster, AttackDice.CastNumber(__instance), _archers[caster]++);
         }
 
         private static void SummonersBegin(Player.UsePhantomSummoners __instance)
@@ -157,7 +126,7 @@ namespace WolMultiplayer
             int caster = __instance.parent.playerID;
             if (!Wizard(caster)) return;
             _summoners.RemoveAll(s => s.Key == null);
-            _summoners.Add(new KeyValuePair<PhantomSummoner, Phantom>(Summoner(__instance),
+            _summoners.Add(new KeyValuePair<PhantomSummoner, Phantom>(__instance.curSum,
                 new Phantom { Caster = (byte)caster, Cast = AttackDice.CastNumber(__instance), Index = WireFit.Byte("orbs of phantom summoners", _summoned[caster]++ * OrbsOfOne) }));
         }
 
@@ -166,7 +135,7 @@ namespace WolMultiplayer
             int summoner = _summoners.FindIndex(s => ReferenceEquals(s.Key, __instance));
             if (summoner < 0) return;
             var first = _summoners[summoner].Value;
-            Add(NewOrb(__instance), ShotTarget.Orb, first.Caster, first.Cast, first.Index + Orbs(__instance).Count - 1);
+            Add(__instance.currentPO, ShotTarget.Orb, first.Caster, first.Cast, first.Index + __instance.orbList.Count - 1);
         }
 
         private static void Add(Component it, byte kind, int caster, ushort cast, int index)
@@ -176,7 +145,7 @@ namespace WolMultiplayer
         }
 
         private static TargetInfo? InfoOf(Component it) =>
-            it is PhantomLancer lancer ? LancerTarget(lancer) : it is PhantomArcher archer ? ArcherTarget(archer) : OrbTarget((PhantomOrb)it);
+            it is PhantomLancer lancer ? lancer.targetInfo : it is PhantomArcher archer ? archer.targetInfo : ((PhantomOrb)it).targetInfo;
 
         private static void Picked(Component __instance, ref bool __result)
         {
@@ -189,13 +158,13 @@ namespace WolMultiplayer
                 var chosen = __result ? InfoOf(__instance)?.entity : null;
                 if (!__result) ShotTargetSync.TellNobody(phantom.Caster, phantom.Kind, phantom.Index, phantom.Picks, phantom.Cast, __instance is PhantomOrb ? PlaceOf(__instance) : default(ShotTarget));
                 if (chosen == null) return;
-                byte round = __instance is PhantomArcher its ? ShotTargetWire.ArcherRound(phantom.Picks, !Opens(its) && IsFar(its)) : phantom.Picks;
+                byte round = __instance is PhantomArcher its ? ShotTargetWire.ArcherRound(phantom.Picks, !its.isFirstAtk && IsFar(its)) : phantom.Picks;
                 ShotTargetSync.Tell(phantom.Caster, phantom.Kind, phantom.Index, round, chosen, phantom.Cast, PlaceOf(__instance));
                 return;
             }
             phantom.AsksSince = -1f;
             phantom.FoundNone = !__result;
-            if (__instance is PhantomLancer jumper) StopsShort(Throw(jumper)) = true; // unless the host's word is here
+            if (__instance is PhantomLancer jumper) jumper.throwScript.useLineCastPosition = true; // unless the host's word is here
             if (!_early.TryTake(Time.time, word => Answers(word, phantom, phantom.Picks), out var told)) return;
             if (told.Target == ShotTarget.Nobody)
             {
@@ -223,7 +192,7 @@ namespace WolMultiplayer
 
         private static bool IsFar(PhantomArcher archer)
         {
-            Vector2 way = ArcherTarget(archer)!.position - archer.transform.position;
+            Vector2 way = archer.targetInfo!.position - archer.transform.position;
             return ArcherRange.IsFar(way.x, way.y);
         }
 
@@ -231,8 +200,8 @@ namespace WolMultiplayer
         private static bool ArcherGoesOn(PhantomArcher __instance)
         {
             Slide(__instance);
-            if (_all.Count == 0 || !NetManager.SessionActive || NetManager.IsHost || Opens(__instance) || Shoots(__instance)
-                || Leaves(__instance) || !Stands(__instance) || !ChaosStopwatch.Check(Pause(__instance))) return true;
+            if (_all.Count == 0 || !NetManager.SessionActive || NetManager.IsHost || __instance.isFirstAtk || __instance.atkStarted
+                || __instance.resetQueued || !__instance.dashCompleted || !ChaosStopwatch.Check(__instance.delayStopwatchID)) return true;
             var phantom = _all.Find(p => ReferenceEquals(p.It, __instance));
             if (phantom == null || _early.Has(word => Answers(word, phantom, phantom.Picks + 1))) return true;
             return ArcherRange.GoesOn(ref phantom.AsksSince, IsInDoubt(__instance), Time.time, HostsWord.WhileSilent);
@@ -262,7 +231,7 @@ namespace WolMultiplayer
             if (phantom == null || !phantom.FoundNone || phantom.WaitsFor != phantom.Picks || NetManager.SessionActive
                 && SharedRun.OrbStays(HostsWord.Waited(phantom.WaitsSince))) return;
             phantom.FoundNone = false;
-            OrbEnds.Invoke(__instance, null);
+            __instance.DestroyOrb();
         }
 
         private static bool IsInDoubt(PhantomArcher archer) =>
@@ -316,19 +285,19 @@ namespace WolMultiplayer
         {
             if (phantom.It is PhantomLancer lancer)
             {
-                if (LancerLeaves(lancer)) return;
-                if (Jumps(lancer) && !Jumped(lancer))
+                if (lancer.resetQueued) return;
+                if (lancer.jumpStarted && !lancer.jumpCompleted)
                 {
-                    Throw(lancer).enabled = false; // or it lands and strikes
-                    lancer.transform.position = JumpedFrom(lancer);
+                    lancer.throwScript.enabled = false; // or it lands and strikes
+                    lancer.transform.position = lancer.currentPosition;
                 }
-                LancerEnds.Invoke(lancer, null);
+                lancer.EndAttack();
             }
             else if (phantom.It is PhantomArcher archer)
             {
-                if (!Leaves(archer)) ArcherEnds.Invoke(archer, null);
+                if (!archer.resetQueued) archer.EndAttack();
             }
-            else OrbEnds.Invoke(phantom.It, null);
+            else ((PhantomOrb)phantom.It).DestroyOrb();
         }
 
         // Guest: it found nobody here and is leaving, and the host's found somebody. It picks once more. An orb has waited for that (OrbMayBurst).
@@ -336,13 +305,13 @@ namespace WolMultiplayer
         {
             if (phantom.It is PhantomLancer lancer)
             {
-                LancerLeaves(lancer) = false;
-                Jumps(lancer) = false;
+                lancer.resetQueued = false;
+                lancer.jumpStarted = false;
             }
             else if (phantom.It is PhantomArcher archer)
             {
-                Leaves(archer) = false;
-                Shoots(archer) = false;
+                archer.resetQueued = false;
+                archer.atkStarted = false;
             }
             phantom.FoundNone = false;
             phantom.Picks--;
@@ -353,15 +322,15 @@ namespace WolMultiplayer
         // Host: it jumps in this very frame, from here.
         private static Vector2 JumpEnds(PhantomLancer lancer)
         {
-            var thrown = Throw(lancer);
-            return StopsShort(thrown) ? thrown.GetLineCastTargetPosition(lancer.transform.position, LancerGoal(lancer)) : LancerGoal(lancer);
+            var thrown = lancer.throwScript;
+            return thrown.useLineCastPosition ? thrown.GetLineCastTargetPosition(lancer.transform.position, lancer.targetPosition) : lancer.targetPosition;
         }
 
         private static ShotTarget PlaceOf(Component phantom)
         {
             Vector2 at = phantom is PhantomLancer lancer ? JumpEnds(lancer) : (Vector2)phantom.transform.position;
             if (!(phantom is PhantomOrb orb)) return new ShotTarget { X = at.x, Y = at.y };
-            var way = OrbWay(orb);
+            var way = orb.atkVector;
             return new ShotTarget { X = at.x, Y = at.y, Way = SharedRun.Way(way.x, way.y) };
         }
 
@@ -369,17 +338,17 @@ namespace WolMultiplayer
         private static void Follow(Phantom phantom, Entity target, ShotTarget word)
         {
             var orb = phantom.It as PhantomOrb;
-            Vector2 way = orb != null ? OrbWay(orb) : Vector2.zero;
+            Vector2 way = orb != null ? orb.atkVector : Vector2.zero;
             Turn(phantom.It, target);
             if (phantom.It is PhantomLancer lancer)
             {
-                LancerGoal(lancer) = new Vector2(word.X, word.Y);
-                StopsShort(Throw(lancer)) = false; // what stands in the way here does not on the host
-                if (Jumps(lancer)) JumpBends(lancer);
+                lancer.targetPosition = new Vector2(word.X, word.Y);
+                lancer.throwScript.useLineCastPosition = false; // what stands in the way here does not on the host
+                if (lancer.jumpStarted) JumpBends(lancer);
             }
             else if (phantom.It is PhantomArcher archer) StandAt(phantom, archer, new Vector2(word.X, word.Y));
-            if (orb == null || OrbTarget(orb)?.entity != target) return;
-            if (way == Vector2.zero) way = OrbWay(orb); // it had found nobody here
+            if (orb == null || orb.targetInfo?.entity != target) return;
+            if (way == Vector2.zero) way = orb.atkVector; // it had found nobody here
             Vector2 at = orb.transform.position;
             ShotTargetWire.Follow(word, phantom.From.x, phantom.From.y, ref at.x, ref at.y, ref way.x, ref way.y);
             phantom.From = new Vector2(word.X, word.Y);
@@ -407,8 +376,8 @@ namespace WolMultiplayer
         // The jump under way goes to its new goal.
         private static void JumpBends(PhantomLancer lancer)
         {
-            ThrowGoal(Throw(lancer)) = LancerGoal(lancer);
-            AxeLanding.CountsToTheEnd(Throw(lancer));
+            lancer.throwScript.targetPosition = lancer.targetPosition;
+            AxeLanding.CountsToTheEnd(lancer.throwScript);
         }
 
         private static void Turn(Component it, Entity target)
@@ -420,28 +389,28 @@ namespace WolMultiplayer
             if (it is PhantomLancer lancer)
             {
                 // It aims a little beside its target, by the same dice on every screen.
-                Vector2 beside = old != null ? LancerGoal(lancer) - (Vector2)old.position : Vector2.zero;
-                LancerTarget(lancer) = info;
-                LancerGoal(lancer) = (Vector2)info.position + beside;
-                if (Jumps(lancer)) JumpBends(lancer);
+                Vector2 beside = old != null ? lancer.targetPosition - (Vector2)old.position : Vector2.zero;
+                lancer.targetInfo = info;
+                lancer.targetPosition = (Vector2)info.position + beside;
+                if (lancer.jumpStarted) JumpBends(lancer);
             }
-            else if (it is PhantomArcher archer) ArcherTarget(archer) = info; // it aims anew every frame
+            else if (it is PhantomArcher archer) archer.targetInfo = info; // it aims anew every frame
             else
             {
                 var orb = (PhantomOrb)it;
-                OrbTarget(orb) = info;
+                orb.targetInfo = info;
                 Go(orb, ((Vector2)(info.position - orb.transform.position)).normalized);
             }
         }
 
         private static void Go(PhantomOrb orb, Vector2 way)
         {
-            OrbWay(orb) = way;
-            OrbAngle(orb) = Globals.GetRotationVector(way).z;
-            var movement = Moves(orb);
+            orb.atkVector = way;
+            orb.targetAngle = Globals.GetRotationVector(way).z;
+            var movement = orb.movement;
             if (movement.moveVector != Vector2.zero) movement.moveVector = way;
             movement.dashVector = way;
-            Strikes(orb).knockbackOverwriteVector = way;
+            orb.attack.knockbackOverwriteVector = way;
         }
     }
 }

@@ -452,9 +452,6 @@ namespace WolMultiplayer.AutoTest
         }
 
         private static readonly List<ParticleEffect> _lit = new List<ParticleEffect>();
-        private static readonly AccessTools.FieldRef<ParticleEffect, bool> Plays = AccessTools.FieldRefAccess<ParticleEffect, bool>("playing");
-        private static readonly AccessTools.FieldRef<Player.UseThunderDrop, ParticleEffect> FieldOf = AccessTools.FieldRefAccess<Player.UseThunderDrop, ParticleEffect>("lightningField");
-        private static readonly AccessTools.FieldRef<Player, ParticleEffect> GlowOf = AccessTools.FieldRefAccess<Player, ParticleEffect>("regenEffect");
 
         private static void LightsUp(int __0)
         {
@@ -464,13 +461,13 @@ namespace WolMultiplayer.AutoTest
             var glow = PoolManager.GetPoolItem<ParticleEffect>("RegenEffect"); // as the game does while health comes back
             glow.followTransform = wizard.transform;
             glow.Play(40f, null, null, null, null, null, 0f, true);
-            GlowOf(wizard) = glow;
+            wizard.regenEffect = glow;
             _lit.Add(glow);
             // It is gone in this very call, so nobody sees the state. A guest takes the wizard away 0.7 s after the host does (PlayerStateSync.AbsentSec), and the cast that this step
             // puts there was compared as if a player had made it (departure 2026-12-31_05-40-18).
             Diagnostics.SyncRecorder.WizardRemoved(wizard);
             wizard.fsm.ChangeState(Player.UseThunderDrop.staticID, false);
-            if (wizard.fsm.currentState is Player.UseThunderDrop drop && FieldOf(drop) != null) _lit.Add(FieldOf(drop));
+            if (wizard.fsm.currentState is Player.UseThunderDrop drop && drop.lightningField != null) _lit.Add(drop.lightningField);
         }
 
         // Looked at right after it: a pool gives them to somebody else later.
@@ -478,7 +475,7 @@ namespace WolMultiplayer.AutoTest
         {
             int on = 0;
             foreach (var effect in _lit)
-                if (effect != null && Plays(effect) && effect.followTransform == null) on++;
+                if (effect != null && effect.playing && effect.followTransform == null) on++;
             Check(name, _lit.Count == 2 && on == 0, $"{_lit.Count} of 2 effects were lit as the wizard was taken away, {on} still are");
         }
 
@@ -604,7 +601,7 @@ namespace WolMultiplayer.AutoTest
         {
             var arena = PvpMatchEnd.Controller;
             var wins = arena != null
-                ? AccessTools.Field(typeof(PvpController), "playerWinCounts").GetValue(arena) as int[] : null;
+                ? arena.playerWinCounts as int[] : null;
             return wins != null && slot < wins.Length ? wins[slot] : -1;
         }
 
@@ -701,7 +698,7 @@ namespace WolMultiplayer.AutoTest
             Check("sees-who-fights", VersusWatch.View.MayChoose && Seen(0) && Seen(2), $"may choose whom to watch={VersusWatch.View.MayChoose}, on the screen: {Seen(0)}, {Seen(2)}");
         }
 
-        private static int RoundNumber => (int)AccessTools.Field(typeof(PvpController), "roundCounter").GetValue(PvpMatchEnd.Controller);
+        private static int RoundNumber => PvpMatchEnd.Controller!.roundCounter;
 
         private string[] NewTexts() => Announced.Texts.GetRange(_textsBefore, Announced.Texts.Count - _textsBefore).ToArray();
 

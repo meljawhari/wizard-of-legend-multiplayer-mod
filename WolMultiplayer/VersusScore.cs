@@ -12,9 +12,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class VersusScore
     {
-        private static readonly AccessTools.FieldRef<PvpController, int> Rounds = AccessTools.FieldRefAccess<PvpController, int>("maxRoundCount");
-        private static readonly AccessTools.FieldRef<PvpController, GameObject> Token = AccessTools.FieldRefAccess<PvpController, GameObject>("winCountTokenPrefab");
-
         private sealed class Frame
         {
             internal RectTransform Place = null!, Empty = null!;
@@ -98,7 +95,7 @@ namespace WolMultiplayer
             }
             Transform row = PvpWinTokenWidenPatch.RowFor(match, slot);
             int tokens = row.childCount;
-            int places = ScorePlaces.Count(Rounds(match), tokens);
+            int places = ScorePlaces.Count(match.maxRoundCount, tokens);
             ScreenBox at = bar is ScreenBox held ? ScorePlaces.Row(held, own, places) : default;
             bool shown = bar != null && !EquipmentPanel.Hides(at);
             if (shown != frame.Shown)
@@ -163,7 +160,7 @@ namespace WolMultiplayer
         // The round ground of the game's own token, dark and without a face.
         private static void Empties(PvpController match, Frame frame, bool own, int places)
         {
-            Sprite round = Token(match).transform.Find("Circle").GetComponent<Image>().sprite;
+            Sprite round = match.winCountTokenPrefab.transform.Find("Circle").GetComponent<Image>().sprite;
             while (frame.Empty.childCount < places)
             {
                 // With a light rim, as a token has one: where the arena ends the screen is black.

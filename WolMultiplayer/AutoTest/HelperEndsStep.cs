@@ -32,9 +32,6 @@ namespace WolMultiplayer.AutoTest
         private static readonly Dictionary<BasicMinion, int> _leaps = new Dictionary<BasicMinion, int>();     // guest: attacks begun
         private static readonly HashSet<BasicMinion> _late = new HashSet<BasicMinion>();                    // guest: every second one
         private static readonly HashSet<BasicMinion> _landed = new HashSet<BasicMinion>(); // host: for the second time, just now
-        private static readonly System.Reflection.MethodInfo GoHome = AccessTools.DeclaredMethod(typeof(BasicMinion), "HandleTeleportToPlayer");
-        private static readonly AccessTools.FieldRef<BasicMinion, Transform?> Wizard = AccessTools.FieldRefAccess<BasicMinion, Transform?>("parentTrans");
-        private static readonly AccessTools.FieldRef<EarthMinion, float> WindsUp = AccessTools.FieldRefAccess<EarthMinion, float>("atkWindupTime");
         private static bool _on, _patched, _earth;
         private static int _told, _untold;
 
@@ -60,9 +57,9 @@ namespace WolMultiplayer.AutoTest
             _patched = true;
             var harmony = new Harmony("wol.autotest.helperends");
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(HelperEndsStep), name);
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMinion.EarthMinionAttackState), "HandleLanding"), prefix: Own(nameof(Lands)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMinion.EarthMinionAttackState), "OnEnter"), postfix: Own(nameof(LeapBegins)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(BasicMinion.FollowParentState), "Update"), prefix: Own(nameof(MayFollow)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMinion.EarthMinionAttackState), nameof(EarthMinion.EarthMinionAttackState.HandleLanding)), prefix: Own(nameof(Lands)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMinion.EarthMinionAttackState), nameof(EarthMinion.EarthMinionAttackState.OnEnter)), postfix: Own(nameof(LeapBegins)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(BasicMinion.FollowParentState), nameof(BasicMinion.FollowParentState.Update)), prefix: Own(nameof(MayFollow)));
             harmony.Patch(AccessTools.DeclaredMethod(typeof(WizardHelpers), nameof(WizardHelpers.Jumped)), postfix: Own(nameof(Jumped)));
         }
 
@@ -84,7 +81,7 @@ namespace WolMultiplayer.AutoTest
             if (begun == 0 && !_late.Contains(___parent)) return;
             Diagnostics.SyncRecorder.StepApart("the guest's minion winds up longer");
             ChaosStopwatch.Stop(___windStopwatchID);
-            ___windStopwatchID = ChaosStopwatch.Begin(WindsUp(___parent) + BehindSec, false, 0f, 0, 0);
+            ___windStopwatchID = ChaosStopwatch.Begin(___parent.atkWindupTime + BehindSec, false, 0f, 0, 0);
         }
 
         // The game's own look would end that state in the same frame.
@@ -143,7 +140,7 @@ namespace WolMultiplayer.AutoTest
             if (told ? !EnemyStateSync.TellsNow : !EnemyStateSync.JustSent) return;
             foreach (var minion in SceneThings.All<WindMinion>())
             {
-                if (minion.isEnemy || _ways.ContainsKey(minion) || !EnemyStateSync.HasId(minion) || Wizard(minion) == null || minion.fsm?.currentState == null
+                if (minion.isEnemy || _ways.ContainsKey(minion) || !EnemyStateSync.HasId(minion) || minion.parentTrans == null || minion.fsm?.currentState == null
                     || minion.fsm.currentStateName == Attack || EnemyTrack.Interrupts(minion.fsm.currentStateName) || minion.UpdateTargetInfo()?.hurtBoxTransform == null) continue;
                 if (minion.fsm.currentStateName == Home) minion.fsm.ChangeState(Rests, false);
                 minion.fsm.ChangeState(Home, false);
@@ -154,7 +151,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void Go(BasicMinion minion, Way way)
         {
-            GoHome.Invoke(minion, new object[] { (Vector2)Wizard(minion)!.position, true });
+            minion.HandleTeleportToPlayer((Vector2)minion.parentTrans!.position, true);
             way.WentAt = Time.unscaledTime;
             way.Frame = Time.frameCount;
             Count++;

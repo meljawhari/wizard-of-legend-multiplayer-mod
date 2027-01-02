@@ -36,21 +36,6 @@ namespace WolMultiplayer
     {
         private static readonly ToldAims _told = new ToldAims(); // guest: places that the copy has not aimed at yet
 
-        private static readonly AccessTools.FieldRef<ThunderMage.ThunderMageThunderBlastState, int> Blasts =
-            AccessTools.FieldRefAccess<ThunderMage.ThunderMageThunderBlastState, int>("atkStopwatchID");
-        private static readonly AccessTools.FieldRef<FrostArcher.FrostArcherArrowShowerState, int> Arrows =
-            AccessTools.FieldRefAccess<FrostArcher.FrostArcherArrowShowerState, int>("arrowStopwatchID");
-        private static readonly AccessTools.FieldRef<FrostArcher.FrostArcherArrowShowerState, bool> AllShot =
-            AccessTools.FieldRefAccess<FrostArcher.FrostArcherArrowShowerState, bool>("arrowsFired");
-        private static readonly AccessTools.FieldRef<EarthRogue.EarthRogueEarthCaltropState, bool> Throws =
-            AccessTools.FieldRefAccess<EarthRogue.EarthRogueEarthCaltropState, bool>("targetListCreated");
-        private static readonly AccessTools.FieldRef<SuperCoffin.SuperCoffinAttackState, bool> Thrown =
-            AccessTools.FieldRefAccess<SuperCoffin.SuperCoffinAttackState, bool>("atkCompleted");
-        private static readonly AccessTools.FieldRef<GhoulLarge.GhoulLargeAttackState, bool> Lunges =
-            AccessTools.FieldRefAccess<GhoulLarge.GhoulLargeAttackState, bool>("attackStarted");
-        private static readonly AccessTools.FieldRef<GhoulLarge.GhoulLargeAttackState, bool> Struck =
-            AccessTools.FieldRefAccess<GhoulLarge.GhoulLargeAttackState, bool>("attackCompleted");
-
         private sealed class Ended
         {
             public EnemyNetId Copy = null!;
@@ -76,46 +61,12 @@ namespace WolMultiplayer
         private static bool _late; // guest: something is being made after its attack
         /// <summary>Guest: the number of that attack, -1: nothing is.</summary>
         internal static int LateState { get; private set; } = -1;
-
-        private static readonly MethodInfo Blast = AccessTools.DeclaredMethod(typeof(ThunderMage.ThunderMageThunderBlastState), "CreateThunderBlast");
-        private static readonly MethodInfo Arrow = AccessTools.DeclaredMethod(typeof(FrostArcher.FrostArcherArrowShowerState), "FireArrow");
-        private static readonly MethodInfo Lance = AccessTools.DeclaredMethod(typeof(EarthLancer.EarthLancerTremorLanceState), "CreateTremorLance");
-        private static readonly MethodInfo Spike = AccessTools.DeclaredMethod(typeof(EarthLancer.EarthLancerSpearSpikeState), "CreateSpearSpike");
-        private static readonly MethodInfo Strike = AccessTools.DeclaredMethod(typeof(GhoulLarge.GhoulLargeAttackState), "CreateAttack");
-        private static readonly MethodInfo Block = AccessTools.DeclaredMethod(typeof(SuperCoffin), "CreateCoffinBlock");
-        private static readonly MethodInfo Aim = AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueEarthCaltropState), "UpdateTargetVars");
-        private static readonly MethodInfo Line = AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueEarthCaltropState), "CreateCaltropLine");
-        private static readonly MethodInfo Caltrop = AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueEarthCaltropState), "CreateCaltrop");
-        private static readonly AccessTools.FieldRef<EarthRogue.EarthRogueEarthCaltropState, List<Vector2>> CaltropPlaces =
-            AccessTools.FieldRefAccess<EarthRogue.EarthRogueEarthCaltropState, List<Vector2>>("targetLocList");
-        private static readonly AccessTools.FieldRef<EarthRogue.EarthRogueEarthCaltropState, int> CaltropsOut =
-            AccessTools.FieldRefAccess<EarthRogue.EarthRogueEarthCaltropState, int>("throwCount");
-        private static readonly MethodInfo BurrowBlast = AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueBurrowAttackState), "CreateExplosion");
-        private static readonly AccessTools.FieldRef<EarthRogue.EarthRogueBurrowAttackState, bool> IsUnderGround =
-            AccessTools.FieldRefAccess<EarthRogue.EarthRogueBurrowAttackState, bool>("burrowEffectPlayed");
-        private static readonly AccessTools.FieldRef<EarthRogue.EarthRogueBurrowAttackState, bool> CameUp =
-            AccessTools.FieldRefAccess<EarthRogue.EarthRogueBurrowAttackState, bool>("exploded");
-        private static readonly AccessTools.FieldRef<EarthRogue.EarthRogueBurrowAttackState, bool> BlastMade =
-            AccessTools.FieldRefAccess<EarthRogue.EarthRogueBurrowAttackState, bool>("explosionCreated");
-        private static readonly AccessTools.FieldRef<EarthRogue.EarthRogueBurrowAttackState, int> WayThere =
-            AccessTools.FieldRefAccess<EarthRogue.EarthRogueBurrowAttackState, int>("moveStopwatchID");
-        private static readonly AccessTools.FieldRef<SuperCoffin.SuperCoffinAttackState, float> ThrowSec =
-            AccessTools.FieldRefAccess<SuperCoffin.SuperCoffinAttackState, float>("throwTime");
-        private static readonly MethodInfo Drop = AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueThunderDropState), "OnMoveEnd");
-        private static readonly MethodInfo Stab = AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), "OnMoveEnd");
-        private static readonly MethodInfo StabTouches = AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), "OnTargetHit");
-        private static readonly AccessTools.FieldRef<ThunderRogue.ThunderRogueLightningMoveState, bool> HasSetOff =
-            AccessTools.FieldRefAccess<ThunderRogue.ThunderRogueLightningMoveState, bool>("delayCompleted");
-        private static readonly AccessTools.FieldRef<ThunderRogue.ThunderRogueLightningMoveState, bool> HasArrived =
-            AccessTools.FieldRefAccess<ThunderRogue.ThunderRogueLightningMoveState, bool>("moveCompleted");
-        private static readonly AccessTools.FieldRef<ThunderRogue.ThunderRogueLightningMoveState, int> Flight =
-            AccessTools.FieldRefAccess<ThunderRogue.ThunderRogueLightningMoveState, int>("moveStopwatchID");
-        private static readonly AccessTools.FieldRef<ThunderRogue.ThunderRogueLightningMoveState, Vector2> SetOffFrom =
-            AccessTools.FieldRefAccess<ThunderRogue.ThunderRogueLightningMoveState, Vector2>("startPos");
-        private static readonly AccessTools.FieldRef<ThunderRogue.ThunderRogueTeleStrikeState, Attack?> StabOf =
-            AccessTools.FieldRefAccess<ThunderRogue.ThunderRogueTeleStrikeState, Attack?>("currentATK");
-        private static readonly AccessTools.FieldRef<ThunderRogue.ThunderRogueTeleStrikeState, bool> StabHasHit =
-            AccessTools.FieldRefAccess<ThunderRogue.ThunderRogueTeleStrikeState, bool>("targetHit");
+        private static readonly MethodInfo Spike = AccessTools.DeclaredMethod(typeof(EarthLancer.EarthLancerSpearSpikeState), nameof(EarthLancer.EarthLancerSpearSpikeState.CreateSpearSpike));
+        private static readonly MethodInfo Strike = AccessTools.DeclaredMethod(typeof(GhoulLarge.GhoulLargeAttackState), nameof(GhoulLarge.GhoulLargeAttackState.CreateAttack));
+        private static readonly MethodInfo Block = AccessTools.DeclaredMethod(typeof(SuperCoffin), nameof(SuperCoffin.CreateCoffinBlock));
+        private static readonly MethodInfo BurrowBlast = AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueBurrowAttackState), nameof(EarthRogue.EarthRogueBurrowAttackState.CreateExplosion));
+        private static readonly MethodInfo Drop = AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueThunderDropState), nameof(ThunderRogue.ThunderRogueThunderDropState.OnMoveEnd));
+        private static readonly MethodInfo Stab = AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), nameof(ThunderRogue.ThunderRogueTeleStrikeState.OnMoveEnd));
         private const float BlastDelaySec = 0.5f, OvershootOfOne = 2f, Spread = 0.75f; // the game's
         private const int CaltropsInLine = 4;
         private const float GhoulStrikes = 0.7f; // of its animation, the game's
@@ -211,9 +162,9 @@ namespace WolMultiplayer
             // They get the place.
             foreach (var method in new[]
             {
-                AccessTools.DeclaredMethod(typeof(ThunderMage.ThunderMageThunderBlastState), "CreateThunderBlast"),
-                AccessTools.DeclaredMethod(typeof(FrostArcher.FrostArcherArrowShowerState), "FireArrow"),
-                AccessTools.DeclaredMethod(typeof(EarthLancer.EarthLancerTremorLanceState), "CreateTremorLance"),
+                AccessTools.DeclaredMethod(typeof(ThunderMage.ThunderMageThunderBlastState), nameof(ThunderMage.ThunderMageThunderBlastState.CreateThunderBlast)),
+                AccessTools.DeclaredMethod(typeof(FrostArcher.FrostArcherArrowShowerState), nameof(FrostArcher.FrostArcherArrowShowerState.FireArrow)),
+                AccessTools.DeclaredMethod(typeof(EarthLancer.EarthLancerTremorLanceState), nameof(EarthLancer.EarthLancerTremorLanceState.CreateTremorLance)),
                 // After its leap, three around the wizard as he runs: up to 1.1 units from the host's (77 of them in the rounds until 651).
                 Spike,
                 Strike,
@@ -226,23 +177,23 @@ namespace WolMultiplayer
             // They read it from the enemy's target.
             foreach (var method in new[]
             {
-                AccessTools.DeclaredMethod(typeof(FlameMage.FlameMageFirePillarState), "CreateFirePillar"),
-                AccessTools.DeclaredMethod(typeof(EarthArcher.EarthArcherPoisonBombState), "ExecuteSkill"),
-                AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueEarthCaltropState), "UpdateTargetVars"),
-                AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueShockBombState), "ExecuteSkill"),
+                AccessTools.DeclaredMethod(typeof(FlameMage.FlameMageFirePillarState), nameof(FlameMage.FlameMageFirePillarState.CreateFirePillar)),
+                AccessTools.DeclaredMethod(typeof(EarthArcher.EarthArcherPoisonBombState), nameof(EarthArcher.EarthArcherPoisonBombState.ExecuteSkill)),
+                AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueEarthCaltropState), nameof(EarthRogue.EarthRogueEarthCaltropState.UpdateTargetVars)),
+                AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueShockBombState), nameof(ThunderRogue.ThunderRogueShockBombState.ExecuteSkill)),
                 // As the attack begins, and not again.
-                AccessTools.DeclaredMethod(typeof(BlobSpitter.BlobSpitState), "OnEnter"),
-                AccessTools.DeclaredMethod(typeof(EarthMage.EarthMageThrowBoulderState), "OnEnter"),
-                AccessTools.DeclaredMethod(typeof(FlameLancer.FlameLancerThrownFireballState), "OnEnter"),
-                AccessTools.DeclaredMethod(typeof(FlameArcher.FlameArcherThrowFlameState), "OnEnter"),
-                AccessTools.DeclaredMethod(typeof(ThunderLancer.ThunderLancerGroundShockState), "OnEnter"),
-                AccessTools.DeclaredMethod(typeof(Lancer.LancerLeapAttackState), "OnEnter"), // five leaps; three throw something from it
-                AccessTools.DeclaredMethod(typeof(Enemy.BlizzardState), "OnEnter"),
+                AccessTools.DeclaredMethod(typeof(BlobSpitter.BlobSpitState), nameof(BlobSpitter.BlobSpitState.OnEnter)),
+                AccessTools.DeclaredMethod(typeof(EarthMage.EarthMageThrowBoulderState), nameof(EarthMage.EarthMageThrowBoulderState.OnEnter)),
+                AccessTools.DeclaredMethod(typeof(FlameLancer.FlameLancerThrownFireballState), nameof(FlameLancer.FlameLancerThrownFireballState.OnEnter)),
+                AccessTools.DeclaredMethod(typeof(FlameArcher.FlameArcherThrowFlameState), nameof(FlameArcher.FlameArcherThrowFlameState.OnEnter)),
+                AccessTools.DeclaredMethod(typeof(ThunderLancer.ThunderLancerGroundShockState), nameof(ThunderLancer.ThunderLancerGroundShockState.OnEnter)),
+                AccessTools.DeclaredMethod(typeof(Lancer.LancerLeapAttackState), nameof(Lancer.LancerLeapAttackState.OnEnter)), // five leaps; three throw something from it
+                AccessTools.DeclaredMethod(typeof(Enemy.BlizzardState), nameof(Enemy.BlizzardState.OnEnter)),
                 // Not a place but a direction: 0.1 units beside the host's the wave met a wall and stopped, and the host's went on and
                 // hurt a guest for 30 (enemies-thunder 2026-12-27_18-41-22, 135.6 s).
-                AccessTools.DeclaredMethod(typeof(ThunderMage.ThunderMageThunderWaveState), "OnEnter"),
+                AccessTools.DeclaredMethod(typeof(ThunderMage.ThunderMageThunderWaveState), nameof(ThunderMage.ThunderMageThunderWaveState.OnEnter)),
                 // It keeps this place until it goes under the ground, and goes there. Where its blast comes up is told apart (BlastComesUp).
-                AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueBurrowAttackState), "OnEnter"),
+                AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueBurrowAttackState), nameof(EarthRogue.EarthRogueBurrowAttackState.OnEnter)),
             }) h.Patch(method, prefix: new HarmonyMethod(typeof(GroundAims), nameof(AtTarget)));
         }
 
@@ -250,7 +201,7 @@ namespace WolMultiplayer
         {
             // Its ring of arrows comes down around the wizard. It asks the wizard's body for the place and not the target like the others: up to 2.2 units
             // from the host's (playthrough-loop 2026-12-28_07-03-33, 1829.2 s).
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindArcher.WindArcherWindVolleyState), "OnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindArcher.WindArcherWindVolleyState), nameof(WindArcher.WindArcherWindVolleyState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(GroundAims), nameof(AtBody)), transpiler: new HarmonyMethod(typeof(GroundAims), nameof(AsksTheTarget)),
                 finalizer: new HarmonyMethod(typeof(GroundAims), nameof(HasItsTargetAgain)));
             // These know what to do without a target.
@@ -258,7 +209,7 @@ namespace WolMultiplayer
             {
                 typeof(Enemy.BlizzardState), typeof(Lancer.LancerLeapAttackState), typeof(BlobSpitter.BlobSpitState),
                 typeof(FlameLancer.FlameLancerThrownFireballState), typeof(FlameArcher.FlameArcherThrowFlameState)
-            }) h.Patch(AccessTools.DeclaredMethod(state, "OnEnter"), finalizer: new HarmonyMethod(typeof(GroundAims), nameof(HasItsTargetAgain)));
+            }) h.Patch(AccessTools.DeclaredMethod(state, nameof(FlameArcher.FlameArcherThrowFlameState.OnEnter)), finalizer: new HarmonyMethod(typeof(GroundAims), nameof(HasItsTargetAgain)));
             h.Patch(Block, prefix: new HarmonyMethod(typeof(GroundAims), nameof(CoffinThrows)));
             h.Patch(BurrowBlast, prefix: new HarmonyMethod(typeof(GroundAims), nameof(BlastComesUp)), finalizer: new HarmonyMethod(typeof(GroundAims), nameof(IsWhereItWas)));
         }
@@ -267,9 +218,9 @@ namespace WolMultiplayer
         private static bool AtEndOfFlight(ThunderRogue.ThunderRogueLightningMoveState __instance, ref Vector2 __1)
         {
             if (Same(__instance.parent, ref __1)) return true;
-            if (__instance is ThunderRogue.ThunderRogueTeleStrikeState stab && StabOf(stab) is Attack attack && attack != null)
+            if (__instance is ThunderRogue.ThunderRogueTeleStrikeState stab && stab.currentATK is Attack attack && attack != null)
             {
-                attack.entityCollisionEventHandlers -= (Attack.EntityCollisionEventHandler)Delegate.CreateDelegate(typeof(Attack.EntityCollisionEventHandler), stab, StabTouches);
+                attack.entityCollisionEventHandlers -= stab.OnTargetHit;
                 attack.gameObject.SetActive(false);
             }
             return false;
@@ -278,15 +229,15 @@ namespace WolMultiplayer
         // Only its trail: the rogue has done something else since, and its attack may be somebody else's by now.
         private static void TrailLate(ThunderRogue.ThunderRogueTeleStrikeState stab, Vector2 place)
         {
-            var attack = StabOf(stab);
-            bool hit = StabHasHit(stab);
-            StabOf(stab) = null;
-            StabHasHit(stab) = true; // else the body would move on
-            try { Stab.Invoke(stab, new object[] { SetOffFrom(stab), place }); }
+            var attack = stab.currentATK;
+            bool hit = stab.targetHit;
+            stab.currentATK = null;
+            stab.targetHit = true; // else the body would move on
+            try { ((ThunderRogue.ThunderRogueTeleStrikeState)stab).OnMoveEnd(stab.startPos, place); }
             finally
             {
-                StabOf(stab) = attack;
-                StabHasHit(stab) = hit;
+                stab.currentATK = attack;
+                stab.targetHit = hit;
             }
         }
 
@@ -363,20 +314,20 @@ namespace WolMultiplayer
         private static bool Lies(Enemy.SkillState state) => state is EarthArcher.EarthArcherPoisonBombState || state is EarthRogue.EarthRogueEarthCaltropState;
 
         /// <summary>A rogue under the floor notes only here that its blast comes up. Its crater follows after that.</summary>
-        internal static bool HasMadeItsBlast(Enemy.SkillState state) => state is EarthRogue.EarthRogueBurrowAttackState burrow && BlastMade(burrow);
+        internal static bool HasMadeItsBlast(Enemy.SkillState state) => state is EarthRogue.EarthRogueBurrowAttackState burrow && burrow.explosionCreated;
 
         /// <summary>
         /// Guest: he is still under the floor and his blast has begun, so he comes up with his crater soon. A blow gives him the time that a missing
         /// part has: after a long frame of this guest the copy was a quarter of a second behind, and the crater never came here
         /// (attack-meets 2026-12-28_07-43-09, 203 s).
         /// </summary>
-        internal static bool BlastIsComing(IState? state) => state is EarthRogue.EarthRogueBurrowAttackState burrow && BlastMade(burrow) && !CameUp(burrow);
+        internal static bool BlastIsComing(IState? state) => state is EarthRogue.EarthRogueBurrowAttackState burrow && burrow.explosionCreated && !burrow.exploded;
 
         /// <summary>Guest: the copy's attack ends now, by a blow, a death or the next state. What it has not aimed at yet, it made on the host.</summary>
         internal static void Leaves(EnemyNetId copy, IState? state)
         {
             if (copy.AppliedSeq < 0 || !AimsLater(state)) return;
-            if (state is EarthRogue.EarthRogueEarthCaltropState rogue && Throws(rogue))
+            if (state is EarthRogue.EarthRogueEarthCaltropState rogue && rogue.targetListCreated)
             {
                 ThrowTheRest(copy, rogue, (byte)copy.AppliedSeq);
                 return;
@@ -426,7 +377,7 @@ namespace WolMultiplayer
         private static void PassOver(EnemyNetId copy, Enemy.SkillState state, int aim, float now)
         {
             _ended.Add(new Ended { Copy = copy, State = state, Number = (byte)copy.AppliedSeq, Aim = aim, Since = now });
-            if (state is EarthRogue.EarthRogueEarthCaltropState caltrops) Throws(caltrops) = true;
+            if (state is EarthRogue.EarthRogueEarthCaltropState caltrops) caltrops.targetListCreated = true;
             else if (!(state is EarthArcher.EarthArcherPoisonBombState || state is ThunderRogue.ThunderRogueShockBombState)) return;
             EnemyTarget.CountPick(state.parent);
             // It is seen to throw all the same, as in their ExecuteSkill. A thunder rogue stays as it is.
@@ -459,23 +410,23 @@ namespace WolMultiplayer
             SoundsLate(one);
             switch (one.State)
             {
-                case ThunderMage.ThunderMageThunderBlastState _: Blast.Invoke(one.State, new object[] { place, BlastDelaySec }); return;
-                case FrostArcher.FrostArcherArrowShowerState _: Arrow.Invoke(one.State, new object[] { place }); return;
-                case GhoulLarge.GhoulLargeAttackState _: Strike.Invoke(one.State, new object[] { place }); return;
-                case EarthLancer.EarthLancerTremorLanceState _: Lance.Invoke(one.State, new object[] { place }); return;
+                case ThunderMage.ThunderMageThunderBlastState _: ((ThunderMage.ThunderMageThunderBlastState)one.State).CreateThunderBlast(place, BlastDelaySec); return;
+                case FrostArcher.FrostArcherArrowShowerState _: ((FrostArcher.FrostArcherArrowShowerState)one.State).FireArrow(place); return;
+                case GhoulLarge.GhoulLargeAttackState _: ((GhoulLarge.GhoulLargeAttackState)one.State).CreateAttack(place); return;
+                case EarthLancer.EarthLancerTremorLanceState _: ((EarthLancer.EarthLancerTremorLanceState)one.State).CreateTremorLance(place); return;
                 case EarthRogue.EarthRogueBurrowAttackState _:
                     var body = enemy.transform;
                     var shownAt = body.position;
                     body.position = new Vector3(place.x, place.y, shownAt.z);
-                    try { BurrowBlast.Invoke(one.State, null); }
+                    try { ((EarthRogue.EarthRogueBurrowAttackState)one.State).CreateExplosion(); }
                     finally { body.position = shownAt; }
                     return;
-                case ThunderRogue.ThunderRogueThunderDropState drop: Drop.Invoke(drop, new object[] { SetOffFrom(drop), place }); return;
+                case ThunderRogue.ThunderRogueThunderDropState drop: ((ThunderRogue.ThunderRogueThunderDropState)drop).OnMoveEnd(drop.startPos, place); return;
                 case ThunderRogue.ThunderRogueTeleStrikeState stab: TrailLate(stab, place); return;
-                case EarthLancer.EarthLancerSpearSpikeState _: Spike.Invoke(one.State, new object[] { place }); return;
+                case EarthLancer.EarthLancerSpearSpikeState _: ((EarthLancer.EarthLancerSpearSpikeState)one.State).CreateSpearSpike(place); return;
                 case SuperCoffin.SuperCoffinAttackState attack:
                     // Without its number it stopped at what stands in its way here, and hopped on by itself (ground-aims 2026-12-30_10-47-39, 231.1 s).
-                    AttackDice.Within(attack, "ExecuteSkill", 0, () => Block.Invoke(enemy, new object[] { (Vector2)enemy.transform.position, place, true, ThrowSec(attack), 1 }));
+                    AttackDice.Within(attack, "ExecuteSkill", 0, () => ((SuperCoffin)enemy).CreateCoffinBlock((Vector2)enemy.transform.position, place, true, attack.throwTime, 1));
                     return;
             }
             // The others read the place from the target.
@@ -503,12 +454,12 @@ namespace WolMultiplayer
         // As EarthRogueEarthCaltropState.ExecuteSkill, which throws them one by one.
         private static void ThrowCaltrops(Ended one, EarthRogue.EarthRogueEarthCaltropState rogue, Vector2 place)
         {
-            Aim.Invoke(rogue, null);
-            var places = CaltropPlaces(rogue);
+            rogue.UpdateTargetVars();
+            var places = rogue.targetLocList;
             places.Clear();
-            Line.Invoke(rogue, new object[] { place, CaltropsInLine, OvershootOfOne, Spread });
-            Line.Invoke(rogue, new object[] { place, CaltropsInLine - 1, OvershootOfOne + 0.5f, Spread });
-            CaltropsOut(rogue) = 0;
+            rogue.CreateCaltropLine(place, CaltropsInLine, OvershootOfOne, Spread);
+            rogue.CreateCaltropLine(place, CaltropsInLine - 1, OvershootOfOne + 0.5f, Spread);
+            rogue.throwCount = 0;
             SoundManager.PlayAudioWithDistance("StandardThrow", (Vector2)rogue.parent.transform.position, null, 24f, -1f, 1f, false);
             ThrowTheRest(one.Copy, rogue, one.Number);
         }
@@ -522,7 +473,7 @@ namespace WolMultiplayer
             if (_rests.Exists(r => ReferenceEquals(r.Copy, copy) && r.Number == number)) return;
             var rest = new Rest
             {
-                Copy = copy, Rogue = rogue, Number = number, Places = CaltropPlaces(rogue).ToArray(), Out = CaltropsOut(rogue), Since = Time.unscaledTime
+                Copy = copy, Rogue = rogue, Number = number, Places = rogue.targetLocList.ToArray(), Out = rogue.throwCount, Since = Time.unscaledTime
             };
             if (!Throw(rest)) _rests.Add(rest);
         }
@@ -538,14 +489,14 @@ namespace WolMultiplayer
         {
             for (; rest.Out < rest.Places.Length && CaltropLanding.IsTold(rest.Copy.Id, rest.Number, rest.Out); rest.Out++)
             {
-                int others = CaltropsOut(rest.Rogue), late = LateState; // it can throw again already
-                CaltropsOut(rest.Rogue) = rest.Out;
+                int others = rest.Rogue.throwCount, late = LateState; // it can throw again already
+                rest.Rogue.throwCount = rest.Out;
                 LateState = rest.Number;
-                try { Caltrop.Invoke(rest.Rogue, new object[] { rest.Places[rest.Out] }); }
+                try { rest.Rogue.CreateCaltrop(rest.Places[rest.Out]); }
                 finally
                 {
                     LateState = late;
-                    CaltropsOut(rest.Rogue) = rest.Copy.AppliedSeq == rest.Number ? rest.Out + 1 : others;
+                    rest.Rogue.throwCount = rest.Copy.AppliedSeq == rest.Number ? rest.Out + 1 : others;
                 }
             }
             return rest.Out >= rest.Places.Length;
@@ -572,15 +523,15 @@ namespace WolMultiplayer
         // Whether the next Update of the state aims. As the game asks it, but without using up the clock.
         private static bool AimsNow(Enemy.SkillState state)
         {
-            if (state is FrostArcher.FrostArcherArrowShowerState shower) return !AllShot(shower) && ChaosStopwatch.GetRemainingCharges(Arrows(shower)) > 0;
-            if (state is ThunderRogue.ThunderRogueLightningMoveState flight) return HasSetOff(flight) && !HasArrived(flight) && ChaosStopwatch.GetTimePercentage(Flight(flight)) >= 1f;
+            if (state is FrostArcher.FrostArcherArrowShowerState shower) return !shower.arrowsFired && ChaosStopwatch.GetRemainingCharges(shower.arrowStopwatchID) > 0;
+            if (state is ThunderRogue.ThunderRogueLightningMoveState flight) return flight.delayCompleted && !flight.moveCompleted && ChaosStopwatch.GetTimePercentage(flight.moveStopwatchID) >= 1f;
             if (state is EarthLancer.EarthLancerSpearSpikeState spear) return LancerJump.SpikeIsDue(spear);
-            if (state is EarthRogue.EarthRogueBurrowAttackState burrow) return IsUnderGround(burrow) && !BlastMade(burrow) && ChaosStopwatch.Check(WayThere(burrow));
+            if (state is EarthRogue.EarthRogueBurrowAttackState burrow) return burrow.burrowEffectPlayed && !burrow.explosionCreated && ChaosStopwatch.Check(burrow.moveStopwatchID);
             if (state.windupComplete || !ChaosStopwatch.Check(state.windupStopwatchID)) return false;
-            if (state is ThunderMage.ThunderMageThunderBlastState blasts) return ChaosStopwatch.GetRemainingCharges(Blasts(blasts)) > 0;
-            if (state is EarthRogue.EarthRogueEarthCaltropState caltrops) return !Throws(caltrops);
-            if (state is GhoulLarge.GhoulLargeAttackState ghoul) return Lunges(ghoul) && !Struck(ghoul) && state.parent.anim.AnimPlayed(GhoulStrikes);
-            return !(state is SuperCoffin.SuperCoffinAttackState coffin) || !Thrown(coffin);
+            if (state is ThunderMage.ThunderMageThunderBlastState blasts) return ChaosStopwatch.GetRemainingCharges(blasts.atkStopwatchID) > 0;
+            if (state is EarthRogue.EarthRogueEarthCaltropState caltrops) return !caltrops.targetListCreated;
+            if (state is GhoulLarge.GhoulLargeAttackState ghoul) return ghoul.attackStarted && !ghoul.attackCompleted && state.parent.anim.AnimPlayed(GhoulStrikes);
+            return !(state is SuperCoffin.SuperCoffinAttackState coffin) || !coffin.atkCompleted;
         }
 
         private static int NextAim(EnemyNetId copy, byte state) => copy.PicksIn == state ? copy.Picks : 0;
@@ -681,7 +632,7 @@ namespace WolMultiplayer
 
         private static IEnumerable<CodeInstruction> AsksTheTarget(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
-            var body = AccessTools.Field(typeof(TargetInfo), "transform");
+            var body = AccessTools.Field(typeof(TargetInfo), nameof(TargetInfo.transform));
             var place = AccessTools.PropertyGetter(typeof(Transform), "position");
             int changed = 0;
             CodeInstruction? held = null;
@@ -689,7 +640,7 @@ namespace WolMultiplayer
             {
                 if (held != null && place.Equals(instruction.operand))
                 {
-                    held.operand = AccessTools.Field(typeof(TargetInfo), "position");
+                    held.operand = AccessTools.Field(typeof(TargetInfo), nameof(TargetInfo.position));
                     yield return held;
                     held = null;
                     changed++;

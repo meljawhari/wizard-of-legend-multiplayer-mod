@@ -18,10 +18,6 @@ namespace WolMultiplayer
     internal static class LeapStrike
     {
         private const string Strike = "CreateLanceStrike"; // when it begins to fall
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> Start = AccessTools.FieldRefAccess<ThrownItem, Vector2>("startPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> Goal = AccessTools.FieldRefAccess<ThrownItem, Vector2>("targetPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, float> Done = AccessTools.FieldRefAccess<ThrownItem, float>("percentComplete");
-        private static readonly AccessTools.FieldRef<ThrownItem, float> FlightSec = AccessTools.FieldRefAccess<ThrownItem, float>("calcFlightTime");
 
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
@@ -37,14 +33,14 @@ namespace WolMultiplayer
                     for (int n = part; n < leaps.Count; n += Parts)
                     {
                         At(h, leaps[n], Strike, nameof(BeforeStrike));
-                        At(h, leaps[n], "OnLanding", nameof(BeforeLanding));
+                        At(h, leaps[n], nameof(EarthBoss.EarthBossLeapAttackState.OnLanding), nameof(BeforeLanding));
                     }
                 };
             }
             yield return () =>
             {
                 foreach (var attack in new[] { typeof(SuperLancer.SuperLancerRainLanceState), typeof(EarthBoss.EarthBossLeapAttackState), typeof(FireBoss.FireBossHeelDropState) })
-                    At(h, attack, "OnLanding", nameof(BeforeLanding));
+                    At(h, attack, nameof(FireBoss.FireBossHeelDropState.OnLanding), nameof(BeforeLanding));
             };
         }
 
@@ -61,14 +57,14 @@ namespace WolMultiplayer
         private static void BeforeLanding(Enemy.SkillState __instance, out Vector3? __state) =>
             __state = ThrowOf(__instance.parent) is ThrownItem { throwComplete: true }
                 ? ToHostsPlace(__instance.parent, (_, __) => 1f, 0f, false)
-                : ToHostsPlace(__instance.parent, (leap, copy) => LeapPlace.ShareAtEnd(Done(leap), copy.HostRanLonger, FlightSec(leap)), Time.fixedDeltaTime, true);
+                : ToHostsPlace(__instance.parent, (leap, copy) => LeapPlace.ShareAtEnd(leap.percentComplete, copy.HostRanLonger, leap.calcFlightTime), Time.fixedDeltaTime, true);
 
         // Returns where the body was, null = it was not moved.
         private static Vector3? ToHostsPlace(Enemy enemy, System.Func<ThrownItem, EnemyNetId, float> share, float bodyLateSec, bool cut)
         {
             if (!(EnemyStateSync.PuppetOf(enemy) is EnemyNetId copy) || !(ThrowOf(enemy) is ThrownItem leap)) return null;
             var shown = enemy.transform.position;
-            var at = LeapPlace.At(Start(leap), Goal(leap), share(leap, copy), bodyLateSec, FlightSec(leap), EnemyStateSync.ToldPlace(copy), cut);
+            var at = LeapPlace.At(leap.startPosition, leap.targetPosition, share(leap, copy), bodyLateSec, leap.calcFlightTime, EnemyStateSync.ToldPlace(copy), cut);
             enemy.transform.position = new Vector3(at.x, at.y, shown.z);
             return shown;
         }
@@ -78,15 +74,15 @@ namespace WolMultiplayer
         /// </summary>
         internal static bool StaysAtItsStart(ThrownItem leap, Vector2 place)
         {
-            if (!LeapPlace.HadNotSetOff(Start(leap), place)) return false;
-            Goal(leap) = place;
+            if (!LeapPlace.HadNotSetOff(leap.startPosition, place)) return false;
+            leap.targetPosition = place;
             return true;
         }
 
         internal static bool IsInTheAir(Entity entity) => entity.GetComponent<ThrownItem>() is ThrownItem { throwInitiated: true, throwComplete: false };
 
         /// <summary>Guest: where the leap has the body by now. The body of a copy goes by the host's places (EnemySync, LeapPrefix), so the game does not work this out for it.</summary>
-        internal static Vector2 PlaceOf(ThrownItem leap) => Vector2.Lerp(Start(leap), Goal(leap), AxeLanding.Share(leap));
+        internal static Vector2 PlaceOf(ThrownItem leap) => Vector2.Lerp(leap.startPosition, leap.targetPosition, AxeLanding.Share(leap));
 
         // All of them take it that way.
         private static ThrownItem? ThrowOf(Enemy enemy) => enemy.GetComponent<ThrownItem>();

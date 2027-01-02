@@ -37,10 +37,6 @@ namespace WolMultiplayer.Diagnostics
         private static readonly Type[] OfEffects = { typeof(BaseEffect), typeof(BurnEffect), typeof(ChaosLungeMarker) };
 
         private static readonly Dictionary<Type, FieldInfo[]> _fields = new Dictionary<Type, FieldInfo[]>();
-        private static readonly FieldInfo? Aura = AccessTools.Field(typeof(OverdriveEffects), "overdriveAuraObj");
-        private static readonly FieldInfo? Trail = AccessTools.Field(typeof(Player), "spriteTrail");
-        private static readonly FieldInfo? HatOf = AccessTools.Field(typeof(Headgear), "ID");
-        private static readonly FieldInfo? ShieldBar = AccessTools.Field(typeof(PlayerHUD), "playerShieldBar");
 
         private readonly StatMemory _memory = new StatMemory(allFromNone: true);
         // Kept until it is gone from the screen, not until the effect behind it is over: one that stays behind is what we look for.
@@ -62,7 +58,6 @@ namespace WolMultiplayer.Diagnostics
         // A status that is over in the next frame leaves its cloud or flame, which fades for seconds. Looked at four times a second, it was seen on two of four
         // screens (versus-match 2026-12-28_01-06-41, 292.1 s: gas that killed a wizard with one unit of health). So each is noted as it begins.
         private static readonly List<DoTEffect> _begun = new List<DoTEffect>();
-        private static readonly FieldInfo? Bearer = AccessTools.Field(typeof(DoTEffect), "parentEntity");
 
         internal static void Begun(DoTEffect effect)
         {
@@ -73,7 +68,7 @@ namespace WolMultiplayer.Diagnostics
         /// <summary>With ForgetGone. Of a body that is gone nobody asks for the signs. No sweep: this class asks the engine for numbers as it begins, which PatchCheck cannot.</summary>
         internal static void LetGoOfGone()
         {
-            _begun.RemoveAll(effect => effect == null || Bearer?.GetValue(effect) as Entity == null);
+            _begun.RemoveAll(effect => effect == null || effect.parentEntity == null);
             _worn.RemoveAll(one => one.Picture == null || one.Body == null);
         }
 
@@ -94,9 +89,9 @@ namespace WolMultiplayer.Diagnostics
         {
             _memory.Begin();
             Body(wizard, write);
-            if (wizard.overdriveEffects != null && Aura?.GetValue(wizard.overdriveEffects) is GameObject aura) Put(write, "Charged", aura.activeInHierarchy);
-            if (Trail?.GetValue(wizard) is SpriteTrail trail && trail != null) Put(write, "Trail", trail.enabled);
-            if (wizard.hud != null && ShieldBar?.GetValue(wizard.hud) is Image bar && bar != null) Put(write, "ShieldBar", bar.enabled);
+            if (wizard.overdriveEffects != null && wizard.overdriveEffects.overdriveAuraObj is GameObject aura) Put(write, "Charged", aura.activeInHierarchy);
+            if (wizard.spriteTrail is SpriteTrail trail && trail != null) Put(write, "Trail", trail.enabled);
+            if (wizard.hud != null && wizard.hud.playerShieldBar is Image bar && bar != null) Put(write, "ShieldBar", bar.enabled);
             if (wizard.inventory != null)
                 foreach (var relic in wizard.inventory.itemDict.Values) Look(relic, OfRelics, null);
             End(write);
@@ -105,7 +100,7 @@ namespace WolMultiplayer.Diagnostics
 #if DEBUG
         /// <summary>For signature-glow: the aura and the trail of a ready signature, 1 = there.</summary>
         internal static string Glow(Player wizard) =>
-            $"{(Aura?.GetValue(wizard.overdriveEffects) is GameObject aura && aura.activeInHierarchy ? 1 : 0)} {(Trail?.GetValue(wizard) is SpriteTrail trail && trail.enabled ? 1 : 0)}";
+            $"{(wizard.overdriveEffects.overdriveAuraObj is GameObject aura && aura.activeInHierarchy ? 1 : 0)} {(wizard.spriteTrail is SpriteTrail trail && trail.enabled ? 1 : 0)}";
 #endif
 
         internal void Enemy(Enemy enemy, Action<string, float> write)
@@ -178,7 +173,7 @@ namespace WolMultiplayer.Diagnostics
             }
             for (int i = _begun.Count - 1; i >= 0; i--)
             {
-                if (!ReferenceEquals(Bearer?.GetValue(_begun[i]), body)) continue;
+                if (!ReferenceEquals(_begun[i].parentEntity, body)) continue;
                 Look(_begun[i], OfEffects, _begun[i].GetType().Name);
                 _begun.RemoveAt(i);
             }
@@ -195,7 +190,7 @@ namespace WolMultiplayer.Diagnostics
             {
                 var picture = field.GetValue(owner) as Component;
                 if (picture == null || _pictures.Exists(p => ReferenceEquals(p.Value, picture))) continue;
-                _pictures.Add(new KeyValuePair<string, Component>(name ?? (picture is Headgear hat ? "Headgear." + HatOf?.GetValue(hat) : picture.GetType().Name), picture));
+                _pictures.Add(new KeyValuePair<string, Component>(name ?? (picture is Headgear hat ? "Headgear." + hat.ID : picture.GetType().Name), picture));
             }
         }
 

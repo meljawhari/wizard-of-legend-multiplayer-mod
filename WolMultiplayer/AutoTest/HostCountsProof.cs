@@ -53,9 +53,9 @@ namespace WolMultiplayer.AutoTest
 
         public HostCountsProof(IScenarioHost test) : base(test, test.ScenarioName.EndsWith("-versus", StringComparison.Ordinal))
         {
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(OverheadNumber), "Activate"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(OverheadNumber), nameof(OverheadNumber.Activate)),
                 postfix: new HarmonyMethod(typeof(HostCountsProof), nameof(NoteNumber)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), "RestoreHealth"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), nameof(Health.RestoreHealth)),
                 postfix: new HarmonyMethod(typeof(HostCountsProof), nameof(NoteHeal)));
         }
 
@@ -376,17 +376,13 @@ namespace WolMultiplayer.AutoTest
         {
             for (int i = 0; i < 2; i++)
             {
-                Call(MaxHealthUpOnTakeDamage.staticID, "ApplyHealthMod", true, 1);
-                Call(PaperDefense.staticID, "ApplyDefenseMod", true, 100);
-                Call(HalfGlass.staticID, "HandleKillEvent", null, null);
+                Relic<MaxHealthUpOnTakeDamage>(MaxHealthUpOnTakeDamage.staticID).ApplyHealthMod(true, 1);
+                Relic<PaperDefense>(PaperDefense.staticID).ApplyDefenseMod(true, 100);
+                Relic<HalfGlass>(HalfGlass.staticID).HandleKillEvent(null, null);
             }
         }
 
-        private static void Call(string id, string method, params object?[] with)
-        {
-            var relic = RelicStrikes.RelicOf(Wizard(Guest), id)!;
-            AccessTools.Method(relic.GetType(), method).Invoke(relic, with);
-        }
+        private static T Relic<T>(string id) where T : Item => (T)RelicStrikes.RelicOf(Wizard(Guest), id)!;
 
         private string? _collected;
         private bool _apart;
@@ -401,8 +397,7 @@ namespace WolMultiplayer.AutoTest
         }
 
         // On this screen only, as when a dash ends.
-        private static void CountDash() => AccessTools.Method(typeof(DamageUpWithDash), "OnSkillExit")
-            .Invoke(SignatureBonusSync.RelicOf<DamageUpWithDash>(Wizard(Guest)), new object[] { Wizard(Guest).GetDashSkill() });
+        private static void CountDash() => SignatureBonusSync.RelicOf<DamageUpWithDash>(Wizard(Guest))!.OnSkillExit(Wizard(Guest).GetDashSkill());
 
         private string? _dashed;
 
@@ -420,7 +415,7 @@ namespace WolMultiplayer.AutoTest
             var signature = Wizard(Guest).assignedSkills[SignatureSlot];
             bool before = signature.isUltimate;
             signature.isUltimate = true;
-            try { AccessTools.Method(typeof(ODIncreaseOnUse), "OnSkillUse").Invoke(SignatureBonusSync.RelicOf<ODIncreaseOnUse>(Wizard(Guest)), new object[] { signature }); }
+            try { SignatureBonusSync.RelicOf<ODIncreaseOnUse>(Wizard(Guest))!.OnSkillUse(signature); }
             finally { signature.isUltimate = before; }
         }
 
@@ -542,7 +537,7 @@ namespace WolMultiplayer.AutoTest
         {
             yield return Load(Arena.Scene);
             var arena = PvpMatchEnd.Controller!;
-            ((int[])Wins.GetValue(arena))[Guest] = 1;
+            (arena.playerWinCounts)[Guest] = 1;
             PvpWinTokenWidenPatch.Hang(arena, Guest);
             NoteTheRun();
             Order("leave");
@@ -564,9 +559,9 @@ namespace WolMultiplayer.AutoTest
 
             yield return Bell();
             // Whoever leaves gives the round away. With the one from before this would be the host's second: the match would be over, and the rematch begins at zero for both.
-            ((int[])Wins.GetValue(arena))[0] = 0;
+            (arena.playerWinCounts)[0] = 0;
             PvpWinTokenWidenPatch.TakeOff(arena, 0);
-            ((int[])Wins.GetValue(arena))[Guest] = 1; // as after a round
+            (arena.playerWinCounts)[Guest] = 1; // as after a round
             PvpWinTokenWidenPatch.Hang(arena, Guest);
             Order("drop");
             yield return Until("guest-left-again", LimitSec, () => Departures.IsAway(Guest));
@@ -599,8 +594,6 @@ namespace WolMultiplayer.AutoTest
             yield return Wait(NextRoundSec);
         }
 
-        private static readonly System.Reflection.FieldInfo Wins = AccessTools.Field(typeof(PvpController), "playerWinCounts");
-
         // As at the beginning of a run, which this test did not have.
         private static void NoteTheRun()
         {
@@ -622,7 +615,7 @@ namespace WolMultiplayer.AutoTest
         private static string Score()
         {
             if (PvpMatchEnd.Controller == null) return "no arena";
-            var rows = (Transform[])AccessTools.Field(typeof(PvpController), "winCountTransform").GetValue(PvpMatchEnd.Controller);
+            var rows = PvpMatchEnd.Controller.winCountTransform;
             var tokens = rows.Select(row => row.Cast<Transform>().Count(token => token.Find("CapeColor") != null).ToString());
             return $"wins {string.Join("-", Arena.Wins().Select(n => n.ToString()).ToArray())}, tokens {string.Join("-", tokens.ToArray())}, beside the bars {(ScoreCheck.Wrong(Arena.Wins()) is string wrong && wrong != "" ? "wrong, " + wrong : "the same")}";
         }

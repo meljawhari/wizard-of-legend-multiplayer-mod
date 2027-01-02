@@ -24,8 +24,8 @@ the stream (own wizard predicted locally, snapped only on gross divergence).
   a fork of `SlightlyEpic/wizard-of-legend-multiplayer-mod` 1.1.0 and has stood by itself since 2 January 2027: nothing is pushed there.
   Commit hashes quoted in PROGRESS.md may refer to an archived private repository.
 - **Version** is in `WolMultiplayer.csproj <Version>` + `Plugin.Version`. Released: 1.1.0, and as
-  playtest versions 1.9.0 (1 January 2027, protocol 8) and 1.9.2 (2 January 2027, protocol **9**). Changes since then stand in
-  CHANGELOG `[Unreleased]`, never under a version that is out; they have protocol **10**, which is unreleased.
+  playtest versions 1.9.0 (1 January 2027, protocol 8), 1.9.2 (2 January, protocol 9) and 1.9.3 (2 January, protocol **10**). Changes since then
+  stand in CHANGELOG `[Unreleased]`, never under a version that is out; they have protocol **11**, which is unreleased.
 - **Target framework `net35`** - the game runs the legacy **.NET 3.5 Mono** backend (mscorlib
   2.0.0.0). net4.x/netstandard assemblies will NOT load. Hard constraint.
 - C# (`LangVersion=latest`, `Nullable=enable`) compiled to net35.
@@ -225,6 +225,9 @@ CI builds are not possible: compiling needs the game's own DLLs, which can't be 
   deferred (`Patch` of a `[ModFeature]`, or an `AddDeferredPatch` line in `Plugin.ListDeferredPatches`;
   `PatchQueue.cs` applies them, there is nothing to call), not by attribute at Awake -
   otherwise PatchAll throws and EVERY patch dies (white menu).
+- **The game's private members are used directly** (a public copy of its DLL is made in `obj/` at each build, never shipped): no `FieldRefAccess`, `GetValue` or
+  `Invoke` for what C# can name; patch targets with `nameof`. Naming a static field of the game runs that class's static part at the first call of the method, whatever
+  `if` is around it: none in what can run before the game has its data. BUILDING, "The game's private members", which also says what still goes by name.
 - **HarmonyX prefix parameter names must match compiled names**, or PatchAll throws.
 - **One `__state` per class and patched method:** Harmony shares it between all patches of a class on the
   same method, whatever their types. Two pairs on one method need two classes (`PatchGuard.cs` logs it and
@@ -241,8 +244,8 @@ CI builds are not possible: compiling needs the game's own DLLs, which can't be 
   Compare it with where it was at the input that the host names (`OwnActionPrediction.cs`, `WizardCopies.cs`). Host-owned
   state must be corrected in BOTH directions.
 - **Death state is exactly `"Dead"`** - never `Contains("Dead")`.
-- **Protocol:** 8 went out with 1.9.0, 9 with 1.9.2. 10 is unreleased: further wire changes go into it, with its entry in `WireFormats.cs`, which also lists
-  the values of the byte enums in `Network/`. Once it is released, the next change bumps `Handshake.Protocol` (`NetManager.ProtocolVersion`) to 11 (`coverage/released-wire.tsv` guards it).
+- **Protocol:** 8 went out with 1.9.0, 9 with 1.9.2, 10 with 1.9.3. 11 is unreleased: further wire changes go into it, with its entry in `WireFormats.cs`, which also lists
+  the values of the byte enums in `Network/`. Once it is released, the next change bumps `Handshake.Protocol` (`NetManager.ProtocolVersion`) to 12 (`coverage/released-wire.tsv` guards it).
 - **Deterministic gates (flags) over frame-timing guards** for cross-instance coordination.
 - **0 is "none"** for every number of an input, a blow or a cast: count with `Network/Numbers.cs`, which leaves it out as the number starts
   over, and keep an old one with `KeptNear`. A unit test looks for numbers counted by hand.
@@ -482,7 +485,7 @@ WallReach.cs               how far a way to a wall reached is the host's: where 
   WizardHelpers.cs           minions, turrets, seekers, snowmen and familiars of a wizard follow the host's (Network/MinionPairs.cs)
   MinionLasers.cs            the big chaos minion fires where the host's does (Network/MinionLasersWire.cs, HeldForId.cs)
   MinionStrikes.cs           lightning, water and fire minions strike from where the host's do
-  RunSlide.cs                a running wizard gets fast, and slides on when let go, where its player's own does (Network/SlideRule.cs)
+  RunSlide.cs                a running wizard gets fast, and slides on when let go, where its player's own does, and the same way: the stop says which way it ran last (Network/SlideRule.cs, InputState.StopWay)
   CastHands.cs               another player's wizard strikes with the hand that its player sees (Network/ToldHands.cs)
   EnemySwings.cs             an enemy that begins an attack turns the way the host's did
   EntrancePace.cs            the air boss keeps nothing of the quicker pace of his laugh when his entrance ends in it (tools/PatchCheck/Paces.cs)
@@ -719,7 +722,8 @@ tools/PatchCheck/            every patch of the mod against the game's code, wit
                              an attack that shows, sounds or hurts before the game's own mark for it tells so with a blow, and one
                              that is no SkillState says at a death how far it was (SettingOff.cs),
                              a clock of an attack that stands once it has touched somebody does not count for how far it was (Touched.cs),
-                             nothing of the mod or a test looks into or patches a game class that loads something before the game has started (StartsTheGame.cs),
+                             nothing of the mod or a test looks into or patches a game class that loads something before the game has started, by name or directly (StartsTheGame.cs),
+                             a write by address counts as a write for the rules that ask who writes a field (ByAddress.cs),
                              results of the game that are easy to misread are read right (Results.cs), whatever is looked up by name is there, once (Lookups.cs),
                              a patch asks for what is there, of its type, also a test's own (Fits.cs, Direct.cs),
                              the recorder writes an effect down where it is and not where the pool had it (Placing.cs),
@@ -733,7 +737,11 @@ tools/PatchCheck/            every patch of the mod against the game's code, wit
                              every stun of the game that shows stars by a clock of its own is in BossStars (StunStars.cs),
                              nothing that changes outlives a session unnamed (Outliving.cs), or is written again after it (Afterwards.cs)
                              the DLL says that the mod was made with AI, as Thunderstore asks (Disclosed.cs; the attribute for net35: AssemblyMetadataAttribute.cs),
-                             the mod loads no code by itself, starts no program, downloads nothing and leaves the registry alone (LoadsNothing.cs)
+                             the mod loads no code by itself, starts no program, downloads nothing and leaves the registry alone (LoadsNothing.cs),
+                             whatever the mod still does by reflection, or by a name as text, has a reason why the source does not name it (Reflected.cs, Flow.cs, ReflectedSamples.cs)
+                             a list that tells kinds of the game apart leaves out none that has the same part (Kinds.cs),
+tools/MonoCheck/             has the game's own Mono compile every method of the mod, without the game: it alone says whether private members may be used directly
+tools/SameProgram/           compares two builds of the mod step by step: is it the same program after lookups by name became direct access?
 tools/PatchMarks/            marks in every test build what each patch does; after a round, "list" names those that never did anything
 tools/GifMaker/              makes docs/gameplay.gif from the pictures of the scenarios gameplay-* (BUILDING.md)
 tools/UnitCoverage/          what of the unit-tested files no test goes through, or notices when changed
@@ -750,6 +758,8 @@ coverage/button-clocks.tsv   what a player decides by a button while a clock run
 coverage/overridden.tsv      methods of the game that never call the patched one above them, and why that is right
 coverage/two-players.tsv     the game's code that knows only two players, and what the mod does about it
 coverage/clocks.tsv          kinds of the game with a clock that are not set on after a standstill, and why
+coverage/reflected.tsv       every place of the mod that still works by reflection, its class and why it cannot be direct, or would be worse (PatchCheck/Reflected.cs)
+coverage/kinds.tsv           which classes of the game a list of kinds (npc switch { LoopNpc loop => ... }) leaves out though they have the same part, and why (PatchCheck/Kinds.cs)
 coverage/wizard-clocks.tsv   clocks of a wizard that go on after its cast: who moves them after a long frame, or why nobody does
 coverage/told.tsv            every message: what puts a guest right again whose own copy went another way, and what a joiner gets (PatchCheck/Collecting.cs)
 coverage/relic-clocks.tsv    relics that count time by themselves on every screen, and whose word holds (PatchCheck/RelicClocks.cs)
@@ -782,6 +792,7 @@ coverage/met-other.tsv       what each arcana does when the screens disagree on 
 coverage/throws.tsv          the game's methods that throw something without a line in AttackDice.Table, and why no guest needs a word about its landing (PatchCheck/Throwing.cs)
 coverage/skipped.tsv         the game's methods that a prefix of the mod can skip, and what shows the rest of what they do (PatchCheck/Skipped.cs). In it and in waits.tsv "Debug only: " marks what only the test build has (PatchCheck/Builds.cs)
 coverage/gone.tsv            the host names an enemy that has died here already: what the handler does (PatchCheck)
+coverage/status-sounds.tsv   what is heard of each burn, slow and so on as it begins and as a blow makes it longer (PatchCheck/StatusSounds.cs, StatusSoundsTests)
 coverage/made.tsv            what the mod itself makes in the game, and who ends it when (PatchCheck/Made.cs)
 coverage/leads-back.tsv      a patch from which the code leads back to the patched method, and what ends that (PatchCheck)
 coverage/passes.tsv          where the mod lets a body through or does not compare its place, and whether its own walk goes through too (PatchCheck/Passing.cs)

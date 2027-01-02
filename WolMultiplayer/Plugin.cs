@@ -102,7 +102,7 @@ namespace WolMultiplayer
             // only limits how many players a host admits (NetManager.StartHost).
             try
             {
-                var f = AccessTools.Field(typeof(GameController), "maxPlayerCount");
+                var f = AccessTools.Field(typeof(GameController), nameof(GameController.maxPlayerCount)); // readonly: C# cannot write it
                 f.SetValue(null, NetManager.MaxSlots);
                 Log.LogInfo($"[Net] GameController.maxPlayerCount forced to {NetManager.MaxSlots}.");
             }
@@ -323,36 +323,36 @@ namespace WolMultiplayer
         {
             AddDeferredPatch("PvP SkillDrop relay/suppress",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(ItemSpawner), "SpawnItem"),
+                    AccessTools.Method(typeof(ItemSpawner), nameof(ItemSpawner.SpawnItem)),
                     prefix: new HarmonyMethod(typeof(PvpSkillDropRelayPatch), "SpawnItemPrefix"),
                     postfix: new HarmonyMethod(typeof(PvpSkillDropRelayPatch), "SpawnItemPostfix")));
             AddDeferredPatch("PickUpSkill relay",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(Player), "PickUpSkill"),
+                    AccessTools.Method(typeof(Player), nameof(Player.PickUpSkill)),
                     postfix: new HarmonyMethod(typeof(PickupSyncPatch), "PickUpSkillPostfix")));
             AddDeferredPatch("SkillDrop.OnInteract place",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(SkillDrop), "OnInteract"),
+                    AccessTools.Method(typeof(SkillDrop), nameof(SkillDrop.OnInteract)),
                     prefix: new HarmonyMethod(typeof(PickupSyncPatch), "SkillDropOnInteractPrefix")));
             // ── duo-HUD guard — Player.Hide/Show NRE on slots 2+ and
             // abort scene loads mid-flight (queued consumed, scene never
             // loads). See HudShapePatch header.
             AddDeferredPatch("Player.Hide/Show duo-HUD guard",
                 () => {
-                    harmony.Patch(AccessTools.Method(typeof(Player), "Hide"),
+                    harmony.Patch(AccessTools.Method(typeof(Player), nameof(Player.Hide)),
                         prefix: new HarmonyMethod(typeof(HudShapePatch), "HidePrefix"));
-                    harmony.Patch(AccessTools.Method(typeof(Player), "Show"),
+                    harmony.Patch(AccessTools.Method(typeof(Player), nameof(Player.Show)),
                         prefix: new HarmonyMethod(typeof(HudShapePatch), "ShowPrefix"),
                         postfix: new HarmonyMethod(typeof(HudShapePatch), "ShowPostfix"));
                 });
             AddDeferredPatch("Npc ownership routing",
                 () => {
-                    harmony.Patch(AccessTools.Method(typeof(Npc), "Update"),
+                    harmony.Patch(AccessTools.Method(typeof(Npc), nameof(Npc.Update)),
                         prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), "UpdatePrefix"),
                         finalizer: new HarmonyMethod(typeof(NpcOwnershipPatch), "ScopeFinalizer"));
                     var ownOnly = new HarmonyMethod(typeof(NpcOwnershipPatch), "NpcTriggerPrefix");
-                    harmony.Patch(AccessTools.Method(typeof(Npc), "OnTriggerEnter2D"), prefix: ownOnly);
-                    harmony.Patch(AccessTools.Method(typeof(Npc), "OnTriggerStay2D"), prefix: ownOnly);
+                    harmony.Patch(AccessTools.Method(typeof(Npc), nameof(Npc.OnTriggerEnter2D)), prefix: ownOnly);
+                    harmony.Patch(AccessTools.Method(typeof(Npc), nameof(Npc.OnTriggerStay2D)), prefix: ownOnly);
                 });
             AddDeferredPatch("Interact in the own menus",
                 () => {
@@ -364,31 +364,31 @@ namespace WolMultiplayer
             // ── loot/economy result relays (LootEvent 0x18) ────────────────────
             AddDeferredPatch("Gold pickup relay",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(Gold), "OnTriggerStay2D"),
+                    AccessTools.Method(typeof(Gold), nameof(Gold.OnTriggerStay2D)),
                     prefix: new HarmonyMethod(typeof(PickupSyncPatch), "GoldPrefix"),
                     postfix: new HarmonyMethod(typeof(PickupSyncPatch), "GoldPostfix")));
             AddDeferredPatch("Platinum pickup relay",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(Platinum), "OnTriggerStay2D"),
+                    AccessTools.Method(typeof(Platinum), nameof(Platinum.OnTriggerStay2D)),
                     prefix: new HarmonyMethod(typeof(PickupSyncPatch), "PlatinumPrefix"),
                     postfix: new HarmonyMethod(typeof(PickupSyncPatch), "PlatinumPostfix")));
             AddDeferredPatch("Health orb relay",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(HealthPowerup), "OnTriggerEnter2D"),
+                    AccessTools.Method(typeof(HealthPowerup), nameof(HealthPowerup.OnTriggerEnter2D)),
                     prefix: new HarmonyMethod(typeof(PickupSyncPatch), "HealthOrbPrefix"),
                     postfix: new HarmonyMethod(typeof(PickupSyncPatch), "HealthOrbPostfix")));
             AddDeferredPatch("Item/relic ground-pickup relay",
                 () => {
-                    harmony.Patch(AccessTools.Method(typeof(ItemDrop), "OnTriggerStay2D"),
+                    harmony.Patch(AccessTools.Method(typeof(ItemDrop), nameof(ItemDrop.OnTriggerStay2D)),
                         prefix: new HarmonyMethod(typeof(PickupSyncPatch), "ItemDropActivePrefix"),
                         postfix: new HarmonyMethod(typeof(PickupSyncPatch), "ItemDropStayPostfix"));
-                    harmony.Patch(AccessTools.Method(typeof(ItemDrop), "OnInteract"),
+                    harmony.Patch(AccessTools.Method(typeof(ItemDrop), nameof(ItemDrop.OnInteract)),
                         prefix: new HarmonyMethod(typeof(PickupSyncPatch), "ItemDropActivePrefix"),
                         postfix: new HarmonyMethod(typeof(PickupSyncPatch), "ItemDropInteractPostfix"));
                 });
             AddDeferredPatch("Store ownership routing",
                 () => {
-                    harmony.Patch(AccessTools.Method(typeof(StoreItem), "Update"),
+                    harmony.Patch(AccessTools.Method(typeof(StoreItem), nameof(StoreItem.Update)),
                         prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), "StoreUpdatePrefix"),
                         finalizer: new HarmonyMethod(typeof(NpcOwnershipPatch), "ScopeFinalizer"));
                     var buyPrefix = new HarmonyMethod(typeof(NpcOwnershipPatch), "StoreBuyPrefix");
@@ -400,29 +400,29 @@ namespace WolMultiplayer
                         typeof(StoreItem), typeof(ItemStoreItem), typeof(SkillStoreItem),
                         typeof(HealStoreItem), typeof(OutfitStoreItem) })
                     {
-                        var m = AccessTools.Method(t, "Buy");
+                        var m = AccessTools.Method(t, nameof(OutfitStoreItem.Buy));
                         if (m == null) { Log.LogWarning($"[Patch] Store Buy missing on {t.Name}"); continue; }
                         harmony.Patch(m, prefix: buyPrefix, postfix: buyPostfix, finalizer: buyFinalizer);
                     }
                 });
             AddDeferredPatch("Banker trade relay",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(BankerNpc), "TradeGold"),
+                    AccessTools.Method(typeof(BankerNpc), nameof(BankerNpc.TradeGold)),
                     prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), "BankerTradePrefix"),
                     postfix: new HarmonyMethod(typeof(NpcOwnershipPatch), "BankerTradePostfix")));
             AddDeferredPatch("Doctor talk relay",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(DoctorNpc), "HandleConditionalInteraction"),
+                    AccessTools.Method(typeof(DoctorNpc), nameof(DoctorNpc.HandleConditionalInteraction)),
                     prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), "DoctorTalkPrefix")));
             AddDeferredPatch("Doctor prescription relay",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(DoctorNpc), "WritePrescription"),
+                    AccessTools.Method(typeof(DoctorNpc), nameof(DoctorNpc.WritePrescription)),
                     prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), "DoctorPrescriptionPrefix"),
                     postfix: new HarmonyMethod(typeof(NpcOwnershipPatch), "DoctorPrescriptionPostfix")));
             // ── Enemy sync (Enemy/Health touch game-data statics → deferred) ──
             AddDeferredPatch("Enemy client damage suppress",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(Health), "TakeDamage"),
+                    AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)),
                     prefix: new HarmonyMethod(typeof(EnemySyncPatch), "TakeDamagePrefix")));
             AddDeferredPatch("Enemy client loot suppress",
                 () => harmony.Patch(
@@ -430,34 +430,34 @@ namespace WolMultiplayer
                     prefix: new HarmonyMethod(typeof(EnemySyncPatch), "DropLootPrefix")));
             AddDeferredPatch("Enemy client AI suppress",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(Entity), "Update"),
+                    AccessTools.Method(typeof(Entity), nameof(Entity.Update)),
                     prefix: new HarmonyMethod(typeof(EnemySyncPatch), "EntityUpdatePrefix")));
             AddDeferredPatch("Client factory spawn suppress",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(EnemyFactory), "Update"),
+                    AccessTools.Method(typeof(EnemyFactory), nameof(EnemyFactory.Update)),
                     prefix: new HarmonyMethod(typeof(EnemySyncPatch), "FactoryUpdatePrefix")));
             AddDeferredPatch("Survival room host-authoritative clear",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(SurvivalRoom), "CheckSpawners"),
+                    AccessTools.Method(typeof(SurvivalRoom), nameof(SurvivalRoom.CheckSpawners)),
                     postfix: new HarmonyMethod(typeof(SurvivalRoomSync), "CheckSpawnersPostfix")));
             // ── root duo-cap replacement (Player touches game-data statics
             //    → deferred like every patch above) ──
             AddDeferredPatch("UpdateActivePlayers generalization (root duo cap)",
                 () => harmony.Patch(
-                    AccessTools.Method(typeof(Player), "UpdateActivePlayers"),
+                    AccessTools.Method(typeof(Player), nameof(Player.UpdateActivePlayers)),
                     prefix: new HarmonyMethod(typeof(PlayerActiveSetPatch), "UpdateActivePlayersPrefix")));
             // ── relay-load phase-2 NRE guards (GameController touches game-data
             //    statics → deferred like every patch above). Full chain documented
             //    in the LoadLevelSafetyPatch header.
             AddDeferredPatch("Load-level phase-2 NRE guards",
                 () => {
-                    harmony.Patch(AccessTools.Method(typeof(GameController), "PauseAllPlayers"),
+                    harmony.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.PauseAllPlayers)),
                         prefix: new HarmonyMethod(typeof(LoadLevelSafetyPatch), "PauseAllPlayersPrefix"));
-                    harmony.Patch(AccessTools.Method(typeof(GameController), "GetAlivePlayerCount"),
+                    harmony.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.GetAlivePlayerCount)),
                         prefix: new HarmonyMethod(typeof(LoadLevelSafetyPatch), "GetAlivePlayerCountPrefix"));
-                    harmony.Patch(AccessTools.Method(typeof(GameController), "GetPlayerPositionAverage"),
+                    harmony.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.GetPlayerPositionAverage)),
                         prefix: new HarmonyMethod(typeof(LoadLevelSafetyPatch), "GetPlayerPositionAveragePrefix"));
-                    harmony.Patch(AccessTools.Method(typeof(GameController), "PlayerIsDead"),
+                    harmony.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.PlayerIsDead)),
                         prefix: new HarmonyMethod(typeof(LoadLevelSafetyPatch), "PlayerIsDeadPrefix"));
                 });
             // ── vanilla duo-array UI structures vs networked
@@ -470,15 +470,15 @@ namespace WolMultiplayer
             //    Gameplay type -> deferred like every patch above.
             AddDeferredPatch("PlayerRoomUI duo-array participant heal",
                 () => {
-                    harmony.Patch(AccessTools.Method(typeof(PlayerRoomUI), "Initialize"),
+                    harmony.Patch(AccessTools.Method(typeof(PlayerRoomUI), nameof(PlayerRoomUI.Initialize)),
                         prefix: new HarmonyMethod(typeof(PlayerRoomUIPatch), "InitializePrefix"));
-                    harmony.Patch(AccessTools.Method(typeof(PlayerRoomUI), "IsUsingSpellBook"),
+                    harmony.Patch(AccessTools.Method(typeof(PlayerRoomUI), nameof(PlayerRoomUI.IsUsingSpellBook)),
                         finalizer: new HarmonyMethod(typeof(PlayerRoomUIPatch), "IsUsingSpellBookFinalizer"));
-                    harmony.Patch(AccessTools.Method(typeof(PlayerRoomUI), "IsUsingWardrobe"),
+                    harmony.Patch(AccessTools.Method(typeof(PlayerRoomUI), nameof(PlayerRoomUI.IsUsingWardrobe)),
                         finalizer: new HarmonyMethod(typeof(PlayerRoomUIPatch), "IsUsingWardrobeFinalizer"));
-                    harmony.Patch(AccessTools.Method(typeof(PlayerRoomUI), "IsUsingRelicChest"),
+                    harmony.Patch(AccessTools.Method(typeof(PlayerRoomUI), nameof(PlayerRoomUI.IsUsingRelicChest)),
                         finalizer: new HarmonyMethod(typeof(PlayerRoomUIPatch), "IsUsingRelicChestFinalizer"));
-                    harmony.Patch(AccessTools.Method(typeof(PlayerRoomUI), "IsUsingLoadout"),
+                    harmony.Patch(AccessTools.Method(typeof(PlayerRoomUI), nameof(PlayerRoomUI.IsUsingLoadout)),
                         finalizer: new HarmonyMethod(typeof(PlayerRoomUIPatch), "IsUsingLoadoutFinalizer"));
                 });
             ModFeatures.ApplyPatches(harmony, AddDeferredPatch, (name, part) => _deferred!.Add(name, () => ApplyGuarded(name, part, quiet: true)));
@@ -560,6 +560,6 @@ namespace WolMultiplayer
     {
         public const string GUID = "dev.wol.multiplayer";
         public const string Name = "Wol Multiplayer";
-        public const string Version = "1.9.3";
+        public const string Version = "1.9.4";
     }
 }

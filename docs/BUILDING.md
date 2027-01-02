@@ -27,6 +27,8 @@ WolMultiplayer.Tests/      unit tests that run without the game
 tools/
   SyncCompare/             compares the recordings of host and guests
   PatchCheck/              checks every patch against the game's code, without starting the game
+  MonoCheck/               has the game's own Mono compile every method of the mod, without starting the game
+  SameProgram/             are two builds of the mod the same program? For changes that should change nothing
   PatchMarks/              marks what each patch does in a test run, and lists those that never did anything
   Catalog/                 what the game has, and which of it tests covered (the coverage gate)
   UnitCoverage/            what the unit tests notice
@@ -54,7 +56,27 @@ All commands below are run from the repository root.
   The build references the game's own assemblies (`Assembly-CSharp.dll`,
   `Assembly-CSharp-firstpass.dll` for Steam, Unity, Rewired) and BepInEx from your install. They are never committed to this repository.
 
-The first build needs network access: the SDK downloads the `net35` reference assemblies once.
+The first build needs network access: the SDK downloads the `net35` reference assemblies once, and one build tool,
+`BepInEx.AssemblyPublicizer.MSBuild` (0.9 MB, MIT; it is no part of the mod).
+
+### The game's private members
+
+The mod uses what the game declares private directly: `hazard.hazardTriggered = true`, not reflection with a name in a string. For that the build makes a copy of
+the game's `Assembly-CSharp.dll` in which everything is public, in `WolMultiplayer/obj/<configuration>/net35/publicized/`, and compiles against it. That copy is game code: it stays
+in `obj/` (git-ignored) and is never shipped; at a player's the mod works with the game's own DLL. New code does it this way. Still by name:
+
+- what a compiler made and C# cannot say (`<ShuffleCards>c__Iterator0`, `$PC`), and members of a type that is known only as the game runs;
+- the methods that Harmony patches: it wants a `MethodInfo`, so `AccessTools.DeclaredMethod(typeof(Hazard), nameof(Hazard.OnTriggerEnter2D))`. With `nameof` the compiler knows the name;
+- a `readonly` field that is written: C# refuses it.
+
+`coverage/reflected.tsv` has every place that still works by reflection, with its class and reason, and PatchCheck (`Reflected.cs`) looks through the finished mod, both builds, for each of them: a new one
+without a line is a fault, a line without its place too, and so is a name that stands as text where `nameof` could say it. Before you write a line there, look whether a lambda for each kind, a `switch` or a
+generic method does it: `Of<T>(relic => relic.clock)` instead of a name in a table. A `switch` has to name every kind of the game that can come there: PatchCheck (`Kinds.cs`) compares it with
+the game, and a kind that is left out on purpose is a line in `coverage/kinds.tsv`.
+
+Two things to know. **A static field** of the game, named directly, lets old Mono run that class's static part as it compiles the method that names it: at the method's first call, before its first
+line, whatever `if` stands around it. So a method that can run before the game has loaded its data names none. **A hidden field:** many states of the game have a private `parent` beside the public one
+of their base class. The compiler now takes the nearer one.
 
 Builds are routinely done on Windows. Linux and macOS should work with the .NET SDK (the build
 uses NuGet reference assemblies), but are untested.
@@ -162,6 +184,15 @@ whole scene needs a line in `Searching.cs` (when it runs) or a `SharedSearch`; a
 that changes and that the end of a session neither writes nor empties needs that, or its reason in `AutoTest/SessionResidue.cs` or
 `Outliving.cs` (the test build only). It reads the game folder and writes nothing there. `SceneEnemySync`
 and `StoreStockSync` call Unity while they patch and can only be checked in the game; any other one that fails is a fault. With a word after the script's name it is left out.
+
+Then `tools/MonoCheck` loads the game's own `mono.dll` (no game, no Unity, no save) and has it compile every method of both builds that are there: whether the mod may use a private member is
+decided by that runtime as it compiles, and by no compiler before. It allows it because of `AllowUnsafeBlocks` (the word `SkipVerification` in the DLL); the last line of each build shows that without
+it methods would be refused. `private-access` tries one case of each kind in the running game.
+
+`tools/SameProgram` is for a change that should change nothing, as lookups by name that become direct access: `dotnet run --project tools/SameProgram -- before.dll after.dll`, started in the repository's
+folder, for the Debug and the Release build. It goes through each method of both and names every one that reads, writes, calls or jumps otherwise, and every static part of the game that is set off now and was
+not before (with the class that loads something in it, and whether that is as the mod starts). `blind` puts wrong members into the methods that were converted and says whether each is seen. What it names is
+looked at one by one and played. **It cannot see time:** how fast something is, and when the runtime puts a method together. Its own tests (`tools/SameProgram/Tests`) are part of the unit tests.
 
 `dotnet run --project tools/PatchCheck -c Release` does the same with the build that players get. The lists are the same for both: what only the test build has
 (`#if DEBUG`) begins its reason with `Debug only: `, and the players' build must not have it (`Builds.cs`).
@@ -329,6 +360,7 @@ so a new line in `AttackDice.cs` that makes another thing "one that rolls" is an
 recordings. `update-coverage.ps1` ends with `dotnet run --project tools/PatchMarks -- list autotest-runs <first run>` (a minute for 2700 games). It names the patches that were never
 called, never changed a result, never held the game's method back or never came past their conditions. Look at each: the condition may be wrong,
 or no test goes there. If it is right, write why in `coverage/never-did.tsv`: a patch without a reason there stops the gate (exit code 1). A reason that begins with `no test: ` says what can happen though no test makes it; the gate names those each time. The lists of the builds are in `autotest-runs/build/marks`: keep them with the runs.
+Methods that `tools/PatchMarks/also.txt` names are marked too (kind `also`), whether they are patches or not: for the question which test went through a method that was changed. Nothing there stops a gate.
 
 **Steam.** The `steam-*` scenarios use a stand-in and never call Steam. Real invites can only be
 tested by hand, with two accounts on two computers and the same Release build.

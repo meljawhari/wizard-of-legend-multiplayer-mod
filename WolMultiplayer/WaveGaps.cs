@@ -46,31 +46,15 @@ namespace WolMultiplayer
         private static readonly List<Broken> _broken = new List<Broken>(); // host
         private static Wave? _making; // the piece that comes up by the host's word
 
-        private static readonly AccessTools.FieldRef<Wave, int> Up = AccessTools.FieldRefAccess<Wave, int>("wavesElapsed");
-        private static readonly AccessTools.FieldRef<Wave, int> Index = AccessTools.FieldRefAccess<Wave, int>("waveCount");
-        private static readonly AccessTools.FieldRef<Wave, Transform[]> Pool = AccessTools.FieldRefAccess<Wave, Transform[]>("wavePoolTrans");
-        private static readonly AccessTools.FieldRef<Wave, Vector2> Last = AccessTools.FieldRefAccess<Wave, Vector2>("lastWavePosition");
-        private static readonly AccessTools.FieldRef<Wave, Vector2> At = AccessTools.FieldRefAccess<Wave, Vector2>("activationPosition");
-        private static readonly AccessTools.FieldRef<Wave, float> Step = AccessTools.FieldRefAccess<Wave, float>("calculatedSpacing");
-        private static readonly AccessTools.FieldRef<Wave, bool> Stopped = AccessTools.FieldRefAccess<Wave, bool>("stopSpawning");
-        private static readonly AccessTools.FieldRef<Wave, bool> StoppedByThing = AccessTools.FieldRefAccess<Wave, bool>("hitStopLayerMask");
-        private static readonly AccessTools.FieldRef<Wave, bool> Ends = AccessTools.FieldRefAccess<Wave, bool>("destroyQueued");
-        private static readonly AccessTools.FieldRef<Wave, bool> Homes = AccessTools.FieldRefAccess<Wave, bool>("homing");
-        private static readonly AccessTools.FieldRef<Wave, bool> LeavesOut = AccessTools.FieldRefAccess<Wave, bool>("spawnWaveThroughStopLayermask");
-        private static readonly AccessTools.FieldRef<Wave, Transform?> GoesWith = AccessTools.FieldRefAccess<Wave, Transform?>("spawnTransform");
-        private static readonly AccessTools.FieldRef<Wave, GameObject?> Head = AccessTools.FieldRefAccess<Wave, GameObject?>("waveColliderDetector");
-        private static readonly AccessTools.FieldRef<ChurningEarth, ParticleEffect[]?> Vines = AccessTools.FieldRefAccess<ChurningEarth, ParticleEffect[]?>("vineEffects");
-        private static readonly AccessTools.FieldRef<ChurningEarth, BoxCollider2D> Reach = AccessTools.FieldRefAccess<ChurningEarth, BoxCollider2D>("attackCollider");
-
         private static bool IsGuest => NetManager.IsConnected && !NetManager.IsHost;
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(654, "pieces of waves", Tick); // the news is delivered at 650
 
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Wave), "ActivateWave"), transpiler: new HarmonyMethod(typeof(WaveGaps), nameof(AsksUs)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Wave), nameof(Wave.ActivateWave)), transpiler: new HarmonyMethod(typeof(WaveGaps), nameof(AsksUs)));
             foreach (var type in new[] { typeof(CombustionWave), typeof(DragonStomp) })
-                yield return () => h.Patch(AccessTools.DeclaredMethod(type, "ActivateWave"), transpiler: new HarmonyMethod(typeof(WaveGaps), nameof(AsksUsAhead)));
+                yield return () => h.Patch(AccessTools.DeclaredMethod(type, nameof(DragonStomp.ActivateWave)), transpiler: new HarmonyMethod(typeof(WaveGaps), nameof(AsksUsAhead)));
         }
 
         private static IEnumerable<CodeInstruction> AsksUs(IEnumerable<CodeInstruction> code) => Asks(code, nameof(HasRoom));
@@ -78,7 +62,7 @@ namespace WolMultiplayer
 
         private static IEnumerable<CodeInstruction> Asks(IEnumerable<CodeInstruction> code, string us)
         {
-            var check = AccessTools.Method(typeof(Globals), "CheckCircle", new[] { typeof(Vector3), typeof(float), typeof(LayerMask) });
+            var check = AccessTools.Method(typeof(Globals), nameof(Globals.CheckCircle), new[] { typeof(Vector3), typeof(float), typeof(LayerMask) });
             var all = code.ToList();
             int found = all.Count(one => one.opcode == OpCodes.Call && Equals(one.operand, check));
             if (found != 1) throw new InvalidOperationException($"it looks for a wall {found} times, not once");
@@ -120,7 +104,7 @@ namespace WolMultiplayer
             if ((layers & obstacles) == 0) return free;
             int number = WavesMeet.Number(wave);
             if (number == 0) return free;
-            int piece = Up(wave) + (ahead ? 1 : 0);
+            int piece = wave.wavesElapsed + (ahead ? 1 : 0);
             int seed = AttackRolls.OfThing(number, piece + (ahead ? LooksAhead : 0)).Seed;
             if (NetManager.IsHost)
             {
@@ -179,22 +163,22 @@ namespace WolMultiplayer
             var wave = one.Wave;
             if (one.Ahead)
             {
-                if (!(wave is CombustionWave) || Stopped(wave)) return;
+                if (!(wave is CombustionWave) || wave.stopSpawning) return;
                 // It blasts at the piece before that one, as the host's did.
                 WavePieces.HideBeyond(wave, one.Piece - 1);
-                Last(wave) = one.At - wave.moveVector * Step(wave);
+                wave.lastWavePosition = one.At - wave.moveVector * wave.calculatedSpacing;
                 wave.moveVector = Vector2.zero;
-                Up(wave) = wave.maxWaveCount;
+                wave.wavesElapsed = wave.maxWaveCount;
                 wave.ActivateWave();
             }
-            else if (LeavesOut(wave))
+            else if (wave.spawnWaveThroughStopLayermask)
             {
                 WavePieces.HideOne(wave, one.Piece);
-                if (wave is ChurningEarth earth && Vines(earth) is ParticleEffect[] vines && vines[one.Piece % vines.Length] is ParticleEffect vine && vine != null) vine.Stop();
+                if (wave is ChurningEarth earth && earth.vineEffects is ParticleEffect[] vines && vines[one.Piece % vines.Length] is ParticleEffect vine && vine != null) vine.Stop();
             }
             else
             {
-                if (!Stopped(wave)) wave.StopWave(true);
+                if (!wave.stopSpawning) wave.StopWave(true);
                 WavePieces.HideBeyond(wave, one.Piece - 1);
             }
             ThrottledLog.Info("wave-gap", $"[WaveGaps] {wave.name}: piece {one.Piece} is taken back, something stood there on the host", burst: 5);
@@ -204,36 +188,36 @@ namespace WolMultiplayer
         private static void PutIn(Asked one, Vector2 place)
         {
             var wave = one.Wave;
-            if (!LeavesOut(wave) && StoppedByThing(wave) && !Ends(wave)) Stopped(wave) = StoppedByThing(wave) = false; // it goes on from there
-            if (Up(wave) - one.Piece >= Pool(wave).Length) return; // that part shows a later piece by now
-            int up = Up(wave), index = Index(wave);
-            Vector2 last = Last(wave), at = At(wave), way = wave.moveVector;
-            bool stopped = Stopped(wave), ends = Ends(wave), homes = Homes(wave), byThing = StoppedByThing(wave);
-            var with = GoesWith(wave);
-            var reach = wave is ChurningEarth earth ? Reach(earth) : null;
+            if (!wave.spawnWaveThroughStopLayermask && wave.hitStopLayerMask && !wave.destroyQueued) wave.stopSpawning = wave.hitStopLayerMask = false; // it goes on from there
+            if (wave.wavesElapsed - one.Piece >= wave.wavePoolTrans.Length) return; // that part shows a later piece by now
+            int up = wave.wavesElapsed, index = wave.waveCount;
+            Vector2 last = wave.lastWavePosition, at = wave.activationPosition, way = wave.moveVector;
+            bool stopped = wave.stopSpawning, ends = wave.destroyQueued, homes = wave.homing, byThing = wave.hitStopLayerMask;
+            var with = wave.spawnTransform;
+            var reach = wave is ChurningEarth earth ? earth.attackCollider : null;
             Vector2 size = reach != null ? reach.size : Vector2.zero, offset = reach != null ? reach.offset : Vector2.zero;
-            var head = Head(wave);
+            var head = wave.waveColliderDetector;
             Vector3 headAt = head != null ? head.transform.position : Vector3.zero;
-            Up(wave) = one.Piece - 1;
-            Index(wave) = (one.Piece - 1) % Pool(wave).Length;
-            Last(wave) = place - way * Step(wave);
-            Stopped(wave) = Ends(wave) = Homes(wave) = false;
-            GoesWith(wave) = null;
+            wave.wavesElapsed = one.Piece - 1;
+            wave.waveCount = (one.Piece - 1) % wave.wavePoolTrans.Length;
+            wave.lastWavePosition = place - way * wave.calculatedSpacing;
+            wave.stopSpawning = wave.destroyQueued = wave.homing = false;
+            wave.spawnTransform = null;
             _making = wave;
             try { wave.ActivateWave(); }
             finally
             {
                 _making = null;
-                Up(wave) = up;
-                Index(wave) = index;
-                At(wave) = at;
-                Last(wave) = last;
+                wave.wavesElapsed = up;
+                wave.waveCount = index;
+                wave.activationPosition = at;
+                wave.lastWavePosition = last;
                 wave.moveVector = way;
-                Stopped(wave) = stopped;
-                Ends(wave) = ends;
-                Homes(wave) = homes;
-                StoppedByThing(wave) = byThing;
-                GoesWith(wave) = with;
+                wave.stopSpawning = stopped;
+                wave.destroyQueued = ends;
+                wave.homing = homes;
+                wave.hitStopLayerMask = byThing;
+                wave.spawnTransform = with;
                 if (up > one.Piece && reach != null)
                 {
                     reach.size = size;

@@ -16,9 +16,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class LostTimeSync
     {
-        private static readonly FieldInfo Shield = AccessTools.Field(typeof(Health), "invulnerabilityStopwatchID");
-        private static readonly AccessTools.FieldRef<Dictionary<int, ChaosTimeValues>> Clocks =
-            AccessTools.StaticFieldRefAccess<Dictionary<int, ChaosTimeValues>>(AccessTools.Field(typeof(ChaosStopwatch), "entries"));
         private static readonly Dictionary<Type, FieldInfo[]> _ofRelics = new Dictionary<Type, FieldInfo[]>();
 
         // Before the words of the others are read, but after the game's own work of this frame (NewOnes).
@@ -43,17 +40,17 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(ChaosStopwatch), "Begin", new[] { typeof(float), typeof(bool), typeof(float), typeof(int), typeof(int) }),
+            h.Patch(AccessTools.Method(typeof(ChaosStopwatch), nameof(ChaosStopwatch.Begin), new[] { typeof(float), typeof(bool), typeof(float), typeof(int), typeof(int) }),
                 postfix: new HarmonyMethod(typeof(LostTimeSync), nameof(HasBegun)));
-            h.Patch(AccessTools.Method(typeof(ChaosStopwatch), "Refresh"), postfix: new HarmonyMethod(typeof(LostTimeSync), nameof(BeganAnew)));
-            h.Patch(AccessTools.Method(typeof(ChaosStopwatch), "Resume"), prefix: new HarmonyMethod(typeof(LostTimeSync), nameof(Stands)), postfix: new HarmonyMethod(typeof(LostTimeSync), nameof(GoesOn)));
+            h.Patch(AccessTools.Method(typeof(ChaosStopwatch), nameof(ChaosStopwatch.Refresh)), postfix: new HarmonyMethod(typeof(LostTimeSync), nameof(BeganAnew)));
+            h.Patch(AccessTools.Method(typeof(ChaosStopwatch), nameof(ChaosStopwatch.Resume)), prefix: new HarmonyMethod(typeof(LostTimeSync), nameof(Stands)), postfix: new HarmonyMethod(typeof(LostTimeSync), nameof(GoesOn)));
         }
 
         private static void HasBegun(int __result) => Began(__result, NetManager.HeardAtMs);
         private static void BeganAnew(int __0) => Began(__0, NetManager.HeardAtMs);
 
         // The game may ask again and again whether a clock may go on: only one that stood begins anew.
-        private static void Stands(int __0, out bool __state) => __state = Clocks().TryGetValue(__0, out var values) && values.paused;
+        private static void Stands(int __0, out bool __state) => __state = ChaosStopwatch.entries.TryGetValue(__0, out var values) && values.paused;
 
         private static void GoesOn(int __0, bool __state)
         {
@@ -63,9 +60,9 @@ namespace WolMultiplayer
         /// <summary>This clock began just now. atMs: the word of it came then, and perhaps waited while this game stood still.</summary>
         internal static void Began(int clock, int atMs)
         {
-            if (!NetManager.IsConnected || !Clocks().TryGetValue(clock, out var values)) return;
+            if (!NetManager.IsConnected || !ChaosStopwatch.entries.TryGetValue(clock, out var values)) return;
             // On the host it begins now, however long the press that began it had been on its way.
-            var begun = new Begun { Clock = values, AtMs = NetManager.IsHost ? NetManager.NowMs : atMs, At = StandingThings.Now(), Frame = Mathf.Max(Time.deltaTime, _lastFrame) };
+            var begun = new Begun { Clock = values, AtMs = NetManager.IsHost ? NetManager.NowMs : atMs, At = ChaosStopwatch.currentTime, Frame = Mathf.Max(Time.deltaTime, _lastFrame) };
             _fresh.Add(values);
             _late |= LostTime.SoonerFor(begun.Frame) > 0f;
             _begun[values] = begun;
@@ -85,7 +82,7 @@ namespace WolMultiplayer
         private static float Since(ChaosTimeValues clock, float lost)
         {
             if (!_fresh.Has(clock) || !_begun.TryGetValue(clock, out var begun)) return lost;
-            float by = LostTime.Since(lost, (NetManager.HeardAtMs - begun.AtMs) / 1000f * Time.timeScale, StandingThings.Now() - begun.At, begun.Moved);
+            float by = LostTime.Since(lost, (NetManager.HeardAtMs - begun.AtMs) / 1000f * Time.timeScale, ChaosStopwatch.currentTime - begun.At, begun.Moved);
             begun.Moved += by;
             _begun[clock] = begun;
             return by;
@@ -188,7 +185,7 @@ namespace WolMultiplayer
                 {
                     if (arcana == null || arcana.cooldownRef == null) continue;
                     int clock = arcana.cooldownRef.remainingTimeStopwatchID;
-                    if (!Clocks().TryGetValue(clock, out var values) || !_fresh.CameSinceTheLook(values) || !_begun.ContainsKey(values)) continue;
+                    if (!ChaosStopwatch.entries.TryGetValue(clock, out var values) || !_fresh.CameSinceTheLook(values) || !_begun.ContainsKey(values)) continue;
                     float sooner = LostTime.SoonerFor(_begun[values].Frame);
                     if (sooner <= 0f) continue;
                     ChaosStopwatch.ReduceTimeRemaining(clock, sooner);
@@ -200,7 +197,7 @@ namespace WolMultiplayer
         private static HashSet<int> _beforeLoad = new HashSet<int>();
 
         /// <summary>What begins from now on begins after the long frames of the load, or in the middle of them.</summary>
-        internal static void LoadBegins() => _beforeLoad = Clocks() != null ? new HashSet<int>(Clocks().Keys) : new HashSet<int>();
+        internal static void LoadBegins() => _beforeLoad = ChaosStopwatch.entries != null ? new HashSet<int>(ChaosStopwatch.entries.Keys) : new HashSet<int>();
 
         /// <summary>Guest: everybody is in the new level, and this game counted so much less of the load than the host's (below 0: more).</summary>
         internal static void AfterLoad(float behind)
@@ -266,7 +263,7 @@ namespace WolMultiplayer
         private static int FirstClock(Player.SkillState arcana) =>
             arcana is Player.UseBuffSkill || arcana is Player.UseAeroRing ? RefusedCasts.BuffClock(arcana) ?? 0 : arcana.cooldownRef.remainingTimeStopwatchID;
 
-        private static bool Runs(int clock) => Clocks().ContainsKey(clock) && ChaosStopwatch.GetRemainingTime(clock) > 0f;
+        private static bool Runs(int clock) => ChaosStopwatch.entries.ContainsKey(clock) && ChaosStopwatch.GetRemainingTime(clock) > 0f;
 
         /// <summary>Guest: the cooldown of this arcana is what the host says, and nothing is to be set on any more.</summary>
         internal static void IsPaid(Player.SkillState arcana) => _owed.RemoveAll(one => ReferenceEquals(one.Arcana, arcana));
@@ -349,7 +346,7 @@ namespace WolMultiplayer
             foreach (var clock in StormPace.ClocksOf(wizard))
             {
                 float by = sec < 0f ? sec : Since(clock, sec);
-                if (clock.useInterval) clock.endTime = StandingThings.Now() + OverdueSteps.SetOn(by, clock.intervalTime, clock.endTime - StandingThings.Now(), ref clock.intervalsRemaining, ref clock.charges);
+                if (clock.useInterval) clock.endTime = ChaosStopwatch.currentTime + OverdueSteps.SetOn(by, clock.intervalTime, clock.endTime - ChaosStopwatch.currentTime, ref clock.intervalsRemaining, ref clock.charges);
                 else clock.endTime -= by;
             }
         }
@@ -374,7 +371,7 @@ namespace WolMultiplayer
                 if (pair != null && ran != null) ran = LostTime.RanInAll(ran.Value, pair.FirstLasts(one.Thing), first == null && pair.Second(one.Thing) != null);
                 if (ran != null) by = -LostTime.Longer(ran.Value, -sec); // no longer than it has been here
                 foreach (var clock in one.Clocks) SetOn(clock, by);
-                if (sec > 0f && first != null && first.endTime < StandingThings.Now()) _next.Add(new Next { Thing = one.Thing, Pair = pair!, OverAt = first.endTime });
+                if (sec > 0f && first != null && first.endTime < ChaosStopwatch.currentTime) _next.Add(new Next { Thing = one.Thing, Pair = pair!, OverAt = first.endTime });
             }
         }
 
@@ -398,7 +395,7 @@ namespace WolMultiplayer
                 if (!gone && second == null) continue; // it begins within a frame or two, or the thing goes
                 _next.RemoveAt(i);
                 if (second == null || second.paused) continue;
-                float begun = second.useInterval ? StandingThings.Now() : second.endTime - second.timeVal;
+                float begun = second.useInterval ? ChaosStopwatch.currentTime : second.endTime - second.timeVal;
                 float by = LostTime.OfTheNext(one.OverAt, begun, second.useInterval ? float.MaxValue : second.timeVal);
                 SetOnRaw(second, by);
                 Plugin.Log.LogInfo($"[Clocks] {one.Pair.Kind.Name}: what comes next should have begun {by:F2} s ago, while this game stood still");
@@ -416,9 +413,9 @@ namespace WolMultiplayer
         {
             if (sec > 0f && clock.useInterval)
             {
-                float next = clock.endTime - StandingThings.Now();
+                float next = clock.endTime - ChaosStopwatch.currentTime;
                 clock.intervalsRemaining -= LostTime.MissedTicks(sec, clock.intervalTime, clock.intervalsRemaining, ref next);
-                clock.endTime = StandingThings.Now() + next;
+                clock.endTime = ChaosStopwatch.currentTime + next;
             }
             else clock.endTime -= sec;
         }
@@ -436,7 +433,7 @@ namespace WolMultiplayer
 
         private static IEnumerable<int> OfTheRest(Player wizard)
         {
-            if (wizard.health != null) yield return (int)Shield.GetValue(wizard.health);
+            if (wizard.health != null) yield return wizard.health.invulnerabilityStopwatchID;
             if (wizard.inventory == null) yield break;
             foreach (var relic in wizard.inventory.itemDict.Values)
                 foreach (var field in ClocksOf(relic.GetType()))
@@ -455,7 +452,7 @@ namespace WolMultiplayer
         // of: the arcana whose clock it is.
         private static void Move(int clock, float sec, Player.SkillState? of = null)
         {
-            if (!Clocks().TryGetValue(clock, out var values)) return; // run out
+            if (!ChaosStopwatch.entries.TryGetValue(clock, out var values)) return; // run out
             if (sec < 0f) sec = LostTime.OfACooldown(true, -sec, of != null ? AttackDice.CastAgo(of) : null, values.timeVal - ChaosStopwatch.GetRemainingTime(clock), of != null && of.isHoldSkill);
             else sec = Since(values, sec);
             Shift(clock, sec);
@@ -476,7 +473,7 @@ namespace WolMultiplayer
             if (on.dotManager == null) return;
             foreach (int clock in EnemyStatusSync.ClocksOn(on.dotManager))
             {
-                if (!Clocks().TryGetValue(clock, out var values)) continue;
+                if (!ChaosStopwatch.entries.TryGetValue(clock, out var values)) continue;
                 float by = sec;
                 if (sec >= 0f) by = Since(values, sec);
                 else if (_begun.TryGetValue(values, out var begun)) by = -LostTime.Longer((NetManager.HeardAtMs - begun.AtMs) / 1000f, -sec); // no longer than it has been here

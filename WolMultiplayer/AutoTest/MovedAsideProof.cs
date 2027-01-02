@@ -111,8 +111,6 @@ namespace WolMultiplayer.AutoTest
         private const float LongestJump = 1.4f;          // in one frame; the wizard that stayed behind jumped 1.5 and more
         private const float SettleSec = 1.5f, LimitSec = 20f;
         private const int Laps = 3, Walls = 8; // both look once a second, so the guest is first in only some of them
-
-        private static readonly System.Reflection.MethodInfo Stuck = AccessTools.Method(typeof(Player), "IsStuckInWall");
         private const float Aside = 0.2f /* a body is 0.6 away when it only touches */, PushSpeed = 8f, PushSec = 0.4f, PushedOff = 1.4f;
         private static int _freed; // on this screen
         private static bool _onAFloor, _looks, _casts;
@@ -136,11 +134,11 @@ namespace WolMultiplayer.AutoTest
 
         public MovedAsideProof(IScenarioHost test) : base(test, test.ScenarioName.EndsWith("-versus", StringComparison.Ordinal))
         {
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player), "TeleportToArea"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player), nameof(Player.TeleportToArea)),
                 postfix: new HarmonyMethod(typeof(MovedAsideProof), nameof(Freed)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "RecordTilePos"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.RecordTilePos)),
                 prefix: new HarmonyMethod(typeof(MovedAsideProof), nameof(Looks)), postfix: new HarmonyMethod(typeof(MovedAsideProof), nameof(Looked)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(NextLevelLoader), "InTierScene"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(NextLevelLoader), nameof(NextLevelLoader.InTierScene)),
                 postfix: new HarmonyMethod(typeof(MovedAsideProof), nameof(IsAFloor)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(PositionHistory), nameof(PositionHistory.Record)),
                 prefix: new HarmonyMethod(typeof(MovedAsideProof), nameof(NotWhileCasting)));
@@ -157,16 +155,16 @@ namespace WolMultiplayer.AutoTest
             _thrown = null;
             _besideIt = null;
             _blowsShown = _stepsAfter = 0;
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Entity), "ApplyKnockback"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.ApplyKnockback)),
                 postfix: new HarmonyMethod(typeof(MovedAsideProof), nameof(BlowComes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "FixedUpdate"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.FixedUpdate)),
                 prefix: new HarmonyMethod(typeof(MovedAsideProof), nameof(BlowStep)));
             _stunned = null;
             _stunnedIn = null;
             _liesAt = null;
             _awaitsBlock = false;
             _block = null;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "FixedUpdate"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.FixedUpdate)),
                 prefix: new HarmonyMethod(typeof(MovedAsideProof), nameof(StunStep)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(CopyPath), nameof(CopyPath.Record)),
                 prefix: new HarmonyMethod(typeof(MovedAsideProof), nameof(NotWhileCasting)));
@@ -476,12 +474,10 @@ namespace WolMultiplayer.AutoTest
             _flew = __0.fsm.currentStateName == Flight;
         }
 
-        private static readonly System.Reflection.FieldInfo FlightClock = AccessTools.Field(typeof(Player.PlayerTeleToLocState), "moveStopwatch");
-
         private static void FlyOn()
         {
             if (_awaitsFlight && _flew && GameController.playerScripts[_flier].fsm.currentState is Player.PlayerTeleToLocState flight)
-                ((ChaosQuickStopwatch)FlightClock.GetValue(flight)).IsRunning = true; // from the start again
+                (flight.moveStopwatch).IsRunning = true; // from the start again
         }
 
         // Before the mod hears of it.
@@ -572,14 +568,17 @@ namespace WolMultiplayer.AutoTest
         // Thrown out, it stands 2.1 units from the middle of the ring for a quarter of a second, until it is put back. If it passes, it goes back as after any
         // difference: most of the way within that time.
         private const float RingPut = 1.3f, RingLooksSec = 0.15f, RingSec = 0.3f, RingOff = 1.2f;
-        private static readonly System.Reflection.MethodInfo Ring = AccessTools.Method(typeof(EarthBoss), "SpawnIntroPillars");
         private string _rings = "", _ringWrong = "";
         private float _ringMost, _ringOff, _ringPutAt = -1f, _ringPut;
         private bool _ringWaits;
         private Vector2 _ringAt;
         private int _ringBefore;
 
-        private static void Raise(Vector2 at) => Ring.Invoke(null, new object[] { (Vector3)at, Level.levelContainer, 0, 1f });
+        private static void Raise(Vector2 at)
+        {
+            int clock = 0;
+            EarthBoss.SpawnIntroPillars(at, Level.levelContainer, ref clock, 1f);
+        }
 
         private IEnumerator InARing(Vector2 middle, Vector2 along)
         {
@@ -1029,7 +1028,7 @@ namespace WolMultiplayer.AutoTest
             _aside = null;
         }
 
-        private static bool IsStuck() => (bool)Stuck.Invoke(Wizard(Guest), null);
+        private static bool IsStuck() => Wizard(Guest).IsStuckInWall();
 
         private IEnumerator OnAnEnemy(Vector2 middle, Vector2 along)
         {

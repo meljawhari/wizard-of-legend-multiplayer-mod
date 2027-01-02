@@ -43,55 +43,31 @@ namespace WolMultiplayer
         private static readonly Type Tornadoes = typeof(Player.SummonTornadoState).GetNestedTypes(AccessTools.all).First(t => t.Name.StartsWith("<SummonControlnado>"));
         private static FieldInfo Of(string name) => AccessTools.Field(Tornadoes, name) ?? throw new MissingFieldException(Tornadoes.Name, name);
         private static readonly FieldInfo Stage = Of("$PC"), Current = Of("$current"), Counter = Of("<ultCounter>__0"), Clock = Of("<ultStopwatchID>__0"), Its = Of("$this");
-        private static readonly AccessTools.FieldRef<Player.SummonTornadoState, bool> Steers = AccessTools.FieldRefAccess<Player.SummonTornadoState, bool>("ultInProgress");
-        private static readonly AccessTools.FieldRef<Player.ShootFireball, bool> AllShot = AccessTools.FieldRefAccess<Player.ShootFireball, bool>("ultFinished");
-        private static readonly AccessTools.FieldRef<Player.ShootFireball, int> Shot = AccessTools.FieldRefAccess<Player.ShootFireball, int>("ultCounter");
-        private static readonly AccessTools.FieldRef<Player.ShootFireball, int> ShotClock = AccessTools.FieldRefAccess<Player.ShootFireball, int>("ultStopwatchID");
-        private static readonly AccessTools.FieldRef<Player.UseHammerThrow, bool> Spins = AccessTools.FieldRefAccess<Player.UseHammerThrow, bool>("spinStarted");
-        private static readonly AccessTools.FieldRef<Player.UseHammerThrow, bool> SpinOver = AccessTools.FieldRefAccess<Player.UseHammerThrow, bool>("spinCompleted");
-        private static readonly AccessTools.FieldRef<Player.UseHammerThrow, Vector2> ThrownTo = AccessTools.FieldRefAccess<Player.UseHammerThrow, Vector2>("throwVector");
-        private static readonly AccessTools.FieldRef<Player.UseHammerThrow, bool> HasTarget = AccessTools.FieldRefAccess<Player.UseHammerThrow, bool>("targetCompleted");
-        private static readonly AccessTools.FieldRef<Player.UseHammerThrow, ChaosQuickStopwatch> SpinTime = AccessTools.FieldRefAccess<Player.UseHammerThrow, ChaosQuickStopwatch>("spinStopwatch");
-        private static readonly AccessTools.FieldRef<Player.UseEarthCascade, bool> RowsBegun = AccessTools.FieldRefAccess<Player.UseEarthCascade, bool>("ultStarted");
-        private static readonly AccessTools.FieldRef<Player.UseEarthCascade, int> RowClock = AccessTools.FieldRefAccess<Player.UseEarthCascade, int>("ultStopwatchID");
-        private static readonly AccessTools.FieldRef<Player.UseEarthCascade, Vector2> RowWay = AccessTools.FieldRefAccess<Player.UseEarthCascade, Vector2>("targetVector");
-        private static readonly AccessTools.FieldRef<Player.UseEarthCascade, Vector2> RowSide = AccessTools.FieldRefAccess<Player.UseEarthCascade, Vector2>("perpendVec");
 
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
             var drill = typeof(Player.UseEarthDrill);
-            yield return () => h.Patch(AccessTools.DeclaredMethod(drill, "ExecuteSkill"), prefix: new HarmonyMethod(typeof(StepWays), nameof(SecondDrillMayGo)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(drill, "OnEnterVars"), transpiler: new HarmonyMethod(typeof(StepWays), nameof(AskForTheDrill)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(drill, nameof(Player.UseEarthDrill.ExecuteSkill)), prefix: new HarmonyMethod(typeof(StepWays), nameof(SecondDrillMayGo)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(drill, nameof(Player.UseEarthDrill.OnEnterVars)), transpiler: new HarmonyMethod(typeof(StepWays), nameof(AskForTheDrill)));
         }
 
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(StepWays), name);
             h.Patch(AccessTools.DeclaredMethod(Tornadoes, "MoveNext"), prefix: Own(nameof(TornadoMayCome)), postfix: Own(nameof(TornadoCame)), transpiler: Own(nameof(AskHere)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ShootFireball), "ConcludeSkill"), prefix: Own(nameof(FireballMayGo)), transpiler: Own(nameof(AskHere)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthCascade), "OnEnter"), postfix: Own(nameof(RowsBegin)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthCascade), "ExecuteSkill"), prefix: Own(nameof(RowMayCome)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthCascade), "SetUltInput"), postfix: Own(nameof(RowTurned)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseHammerThrow), "FixedUpdate"), prefix: Own(nameof(HammerMayGo)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), "WhileBuffActive"), transpiler: Own(nameof(AskTheSpeed)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), "OnSkillExec"), transpiler: Own(nameof(AskTheCast)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.FreezingLungeState), "HandleHoldButton"), postfix: Own(nameof(LungeDrawn)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosScytheBasic), "FixedUpdate"), prefix: Own(nameof(SpinMayCome)), postfix: Own(nameof(SpinCame)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "BaseOnEnter"), postfix: Own(nameof(CastBegins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShieldCharge), "ExecuteSkill"), prefix: Own(nameof(ShieldMayGo)), postfix: Own(nameof(ShieldGoes)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ShootFireball), nameof(Player.ShootFireball.ConcludeSkill)), prefix: Own(nameof(FireballMayGo)), transpiler: Own(nameof(AskHere)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthCascade), nameof(Player.UseEarthCascade.OnEnter)), postfix: Own(nameof(RowsBegin)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthCascade), nameof(Player.UseEarthCascade.ExecuteSkill)), prefix: Own(nameof(RowMayCome)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthCascade), nameof(Player.UseEarthCascade.SetUltInput)), postfix: Own(nameof(RowTurned)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseHammerThrow), nameof(Player.UseHammerThrow.FixedUpdate)), prefix: Own(nameof(HammerMayGo)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), nameof(Player.UseChaosWeapons.WhileBuffActive)), transpiler: Own(nameof(AskTheSpeed)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), nameof(Player.UseChaosWeapons.OnSkillExec)), transpiler: Own(nameof(AskTheCast)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.FreezingLungeState), nameof(Player.FreezingLungeState.HandleHoldButton)), postfix: Own(nameof(LungeDrawn)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosScytheBasic), nameof(Player.UseChaosScytheBasic.FixedUpdate)), prefix: Own(nameof(SpinMayCome)), postfix: Own(nameof(SpinCame)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.BaseOnEnter)), postfix: Own(nameof(CastBegins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShieldCharge), nameof(Player.UseShieldCharge.ExecuteSkill)), prefix: Own(nameof(ShieldMayGo)), postfix: Own(nameof(ShieldGoes)));
         }
-
-        private static readonly AccessTools.FieldRef<Player.FreezingLungeState, int> LungesDone = AccessTools.FieldRefAccess<Player.FreezingLungeState, int>("ultCounter");
         private const int TheLastSpin = 1, TheBurst = 1, TheSecondDrill = 1; // the only step of a Chaos Scythe, of a Shield Charge and of an Earth Drill that is told
-        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, bool> DrillIsOver = AccessTools.FieldRefAccess<Player.UseEarthDrill, bool>("dashCompleted");
-        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, bool> DrillsAgain = AccessTools.FieldRefAccess<Player.UseEarthDrill, bool>("wasEmpowered");
-        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, ChaosQuickStopwatch> DrillRests = AccessTools.FieldRefAccess<Player.UseEarthDrill, ChaosQuickStopwatch>("exitStopwatch");
-        private static readonly AccessTools.FieldRef<Player.UseShieldCharge, bool> ShieldIsThere = AccessTools.FieldRefAccess<Player.UseShieldCharge, bool>("dashCompleted");
-        private static readonly AccessTools.FieldRef<Player.UseShieldCharge, bool> ShieldGoesOff = AccessTools.FieldRefAccess<Player.UseShieldCharge, bool>("explodeStarted");
-        private static readonly AccessTools.FieldRef<Player.UseChaosScytheBasic, bool> ScytheSpins = AccessTools.FieldRefAccess<Player.UseChaosScytheBasic, bool>("atkStarted");
-        private static readonly AccessTools.FieldRef<Player.UseChaosScytheBasic, bool> LastIsNext = AccessTools.FieldRefAccess<Player.UseChaosScytheBasic, bool>("queueFinalSpin");
-        private static readonly AccessTools.FieldRef<Player.UseChaosScytheBasic, bool> LastIsMade = AccessTools.FieldRefAccess<Player.UseChaosScytheBasic, bool>("atkCompleted");
-        private static readonly AccessTools.FieldRef<Player.UseChaosScytheBasic, int> SpinClock = AccessTools.FieldRefAccess<Player.UseChaosScytheBasic, int>("atkStopwatchID");
 
         private static void OnSessionEnd()
         {
@@ -102,7 +78,7 @@ namespace WolMultiplayer
 
         private static IEnumerable<CodeInstruction> AskHere(IEnumerable<CodeInstruction> code, MethodBase original)
         {
-            var asks = AccessTools.DeclaredMethod(typeof(Player.SkillState), "GetInputVector");
+            var asks = AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.GetInputVector));
             var all = code.ToList();
             var calls = all.Where(one => Equals(one.operand, asks)).ToList();
             if (calls.Count == 0) throw new InvalidOperationException($"{original.DeclaringType!.Name}.{original.Name} does not ask for the aim");
@@ -120,7 +96,7 @@ namespace WolMultiplayer
 
         private static IEnumerable<CodeInstruction> AskTheWizard(IEnumerable<CodeInstruction> code, string who, string instead)
         {
-            var asks = AccessTools.DeclaredMethod(typeof(Player), "GetInputVector", new[] { typeof(bool), typeof(bool), typeof(bool) });
+            var asks = AccessTools.DeclaredMethod(typeof(Player), nameof(Player.GetInputVector), new[] { typeof(bool), typeof(bool), typeof(bool) });
             var all = code.ToList();
             var calls = all.Where(one => Equals(one.operand, asks)).ToList();
             if (calls.Count != 1) throw new InvalidOperationException($"{who}: {calls.Count} questions for the aim, not one");
@@ -175,7 +151,7 @@ namespace WolMultiplayer
         // 2026-12-29_16-07-55, 39.0 and 44.1 s). So it turns once more, to the way that was told, before the picture of the step begins.
         private static Vector2 WayOfStep(Player.SkillState arcana, bool turns, bool aim, bool facing)
         {
-            return AsTold(arcana, arcana is Player.ShootFireball fireball ? Shot(fireball) : _step, arcana.GetInputVector(turns, aim, facing), turns);
+            return AsTold(arcana, arcana is Player.ShootFireball fireball ? fireball.ultCounter : _step, arcana.GetInputVector(turns, aim, facing), turns);
         }
 
         // Instead of Player.GetInputVector. The game asks only for the second dash: the others take the aim of the press.
@@ -252,10 +228,10 @@ namespace WolMultiplayer
             {
                 _step = done + 1;
                 // A dash ends the steering on its player's screen at one step and here at another.
-                if (slot != NetManager.OwnSlot && !Steers(arcana) && NetManager.StepTold(slot, _step, out var told)) arcana.inputVector = told;
+                if (slot != NetManager.OwnSlot && !arcana.ultInProgress && NetManager.StepTold(slot, _step, out var told)) arcana.inputVector = told;
                 return true;
             }
-            if (Steers(arcana) && Leaves(arcana)) Steers(arcana) = false;
+            if (arcana.ultInProgress && Leaves(arcana)) arcana.ultInProgress = false;
             Current.SetValue(__instance, null);
             __result = true;
             return false;
@@ -276,19 +252,19 @@ namespace WolMultiplayer
 
         private static bool FireballMayGo(Player.ShootFireball __instance)
         {
-            if (!__instance.isUltimate || AllShot(__instance) || ChaosStopwatch.GetRemainingCharges(ShotClock(__instance)) <= 0) return true;
-            if (!Waits(SlotOf(__instance), Shot(__instance))) return true;
+            if (!__instance.isUltimate || __instance.ultFinished || ChaosStopwatch.GetRemainingCharges(__instance.ultStopwatchID) <= 0) return true;
+            if (!Waits(SlotOf(__instance), __instance.ultCounter)) return true;
             Leaves(__instance);
             return false;
         }
 
         // The first dash and its rest are over, and the second would begin in this call.
         private static bool SecondDrillMayGo(Player.UseEarthDrill __instance) =>
-            __instance.isUltimate || !DrillsAgain(__instance) || !DrillIsOver(__instance) || DrillRests(__instance).IsRunning || !Waits(SlotOf(__instance), TheSecondDrill);
+            __instance.isUltimate || !__instance.wasEmpowered || !__instance.dashCompleted || __instance.exitStopwatch.IsRunning || !Waits(SlotOf(__instance), TheSecondDrill);
 
         private static bool HammerMayGo(Player.UseHammerThrow __instance)
         {
-            if (!Spins(__instance) || SpinOver(__instance) || HasTarget(__instance) || SpinTime(__instance).TimePercentage < 1f) return true;
+            if (!__instance.spinStarted || __instance.spinCompleted || __instance.targetCompleted || __instance.spinStopwatch.TimePercentage < 1f) return true;
             int slot = SlotOf(__instance);
             if (slot < 0) return true;
             if (Waits(slot, 1)) return false;
@@ -300,7 +276,7 @@ namespace WolMultiplayer
         // The game has just looked for a dash and found none.
         private static void LungeDrawn(Player.FreezingLungeState __instance)
         {
-            int slot = SlotOf(__instance), step = LungesDone(__instance);
+            int slot = SlotOf(__instance), step = __instance.ultCounter;
             if (slot < 0 || !DashWindow.LungeIsDue(__instance.isUltimate, step, __instance.holdReleased)) return;
             var wizard = __instance.parent;
             if (slot == NetManager.OwnSlot)
@@ -325,9 +301,9 @@ namespace WolMultiplayer
         // The game looks for the dash first and then makes the last spin, all in this one call.
         private static bool SpinMayCome(Player.UseChaosScytheBasic __instance, out bool __state)
         {
-            __state = LastIsMade(__instance);
+            __state = __instance.atkCompleted;
             int slot = SlotOf(__instance);
-            if (slot < 0 || slot == NetManager.OwnSlot || LateStrikes.Owing || !DashWindow.LastSpinIsDue(ScytheSpins(__instance), LastIsNext(__instance), __state, ChaosStopwatch.Check(SpinClock(__instance)))) return true;
+            if (slot < 0 || slot == NetManager.OwnSlot || LateStrikes.Owing || !DashWindow.LastSpinIsDue(__instance.atkStarted, __instance.queueFinalSpin, __state, ChaosStopwatch.Check(__instance.atkStopwatchID))) return true;
             if (!StaysForDash(slot, TheLastSpin)) return true;
             __instance.CancelToDash(true);
             return false;
@@ -336,15 +312,15 @@ namespace WolMultiplayer
         // Its swing has struck long ago, so nobody needs the name of it any more (CutCasts.Owes).
         private static void SpinCame(Player.UseChaosScytheBasic __instance, bool __state)
         {
-            if (!__state && LastIsMade(__instance)) TellOwn(__instance, TheLastSpin);
+            if (!__state && __instance.atkCompleted) TellOwn(__instance, TheLastSpin);
         }
 
         // The game asks for the dash once more as the wizard has arrived, and in the same call the shield begins to go off, 0.1 s later. Nothing stops it after that.
         private static bool ShieldMayGo(Player.UseShieldCharge __instance, out bool __state)
         {
-            __state = ShieldGoesOff(__instance);
+            __state = __instance.explodeStarted;
             int slot = SlotOf(__instance);
-            if (slot < 0 || slot == NetManager.OwnSlot || !DashWindow.BurstIsDue(ShieldIsThere(__instance), __state) || !StaysForDash(slot, TheBurst)) return true;
+            if (slot < 0 || slot == NetManager.OwnSlot || !DashWindow.BurstIsDue(__instance.dashCompleted, __state) || !StaysForDash(slot, TheBurst)) return true;
             __instance.CancelToDash(true);
             return false;
         }
@@ -353,8 +329,8 @@ namespace WolMultiplayer
         {
             // The dash can begin inside this very call, and CutCasts then lets the shield begin to go off on the way out.
             bool runs = __instance.parent != null && ReferenceEquals(__instance.parent.fsm.currentState, __instance);
-            if (DashWindow.BurstBegan(__state, ShieldGoesOff(__instance), runs)) TellOwn(__instance, TheBurst);
-            else if (!__state && ShieldGoesOff(__instance) && SlotOf(__instance) == NetManager.OwnSlot && NetManager.SessionActive)
+            if (DashWindow.BurstBegan(__state, __instance.explodeStarted, runs)) TellOwn(__instance, TheBurst);
+            else if (!__state && __instance.explodeStarted && SlotOf(__instance) == NetManager.OwnSlot && NetManager.SessionActive)
                 ThrottledLog.Info("burst-cut", "[Volley] own UseShieldCharge: the dash came inside the call in which the shield began to go off; its burst is not told");
         }
 
@@ -369,11 +345,11 @@ namespace WolMultiplayer
         /// <summary>Guest: the hammer is thrown at once, the way that its player's screen told if that is here (LateStrikes).</summary>
         internal static void AimHammer(Player.UseHammerThrow cast)
         {
-            if (HasTarget(cast)) return;
+            if (cast.targetCompleted) return;
             int slot = SlotOf(cast);
             if (slot >= 0) cast.inputVector = Agreed(cast, slot, 1, cast.inputVector, cast.inputVector);
-            ThrownTo(cast) = cast.inputVector;
-            HasTarget(cast) = true;
+            cast.throwVector = cast.inputVector;
+            cast.targetCompleted = true;
         }
 
         private static void RowsBegin(Player.UseEarthCascade __instance)
@@ -387,7 +363,7 @@ namespace WolMultiplayer
             int slot = SlotOf(__instance);
             // The first call starts the clock and makes the first row at once: it has to wait before it. It never did, and a copy that was as fast as its player threw that row the way
             // of the newest aim (step-ways 2026-12-30_11-01-12: 71.2 and 70.0 degrees; in 16 logs of two days before it).
-            if (slot < 0 || !__instance.isUltimate || RowsBegun(__instance) && ChaosStopwatch.GetRemainingCharges(RowClock(__instance)) <= 0) return true;
+            if (slot < 0 || !__instance.isUltimate || __instance.ultStarted && ChaosStopwatch.GetRemainingCharges(__instance.ultStopwatchID) <= 0) return true;
             if (!Waits(slot, _rows[slot] + 1)) return true;
             Leaves(__instance);
             return false;
@@ -398,11 +374,11 @@ namespace WolMultiplayer
         {
             int slot = SlotOf(__instance);
             if (slot < 0) return;
-            var way = Agreed(__instance, slot, ++_rows[slot], RowWay(__instance), RowWay(__instance));
+            var way = Agreed(__instance, slot, ++_rows[slot], __instance.targetVector, __instance.targetVector);
             NoteWay(slot, way);
-            if (slot == NetManager.OwnSlot || way == RowWay(__instance)) return;
-            RowWay(__instance) = way;
-            RowSide(__instance) = Globals.GetPerpendicular(way, true) * RowHalf;
+            if (slot == NetManager.OwnSlot || way == __instance.targetVector) return;
+            __instance.targetVector = way;
+            __instance.perpendVec = Globals.GetPerpendicular(way, true) * RowHalf;
             Face(__instance.parent, way);
         }
 

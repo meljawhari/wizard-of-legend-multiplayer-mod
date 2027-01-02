@@ -29,6 +29,42 @@ namespace WolMultiplayer.Tests
         }
 
         [Test]
+        public static void OfTwoPlacesTheOneThatTheModWasLoadedFrom()
+        {
+            // The manager's folder was moved, and Steam still has the old line. The mod runs, so it came from the new one, wherever it stands.
+            const string old = @"D:\old\BepInEx\core\x.dll";
+            string wanted = $"--doorstop-enable true --doorstop-target \"{Dll}\"", core = Dll.Substring(0, Dll.LastIndexOf('\\'));
+            string[] last = { "game.exe", "--doorstop-enable", "true", "--doorstop-target", old, "--doorstop-enable", "true", "--doorstop-target", Dll };
+            string[] first = { "game.exe", "--doorstop-enable", "true", "--doorstop-target", Dll, "--doorstop-enable", "true", "--doorstop-target", old };
+            T.Equal(wanted, LaunchLine.From(last, core), "the new one last");
+            T.Equal(wanted, LaunchLine.From(first, core), "the new one first");
+            T.Equal(wanted, LaunchLine.From(first, core.ToUpperInvariant().Replace('\\', '/') + "/"), "written in another way");
+            T.Equal(LaunchLine.From(last), LaunchLine.From(last, @"C:\elsewhere"), "neither of them: the last");
+        }
+
+        [Test]
+        public static void ACopiedLineIsKnownAgain()
+        {
+            string[] manager = { "game.exe", "--doorstop-enable", "true", "--doorstop-target", Dll };
+            string[] steam = { "game.exe", "--doorstop-enable", "true", "--doorstop-target", Dll, "+connect_lobby", "42" };
+            string[] both = { "game.exe", "--doorstop-enable", "true", "--doorstop-target", Dll, "--doorstop-enable", "true", "--doorstop-target", Dll };
+            string kept = LaunchLine.Checksum(Of(manager));
+            T.Equal(kept, LaunchLine.Checksum(Of(steam)), "Steam started the game with it, for an invite");
+            T.Equal(kept, LaunchLine.Checksum(Of(both)), "the manager once more, through Steam");
+            T.Check(kept != LaunchLine.Checksum(Of("game.exe", "--doorstop-enable", "true", "--doorstop-target", Dll.Replace("My Profile", "Other"))), "another profile");
+            T.Check(kept != LaunchLine.Checksum(Of("game.exe", "--doorstop-enable", "true", "--doorstop-target", Dll.Replace("C:", "D:"))), "a moved folder");
+        }
+
+        [Test]
+        public static void OfTheLineOnlyAChecksumIsKept()
+        {
+            // It stands in a file that players send along with a question. Fixed: a player who updates must not be asked again.
+            T.Equal("811C9DC5", LaunchLine.Checksum(""), "no line, which is never the empty entry of a fresh installation");
+            T.Equal("E40C292C", LaunchLine.Checksum("a"), "the published value of FNV-1a");
+            T.Equal(8, LaunchLine.Checksum(Of("--doorstop-enable", "true", "--doorstop-target", Dll)).Length, "eight digits, whatever the folder");
+        }
+
+        [Test]
         public static void NothingForAnInstallationByHand()
         {
             T.Equal("", Of(), "no arguments");

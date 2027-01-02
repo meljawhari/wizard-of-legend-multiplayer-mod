@@ -41,27 +41,10 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class BossAimPlaces
     {
-        private static readonly AccessTools.FieldRef<AirBoss.AirBossGaleBlastState, bool> Chases =
-            AccessTools.FieldRefAccess<AirBoss.AirBossGaleBlastState, bool>("isChasing");
-        internal static readonly AccessTools.FieldRef<IceBoss.IceBossIceLanceState, bool> Flashes =
-            AccessTools.FieldRefAccess<IceBoss.IceBossIceLanceState, bool>("delayStarted");
-        private static readonly AccessTools.FieldRef<AirBoss.AirBossWindArrowBallState, bool> Thrown =
-            AccessTools.FieldRefAccess<AirBoss.AirBossWindArrowBallState, bool>("throwCompleted");
         private static readonly MethodInfo Position = AccessTools.PropertyGetter(typeof(Transform), "position");
-
-        private static readonly AccessTools.FieldRef<AirBoss, TargetLine> Line = AccessTools.FieldRefAccess<AirBoss, TargetLine>("targetLine");
-        private static readonly AccessTools.FieldRef<AirBoss.AirBossAirRailState, bool> HasDashed =
-            AccessTools.FieldRefAccess<AirBoss.AirBossAirRailState, bool>("dashStarted");
-        private static readonly AccessTools.FieldRef<AirBoss.AirBossAirRailState, bool> Dashes =
-            AccessTools.FieldRefAccess<AirBoss.AirBossAirRailState, bool>("isDashing");
-        private static readonly AccessTools.FieldRef<AirBoss.AirBossAirRailState, bool> HasAimed =
-            AccessTools.FieldRefAccess<AirBoss.AirBossAirRailState, bool>("lockStarted");
         private static float _waitsSince = -1f; // there is one air boss
 
         private const float LineAhead = 1.25f; // the game's
-
-        private static readonly AccessTools.FieldRef<FireBoss.FireBossFireDashState, int> DashesDone =
-            AccessTools.FieldRefAccess<FireBoss.FireBossFireDashState, int>("dashCounter");
 #if DEBUG
         /// <summary>For own-kicks: where the end of a dash lets something off, and how far from his own body.</summary>
         internal static Action<Vector2, float>? DashEnds;
@@ -75,34 +58,34 @@ namespace WolMultiplayer
 
         private static void PatchAims(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossAirRailState), "InitLockOn"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossAirRailState), nameof(AirBoss.AirBossAirRailState.InitLockOn)),
                 postfix: new HarmonyMethod(typeof(BossAimPlaces), nameof(LineFromHosts)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossAirRailState), "ExecuteSkill"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossAirRailState), nameof(AirBoss.AirBossAirRailState.ExecuteSkill)),
                 prefix: new HarmonyMethod(typeof(BossAimPlaces), nameof(MayAim)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Boss.BossSkillState), "UpdateTargetVector"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Boss.BossSkillState), nameof(Boss.BossSkillState.UpdateTargetVector)),
                 postfix: new HarmonyMethod(typeof(BossAimPlaces), nameof(SameWay)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossWindArrowBallState), "ExecuteSkill"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossWindArrowBallState), nameof(AirBoss.AirBossWindArrowBallState.ExecuteSkill)),
                 prefix: new HarmonyMethod(typeof(BossAimPlaces), nameof(Throws)));
             var transpiler = new HarmonyMethod(typeof(BossAimPlaces), nameof(AskHost));
-            h.Patch(AccessTools.DeclaredMethod(typeof(EarthBoss.EarthBossPoisonBombState), "ExecuteSkill"), transpiler: transpiler);
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossTwisterSlideState), "ExecuteSkill"), transpiler: transpiler);
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossChaosBeamState), "ExecuteSkill"), transpiler: transpiler);
-            h.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossIceLanceState), "RetargetLances"), transpiler: transpiler);
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossTwisterSlideState), "OnEnter"), transpiler: new HarmonyMethod(typeof(BossAimPlaces), nameof(BeginAsHost)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(EarthBoss.EarthBossPoisonBombState), nameof(EarthBoss.EarthBossPoisonBombState.ExecuteSkill)), transpiler: transpiler);
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossTwisterSlideState), nameof(AirBoss.AirBossTwisterSlideState.ExecuteSkill)), transpiler: transpiler);
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossChaosBeamState), nameof(FinalBoss.FinalBossChaosBeamState.ExecuteSkill)), transpiler: transpiler);
+            h.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossIceLanceState), nameof(IceBoss.IceBossIceLanceState.RetargetLances)), transpiler: transpiler);
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossTwisterSlideState), nameof(AirBoss.AirBossTwisterSlideState.OnEnter)), transpiler: new HarmonyMethod(typeof(BossAimPlaces), nameof(BeginAsHost)));
         }
 
         private static void PatchPlaces(Harmony h)
         {
             var from = new HarmonyMethod(typeof(BossAimPlaces), nameof(FromHosts));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossGaleBlastState), "CreateGaleBlast"), prefix: from);
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossTwisterSlideState), "CreateTwister"), prefix: from);
-            h.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossFireDashState), "CreateFireBurst"), prefix: new HarmonyMethod(typeof(BossAimPlaces), nameof(BurstFromHosts)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossGaleBlastState), nameof(AirBoss.AirBossGaleBlastState.CreateGaleBlast)), prefix: from);
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossTwisterSlideState), nameof(AirBoss.AirBossTwisterSlideState.CreateTwister)), prefix: from);
+            h.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossFireDashState), nameof(FireBoss.FireBossFireDashState.CreateFireBurst)), prefix: new HarmonyMethod(typeof(BossAimPlaces), nameof(BurstFromHosts)));
             var end = new HarmonyMethod(typeof(BossAimPlaces), nameof(FlaresFromHosts));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossFlareFadeState), "CreateFlare"), transpiler: end);
-            h.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossFlareFadeState), "ExecuteSkill"), transpiler: end);
+            h.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossFlareFadeState), nameof(FireBoss.FireBossFlareFadeState.CreateFlare)), transpiler: end);
+            h.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossFlareFadeState), nameof(FireBoss.FireBossFlareFadeState.ExecuteSkill)), transpiler: end);
             var runs = new HarmonyMethod(typeof(BossAimPlaces), nameof(StopWithHost));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossGaleBlastState), "FixedUpdate"), transpiler: runs);
-            h.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossFireComboState), "FixedUpdate"), transpiler: runs);
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossGaleBlastState), nameof(AirBoss.AirBossGaleBlastState.FixedUpdate)), transpiler: runs);
+            h.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossFireComboState), nameof(FireBoss.FireBossFireComboState.FixedUpdate)), transpiler: runs);
         }
 
         private static IEnumerable<CodeInstruction> StopWithHost(IEnumerable<CodeInstruction> instructions, MethodBase original)
@@ -122,7 +105,7 @@ namespace WolMultiplayer
         // The method keeps the place of the target first, and then his own.
         private static IEnumerable<CodeInstruction> BeginAsHost(IEnumerable<CodeInstruction> instructions)
         {
-            var kept = AccessTools.Field(typeof(AirBoss.AirBossTwisterSlideState), "currentPosition");
+            var kept = AccessTools.Field(typeof(AirBoss.AirBossTwisterSlideState), nameof(AirBoss.AirBossTwisterSlideState.currentPosition));
             int times = 0;
             foreach (var instruction in instructions)
             {
@@ -176,7 +159,7 @@ namespace WolMultiplayer
         // He picks in every frame of the wind-up, so the number of the pick for the throw would depend on the frames of each screen.
         private static void Throws(AirBoss.AirBossWindArrowBallState __instance, AirBoss ___parent)
         {
-            if (NetManager.SessionActive && !Thrown(__instance)) EnemyTarget.NumberFinalPick(___parent);
+            if (NetManager.SessionActive && !__instance.throwCompleted) EnemyTarget.NumberFinalPick(___parent);
         }
 
         private static void SameWay(Boss.BossSkillState __instance, Boss ___parent, bool __0, bool __1, ref Vector2 __result)
@@ -200,7 +183,7 @@ namespace WolMultiplayer
         }
 
         /// <summary>This is the moment in which he aims along his next line.</summary>
-        internal static bool IsAboutToAim(AirBoss.AirBossAirRailState rail) => !rail.isUltimate && HasDashed(rail) && !Dashes(rail) && !HasAimed(rail);
+        internal static bool IsAboutToAim(AirBoss.AirBossAirRailState rail) => !rail.isUltimate && rail.dashStarted && !rail.isDashing && !rail.lockStarted;
 
         private static void OnSessionEnd() => _waitsSince = -1f; // a session that ends in the wait would let the next one's first aim go at once
 
@@ -230,7 +213,7 @@ namespace WolMultiplayer
         private static void BurstFromHosts(FireBoss.FireBossFireDashState __instance, FireBoss ___parent, ref Vector2 __0)
         {
             if (!NetManager.IsConnected) return;
-            int part = DashesDone(__instance);
+            int part = __instance.dashCounter;
             if (NetManager.IsHost) EnemyStateSync.HostLetsOff(___parent, part);
             else if (EnemyStateSync.PuppetOf(___parent) is EnemyNetId puppet && EnemyStateSync.HostLetOff(puppet, part, out var stood))
                 __0 += stood - (Vector2)___parent.transform.position;
@@ -265,7 +248,7 @@ namespace WolMultiplayer
         private static void LineFromHosts(AirBoss.AirBossAirRailState __instance, AirBoss ___parent)
         {
             if (!NetManager.IsConnected || NetManager.IsHost) return;
-            Line(___parent).transform.position = ___parent.attackOriginTrans.position + (Vector3)(BehindHost(___parent) + LineAhead * __instance.targetVector);
+            ___parent.targetLine.transform.position = ___parent.attackOriginTrans.position + (Vector3)(BehindHost(___parent) + LineAhead * __instance.targetVector);
         }
 
         private static Vector3 HostsPlaceOf(Transform target, Boss.BossSkillState state)
@@ -283,7 +266,7 @@ namespace WolMultiplayer
             Vector3 stands = info.transform.position, offset = target.position - stands;
             picked |= state is AirBoss.AirBossWindArrowBallState;
             // Only a puff of air as he runs; the lances only turn.
-            if (!picked && (state is AirBoss.AirBossGaleBlastState gale && Chases(gale) || state is IceBoss.IceBossIceLanceState lances && !Flashes(lances)))
+            if (!picked && (state is AirBoss.AirBossGaleBlastState gale && gale.isChasing || state is IceBoss.IceBossIceLanceState lances && !lances.delayStarted))
                 return target.position;
             if (!picked) EnemyTarget.CountPick(boss);
             if (NetManager.IsHost)

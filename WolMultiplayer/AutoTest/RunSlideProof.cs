@@ -12,6 +12,9 @@ namespace WolMultiplayer.AutoTest
     //   (comparison)  the burst of getting fast is on both screens or on neither
     //   slides-as-the-host    at the end the host's wizard slides, and the guest's copy looks another way as that begins. It must look and lie as the host's
     //                 before the slide is over. Without the fix (WizardFacing.PictureOf: without "PlayerSlide"): it does not
+    //   turned-stop   then both run up and down and turn to the side for one picture before they let go, which does not go out by itself, as between two
+    //                 inputs of a fast game. The other screen's copy must begin its slide to that side. Without the fix (RunSlide.BeforeUpdate without TurnFirst):
+    //                 it slides up and down
     //   was-apart     the host's clock alone would have decided otherwise, counted when the guest's word changes that
     //
     // Without the fix: in Network/SlideRule.cs, Slides, return here. Expected then: both fail; the host has the other three slides.
@@ -31,6 +34,13 @@ namespace WolMultiplayer.AutoTest
         private bool _go, _slid, _running, _moved;
         private float _restUntil;
         private string _said = "", _looks = "not told";
+        private const string Turned = "turned";
+        private const int Turns = 4;
+        private const float TurnsSec = 40f;
+        private int _turns, _seen, _aside;   // stops of the own wizard; slides of the other one's copy, and how many of them began to the side
+        private bool _turning, _otherSlid, _turnsNow;
+        private int _counted;
+        private string _turnsHere = "", _turnsThere = "";
         private const string Looks = "looks", AsHost = "as the host's", Other = "another way";
         private const float LooksSec = 5f;
         private FacingDirection _way;    // guest: the host's
@@ -38,7 +48,7 @@ namespace WolMultiplayer.AutoTest
 
         public RunSlideProof(IScenarioHost test) : base(test, test.ScenarioName.EndsWith("-versus", StringComparison.Ordinal))
         {
-            if (!test.IsHostRole) InputCapture.SetScriptedProvider(Poll);
+            InputCapture.SetScriptedProvider(Poll);
         }
 
         protected override IEnumerator Play()
@@ -58,6 +68,13 @@ namespace WolMultiplayer.AutoTest
             yield return Wait(SettleSec);
             _said = GuestSays();
             _corrected = RunSlide.Corrected[Guest] - _corrected;
+            _counted = _slides;
+            yield return Within(LooksSec, () => IsFree(Wizard(0)) && IsFree(Wizard(Guest)));
+            Order(Turned);
+            yield return Within(TurnsSec, () => _turns >= Turns && GuestSays().StartsWith(Turns + ",", StringComparison.Ordinal));
+            yield return Wait(SettleSec);
+            _turnsHere = TurnsSaid;
+            _turnsThere = GuestSays();
             yield return Within(LooksSec, () => IsFree(Wizard(0)));
             Order(Looks);
             Wizard(0).fsm.ChangeState(Slide, false);
@@ -72,6 +89,13 @@ namespace WolMultiplayer.AutoTest
             bool slides = wizard.fsm.currentStateName == Slide;
             if (slides && !_slid) _slides++;
             _slid = slides;
+            if (order[1] == Turned)
+            {
+                WatchTurns(isNew);
+                if (!Test.IsHostRole) Answer(order, TurnsSaid);
+                return;
+            }
+            _turnsNow = false;
             if (Test.IsHostRole) PutApart(wizard);
             else if (order[1] == Looks) CopySlides(order, isNew);
             else if (order[1] == "arm")
@@ -84,6 +108,46 @@ namespace WolMultiplayer.AutoTest
                 _go = true;
                 Answer(order, _runs + "," + _slides);
             }
+        }
+
+        private string TurnsSaid => _turns + "," + _seen + "," + _aside;
+
+        private void WatchTurns(bool isNew)
+        {
+            if (isNew) _turns = _seen = _aside = 0;
+            _turnsNow = true;
+            var copy = Wizard(Test.IsHostRole ? Guest : 0);
+            if (copy == null || copy.fsm == null) return;
+            bool slides = copy.fsm.currentStateName == Slide;
+            if (slides && !_otherSlid)
+            {
+                _seen++;
+                float x = copy.movement.moveVector.x;
+                if (Math.Abs(x) > 0.9f && copy.facingDirection == (x > 0f ? FacingDirection.Right : FacingDirection.Left)) _aside++;
+            }
+            _otherSlid = slides;
+        }
+
+        // The own wizard: until it is fast, then one picture to the side, then still.
+        private InputState PollTurn(float now)
+        {
+            var state = new InputState();
+            bool turned = _turning;
+            _turning = InputCapture.HoldsSlot = false;
+            if (Own == null || Own.fsm == null || _turns >= Turns || now < _restUntil) return state;
+            if (turned)
+            {
+                _turns++;
+                _restUntil = now + RestSec;
+                return state;
+            }
+            if (Own.fsm.currentState is Player.RunState run && RunSlide.IsFast(run))
+            {
+                _turning = InputCapture.HoldsSlot = true;
+                state.MoveVector = _turns % 2 == 0 ? Vector2.right : Vector2.left;
+            }
+            else state.MoveVector = _turns % 2 == 0 ? Vector2.up : Vector2.down;
+            return state;
         }
 
         private void CopySlides(string[] order, bool isNew)
@@ -123,6 +187,7 @@ namespace WolMultiplayer.AutoTest
         {
             var state = new InputState();
             float now = Time.unscaledTime;
+            if (_turnsNow) return PollTurn(now);
             if (!_go || Own == null || _runs >= Runs || now < _restUntil) return state;
             if (Own.fsm.currentState is Player.RunState run)
             {
@@ -147,9 +212,12 @@ namespace WolMultiplayer.AutoTest
         protected override void Judge(bool isHost)
         {
             if (!isHost) return; // the host asks the guest
-            string what = $"{_slides} on the host, guest {_said} (runs, slides), expected {Runs / 2}";
-            if (_slides == Runs / 2 && _said == $"{Runs},{Runs / 2}") Test.Pass("same-slides", what);
+            string what = $"{_counted} on the host, guest {_said} (runs, slides), expected {Runs / 2}";
+            if (_counted == Runs / 2 && _said == $"{Runs},{Runs / 2}") Test.Pass("same-slides", what);
             else Test.Fail("same-slides", what);
+            string all = $"{Turns},{Turns},{Turns}", turns = $"host {_turnsHere}, guest {_turnsThere} (own stops, slides of the other one's copy, to the side), expected {all}";
+            if (_turns >= Turns && _turnsHere == all && _turnsThere == all) Test.Pass("turned-stop", turns);
+            else Test.Fail("turned-stop", turns);
             if (_looks == AsHost) Test.Pass("slides-as-the-host", _looks);
             else Test.Fail("slides-as-the-host", _looks == "" ? "the guest does not say" : _looks);
             // Counted when the answers differ, so without the fix there is none.

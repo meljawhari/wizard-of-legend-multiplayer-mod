@@ -18,10 +18,8 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class VortexSync
     {
-        private static readonly Type Vortex = AccessTools.Inner(typeof(AirBoss), "AirBossVortexState");
-        private static readonly MethodInfo Catch = AccessTools.DeclaredMethod(Vortex, "OnHit");
-        private static readonly FieldInfo Fsm = AccessTools.Field(Vortex, "fsm"), Begun = AccessTools.Field(Vortex, "vortexStarted"),
-            Turned = AccessTools.Field(Vortex, "tornadoStarted"), Windup = AccessTools.Field(typeof(Enemy.SkillState), "windupStopwatchID");
+        private static readonly Type Vortex = AccessTools.Inner(typeof(AirBoss), nameof(AirBoss.AirBossVortexState));
+        private static readonly MethodInfo Catch = AccessTools.DeclaredMethod(Vortex, nameof(AirBoss.AirBossVortexState.OnHit));
         private static readonly EarlyNews<VortexCatch> _waiting = new EarlyNews<VortexCatch>();
         private static readonly RepeatedNews _again = new RepeatedNews(new[] { 0.03f, 0.1f }); // host
         private static bool _applying;
@@ -43,7 +41,7 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             h.Patch(Catch, prefix: new HarmonyMethod(typeof(VortexSync), nameof(Catches)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossIdleState), "OnExit"), prefix: new HarmonyMethod(typeof(VortexSync), nameof(RestIsOver)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossIdleState), nameof(AirBoss.AirBossIdleState.OnExit)), prefix: new HarmonyMethod(typeof(VortexSync), nameof(RestIsOver)));
         }
 
         // Between two attacks the air boss holds a ball of air up, and it bursts as a blow ends his rest: where his picture holds it. The host's was struck 17 ms after
@@ -71,8 +69,8 @@ namespace WolMultiplayer
             var wizard = __0 as Player;
             if (wizard == null || _applying) return true;
             if (IsGuest) return false;
-            if (NetManager.SessionActive && NetManager.IsHost && !(bool)Turned.GetValue(__instance)
-                && EnemyStateSync.StateNumber((FSM)Fsm.GetValue(__instance), out int id, out byte state))
+            if (NetManager.SessionActive && NetManager.IsHost && !((AirBoss.AirBossVortexState)__instance).tornadoStarted
+                && EnemyStateSync.StateNumber(((State<Enemy>)__instance).fsm, out int id, out byte state))
             {
                 NetManager.SendMsg(MsgType.VortexCatch, _again.Add(_ => VortexCatchWire.Write(new VortexCatch { Slot = (byte)wizard.playerID, Enemy = (ushort)id, State = state }), Time.unscaledTime));
 #if DEBUG
@@ -93,15 +91,15 @@ namespace WolMultiplayer
             var wizard = wizards != null && word.Slot < wizards.Length ? wizards[word.Slot] : null;
             var vortex = StateHere(word);
             if (vortex == null || wizard == null) return false;
-            if ((bool)Turned.GetValue(vortex)) return true; // another copy of the word was here before
-            if (VortexCatchWire.EndsWindupFirst((bool)Begun.GetValue(vortex)))
+            if (((AirBoss.AirBossVortexState)vortex).tornadoStarted) return true; // another copy of the word was here before
+            if (VortexCatchWire.EndsWindupFirst(((AirBoss.AirBossVortexState)vortex).vortexStarted))
             {
                 // His state goes on with the vortex in its next update, and this word comes after it.
-                ChaosStopwatch.Stop((int)Windup.GetValue(vortex));
+                ChaosStopwatch.Stop(((Enemy.SkillState)vortex).windupStopwatchID);
                 return false;
             }
             _applying = true;
-            try { Catch.Invoke(vortex, new object[] { wizard }); }
+            try { ((AirBoss.AirBossVortexState)vortex).OnHit(wizard); }
             finally { _applying = false; }
 #if DEBUG
             AutoTest.CoverageProbe.Hit("feature.VortexSync");

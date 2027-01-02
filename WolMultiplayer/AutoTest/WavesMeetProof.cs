@@ -42,16 +42,6 @@ namespace WolMultiplayer.AutoTest
         private const int Hits = 0, HitsThere = 1, Taken = 2, TakenThere = 3, Loses = 4, LosesThere = 5, Cast = 6, Wall = 7, Churning = 8, Leap = 9, Seekers = 10,
             Thrown = 11, PutOut = 12, PutOutThere = 13, Dash = 14, Evaded = 15, Touched = 16, BrokenArrow = 17;
         private static readonly string[] Names = { "hits", "hits-there", "taken", "taken-there", "loses", "loses-there", "cast", "wall", "churning", "leap", "seekers", "thrown", "put-out", "put-out-there", "dash", "evaded", "touched", "broken-arrow" };
-        private static readonly MethodInfo Strikes = AccessTools.DeclaredMethod(typeof(Attack), "ExecuteAttack");
-        private static readonly AccessTools.FieldRef<Wave, Attack[]> Pieces = AccessTools.FieldRefAccess<Wave, Attack[]>("wavePoolAttacks");
-        private static readonly AccessTools.FieldRef<EarthWave, bool> Burst = AccessTools.FieldRefAccess<EarthWave, bool>("stopped");
-        private static readonly AccessTools.FieldRef<MultiShotArrow, bool> Gone = AccessTools.FieldRefAccess<MultiShotArrow, bool>("isReleased");
-        private static readonly MethodInfo Hit = AccessTools.DeclaredMethod(typeof(Wave), "HandleCollision");
-        private static readonly MethodInfo Met = AccessTools.DeclaredMethod(typeof(Wave), "OnWaveCollision");
-        private static readonly MethodInfo Takes = AccessTools.DeclaredMethod(typeof(NegateWaves), "OnTriggerEnter2D");
-        private static readonly AccessTools.FieldRef<Wave, int> Step = AccessTools.FieldRefAccess<Wave, int>("wavesElapsed");
-        private static readonly AccessTools.FieldRef<Wave, Transform[]> Pool = AccessTools.FieldRefAccess<Wave, Transform[]>("wavePoolTrans");
-        private static readonly AccessTools.FieldRef<Wave, int> Damage = AccessTools.FieldRefAccess<Wave, int>("calculatedDamage");
 
         private readonly BoolVarStatMod _survive = new BoolVarStatMod(Other, true, 0);
         private readonly NumVarStatMod _sure = new NumVarStatMod(Other, 2f, 10, VarStatModType.Additive, false), _hardly = new NumVarStatMod(Other, 0.0001f, 10, VarStatModType.Additive, false);
@@ -279,7 +269,7 @@ namespace WolMultiplayer.AutoTest
             + "," + (kind == PutOut || kind == PutOutThere ? _waves.Count(IsOut) : _steps) + "," + (_met ? "met" : None);
 
         // Readable also when the game has taken the wall away.
-        private static bool IsOut(Wave wall) => Damage(wall) <= 0;
+        private static bool IsOut(Wave wall) => wall.calculatedDamage <= 0;
 
         private void Arm(int kind, bool decides)
         {
@@ -343,7 +333,7 @@ namespace WolMultiplayer.AutoTest
                 _found = true;
                 _number = WavesMeet.Number(_wave);
             }
-            if (_wave != null) _steps = Mathf.Max(_steps, Step(_wave));
+            if (_wave != null) _steps = Mathf.Max(_steps, _wave.wavesElapsed);
             if (_wave == null || !_wave.IsSpawning)
             {
                 _over = true;
@@ -353,7 +343,7 @@ namespace WolMultiplayer.AutoTest
             bool loses = kind == Loses || kind == LosesThere;
             if (loses && _other == null) _other = Stronger();
             if (_steps < MeetsAt) return;
-            if (kind == Hits || kind == HitsThere) Hit.Invoke(_wave, new object?[] { null });
+            if (kind == Hits || kind == HitsThere) _wave.HandleCollision(null);
             else if (!loses) TakeAway(_wave);
             else if (!Beats(_other!, _wave)) return;
             _met = true;
@@ -381,7 +371,7 @@ namespace WolMultiplayer.AutoTest
             if (!_found) return;
             var wall = _waves[0];
             _number = _numbers[0];
-            if (Test.IsHostRole && !_met && wall != null && wall.IsSpawning && Step(wall) >= MeetsAt)
+            if (Test.IsHostRole && !_met && wall != null && wall.IsSpawning && wall.wavesElapsed >= MeetsAt)
             {
                 _met = true;
                 Wizard(0).fsm.ChangeState("Hurt", false);
@@ -392,7 +382,7 @@ namespace WolMultiplayer.AutoTest
                 return;
             }
             if (Time.time < _stoppedAt + SettleSec) return; // the word can come a moment after the blow
-            _steps = Test.IsHostRole ? Step(_waves[0]) : Pool(_waves[0]).Count(piece => piece != null && piece.gameObject.activeSelf);
+            _steps = Test.IsHostRole ? _waves[0].wavesElapsed : _waves[0].wavePoolTrans.Count(piece => piece != null && piece.gameObject.activeSelf);
             _over = true;
         }
 
@@ -404,17 +394,17 @@ namespace WolMultiplayer.AutoTest
             _number = _numbers[0];
             if (rocks != null)
             {
-                if (!_met && Step(rocks) >= MeetsAt)
+                if (!_met && rocks.wavesElapsed >= MeetsAt)
                 {
                     Entity target = GameController.pvpOn ? (Entity)Wizard(Guest) : EnemyStateSync.SnapshotIds().Values.First(e => e is EarthMage, "the earth mage of this step");
                     _evader = target.health;
                     _evader.evadeStat.AddMod(Test.IsHostRole == (kind == Evaded) ? _sure : _hardly);
                     var body = target.GetComponentsInChildren<Collider2D>(true).First(c => c.GetComponent<Health>() != null || c.transform.parent != null && c.transform.parent.GetComponent<Health>() != null, "the body of whom the rocks touch");
-                    var piece = Pieces(rocks).First(p => p != null && p.gameObject.activeInHierarchy, "a rock that is up");
-                    Strikes.Invoke(piece, new object[] { body });
+                    var piece = rocks.wavePoolAttacks.First(p => p != null && p.gameObject.activeInHierarchy, "a rock that is up");
+                    piece.ExecuteAttack(body);
                     _met = true;
                 }
-                if (Burst(rocks)) _steps = 1;
+                if (rocks.stopped) _steps = 1;
             }
             if (_met && Time.time > _foundAt + SeeSec) _over = true;
         }
@@ -430,12 +420,12 @@ namespace WolMultiplayer.AutoTest
         // As the event in its picture calls it, in the frame in which it broke.
         private void FollowArrow()
         {
-            var arrow = SceneThings.All<MultiShotArrow>().FirstOrDefault(a => a != null && a.gameObject.activeInHierarchy && !Gone(a));
+            var arrow = SceneThings.All<MultiShotArrow>().FirstOrDefault(a => a != null && a.gameObject.activeInHierarchy && !a.isReleased);
             if (arrow == null) return;
             _found = _met = _over = true;
             arrow.ResetProjectile();
             arrow.SpeedUp();
-            _steps = Gone(arrow) ? 1 : 0;
+            _steps = arrow.isReleased ? 1 : 0;
         }
 
         // A stronger wave that only this screen has, far off. It must be a wall of fire: the game finds a wave by the parts of its pieces, and most
@@ -455,8 +445,8 @@ namespace WolMultiplayer.AutoTest
             // The game knows a wave by the collider of one of its parts.
             var part = stronger.GetComponentsInChildren<WaveCollisionDetector>(true).FirstOrDefault(d => d.transform.parent != null && d.transform.parent.parent == stronger.transform);
             if (part == null) return false; // they are made in its first frame
-            Damage(stronger) = 100000;
-            Met.Invoke(wave, new object[] { part.GetComponent<Collider2D>() });
+            stronger.calculatedDamage = 100000;
+            wave.OnWaveCollision(part.GetComponent<Collider2D>());
             return true;
         }
 
@@ -464,7 +454,7 @@ namespace WolMultiplayer.AutoTest
         {
             var shield = new GameObject(Other).AddComponent<NegateWaves>();
             shield.skillCategory = Other;
-            try { Takes.Invoke(shield, new object[] { wave.GetComponentInChildren<WaveCollisionDetector>(true).GetComponent<Collider2D>() }); }
+            try { shield.OnTriggerEnter2D(wave.GetComponentInChildren<WaveCollisionDetector>(true).GetComponent<Collider2D>()); }
             finally { Object.Destroy(shield.gameObject); }
         }
 

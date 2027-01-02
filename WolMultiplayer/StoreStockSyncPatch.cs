@@ -46,11 +46,6 @@ namespace WolMultiplayer
             public bool Warned;
         }
 
-        private static readonly FieldInfo CardRolled = AccessTools.Field(typeof(SkillStoreItem), "initialized");
-        private static readonly FieldInfo SaleChance = AccessTools.Field(typeof(StoreItem), "saleChance");
-        private static readonly FieldInfo LastCursedHubItem = AccessTools.Field(typeof(ItemStoreItem), "lastUsedCursedHubItemID");
-        private static readonly FieldInfo BossRushItemPlaced = AccessTools.Field(typeof(ItemStoreItem), "brdtSpawned");
-
         private static readonly List<Shelf> _shelves = new List<Shelf>();
 
         // Guest: the game's own code is setting up a shelf with the host's goods.
@@ -69,15 +64,15 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             var hold = new HarmonyMethod(typeof(StoreStockSync), nameof(StartPrefix));
-            h.Patch(AccessTools.Method(typeof(ItemStoreItem), "Start"), prefix: hold);
-            h.Patch(AccessTools.Method(typeof(SkillStoreItem), "Start"), prefix: hold);
-            h.Patch(AccessTools.Method(typeof(HealStoreItem), "Start"), prefix: hold);
-            h.Patch(AccessTools.Method(typeof(StoreItem), "UpdatePrice"),
+            h.Patch(AccessTools.Method(typeof(ItemStoreItem), nameof(ItemStoreItem.Start)), prefix: hold);
+            h.Patch(AccessTools.Method(typeof(SkillStoreItem), nameof(SkillStoreItem.Start)), prefix: hold);
+            h.Patch(AccessTools.Method(typeof(HealStoreItem), nameof(HealStoreItem.Start)), prefix: hold);
+            h.Patch(AccessTools.Method(typeof(StoreItem), nameof(StoreItem.UpdatePrice)),
                 prefix: new HarmonyMethod(typeof(StoreStockSync), nameof(UpdatePricePrefix)));
 
             var roll = new HarmonyMethod(typeof(StoreStockSync), nameof(RollPrefix));
-            h.Patch(AccessTools.Method(typeof(ItemStoreItem), "GetCombinedID"), prefix: roll);
-            h.Patch(AccessTools.Method(typeof(LootManager), "GetAvailableItemID"), prefix: roll);
+            h.Patch(AccessTools.Method(typeof(ItemStoreItem), nameof(ItemStoreItem.GetCombinedID)), prefix: roll);
+            h.Patch(AccessTools.Method(typeof(LootManager), nameof(LootManager.GetAvailableItemID)), prefix: roll);
 
             // A host can be in the middle of a run when the first guest arrives.
             TrackPresent();
@@ -174,7 +169,7 @@ namespace WolMultiplayer
             if (store is ItemStoreItem relic) goods.Id = relic.ID;
             else if (store is SkillStoreItem card)
             {
-                if (!(bool)CardRolled.GetValue(card)) return false;
+                if (!card.initialized) return false;
                 goods.Id = card.skillID;
                 goods.Empowered = card.isEmpowered;
             }
@@ -319,20 +314,18 @@ namespace WolMultiplayer
         private static void RunStart(StoreItem store, StoreGoods goods)
         {
             if (store.priceMarker != null) UnityEngine.Object.Destroy(store.priceMarker.gameObject);
-            SaleChance.SetValue(store, goods.Sale ? 2f : -1f); // compared with a random 0..1
+            store.saleChance = goods.Sale ? 2f : -1f; // compared with a random 0..1
             if (store is ItemStoreItem)
             {
                 // Two fixed choices the game makes ahead of the roll.
-                LastCursedHubItem.SetValue(null, "");
-                BossRushItemPlaced.SetValue(null, true);
+                ItemStoreItem.lastUsedCursedHubItemID = "";
+                ItemStoreItem.brdtSpawned = true;
             }
             _hostId = goods.Id;
             _filling = true;
-            try { StartOf(store).Invoke(store, null); }
+            try { store.Start(); }
             finally { _filling = false; }
         }
-
-        private static MethodInfo StartOf(StoreItem store) => AccessTools.Method(store.GetType(), "Start");
 
         private static bool RollPrefix(ref string __result)
         {
@@ -380,7 +373,7 @@ namespace WolMultiplayer
 
     // Ahead of RoomTransitionPatch, on the same calls: every load except the game's own second call
     // for a load that is already queued.
-    [HarmonyPatch(typeof(GameController), "LoadLevel")]
+    [HarmonyPatch(typeof(GameController), nameof(GameController.LoadLevel))]
     internal static class StoreStockTransitionPatch
     {
         [HarmonyPrefix]

@@ -17,27 +17,27 @@ namespace WolMultiplayer
 
         private static readonly FieldInfo[] Harmless =
         {
-            AccessTools.Field(typeof(Seeker), "durationStopwatch"), // it ends by the host's word; this is for its own look at the time
-            AccessTools.Field(typeof(BasicMinion), "durationStopwatchID"), // the same: the bar over it
-            AccessTools.Field(typeof(Snowman), "lifeTimeStopwatchID"),
-            AccessTools.Field(typeof(IceDecoy), "durationStopwatchID"),
-            AccessTools.Field(typeof(DecoyDash), "durationStopwatchID"),
-            AccessTools.Field(typeof(DecoyDash), "lifeStopwatchID"),
-            AccessTools.Field(typeof(Shark), "durationStopwatch"),
-            AccessTools.Field(typeof(IceBarrier), "destroyStopwatch"),
-            AccessTools.Field(typeof(SnowTrail), "destroyStopwatchID"),
-            AccessTools.Field(typeof(MeteorRainCloud), "rainStopwatchID"),
-            AccessTools.Field(typeof(Wave), "destroyStopwatchID"), // begun once all of it is there: walls of fire 3 s, of water 3.5 s, vines 3.75 s
-            AccessTools.Field(typeof(TimedSelfDestruction), "lifeTimeStopwatchID"),
+            AccessTools.Field(typeof(Seeker), nameof(Seeker.durationStopwatch)), // it ends by the host's word; this is for its own look at the time
+            AccessTools.Field(typeof(BasicMinion), nameof(BasicMinion.durationStopwatchID)), // the same: the bar over it
+            AccessTools.Field(typeof(Snowman), nameof(Snowman.lifeTimeStopwatchID)),
+            AccessTools.Field(typeof(IceDecoy), nameof(IceDecoy.durationStopwatchID)),
+            AccessTools.Field(typeof(DecoyDash), nameof(DecoyDash.durationStopwatchID)),
+            AccessTools.Field(typeof(DecoyDash), nameof(DecoyDash.lifeStopwatchID)),
+            AccessTools.Field(typeof(Shark), nameof(Shark.durationStopwatch)),
+            AccessTools.Field(typeof(IceBarrier), nameof(IceBarrier.destroyStopwatch)),
+            AccessTools.Field(typeof(SnowTrail), nameof(SnowTrail.destroyStopwatchID)),
+            AccessTools.Field(typeof(MeteorRainCloud), nameof(MeteorRainCloud.rainStopwatchID)),
+            AccessTools.Field(typeof(Wave), nameof(Wave.destroyStopwatchID)), // begun once all of it is there: walls of fire 3 s, of water 3.5 s, vines 3.75 s
+            AccessTools.Field(typeof(TimedSelfDestruction), nameof(TimedSelfDestruction.lifeTimeStopwatchID)),
         };
 
         // Of these the second clock begins as the first is over. A warning, and then what it warned of.
         private static readonly Pair[] Pairs =
         {
-            new Pair(typeof(ShockBox), "moveStopwatchID", "moveTime", "delayStopwatchID"), // four of them, one in the other: the posts go out, and after a pause the box strikes
-            new Pair(typeof(FirePillar), "delayStopwatchID", "delay", "durationStopwatchID"),
-            new Pair(typeof(EarthPillar), "spawnStopwatchID", "spawnDelay", "destroyStopwatchID"),
-            new Pair(typeof(ChaosSwordSummon), "delayStopwatchID", "delayTime", "atkStopwatchID"),
+            new Pair(typeof(ShockBox), nameof(ShockBox.moveStopwatchID), nameof(ShockBox.moveTime), nameof(ShockBox.delayStopwatchID)), // four of them, one in the other: the posts go out, and after a pause the box strikes
+            new Pair(typeof(FirePillar), nameof(FirePillar.delayStopwatchID), nameof(FirePillar.delay), nameof(FirePillar.durationStopwatchID)),
+            new Pair(typeof(EarthPillar), nameof(EarthPillar.spawnStopwatchID), nameof(EarthPillar.spawnDelay), nameof(EarthPillar.destroyStopwatchID)),
+            new Pair(typeof(ChaosSwordSummon), nameof(ChaosSwordSummon.delayStopwatchID), nameof(ChaosSwordSummon.delayTime), nameof(ChaosSwordSummon.atkStopwatchID)),
         };
 
         internal sealed class Pair
@@ -136,35 +136,30 @@ namespace WolMultiplayer
         }
 
         private const int OrbitalTicks = 12; // VortexOrbital.Start: they circle for so many of its intervals, 3 s
-        private static readonly AccessTools.FieldRef<VortexOrbital, bool> UseOrbit = AccessTools.FieldRefAccess<VortexOrbital, bool>("useOrbit");
-        private static readonly FieldInfo OrbitalClock = AccessTools.Field(typeof(VortexOrbital), "atkStopwatchID"), ShiftClock = AccessTools.Field(typeof(VoidShift), "openStopwatchID"),
-            Orbitals = AccessTools.Field(typeof(Player.UseVortexOrbital), "voArray"), OrbitalSec = AccessTools.Field(typeof(VortexOrbital), "atkInterval"),
-            OrbitalsGone = AccessTools.Field(typeof(Player.UseVortexOrbital), "skillReady");
-        private static readonly MethodInfo Shift = AccessTools.PropertyGetter(typeof(Player.UseVoidShift), "ActiveVS");
-        private static readonly MethodInfo ShiftIsOpen = AccessTools.PropertyGetter(typeof(Player.UseVoidShift), "DetonateAvailable");
+        private static readonly FieldInfo OrbitalClock = AccessTools.Field(typeof(VortexOrbital), nameof(VortexOrbital.atkStopwatchID)), ShiftClock = AccessTools.Field(typeof(VoidShift), nameof(VoidShift.openStopwatchID));
 
-        internal static bool Circles(VortexOrbital orbital) => UseOrbit(orbital);
+        internal static bool Circles(VortexOrbital orbital) => orbital.useOrbit;
 
         /// <summary>How long this clock has run, if it can be told: one that ticks does not know with how many ticks it began.</summary>
         internal static float? Ran(ChaosTimeValues clock)
         {
-            float next = clock.endTime - StandingThings.Now();
+            float next = clock.endTime - ChaosStopwatch.currentTime;
             if (!clock.useInterval) return clock.timeVal - next;
-            bool orbitals = Mathf.Approximately(clock.intervalTime, (float)OrbitalSec.GetValue(null)) && clock.intervalsRemaining <= OrbitalTicks
+            bool orbitals = Mathf.Approximately(clock.intervalTime, VortexOrbital.atkInterval) && clock.intervalsRemaining <= OrbitalTicks
                 && UnityEngine.Object.FindObjectsOfType<VortexOrbital>().Any(o => Circles(o) && ChaosStopwatch.entries.TryGetValue(StandingThings.IdOf(OrbitalClock, o), out var its) && its == clock);
             return orbitals ? OrbitalTicks * clock.intervalTime - Left(clock) : (float?)null;
         }
 
-        private static float Left(ChaosTimeValues clock) => clock.endTime - StandingThings.Now() + (clock.useInterval ? clock.intervalTime * Math.Max(0, clock.intervalsRemaining - 1) : 0f);
+        private static float Left(ChaosTimeValues clock) => clock.endTime - ChaosStopwatch.currentTime + (clock.useInterval ? clock.intervalTime * Math.Max(0, clock.intervalsRemaining - 1) : 0f);
 
         /// <summary>The cooldown of this arcana begins only as what it made is gone, and that is still to come: in how many seconds. Null = nothing of the kind. Seekers go by the host's word.</summary>
         internal static float? CooldownComesIn(Player.SkillState arcana)
         {
             var ids = new List<int>();
             if (arcana is Player.UseWhirlingAxe) ids.AddRange(OldAxes.Clocks(arcana).Take(1)); // the first of them
-            else if (arcana is Player.UseVoidShift && (bool)ShiftIsOpen.Invoke(arcana, null)) ids.Add(StandingThings.IdOf(ShiftClock, Shift.Invoke(arcana, null)));
-            else if (arcana is Player.UseVortexOrbital && !(bool)OrbitalsGone.GetValue(arcana))
-                ids.AddRange(((VortexOrbital[])Orbitals.GetValue(arcana)).Where(o => o != null && Circles(o)).Select(o => StandingThings.IdOf(OrbitalClock, o)).DefaultIfEmpty(0));
+            else if (arcana is Player.UseVoidShift && ((Player.UseVoidShift)arcana).DetonateAvailable) ids.Add(StandingThings.IdOf(ShiftClock, ((Player.UseVoidShift)arcana).ActiveVS));
+            else if (arcana is Player.UseVortexOrbital && !((Player.UseVortexOrbital)arcana).skillReady)
+                ids.AddRange((((Player.UseVortexOrbital)arcana).voArray).Where(o => o != null && Circles(o)).Select(o => StandingThings.IdOf(OrbitalClock, o)).DefaultIfEmpty(0));
             if (ids.Count == 0) return null;
             return ids.Max(id => ChaosStopwatch.entries.TryGetValue(id, out var clock) ? Math.Max(0f, Left(clock)) : 0f);
         }

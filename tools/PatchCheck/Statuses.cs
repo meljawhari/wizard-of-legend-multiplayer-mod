@@ -75,8 +75,7 @@ namespace WolMultiplayer.PatchCheck
             faults.AddRange(Givers.Keys.Where(one => !givers.Contains(one) || hosts.Contains(TypeOf(one))).Select(one => $"{one} gives no status, or only the host's does: take it off Givers in tools/PatchCheck/Statuses.cs"));
             faults.AddRange(withThings.Where(one => !BuffsMore.ContainsKey(one)).Select(one => $"{one} does more than its buff as it is cast: see RefusedCasts.GoOn and tools/PatchCheck/Statuses.cs"));
             faults.AddRange(BuffsMore.Keys.Where(one => !withThings.Contains(one)).Select(one => $"{one} makes nothing of its own: take it off the list in tools/PatchCheck/Statuses.cs"));
-            // One that the host only makes longer is no beginning on a guest either: EnemyStatusSync.Show leaves the sound out. Poison and chaos
-            // are heard each time they are made longer (InitDotVars), on the host too: there it is left out only for one that a joiner is told of or that comes back.
+            // What is heard of each as it begins and as it is made longer: StatusSounds.cs.
             withSound.IntersectWith(told); // nobody is told of the others
             if (!withSound.SetEquals(new[] { "BurnDoTEffect", "SlowDotEffect", "PoisonDotEffect", "ChaosDotEffect" })) faults.Add($"a sound as it begins have: {string.Join(", ", withSound.ToArray())}. EnemyStatus.IsHeard and EnemyStatusSync.Sound know of the burn, the slow, the poison and the chaos only");
             if (told.Count < 6 || statuses.Count < 6 || buffs < 2 || givers.Count(one => hosts.Contains(TypeOf(one))) < 3) faults.Add("the statuses or the buffs were not found: tools/PatchCheck/Statuses.cs looks for the wrong thing");

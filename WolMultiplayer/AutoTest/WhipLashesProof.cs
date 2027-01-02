@@ -28,7 +28,7 @@ namespace WolMultiplayer.AutoTest
         };
         private const int Slot = 2, Lashes = 3;
         private const float LimitSec = 20f, CastSec = 8f, AfterSec = 1.5f, Near = 2f, Aside = 4f, Apart = 2f, SpawnSec = 3f, StandsSec = 0.3f, SamePlace = 0.3f, HoldSec = 0.1f, AgainSec = 1f, LateSec = 0.15f;
-        private static readonly System.Reflection.MethodInfo Touch = AccessTools.DeclaredMethod(typeof(Player.UseShockWhip), "OnTargetHit");
+        private static readonly System.Reflection.MethodInfo Touch = AccessTools.DeclaredMethod(typeof(Player.UseShockWhip), nameof(Player.UseShockWhip.OnTargetHit));
 
         private static WhipLashesProof? _running;
         private readonly BoolVarStatMod _survive = new BoolVarStatMod("WhipLashes", true, 0);
@@ -47,8 +47,8 @@ namespace WolMultiplayer.AutoTest
             InputCapture.SetScriptedProvider(Poll);
             HarmonyMethod Mine(string name, int priority) => new HarmonyMethod(typeof(WhipLashesProof), name) { priority = priority };
             F4Patches.Harmony.Patch(Touch, postfix: Mine(nameof(HasTouched), Priority.Last));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockWhip), "CreateGroundShock"), prefix: Mine(nameof(Slams), Priority.First), postfix: Mine(nameof(HasSlammed), Priority.Last));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningBurst), "CreateBurst", new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float), typeof(bool) }),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockWhip), nameof(Player.UseShockWhip.CreateGroundShock)), prefix: Mine(nameof(Slams), Priority.First), postfix: Mine(nameof(HasSlammed), Priority.Last));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningBurst), nameof(LightningBurst.CreateBurst), new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float), typeof(bool) }),
                 postfix: Mine(nameof(Bursts), Priority.Normal));
         }
 
@@ -68,7 +68,7 @@ namespace WolMultiplayer.AutoTest
 
         private void TouchSecond(Player.UseShockWhip whip)
         {
-            if (Second is Entity second && second != null) Touch.Invoke(whip, new object[] { second });
+            if (Second is Entity second && second != null) whip.OnTargetHit(second);
         }
 
         private static void Slams(Player.UseShockWhip __instance, List<Transform> ___targetList)

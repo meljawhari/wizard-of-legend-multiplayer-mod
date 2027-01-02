@@ -21,7 +21,6 @@ namespace WolMultiplayer.AutoTest
         private const string Parry = "parry", ParryOver = "parry-over", ParryState = "PlayerParry";
         private const float ParrySlow = 0.75f, ParryLetGoSec = 0.03f; // the copies' swings; into the second swing after the parry
         private const int SwingsAfter = 2;
-        private static readonly AccessTools.FieldRef<Entity, string> StateName = AccessTools.FieldRefAccess<Entity, string>("currentStateName");
 
         private readonly BoolVarStatMod _mayParry = new BoolVarStatMod("StunEdgeParry", true, 0); // what the relic for parries does, on every screen
         private bool _parryPresses, _parryDown, _parrySeen, _parrySlowed, _parryStruck;
@@ -60,8 +59,8 @@ namespace WolMultiplayer.AutoTest
         {
             _parryStruck = true;
             // The game lets a wizard parry that walks or slides. In the middle of a cast a relic does it (EarthArcanaCountItem), by chance and with a burst of its own.
-            string state = StateName(wizard);
-            StateName(wizard) = "Idle";
+            string state = wizard.currentStateName;
+            wizard.currentStateName = "Idle";
             wizard.health.invulnerable = false;
             var by = Wizard(wizard.playerID == 0 ? Guest : 0);
             wizard.health.TakeDamage(new AttackInfo
@@ -69,7 +68,7 @@ namespace WolMultiplayer.AutoTest
                 entity = by, skillID = "StunEdge", damage = 1, canHitStun = true, attackingVector = Vector2.left, knockbackVector = Vector2.left,
                 attackerPosition = wizard.transform.position + Vector3.right, targetPosition = wizard.transform.position,
             }, by);
-            if (StateName(wizard) == "Idle") StateName(wizard) = state;
+            if (wizard.currentStateName == "Idle") wizard.currentStateName = state;
         }
 
         // True: the order was one of these steps.

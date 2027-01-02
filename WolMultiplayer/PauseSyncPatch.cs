@@ -31,7 +31,6 @@ namespace WolMultiplayer
         private static int _ownMenuFrame;     // when the own menu last opened or closed
         private static PausedPace _pace;
         private static bool _loggedTime;
-        private static AccessTools.FieldRef<bool>? _slowMotion;
         private static PauseHud _hud = null!;
 
         internal static bool WorldPaused => _world.Stands;
@@ -47,8 +46,7 @@ namespace WolMultiplayer
         internal static bool HostHolds => _world.HostsOwn && !NetManager.IsHost;
 
         /// <summary>The game goes slower for a moment, and sees to it itself that this ends.</summary>
-        internal static bool InSlowMotion =>
-            (_slowMotion ??= AccessTools.StaticFieldRefAccess<bool>(AccessTools.Field(typeof(TimeScaleController), "delayInProgress")))();
+        internal static bool InSlowMotion => TimeScaleController.delayInProgress;
 
         private static void Init(ConfigFile cfg)
         {
@@ -229,23 +227,19 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class ArrivesStanding
     {
-        private static readonly AccessTools.FieldRef<LoadingScreen, Animator> Curtain = AccessTools.FieldRefAccess<LoadingScreen, Animator>("anim");
-        private static readonly AccessTools.FieldRef<LoadingScreen, AnimEffect> Light = AccessTools.FieldRefAccess<LoadingScreen, AnimEffect>("tpEffect");
-        private static readonly AccessTools.FieldRef<LoadingScreen, bool> Waits = AccessTools.FieldRefAccess<LoadingScreen, bool>("fadeOutQueued");
-
         private static bool _clears;
         private static Animator? _curtain, _light;
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(LoadingScreen), "Enable"), postfix: new HarmonyMethod(typeof(ArrivesStanding), nameof(Covers)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(LoadingScreen), "FadeOut"), postfix: new HarmonyMethod(typeof(ArrivesStanding), nameof(Clears)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(LoadingScreen), nameof(LoadingScreen.Enable)), postfix: new HarmonyMethod(typeof(ArrivesStanding), nameof(Covers)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(LoadingScreen), nameof(LoadingScreen.FadeOut)), postfix: new HarmonyMethod(typeof(ArrivesStanding), nameof(Clears)));
         }
 
         private static void Covers() => _clears = false;
 
         // It waits for the piece on the map to have moved, and is called again then.
-        private static void Clears(LoadingScreen __instance) => _clears = NetManager.IsConnected && !Waits(__instance);
+        private static void Clears(LoadingScreen __instance) => _clears = NetManager.IsConnected && !__instance.fadeOutQueued;
 
         /// <summary>The own wizard is in the level, and it can be seen.</summary>
         internal static bool IsShown
@@ -268,8 +262,8 @@ namespace WolMultiplayer
             }
             var screen = LoadingScreen.Instance;
             if (screen == null) return;
-            ByTheRealClock(ref _curtain, Curtain(screen));
-            var light = Light(screen);
+            ByTheRealClock(ref _curtain, screen.anim);
+            var light = screen.tpEffect;
             if (light != null) ByTheRealClock(ref _light, light.anim);
         }
 
@@ -310,7 +304,7 @@ namespace WolMultiplayer
     // PauseSync stops time again when everybody is in the menu.
     // Menu navigation is kept from driving the player's remote copy by InputCapture.OwnPlayerInMenu
     // (which also checks pauseMenu.paused).
-    [HarmonyPatch(typeof(PauseMenuUI), "TogglePause")]
+    [HarmonyPatch(typeof(PauseMenuUI), nameof(PauseMenuUI.TogglePause))]
     internal static class PauseSyncPatch
     {
         [HarmonyPrefix]
@@ -357,12 +351,10 @@ namespace WolMultiplayer
             // live here - a full-screen post-process over an animating, VFX-heavy
             // scene (the other player fighting) every frame costs
             // responsiveness. It also just looks wrong on a running game.
-            // Blur lives in Assembly-CSharp-firstpass (unreferenced) - access it as
-            // its Behaviour base via reflection.
             var cam = GameController.cameraController;
             if (cam != null)
             {
-                var blur = AccessTools.Field(typeof(CameraController), "blur")?.GetValue(cam) as Behaviour;
+                var blur = cam.blur;
                 if (blur != null) blur.enabled = false;
             }
         }

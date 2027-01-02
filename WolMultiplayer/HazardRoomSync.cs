@@ -17,20 +17,6 @@ namespace WolMultiplayer
     {
         private const float RetrySec = 0.25f; // a group is not there yet
 
-        private static readonly AccessTools.FieldRef<HazardRoom, bool> IsOn =
-            AccessTools.FieldRefAccess<HazardRoom, bool>("isActivated");
-        private static readonly AccessTools.FieldRef<HazardRoom, bool> IsShut =
-            AccessTools.FieldRefAccess<HazardRoom, bool>("shutdown");
-        private static readonly AccessTools.FieldRef<HazardRoom, Dictionary<Hazard.ActivationType, List<Hazard>>> Hazards =
-            AccessTools.FieldRefAccess<HazardRoom, Dictionary<Hazard.ActivationType, List<Hazard>>>("hazardDict");
-
-        // A timed trap that is switched on waits until its clock (TrapClockSync) begins a round, and looks at it in each step of the physics.
-        private static readonly AccessTools.FieldRef<Hazard, Hazard.ActivationState> RoundAt =
-            AccessTools.FieldRefAccess<Hazard, Hazard.ActivationState>("currentState");
-        private static readonly AccessTools.FieldRef<Hazard, bool> HasBegun = AccessTools.FieldRefAccess<Hazard, bool>("stateCleared");
-        private static readonly AccessTools.FieldRef<Hazard, bool> ShowsNext = AccessTools.FieldRefAccess<Hazard, bool>("queueStateChange");
-        private static readonly AccessTools.FieldRef<Hazard, bool> IsPrimary = AccessTools.FieldRefAccess<Hazard, bool>("isGlobalAltPrimary");
-
         // host: each with the step of the physics in which it was so
         private static readonly Queue<KeyValuePair<float, List<TrapGroup>>> _toSend = new Queue<KeyValuePair<float, List<TrapGroup>>>();
 
@@ -62,7 +48,7 @@ namespace WolMultiplayer
         }
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(HazardRoom), "HazardTriggered"),
+            h.Patch(AccessTools.Method(typeof(HazardRoom), nameof(HazardRoom.HazardTriggered)),
                 prefix: new HarmonyMethod(typeof(HazardRoomSync), nameof(SwitchPrefix)),
                 postfix: new HarmonyMethod(typeof(HazardRoomSync), nameof(SwitchPostfix)));
 
@@ -134,14 +120,14 @@ namespace WolMultiplayer
                 if (rooms[i].Second == null) continue;
                 var groups = rooms[i].Second.GetComponentsInChildren<HazardRoom>(true);
                 for (int k = 0; k < groups.Length; k++)
-                    if (IsOn(groups[k]) && HasTraps(groups[k]) && on.Count < HazardRoomWire.MaxGroups)
+                    if (groups[k].isActivated && HasTraps(groups[k]) && on.Count < HazardRoomWire.MaxGroups)
                         on.Add(new TrapGroup { Room = (ushort)i, Index = (byte)k });
             }
             return on;
         }
 
         // Empty until its Start has run, and in many survival rooms for good.
-        private static bool HasTraps(HazardRoom group) => Hazards(group).Count > 0;
+        private static bool HasTraps(HazardRoom group) => group.hazardDict.Count > 0;
 
         private static HazardRoom? Find(TrapGroup wanted)
         {
@@ -158,8 +144,8 @@ namespace WolMultiplayer
             switch (trap.timerType)
             {
                 case Hazard.TimerType.Global: return 0;
-                case Hazard.TimerType.GlobalAlt: return IsPrimary(trap) ? 1 : 2;
-                case Hazard.TimerType.GRapidAlt: return IsPrimary(trap) ? 3 : 4;
+                case Hazard.TimerType.GlobalAlt: return trap.isGlobalAltPrimary ? 1 : 2;
+                case Hazard.TimerType.GRapidAlt: return trap.isGlobalAltPrimary ? 3 : 4;
                 default: return -1;
             }
         }
@@ -168,9 +154,9 @@ namespace WolMultiplayer
         {
             var group = Find(wanted);
             if (group == null) return wanted;
-            foreach (var traps in Hazards(group).Values)
+            foreach (var traps in group.hazardDict.Values)
                 foreach (var trap in traps)
-                    if (ClockOf(trap) is int clock && clock >= 0) wanted.Begun(clock, (int)RoundAt(trap));
+                    if (ClockOf(trap) is int clock && clock >= 0) wanted.Begun(clock, (int)trap.currentState);
             return wanted;
         }
 
@@ -178,13 +164,13 @@ namespace WolMultiplayer
         // before the host's came (playthrough-earth 2026-12-28_10-19-24, 517.3 s). So they begin here only if the host's did.
         private static void Begin(HazardRoom group, TrapGroup wanted)
         {
-            foreach (var traps in Hazards(group).Values)
+            foreach (var traps in group.hazardDict.Values)
                 foreach (var trap in traps)
                 {
                     int clock = ClockOf(trap);
                     if (clock < 0 || wanted.RoundOf(clock) == 0) continue;
-                    RoundAt(trap) = (Hazard.ActivationState)wanted.RoundOf(clock);
-                    HasBegun(trap) = ShowsNext(trap) = true;
+                    trap.currentState = (Hazard.ActivationState)wanted.RoundOf(clock);
+                    trap.stateCleared = trap.queueStateChange = true;
                 }
         }
 
@@ -218,8 +204,8 @@ namespace WolMultiplayer
         // a switch may have changed them without effect.
         private static void Switch(HazardRoom group, bool on)
         {
-            IsOn(group) = !on;
-            IsShut(group) = false;
+            group.isActivated = !on;
+            group.shutdown = false;
             _switching = true;
             try
             {

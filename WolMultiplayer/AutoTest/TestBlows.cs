@@ -21,7 +21,7 @@ namespace WolMultiplayer.AutoTest
             if (_applied) return;
             _applied = true;
             // Not through F4Patches: a scenario that ends takes those away, and another may follow.
-            new Harmony("dev.wol.multiplayer.autotest.blows").Patch(AccessTools.Method(typeof(Health), "TakeDamage"),
+            new Harmony("dev.wol.multiplayer.autotest.blows").Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)),
                 prefix: new HarmonyMethod(typeof(TestBlows), nameof(Complete)) { priority = Priority.First });
         }
 

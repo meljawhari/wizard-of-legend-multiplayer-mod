@@ -25,10 +25,10 @@ namespace WolMultiplayer
         // All that the mod makes in place of a picture: whoever adds one here has it looked for and kept from coming twice.
         private static readonly Part[] Parts =
         {
-            new Part { Type = typeof(MecanimEvents), Method = "PlayAudioWithDistance" },
-            new Part { Type = typeof(SuperCoffin), Method = "StompEffect" },
-            new Part { Type = typeof(SuperCoffin), Method = "CatchBlock" },
-            new Part { Type = typeof(LightningBoss), Method = "DropHammerEffect" },
+            new Part { Type = typeof(MecanimEvents), Method = nameof(MecanimEvents.PlayAudioWithDistance) },
+            new Part { Type = typeof(SuperCoffin), Method = nameof(SuperCoffin.StompEffect) },
+            new Part { Type = typeof(SuperCoffin), Method = nameof(SuperCoffin.CatchBlock) },
+            new Part { Type = typeof(LightningBoss), Method = nameof(LightningBoss.DropHammerEffect) },
             new Part { Type = typeof(MimicEnemy), Method = Bite },
         };
 

@@ -113,14 +113,11 @@ namespace WolMultiplayer
             // The phantom of this arcana is in no field.
             yield return () =>
             {
-                _phantoms = AccessTools.DeclaredMethod(typeof(Player.UsePhantomRoguesBasic), "ExecuteAttack");
+                _phantoms = AccessTools.DeclaredMethod(typeof(Player.UsePhantomRoguesBasic), nameof(Player.UsePhantomRoguesBasic.ExecuteAttack));
                 h.Patch(_phantoms, postfix: made);
-                h.Patch(AccessTools.DeclaredMethod(typeof(PhantomRogue), "Awake"), postfix: new HarmonyMethod(typeof(CastThings), nameof(PhantomMade)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(PhantomRogue), nameof(PhantomRogue.Awake)), postfix: new HarmonyMethod(typeof(CastThings), nameof(PhantomMade)));
             };
         }
-
-        private static readonly AccessTools.FieldRef<Player.MeleeAttackState, bool> MakesNone =
-            AccessTools.FieldRefAccess<Player.MeleeAttackState, bool>("skipAtkObjSpawn");
         private static MethodBase? _phantoms;
         private static PhantomRogue? _phantom;
 
@@ -145,7 +142,7 @@ namespace WolMultiplayer
                 return phantom != null ? phantom : null;
             }
             // It keeps the one of the last swing if it makes none itself.
-            if (maker.DeclaringType == typeof(Player.MeleeAttackState) && MakesNone((Player.MeleeAttackState)arcana)) return null;
+            if (maker.DeclaringType == typeof(Player.MeleeAttackState) && ((Player.MeleeAttackState)arcana).skipAtkObjSpawn) return null;
             var thing = _fields[maker].GetValue(arcana) as Component;
             return thing != null ? thing : null; // Unity's null: gone since the last cast
         }

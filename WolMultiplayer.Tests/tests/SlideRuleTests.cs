@@ -41,6 +41,32 @@ namespace WolMultiplayer.Tests
             T.Check(SlideRule.Slides(true, 1f, 0f, false), "long since");
         }
 
+        // fault-jitter-50 at 120 2027-01-02_12-53-39_L0, 49.7 s: the host ran down, turned right for one picture and let go. The guest heard only of the stop.
+        [Test]
+        private static void ACopyTurnsBeforeItStopsIfItsPlayerDid()
+        {
+            T.Check(SlideRule.TurnsFirst(0f, -1f, 1f, 0f), "down here, to the right there");
+            T.Check(SlideRule.TurnsFirst(0.7071f, 0.7071f, 1f, 0f), "one of two keys went up first");
+            T.Check(SlideRule.TurnsFirst(0f, 0f, 1f, 0f), "the copy has not run one picture yet");
+            T.Check(!SlideRule.TurnsFirst(0f, -1f, 0f, 0f), "no word: its player's own did not run");
+            T.Check(!SlideRule.TurnsFirst(1f, 0f, 0.9988f, 0.05f), "a stick that comes back is never quite straight");
+            T.Check(!SlideRule.TurnsFirst(0.7071f, 0.7071f, 0.7071f, 0.7071f), "the same way");
+        }
+
+        [Test]
+        private static void TheStopSaysWhichWayItsWizardRan()
+        {
+            foreach (var way in new[] { new UnityEngine.Vector2(1f, 0f), new UnityEngine.Vector2(0f, -1f), new UnityEngine.Vector2(-0.70710677f, 0.70710677f), new UnityEngine.Vector2(0f, 0f) })
+            {
+                var bytes = new System.IO.MemoryStream();
+                new InputState { StopWay = way }.Write(new System.IO.BinaryWriter(bytes), 0xFFFF);
+                T.Equal(InputState.WireSize, (int)bytes.Length, "size");
+                bytes.Position = 0;
+                var back = InputState.Read(new System.IO.BinaryReader(bytes)).StopWay;
+                T.Check(System.Math.Abs(back.x - way.x) < 0.001f && System.Math.Abs(back.y - way.y) < 0.001f, $"{way.x}, {way.y} came as {back.x}, {back.y}");
+            }
+        }
+
         [Test]
         private static void TheInputCarriesIt()
         {

@@ -229,6 +229,18 @@ namespace SyncCompare
             }
         }
 
+        // The flash of a blow is shown at the middle of the body. The dart itself was on its line as it struck, at the edge of the body that it met.
+        private static (double X, double Y) WhereItMetTheBody(Rec dart, double degrees, Rec flash)
+        {
+            const double HalfABody = 0.5;
+            double turn = degrees * Math.PI / 180, along = (flash.Num(1) - dart.Num(2)) * Math.Cos(turn) + (flash.Num(2) - dart.Num(3)) * Math.Sin(turn) - HalfABody;
+            return (dart.Num(2) + along * Math.Cos(turn), dart.Num(3) + along * Math.Sin(turn));
+        }
+
+        // How far above or below the flash the dart met it. On a slanted line the middle of the body lies half a body further down, and a body is one unit high to either side of the flash. The second dart
+        // of a volley, thrown at -16 degrees, met a knight on the floor 0.83 units below the flash, and its line passed 1.01 from it (spells-lightning 2027-01-02_13-09-58, 104.7 s).
+        private static double HeightAtItsTouch(Rec dart, double degrees, Rec flash) => Math.Abs(flash.Num(2) - WhereItMetTheBody(dart, degrees, flash).Y);
+
         // The same dart touched the same enemy on both screens, sooner on the guest's, where that one still stood elsewhere. It flew on alike, and on the host it touched the next one, which the guest's passed by. The
         // guest's was over a quarter of a second after its touch and showed that at once (ReboundSync.ShowsItsEnd of the mod); then the host's word came, it flew on from the host's place and ended where the
         // host's did. So the spark of the touch on the host and that of the false end on the guest were left and compared, 13.0 units apart (spells-lightning 2027-01-01_21-37-41, 100.1 s).
@@ -254,7 +266,7 @@ namespace SyncCompare
             // One that the recorder left out beside another is said with its place.
             IEnumerable<Rec> Sparks(Recording game, long t) => game.OfItsFrame(game.InOrder("cos"), t).Concat(game.OfItsFrame(game.InOrder("hid"), t)).Where(s => s.F[0] == h.F[0]);
             bool At(Recording game, Rec blow, Rec spark, Rec dart, Rec way) => PlaceAt(game.InOrder("ene", blow.Key[1..]), blow.T) is var (x, y) && Length(spark.Num(1) - x, spark.Num(2) - y) <= AtTheBody
-                && OffTheLine(dart, way.Num(0), spark) <= BesideTheLine;
+                && (OffTheLine(dart, way.Num(0), spark) <= BesideTheLine || HeightAtItsTouch(dart, way.Num(0), spark) <= BesideTheLine);
             bool TouchedNextInTime(Rec there) => Between(_host.InOrder("hit"), there.T + 1, there.T + AfterATouchMs + GiveMs).Any(next => next.Key.StartsWith('e') && next.Key != there.Key && next.F.Contains(own)
                 && g.T <= next.T + RoundTrip(next.T) + GiveMs);
             bool WentOnToTheHostsEnd(Rec theirs, Rec mine) => EndOf(_guest, mine) is { } over && over.T > g.T + EndsWithinMs && EndOf(_host, theirs) is { } end && end.T > g.T
@@ -318,20 +330,14 @@ namespace SyncCompare
                 from flash in game.OfItsFrame(game.InOrder("cos"), hit.T).Concat(game.OfItsFrame(game.InOrder("hid"), hit.T))
                 where flash.F[0] == spark.F[0] && PlaceOf(game, hit.Key, hit.T) is var (x, y) && Length(flash.Num(1) - x, flash.Num(2) - y) <= Beside
                 let off = FromTheLine(dart, WayOf(game, dart)!.Value, flash.Num(1), flash.Num(2))
-                where off <= BesideTheLine
+                where off <= BesideTheLine || HeightAtItsTouch(dart, WayOf(game, dart)!.Value, flash) <= BesideTheLine
                 select (hit.Key, flash, off);
 
             static (double X, double Y)? PlaceOf(Recording game, string whom, long t) => PlaceAt(game.InOrder(whom[0] == 'w' ? "wiz" : "ene", whom[1..]), t);
             bool WasThere(string enemy, long here, long there, int beforeMs) => PlaceOf(_guest, enemy, here) is var (x, y)
                 && Enumerable.Range(0, beforeMs / StepMs + 1).Any(back => PlaceOf(_host, enemy, there - back * StepMs) is var (atX, atY) && Length(atX - x, atY - y) <= OnTheWay);
 
-            // The dart itself was on its line as it struck, at the edge of the body that it met.
-            (double X, double Y) AtItsTouch(Recording game, Rec dart, Rec flash)
-            {
-                const double HalfABody = 0.5;
-                double turn = WayOf(game, dart)!.Value * Math.PI / 180, along = (flash.Num(1) - dart.Num(2)) * Math.Cos(turn) + (flash.Num(2) - dart.Num(3)) * Math.Sin(turn) - HalfABody;
-                return (dart.Num(2) + along * Math.Cos(turn), dart.Num(3) + along * Math.Sin(turn));
-            }
+            (double X, double Y) AtItsTouch(Recording game, Rec dart, Rec flash) => WhereItMetTheBody(dart, WayOf(game, dart)!.Value, flash);
 
             // From there to the last spark: the same way, and as far to within what it flies in a frame.
             bool FlewAlike(Rec mine, Rec here, Rec theirs, Rec there)

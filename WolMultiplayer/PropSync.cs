@@ -44,9 +44,6 @@ namespace WolMultiplayer
 
         private const float ShotSec = 1f;     // how long the host's word waits for this screen's copy of the shot
 
-        private static readonly AccessTools.FieldRef<Arrow, bool> TouchedSomething = AccessTools.FieldRefAccess<Arrow, bool>("collided");
-        private static readonly FieldInfo AllyContact = AccessTools.Field(typeof(Destructible), "allyContact");
-
         private sealed class News
         {
             public PropBroken Prop;
@@ -162,34 +159,34 @@ namespace WolMultiplayer
             yield return () =>
             {
                 _survive = new BoolVarStatMod("WolMpHostBreaksProps", true, 0);
-                h.Patch(AccessTools.Method(typeof(Destructible), "Start"), postfix: Own(nameof(StartPostfix)));
+                h.Patch(AccessTools.Method(typeof(Destructible), nameof(Destructible.Start)), postfix: Own(nameof(StartPostfix)));
             };
             yield return () =>
             {
                 // The barrel explodes first, and chests never call the base method.
                 foreach (var type in new[] { typeof(Destructible), typeof(ExplosiveBarrel), typeof(TreasureChest),
                                              typeof(TreasureChestElemental), typeof(TreasureChestParty) })
-                    h.Patch(AccessTools.Method(type, "Break"), prefix: Own(nameof(BreakPrefix)));
+                    h.Patch(AccessTools.Method(type, nameof(TreasureChestParty.Break)), prefix: Own(nameof(BreakPrefix)));
             };
             yield return () =>
             {
-                h.Patch(AccessTools.Method(typeof(Fall), "TransitionToFall"), prefix: Own(nameof(MayFall)), postfix: Own(nameof(FallPostfix)));
-                h.Patch(AccessTools.Method(typeof(Destructible), "OnTriggerEnter2D"),
+                h.Patch(AccessTools.Method(typeof(Fall), nameof(Fall.TransitionToFall)), prefix: Own(nameof(MayFall)), postfix: Own(nameof(FallPostfix)));
+                h.Patch(AccessTools.Method(typeof(Destructible), nameof(Destructible.OnTriggerEnter2D)),
                     prefix: Own(nameof(TouchPrefix)), finalizer: Own(nameof(TouchFinalizer)));
-                h.Patch(AccessTools.Method(typeof(Health), "TakeDamage"),
+                h.Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)),
                     prefix: Own(nameof(HitPrefix)), finalizer: Own(nameof(HitFinalizer)));
-                h.Patch(AccessTools.Method(typeof(Attack), "ExecuteAttack"), postfix: Own(nameof(HasTouched)));
+                h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.ExecuteAttack)), postfix: Own(nameof(HasTouched)));
                 // The particle effects of the game all go through these two.
-                h.Patch(AccessTools.Method(typeof(ParticleEffect), "Emit"), prefix: Own(nameof(UnlessQuiet)));
+                h.Patch(AccessTools.Method(typeof(ParticleEffect), nameof(ParticleEffect.Emit)), prefix: Own(nameof(UnlessQuiet)));
             };
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(IceLance), "GrabTargetOnContact"), prefix: Own(nameof(LanceWaits)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(IceLance), "Update"), prefix: Own(nameof(SnowBegins)), finalizer: Own(nameof(SnowBegan)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(IceLance), nameof(IceLance.GrabTargetOnContact)), prefix: Own(nameof(LanceWaits)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(IceLance), nameof(IceLance.Update)), prefix: Own(nameof(SnowBegins)), finalizer: Own(nameof(SnowBegan)));
             yield return () =>
             {
-                h.Patch(AccessTools.Method(typeof(ParticleEffect), "Play"), prefix: Own(nameof(UnlessQuiet)));
-                h.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), prefix: Own(nameof(UnlessQuiet)));
-                h.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), prefix: Own(nameof(UnlessQuiet)));
-                h.Patch(AccessTools.Method(typeof(CameraController), "ShakeCamera"), prefix: Own(nameof(UnlessQuiet)));
+                h.Patch(AccessTools.Method(typeof(ParticleEffect), nameof(ParticleEffect.Play)), prefix: Own(nameof(UnlessQuiet)));
+                h.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), prefix: Own(nameof(UnlessQuiet)));
+                h.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), prefix: Own(nameof(UnlessQuiet)));
+                h.Patch(AccessTools.Method(typeof(CameraController), nameof(CameraController.ShakeCamera)), prefix: Own(nameof(UnlessQuiet)));
                 _scanned = false; // the host may have played on alone before
             };
         }
@@ -566,8 +563,6 @@ namespace WolMultiplayer
         // One look a picture for all that broke: a look for each took 14 ms on a full computer, and nine icicles after a stutter 125 ms (no-aim 2026-12-30_14-22-01, 18.8 s).
         private static readonly SharedSearch<FireArc> _arcs = new SharedSearch<FireArc>(() => UnityEngine.Object.FindObjectsOfType<FireArc>());
         private static readonly SharedSearch<FlameReturner> _returners = new SharedSearch<FlameReturner>(() => UnityEngine.Object.FindObjectsOfType<FlameReturner>());
-        private static readonly MethodInfo ArcBursts = AccessTools.DeclaredMethod(typeof(FireArc), "OnTargetHit");
-        private static readonly MethodInfo ReturnerBursts = AccessTools.DeclaredMethod(typeof(FlameReturner), "OnTargetHit");
 
         private static void LookAgain()
         {
@@ -586,30 +581,30 @@ namespace WolMultiplayer
         {
             Vector2 at = HitLooks.PlaceOf(prop.health);
             if (BurstOfTheArcAt(at, ArcReach)) return;
-            _owedBursts.Owe(at.x, at.y, NearestArc(at, OwedBursts.ComesFrom, out _, out _), Time.time);
+            _owedBursts.Owe(at.x, at.y, NearestArc(at, OwedBursts.ComesFrom, out _), Time.time);
         }
 
         // Behind the news of this picture.
         private static void BurstsThatAreOwed()
         {
             if (_owedBursts.Any)
-                _owedBursts.Look(Time.time, (x, y) => NearestArc(new Vector2(x, y), OwedBursts.ComesFrom, out _, out _), (x, y) => BurstOfTheArcAt(new Vector2(x, y), OwedBursts.Passes));
+                _owedBursts.Look(Time.time, (x, y) => NearestArc(new Vector2(x, y), OwedBursts.ComesFrom, out _), (x, y) => BurstOfTheArcAt(new Vector2(x, y), OwedBursts.Passes));
         }
 
         private static bool BurstOfTheArcAt(Vector2 at, float reach)
         {
-            NearestArc(at, reach, out var arc, out var burst);
-            if (arc != null) burst!.Invoke(arc, new object?[] { null }); // it does not look at what it struck
+            NearestArc(at, reach, out var arc);
+            if (arc is FireArc fire) fire.OnTargetHit(null); // neither looks at what it struck
+            else if (arc is FlameReturner returner) returner.OnTargetHit(null);
             return arc != null;
         }
 
         // How far off it is; none: further than the reach.
-        private static float NearestArc(Vector2 at, float reach, out Projectile? arc, out MethodInfo? itsBurst)
+        private static float NearestArc(Vector2 at, float reach, out Projectile? arc)
         {
             Projectile? nearest = null;
-            MethodInfo? burst = null;
             float least = reach;
-            void Look(Projectile[] shots, MethodInfo bursts)
+            void Look(Projectile[] shots)
             {
                 foreach (var shot in shots)
                 {
@@ -618,13 +613,11 @@ namespace WolMultiplayer
                     if (away > least || shot.forcedReturn || !shot.enabled) continue;
                     least = away;
                     nearest = shot;
-                    burst = bursts;
                 }
             }
-            Look(_arcs.LookNow(), ArcBursts);
-            Look(_returners.LookNow(), ReturnerBursts);
+            Look(_arcs.LookNow());
+            Look(_returners.LookNow());
             arc = nearest;
-            itsBurst = burst;
             return nearest == null ? float.MaxValue : least;
         }
 
@@ -853,12 +846,7 @@ namespace WolMultiplayer
         private static bool GoesOnAsItEnds(Projectile shot) => shot is LightningXStrike || shot is AeroRipple;
 
         // A ball lightning does not end on what it touches: it stays there, and the signature's calls its eight strikes there.
-        private static bool Catches(Projectile shot) => shot is BallLightning ball && BallCaught(ball) && !BallSmall(ball);
-
-        private static readonly AccessTools.FieldRef<BallLightning, bool> BallCaught = AccessTools.FieldRefAccess<BallLightning, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<BallLightning, bool> BallSmall = AccessTools.FieldRefAccess<BallLightning, bool>("isSecondary");
-        private static readonly AccessTools.FieldRef<BallLightning, bool> BallSignature = AccessTools.FieldRefAccess<BallLightning, bool>("isUltimate");
-        private static readonly MethodInfo BallStrikes = AccessTools.DeclaredMethod(typeof(BallLightning), "CreateSecondaryBallLightnings");
+        private static bool Catches(Projectile shot) => shot is BallLightning ball && ball.targetHit && !ball.isSecondary;
 
         // The other screen's ball caught a prop that its word has broken here before this ball came to it. It does here what
         // BallLightning.OnTargetHit does. Without this the other guest saw none of the signature's strikes (refused-sweep-lightning 2026-12-28_08-19-37, 48.2 s).
@@ -867,22 +855,16 @@ namespace WolMultiplayer
         private static void CatchAt(BallLightning ball, Vector2 at)
         {
             ball.transform.position = new Vector3(at.x, at.y, ball.transform.position.z);
-            BallCaught(ball) = true;
-            if (BallSignature(ball)) BallStrikes.Invoke(ball, new object?[] { null }); // null: where the ball is
-            Velocity(ball) = false;
+            ball.targetHit = true;
+            if (ball.isUltimate) ball.CreateSecondaryBallLightnings(null); // null: where the ball is
+            ball.updateVelocity = false;
             var body = ball.GetComponent<Rigidbody2D>();
             body.velocity = Vector2.zero;
             body.position = at;
-            int left = --BallCharge(ball);
-            BallClock(ball) = ChaosStopwatch.Begin(BallDelay(ball), true, BallDelay(ball), left, 0);
-            BallTouches.Invoke(ball, new object[] { false });
+            int left = --ball.currentCharge;
+            ball.hitStopwatchID = ChaosStopwatch.Begin(ball.hitDelay, true, ball.hitDelay, left, 0);
+            ball.EnableColliders(false);
         }
-
-        private static readonly AccessTools.FieldRef<Projectile, bool> Velocity = AccessTools.FieldRefAccess<Projectile, bool>("updateVelocity");
-        private static readonly AccessTools.FieldRef<BallLightning, int> BallCharge = AccessTools.FieldRefAccess<BallLightning, int>("currentCharge");
-        private static readonly AccessTools.FieldRef<BallLightning, int> BallClock = AccessTools.FieldRefAccess<BallLightning, int>("hitStopwatchID");
-        private static readonly AccessTools.FieldRef<BallLightning, float> BallDelay = AccessTools.FieldRefAccess<BallLightning, float>("hitDelay");
-        private static readonly MethodInfo BallTouches = AccessTools.DeclaredMethod(typeof(BallLightning), "EnableColliders");
 
         // A wizard's fireball that touched an enemy on the host only flew on to the wall on the guests. Read in the game's code, not seen in a run: the same as
         // with a wizard. What does more at an enemy than end has a word of its own.
@@ -907,10 +889,8 @@ namespace WolMultiplayer
 
         // An ice lance carries along whom it meets and breaks at one that it cannot carry. That is over within the touch, and the mark with it, so it was not told:
         // at a boss the guests' lance flew on to the wall. Read in the game's code, not seen in a run.
-        internal static bool HasBroken(IceLance lance) => LanceBroke(lance);
-        private static bool BreaksThere(Projectile shot) => shot is IceLance lance && LanceBroke(lance);
-
-        private static readonly AccessTools.FieldRef<IceLance, bool> LanceBroke = AccessTools.FieldRefAccess<IceLance, bool>("hitWall");
+        internal static bool HasBroken(IceLance lance) => lance.hitWall;
+        private static bool BreaksThere(Projectile shot) => shot is IceLance lance && lance.hitWall;
 
         // Guest: a lance that is not the own wizard's breaks at one that it cannot carry by the host's word alone, which is here as early as the copy is so
         // far. At its own touch it was gone where the host's still flew on, up to 16 units. The own one breaks at once: at 40 units a second it would
@@ -1110,7 +1090,7 @@ namespace WolMultiplayer
             ThrottledLog.Info("prop-reported", $"[Props] {prop.GetType().Name} at ({report.HomeX:F1}, {report.HomeY:F1}) broken for slot {slot} ({report.End}).");
             // A wizard did it, so it may drop loot. Not a barrel that a blow set off: the game forgets that blow before it looks who did it, and drops something only
             // if a wizard has bumped into it (ExplosiveBarrel.Break). That this screen's own copy was bumped into, it knows by itself.
-            if (!(prop is ExplosiveBarrel) || report.End == PropEnd.Touched) AllyContact.SetValue(prop, true);
+            if (!(prop is ExplosiveBarrel) || report.End == PropEnd.Touched) prop.allyContact = true;
             var there = new Vector2(report.X, report.Y);
             if (prop is ExplosiveBarrel && Vector2.Distance(prop.transform.position, there) <= FarthestBarrel) PutAt(prop, there);
             Break(prop, report);
@@ -1373,7 +1353,7 @@ namespace WolMultiplayer
                 return true;
             }
             var lightning = shot as BallLightning;
-            if (lightning != null && BallCaught(lightning)) return true; // it came to the prop here too
+            if (lightning != null && lightning.targetHit) return true; // it came to the prop here too
             if (TakesASistersPlace(shot, end, out bool isDone)) return isDone;
             if (!ownWaited && !end.Place.Reached(at.x, at.y)) return false;
             if (lightning != null) CatchAt(lightning, end.At);
@@ -1433,7 +1413,7 @@ namespace WolMultiplayer
         // At a wall it is Projectile.HandleWallCollision, and that shows a spark: the guests had none (crate-shot 2026-12-29_02-02-22, tree-co-op and tree-versus).
         internal static void EndShot(Projectile shot, Vector2 at, EndedBy by)
         {
-            if (shot is Arrow arrow && ShotEnding.HasStruck(by)) TouchedSomething(arrow) = true; // or it breaks as one that touched nothing
+            if (shot is Arrow arrow && ShotEnding.HasStruck(by)) arrow.collided = true; // or it breaks as one that touched nothing
             shot.flagForReset = true;
             if (ShotEnding.IsForced(by)) shot.forcedReturn = true;
             if (!GoesOnAsItEnds(shot)) StoredShots.Stop(shot);

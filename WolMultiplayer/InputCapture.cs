@@ -32,6 +32,8 @@ namespace WolMultiplayer
 #if DEBUG
         /// <summary>For step-ways: seconds until the next input is due anyway.</summary>
         internal static float SlotInSec => _nextSendAt - Time.unscaledTime;
+        /// <summary>For run-slide: what waits for the next input waits on, as in a picture of a fast game between two of them.</summary>
+        internal static bool HoldsSlot;
         /// <summary>For step-ways: pictures in which the aim that steers own booms had turned and did not go out, and for how long at most.</summary>
         internal static int TurnsUnsaid;
         internal static float TurnWaitedSec;
@@ -229,13 +231,6 @@ namespace WolMultiplayer
 
         // Cancel closes the wheel at the end of this frame.
         private static bool WheelTakes => PingEmote.WheelOpen && RawDown("Cancel");
-
-        // On a controller Interact is the button of the first arcana too. Where the press takes something from the floor or
-        // buys it, the game calls the blow off, but only on the host, where that happens: on the other screens the wizard struck.
-        // The same at a portal to another floor, which holds all wizards at once.
-        private static readonly FieldInfo Shoppers = AccessTools.Field(typeof(StoreItem), "shoppers");
-        private static readonly AccessTools.FieldRef<NextLevelLoader, Player> AtPortal = AccessTools.FieldRefAccess<NextLevelLoader, Player>("player");
-        private static readonly AccessTools.FieldRef<NextLevelLoader, bool> PortalEntered = AccessTools.FieldRefAccess<NextLevelLoader, bool>("portalEntered");
         private static readonly Collider2D[] _near = new Collider2D[64];
         private const float ThingRange = 2f;
         private static int _lookedAt = -1;
@@ -264,9 +259,9 @@ namespace WolMultiplayer
                 var item = _near[i].GetComponentInParent<PickupItem>();
                 if (item != null && item.requireInteract && FloorLootSync.WizardsAt(item).Contains(own)) return true;
                 var shelf = _near[i].GetComponentInParent<StoreItem>();
-                if (shelf != null && ((List<Player>)Shoppers.GetValue(shelf)).Contains(own)) return true;
+                if (shelf != null && (shelf.shoppers).Contains(own)) return true;
                 var portal = _near[i].GetComponentInParent<NextLevelLoader>();
-                if (portal != null && !PortalEntered(portal) && AtPortal(portal) == own) return true;
+                if (portal != null && !portal.portalEntered && portal.player == own) return true;
             }
             return false;
         }
@@ -456,6 +451,7 @@ namespace WolMultiplayer
             frameState.Hand = CastHands.OwnWord;
             frameState.Cut = CastHands.OwnCut;
             frameState.Ran = RunOuts.Own;
+            frameState.StopWay = RunSlide.OwnStop(Still);
             bool isDue = SendIsDue();
 #if DEBUG
             WatchTheTurn(isDue);
@@ -501,6 +497,9 @@ namespace WolMultiplayer
         private static bool SendIsDue()
         {
             float now = Time.unscaledTime;
+#if DEBUG
+            if (!HoldsSlot)
+#endif
             if (now >= _nextSendAt)
             {
                 // Advance from the schedule, not from now, or 100 fps would send at 50 Hz.

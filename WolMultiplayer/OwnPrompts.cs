@@ -14,7 +14,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class OwnPrompts
     {
-        private const string PromptField = "overHeadPrompt"; // the same name in every class used here
 
         // For what somebody else touches. The game fetches a prompt on every touch, and its pool gives them out in
         // turn: soon the one that the own wizard is looking at, which then goes to the other's shelf and vanishes.
@@ -29,7 +28,7 @@ namespace WolMultiplayer
                 // The host reads the others' presses here, so these methods must run for every wizard.
                 foreach (Type shared in new[]
                          { typeof(StoreItem), typeof(ItemDrop), typeof(SkillDrop), typeof(NextLevelLoader), typeof(MiniBossActivationCircle) })
-                    h.Patch(AccessTools.Method(shared, "OnTriggerStay2D"),
+                    h.Patch(AccessTools.Method(shared, nameof(MiniBossActivationCircle.OnTriggerStay2D)),
                         prefix: Of(nameof(TouchPrefix)), finalizer: Of(nameof(TouchFinalizer)));
             };
             yield return () =>
@@ -37,8 +36,8 @@ namespace WolMultiplayer
                 // These two listen only to the wizard who came first.
                 foreach (Type first in new[] { typeof(NextLevelLoader), typeof(MiniBossActivationCircle) })
                 {
-                    h.Patch(AccessTools.Method(first, "OnTriggerStay2D"), prefix: Of(nameof(OwnFirstPrefix)));
-                    h.Patch(AccessTools.Method(first, "Update"), prefix: Of(nameof(AnyPressPrefix)));
+                    h.Patch(AccessTools.Method(first, nameof(MiniBossActivationCircle.OnTriggerStay2D)), prefix: Of(nameof(OwnFirstPrefix)));
+                    h.Patch(AccessTools.Method(first, nameof(MiniBossActivationCircle.Update)), prefix: Of(nameof(AnyPressPrefix)));
                 }
             };
             yield return () =>
@@ -47,14 +46,14 @@ namespace WolMultiplayer
                 // would show the prompt and keep the own one from using them.
                 foreach (Type own in new[]
                          { typeof(SpellBookNpc), typeof(LoadoutNpc), typeof(WardrobeNpc), typeof(MimicNpc), typeof(TrophyShelf) })
-                    h.Patch(AccessTools.Method(own, "OnTriggerStay2D"),
+                    h.Patch(AccessTools.Method(own, nameof(TrophyShelf.OnTriggerStay2D)),
                         prefix: new HarmonyMethod(typeof(NpcOwnershipPatch), nameof(NpcOwnershipPatch.NpcTriggerPrefix)));
             };
             yield return () =>
             {
-                h.Patch(AccessTools.Method(typeof(OverheadPrompt), "DisplayPrompt"), prefix: Of(nameof(DisplayPrefix)));
-                h.Patch(AccessTools.Method(typeof(StoreItem), "ToggleItemInfo"), prefix: Of(nameof(ItemInfoPrefix)));
-                h.Patch(AccessTools.Method(typeof(StoreItem), "RemoveShopper"), postfix: Of(nameof(RemoveShopperPostfix)));
+                h.Patch(AccessTools.Method(typeof(OverheadPrompt), nameof(OverheadPrompt.DisplayPrompt)), prefix: Of(nameof(DisplayPrefix)));
+                h.Patch(AccessTools.Method(typeof(StoreItem), nameof(StoreItem.ToggleItemInfo)), prefix: Of(nameof(ItemInfoPrefix)));
+                h.Patch(AccessTools.Method(typeof(StoreItem), nameof(StoreItem.RemoveShopper)), postfix: Of(nameof(RemoveShopperPostfix)));
             };
         }
 
@@ -68,18 +67,36 @@ namespace WolMultiplayer
             Transform body = __0.transform.parent;
             _othersTouch = body != null && IsOther(body.GetComponent<Player>());
             if (!_othersTouch) return;
-            FieldInfo field = AccessTools.Field(__instance.GetType(), PromptField);
-            if ((OverheadPrompt?)field.GetValue(__instance) != null) return; // the own wizard's
+            if (PromptOf(__instance) != null) return; // the own wizard's
             if (_spare == null) _spare = UnityEngine.Object.Instantiate(OverheadPrompt.Prefab).GetComponentInChildren<OverheadPrompt>(true); // it switches itself off as it wakes
-            field.SetValue(__instance, _spare);
+            SetPrompt(__instance, _spare);
         }
 
         private static void TouchFinalizer(MonoBehaviour __instance)
         {
             if (!_othersTouch) return;
             _othersTouch = false;
-            FieldInfo field = AccessTools.Field(__instance.GetType(), PromptField);
-            if (ReferenceEquals(field.GetValue(__instance), _spare)) field.SetValue(__instance, null);
+            if (ReferenceEquals(PromptOf(__instance), _spare)) SetPrompt(__instance, null);
+        }
+
+        // The five classes each have a field of their own for it.
+        private static OverheadPrompt? PromptOf(MonoBehaviour thing) => thing switch
+        {
+            StoreItem shelf => shelf.overHeadPrompt,
+            PickupItem drop => drop.overHeadPrompt,
+            NextLevelLoader exit => exit.overHeadPrompt,
+            _ => ((MiniBossActivationCircle)thing).overHeadPrompt
+        };
+
+        private static void SetPrompt(MonoBehaviour thing, OverheadPrompt? prompt)
+        {
+            switch (thing)
+            {
+                case StoreItem shelf: shelf.overHeadPrompt = prompt; break;
+                case PickupItem drop: drop.overHeadPrompt = prompt; break;
+                case NextLevelLoader exit: exit.overHeadPrompt = prompt; break;
+                default: ((MiniBossActivationCircle)thing).overHeadPrompt = prompt; break;
+            }
         }
 
         private const float UseReach = 2f; // the game lets go of a wizard who is further away
@@ -88,7 +105,7 @@ namespace WolMultiplayer
 
         private static bool Used(MonoBehaviour thing) => thing is MiniBossActivationCircle circle
             ? SurvivalRoomSync.Called(circle)
-            : (bool)AccessTools.Field(typeof(NextLevelLoader), "portalEntered").GetValue(thing);
+            : ((NextLevelLoader)thing).portalEntered;
 
         // The own wizard takes the place of a friend who came first, so the game shows the prompt here.
         private static void OwnFirstPrefix(MonoBehaviour __instance, Collider2D __0, ref Player? ___player)
@@ -131,7 +148,7 @@ namespace WolMultiplayer
 
         private static bool OwnShops(StoreItem shelf)
         {
-            foreach (Player shopper in (List<Player>)AccessTools.Field(typeof(StoreItem), "shoppers").GetValue(shelf))
+            foreach (Player shopper in shelf.shoppers)
                 if (shopper != null && !IsOther(shopper)) return true;
             return false;
         }
@@ -140,13 +157,13 @@ namespace WolMultiplayer
         // An exit or a guardian's circle.
         internal static bool Shows(MonoBehaviour thing)
         {
-            var prompt = AccessTools.Field(thing.GetType(), PromptField).GetValue(thing) as OverheadPrompt;
+            var prompt = PromptOf(thing);
             return prompt != null && prompt.gameObject.activeSelf;
         }
 
         internal static bool Shows(StoreItem shelf)
         {
-            var box = (GameObject)AccessTools.Field(typeof(StoreItem), "infoBoxObj").GetValue(shelf);
+            var box = shelf.infoBoxObj;
             return box != null ? box.activeSelf : shelf.itemText != null && shelf.itemText.enabled;
         }
 
@@ -160,7 +177,7 @@ namespace WolMultiplayer
             if (wizards == null || own >= wizards.Length || wizards[own] == null) return null;
             foreach (OverheadPrompt prompt in UnityEngine.Object.FindObjectsOfType<OverheadPrompt>())
             {
-                var target = (Transform)AccessTools.Field(typeof(OverheadPrompt), "targetTransform").GetValue(prompt);
+                var target = prompt.targetTransform;
                 if (target == null) continue;
                 if (target.GetComponent<Ghost>() != null) continue; // SpectatePatch
                 float away = Vector2.Distance(target.position, wizards[own].transform.position);

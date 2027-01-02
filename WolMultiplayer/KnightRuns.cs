@@ -95,26 +95,19 @@ namespace WolMultiplayer
                 else HostsSide(told.Word, told.HeardMs);
             }
         }
-        private static readonly AccessTools.FieldRef<PhantomKnight, int> StrikesLeft = AccessTools.FieldRefAccess<PhantomKnight, int>("hitCount");
-        private static readonly AccessTools.FieldRef<PhantomKnight, bool> Struck = AccessTools.FieldRefAccess<PhantomKnight, bool>("moveDone");
-
-        private static readonly AccessTools.FieldRef<Entity, Movement> Moves = AccessTools.FieldRefAccess<Entity, Movement>("movement");
-        private static readonly System.Reflection.MethodInfo Vanish = AccessTools.DeclaredMethod(typeof(PhantomKnight), "DestroyKnight");
-        private static readonly AccessTools.FieldRef<PhantomKnight, bool> Vanishes = AccessTools.FieldRefAccess<PhantomKnight, bool>("destroyQueued");
-        private static readonly AccessTools.FieldRef<PhantomKnight, bool> Dashes = AccessTools.FieldRefAccess<PhantomKnight, bool>("dashStarted");
-        private static readonly AccessTools.FieldRef<PhantomKnight, bool> Gathered = AccessTools.FieldRefAccess<PhantomKnight, bool>("frameSkipped");
+        private static readonly System.Reflection.MethodInfo Vanish = AccessTools.DeclaredMethod(typeof(PhantomKnight), nameof(PhantomKnight.DestroyKnight));
 
         /// <summary>How many strikes of this knight are still to come.</summary>
-        internal static int ToCome(PhantomKnight knight) => SharedRun.ToCome(StrikesLeft(knight), Struck(knight));
+        internal static int ToCome(PhantomKnight knight) => SharedRun.ToCome(knight.hitCount, knight.moveDone);
 
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(KnightRuns), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), "Update"), prefix: Own(nameof(Before)), postfix: Own(nameof(After)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), "FixedUpdate"), prefix: Own(nameof(Step)), transpiler: Own(nameof(StrikesTo)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), nameof(PhantomKnight.Update)), prefix: Own(nameof(Before)), postfix: Own(nameof(After)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), nameof(PhantomKnight.FixedUpdate)), prefix: Own(nameof(Step)), transpiler: Own(nameof(StrikesTo)));
             h.Patch(Vanish, prefix: Own(nameof(IsGone)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Enemy.EnemyDeadState), "Update"), prefix: Own(nameof(BodyEnds)));
-            h.Patch(AccessTools.Method(typeof(Entity), "ApplyKnockback"), postfix: Own(nameof(IsThrown)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Enemy.EnemyDeadState), nameof(Enemy.EnemyDeadState.Update)), prefix: Own(nameof(BodyEnds)));
+            h.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.ApplyKnockback)), postfix: Own(nameof(IsThrown)));
         }
 
         // Guest: the blow that the host told throws this wizard. Not an enemy: the word of its stun has no push, and the game takes that of the last blow here.
@@ -123,8 +116,6 @@ namespace WolMultiplayer
             if (!__result || _paths.Count == 0 || NetManager.IsHost || !(__instance is Player)) return;
             _targets.Thrown(Number(__instance), Time.time, __0.knockbackVector.x, __0.knockbackVector.y);
         }
-
-        private static readonly AccessTools.FieldRef<Enemy.EnemyDeadState, Enemy> Dead = AccessTools.FieldRefAccess<Enemy.EnemyDeadState, Enemy>("parent");
         private static Enemy? _kept; // the last body that was kept, and since when
         private static float _keptSince;
 
@@ -132,11 +123,11 @@ namespace WolMultiplayer
         private static bool BodyEnds(Enemy.EnemyDeadState __instance)
         {
             if (_paths.Count == 0 || NetManager.IsHost || !NetManager.SessionActive) return true;
-            var enemy = Dead(__instance);
+            var enemy = __instance.parent;
             if (enemy == null || !enemy.destroyOnDeath || enemy.anim == null || enemy.anim.GetCurrentAnimatorStateInfo(0).normalizedTime < 1f) return true;
             float since = ReferenceEquals(_kept, enemy) ? Time.time - _keptSince : 0f;
-            if (!_paths.Exists(p => p.Knight != null && !Vanishes(p.Knight) && ToCome(p.Knight) > 0 && ReferenceEquals(ShotTargetSync.TargetOf(p.Knight), enemy)
-                                    && p.Run.WantsBody(p.Sides.IsTold(StrikesLeft(p.Knight), out _), since))) return true;
+            if (!_paths.Exists(p => p.Knight != null && !p.Knight.destroyQueued && ToCome(p.Knight) > 0 && ReferenceEquals(ShotTargetSync.TargetOf(p.Knight), enemy)
+                                    && p.Run.WantsBody(p.Sides.IsTold(p.Knight.hitCount, out _), since))) return true;
             if (ReferenceEquals(_kept, enemy)) return false;
             _kept = enemy;
             _keptSince = Time.time;
@@ -148,7 +139,7 @@ namespace WolMultiplayer
         // The game faces the target twice in this method: on its way to it, and last as it strikes.
         private static IEnumerable<CodeInstruction> StrikesTo(IEnumerable<CodeInstruction> code)
         {
-            var face = AccessTools.DeclaredMethod(typeof(Entity), "FaceTarget");
+            var face = AccessTools.DeclaredMethod(typeof(Entity), nameof(Entity.FaceTarget));
             var all = new List<CodeInstruction>(code);
             var calls = all.FindAll(one => Equals(one.operand, face));
             if (calls.Count != 2) throw new System.InvalidOperationException($"a phantom knight faces its target {calls.Count} times, not twice");
@@ -164,19 +155,19 @@ namespace WolMultiplayer
             Note(knight, "hits");
             if (NetManager.IsHost)
             {
-                var on = Moves(knight).moveVector;
-                ShotTargetSync.TellSide(knight, (byte)StrikesLeft(knight), (byte)side, SharedRun.Way(on.x, on.y));
+                var on = knight.movement.moveVector;
+                ShotTargetSync.TellSide(knight, (byte)knight.hitCount, (byte)side, SharedRun.Way(on.x, on.y));
                 return side;
             }
             if (!(Of(knight) is Path path)) return side;
             path.AsksSince = -1f;
             path.Chases = false;
             path.StruckAt = knight.rigidbody2D.position;
-            path.StruckLeft = StrikesLeft(knight);
+            path.StruckLeft = knight.hitCount;
             if (path.StruckLeft == 1) path.Last.Strikes(RunsNow(path));
             path.StruckHosts = GoesForTheHosts(knight);
-            if (path.StruckHosts && path.Sides.RunsOn(StrikesLeft(knight), out float x, out float y)) Moves(knight).moveVector = new Vector2(x, y); // the game sets off that way next
-            if (!GoesForTheHosts(knight) || !path.Sides.IsTold(StrikesLeft(knight), out byte hosts) || hosts == (byte)side) return side;
+            if (path.StruckHosts && path.Sides.RunsOn(knight.hitCount, out float x, out float y)) knight.movement.moveVector = new Vector2(x, y); // the game sets off that way next
+            if (!GoesForTheHosts(knight) || !path.Sides.IsTold(knight.hitCount, out byte hosts) || hosts == (byte)side) return side;
             knight.facingDirection = (FacingDirection)hosts;
             knight.isFacingRight = hosts != StrikeSides.Left;
 #if DEBUG
@@ -191,7 +182,7 @@ namespace WolMultiplayer
         internal static readonly HashSet<int> Fled = new HashSet<int>(); // the same: 10 * knight + strikes left, where the target fled as it was in reach
 
         /// <summary>Guest, for shots-apart: the host has told to which side this knight strikes now.</summary>
-        internal static bool KnowsSide(PhantomKnight knight) => Of(knight) is Path path && path.Sides.IsTold(StrikesLeft(knight), out _);
+        internal static bool KnowsSide(PhantomKnight knight) => Of(knight) is Path path && path.Sides.IsTold(knight.hitCount, out _);
 #endif
 
         // The side says nothing about another target.
@@ -212,8 +203,8 @@ namespace WolMultiplayer
             var knight = path.Knight;
             // It has struck before the word came, and runs, or its last run is over and it vanishes.
             if (path.StruckLeft != word.Round || !path.StruckHosts || !path.Sides.RunsOn(word.Round, out float x, out float y)) return;
-            bool runs = Struck(knight) && !Vanishes(knight) && StrikesLeft(knight) == word.Round;
-            if (!runs && StrikesLeft(knight) != 0) return; // the word about the end of that run puts it right
+            bool runs = knight.moveDone && !knight.destroyQueued && knight.hitCount == word.Round;
+            if (!runs && knight.hitCount != 0) return; // the word about the end of that run puts it right
             var body = knight.rigidbody2D;
             Vector2 ran = body.position - path.StruckAt, over = ran.magnitude * new Vector2(x, y) - ran;
             path.Run.GoesOver(over.x, over.y);
@@ -228,9 +219,9 @@ namespace WolMultiplayer
             var stands = knight.rigidbody2D.position;
             bool flees = _targets.Flees(Number(target), stands.x, stands.y);
 #if DEBUG
-            if (flees && way.magnitude < StrikeSides.Reach) Fled.Add(10 * path.Index + StrikesLeft(knight));
+            if (flees && way.magnitude < StrikeSides.Reach) Fled.Add(10 * path.Index + knight.hitCount);
 #endif
-            if (!path.Sides.Waits(StrikesLeft(knight), way.x, way.y, path.AsksSince < 0f ? 0f : HostsWord.Waited(path.AsksSince), NetManager.LastRttMs, !Lives(target), flees || path.Chases)) return false;
+            if (!path.Sides.Waits(knight.hitCount, way.x, way.y, path.AsksSince < 0f ? 0f : HostsWord.Waited(path.AsksSince), NetManager.LastRttMs, !Lives(target), flees || path.Chases)) return false;
             if (flees) path.Chases = true;
             if (flees) ThrottledLog.Info("knight-chases", $"[Shots] P{path.Caster}: knight {path.Index} goes after its target, which is thrown away, until the host's has struck");
             if (path.AsksSince < 0f) path.AsksSince = Time.time;
@@ -242,7 +233,7 @@ namespace WolMultiplayer
         // False: not yet.
         private static bool IsGone(PhantomKnight __instance)
         {
-            if (!NetManager.SessionActive || Vanishes(__instance) || !SharedRun.EndsEarly(StrikesLeft(__instance), Struck(__instance))) return true;
+            if (!NetManager.SessionActive || __instance.destroyQueued || !SharedRun.EndsEarly(__instance.hitCount, __instance.moveDone)) return true;
             if (!NetManager.IsHost)
             {
                 if (ToCome(__instance) == 0) return true; // in its last run there is nobody to look for
@@ -262,7 +253,7 @@ namespace WolMultiplayer
             if (path.LooksSince < 0f) path.LooksSince = Time.time;
             if (!SharedRun.StillLooks(HostsWord.Waited(path.LooksSince))) return false;
             // As before its dash, so that the game shows its burst, sound and picture once it has found one. In the middle of a dash it only asks again.
-            if (Gathered(knight) && !Struck(knight)) Dashes(knight) = false;
+            if (knight.frameSkipped && !knight.moveDone) knight.dashStarted = false;
             knight.rigidbody2D.velocity = Vector2.zero;
             ThrottledLog.Info("knight-looks", $"[Shots] P{path.Caster}: knight {path.Index} finds nobody here, it goes on looking");
             return true;
@@ -279,7 +270,7 @@ namespace WolMultiplayer
         internal static string FactsOf(PhantomKnight knight) => Of(knight) is Path path ? $"{path.Run.Facts()}, pace {path.Pace:0}" : "the host's";
 #endif
 
-        private static int Progress(PhantomKnight knight) => SharedRun.Progress(StrikesLeft(knight), Struck(knight));
+        private static int Progress(PhantomKnight knight) => SharedRun.Progress(knight.hitCount, knight.moveDone);
 
         /// <summary>Guest: the host's knight is gone before the end of its last run.</summary>
         internal static void HostsIsOver(ShotTarget word, int heardMs)
@@ -355,7 +346,7 @@ namespace WolMultiplayer
         {
             if (path.Pace <= 1f || path.Held) return;
             var body = knight.rigidbody2D;
-            bool dashes = Dashes(knight) && !Struck(knight);
+            bool dashes = knight.dashStarted && !knight.moveDone;
             // Its dash has the same speed in every step. On its run it gets slower, by its own time.
             if (!dashes) body.velocity *= CatchUp.Slowed(body.drag, path.Pace, Time.fixedDeltaTime);
             Vector2 step = (path.Pace - 1f) * Time.fixedDeltaTime * body.velocity;
@@ -380,18 +371,18 @@ namespace WolMultiplayer
 
         private static void Note(PhantomKnight knight, string what)
         {
-            if (Diagnostics.SyncRecorder.On) Diagnostics.SyncRecorder.Knight(ShotTargetSync.NameOf(knight), what, knight.rigidbody2D.position, StrikesLeft(knight), ShotTargetSync.TargetOf(knight));
+            if (Diagnostics.SyncRecorder.On) Diagnostics.SyncRecorder.Knight(ShotTargetSync.NameOf(knight), what, knight.rigidbody2D.position, knight.hitCount, ShotTargetSync.TargetOf(knight));
         }
 
         private static void Before(PhantomKnight __instance, out Was __state)
         {
-            __state = new Was { Left = StrikesLeft(__instance), Dashes = Dashes(__instance) };
+            __state = new Was { Left = __instance.hitCount, Dashes = __instance.dashStarted };
             if (_paths.Count == 0 || !(Of(__instance) is Path path)) return;
-            if (!Vanishes(__instance)) Hurries(__instance, path);
-            if (Dashes(__instance)) return;
+            if (!__instance.destroyQueued) Hurries(__instance, path);
+            if (__instance.dashStarted) return;
             // The game dashes one frame after it has gathered.
-            path.Held = (path.Run.Waits(HostsWord.Waited(path.EndAt), NetManager.LastRttMs) || path.Late.IsEarly(Progress(__instance), path.EndAt, path.Gathers, Time.time)) && (path.Held || Gathered(__instance));
-            if (path.Held) Gathered(__instance) = false;
+            path.Held = (path.Run.Waits(HostsWord.Waited(path.EndAt), NetManager.LastRttMs) || path.Late.IsEarly(Progress(__instance), path.EndAt, path.Gathers, Time.time)) && (path.Held || __instance.frameSkipped);
+            if (path.Held) __instance.frameSkipped = false;
         }
 
         // By the clock on the wall, as the host's words come, also in slow motion.
@@ -401,10 +392,10 @@ namespace WolMultiplayer
         private static void EndsAsTheHosts(PhantomKnight knight, Path path)
         {
             Vector2 ran = knight.rigidbody2D.position - path.StruckAt;
-            if (!path.Last.Ends(RunsNow(path), ran.magnitude, Vanishes(knight), out float back)) return;
-            if (!Vanishes(knight))
+            if (!path.Last.Ends(RunsNow(path), ran.magnitude, knight.destroyQueued, out float back)) return;
+            if (!knight.destroyQueued)
             {
-                Vanish.Invoke(knight, null);
+                knight.DestroyKnight();
                 if (path.HostFoundNone) ShotTargetSync.GoesForNobody(knight);
             }
             if (back > 0f) path.Run.GoesOver(-back * ran.normalized.x, -back * ran.normalized.y);
@@ -412,19 +403,19 @@ namespace WolMultiplayer
 
         private static void After(PhantomKnight __instance, Was __state)
         {
-            if (Dashes(__instance) && !__state.Dashes) Note(__instance, "out");
+            if (__instance.dashStarted && !__state.Dashes) Note(__instance, "out");
             if (_paths.Count > 0 && Of(__instance) is Path last && last.StruckLeft == 1) EndsAsTheHosts(__instance, last);
-            if (_paths.Count > 0 && !Vanishes(__instance) && Of(__instance) is Path its)
+            if (_paths.Count > 0 && !__instance.destroyQueued && Of(__instance) is Path its)
             {
                 if (ShotTargetSync.TargetOf(__instance) != null) its.LooksSince = -1f;
                 if (SharedRun.IsOver(Progress(__instance), its.HostsOver) && its.HostsOver != SharedRun.Progress(1, true)) // that one: EndsAsTheHosts
                 {
-                    Vanish.Invoke(__instance, null);
+                    __instance.DestroyKnight();
                     if (its.HostFoundNone) ShotTargetSync.GoesForNobody(__instance);
                     return;
                 }
             }
-            int left = StrikesLeft(__instance);
+            int left = __instance.hitCount;
             if (left < __state.Left) Note(__instance, "ends");
             if (left >= __state.Left || left <= 0 || !NetManager.SessionActive) return;
             var target = ShotTargetSync.TargetOf(__instance);
@@ -488,14 +479,14 @@ namespace WolMultiplayer
                 Vector2 stands = target.transform.position;
                 _targets.Sees(Number(target), Time.time, stands.x, stands.y);
             }
-            if (Struck(__instance))
+            if (__instance.moveDone)
             {
                 path.Run.Strikes();
                 if (path.Run.Step(path.Pace * Time.fixedDeltaTime, out float overX, out float overY)) __instance.rigidbody2D.position += UpToWall(__instance.rigidbody2D.position, new Vector2(overX, overY));
                 return true;
             }
             var body = __instance.rigidbody2D;
-            bool dashes = Dashes(__instance);
+            bool dashes = __instance.dashStarted;
             if (!dashes) path.Ran = body.position - path.End;
             float still = dashes || path.Held ? 0f : SharedRun.Glides(body.velocity.magnitude, body.drag, path.Gathers - path.Pace * (Time.time - path.EndAt));
             float lacks = SharedRun.Lacks(path.Run.HostsGlide, path.Ran.magnitude, still);

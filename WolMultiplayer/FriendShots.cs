@@ -40,8 +40,7 @@ namespace WolMultiplayer
 
         private static readonly List<Held> _held = new List<Held>();
         private static readonly Dictionary<Type, bool> _plain = new Dictionary<Type, bool>();
-        private static readonly MethodInfo Execute = AccessTools.Method(typeof(Attack), "ExecuteAttack");
-        private static readonly MethodInfo Announce = AccessTools.Method(typeof(Attack), "AnnounceCollisionEvent");
+        private static readonly MethodInfo Execute = AccessTools.Method(typeof(Attack), nameof(Attack.ExecuteAttack));
         private static bool _applying;
 
 #if DEBUG
@@ -55,8 +54,8 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             h.Patch(Execute, prefix: new HarmonyMethod(typeof(FriendShots), nameof(MayStrike)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Shuriken), "HandleHomingMovement"), prefix: new HarmonyMethod(typeof(FriendShots), nameof(MayTurnOn)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Arrow), "FixedUpdate"), prefix: new HarmonyMethod(typeof(FriendShots), nameof(MayGoOut)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Shuriken), nameof(Shuriken.HandleHomingMovement)), prefix: new HarmonyMethod(typeof(FriendShots), nameof(MayTurnOn)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Arrow), nameof(Arrow.FixedUpdate)), prefix: new HarmonyMethod(typeof(FriendShots), nameof(MayGoOut)));
         }
 
         private static bool Stands(Projectile shot)
@@ -68,15 +67,13 @@ namespace WolMultiplayer
         // An arrow counts the steps of its flight: with each its light goes out a little and it gets slower. In those in which it stands for the host's word it does neither.
         private static bool MayGoOut(Arrow __instance) => _held.Count == 0 || !Stands(__instance);
 
-        private static readonly AccessTools.FieldRef<Shuriken, ChaosQuickStopwatch?> Homes = AccessTools.FieldRefAccess<Shuriken, ChaosQuickStopwatch?>("durationStopwatch");
-
         // A shuriken turns towards its wizard in every step of the physics, also while it stands still for the host's word (HostsWord.StandStill): it flew on another way than the
         // host's. So it keeps its way, and the time in which it homes stands still with it, as that of its flight. One that the own blade took is put where the host's
         // is by now (OwnTakes): its time runs on.
         private static bool MayTurnOn(Shuriken __instance)
         {
             if (!IsGuest || __instance.updateVelocity || __instance.rigidbody2D.velocity != Vector2.zero) return true;
-            if (__instance.rigidbody2D.simulated && !Stands(__instance) && Homes(__instance) is ChaosQuickStopwatch clock) ChaosStopwatch.AddToRemaingTime(clock.ID, Time.fixedDeltaTime, true);
+            if (__instance.rigidbody2D.simulated && !Stands(__instance) && __instance.durationStopwatch is ChaosQuickStopwatch clock) ChaosStopwatch.AddToRemaingTime(clock.ID, Time.fixedDeltaTime, true);
             return false;
         }
 
@@ -197,8 +194,8 @@ namespace WolMultiplayer
             {
                 // One that this blow has killed is hit by nothing any more, but the shot has its blast.
                 var id = held.Target.GetComponent<EnemyNetId>();
-                if (id != null && id.HostDead) Announce.Invoke(held.Attack, new object[] { held.Touched, held.Target });
-                else Execute.Invoke(held.Attack, new object[] { held.Touched });
+                if (id != null && id.HostDead) held.Attack.AnnounceCollisionEvent(held.Touched, held.Target);
+                else held.Attack.ExecuteAttack(held.Touched);
             }
             finally { _applying = false; }
             SistersFlyOn(shot, held.Target);

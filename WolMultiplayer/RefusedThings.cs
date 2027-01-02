@@ -39,119 +39,119 @@ namespace WolMultiplayer
         private static readonly Maker[] Makers =
         {
             // By their own kinds: a thing is known by its exact one, and there is no ward that is only a Ward.
-            new Maker(typeof(Player.BaseWardState), "CreateWard", typeof(FireWard), typeof(WaterWard), typeof(EarthWard),
+            new Maker(typeof(Player.BaseWardState), nameof(Player.BaseWardState.CreateWard), typeof(FireWard), typeof(WaterWard), typeof(EarthWard),
                 typeof(WindWard), typeof(LightningWard), typeof(ChaosWard)),
-            new Maker(typeof(Player.UseBaseMinion), "SummonMinion", typeof(FireMinion), typeof(WaterMinion), typeof(EarthMinion),
+            new Maker(typeof(Player.UseBaseMinion), nameof(Player.UseBaseMinion.SummonMinion), typeof(FireMinion), typeof(WaterMinion), typeof(EarthMinion),
                 typeof(WindMinion), typeof(LightningMinion), typeof(ChaosMinion)),
             // The other helpers. WizardHelpers would wait two seconds for the host's (soak-versus-4p 2026-12-29_22-02-09, 79.4 and 158.8 s).
-            new Maker(typeof(Player.UseSeekers), "CreateSeeker", typeof(FlameSeeker), typeof(IceSeeker), typeof(EarthSeeker), typeof(WindSeeker), typeof(ThunderSeeker)),
-            new Maker(typeof(Player.PhantomMageDash), "OnEnter", typeof(PhantomMage)),
-            new Maker(typeof(Player.VineDash), "SpawnDrill", typeof(EarthDrillProjectile)),
-            new Maker(typeof(Player.DashState), "OnEnter", typeof(AirChannel), typeof(WindSlam)),
-            new Maker(typeof(Player.AirTrapDash), "OnExit", typeof(AirSlideTrap), typeof(WindBurst)), // the blow that ends the dash sets it, with a burst that names nobody
-            new Maker(typeof(Player.ChainedDash), "CreateChain", typeof(ChainedDashOrb)),
-            new Maker(typeof(Player.ChaosCloneDash), "CreateDashAttack", typeof(ChaosDashAttack)),
-            new Maker(typeof(Player.ChaosCloneDash), "CreateClone", typeof(ChaosClone)),
-            new Maker(typeof(Player.EarthDashState), "OnEnter", typeof(EarthWave)),
-            new Maker(typeof(Player.FireDashState), "OnEnter", typeof(FireWall)),
+            new Maker(typeof(Player.UseSeekers), nameof(Player.UseSeekers.CreateSeeker), typeof(FlameSeeker), typeof(IceSeeker), typeof(EarthSeeker), typeof(WindSeeker), typeof(ThunderSeeker)),
+            new Maker(typeof(Player.PhantomMageDash), nameof(Player.PhantomMageDash.OnEnter), typeof(PhantomMage)),
+            new Maker(typeof(Player.VineDash), nameof(Player.VineDash.SpawnDrill), typeof(EarthDrillProjectile)),
+            new Maker(typeof(Player.DashState), nameof(Player.DashState.OnEnter), typeof(AirChannel), typeof(WindSlam)),
+            new Maker(typeof(Player.AirTrapDash), nameof(Player.AirTrapDash.OnExit), typeof(AirSlideTrap), typeof(WindBurst)), // the blow that ends the dash sets it, with a burst that names nobody
+            new Maker(typeof(Player.ChainedDash), nameof(Player.ChainedDash.CreateChain), typeof(ChainedDashOrb)),
+            new Maker(typeof(Player.ChaosCloneDash), nameof(Player.ChaosCloneDash.CreateDashAttack), typeof(ChaosDashAttack)),
+            new Maker(typeof(Player.ChaosCloneDash), nameof(Player.ChaosCloneDash.CreateClone), typeof(ChaosClone)),
+            new Maker(typeof(Player.EarthDashState), nameof(Player.EarthDashState.OnEnter), typeof(EarthWave)),
+            new Maker(typeof(Player.FireDashState), nameof(Player.FireDashState.OnEnter), typeof(FireWall)),
             // They strike nobody, and burst by themselves 0.23 s after the dash began (moments-versus 2026-12-29_03-08-54, 55.5 s, on both guests).
             // The wizard has one pair for good, which begins nothing as it is made: read from its field with each cast (ByField).
-            new Maker(typeof(Player.FrostWingDash), "CreateWings", typeof(FrostWing)),
-            new Maker(typeof(Player.FireMineDash), "OnEnter", typeof(FireMine)),
-            new Maker(typeof(Player.IceDashState), "CreateIceDecoy", typeof(IceDecoy)),
-            new Maker(typeof(Player.LightningShadowDash), "OnEnter", typeof(LightningShadow)),
-            new Maker(typeof(Player.MagmaBombDash), "OnEnter", typeof(MagmaBomb)),
-            new Maker(typeof(Player.PoisonDash), "CreatePoisonBomb", typeof(PoisonBomb)),
-            new Maker(typeof(Player.SlicingFieldDash), "OnEnter", typeof(SlicingBarrageField)),
-            new Maker(typeof(Player.UseAirTrailState), "OnEnter", typeof(AirTrail)),
-            new Maker(typeof(Player.WaterDash), "CreateWaterBall", typeof(WaterBallProjectile)),
-            new Maker(typeof(Player.SummonDecoyDash), "OnEnter", typeof(DecoyDash)),
+            new Maker(typeof(Player.FrostWingDash), nameof(Player.FrostWingDash.CreateWings), typeof(FrostWing)),
+            new Maker(typeof(Player.FireMineDash), nameof(Player.FireMineDash.OnEnter), typeof(FireMine)),
+            new Maker(typeof(Player.IceDashState), nameof(Player.IceDashState.CreateIceDecoy), typeof(IceDecoy)),
+            new Maker(typeof(Player.LightningShadowDash), nameof(Player.LightningShadowDash.OnEnter), typeof(LightningShadow)),
+            new Maker(typeof(Player.MagmaBombDash), nameof(Player.MagmaBombDash.OnEnter), typeof(MagmaBomb)),
+            new Maker(typeof(Player.PoisonDash), nameof(Player.PoisonDash.CreatePoisonBomb), typeof(PoisonBomb)),
+            new Maker(typeof(Player.SlicingFieldDash), nameof(Player.SlicingFieldDash.OnEnter), typeof(SlicingBarrageField)),
+            new Maker(typeof(Player.UseAirTrailState), nameof(Player.UseAirTrailState.OnEnter), typeof(AirTrail)),
+            new Maker(typeof(Player.WaterDash), nameof(Player.WaterDash.CreateWaterBall), typeof(WaterBallProjectile)),
+            new Maker(typeof(Player.SummonDecoyDash), nameof(Player.SummonDecoyDash.OnEnter), typeof(DecoyDash)),
             // A copy of the wizard and a fist that go on by themselves: they stayed on a guest after a refusal (refused-sweep on
             // combined-444). Noted as they are made, so also when an earlier cast was a moment before.
-            new Maker(typeof(Player.UseChaosDrop), "CreateDropClone", typeof(ChaosDropClone)),
-            new Maker(typeof(Player.UseChaosLunge), "CreateLungeClone", typeof(ChaosLungeClone)),
-            new Maker(typeof(Player.FreezingLungeState), "CreateFreezingLunge", typeof(FreezingLungeFist)),
+            new Maker(typeof(Player.UseChaosDrop), nameof(Player.UseChaosDrop.CreateDropClone), typeof(ChaosDropClone)),
+            new Maker(typeof(Player.UseChaosLunge), nameof(Player.UseChaosLunge.CreateLungeClone), typeof(ChaosLungeClone)),
+            new Maker(typeof(Player.FreezingLungeState), nameof(Player.FreezingLungeState.CreateFreezingLunge), typeof(FreezingLungeFist)),
             // Arcana: what strikes or stands by itself once made. A refused cast comes this far only on a slow line.
-            new Maker(typeof(Player.CircleStrikeState), "CreateAquaVortex", typeof(AquaVortex)),
-            new Maker(typeof(Player.SummonIceSwordState), "ExecuteSkill", typeof(IceSword)),
-            new Maker(typeof(Player.SummonLightningStormState), "OnEnter", typeof(LightningStorm)),
-            new Maker(typeof(Player.SummonMeteorStrikeState), "CreateMeteorStrike", typeof(MeteorStrike)),
-            new Maker(typeof(Player.SummonMeteorStrikeState), "CreateMeteorCloud", typeof(MeteorRainCloud)),
-            new Maker(typeof(Player.SummonStoneWallState), "OnEnter", typeof(StoneWall)),
-            new Maker(typeof(Player.SummonTornadoState), "SpawnTornado", typeof(Tornado)),
-            new Maker(typeof(Player.SummonTumbleFistState), "CreateTumbleFist", typeof(TumbleFist)),
-            new Maker(typeof(Player.UseAeroRing), "ExecuteSkill", typeof(AeroRing)),
-            new Maker(typeof(Player.UseAquaBlitz), "CreateAquaBlitz", typeof(AquaBlitzBall)),
-            new Maker(typeof(Player.UseBlazingBlitz), "CreateFlamePillar", typeof(FirePillar)),
-            new Maker(typeof(Player.UseChaosBeam), "CreateChaosBeamOrb", typeof(ChaosBeamOrb)),
-            new Maker(typeof(Player.UseChaosLunge), "CreateChaosLunge", typeof(ChaosLunge)),
-            new Maker(typeof(Player.UseChaosNullifier), "ExecuteSkill", typeof(ChaosNullifier)),
-            new Maker(typeof(Player.UseChessPiece), "CreateChessPiece", typeof(ChessPiece)),
-            new Maker(typeof(Player.UseCreepingTendril), "CreateCreepingTendril", typeof(CreepingTendril)),
-            new Maker(typeof(Player.UseDragonBreath), "CreateDragonBreath", typeof(DragonBreath)),
-            new Maker(typeof(Player.UseDragonGrade), "CreateChaos", typeof(DragonGrade)),
-            new Maker(typeof(Player.UseDragonGrade), "CreateBlast", typeof(DragonBreath)),
-            new Maker(typeof(Player.UseDragonGrade), "CreateDive", typeof(DragonStomp)),
-            new Maker(typeof(Player.UseDragonGrade), "CreateSurge", typeof(AquaDragon)),
-            new Maker(typeof(Player.UseEarthJump), "CreateEarthExplosion", typeof(EarthExplosion), typeof(UnstableGround)),
-            new Maker(typeof(Player.UseFireBeam), "CreateFireBeam", typeof(FireBeam)),
-            new Maker(typeof(Player.UseFireBlastState), "ExecuteSkill", typeof(FireBlast)),
-            new Maker(typeof(Player.UseFlameLeap), "CreateFireWall", typeof(FireWall)),
-            new Maker(typeof(Player.UseFlameLeap), "CreateFlamePillar", typeof(FirePillar)),
-            new Maker(typeof(Player.UseFlameSwirl), "CreateFlameSwirl", typeof(FlameSwirl)),
-            new Maker(typeof(Player.UseFrostBlock), "CreateFrostBlock", typeof(FrostBlock)), // it bursts 0.6 s later all the same
-            new Maker(typeof(Player.UseFrostBlock), "CreateIceTrap", typeof(IceTrap)),
-            new Maker(typeof(Player.UseFrostSwing), "CreateFrostSwing", typeof(FrostSwing)),
-            new Maker(typeof(Player.UseHeroicLeap), "CreateTornado", typeof(Tornado)),
-            new Maker(typeof(Player.UseMortalCoil), "InitMortalCoil", typeof(MortalCoil)),
-            new Maker(typeof(Player.UseMortalCoil), "CreateChaosStorm", typeof(ChaosCircle)),
-            new Maker(typeof(Player.UseLightningFist), "OnEnter", typeof(LightningFist)),
-            new Maker(typeof(Player.UsePentaVortex), "ExecuteFireAttack", typeof(CircleBurner)),
-            new Maker(typeof(Player.UsePentaVortex), "CreateEarthExplosion", typeof(EarthExplosion)),
-            new Maker(typeof(Player.UsePentaVortex), "CreateLightningBurst", typeof(LightningStrike), typeof(LightningBurst)),
-            new Maker(typeof(Player.UsePentaVortex), "ExecuteIceAttack", typeof(FrostFanProjectile)),
-            new Maker(typeof(Player.UsePhantomArchers), "CreateArcher", typeof(PhantomArcher)),
-            new Maker(typeof(Player.UsePhantomKnights), "ExecuteSkill", typeof(PhantomKnight)),
-            new Maker(typeof(Player.UsePhantomLancers), "ExecuteSkill", typeof(PhantomLancer)),
-            new Maker(typeof(Player.UsePhantomSummoners), "CreateSummoner", typeof(PhantomSummoner)),
-            new Maker(typeof(Player.UsePiercingShock), "CreatePiercingShock", typeof(PiercingShock)),
-            new Maker(typeof(Player.UsePiercingShock), "CreateLightningStrike", typeof(LightningStrike)),
-            new Maker(typeof(Player.UsePiercingShock), "CreateLightningStream", typeof(LightningStream)),
-            new Maker(typeof(Player.UsePlantBarrage), "CreatePlantBarrage", typeof(PlantBarrage)),
+            new Maker(typeof(Player.CircleStrikeState), nameof(Player.CircleStrikeState.CreateAquaVortex), typeof(AquaVortex)),
+            new Maker(typeof(Player.SummonIceSwordState), nameof(Player.SummonIceSwordState.ExecuteSkill), typeof(IceSword)),
+            new Maker(typeof(Player.SummonLightningStormState), nameof(Player.SummonLightningStormState.OnEnter), typeof(LightningStorm)),
+            new Maker(typeof(Player.SummonMeteorStrikeState), nameof(Player.SummonMeteorStrikeState.CreateMeteorStrike), typeof(MeteorStrike)),
+            new Maker(typeof(Player.SummonMeteorStrikeState), nameof(Player.SummonMeteorStrikeState.CreateMeteorCloud), typeof(MeteorRainCloud)),
+            new Maker(typeof(Player.SummonStoneWallState), nameof(Player.SummonStoneWallState.OnEnter), typeof(StoneWall)),
+            new Maker(typeof(Player.SummonTornadoState), nameof(Player.SummonTornadoState.SpawnTornado), typeof(Tornado)),
+            new Maker(typeof(Player.SummonTumbleFistState), nameof(Player.SummonTumbleFistState.CreateTumbleFist), typeof(TumbleFist)),
+            new Maker(typeof(Player.UseAeroRing), nameof(Player.UseAeroRing.ExecuteSkill), typeof(AeroRing)),
+            new Maker(typeof(Player.UseAquaBlitz), nameof(Player.UseAquaBlitz.CreateAquaBlitz), typeof(AquaBlitzBall)),
+            new Maker(typeof(Player.UseBlazingBlitz), nameof(Player.UseBlazingBlitz.CreateFlamePillar), typeof(FirePillar)),
+            new Maker(typeof(Player.UseChaosBeam), nameof(Player.UseChaosBeam.CreateChaosBeamOrb), typeof(ChaosBeamOrb)),
+            new Maker(typeof(Player.UseChaosLunge), nameof(Player.UseChaosLunge.CreateChaosLunge), typeof(ChaosLunge)),
+            new Maker(typeof(Player.UseChaosNullifier), nameof(Player.UseChaosNullifier.ExecuteSkill), typeof(ChaosNullifier)),
+            new Maker(typeof(Player.UseChessPiece), nameof(Player.UseChessPiece.CreateChessPiece), typeof(ChessPiece)),
+            new Maker(typeof(Player.UseCreepingTendril), nameof(Player.UseCreepingTendril.CreateCreepingTendril), typeof(CreepingTendril)),
+            new Maker(typeof(Player.UseDragonBreath), nameof(Player.UseDragonBreath.CreateDragonBreath), typeof(DragonBreath)),
+            new Maker(typeof(Player.UseDragonGrade), nameof(Player.UseDragonGrade.CreateChaos), typeof(DragonGrade)),
+            new Maker(typeof(Player.UseDragonGrade), nameof(Player.UseDragonGrade.CreateBlast), typeof(DragonBreath)),
+            new Maker(typeof(Player.UseDragonGrade), nameof(Player.UseDragonGrade.CreateDive), typeof(DragonStomp)),
+            new Maker(typeof(Player.UseDragonGrade), nameof(Player.UseDragonGrade.CreateSurge), typeof(AquaDragon)),
+            new Maker(typeof(Player.UseEarthJump), nameof(Player.UseEarthJump.CreateEarthExplosion), typeof(EarthExplosion), typeof(UnstableGround)),
+            new Maker(typeof(Player.UseFireBeam), nameof(Player.UseFireBeam.CreateFireBeam), typeof(FireBeam)),
+            new Maker(typeof(Player.UseFireBlastState), nameof(Player.UseFireBlastState.ExecuteSkill), typeof(FireBlast)),
+            new Maker(typeof(Player.UseFlameLeap), nameof(Player.UseFlameLeap.CreateFireWall), typeof(FireWall)),
+            new Maker(typeof(Player.UseFlameLeap), nameof(Player.UseFlameLeap.CreateFlamePillar), typeof(FirePillar)),
+            new Maker(typeof(Player.UseFlameSwirl), nameof(Player.UseFlameSwirl.CreateFlameSwirl), typeof(FlameSwirl)),
+            new Maker(typeof(Player.UseFrostBlock), nameof(Player.UseFrostBlock.CreateFrostBlock), typeof(FrostBlock)), // it bursts 0.6 s later all the same
+            new Maker(typeof(Player.UseFrostBlock), nameof(Player.UseFrostBlock.CreateIceTrap), typeof(IceTrap)),
+            new Maker(typeof(Player.UseFrostSwing), nameof(Player.UseFrostSwing.CreateFrostSwing), typeof(FrostSwing)),
+            new Maker(typeof(Player.UseHeroicLeap), nameof(Player.UseHeroicLeap.CreateTornado), typeof(Tornado)),
+            new Maker(typeof(Player.UseMortalCoil), nameof(Player.UseMortalCoil.InitMortalCoil), typeof(MortalCoil)),
+            new Maker(typeof(Player.UseMortalCoil), nameof(Player.UseMortalCoil.CreateChaosStorm), typeof(ChaosCircle)),
+            new Maker(typeof(Player.UseLightningFist), nameof(Player.UseLightningFist.OnEnter), typeof(LightningFist)),
+            new Maker(typeof(Player.UsePentaVortex), nameof(Player.UsePentaVortex.ExecuteFireAttack), typeof(CircleBurner)),
+            new Maker(typeof(Player.UsePentaVortex), nameof(Player.UsePentaVortex.CreateEarthExplosion), typeof(EarthExplosion)),
+            new Maker(typeof(Player.UsePentaVortex), nameof(Player.UsePentaVortex.CreateLightningBurst), typeof(LightningStrike), typeof(LightningBurst)),
+            new Maker(typeof(Player.UsePentaVortex), nameof(Player.UsePentaVortex.ExecuteIceAttack), typeof(FrostFanProjectile)),
+            new Maker(typeof(Player.UsePhantomArchers), nameof(Player.UsePhantomArchers.CreateArcher), typeof(PhantomArcher)),
+            new Maker(typeof(Player.UsePhantomKnights), nameof(Player.UsePhantomKnights.ExecuteSkill), typeof(PhantomKnight)),
+            new Maker(typeof(Player.UsePhantomLancers), nameof(Player.UsePhantomLancers.ExecuteSkill), typeof(PhantomLancer)),
+            new Maker(typeof(Player.UsePhantomSummoners), nameof(Player.UsePhantomSummoners.CreateSummoner), typeof(PhantomSummoner)),
+            new Maker(typeof(Player.UsePiercingShock), nameof(Player.UsePiercingShock.CreatePiercingShock), typeof(PiercingShock)),
+            new Maker(typeof(Player.UsePiercingShock), nameof(Player.UsePiercingShock.CreateLightningStrike), typeof(LightningStrike)),
+            new Maker(typeof(Player.UsePiercingShock), nameof(Player.UsePiercingShock.CreateLightningStream), typeof(LightningStream)),
+            new Maker(typeof(Player.UsePlantBarrage), nameof(Player.UsePlantBarrage.CreatePlantBarrage), typeof(PlantBarrage)),
             // A burst goes off by itself a moment after it is made. The leap ends in one, also when a blow ends it (refused-sweep-fire
             // 2026-12-28_12-24-59: "a fire blast 0.00 s" on both guests).
-            new Maker(typeof(Player.UseRisingDragon), "StopVortexEffects", typeof(FlameBurst)),
+            new Maker(typeof(Player.UseRisingDragon), nameof(Player.UseRisingDragon.StopVortexEffects), typeof(FlameBurst)),
             // One without damage is found by nobody else: it stood on both guests, and not on the host (moments-3 2026-12-29_01-30-36, shot.press.death.guest).
-            new Maker(typeof(Player.UseFlameWolf), "OnTargetHit", typeof(FlameBurst)),
-            new Maker(typeof(Player.UseFlameWolf), "CreateAttackBurst", typeof(FlameBurst)),
-            new Maker(typeof(Player.FireDashState), "CreateBurst", typeof(FlameBurst)),
-            new Maker(typeof(Player.UseBlazingBlitz), "CreateUltBurst", typeof(FlameBurst)),
-            new Maker(typeof(Player.UseFireBombard), "CreateThrownFireball", typeof(FlameBurst)),
-            new Maker(typeof(Player.UseRisingDragon), "OnEnter", typeof(FlameBurst)),
-            new Maker(typeof(Player.UseFrostSurf), "BurstAttack", typeof(IceBurst)),
-            new Maker(typeof(Player.UseVineJump), "OnKickHit", typeof(EarthBurst)),
-            new Maker(typeof(Player.UseElectricAura), "CreateGroundShock", typeof(LightningBurst)),
-            new Maker(typeof(Player.UseMagSphere), "OnEnter", typeof(LightningBurst), typeof(MagSphere)), // the field strikes nobody, but bends shots for seconds
-            new Maker(typeof(Player.UsePiercingShock), "HandleLightningStreams", typeof(LightningBurst)),
-            new Maker(typeof(Player.UseThunderDrop), "Update", typeof(LightningBurst), typeof(ThunderBlast)),
-            new Maker(typeof(Player.UseVoltSplinter), "OnEnter", typeof(LightningBurst)),
-            new Maker(typeof(Player.UseShatterStone), "StartSkillPrep", typeof(ShatterStone)),
-            new Maker(typeof(Player.UseShockLace), "ExecuteSkill", typeof(ShockLace)),
-            new Maker(typeof(Player.UseShockNova), "CreateShockNova", typeof(ShockNova)),
-            new Maker(typeof(Player.UseShockWhip), "CreateThunderBlast", typeof(ThunderBlast)),
-            new Maker(typeof(Player.UseShockWhip), "CreateGroundShock", typeof(LightningStrike), typeof(LightningBurst)),
-            new Maker(typeof(Player.UseSlicingBarrage), "CreateSlicingBarrage", typeof(SlicingBarrage)),
-            new Maker(typeof(Player.UseThunderAnchor), "ExecuteSkill", typeof(ThunderAnchor)),
-            new Maker(typeof(Player.UseThunderDrop), "OnEnter", typeof(LightningStrike)),
-            new Maker(typeof(Player.UseThunderDrop), "CreateThunderJavelin", typeof(ThunderJavelin)),
-            new Maker(typeof(Player.UseTornadoKick), "CreateTornado", typeof(TornadoKickBase)),
-            new Maker(typeof(Player.UseVoidShift), "CreateVoidShift", typeof(VoidShift)),
-            new Maker(typeof(Player.UseVortexOrbital), "CreateVortexOrbital", typeof(VortexOrbital)),
-            new Maker(typeof(Player.UseVortexWave), "ExecuteSkill", typeof(VortexWave)),
-            new Maker(typeof(Player.UseWaterBlast), "CreateWaterBlast", typeof(WaterBlast)),
-            new Maker(typeof(Player.UseWaterSlam), "ThrowVortexBomb", typeof(AquaVortexBomb)),
-            new Maker(typeof(Player.UseWhirlingAxe), "CreateWhirlingAxe", typeof(WhirlingAxe)),
-            new Maker(typeof(Player.UseWindSlam), "CreateWindSlam", typeof(WindSlam)),
+            new Maker(typeof(Player.UseFlameWolf), nameof(Player.UseFlameWolf.OnTargetHit), typeof(FlameBurst)),
+            new Maker(typeof(Player.UseFlameWolf), nameof(Player.UseFlameWolf.CreateAttackBurst), typeof(FlameBurst)),
+            new Maker(typeof(Player.FireDashState), nameof(Player.FireDashState.CreateBurst), typeof(FlameBurst)),
+            new Maker(typeof(Player.UseBlazingBlitz), nameof(Player.UseBlazingBlitz.CreateUltBurst), typeof(FlameBurst)),
+            new Maker(typeof(Player.UseFireBombard), nameof(Player.UseFireBombard.CreateThrownFireball), typeof(FlameBurst)),
+            new Maker(typeof(Player.UseRisingDragon), nameof(Player.UseRisingDragon.OnEnter), typeof(FlameBurst)),
+            new Maker(typeof(Player.UseFrostSurf), nameof(Player.UseFrostSurf.BurstAttack), typeof(IceBurst)),
+            new Maker(typeof(Player.UseVineJump), nameof(Player.UseVineJump.OnKickHit), typeof(EarthBurst)),
+            new Maker(typeof(Player.UseElectricAura), nameof(Player.UseElectricAura.CreateGroundShock), typeof(LightningBurst)),
+            new Maker(typeof(Player.UseMagSphere), nameof(Player.UseMagSphere.OnEnter), typeof(LightningBurst), typeof(MagSphere)), // the field strikes nobody, but bends shots for seconds
+            new Maker(typeof(Player.UsePiercingShock), nameof(Player.UsePiercingShock.HandleLightningStreams), typeof(LightningBurst)),
+            new Maker(typeof(Player.UseThunderDrop), nameof(Player.UseThunderDrop.Update), typeof(LightningBurst), typeof(ThunderBlast)),
+            new Maker(typeof(Player.UseVoltSplinter), nameof(Player.UseVoltSplinter.OnEnter), typeof(LightningBurst)),
+            new Maker(typeof(Player.UseShatterStone), nameof(Player.UseShatterStone.StartSkillPrep), typeof(ShatterStone)),
+            new Maker(typeof(Player.UseShockLace), nameof(Player.UseShockLace.ExecuteSkill), typeof(ShockLace)),
+            new Maker(typeof(Player.UseShockNova), nameof(Player.UseShockNova.CreateShockNova), typeof(ShockNova)),
+            new Maker(typeof(Player.UseShockWhip), nameof(Player.UseShockWhip.CreateThunderBlast), typeof(ThunderBlast)),
+            new Maker(typeof(Player.UseShockWhip), nameof(Player.UseShockWhip.CreateGroundShock), typeof(LightningStrike), typeof(LightningBurst)),
+            new Maker(typeof(Player.UseSlicingBarrage), nameof(Player.UseSlicingBarrage.CreateSlicingBarrage), typeof(SlicingBarrage)),
+            new Maker(typeof(Player.UseThunderAnchor), nameof(Player.UseThunderAnchor.ExecuteSkill), typeof(ThunderAnchor)),
+            new Maker(typeof(Player.UseThunderDrop), nameof(Player.UseThunderDrop.OnEnter), typeof(LightningStrike)),
+            new Maker(typeof(Player.UseThunderDrop), nameof(Player.UseThunderDrop.CreateThunderJavelin), typeof(ThunderJavelin)),
+            new Maker(typeof(Player.UseTornadoKick), nameof(Player.UseTornadoKick.CreateTornado), typeof(TornadoKickBase)),
+            new Maker(typeof(Player.UseVoidShift), nameof(Player.UseVoidShift.CreateVoidShift), typeof(VoidShift)),
+            new Maker(typeof(Player.UseVortexOrbital), nameof(Player.UseVortexOrbital.CreateVortexOrbital), typeof(VortexOrbital)),
+            new Maker(typeof(Player.UseVortexWave), nameof(Player.UseVortexWave.ExecuteSkill), typeof(VortexWave)),
+            new Maker(typeof(Player.UseWaterBlast), nameof(Player.UseWaterBlast.CreateWaterBlast), typeof(WaterBlast)),
+            new Maker(typeof(Player.UseWaterSlam), nameof(Player.UseWaterSlam.ThrowVortexBomb), typeof(AquaVortexBomb)),
+            new Maker(typeof(Player.UseWhirlingAxe), nameof(Player.UseWhirlingAxe.CreateWhirlingAxe), typeof(WhirlingAxe)),
+            new Maker(typeof(Player.UseWindSlam), nameof(Player.UseWindSlam.CreateWindSlam), typeof(WindSlam)),
         };
 
         private static readonly HashSet<Type> RowKinds = new HashSet<Type>(Makers.SelectMany(m => m.Makes));
@@ -298,7 +298,7 @@ namespace WolMultiplayer
             foreach (var one in _refused)
             {
                 var arcana = GameController.playerScripts[one.Slot]?.assignedSkills;
-                if (arcana == null || !(arcana[one.Skill] is Player.FrostWingDash dash) || Wings(dash) != __instance) continue;
+                if (arcana == null || !(arcana[one.Skill] is Player.FrostWingDash dash) || dash.frostWing != __instance) continue;
                 NoteAfterTheWord(one.Slot, AttackDice.LastCast(one.Slot, one.Skill), "the burst of the wings");
                 return;
             }
@@ -322,15 +322,15 @@ namespace WolMultiplayer
                 yield return () => Watch(h, one);
             foreach (var kind in Makers.SelectMany(m => m.Makes).Concat(Doves).Distinct())
                 yield return () => Watch(h, kind, _births);
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(MagicianHat), "OnSkillEnter"),
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(MagicianHat), nameof(MagicianHat.OnSkillEnter)),
                 prefix: new HarmonyMethod(typeof(RefusedThings), nameof(RelicBegins)), postfix: new HarmonyMethod(typeof(RefusedThings), nameof(After)), finalizer: new HarmonyMethod(typeof(RefusedThings), nameof(GivesBack)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(MoveSpeedUpPerCD), "OnSkillUse"),
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(MoveSpeedUpPerCD), nameof(MoveSpeedUpPerCD.OnSkillUse)),
                 prefix: new HarmonyMethod(typeof(RefusedThings), nameof(SpeedBegins)), postfix: new HarmonyMethod(typeof(RefusedThings), nameof(After)), finalizer: new HarmonyMethod(typeof(RefusedThings), nameof(GivesBack)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(FireMinion), "PlaySpawnEffect"),
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(FireMinion), nameof(FireMinion.PlaySpawnEffect)),
                 prefix: new HarmonyMethod(typeof(RefusedThings), nameof(SpawnBegins)), postfix: new HarmonyMethod(typeof(RefusedThings), nameof(After)), finalizer: new HarmonyMethod(typeof(RefusedThings), nameof(GivesBack)));
 #if DEBUG
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(FrostWing), "EndAnim"), postfix: new HarmonyMethod(typeof(RefusedThings), nameof(NoteWings)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(FireExplosion), "Explode"), postfix: new HarmonyMethod(typeof(RefusedThings), nameof(NoteBlast)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(FrostWing), nameof(FrostWing.EndAnim)), postfix: new HarmonyMethod(typeof(RefusedThings), nameof(NoteWings)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(FireExplosion), nameof(FireExplosion.Explode)), postfix: new HarmonyMethod(typeof(RefusedThings), nameof(NoteBlast)));
             foreach (string each in Blasts.Split(' '))
             {
                 string blast = each;
@@ -360,12 +360,12 @@ namespace WolMultiplayer
         {
             // One with neither Awake nor Start is read from its state's field (ByField).
             var birth = BornBy.TryGetValue(kind, out string told) ? AccessTools.Method(kind, told) ?? throw new MissingMethodException(kind.Name, told)
-                : Declared(kind, "Awake");
+                : Declared(kind, nameof(BlizzardIcicle.Awake));
             // Told by name, the game calls it itself: a small one Mono writes into its caller, and the patch is never run. MeteorRain.SetSkillInfo,
             // 15 bytes, was: no rain was ever noted, and it burst on a guest's screen after its cast was refused (refused-sweep-fire 2026-12-28_10-33-02).
             if (told != null && birth!.GetMethodBody()?.GetILAsByteArray().Length < InlinedBelow)
                 throw new InvalidOperationException($"{kind.Name}.{told} is small enough to be written into its caller: note what it makes in another way");
-            if (birth == null && (birth = Declared(kind, "Start")) != null) _atStart.Add(kind);
+            if (birth == null && (birth = Declared(kind, nameof(ChaosCircle.Start))) != null) _atStart.Add(kind);
             // The row of the wings stood here for a day and noted nothing (738).
             if (birth == null && !ByField.ContainsKey(kind)) throw new InvalidOperationException($"nothing sees a {kind.Name} begin, so its row notes nothing: name its field in ByField");
             if (birth != null && births.Add(birth)) h.Patch(birth, postfix: new HarmonyMethod(typeof(RefusedThings), nameof(Born)));
@@ -439,7 +439,7 @@ namespace WolMultiplayer
         {
             __state = _now;
             // Its wings were taken back with a refused cast. Whatever has become of the session: the game never switches them on again itself.
-            if (__instance is Player.FrostWingDash dash && Wings(dash) is FrostWing wings && wings != null && !wings.gameObject.activeSelf) wings.gameObject.SetActive(true);
+            if (__instance is Player.FrostWingDash dash && dash.frostWing is FrostWing wings && wings != null && !wings.gameObject.activeSelf) wings.gameObject.SetActive(true);
             // A minion that is made here by the host's word is real there (REVIEW-450, L6).
             _now = Watched(__instance.parent) && !WizardHelpers.Creating
                 ? new Making { Wizard = __instance.parent, State = __instance, Makes = _makes[__originalMethod],
@@ -500,17 +500,11 @@ namespace WolMultiplayer
 
         private static readonly HashSet<System.Reflection.MethodBase> _births = new HashSet<System.Reflection.MethodBase>();
 
-        private static readonly AccessTools.FieldRef<Player.ChaosCloneDash, ChaosDashAttack> DashAttack =
-            AccessTools.FieldRefAccess<Player.ChaosCloneDash, ChaosDashAttack>("currentDA");
-
-        private static readonly AccessTools.FieldRef<Player.FrostWingDash, FrostWing> Wings =
-            AccessTools.FieldRefAccess<Player.FrostWingDash, FrostWing>("frostWing");
-
         // Kinds with neither Awake nor Start, so that no patch sees them begin: the field of their arcana that names them.
         private static readonly Dictionary<Type, Func<Player.SkillState, Component?>> ByField = new Dictionary<Type, Func<Player.SkillState, Component?>>
         {
-            { typeof(ChaosDashAttack), state => state is Player.ChaosCloneDash dash ? DashAttack(dash) : null },
-            { typeof(FrostWing), state => state is Player.FrostWingDash dash ? Wings(dash) : null },
+            { typeof(ChaosDashAttack), state => state is Player.ChaosCloneDash dash ? dash.currentDA : null },
+            { typeof(FrostWing), state => state is Player.FrostWingDash dash ? dash.frostWing : null },
         };
 
         private static void Born(Component __instance)
@@ -594,10 +588,8 @@ namespace WolMultiplayer
                     return;
                 }
         }
-#endif
 
-        private static readonly AccessTools.FieldRef<Player.UseBaseMinion, List<BasicMinion>> Minions =
-            AccessTools.FieldRefAccess<Player.UseBaseMinion, List<BasicMinion>>("minionList");
+#endif
 
         // The game keeps the wizard's summons in lists. Of the minions it lets the oldest go when there are too many, and only if
         // that one is still there: one that was destroyed here would keep its place for good, and no later one would ever go.
@@ -616,7 +608,7 @@ namespace WolMultiplayer
             if (made is BasicMinion minion)
             {
                 foreach (var arcana in wizard.assignedSkills)
-                    if (arcana is Player.UseBaseMinion state && state.skillID == thing.Skill) Minions(state)?.Remove(minion);
+                    if (arcana is Player.UseBaseMinion state && state.skillID == thing.Skill) state.minionList?.Remove(minion);
             }
         }
 
@@ -679,7 +671,7 @@ namespace WolMultiplayer
         internal static void KeepOfAPlainDash(Player wizard, int skill, CastId cast)
         {
             if (!(wizard.assignedSkills[skill] is Player.ChaosCloneDash dash) || !AttackDice.LastCast(wizard.playerID, skill).Equals(cast)) return;
-            var slash = DashAttack(dash);
+            var slash = dash.currentDA;
             if (slash == null) return;
             HandOver(wizard.playerID, slash);
             RefusedAttacks.Keep(slash);

@@ -24,10 +24,10 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossChaosSummonState), "SpawnLaserOrb"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossChaosSummonState), nameof(FinalBoss.FinalBossChaosSummonState.SpawnLaserOrb)),
                     prefix: new HarmonyMethod(typeof(LaserOrbs), nameof(CallBegins)),
                     finalizer: new HarmonyMethod(typeof(LaserOrbs), nameof(CallEnds)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(LaserOrb.LaserOrbAttackState), "WindupUpdate"), prefix: new HarmonyMethod(typeof(LaserOrbs), nameof(MayCharge)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(LaserOrb.LaserOrbAttackState), nameof(LaserOrb.LaserOrbAttackState.WindupUpdate)), prefix: new HarmonyMethod(typeof(LaserOrbs), nameof(MayCharge)));
         }
 
         private static bool MayCharge(LaserOrb.LaserOrbAttackState __instance)

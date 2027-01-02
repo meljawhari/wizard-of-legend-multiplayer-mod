@@ -28,12 +28,12 @@ namespace WolMultiplayer.AutoTest
             Wrong = "";
             _now = false;
             var h = F4Patches.Harmony;
-            h.Patch(AccessTools.DeclaredMethod(typeof(PlayerCharacterSelectUI), "SpawnPlayer"), prefix: Own(nameof(Begins)), postfix: Own(nameof(Joins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(LoadingScreen), "Disable"), prefix: Own(nameof(Begins)), postfix: Own(nameof(LevelBegins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), "OnTriggerEnter2D"), prefix: Own(nameof(Begins)), postfix: Own(nameof(RoomCalls)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Entity), "GetAvailableNearbyLocation"), prefix: Own(nameof(Draw)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PlayerCharacterSelectUI), nameof(PlayerCharacterSelectUI.SpawnPlayer)), prefix: Own(nameof(Begins)), postfix: Own(nameof(Joins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(LoadingScreen), nameof(LoadingScreen.Disable)), prefix: Own(nameof(Begins)), postfix: Own(nameof(LevelBegins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), nameof(BossRoomEventHandler.OnTriggerEnter2D)), prefix: Own(nameof(Begins)), postfix: Own(nameof(RoomCalls)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Entity), nameof(Entity.GetAvailableNearbyLocation)), prefix: Own(nameof(Draw)));
             h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.SpawnAllyPortal)), prefix: Own(nameof(PortalOpens)));
-            h.Patch(AccessTools.Method(typeof(AnimEffect), "Play"), prefix: Own(nameof(RingShows)));
+            h.Patch(AccessTools.Method(typeof(AnimEffect), nameof(AnimEffect.Play)), prefix: Own(nameof(RingShows)));
         }
 
         private static HarmonyMethod Own(string name) => new HarmonyMethod(typeof(SetDownWatch), name);

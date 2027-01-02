@@ -38,34 +38,34 @@ namespace WolMultiplayer
 
         private static readonly Later[] Methods =
         {
-            new Later(typeof(BasicMinion), "Update"),
+            new Later(typeof(BasicMinion), nameof(BasicMinion.Update)),
             // The blow of an earth minion's leap comes as its rock lands, outside its update.
-            new Later(typeof(EarthMinion.EarthMinionAttackState), "HandleLanding"),
-            new Later(typeof(AirSentry), "Update"),
-            new Later(typeof(AirSentry), "ResetProjectile"), // the arrows it still holds as it ends
-            new Later(typeof(LightningSword), "CreateSummon"),
-            new Later(typeof(LightningFist), "FixedUpdate"),
-            new Later(typeof(LightningFist), "Activate"),
-            new Later(typeof(LightningFist), "Disable"), // its last burst, also of a cast that a blow stops
-            new Later(AccessTools.Inner(typeof(Turret), "AttackState"), "Update"),
-            new Later(AccessTools.Inner(typeof(ProjectileFamiliar), "AttackState"), "FireProjectile"),
-            new Later(AccessTools.Inner(typeof(ChaosLungeClone), "CloneLungeState"), "OnEnter"),
-            new Later(typeof(ChaosWard), "CreateChaosCircle", typeof(ChaosPillar)),
-            new Later(typeof(ChaosWard), "CreateChaosCluster"),
-            new Later(typeof(ChaosBall), "Start"), // the signature's ball makes its small ones here
-            new Later(typeof(ChaosBall), "CreateChaosPillar", typeof(ChaosPillar)),
+            new Later(typeof(EarthMinion.EarthMinionAttackState), nameof(EarthMinion.EarthMinionAttackState.HandleLanding)),
+            new Later(typeof(AirSentry), nameof(AirSentry.Update)),
+            new Later(typeof(AirSentry), nameof(AirSentry.ResetProjectile)), // the arrows it still holds as it ends
+            new Later(typeof(LightningSword), nameof(LightningSword.CreateSummon)),
+            new Later(typeof(LightningFist), nameof(LightningFist.FixedUpdate)),
+            new Later(typeof(LightningFist), nameof(LightningFist.Activate)),
+            new Later(typeof(LightningFist), nameof(LightningFist.Disable)), // its last burst, also of a cast that a blow stops
+            new Later(typeof(Turret.AttackState), nameof(Turret.AttackState.Update)),
+            new Later(typeof(ProjectileFamiliar.AttackState), nameof(ProjectileFamiliar.AttackState.FireProjectile)),
+            new Later(typeof(ChaosLungeClone.CloneLungeState), nameof(ChaosLungeClone.CloneLungeState.OnEnter)),
+            new Later(typeof(ChaosWard), nameof(ChaosWard.CreateChaosCircle), typeof(ChaosPillar)),
+            new Later(typeof(ChaosWard), nameof(ChaosWard.CreateChaosCluster)),
+            new Later(typeof(ChaosBall), nameof(ChaosBall.Start)), // the signature's ball makes its small ones here
+            new Later(typeof(ChaosBall), nameof(ChaosBall.CreateChaosPillar), typeof(ChaosPillar)),
             // The falling dragon of Dragon Grade comes down before a late refusal: its pillar and circle are named by nothing.
-            new Later(typeof(DragonGrade), "CreatePillar", typeof(ChaosPillar)),
-            new Later(typeof(DragonGrade), "CreateCircle", typeof(ChaosCircle)),
-            new Later(typeof(DragonGrade), "CreateExplosion"),
-            new Later(typeof(ChaosCluster), "OnLanding"), // its secondary clusters
-            new Later(typeof(ChaosCluster), "CreateChaosPillar", typeof(ChaosPillar)),
-            new Later(typeof(ChaosDropClone), "CreateChaosPillar", typeof(ChaosPillar)),
-            new Later(typeof(ChaosDropClone), "CreateChaosDrop"),
-            new Later(typeof(ChaosDropClone), "CreateChaosHado"),
-            new Later(typeof(BoltClaymore), "SpawnLightningStrike", typeof(LightningStrike)), // it names no attack
-            new Later(typeof(LightningStrike), "Start"), // its burst
-            new Later(typeof(Blizzard), "SpawnIcicle", typeof(BlizzardIcicle)), // they fell and broke after the blizzard was gone
+            new Later(typeof(DragonGrade), nameof(DragonGrade.CreatePillar), typeof(ChaosPillar)),
+            new Later(typeof(DragonGrade), nameof(DragonGrade.CreateCircle), typeof(ChaosCircle)),
+            new Later(typeof(DragonGrade), nameof(DragonGrade.CreateExplosion)),
+            new Later(typeof(ChaosCluster), nameof(ChaosCluster.OnLanding)), // its secondary clusters
+            new Later(typeof(ChaosCluster), nameof(ChaosCluster.CreateChaosPillar), typeof(ChaosPillar)),
+            new Later(typeof(ChaosDropClone), nameof(ChaosDropClone.CreateChaosPillar), typeof(ChaosPillar)),
+            new Later(typeof(ChaosDropClone), nameof(ChaosDropClone.CreateChaosDrop)),
+            new Later(typeof(ChaosDropClone), nameof(ChaosDropClone.CreateChaosHado)),
+            new Later(typeof(BoltClaymore), nameof(BoltClaymore.SpawnLightningStrike), typeof(LightningStrike)), // it names no attack
+            new Later(typeof(LightningStrike), nameof(LightningStrike.Start)), // its burst
+            new Later(typeof(Blizzard), nameof(Blizzard.SpawnIcicle), typeof(BlizzardIcicle)), // they fell and broke after the blizzard was gone
         };
 
         // Coroutines of an arcana or of its thing that make something. They go on after their cast, also after a newer press.
@@ -74,18 +74,18 @@ namespace WolMultiplayer
         // Whirlwind's wind, which asks itself whether the cast is over.
         private static readonly Later[] Coroutines =
         {
-            new Later(typeof(Player.UseChaosSwordStorm), "SpawnSwords"),
-            new Later(typeof(Player.SummonTornadoState), "SummonControlnado"),
-            new Later(typeof(Player.SummonMeteorStrikeState), "CreateMeteorStorm"),
-            new Later(typeof(Player.SummonHomingMissilesState), "CreateHomingCloud"),
-            new Later(typeof(Player.UseChaosStasis), "HandleStatis"),
-            new Later(typeof(Player.UseFireBeam), "FireBeamArc"),
-            new Later(typeof(Player.UseThunderDrop), "CreateThunderField"),
-            new Later(typeof(Player.UseWaterBlast), "SummonWaterBlasts"),
-            new Later(typeof(Player.ThunderDash), "CreateLightningStrike"),
-            new Later(typeof(Player.IceDashState), "DelayedClone"),
-            new Later(typeof(BoltClaymore), "Detonation"),
-            new Later(typeof(IceWaveBase), "CreateReturnWave"),
+            new Later(typeof(Player.UseChaosSwordStorm), nameof(Player.UseChaosSwordStorm.SpawnSwords)),
+            new Later(typeof(Player.SummonTornadoState), nameof(Player.SummonTornadoState.SummonControlnado)),
+            new Later(typeof(Player.SummonMeteorStrikeState), nameof(Player.SummonMeteorStrikeState.CreateMeteorStorm)),
+            new Later(typeof(Player.SummonHomingMissilesState), nameof(Player.SummonHomingMissilesState.CreateHomingCloud)),
+            new Later(typeof(Player.UseChaosStasis), nameof(Player.UseChaosStasis.HandleStatis)),
+            new Later(typeof(Player.UseFireBeam), nameof(Player.UseFireBeam.FireBeamArc)),
+            new Later(typeof(Player.UseThunderDrop), nameof(Player.UseThunderDrop.CreateThunderField)),
+            new Later(typeof(Player.UseWaterBlast), nameof(Player.UseWaterBlast.SummonWaterBlasts)),
+            new Later(typeof(Player.ThunderDash), nameof(Player.ThunderDash.CreateLightningStrike)),
+            new Later(typeof(Player.IceDashState), nameof(Player.IceDashState.DelayedClone)),
+            new Later(typeof(BoltClaymore), nameof(BoltClaymore.Detonation)),
+            new Later(typeof(IceWaveBase), nameof(IceWaveBase.CreateReturnWave)),
         };
 
         private static readonly Type[] RainOfClouds = { typeof(MeteorRain) };
@@ -152,16 +152,16 @@ namespace WolMultiplayer
         private static void PatchGiven(Harmony h)
         {
             // A sentry, a turret and a familiar that shoots are given their arcana, and no attack of their own.
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), "Init"), postfix: new HarmonyMethod(typeof(CastMakers), nameof(SentryStands)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Turret), "Start"), postfix: new HarmonyMethod(typeof(CastMakers), nameof(TurretStands)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ProjectileFamiliar), "InitParams"), postfix: new HarmonyMethod(typeof(CastMakers), nameof(FamiliarComes)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), nameof(AirSentry.Init)), postfix: new HarmonyMethod(typeof(CastMakers), nameof(SentryStands)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Turret), nameof(Turret.Start)), postfix: new HarmonyMethod(typeof(CastMakers), nameof(TurretStands)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ProjectileFamiliar), nameof(ProjectileFamiliar.InitParams)), postfix: new HarmonyMethod(typeof(CastMakers), nameof(FamiliarComes)));
             // A cluster and a wave have no attack of their own, and are given their arcana here. A wave that stays turns its
             // columns on again one after another, so it goes itself.
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosCluster), "SetSkillInfo"), postfix: new HarmonyMethod(typeof(CastMakers), nameof(ArcanaGiven)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Wave), "SetSkillData"), postfix: new HarmonyMethod(typeof(CastMakers), nameof(ArcanaGiven)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosCluster), nameof(ChaosCluster.SetSkillInfo)), postfix: new HarmonyMethod(typeof(CastMakers), nameof(ArcanaGiven)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Wave), nameof(Wave.SetSkillData)), postfix: new HarmonyMethod(typeof(CastMakers), nameof(ArcanaGiven)));
             RefusedThings.WatchBirths(h, Methods.SelectMakes());
             // A cloud's rain is read from the cloud: its SetSkillInfo is written into the caller, and no patch of it runs.
-            h.Patch(AccessTools.DeclaredMethod(typeof(MeteorRainCloud), "CreateMeteorRain"), postfix: new HarmonyMethod(typeof(CastMakers), nameof(RainMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MeteorRainCloud), nameof(MeteorRainCloud.CreateMeteorRain)), postfix: new HarmonyMethod(typeof(CastMakers), nameof(RainMade)));
         }
 
         private static System.Reflection.MethodBase Watch(Harmony h, Type? type, string method, Type[] makes, HarmonyMethod before, HarmonyMethod after)
@@ -249,9 +249,6 @@ namespace WolMultiplayer
 
         private static readonly List<UnderWay> _underWay = new List<UnderWay>();
 
-        private static readonly AccessTools.FieldRef<Player.UseChaosStasis, ChaosQuickStopwatch> StasisTime =
-            AccessTools.FieldRefAccess<Player.UseChaosStasis, ChaosQuickStopwatch>("stasisTimer");
-
         /// <summary>
         /// Guest: the host's wizard did not cast with this press. What its arcana still does step by step stops. To take back only what
         /// each step had made was not enough: a storm of swords opened and closed swords for 1.7 s more (chaos 470, 129.8 s) and shared
@@ -274,7 +271,7 @@ namespace WolMultiplayer
                 // Its last steps give the enemies back that it holds, so it goes on to these at once.
                 if (one.Arcana is Player.UseChaosStasis stasis)
                 {
-                    StasisTime(stasis).IsRunning = false;
+                    stasis.stasisTimer.IsRunning = false;
                     continue;
                 }
                 _underWay.RemoveAt(i);
@@ -314,12 +311,10 @@ namespace WolMultiplayer
 
         internal static bool IsUnderWay(Player.SkillState arcana) =>
             _underWay.Exists(one => ReferenceEquals(one.Arcana, arcana) && RefusedAttacks.Knows(one.Steps)); // for stun-edge
+
 #endif
 
-        private static readonly AccessTools.FieldRef<MeteorRainCloud, MeteorRain> Rain =
-            AccessTools.FieldRefAccess<MeteorRainCloud, MeteorRain>("curMeteorRain");
-
-        private static void RainMade(MeteorRainCloud __instance) => RefusedThings.MadeLater(Rain(__instance));
+        private static void RainMade(MeteorRainCloud __instance) => RefusedThings.MadeLater(__instance.curMeteorRain);
 
         private static void SentryStands(AirSentry __instance, string __2)
         {
@@ -345,12 +340,9 @@ namespace WolMultiplayer
         private static void TurretStands(Turret __instance)
         {
             if (!NetManager.IsConnected || NetManager.IsHost || WizardHelpers.Creating) return;
-            var wizard = TurretWizard(__instance);
-            if (wizard != null) RefusedAttacks.Makes(__instance, wizard.playerID, TurretArcana(__instance));
+            var wizard = __instance.parentPlayer;
+            if (wizard != null) RefusedAttacks.Makes(__instance, wizard.playerID, __instance.skillID);
         }
-
-        private static readonly AccessTools.FieldRef<Turret, Player> TurretWizard = AccessTools.FieldRefAccess<Turret, Player>("parentPlayer");
-        private static readonly AccessTools.FieldRef<Turret, string> TurretArcana = AccessTools.FieldRefAccess<Turret, string>("skillID");
 
         // __0, __1: the category and the arcana in both methods.
         private static void ArcanaGiven(Component __instance, string __0, string __1)

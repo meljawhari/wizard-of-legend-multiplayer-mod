@@ -90,7 +90,7 @@ namespace WolMultiplayer.AutoTest
                 Controller = ReInput.controllers.CreateCustomController(_source, _name)
                     ?? throw new InvalidOperationException("Rewired made no " + _name);
                 InputController.SysPlayer.controllers.AddController(Controller, true); // where the game puts a new one
-                Tell("OnControllerConnected");
+                Tell((game, news) => game.OnControllerConnected(news));
             }
 
             /// <summary>Rewired reports only real ones, so the game's own handlers are called here.</summary>
@@ -98,17 +98,17 @@ namespace WolMultiplayer.AutoTest
             {
                 _down.Clear();
                 _stick = Vector2.zero;
-                Tell("OnControllerDisconnected");
+                Tell((game, news) => game.OnControllerDisconnected(news));
                 ReInput.controllers.DestroyCustomController(Controller);
                 Controller = null;
             }
 
-            private void Tell(string handler)
+            private void Tell(Action<InputController, ControllerStatusChangedEventArgs> handler)
             {
-                var news = Activator.CreateInstance(typeof(ControllerStatusChangedEventArgs), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                var news = (ControllerStatusChangedEventArgs)Activator.CreateInstance(typeof(ControllerStatusChangedEventArgs), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
                     null, new object[] { _name, Controller!.id, Controller.type }, null);
                 foreach (var game in Resources.FindObjectsOfTypeAll<InputController>())
-                    AccessTools.Method(typeof(InputController), handler).Invoke(game, new[] { news });
+                    handler(game, news);
             }
 
             internal void Set(string button, bool down)
@@ -163,12 +163,12 @@ namespace WolMultiplayer.AutoTest
             ReInput.configuration.ignoreInputWhenAppNotInFocus = false; // test windows stay in the background
 
             // The game knows a keyboard by its type.
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(ChaosInputDevice), "SetPrimaryController"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(ChaosInputDevice), nameof(ChaosInputDevice.SetPrimaryController)),
                 prefix: new HarmonyMethod(typeof(SimulatedInput), nameof(AsKeyboard)));
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(InputInjector), "FollowLastUsed"),
                 prefix: new HarmonyMethod(typeof(SimulatedInput), nameof(FollowKeys)));
             // It counts joysticks and the keyboard only, and gives a wizard to a player who has one.
-            F4Patches.Harmony.Patch(AccessTools.PropertyGetter(typeof(ChaosInputDevice), "controllerCount"),
+            F4Patches.Harmony.Patch(AccessTools.PropertyGetter(typeof(ChaosInputDevice), nameof(ChaosInputDevice.controllerCount)),
                 postfix: new HarmonyMethod(typeof(SimulatedInput), nameof(CountOurs)));
             Keys.PlugIn();
             Pad.PlugIn();

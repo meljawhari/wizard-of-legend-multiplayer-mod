@@ -21,10 +21,6 @@ namespace WolMultiplayer.AutoTest
         private const int Tries = 8;
         private const float LimitSec = 10f, StartedSec = 0.5f, PhaseSec = 0.75f, LookSec = 0.6f, BeforeSec = 0.03f;
 
-        private static readonly AccessTools.FieldRef<Hazard, Hazard.ActivationState> At =
-            AccessTools.FieldRefAccess<Hazard, Hazard.ActivationState>("currentState");
-        private static readonly System.Reflection.FieldInfo Phase = AccessTools.Field(typeof(Hazard), "gRapidAltPri");
-
         private HazardRoom? _group;
         private Hazard? _wall;
         private int _begun;  // rounds of this group on this screen
@@ -91,7 +87,7 @@ namespace WolMultiplayer.AutoTest
             _wall = Make("HazardFireWall", at, _group.transform).GetComponent<Hazard>();
             _wall.activationType = Hazard.ActivationType.Timer;
             _wall.timerType = Hazard.TimerType.GRapidAlt;
-            AccessTools.Field(typeof(Hazard), "isGlobalAltPrimary").SetValue(_wall, true);
+            _wall.isGlobalAltPrimary = true;
         }
 
         private static GameObject Make(string name, Vector3 at, Transform parent) =>
@@ -99,11 +95,11 @@ namespace WolMultiplayer.AutoTest
 
         protected override void Obey(string[] order, bool isNew, float now)
         {
-            var phase = (Hazard.ActivationState)Phase.GetValue(null);
+            var phase = Hazard.gRapidAltPri;
             if (phase != _phase) _turnedAt = Time.time;
             _phase = phase;
             // A round has begun with its warning, or with its fire if the warning was already over.
-            bool runs = _wall != null && _wall.activationType == Hazard.ActivationType.Timer && At(_wall) != Hazard.ActivationState.Deactivated;
+            bool runs = _wall != null && _wall.activationType == Hazard.ActivationType.Timer && _wall.currentState != Hazard.ActivationState.Deactivated;
             if (runs && !_was) _begun++;
             _was = runs;
             if (Test.IsHostRole) return;

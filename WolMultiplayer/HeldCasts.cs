@@ -22,8 +22,8 @@ namespace WolMultiplayer
 
         private static void Patch(HarmonyLib.Harmony h)
         {
-            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.ParryState), "OnEnter"), prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCasts), nameof(ParryBegins)));
-            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.ParryState), "FixedUpdate"), prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCasts), nameof(ParryMayEnd)));
+            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.ParryState), nameof(Player.ParryState.OnEnter)), prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCasts), nameof(ParryBegins)));
+            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.ParryState), nameof(Player.ParryState.FixedUpdate)), prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCasts), nameof(ParryMayEnd)));
         }
 
         private static void ParryBegins(Player ___parent)

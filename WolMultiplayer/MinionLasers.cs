@@ -14,7 +14,6 @@ namespace WolMultiplayer
     internal static class MinionLasers
     {
         private const float BlastDelay = 0.35f; // as in the game
-        private static readonly AccessTools.FieldRef<ChaosMinion, Transform> Core = AccessTools.FieldRefAccess<ChaosMinion, Transform>("coreTrans");
         private static readonly List<ushort> _fired = new List<ushort>();
         private static bool _firing; // host
 
@@ -41,9 +40,9 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosMinion.ChaosMinionIdleState), "OnChase"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosMinion.ChaosMinionIdleState), nameof(ChaosMinion.ChaosMinionIdleState.OnChase)),
                 prefix: new HarmonyMethod(typeof(MinionLasers), nameof(MayFire)), finalizer: new HarmonyMethod(typeof(MinionLasers), nameof(HasFired)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosMinion), "CreateLaserBeam"), postfix: new HarmonyMethod(typeof(MinionLasers), nameof(Fired)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosMinion), nameof(ChaosMinion.CreateLaserBeam)), postfix: new HarmonyMethod(typeof(MinionLasers), nameof(Fired)));
         }
 
         private static bool MayFire(ChaosMinion ___parent)
@@ -72,7 +71,7 @@ namespace WolMultiplayer
             foreach (ushort direction in directions)
             {
                 MinionLasersWire.Vector(direction, out float x, out float y);
-                minion.CreateLaserBeam(Core(minion).position, new Vector2(x, y)).AutoBlast(BlastDelay);
+                minion.CreateLaserBeam(minion.coreTrans.position, new Vector2(x, y)).AutoBlast(BlastDelay);
             }
             minion.anim.Play(WizardHelpers.AttackState, -1, 0f);
         }

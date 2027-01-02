@@ -7,7 +7,8 @@ namespace WolMultiplayer.AutoTest
 {
     // menus-steam-start (1 instance): "Set Up Steam Invites". An installation by hand has no such line. As if a mod manager had started
     // the game, each device and the mouse reach it, copy the loader's arguments and nothing else, and go back. In three window
-    // shapes the window is on the screen and its steps have room. The text goes to the test, not into the computer's clipboard.
+    // shapes the window is on the screen and its steps have room. Once copied, the line is called "Steam Invites Help", also at the next start
+    // with the same arguments, and its window says what to do if it was never pasted. With another profile it is to be set up again. The text goes to the test, not into the computer's clipboard.
     internal sealed partial class MenuDevicesProof
     {
         private const string ManagerTarget = "C:\\Mod Manager\\My Profile\\BepInEx\\core\\BepInEx.Preloader.dll";
@@ -18,6 +19,12 @@ namespace WolMultiplayer.AutoTest
             "WizardOfLegend.exe", "--doorstop-enable", "true", "--doorstop-target", ManagerTarget, "-screen-width", "1280",
             "--doorstop-enable", "true", "--doorstop-target", ManagerTarget, "+connect_lobby", "42",
         };
+
+        private static readonly string[] OtherProfile =
+        {
+            "WizardOfLegend.exe", "--doorstop-enable", "true", "--doorstop-target", "C:\\Mod Manager\\Other Profile\\BepInEx\\core\\BepInEx.Preloader.dll",
+        };
+        private static string WithLine(string label) => $"Host Game|Join Game|{label}|{SettingsMenu.Title}|Back";
 
         private static bool StepsOpen => LobbyScreen.Current == LobbyScreen.View.SteamStart;
         private static string PanelLabels => string.Join("|", PanelItems.Select(item => item.Label()).Where(label => label != "").ToArray());
@@ -39,11 +46,12 @@ namespace WolMultiplayer.AutoTest
             yield return Tap(DPad, "cancel");
             yield return LookSec;
 
-            SteamStart.StartedWith(ManagerStart);
             foreach (var way in Ways)
             {
                 string name = "steam-start." + way.Name;
                 copied = "";
+                SteamStart.Forget();
+                SteamStart.StartedWith(ManagerStart);
                 yield return IntoPanel(title, way);
                 yield return To(way, SteamStart.Label, () => PanelLine() == SteamStart.Label);
                 yield return Tap(way, "confirm");
@@ -58,7 +66,32 @@ namespace WolMultiplayer.AutoTest
                 yield return Tap(way, "cancel");
                 yield return LookSec;
                 Check(name + ".back", !LobbyScreen.IsOpen && title.currentMenuIndex == OnlineAt && NetManager.State == ConnectionState.Idle, "back in the title menu");
+
+                // Steam starts the game with the pasted line: the same arguments. A test without the way back would not see who never pasted.
+                copied = "";
+                SteamStart.StartedWith(ManagerStart);
+                yield return IntoPanel(title, way);
+                string labels = PanelLabels;
+                Check(name + ".nothing-to-do", labels == WithLine("Steam Invites Help"), labels);
+                yield return To(way, "Steam Invites Help", () => PanelLine() == "Steam Invites Help");
+                yield return Tap(way, "confirm");
+                yield return MenuDriver.Until("the window with the help", 3f, () => StepsOpen);
+                yield return LookSec;
+                Check(name + ".help", LobbyLine() == "Copy Again" && LobbyScreen.StatusText == SteamStart.Again && copied == "", $"{LobbyLine()}: {LobbyScreen.StatusText}");
+                yield return Tap(way, "confirm");
+                yield return LookSec;
+                Check(name + ".copies-again", copied == WantedLine && LobbyScreen.StatusText == SteamStart.Copied, copied);
+                yield return Tap(way, "cancel");
+                yield return LookSec;
             }
+
+            string kept = SteamStart.Kept;
+            Check("steam-start.keeps-no-folder", kept.Length == 8 && kept.All(c => "0123456789ABCDEF".IndexOf(c) >= 0), kept);
+            SteamStart.StartedWith(OtherProfile);
+            yield return IntoPanel(title, DPad);
+            Check("steam-start.other-profile", PanelLabels == WithLine(SteamStart.Label), PanelLabels);
+            yield return Tap(DPad, "cancel");
+            yield return LookSec;
 
             foreach (int[] wanted in OtherShapes)
             {
@@ -68,6 +101,8 @@ namespace WolMultiplayer.AutoTest
                 yield return 1f;
                 string name = $"steam-start.{shape[0]}x{shape[1]}";
                 int before = copies;
+                SteamStart.Forget();
+                SteamStart.StartedWith(ManagerStart);
                 yield return IntoPanel(title, DPad);
                 yield return ClickOn(PanelText(SteamStart.Label));
                 yield return MenuDriver.Until("the window by mouse", 3f, () => StepsOpen);
@@ -81,7 +116,18 @@ namespace WolMultiplayer.AutoTest
                 yield return LookSec;
                 yield return ClickAndLeave(LobbyText("Back"));
                 Check(name + ".back", !LobbyScreen.IsOpen && title.currentMenuIndex == OnlineAt, "back in the title menu");
+
+                yield return IntoPanel(title, DPad);
+                yield return ClickOn(PanelText("Steam Invites Help"));
+                yield return MenuDriver.Until("the help by mouse", 3f, () => StepsOpen);
+                yield return LookSec;
+                string help = StepsFault() + Outside(typeof(LobbyScreen));
+                Check(name + ".help", help == "" && LobbyScreen.StatusText == SteamStart.Again && LobbyLine() == "Copy Again", $"{help} {LobbyLine()}");
+                Plugin.Log.LogInfo("[AUTOTEST-CAPTURE] label=steam-help-" + shape[0]);
+                yield return LookSec;
+                yield return ClickAndLeave(LobbyText("Back"));
             }
+            SteamStart.Forget();
             SteamStart.Clipboard = null;
         }
 

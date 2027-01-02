@@ -16,8 +16,9 @@ namespace WolMultiplayer.Network
         private static readonly string[] On = { "--doorstop-enable", "--doorstop-enabled" };
         private static readonly string[] Target = { "--doorstop-target", "--doorstop-target-assembly" };
 
-        /// <summary>"" if nobody gave the loader a place: an installation by hand.</summary>
-        public static string From(string[] arguments)
+        /// <summary>"" if nobody gave the loader a place: an installation by hand. Given twice with different places, the one from which
+        /// the mod was loaded now (<paramref name="loadedFrom"/>, the loader's folder) counts, or else the last.</summary>
+        public static string From(string[] arguments, string loadedFrom = "")
         {
             var names = new List<string>();
             var values = new Dictionary<string, string>();
@@ -25,8 +26,11 @@ namespace WolMultiplayer.Network
             {
                 if (!arguments[i].StartsWith(Loader, StringComparison.Ordinal) || arguments[i + 1].StartsWith("--", StringComparison.Ordinal)) continue;
                 // Twice, if Steam added this very line to what the manager gives: once is enough.
-                if (!values.ContainsKey(arguments[i])) names.Add(arguments[i]);
-                values[arguments[i]] = arguments[++i];
+                // After a move of the manager's folder Steam still adds the old place, and the order of the two is Steam's.
+                string name = arguments[i], value = arguments[++i];
+                if (!values.TryGetValue(name, out string before)) names.Add(name);
+                else if (LiesIn(before, loadedFrom)) continue;
+                values[name] = value;
             }
             if (!Has(values, On, value => value.Equals("true", StringComparison.OrdinalIgnoreCase))) return "";
             if (!Has(values, Target, value => value.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))) return "";
@@ -42,6 +46,17 @@ namespace WolMultiplayer.Network
                 else line.Append(value);
             }
             return line.ToString();
+        }
+
+        private static bool LiesIn(string file, string folder) => folder != ""
+            && file.Replace('/', '\\').StartsWith(folder.Replace('/', '\\').TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>What is kept of a copied line, to know it again: eight digits, from which nobody gets the folder back.</summary>
+        public static string Checksum(string line)
+        {
+            uint hash = 2166136261; // FNV-1a; GetHashCode is not promised to stay the same
+            foreach (char c in line) hash = unchecked((hash ^ c) * 16777619);
+            return hash.ToString("X8", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private static bool Has(Dictionary<string, string> values, string[] names, Predicate<string> right)

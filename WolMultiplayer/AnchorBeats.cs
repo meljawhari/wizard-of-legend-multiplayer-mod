@@ -41,9 +41,7 @@ namespace WolMultiplayer
         private static readonly List<Anchor> _anchors = new List<Anchor>();
         private static readonly List<Told> _told = new List<Told>(); // guest: of archers that have died
 
-        private static readonly AccessTools.FieldRef<ThunderAnchor, bool> BeginsLater = AccessTools.FieldRefAccess<ThunderAnchor, bool>("startDelayed");
-
-        private static readonly MethodInfo Shoot = AccessTools.DeclaredMethod(typeof(ThunderAnchor), "ShootLightningStream");
+        private static readonly MethodInfo Shoot = AccessTools.DeclaredMethod(typeof(ThunderAnchor), nameof(ThunderAnchor.ShootLightningStream));
 
         private struct Asking
         {
@@ -60,8 +58,8 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(AnchorBeats), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderArcher.ThunderArcherThunderAnchorState), "CreateThunderAnchor"), postfix: Own(nameof(Thrown)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderAnchor), "FixedUpdate"), prefix: Own(nameof(MayStep)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderArcher.ThunderArcherThunderAnchorState), nameof(ThunderArcher.ThunderArcherThunderAnchorState.CreateThunderAnchor)), postfix: Own(nameof(Thrown)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderAnchor), nameof(ThunderAnchor.FixedUpdate)), prefix: Own(nameof(MayStep)));
             h.Patch(Shoot, prefix: Own(nameof(MayAsk)), transpiler: Own(nameof(AsksForLife)));
         }
 
@@ -130,10 +128,10 @@ namespace WolMultiplayer
                 bool up = !gone && one.Of!.CurrentHealthValue > 0;
                 if (!gone && !up && OwnActionPrediction.Played.Waited(one.Since, Time.unscaledTime) < WaitSec) continue;
                 _asking.RemoveAt(i);
-                if (gone) continue;
+                if (gone || one.It == null) continue;
                 if (up) ThrottledLog.Info("anchor-rises", "[Shots] an anchor strikes after all: its wizard got up as it landed");
                 _asksAgain = true;
-                try { Shoot.Invoke(one.It, null); }
+                try { one.It.ShootLightningStream(); }
                 finally { _asksAgain = false; }
             }
         }
@@ -150,7 +148,7 @@ namespace WolMultiplayer
         {
             int left = thrower.CurrentHealthValue;
             if (!NetManager.IsConnected || !(_anchors.Find(a => ReferenceEquals(a.It, anchor)) is Anchor one)) return left;
-            one.Late = BeginsLater(anchor) ? 1 : 0;
+            one.Late = anchor.startDelayed ? 1 : 0;
             if (left <= 0)
             {
                 if (NetManager.IsHost || !_told.Exists(t => ReferenceEquals(t.Of, thrower) && one.Beats + one.Late < t.Beats))
@@ -183,7 +181,7 @@ namespace WolMultiplayer
             _told.RemoveAll(t => t.Of == null);
             _told.Add(new Told { Of = thrower, Beats = beats });
             foreach (var one in _anchors.ToArray())
-                if (one.TurnedAway && one.It != null && ReferenceEquals(one.Of, thrower)) Shoot.Invoke(one.It, null); // it asks again, and LifeFor knows the word now
+                if (one.TurnedAway && one.It != null && ReferenceEquals(one.Of, thrower)) one.It.ShootLightningStream(); // it asks again, and LifeFor knows the word now
         }
     }
 }

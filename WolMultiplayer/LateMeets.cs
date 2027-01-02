@@ -50,59 +50,17 @@ namespace WolMultiplayer
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(652, "what arcana still do", Tick); // the word is followed at 651
 
-        // The game's own, all found as the mod starts: a wrong name shows then, and not only when a word comes late.
-        private static readonly Type Row = AccessTools.Inner(typeof(Player.TeleStrikeState), "TSHVars");
-        private static FieldInfo ReboundRocks = null!, RockHit = null!, RockGone = null!, BoltsMet = null!, LightningNow = null!, StrikeCount = null!, RowClock = null!, WhipTargets = null!, WhipStart = null!,
-            KickTornado = null!, DrillNow = null!, DrillWay = null!, Signature = null!, ShieldNow = null!, ShieldGoesWith = null!;
-        private static MethodInfo MakeStreams = null!, MakeStream = null!, EndSparks = null!, EndFlashes = null!, MakeStrike = null!, MakeShock = null!, MakeBlast = null!, MakeTornado = null!,
-            MakeDrill = null!, MakeBurst = null!, MakePillar = null!;
-        private static ConstructorInfo MakeRow = null!;
-
-        private static void FindMembers()
-        {
-            FieldInfo Field(Type type, string name) => AccessTools.Field(type, name) ?? throw new MissingFieldException(type.Name, name);
-            MethodInfo Method(Type type, string name) => AccessTools.DeclaredMethod(type, name) ?? throw new MissingMethodException(type.Name, name);
-            ReboundRocks = Field(typeof(Player.UseEarthRebound), "erList");
-            RockHit = Field(typeof(EarthRebound), "targetHit");
-            RockGone = Field(typeof(EarthRebound), "destroyQueued");
-            BoltsMet = Field(typeof(Player.UsePiercingShock), "targetHitCount");
-            LightningNow = Field(typeof(Player.UsePiercingShock), "lsList");
-            StrikeCount = Field(typeof(Player.TeleStrikeState), "hitCount");
-            RowClock = Field(Row, "stopwatchID");
-            WhipTargets = Field(typeof(Player.UseShockWhip), "targetList");
-            WhipStart = Field(typeof(Player.UseShockWhip), "startPos");
-            KickTornado = Field(typeof(Player.UseTornadoKick), "currentTK");
-            DrillNow = Field(typeof(Player.UseEarthDrill), "currentED");
-            DrillWay = Field(typeof(Player.UseEarthDrill), "drillVector");
-            Signature = Field(typeof(Player), "overdriveSkillRef");
-            ShieldNow = Field(typeof(Player.UseShieldCharge), "currentSC");
-            ShieldGoesWith = Field(typeof(ShieldCharge), "followTrans");
-            MakeStreams = Method(typeof(Player.UsePiercingShock), "HandleLightningStreams");
-            MakeStream = Method(typeof(Player.UsePiercingShock), "CreateLightningStream");
-            EndSparks = Method(typeof(Player.UsePiercingShock), "StopLightningEffects");
-            EndFlashes = Method(typeof(Player.UsePiercingShock), "StopLightingStrikes");
-            MakeStrike = Method(typeof(Player.TeleStrikeState), "SpawnNewTeleStrike");
-            MakeShock = Method(typeof(Player.UseShockWhip), "CreateGroundShock");
-            MakeBlast = Method(typeof(Player.UseShockWhip), "CreateThunderBlast");
-            MakeTornado = Method(typeof(Player.UseTornadoKick), "CreateTornado");
-            MakeDrill = Method(typeof(Player.UseEarthDrill), "CreateEarthDrill");
-            MakeBurst = Method(typeof(Player.UseFrostSurf), "BurstAttack");
-            MakePillar = Method(typeof(Player.UseBlazingBlitz), "CreateFlamePillar");
-            MakeRow = AccessTools.Constructor(Row, new[] { typeof(Vector2), typeof(float), typeof(int), typeof(float) }) ?? throw new MissingMethodException(Row.Name, ".ctor");
-        }
-
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
-            yield return FindMembers;
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthRebound), "OnLanding"), prefix: new HarmonyMethod(typeof(LateMeets), nameof(BeforeLanding)),
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthRebound), nameof(Player.UseEarthRebound.OnLanding)), prefix: new HarmonyMethod(typeof(LateMeets), nameof(BeforeLanding)),
                 postfix: new HarmonyMethod(typeof(LateMeets), nameof(Lands)));
             foreach (var each in Casts)
             {
                 var cast = each;
                 yield return () =>
                 {
-                    h.Patch(AccessTools.DeclaredMethod(cast, "OnEnter"), postfix: new HarmonyMethod(typeof(LateMeets), nameof(Begins)));
-                    h.Patch(AccessTools.DeclaredMethod(cast, "OnExit"), prefix: new HarmonyMethod(typeof(LateMeets), nameof(Ends)));
+                    h.Patch(AccessTools.DeclaredMethod(cast, nameof(Player.UseEarthRebound.OnEnter)), postfix: new HarmonyMethod(typeof(LateMeets), nameof(Begins)));
+                    h.Patch(AccessTools.DeclaredMethod(cast, nameof(Player.UseEarthRebound.OnExit)), prefix: new HarmonyMethod(typeof(LateMeets), nameof(Ends)));
                 };
             }
         }
@@ -143,11 +101,11 @@ namespace WolMultiplayer
             if (!(state is Player.UseEarthRebound rebound)) return;
             cast.Rocks.Clear();
             cast.RocksOn.Clear();
-            foreach (var rock in (List<EarthRebound>)ReboundRocks.GetValue(rebound))
+            foreach (var rock in rebound.erList)
             {
                 if (rock == null) continue;
                 cast.Rocks.Add(rock.transform.position);
-                cast.RocksOn.Add((bool)RockHit.GetValue(rock) ? rock.followTrans : null);
+                cast.RocksOn.Add(rock.targetHit ? rock.followTrans : null);
             }
         }
 
@@ -201,7 +159,7 @@ namespace WolMultiplayer
             var state = _resumed;
             _resumed = null;
             if (state == null || state.parent == null) return;
-            if (!ReferenceEquals(Signature.GetValue(state.parent), state)) state.isUltimate = false;
+            if (!ReferenceEquals(state.parent.overdriveSkillRef, state)) state.isUltimate = false;
             if (_lent) state.SetEmpowered(false, Strong);
         }
 
@@ -240,7 +198,7 @@ namespace WolMultiplayer
                     return true;
                 case Catcher.TornadoKick: InItsForm(state, cast, () => Tornado(state, target)); return true;
                 case Catcher.EarthDrill: InItsForm(state, cast, () => Drill(state, cast)); return true;
-                case Catcher.FrostSurf: MakeBurst.Invoke(state, new object[] { at }); return true;
+                case Catcher.FrostSurf: ((Player.UseFrostSurf)state).BurstAttack(at); return true;
                 case Catcher.BlazingBlitz: Combo(state, cast, target); return true;
                 case Catcher.FlameWolf: WolfBurst(state, at); return true;
                 default: return false;
@@ -264,10 +222,10 @@ namespace WolMultiplayer
         /// </summary>
         internal static bool BurstsThere(Player.SkillState state, Vector2 stopped)
         {
-            var shield = ShieldNow.GetValue(state) as ShieldCharge;
+            var shield = ((Player.UseShieldCharge)state).currentSC as ShieldCharge;
             if (shield == null) return false;
             Vector2 off = shield.transform.position - state.parent.transform.position;
-            ShieldGoesWith.SetValue(shield, null); // the next cast sets it anew
+            shield.followTrans = null; // the next cast sets it anew
             shield.transform.position = new Vector3(stopped.x + off.x, stopped.y + off.y, shield.transform.position.z);
             return true;
         }
@@ -280,19 +238,19 @@ namespace WolMultiplayer
                 OneMoreBolt(state, cast.Heard, cast.Place + 0.5f * state.inputVector);
                 return;
             }
-            BoltsMet.SetValue(state, 1);
+            state.targetHitCount = 1;
             var origin = state.parent.attackOriginTrans;
             Vector3 there = origin.localPosition;
             origin.position = new Vector3(cast.Place.x, cast.Place.y, origin.position.z);
-            try { MakeStreams.Invoke(state, null); }
+            try { state.HandleLightningStreams(); }
             finally { origin.localPosition = there; }
             In(state, (cast.Ultimate ? 8 : 5) * BeatSec, () =>
             {
                 // The game puts these out as the cast ends.
                 if (state.parent == null || ReferenceEquals(state.parent.fsm.currentState, state)) return;
-                EndSparks.Invoke(state, null);
-                EndFlashes.Invoke(state, null);
-                var streams = (List<LightningStream>)LightningNow.GetValue(state);
+                state.StopLightningEffects();
+                state.StopLightingStrikes();
+                var streams = state.lsList;
                 foreach (var stream in streams)
                     if (stream != null) stream.StopAttack();
                 streams.Clear();
@@ -303,7 +261,7 @@ namespace WolMultiplayer
         internal static void OneMoreBolt(Player.UsePiercingShock state, int met, Vector2 from)
         {
             if (!MeetingBook.AddsBolt(met, state.IsEmpowered, state.isUltimate)) return;
-            MakeStream.Invoke(state, new object?[] { from, 1, Enum.ToObject(typeof(LightningStreamType), 2), true, null });
+            state.CreateLightningStream(from, 1, (LightningStreamType)Enum.ToObject(typeof(LightningStreamType), 2), true, default(Vector3?));
         }
 
         // from: where the host's wizard stood as it met him. The streak and the sound of the first strike begin there. The dash here had gone on to its end: they began 3.6 units further on
@@ -314,14 +272,14 @@ namespace WolMultiplayer
             var rows = new List<object>();
             InItsForm(state, cast, () =>
             {
-                strikes = (int)StrikeCount.GetValue(state) - (cast.Ultimate ? 1 : 0);
+                strikes = state.hitCount - (cast.Ultimate ? 1 : 0);
                 // Each row chooses the side of its first slash as the touch makes it, and each strike that of the next.
                 AttackDice.AsInUse(state, "OnTargetHit", 0, () =>
                 {
                     for (int i = 0; i < (cast.Ultimate ? 5 : 1); i++)
                     {
-                        var row = MakeRow.Invoke(new object[] { from, BeatSec, 1, 0f });
-                        ChaosStopwatch.Stop((int)RowClock.GetValue(row)); // the state would beat by it
+                        var row = new Player.TeleStrikeState.TSHVars(from, BeatSec, 1, 0f);
+                        ChaosStopwatch.Stop(row.stopwatchID); // the state would beat by it
                         rows.Add(row);
                     }
                 });
@@ -335,7 +293,7 @@ namespace WolMultiplayer
                     int level = state.currentLevel;
                     state.SetSkillLevel(cast.Ultimate ? 2 : 1);
                     for (int row = 0; row < rows.Count; row++)
-                        InReach.AsStrikeOf(state, row, i, () => MakeStrike.Invoke(state, new object[] { rows[row], target.hurtBoxTransform.position }));
+                        InReach.AsStrikeOf(state, row, i, () => state.SpawnNewTeleStrike((Player.TeleStrikeState.TSHVars)rows[row], target.hurtBoxTransform.position));
                     state.SetSkillLevel(level);
                 }));
             }
@@ -346,7 +304,7 @@ namespace WolMultiplayer
         {
             int level = state.currentLevel;
             state.SetSkillLevel(state.isUltimate ? 2 : 1);
-            MakeStrike.Invoke(state, new object[] { row, at });
+            state.SpawnNewTeleStrike((Player.TeleStrikeState.TSHVars)row, at);
             state.SetSkillLevel(level);
         });
 
@@ -359,9 +317,9 @@ namespace WolMultiplayer
             for (int i = first; i < Lashes; i++)
             {
                 int nth = i;
-                In(state, SlamSec + (nth - first) * BeatSec, () => WhipLashes.Apart(state, target, nth, () => AtHimOnly(state, cast, target, MakeShock)));
+                In(state, SlamSec + (nth - first) * BeatSec, () => WhipLashes.Apart(state, target, nth, () => AtHimOnly(state, cast, target, () => state.CreateGroundShock())));
             }
-            if (cast.Empowered) In(state, SlamSec + Mathf.Max(0, Lashes - first) * BeatSec, () => AtHimOnly(state, cast, target, MakeBlast));
+            if (cast.Empowered) In(state, SlamSec + Mathf.Max(0, Lashes - first) * BeatSec, () => AtHimOnly(state, cast, target, () => state.CreateThunderBlast()));
         }
 
         /// <summary>One lash of the whip at this one that came too early here, for the host had not said yet that its whip met him.</summary>
@@ -369,28 +327,28 @@ namespace WolMultiplayer
         {
             _casts.TryGetValue(state, out var cast);
             bool isOver = state.parent == null || !ReferenceEquals(state.parent.fsm.currentState, state);
-            void Make() => WhipLashes.Apart(state, target, nth, () => AtHimOnly(state, isOver ? cast : null, target, MakeShock));
+            void Make() => WhipLashes.Apart(state, target, nth, () => AtHimOnly(state, isOver ? cast : null, target, () => state.CreateGroundShock()));
             if (isOver) InItsForm(state, Make);
             else Make();
         }
 
         // ended: a cast that is over struck from there.
-        private static void AtHimOnly(Player.UseShockWhip state, Ended? ended, Entity target, MethodInfo method)
+        private static void AtHimOnly(Player.UseShockWhip state, Ended? ended, Entity target, Action strike)
         {
             if (target == null || state.parent == null) return;
             // A newer cast can be under way: it keeps its own.
-            var all = (List<Transform>)WhipTargets.GetValue(state);
+            var all = state.targetList;
             var before = all.ToArray();
-            var from = WhipStart.GetValue(state);
+            var from = ((object)state.startPos);
             all.Clear();
             all.Add(target.transform);
-            if (ended != null) WhipStart.SetValue(state, (Vector3)ended.Place);
-            try { method.Invoke(state, null); }
+            if (ended != null) state.startPos = (Vector3)ended.Place;
+            try { strike(); }
             finally
             {
                 all.Clear();
                 all.AddRange(before);
-                WhipStart.SetValue(state, from);
+                state.startPos = (Vector3)from;
             }
         }
 
@@ -398,9 +356,9 @@ namespace WolMultiplayer
         // the burst of that rock did not come as it landed (spells-earth 2026-12-28_23-32-27, 150.9 s: four of six blows). It comes at the landing now.
         internal static void MeetsAfterItsEnd(EarthRebound rock, Entity target)
         {
-            if (!(bool)RockGone.GetValue(rock) || target.hurtBoxTransform == null) return;
+            if (!rock.destroyQueued || target.hurtBoxTransform == null) return;
             foreach (var one in _casts)
-                if (one.Key is Player.UseEarthRebound && ((List<EarthRebound>)ReboundRocks.GetValue(one.Key)).Contains(rock)) one.Value.Crumbled.Add(new KeyValuePair<EarthRebound, Transform>(rock, target.hurtBoxTransform));
+                if (one.Key is Player.UseEarthRebound && (((Player.UseEarthRebound)one.Key).erList).Contains(rock)) one.Value.Crumbled.Add(new KeyValuePair<EarthRebound, Transform>(rock, target.hurtBoxTransform));
                 // Ice lands the wizard at once, and the word about its last rock was here a frame or two after that: two of three rocks burst (moments-4 2027-01-01_03-00-23, 43.5 s).
                 else if (one.Value.Gone.Remove(rock)) BurstsAfterwards((Player.UseEarthRebound)one.Key, rock, target.hurtBoxTransform);
         }
@@ -416,8 +374,8 @@ namespace WolMultiplayer
             __state = ___hasLanded;
             if (___hasLanded || !IsGuest || !_casts.TryGetValue(__instance, out var cast)) return;
             cast.Gone.Clear();
-            foreach (var rock in (List<EarthRebound>)ReboundRocks.GetValue(__instance)) // the landing empties it
-                if (rock != null && (bool)RockGone.GetValue(rock)) cast.Gone.Add(rock);
+            foreach (var rock in __instance.erList) // the landing empties it
+                if (rock != null && rock.destroyQueued) cast.Gone.Add(rock);
         }
 
         private static void Lands(Player.UseEarthRebound __instance, bool ___hasLanded, bool __state)
@@ -462,22 +420,22 @@ namespace WolMultiplayer
 
         private static void Tornado(Player.SkillState state, Entity target)
         {
-            var before = KickTornado.GetValue(state);
-            MakeTornado.Invoke(state, null);
-            ((TornadoKickBase)KickTornado.GetValue(state)).SetHitTarget(target);
-            KickTornado.SetValue(state, before);
+            var before = ((object)((Player.UseTornadoKick)state).currentTK);
+            ((Player.UseTornadoKick)state).CreateTornado();
+            (((Player.UseTornadoKick)state).currentTK).SetHitTarget(target);
+            ((Player.UseTornadoKick)state).currentTK = (TornadoKickBase)before;
         }
 
         private static void Drill(Player.SkillState state, Ended cast)
         {
-            var before = DrillNow.GetValue(state);
-            MakeDrill.Invoke(state, new object[] { cast.Empowered && cast.Heard == 1 }); // a second dash follows the first, and its drill is the plain one
-            var drill = (EarthDrill)DrillNow.GetValue(state);
-            DrillNow.SetValue(state, before);
+            var before = ((object)((Player.UseEarthDrill)state).currentED);
+            ((Player.UseEarthDrill)state).CreateEarthDrill(cast.Empowered && cast.Heard == 1); // a second dash follows the first, and its drill is the plain one
+            var drill = ((Player.UseEarthDrill)state).currentED;
+            ((Player.UseEarthDrill)state).currentED = (EarthDrill)before;
             // It stays where the wizard was: that one walks on here.
             var place = new GameObject("LateDrill");
             place.transform.position = cast.Place;
-            Vector2 way = (Vector2)DrillWay.GetValue(state);
+            Vector2 way = ((Player.UseEarthDrill)state).drillVector;
             drill.transform.position = cast.Place + (cast.Ultimate ? MegaDrillAhead : DrillAhead) * way;
             Diagnostics.SyncRecorder.DrillMadeAgain(state.parent.playerID, drill.transform.position);
             drill.followTransform = place.transform;
@@ -512,7 +470,7 @@ namespace WolMultiplayer
             {
                 if (state.parent == null) return;
                 Burst(cast.Ultimate ? 4 : 2, cast.Ultimate ? 1.75f : 2.5f);
-                if (cast.Ultimate) InItsForm(state, cast, () => MakePillar.Invoke(state, new object[] { (Vector2)place, 3f }));
+                if (cast.Ultimate) InItsForm(state, cast, () => ((Player.UseBlazingBlitz)state).CreateFlamePillar((Vector2)place, 3f));
                 else FireExplosion.SpawnExplosion(place, 1.25f, 1f, 50, 50);
             });
         }

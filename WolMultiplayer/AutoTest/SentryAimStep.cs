@@ -42,8 +42,8 @@ namespace WolMultiplayer.AutoTest
             _patched = true;
             var harmony = new Harmony("wol.autotest.sentry-aim");
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(SentryAimStep), name);
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), "ResetProjectile"), prefix: Own(nameof(Ends)), finalizer: Own(nameof(HasEnded)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), "CreateArrow"), prefix: Own(nameof(Shoots)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), nameof(AirSentry.ResetProjectile)), prefix: Own(nameof(Ends)), finalizer: Own(nameof(HasEnded)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(AirSentry), nameof(AirSentry.CreateArrow)), prefix: Own(nameof(Shoots)));
         }
 
         private static List<BoulderShield> Boulders() => GameController.allies.Where(one => one != null).Select(one => one.GetComponent<BoulderShield>()).Where(one => one != null).ToList();

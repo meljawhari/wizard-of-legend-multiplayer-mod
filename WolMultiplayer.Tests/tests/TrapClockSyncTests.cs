@@ -7,7 +7,7 @@ namespace WolMultiplayer.Tests
     internal static class TrapClockSyncTests
     {
         private static void Say(string clock, Hazard.ActivationState phase) =>
-            typeof(Hazard).GetField(clock, BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, phase);
+            typeof(Hazard).GetField(clock, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, phase);
 
         // The host has paused alone as its traps wound up. Its game counts nothing until it closes the menu, so whoever joins has to be told at once, and not as the pause ends
         // (pause-alone 2026-12-30_11-10-46: they wound up on the guest 13 s after the host's).

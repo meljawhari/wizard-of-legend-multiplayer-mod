@@ -143,3 +143,6 @@ DragonFlights.EndBlows set_enabled	-	on a dragon of Aqua Dragon, which is made a
 HostsWord.StopBlow set_enabled	HostsWord.BlowAgain	as soon as it waits no more, and ComesUp asks for it before each new flight
 HostsWord.BlowAgain set_enabled	HostsWord.BlowAgain	this is where the blow is switched on again
 HostsWord.OnSessionEnd set_enabled	HostsWord.OnSessionEnd	this is where the blow is switched on again
+HunterSync.FindsNone set_enabled	-	the circle of a magma bomb; a bomb comes from no store: it is destroyed as it goes off (MagmaBomb.Detonate), and the circle is hidden as the game hides it
+HunterSync.GoesForTheHosts set_enabled	-	the same circle, shown as the game shows it; see FindsNone
+PhantomTargetSync.End set_enabled	-	the throw of a phantom lancer; a lancer comes from no store: it is destroyed as it is over (Reset)

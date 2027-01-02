@@ -3,9 +3,13 @@
 # mark:  a mark is set BEFORE the call and asked first
 # other: it is another object's method that is called there
 # once:  the second time comes with something else, or later, and goes no further
-# "File.cs: Debug only: ...": the test build must have it, and the players' build must not.
+# "Debug only: File.cs: ...": the test build must have it, and the players' build must not.
 # tools/PatchCheck finds them (LeadsBack.cs, which says what it cannot follow) and fails for one that is not here.
+AltElementLowersCD.OnSkillEnter	RelicChance.ElementPrefix	mark	RelicChance.cs: _repeating is set before the relic does it again, and the prefix asks it first
+BabylonScales.OnTargetHit	ArcanaMeets.ScalesMeet	mark	Debug only: ArcanaMeets.cs: a held touch is made only once MayTouch is set, and then none is held
 ChaosBeam.StopBeam	LateBursts.BeamEnds	once	LateBursts.cs: only noted here; it burns on at a later word of the host, and a beam that has met somebody is not noted
+ResetCDChance.ResetCD	RelicChance.ResetPrefix	mark	RelicChance.cs: _repeating is set before the relic does it again, and the prefix asks it first
+WaterArcanaCountItem.OnSkillExec	RelicChance.WaterPrefix	mark	RelicChance.cs: _repeating is set before the relic does it again, and the prefix asks it first
 WindFalcon.ResetProjectile	LateBursts.FalconEnds	once	LateBursts.cs: only noted here; at a later word of the host one is made anew that has met somebody, and such a one is not noted. Those of the five that it ends are noted and make nothing
 EarthAxe.ThrowToTargetVector	AxeLanding.MayLeap	mark	AxeLanding.cs: _goal and _alone are set around the call and asked first
 FSM.ChangeState	SceneEnemySync.ChangeStatePrefix	other	EnemyStateSync.cs: only an ice lance gets there, which breaks itself as it goes out: its own states, and it is off the enemy's list (Made) before that
@@ -19,3 +23,6 @@ ThunderFanBall.Start	FanShots.Started	other	FanShots.cs: what goes out are bolts
 FSM.ChangeState	CastHands.Entered	mark	CastHands.cs: Cast.Entered and Cast.Settled are set before the word of a plain dash is taken, and asked first; what a dash leaves behind is taken back once
 DoTManager.AddDot	WizardHitSync.MayAdd	once	EnemyStatusSync.cs: the status that ends had its clock stopped just before, so it goes without another hit, and is off the list then
 ChaosClone.OnParentDash	CloneDashes.WizardDashes	once	CloneDashes.cs: the clone only goes over from its dash to its slide, and that asks for no dash of its wizard
+DeathSummaryUI/PlayerBuildRefs.LoadPlayer	EveryoneSummary.LoadOtherRows	other	EveryoneSummary.cs: only the second row calls the third and fourth, which are other objects and go no further
+Player.HandleOverdrive	OwnActionPrediction.AfterSignature	once	OwnActionPrediction.cs: only if the signature was not ready before the call (__state) and is now; the second call finds it ready, so __state ends it
+Player/SummonHomingMissilesState.CreateHomingMissile	ShotTargetSync.Missile	mark	ShotTargetSync.cs: _adding is set before the call and asked first

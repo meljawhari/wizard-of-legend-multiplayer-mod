@@ -60,9 +60,9 @@ namespace WolMultiplayer.AutoTest
         {
             if (Port <= 0) return;
             Hook(h, AccessTools.Method(typeof(NetManager), "DispatchMsg"), nameof(MessageArrived));
-            Hook(h, AccessTools.Method(typeof(GameController), "LoadLevel"), nameof(LevelLoading));
-            Hook(h, AccessTools.Method(typeof(StoreItem), "Buy"), nameof(Bought));
-            Hook(h, AccessTools.Method(typeof(PvpController), "Update"), nameof(PvpUpdated));
+            Hook(h, AccessTools.Method(typeof(GameController), nameof(GameController.LoadLevel)), nameof(LevelLoading));
+            Hook(h, AccessTools.Method(typeof(StoreItem), nameof(StoreItem.Buy)), nameof(Bought));
+            Hook(h, AccessTools.Method(typeof(PvpController), nameof(PvpController.Update)), nameof(PvpUpdated));
             Type cutscene = AccessTools.Inner(typeof(MuseumTutorial), "<StartAdventure>c__Iterator1");
             h.Patch(AccessTools.Method(cutscene, "MoveNext"),
                 prefix: new HarmonyMethod(typeof(FaultPoints), nameof(CutsceneStep)));

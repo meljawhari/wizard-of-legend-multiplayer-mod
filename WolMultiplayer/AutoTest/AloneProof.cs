@@ -132,7 +132,7 @@ namespace WolMultiplayer.AutoTest
         private IEnumerator Refusals()
         {
             SaveSandbox.PutBackFiles();
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(GameUI), "BroadcastNoticeMessage"), postfix: new HarmonyMethod(typeof(AloneProof), nameof(NoticeShown)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(GameUI), nameof(GameUI.BroadcastNoticeMessage)), postfix: new HarmonyMethod(typeof(AloneProof), nameof(NoticeShown)));
             SessionLoadout.FailsAt = "SetLoadoutEntry";
             yield return Refused("host", () => NetManager.StartHost());
             yield return Refused("host-again", () => NetManager.StartHost());

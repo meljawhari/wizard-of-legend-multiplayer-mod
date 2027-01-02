@@ -35,9 +35,6 @@ namespace WolMultiplayer.AutoTest
         private const float DashSpeed = 50f, Beyond = 0.1f; // its dash ends by the clock, so a step of the game sooner or later: 0.45 units, on the host itself from cast to cast too (2027-01-02_03-22-28)
         private const string RocksApart = "a rock stands a little elsewhere on each screen";
         private static CloneCornerProof? _running;
-        private static readonly AccessTools.FieldRef<ChaosClone, int> Dashes = AccessTools.FieldRefAccess<ChaosClone, int>("dashCounter");
-        private static readonly AccessTools.FieldRef<ChaosClone, Vector2> Way = AccessTools.FieldRefAccess<ChaosClone, Vector2>("moveVector");
-        private static readonly AccessTools.FieldRef<ChaosClone, GameObject> Feet = AccessTools.FieldRefAccess<ChaosClone, GameObject>("floorContact");
 
         private int _caster = -1;
         private string _how = "";
@@ -61,12 +58,12 @@ namespace WolMultiplayer.AutoTest
             _patched = true;
             void After(Type type, string name, string own) =>
                 F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(type, name), postfix: new HarmonyMethod(typeof(CloneCornerProof), own) { priority = Priority.Last });
-            After(typeof(ChaosClone), "Initialize", nameof(Made));
-            After(typeof(ChaosClone.CloneDashState), "OnEnter", nameof(DashBegins));
+            After(typeof(ChaosClone), nameof(ChaosClone.Initialize), nameof(Made));
+            After(typeof(ChaosClone.CloneDashState), nameof(ChaosClone.CloneDashState.OnEnter), nameof(DashBegins));
             After(typeof(CloneDashes), "Follow", nameof(Follows));
-            After(typeof(ChaosClone.CloneSlideState), "OnEnter", nameof(SlideBegins));
-            After(typeof(ChaosClone.CloneIdleState), "OnEnter", nameof(Rests));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneMoveState), "ExitTransition"), prefix: new HarmonyMethod(typeof(CloneCornerProof), nameof(DashIsOver)) { priority = Priority.First });
+            After(typeof(ChaosClone.CloneSlideState), nameof(ChaosClone.CloneSlideState.OnEnter), nameof(SlideBegins));
+            After(typeof(ChaosClone.CloneIdleState), nameof(ChaosClone.CloneIdleState.OnEnter), nameof(Rests));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneMoveState), nameof(ChaosClone.CloneMoveState.ExitTransition)), prefix: new HarmonyMethod(typeof(CloneCornerProof), nameof(DashIsOver)) { priority = Priority.First });
         }
 
         private static void Made(ChaosClone __instance, Player __0)
@@ -77,7 +74,7 @@ namespace WolMultiplayer.AutoTest
             if (test._how == Aside && !test.Test.IsHostRole) BodyMoves.By(__instance.transform, __instance.GetComponent<Rigidbody2D>(), AsideBy * Vector2.left);
         }
 
-        private static CloneCornerProof? InTheSecondWay(ChaosClone clone) => _running != null && ReferenceEquals(_running._clone, clone) && Dashes(clone) == 1 ? _running : null;
+        private static CloneCornerProof? InTheSecondWay(ChaosClone clone) => _running != null && ReferenceEquals(_running._clone, clone) && clone.dashCounter == 1 ? _running : null;
 
         private static void DashBegins(ChaosClone.CloneDashState __instance)
         {
@@ -85,7 +82,7 @@ namespace WolMultiplayer.AutoTest
             var test = InTheSecondWay(clone);
             if (test == null) return;
             if (test._how == Aside) test._own = clone.transform.position;
-            else if (test.Test.IsHostRole) test.PutRock(clone.transform.position, Way(clone));
+            else if (test.Test.IsHostRole) test.PutRock(clone.transform.position, clone.moveVector);
         }
 
         // Guest: its clone has taken up the host's beginning and way.
@@ -102,7 +99,7 @@ namespace WolMultiplayer.AutoTest
         private void PutRock(Vector2 from, Vector2 way)
         {
             TakeRock();
-            var body = Feet(_clone!).GetComponent<Collider2D>();
+            var body = _clone!.floorContact.GetComponent<Collider2D>();
             float half = Mathf.Min(body.bounds.extents.x, body.bounds.extents.y);
             float edge = Test.IsHostRole ? half + HostsRoom : _how == Deep ? -Squarely : -OverTheMiddle;
             Vector2 outward = new Vector2(-way.y, way.x).normalized;
@@ -224,7 +221,7 @@ namespace WolMultiplayer.AutoTest
                 Answer(order, Ready);
                 return;
             }
-            if (_clone != null && _stands != null && Dashes(_clone) == 1) _stands = _clone.transform.position; // a late word moves it after it has come to rest
+            if (_clone != null && _stands != null && _clone.dashCounter == 1) _stands = _clone.transform.position; // a late word moves it after it has come to rest
             int caster = int.Parse(order[2], CultureInfo.InvariantCulture);
             if (order[1] == "arm")
             {

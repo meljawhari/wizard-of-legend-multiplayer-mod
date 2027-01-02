@@ -10,12 +10,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class UnthrownBalls
     {
-        private static readonly AccessTools.FieldRef<Player.UseAquaBlitz, List<AquaBlitzBall>> Balls =
-            AccessTools.FieldRefAccess<Player.UseAquaBlitz, List<AquaBlitzBall>>("abList");
-
-        private static readonly AccessTools.FieldRef<AquaBlitzBall, bool> Landed = AccessTools.FieldRefAccess<AquaBlitzBall, bool>("moveCompleted");
-        private static readonly AccessTools.FieldRef<AquaBlitzBall, UnityEngine.Vector2> Aim = AccessTools.FieldRefAccess<AquaBlitzBall, UnityEngine.Vector2>("atkPosition");
-
 #if DEBUG
         internal static readonly int[] PutBack = new int[NetManager.MaxSlots]; // for steps-cut
 #endif
@@ -23,7 +17,7 @@ namespace WolMultiplayer
         private static CastId[] _never = new CastId[NetManager.MaxSlots]; // the last cast of each wizard that the host's did not make
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseAquaBlitz), "OnExit"), prefix: new HarmonyMethod(typeof(UnthrownBalls), nameof(BallsGoQuietly)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseAquaBlitz), nameof(Player.UseAquaBlitz.OnExit)), prefix: new HarmonyMethod(typeof(UnthrownBalls), nameof(BallsGoQuietly)));
 
         private static void OnSessionEnd()
         {
@@ -62,14 +56,14 @@ namespace WolMultiplayer
         /// </summary>
         internal static bool BackInHand(Player wizard, CastId cast, UnityEngine.Component it)
         {
-            if (!(it is AquaBlitzBall ball) || ball == null || !cast.Equals(CastNow(wizard)) || Landed(ball)) return false;
-            var balls = Balls((Player.UseAquaBlitz)wizard.fsm.currentState);
+            if (!(it is AquaBlitzBall ball) || ball == null || !cast.Equals(CastNow(wizard)) || ball.moveCompleted) return false;
+            var balls = ((Player.UseAquaBlitz)wizard.fsm.currentState).abList;
             if (balls == null || balls.Contains(ball)) return false;
             ball.activated = false;
-            Aim(ball) = UnityEngine.Vector2.zero; // as one that was never thrown: its sound goes by this place
+            ball.atkPosition = UnityEngine.Vector2.zero; // as one that was never thrown: its sound goes by this place
             balls.Insert(0, ball);
 #if DEBUG
-            if (Balls((Player.UseAquaBlitz)wizard.fsm.currentState).Contains(ball) && !ball.activated) PutBack[wizard.playerID]++; // the game's own list is asked
+            if (((Player.UseAquaBlitz)wizard.fsm.currentState).abList.Contains(ball) && !ball.activated) PutBack[wizard.playerID]++; // the game's own list is asked
 #endif
             Plugin.Log.LogInfo($"[Shots] P{wizard.playerID}: a ball of Aqua Blitz is back with its wizard, the host's had not thrown it");
             return true;
@@ -84,7 +78,7 @@ namespace WolMultiplayer
             int slot = __instance.parent.playerID;
             if (slot < 0 || slot >= _never.Length || !_never[slot].IsKnown || !_never[slot].Equals(AttackDice.LastCast(slot, _never[slot].Skill))) return;
             _never[slot] = default(CastId);
-            var balls = Balls(__instance);
+            var balls = __instance.abList;
             if (balls == null) return;
             int gone = 0;
             for (int i = balls.Count - 1; i >= 0; i--)

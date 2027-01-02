@@ -9,7 +9,7 @@ namespace WolMultiplayer.Diagnostics
     // Reads the numbers from the game; StatMemory says which of them have changed.
     internal static class StatReader
     {
-        private static readonly MethodInfo? Value = AccessTools.Method(typeof(StatData), "GetValue");
+        private static readonly MethodInfo? Value = AccessTools.Method(typeof(StatData), nameof(StatData.GetValue));
         // This runs four times a second for each arcana of each wizard. Asked by reflection, and with its name put together each time, every number of it was garbage.
         private static class Asked<T>
         {

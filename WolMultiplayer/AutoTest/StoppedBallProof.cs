@@ -33,9 +33,6 @@ namespace WolMultiplayer.AutoTest
         // (stopped-ball-versus 2026-12-30_13-31-50). A ball that still stands beyond says so.
         private const float Thick = 1.5f;
         private const string Beyond = " beyond the wall at ";
-
-        private static readonly AccessTools.FieldRef<ChaosBasic, bool> Shrunk = AccessTools.FieldRefAccess<ChaosBasic, bool>("shrinkCompleted"), HasStopped = AccessTools.FieldRefAccess<ChaosBasic, bool>("moveStopped");
-        private static readonly AccessTools.FieldRef<ChaosBasic, float> LooksAround = AccessTools.FieldRefAccess<ChaosBasic, float>("shrinkAtkRadius");
         private readonly BoolVarStatMod _survive = new BoolVarStatMod("StoppedBall", true, 0);
         private readonly HashSet<int> _old = new HashSet<int>(), _seen = new HashSet<int>(), _off = new HashSet<int>();
         private BossRoomEventHandler? _room;
@@ -49,7 +46,7 @@ namespace WolMultiplayer.AutoTest
             RoomForStroke.Lies = !test.IsHostRole;
             _running = this;
             var h = F4Patches.Harmony;
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosBasic), "FixedUpdate"), prefix: new HarmonyMethod(typeof(StoppedBallProof), nameof(Steps)) { priority = Priority.First });
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosBasic), nameof(ChaosBasic.FixedUpdate)), prefix: new HarmonyMethod(typeof(StoppedBallProof), nameof(Steps)) { priority = Priority.First });
             if (!test.IsHostRole) h.Patch(AccessTools.DeclaredMethod(typeof(RoomForStroke), "Hear"), prefix: new HarmonyMethod(typeof(StoppedBallProof), nameof(ComesLate)));
             InputCapture.SetScriptedProvider(Poll);
         }
@@ -72,12 +69,12 @@ namespace WolMultiplayer.AutoTest
             int number = __instance.GetInstanceID();
             if (test._old.Contains(number)) return;
             test.LookAt(__instance);
-            if (!HasStopped(__instance)) return;
+            if (!__instance.moveStopped) return;
             if (!test._stoppedAt.ContainsKey(number))
             {
                 test._stoppedAt[number] = Time.time;
                 var at = __instance.transform.position;
-                if (test._atWall && Globals.CheckCircle(at, LooksAround(__instance), ChaosCollisions.layerUpperWall)) test._beyond = $"{Beyond}({at.x:F2}, {at.y:F2})";
+                if (test._atWall && Globals.CheckCircle(at, __instance.shrinkAtkRadius, ChaosCollisions.layerUpperWall)) test._beyond = $"{Beyond}({at.x:F2}, {at.y:F2})";
             }
             if (test._meets && NetManager.IsHost && !test._hasMet && Time.time - test._stoppedAt[number] >= MetAfter)
             {
@@ -192,7 +189,7 @@ namespace WolMultiplayer.AutoTest
         {
             int number = ball.GetInstanceID();
             _seen.Add(number);
-            if (Shrunk(ball) && !ball.goThroughWalls) _off.Add(number); // so it flies the second time only
+            if (ball.shrinkCompleted && !ball.goThroughWalls) _off.Add(number); // so it flies the second time only
         }
 
         protected override void Obey(string[] order, bool isNew, float now)

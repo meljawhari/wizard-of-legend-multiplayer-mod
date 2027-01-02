@@ -76,9 +76,9 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(BossRoomEventHandler), "HandlePvP"),
+            h.Patch(AccessTools.Method(typeof(BossRoomEventHandler), nameof(BossRoomEventHandler.HandlePvP)),
                 prefix: new HarmonyMethod(typeof(BossDuel), "HandlePvPPrefix"));
-            h.Patch(AccessTools.Method(typeof(Health), "RestoreHealth"), postfix: new HarmonyMethod(typeof(BossDuel), nameof(AlreadyHealed)));
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.RestoreHealth)), postfix: new HarmonyMethod(typeof(BossDuel), nameof(AlreadyHealed)));
         }
 
         // The countdown heals everybody, with a sound. On a guest the health of the host is often there first, so that there is
@@ -327,8 +327,8 @@ namespace WolMultiplayer
         // player joined too late to have met it.
         private static bool BossIsGone(BossRoomEventHandler room, float orderedAt)
         {
-            if ((bool)RoomField("bossDespawned").GetValue(room)) return true;
-            var boss = RoomField("boss").GetValue(room) as Boss;
+            if (room.bossDespawned) return true;
+            var boss = room.boss as Boss;
             var trigger = room.GetComponent<Collider2D>();
             bool neverCame = BossFightJoin.Waiting || (boss == null && trigger != null && trigger.enabled);
             if (!neverCame && Time.unscaledTime - orderedAt < GuestBossLimitSec) return false;
@@ -344,21 +344,18 @@ namespace WolMultiplayer
             GameUI.dialogManager.Deactivate(false);
             BossFightJoin.SpeechIsCut();
             if (!neverCame) GameController.PauseAllPlayers(false);
-            foreach (string flag in new[] { "bossSpawned", "bossDefeated", "bossDespawned" })
-                RoomField(flag).SetValue(room, true);
+            room.bossSpawned = room.bossDefeated = room.bossDespawned = true;
             return true;
         }
 
-        private static FieldInfo RoomField(string name) => AccessTools.Field(typeof(BossRoomEventHandler), name);
-
-        private static Vector3 BossSpawn(BossRoomEventHandler room) => (Vector3)RoomField("bossSpawnPosition").GetValue(room);
+        private static Vector3 BossSpawn(BossRoomEventHandler room) => room.bossSpawnPosition;
 
         // -- Both ------------------------------------------------------------------------------
 
         private static void StartFight(BossRoomEventHandler room, Vector3[] spots)
         {
             foreach (var ghost in GameController.ghosts)
-                if (ghost != null) AccessTools.Field(typeof(Ghost), "queueDestroyGhost").SetValue(ghost.GetComponent<Ghost>(), true);
+                if (ghost != null) ghost.GetComponent<Ghost>().queueDestroyGhost = true;
             room.playerPvpStartLoc = spots;
             _countdownFailed = false;
             CountingDown = true;
@@ -561,7 +558,7 @@ namespace WolMultiplayer
     {
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(BossRoomEventHandler), "OnTriggerEnter2D"),
+            h.Patch(AccessTools.Method(typeof(BossRoomEventHandler), nameof(BossRoomEventHandler.OnTriggerEnter2D)),
                 transpiler: new HarmonyMethod(typeof(BossRoomSlots), "HealthPerSlot"));
         }
 
@@ -570,12 +567,12 @@ namespace WolMultiplayer
         private static IEnumerable<CodeInstruction> HealthPerSlot(IEnumerable<CodeInstruction> instructions)
         {
             var code = new List<CodeInstruction>(instructions);
-            var active = AccessTools.Field(typeof(GameController), "activePlayers");
+            var active = AccessTools.Field(typeof(GameController), nameof(GameController.activePlayers));
             int changed = 0;
             for (int i = 0; i + 1 < code.Count; i++)
             {
                 if (code[i].opcode != OpCodes.Ldsfld || !Equals(code[i].operand, active) || code[i + 1].opcode != OpCodes.Ldlen) continue;
-                code[i].operand = AccessTools.Field(typeof(GameController), "playerScripts");
+                code[i].operand = AccessTools.Field(typeof(GameController), nameof(GameController.playerScripts));
                 changed++;
             }
             if (changed != 1) Plugin.Log.LogError($"[BossDuel] Boss room health array: {changed} places found, expected 1");

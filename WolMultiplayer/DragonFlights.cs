@@ -39,26 +39,20 @@ namespace WolMultiplayer
 
         private static readonly List<Flying> _all = new List<Flying>();
         private static readonly List<DragonPlace> _places = new List<DragonPlace>(); // host
-        private static readonly AccessTools.FieldRef<AquaDragon, Vector2> Heads = AccessTools.FieldRefAccess<AquaDragon, Vector2>("currentVector");
-        private static readonly AccessTools.FieldRef<AquaDragon, int> Life = AccessTools.FieldRefAccess<AquaDragon, int>("lifeStopwatchID");
-        private static readonly System.Type Hunting = AccessTools.Inner(typeof(AquaDragon), "AttackState"); // before those that look into it
-        private static readonly AccessTools.FieldRef<AquaDragon, FSM?> States = AccessTools.FieldRefAccess<AquaDragon, FSM?>("fsm");
+        private static readonly System.Type Hunting = AccessTools.Inner(typeof(AquaDragon), nameof(AquaDragon.AttackState)); // before those that look into it
         private static readonly OwedBursts _owedCries = new OwedBursts();
-        private static readonly System.Reflection.MethodInfo Strikes = AccessTools.DeclaredMethod(Hunting, "OnTargetHit");
+        private static readonly System.Reflection.MethodInfo Strikes = AccessTools.DeclaredMethod(Hunting, nameof(AquaDragon.AttackState.OnTargetHit));
         private static float _next;
 #if DEBUG
         internal static int CriesTold; // for shots-apart: heard by the word
 #endif
         private const int Tells = 3; // the word is not repeated when it is lost
         private static readonly List<KeyValuePair<int, byte[]>> _ends = new List<KeyValuePair<int, byte[]>>(); // host: how often still
-        private static readonly AccessTools.FieldRef<AquaDragon, Attack> Blow = AccessTools.FieldRefAccess<AquaDragon, Attack>("attack");
-        private static readonly System.Reflection.FieldInfo CryRests = AccessTools.Field(Hunting, "audioStopwatch");
-        private static readonly AccessTools.FieldRef<AquaDragon, Tuple<Transform, Attack>[]> Pieces = AccessTools.FieldRefAccess<AquaDragon, Tuple<Transform, Attack>[]>("atkTransArr");
 
         // By the clock after which it bursts, not by the time since it was made: after a standstill of the host's game a guest sets that clock back (LostTimeSync),
         // and its dragon was half a second older than any word of the host's by the end. It flew on alone, up to 10 units (spells-water 2026-12-29_12-09-08, 144 to 147 s).
         // Null: that clock has not begun yet, or has run out.
-        private static float? AgeOf(AquaDragon dragon) => ChaosStopwatch.entries.TryGetValue(Life(dragon), out var clock) ? LastingThings.Ran(clock) : null;
+        private static float? AgeOf(AquaDragon dragon) => ChaosStopwatch.entries.TryGetValue(dragon.lifeStopwatchID, out var clock) ? LastingThings.Ran(clock) : null;
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg)
         {
@@ -74,13 +68,13 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             GoneThings.Sweep(_all, dragon => dragon.It == null);
-            h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon), "FixedUpdate"), prefix: new HarmonyMethod(typeof(DragonFlights), nameof(Step)));
-            h.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(AquaDragon), "DeadState"), "OnEnter"), prefix: new HarmonyMethod(typeof(DragonFlights), nameof(Bursts)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon), nameof(AquaDragon.FixedUpdate)), prefix: new HarmonyMethod(typeof(DragonFlights), nameof(Step)));
+            h.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(AquaDragon), nameof(AquaDragon.DeadState)), nameof(AquaDragon.DeadState.OnEnter)), prefix: new HarmonyMethod(typeof(DragonFlights), nameof(Bursts)));
             h.Patch(Strikes, prefix: new HarmonyMethod(typeof(DragonFlights), nameof(Touches)), postfix: new HarmonyMethod(typeof(DragonFlights), nameof(Touched)));
         }
 
         // The game cries at a touch, but not again so soon.
-        private static void Touches(State<AquaDragon> __instance, out bool __state) => __state = CryRests.GetValue(__instance) is ChaosQuickStopwatch rests && !rests.IsRunning;
+        private static void Touches(State<AquaDragon> __instance, out bool __state) => __state = ((AquaDragon.AttackState)__instance).audioStopwatch is ChaosQuickStopwatch rests && !rests.IsRunning;
 
         private static void Touched(State<AquaDragon> __instance, bool __state)
         {
@@ -97,7 +91,7 @@ namespace WolMultiplayer
         private static void CriesAsTheHosts(Flying one)
         {
             HasCried(one);
-            if (CryRests.GetValue(States(one.It)!.GetState("Attack")) is ChaosQuickStopwatch rests) rests.IsRunning = true; // as the game does it: a touch right after this is silent
+            if (((AquaDragon.AttackState)one.It.fsm!.GetState("Attack")).audioStopwatch is ChaosQuickStopwatch rests) rests.IsRunning = true; // as the game does it: a touch right after this is silent
             SoundManager.PlayWithDistAndSPR("AquaWhoosh", one.It.transform.position, 1f);
 #if DEBUG
             CriesTold++;
@@ -107,13 +101,13 @@ namespace WolMultiplayer
         // Guest, in each step of the physics. One whose clock is set back, as after a standstill of the host's game, strikes again.
         private static void EndBlows(Flying one)
         {
-            if (!ChaosStopwatch.entries.TryGetValue(Life(one.It), out var clock)) return;
-            bool past = DragonEnd.IsPast(clock.endTime - StandingThings.Now(), one.Waited);
+            if (!ChaosStopwatch.entries.TryGetValue(one.It.lifeStopwatchID, out var clock)) return;
+            bool past = DragonEnd.IsPast(clock.endTime - ChaosStopwatch.currentTime, one.Waited);
             if (past == one.IsPast) return;
             one.IsPast = past;
-            var head = Blow(one.It);
+            var head = one.It.attack;
             if (head != null && head.collider != null) head.collider.enabled = !past;
-            foreach (var piece in Pieces(one.It) ?? new Tuple<Transform, Attack>[0])
+            foreach (var piece in one.It.atkTransArr ?? new Tuple<Transform, Attack>[0])
                 if (piece != null && piece.Second != null && piece.Second.collider != null) piece.Second.collider.enabled = !past;
 #if DEBUG
             AutoTest.CoverageProbe.Hit("feature.DragonFlights");
@@ -145,7 +139,7 @@ namespace WolMultiplayer
         {
             var dragon = __instance.parent;
             if (dragon == null || !NetManager.SessionActive || !(_all.Find(f => ReferenceEquals(f.It, dragon)) is Flying one)) return;
-            var pieces = Pieces(dragon) ?? new Tuple<Transform, Attack>[0];
+            var pieces = dragon.atkTransArr ?? new Tuple<Transform, Attack>[0];
             if (NetManager.IsHost)
             {
                 var end = new DragonEnd { Caster = one.Caster, Cast = one.Cast, Number = one.Number, Cried = Time.time - one.CriedAt <= DragonEnd.CryToldSec, At = new float[2 * (1 + pieces.Length)] };
@@ -193,7 +187,7 @@ namespace WolMultiplayer
         private static void CryAsOwed() => _owedCries.Look(Time.time, (x, y) => NearestHunter(new Vector2(x, y), out _), (x, y) =>
         {
             // With nobody it is as at a thing that breaks: the dragon looks for its target anew, and cries if it has not just done so.
-            if (NearestHunter(new Vector2(x, y), out var one) <= OwedBursts.Passes) Strikes.Invoke(States(one!.It)!.currentState, new object?[] { null });
+            if (NearestHunter(new Vector2(x, y), out var one) <= OwedBursts.Passes) ((AquaDragon.AttackState)one!.It.fsm!.currentState).OnTargetHit(null);
         });
 
         // How far off the head of the nearest one is that strikes what it meets.
@@ -203,7 +197,7 @@ namespace WolMultiplayer
             float least = float.MaxValue;
             foreach (var one in _all)
             {
-                if (one.It == null || one.IsPast || !Hunting.IsInstanceOfType(States(one.It)?.currentState)) continue;
+                if (one.It == null || one.IsPast || !Hunting.IsInstanceOfType(one.It.fsm?.currentState)) continue;
                 float away = Vector2.Distance(one.It.transform.position, at);
                 if (away >= least) continue;
                 least = away;
@@ -218,8 +212,8 @@ namespace WolMultiplayer
             if (_all.Count == 0 || !NetManager.IsConnected || NetManager.IsHost) return;
             foreach (var one in _all)
             {
-                if (one.It == null || !ChaosStopwatch.entries.TryGetValue(Life(one.It), out var clock)) continue;
-                float left = clock.endTime - StandingThings.Now(), longer = left > 0f ? DragonEnd.Longer(one.End != null, left, one.Waited, HostsWord.Longer(one.Waited)) : 0f;
+                if (one.It == null || !ChaosStopwatch.entries.TryGetValue(one.It.lifeStopwatchID, out var clock)) continue;
+                float left = clock.endTime - ChaosStopwatch.currentTime, longer = left > 0f ? DragonEnd.Longer(one.End != null, left, one.Waited, HostsWord.Longer(one.Waited)) : 0f;
                 clock.endTime += longer;
                 one.Waited += longer;
             }
@@ -245,7 +239,7 @@ namespace WolMultiplayer
             foreach (var one in _all)
             {
                 if (!(AgeOf(one.It) is float age)) continue;
-                Vector2 at = one.Body.position, way = Heads(one.It);
+                Vector2 at = one.Body.position, way = one.It.currentVector;
                 _places.Add(new DragonPlace
                 {
                     Caster = one.Caster, Cast = one.Cast, Number = one.Number, AgeMs = WireFit.Ms("age of a dragon", age),
@@ -276,11 +270,11 @@ namespace WolMultiplayer
             if (!(AgeOf(__instance) is float ran)) return;
             float age = ran + one.Waited;
             if (DragonEnd.Owes(one.HostCried, one.CriedAge, age)) CriesAsTheHosts(one);
-            Vector2 at = one.Body.position, way = Heads(__instance);
+            Vector2 at = one.Body.position, way = __instance.currentVector;
             one.Way.Is(age, at.x, at.y, Mathf.Atan2(way.y, way.x));
             one.Way.Step(out float x, out float y, out float turn);
             if (x != 0f || y != 0f) one.Body.position = at + new Vector2(x, y);
-            if (turn != 0f) Heads(__instance) = Quaternion.Euler(0f, 0f, turn * Mathf.Rad2Deg) * way;
+            if (turn != 0f) __instance.currentVector = Quaternion.Euler(0f, 0f, turn * Mathf.Rad2Deg) * way;
         }
     }
 }

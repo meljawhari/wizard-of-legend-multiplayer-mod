@@ -24,7 +24,7 @@ namespace WolMultiplayer.AutoTest
         {
             _leaps.Clear();
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyStateSync), nameof(EnemyStateSync.HostStrafes)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(LeapIsFound)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SuperArcher.SuperArcherStrafeState), "ExecuteSkill"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ArcherLeapt)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SuperArcher.SuperArcherStrafeState), nameof(SuperArcher.SuperArcherStrafeState.ExecuteSkill)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ArcherLeapt)));
         }
 
         // The way, and bit 0 of the kind: sideways.

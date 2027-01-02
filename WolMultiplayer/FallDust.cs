@@ -17,8 +17,8 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             GoneThings.Sweep(_begun, GoneThings.IsGone);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.DeadState), "OnEnter"), prefix: new HarmonyMethod(typeof(FallDust), nameof(Begins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.DeadState), "Update"), prefix: new HarmonyMethod(typeof(FallDust), nameof(NotInFirst)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.DeadState), nameof(Player.DeadState.OnEnter)), prefix: new HarmonyMethod(typeof(FallDust), nameof(Begins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.DeadState), nameof(Player.DeadState.Update)), prefix: new HarmonyMethod(typeof(FallDust), nameof(NotInFirst)));
         }
 
         private static void Begins(Player.DeadState __instance)

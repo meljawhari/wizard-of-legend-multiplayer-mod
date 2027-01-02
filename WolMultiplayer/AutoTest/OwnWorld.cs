@@ -21,7 +21,7 @@ namespace WolMultiplayer.AutoTest
             Thread.CurrentThread.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
             TestWindow.LeaveMouseAlone(harmony);
             UnityKeys.Apply();
-            harmony.Patch(AccessTools.Method(typeof(ChaosInputDevice), "SetPrimaryController"),
+            harmony.Patch(AccessTools.Method(typeof(ChaosInputDevice), nameof(ChaosInputDevice.SetPrimaryController)),
                 prefix: new HarmonyMethod(typeof(OwnWorld), nameof(NoRealGamepad)));
         }
 

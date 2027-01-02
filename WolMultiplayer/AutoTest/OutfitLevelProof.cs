@@ -17,7 +17,7 @@ namespace WolMultiplayer.AutoTest
         private const int Defeats = 20;
         private const float WornLimitSec = 15f;
 
-        private readonly string _growing = (string)AccessTools.Field(typeof(Outfit), "lvlStr").GetValue(null);
+        private readonly string _growing = Outfit.lvlStr;
         private GameObject? _stage;
 
         public OutfitLevelProof(IScenarioHost host, int guests) : base(host, guests) { }

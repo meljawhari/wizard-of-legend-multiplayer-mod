@@ -43,7 +43,7 @@ namespace WolMultiplayer.AutoTest
         internal string EndedWith(string? burst) => Ended(Names[_which] == ComboInHand ? burst ?? "none" : null);
         private static string Ended(string? burst) => "ended" + (burst == null ? "" : burst == "" ? Harmless : " with " + burst);
 
-        internal static int StrikesLeft(Projectile ball) => !(ball is BallLightning) ? 0 : (int)AccessTools.Field(typeof(BallLightning), "currentCharge").GetValue(ball);
+        internal static int StrikesLeft(Projectile ball) => !(ball is BallLightning) ? 0 : ((BallLightning)ball).currentCharge;
         private const int EachStrike = 10;
 
         /// <summary>
@@ -52,8 +52,8 @@ namespace WolMultiplayer.AutoTest
         /// </summary>
         internal static void MakeStrong(Projectile ball)
         {
-            AccessTools.Field(typeof(BallLightning), "baseDamage").SetValue(ball, EachStrike);
-            AccessTools.Field(typeof(Projectile), "calculatedDamage").SetValue(ball, StrikesLeft(ball) * EachStrike);
+            ((BallLightning)ball).baseDamage = EachStrike;
+            ball.calculatedDamage = StrikesLeft(ball) * EachStrike;
         }
 
         private const string Combo = "UseBlazingCombo";
@@ -72,10 +72,10 @@ namespace WolMultiplayer.AutoTest
 
         /// <summary>For the log: what the game asks for as a shot meets another one, and what could end it.</summary>
         internal static string Says(Projectile? shot) => shot == null ? "gone"
-            : $"strikes left {StrikesLeft(shot)}, of {(shot is BallLightning ? DamageOfOne(shot) : 0)} each, strength {AccessTools.Field(typeof(Projectile), "calculatedDamage").GetValue(shot)}, "
+            : $"strikes left {StrikesLeft(shot)}, of {(shot is BallLightning ? DamageOfOne(shot) : 0)} each, strength {shot.calculatedDamage}, "
               + $"told to end {shot.flagForReset}, its time over {ChaosStopwatch.Check(shot.flyStopwatchID)}, on {shot.gameObject.activeInHierarchy}, at ({shot.transform.position.x:F2}, {shot.transform.position.y:F2})";
 
-        internal static int DamageOfOne(Projectile ball) => (int)AccessTools.Field(typeof(BallLightning), "baseDamage").GetValue(ball);
+        internal static int DamageOfOne(Projectile ball) => ((BallLightning)ball).baseDamage;
 
         /// <summary>The relic is there and will work. The host gives it.</summary>
         internal bool Prepare(Player wizard, bool isHost)
@@ -85,7 +85,7 @@ namespace WolMultiplayer.AutoTest
             string id = RelicIds[_which];
             if (isHost && !wizard.inventory.ContainsItem(id)) wizard.inventory.AddItem(id, false, true);
             if (!wizard.inventory.ContainsItem(id)) return false;
-            AccessTools.Field(typeof(OnBasicUseItem), "activationChance").SetValue(wizard.inventory.GetItem(id), 1000f); // else by chance
+            ((OnBasicUseItem)wizard.inventory.GetItem(id)).activationChance = 1000f; // else by chance
             return true;
         }
 
@@ -106,25 +106,25 @@ namespace WolMultiplayer.AutoTest
                     fist.parentEntity = wizard;
                     fist.SetSkillInfo(wizard.skillCategory, "FreezingLunge", 1, false);
                     AttackDice.Give(fist, seed);
-                    Call(fist, "SpawnIceShards");
+                    Ready(fist).SpawnIceShards();
                     break;
                 case "number-air-trap":
                     var trap = New<AirSlideTrap>(AirSlideTrap.Prefab, at);
                     trap.Initialize(wizard.skillCategory, "AirTrapDash", Vector2.right, false, wizard);
                     AttackDice.Give(trap, seed);
-                    Call(trap, "CreateVacuumShot");
+                    Ready(trap).CreateVacuumShot();
                     break;
                 case "number-wind-trap":
                     var vortex = New<VortexTrap>(VortexTrap.Prefab, at);
                     vortex.SetSkillInfo(wizard.skillCategory, "WindArcherWindTrap", wizard);
                     AttackDice.Give(vortex, seed);
-                    Call(vortex, "CreateVacuumShot", Vector2.right);
+                    Ready(vortex).CreateVacuumShot(Vector2.right);
                     break;
                 case "number-earth-clap":
                     var clap = New<EarthClap>(EarthClap.Prefab, at);
                     clap.SetAttack(wizard.skillCategory, "EarthBossEarthClap", Vector2.right);
                     AttackDice.Give(clap, seed);
-                    Call(clap, "CreateEarthPellet", at, Vector2.right);
+                    Ready(clap).CreateEarthPellet(at, Vector2.right);
                     break;
                 case "number-ice-shard-trap":
                     // The trap itself does not run, so it takes no part in the room's clock. But its object is on, as in the game: the shard hangs on it, and under one that
@@ -133,35 +133,35 @@ namespace WolMultiplayer.AutoTest
                     _made.transform.position = at;
                     var shards = _made.AddComponent<HazardIceShard>();
                     shards.enabled = false;
-                    AccessTools.Field(typeof(Hazard), "skillID").SetValue(shards, "HazardIceShard");
-                    AccessTools.Field(typeof(HazardIceShard), "spawnVector").SetValue(shards, at);
-                    AccessTools.Field(typeof(HazardIceShard), "attackVector").SetValue(shards, Vector2.right);
-                    AccessTools.Field(typeof(HazardIceShard), "attackSpeed").SetValue(shards, 20f); // as the game's
-                    AccessTools.Field(typeof(HazardIceShard), "attackRange").SetValue(shards, 10f);
-                    Call(shards, "OnWindup");
-                    Call(shards, "OnActivated"); // until then nothing that it meets ends it
+                    shards.skillID = "HazardIceShard";
+                    shards.spawnVector = at;
+                    shards.attackVector = Vector2.right;
+                    shards.attackSpeed = 20f; // as the game's
+                    shards.attackRange = 10f;
+                    Ready(shards).OnWindup();
+                    Ready(shards).OnActivated(); // until then nothing that it meets ends it
                     break;
                 case EraserSecond:
                     // The one that goes on once the first has caught somebody. It always wins, and so does what it meets here.
                     var eraser = Shot<ChaosEraser>(ChaosEraser.Prefab, wizard, at, "UseChaosEraser");
                     eraser.moveVector = Vector2.right;
-                    AccessTools.Field(typeof(ChaosEraser), "hitAtkInfo").SetValue(eraser, eraser.attackBox.atkInfo);
+                    eraser.hitAtkInfo = eraser.attackBox.atkInfo;
                     AttackDice.Give(eraser, seed);
-                    Call(eraser, "CreateContinuation");
+                    Ready(eraser).CreateContinuation();
                     break;
                 case SmallLightning:
                     // Those that the ball of the signature calls to whom it caught. The ball itself does not count: it is _made.
                     var big = Shot<BallLightning>(BallLightning.Prefab, wizard, at, "ShootBallLightning");
                     big.moveVector = Vector2.right;
                     AttackDice.Give(big, seed);
-                    Call(big, "CreateSecondaryBallLightnings", wizard.transform);
+                    Ready(big).CreateSecondaryBallLightnings(wizard.transform);
                     break;
                 case LightningEnds:
                 case LightningWeaker:
                     var lightning = Shot<BallLightning>(BallLightning.Prefab, wizard, at, "ShootBallLightning");
                     lightning.moveVector = Vector2.right;
-                    AccessTools.Field(typeof(BallLightning), "currentCharge").SetValue(lightning, Strikes);
-                    AccessTools.Field(typeof(BallLightning), "maxCharge").SetValue(lightning, Strikes);
+                    lightning.currentCharge = Strikes;
+                    lightning.maxCharge = Strikes;
                     lightning.released = true;
                     Stays(lightning, seed);
                     break;
@@ -190,7 +190,7 @@ namespace WolMultiplayer.AutoTest
                     buster.moveVector = Vector2.right;
                     buster.isPrimary = true; // only that one makes the ring
                     AttackDice.Give(buster, seed);
-                    Call(buster, "DoubleBuster");
+                    Ready(buster).DoubleBuster();
                     break;
                 case ShockPartner:
                     var boomerang = Shot<ShockBoomerang>(ShockBoomerang.Prefab, wizard, at + 4f * Vector2.right, "UseShockBoomerang");
@@ -203,8 +203,8 @@ namespace WolMultiplayer.AutoTest
                     var sword = Shot<SwordThrowProjectile>(SwordThrowProjectile.Prefab, wizard, at + 4f * Vector2.right, "SwordThrow");
                     sword.moveVector = Vector2.right;
                     sword.flyTime = ThrowSec;
-                    AccessTools.Field(typeof(SwordThrowProjectile), "isEmpowered").SetValue(sword, true);
-                    AccessTools.Field(typeof(SwordThrowProjectile), "parentTrans").SetValue(sword, wizard.transform);
+                    sword.isEmpowered = true;
+                    sword.parentTrans = wizard.transform;
                     AttackDice.Give(sword, seed); // its shadow comes as it turns
                     break;
             }
@@ -236,10 +236,10 @@ namespace WolMultiplayer.AutoTest
             return shot;
         }
 
-        private static void Call(Component of, string method, params object[] with)
+        private static T Ready<T>(T of) where T : Component
         {
             if (!of.gameObject.activeInHierarchy) throw new InvalidOperationException($"{of.GetType().Name} is switched off: what it makes would never wake up");
-            AccessTools.DeclaredMethod(of.GetType(), method).Invoke(of, with);
+            return of;
         }
     }
 }

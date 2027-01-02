@@ -34,9 +34,6 @@ namespace WolMultiplayer
         private const int MostWaiting = 256; // a big attack on a full room
         private static readonly EarlyNews<Waiting> _waiting = new EarlyNews<Waiting>(ToComeSec, MostWaiting);
         private static readonly ShownHits _shown = new ShownHits();
-        private static readonly AccessTools.FieldRef<Health, bool> Shielded = AccessTools.FieldRefAccess<Health, bool>("attackShielded");
-        private static readonly AccessTools.FieldRef<Health, bool> Guarded = AccessTools.FieldRefAccess<Health, bool>("guardNextAtk");
-        private static readonly MethodInfo FlashRed = AccessTools.Method(typeof(Health), "FlashRed");
 
         /// <summary>Guest: hits that only the host's copy landed.</summary>
         internal static int ShownForHost { get; private set; }
@@ -52,7 +49,7 @@ namespace WolMultiplayer
 
         // The game calls it right after it has shown the hit.
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(Health), "AnnounceTakeDamageEvent"), prefix: new HarmonyMethod(typeof(HitLooks), nameof(HitShown)));
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.AnnounceTakeDamageEvent)), prefix: new HarmonyMethod(typeof(HitLooks), nameof(HitShown)));
 
         private static void OnSceneLoaded(string scene) => Clear();
 
@@ -101,7 +98,7 @@ namespace WolMultiplayer
 
         internal static HitLook LookOf(Health health, AttackInfo givenAtkInfo)
         {
-            bool guarded = Guarded(health), shielded = Shielded(health);
+            bool guarded = health.guardNextAtk, shielded = health.attackShielded;
             Vector2 from = givenAtkInfo.attackerPosition - (Vector2)PlaceOf(health);
             return new HitLook
             {
@@ -121,7 +118,7 @@ namespace WolMultiplayer
         private static void NoteShown(int whom, Health health, AttackInfo hit)
         {
             _shown.AddOnEnemy(whom, hit.showDamageEffect, hit.isStatusEffect, Time.unscaledTime, health.flashRedOnHit,
-                Guarded(health) || Shielded(health) ? ShownHits.AnyElement : (int)hit.subElementType);
+                health.guardNextAtk || health.attackShielded ? ShownHits.AnyElement : (int)hit.subElementType);
         }
 
         internal static int ElementOf(HitLook look) => IsPlain(look) ? look.Element : ShownHits.AnyElement;
@@ -215,8 +212,6 @@ namespace WolMultiplayer
             }
         }
 
-        private static readonly AccessTools.FieldRef<LightningBoss, LightningGirl> Girl = AccessTools.FieldRefAccess<LightningBoss, LightningGirl>("lightningGirl");
-
         /// <summary>The boss whose partner this is, if it is one and he has an id.</summary>
         internal static EnemyNetId? BossOf(Health health)
         {
@@ -230,7 +225,7 @@ namespace WolMultiplayer
 #if DEBUG
             PartnerToCome ? null :
 #endif
-            boss is LightningBoss its && Girl(its) != null && Girl(its).gameObject.activeInHierarchy ? Girl(its).health : null;
+            boss is LightningBoss its && its.lightningGirl != null && its.lightningGirl.gameObject.activeInHierarchy ? its.lightningGirl.health : null;
 
         /// <summary>Where what a hit shows belongs.</summary>
         internal static Vector3 PlaceOf(Health health)
@@ -276,7 +271,7 @@ namespace WolMultiplayer
 
         private static bool IsPlain(HitLook look) => !look.Guarded && !look.Shielded;
 
-        internal static void Flash(Health health) => health.StartCoroutine((IEnumerator)FlashRed.Invoke(health, null));
+        internal static void Flash(Health health) => health.StartCoroutine(health.FlashRed());
 
         private static string SoundOf(ElementType element)
         {

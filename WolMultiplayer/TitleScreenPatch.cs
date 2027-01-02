@@ -90,7 +90,7 @@ namespace WolMultiplayer
         static void AwakePostfix(TitleScreen __instance)
         {
             _ts             = __instance;
-            NetManager.GameVersion = (AccessTools.Field(typeof(TitleScreen), "extraVersion")?.GetValue(__instance) as Text)?.text ?? "";
+            NetManager.GameVersion = __instance.extraVersion?.text ?? "";
             _netPanelActive = false;
             _editingIp      = false;
             _enabledFontSize  = __instance.enabledFontSize;
@@ -109,15 +109,13 @@ namespace WolMultiplayer
             onlineGO.GetComponent<Text>().text = "Online";
             onlineGO.transform.SetSiblingIndex(optionsT.GetSiblingIndex());
             onlineGO.transform.localPosition = optionsT.localPosition;
-
-            var field  = AccessTools.Field(typeof(TitleScreen), "menuTextOpts");
-            var lines  = new List<Text>((Text[])field.GetValue(__instance));
+            var lines  = new List<Text>(__instance.menuTextOpts);
             for (int i = OnlineAt; i < lines.Count; i++) lines[i].transform.localPosition += step;
             lines.Insert(OnlineAt, onlineGO.GetComponent<Text>());
             _menuLines = lines.ToArray();
             _menuStep = step;
             _lineHeight = ((RectTransform)optionsT).rect.height;
-            field.SetValue(__instance, _menuLines);
+            __instance.menuTextOpts = _menuLines;
             // The mouse handlers carry a fixed number, which is wrong from the new line on.
             for (int i = OnlineAt; i < lines.Count; i++) Rewire(lines[i].gameObject, __instance, i);
 
@@ -331,9 +329,9 @@ namespace WolMultiplayer
             if (_ts.currentState == TitleScreen.TitleScreenState.Standby)
             {
                 // What the game does on "press any button".
-                ((Animator)AccessTools.Field(typeof(TitleScreen), "anim").GetValue(_ts)).Play("Menu", -1, 0f);
+                (_ts.anim).Play("Menu", -1, 0f);
                 _ts.currentState = TitleScreen.TitleScreenState.Menu;
-                AccessTools.Method(typeof(TitleScreen), "FadeLogoAndExtra").Invoke(_ts, new object[] { false });
+                _ts.FadeLogoAndExtra(false);
             }
             _netPanelActive = false;
             _editingIp = false;
@@ -484,8 +482,8 @@ namespace WolMultiplayer
 
         static void FadeOutMenu(TitleScreen ts)
         {
-            var logoImage = (Image)AccessTools.Field(typeof(TitleScreen), "logoImage").GetValue(ts);
-            var menuTexts = (Text[])AccessTools.Field(typeof(TitleScreen), "menuTextOpts").GetValue(ts);
+            var logoImage = ts.logoImage;
+            var menuTexts = ts.menuTextOpts;
             logoImage.CrossFadeAlpha(0f, 0.3f, ignoreTimeScale: false);
             foreach (Text t in menuTexts) t.CrossFadeAlpha(0f, 0.3f, ignoreTimeScale: false);
             SetMenuRaycastable(menuTexts, false);
@@ -498,7 +496,7 @@ namespace WolMultiplayer
             _editingIp = false;
             _netPanel.SetActive(false);
 
-            var menuTexts = (Text[])AccessTools.Field(typeof(TitleScreen), "menuTextOpts").GetValue(ts);
+            var menuTexts = ts.menuTextOpts;
             SetMenuRaycastable(menuTexts, true);
             ts.Show();
             ts.SelectMenuIndex(OnlineAt, true);

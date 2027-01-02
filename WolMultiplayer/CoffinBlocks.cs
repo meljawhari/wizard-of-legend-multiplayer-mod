@@ -35,15 +35,6 @@ namespace WolMultiplayer
         private static readonly List<ThrownCoffinBlock> _thrown = new List<ThrownCoffinBlock>(); // guest: those whose way the host has not told of yet
         private static bool _goesOn; // one that has waited comes down now
 
-        private static readonly AccessTools.FieldRef<SuperCoffin, ThrownCoffinBlock> Newest = AccessTools.FieldRefAccess<SuperCoffin, ThrownCoffinBlock>("currentCB");
-        private static readonly AccessTools.FieldRef<ThrownCoffinBlock, int> Hops = AccessTools.FieldRefAccess<ThrownCoffinBlock, int>("jumpCounter");
-        private static readonly AccessTools.FieldRef<ThrownCoffinBlock, int> MostHops = AccessTools.FieldRefAccess<ThrownCoffinBlock, int>("jumpCountMax");
-        private static readonly AccessTools.FieldRef<ThrownItem, Rigidbody2D> Body = AccessTools.FieldRefAccess<ThrownItem, Rigidbody2D>("rigidbody2D");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> Start = AccessTools.FieldRefAccess<ThrownItem, Vector2>("startPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> Goal = AccessTools.FieldRefAccess<ThrownItem, Vector2>("targetPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, Fall> FallOf = AccessTools.FieldRefAccess<ThrownItem, Fall>("fall");
-        private static readonly AccessTools.FieldRef<ThrownItem, BoolVarStatMod> Hovers = AccessTools.FieldRefAccess<ThrownItem, BoolVarStatMod>("ignoreFallMod");
-
 #if DEBUG
         // For coffin-blocks: the host's words arrive so many seconds late, and how often a guest's block went on, ended or turned by them.
         internal static float HoldSec;
@@ -55,8 +46,8 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThrownCoffinBlock), "OnLanding"), prefix: new HarmonyMethod(typeof(CoffinBlocks), nameof(Lands)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(SuperCoffin.SuperCoffinBlockBounceState), "CreateBouncingBlock"), postfix: new HarmonyMethod(typeof(CoffinBlocks), nameof(Thrown)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThrownCoffinBlock), nameof(ThrownCoffinBlock.OnLanding)), prefix: new HarmonyMethod(typeof(CoffinBlocks), nameof(Lands)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(SuperCoffin.SuperCoffinBlockBounceState), nameof(SuperCoffin.SuperCoffinBlockBounceState.CreateBouncingBlock)), postfix: new HarmonyMethod(typeof(CoffinBlocks), nameof(Thrown)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -89,12 +80,12 @@ namespace WolMultiplayer
         private static void Thrown(SuperCoffin ___parent)
         {
             if (!NetManager.SessionActive) return;
-            var block = Newest(___parent);
+            var block = ___parent.currentCB;
             int id = AttackDice.SeedOf(block);
             if (id == 0) return;
             if (NetManager.IsHost)
             {
-                Vector2 goal = Goal(block), way = block.jumpVector;
+                Vector2 goal = block.targetPosition, way = block.jumpVector;
                 if (way != Vector2.zero) NetManager.SendMsg(MsgType.Rebound, ReboundWire.Write(Rebound.HopsOn(id, goal.x, goal.y, way.x, way.y)));
             }
             else if (IsGuest && !GoesTheHostsWay(block)) _thrown.Add(block);
@@ -112,7 +103,7 @@ namespace WolMultiplayer
             if (Vector2.Dot(own, way) < 0f) StatOtherWay++;
 #endif
             // Later than its first landing, that landing's own word puts the place right, and this only the way from there.
-            if (Hops(block) == 0) TurnBy(block, new Vector2(row.X, row.Y) - Goal(block));
+            if (block.jumpCounter == 0) TurnBy(block, new Vector2(row.X, row.Y) - block.targetPosition);
             else if (block.throwInitiated && !block.throwComplete) TurnBy(block, block.jumpRange * (way - own));
             return true;
         }
@@ -120,10 +111,10 @@ namespace WolMultiplayer
         private static bool Lands(ThrownCoffinBlock __instance)
         {
             if (_goesOn || !NetManager.SessionActive) return true;
-            int id = AttackDice.SeedOf(__instance), nth = Hops(__instance) + 1;
+            int id = AttackDice.SeedOf(__instance), nth = __instance.jumpCounter + 1;
             if (id == 0 || nth > Rebound.MostLandings) return true;
             Vector2 place = __instance.transform.position;
-            bool isLast = Hops(__instance) >= MostHops(__instance);
+            bool isLast = __instance.jumpCounter >= __instance.jumpCountMax;
             if (NetManager.IsHost)
             {
                 NetManager.SendMsg(MsgType.Rebound, ReboundWire.Write(Rebound.Lands(id, nth, isLast, place.x, place.y)));
@@ -162,13 +153,13 @@ namespace WolMultiplayer
         private static void ComeDownAt(ThrownCoffinBlock block, Rebound word)
         {
             PutAt(block, new Vector2(word.X, word.Y));
-            MostHops(block) = word.IsLastLanding ? 0 : Mathf.Max(MostHops(block), Hops(block) + 1);
+            block.jumpCountMax = word.IsLastLanding ? 0 : Mathf.Max(block.jumpCountMax, block.jumpCounter + 1);
         }
 
         private static void PutAt(ThrownCoffinBlock block, Vector2 place)
         {
             block.transform.position = new Vector3(place.x, place.y, block.transform.position.z);
-            Body(block).MovePosition(place); // the game has just asked for its own goal in this step
+            block.rigidbody2D.MovePosition(place); // the game has just asked for its own goal in this step
         }
 
         private static void Tick()
@@ -215,7 +206,7 @@ namespace WolMultiplayer
 #endif
                 return true;
             }
-            if (Hops(landing.It) == landing.Nth) TurnBy(landing.It, new Vector2(word.Value.X, word.Value.Y) - landing.Place);
+            if (landing.It.jumpCounter == landing.Nth) TurnBy(landing.It, new Vector2(word.Value.X, word.Value.Y) - landing.Place);
             return true;
         }
 
@@ -226,10 +217,10 @@ namespace WolMultiplayer
             if (!block.throwInitiated || block.throwComplete) PutAt(block, (Vector2)block.transform.position + off);
             else
             {
-                Vector2 from = Start(block), old = Goal(block), goal = old + off;
+                Vector2 from = block.startPosition, old = block.targetPosition, goal = old + off;
                 LeapTurn.Start(from.x, from.y, old.x, old.y, goal.x, goal.y, AxeLanding.Share(block), out float x, out float y);
-                Start(block) = new Vector2(x, y);
-                Goal(block) = goal;
+                block.startPosition = new Vector2(x, y);
+                block.targetPosition = goal;
                 AxeLanding.CountsToTheEnd(block);
             }
 #if DEBUG
@@ -239,10 +230,10 @@ namespace WolMultiplayer
 
         private static void HoldOverPits(ThrownCoffinBlock block, bool holds)
         {
-            var fall = FallOf(block);
+            var fall = block.fall;
             if (fall == null) return;
-            if (holds) fall.ignoreFall.AddMod(Hovers(block));
-            else fall.ignoreFall.RemoveMod(Hovers(block));
+            if (holds) fall.ignoreFall.AddMod(block.ignoreFallMod);
+            else fall.ignoreFall.RemoveMod(block.ignoreFallMod);
         }
     }
 }

@@ -91,9 +91,9 @@ namespace WolMultiplayer.AutoTest
             var ours = new HarmonyMethod(typeof(UnityKeys), nameof(AskHere));
             foreach (var method in new[]
             {
-                AccessTools.Method(typeof(ChaosInputDevice), "GetAimVector"),
-                AccessTools.PropertyGetter(typeof(ChaosInputDevice), "GetMouseDist"),
-                AccessTools.PropertyGetter(typeof(ChaosInputDevice), "GetSqMouseDist"),
+                AccessTools.Method(typeof(ChaosInputDevice), nameof(ChaosInputDevice.GetAimVector)),
+                AccessTools.PropertyGetter(typeof(ChaosInputDevice), nameof(ChaosInputDevice.GetMouseDist)),
+                AccessTools.PropertyGetter(typeof(ChaosInputDevice), nameof(ChaosInputDevice.GetSqMouseDist)),
                 AccessTools.Method(typeof(PingEmote), "Tick"),
                 AccessTools.Method(typeof(PingEmote), "BeginPress"),
                 AccessTools.Method(typeof(PingEmote), "ContinuePress"),

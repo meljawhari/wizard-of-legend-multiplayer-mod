@@ -14,9 +14,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class SummonerOrbs
     {
-        private static readonly AccessTools.FieldRef<SuperSummoner, List<Entity>> Orbs =
-            AccessTools.FieldRefAccess<SuperSummoner, List<Entity>>("orbChList");
-
         /// <summary>Host: the super summoner is calling an orb.</summary>
         internal static bool Calls { get; private set; }
 
@@ -25,10 +22,10 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(SuperSummoner.SuperSummonerSummonState), "SummonOrbFamiliar"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(SuperSummoner.SuperSummonerSummonState), nameof(SuperSummoner.SuperSummonerSummonState.SummonOrbFamiliar)),
                     prefix: new HarmonyMethod(typeof(SummonerOrbs), nameof(CallBegins)),
                     finalizer: new HarmonyMethod(typeof(SummonerOrbs), nameof(CallEnds)));
-            foreach (string wave in new[] { "FireMinions", "RecallMinions" })
+            foreach (string wave in new[] { nameof(SuperSummoner.SuperSummonerBlastState.FireMinions), nameof(SuperSummoner.SuperSummonerBlastState.RecallMinions) })
                 h.Patch(AccessTools.DeclaredMethod(typeof(SuperSummoner.SuperSummonerBlastState), wave),
                         prefix: new HarmonyMethod(typeof(SummonerOrbs), nameof(WavePrefix)),
                         finalizer: new HarmonyMethod(typeof(SummonerOrbs), nameof(WaveIsOut)));
@@ -60,7 +57,7 @@ namespace WolMultiplayer
         {
             Puts = NetManager.IsHost;
             if (!NetManager.IsConnected || NetManager.IsHost) return;
-            var orbs = Orbs(___parent);
+            var orbs = ___parent.orbChList;
             orbs.Clear();
             // By id, which is the order in which the host called them: their places in the line go by it.
             foreach (var pair in EnemyStateSync.SnapshotIds().OrderBy(p => p.Key))

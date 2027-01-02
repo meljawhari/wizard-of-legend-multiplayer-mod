@@ -26,7 +26,7 @@ namespace WolMultiplayer
         }
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(SoundManager), "PlayBGM"), prefix: new HarmonyMethod(typeof(MusicSync), nameof(Asks)));
+            h.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayBGM)), prefix: new HarmonyMethod(typeof(MusicSync), nameof(Asks)));
 
         private static void Asks(string __0)
         {

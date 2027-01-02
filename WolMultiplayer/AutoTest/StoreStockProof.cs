@@ -60,8 +60,6 @@ namespace WolMultiplayer.AutoTest
         private const int StartGold = 5000;
         private const float LongLimit = 210f;
         private const float StepLimit = 90f;
-
-        private static readonly FieldInfo TopText = AccessTools.Field(typeof(StoreItem), "topText");
         private static readonly string Folder = Path.GetTempPath();
         private static readonly string StatePath = Path.Combine(Folder, "wol-store-stock.txt");
 
@@ -94,7 +92,7 @@ namespace WolMultiplayer.AutoTest
             _bootstrap = new F4HostBootstrapper(host, "hub");
             DebugMarkers.Ensure(host.ScenarioName, _isHost ? "host" : "client");
             _laughs = 0;
-            if (!_isHost) F4Patches.Harmony.Patch(AccessTools.Method(typeof(Npc), "PlayDefaultEmote"), postfix: new HarmonyMethod(typeof(StoreStockProof), nameof(Laughed)));
+            if (!_isHost) F4Patches.Harmony.Patch(AccessTools.Method(typeof(Npc), nameof(Npc.PlayDefaultEmote)), postfix: new HarmonyMethod(typeof(StoreStockProof), nameof(Laughed)));
             if (!_isHost)
             {
                 InputCapture.SetScriptedProvider(GuestInput);
@@ -351,11 +349,10 @@ namespace WolMultiplayer.AutoTest
         // ---- the potion, both ----
 
         private const int FixedHeal = 50;
-        private static readonly FieldInfo LastHeal = AccessTools.Field(typeof(Health), "healRestoreAmount");
         private readonly StageFile _heals = new StageFile("store-stock-heals");
 
         // Of the host's wizard and of that of the guest who stayed. Nothing else heals anybody here.
-        private static string Heals() => string.Join(" ", new[] { 0, 1 }.Select(slot => LastHeal.GetValue(GameController.playerScripts[slot].health).ToString()).ToArray());
+        private static string Heals() => string.Join(" ", new[] { 0, 1 }.Select(slot => ((object)GameController.playerScripts[slot].health.healRestoreAmount).ToString()).ToArray());
 
         private void CompareHeals()
         {
@@ -384,7 +381,7 @@ namespace WolMultiplayer.AutoTest
 
         private void CheckBrokenPurchase(StoreItem store, Player buyer)
         {
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Wallet), "Withdraw"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Wallet), nameof(Wallet.Withdraw)),
                 prefix: new HarmonyMethod(typeof(StoreStockProof), nameof(FailPrefix)));
             string broke = "no error";
             try { store.Buy(buyer); }
@@ -663,7 +660,7 @@ namespace WolMultiplayer.AutoTest
             string price = s.priceMarker != null ? s.priceMarker.GetText() : "no tag";
             string icon = s.itemSpriteRenderer != null && s.itemSpriteRenderer.sprite != null
                 ? s.itemSpriteRenderer.sprite.name : "no icon";
-            var top = (UnityEngine.UI.Text?)TopText.GetValue(s);
+            var top = s.topText;
             string label = top != null ? top.text : "";
             // A card once stayed at size 0 on a guest: nothing to see, and no place in front of it (rooms-lightning-1 2026-12-27_22-52-11).
             return string.Format(CultureInfo.InvariantCulture, "{0} {1:F1},{2:F1} size {7:F1} '{3}' {4} {5} {6}",

@@ -35,11 +35,7 @@ namespace WolMultiplayer
 
         private static readonly List<Flight> _flights = new List<Flight>();
 
-        private static readonly MethodInfo Touches = AccessTools.DeclaredMethod(typeof(HomingMissile), "OnTargetHit");
-        private static readonly AccessTools.FieldRef<HomingMissile, TargetInfo?> Target = AccessTools.FieldRefAccess<HomingMissile, TargetInfo?>("closestTargetInfo");
-        private static readonly AccessTools.FieldRef<HomingMissile, bool> Homes = AccessTools.FieldRefAccess<HomingMissile, bool>("isHoming");
-        private static readonly AccessTools.FieldRef<HomingMissile, bool> Circles = AccessTools.FieldRefAccess<HomingMissile, bool>("orbitMode");
-        private static readonly AccessTools.FieldRef<HomingMissile, float> Reach = AccessTools.FieldRefAccess<HomingMissile, float>("homingRadius");
+        private static readonly MethodInfo Touches = AccessTools.DeclaredMethod(typeof(HomingMissile), nameof(HomingMissile.OnTargetHit));
 #if DEBUG
         internal static Action<int, Vector2>? Ended; // missile-cloud: which, and where
 #endif
@@ -49,11 +45,11 @@ namespace WolMultiplayer
         {
             GoneThings.Sweep(_flights, flight => flight.It == null);
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(MissilesPast), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(HomingMissile), "Start"), postfix: Own(nameof(Started)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(HomingMissile), nameof(HomingMissile.Start)), postfix: Own(nameof(Started)));
             h.Patch(Touches, postfix: Own(nameof(Touched)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(HomingMissile), "Update"), prefix: Own(nameof(Looks)), postfix: Own(nameof(Flies)), finalizer: Own(nameof(HasLooked)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(HomingMissile), "StartHoming"), prefix: Own(nameof(MaySetOff)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(HomingMissile), "ResetProjectile"), prefix: Own(nameof(MayEnd)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(HomingMissile), nameof(HomingMissile.Update)), prefix: Own(nameof(Looks)), postfix: Own(nameof(Flies)), finalizer: Own(nameof(HasLooked)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(HomingMissile), nameof(HomingMissile.StartHoming)), prefix: Own(nameof(MaySetOff)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(HomingMissile), nameof(HomingMissile.ResetProjectile)), prefix: Own(nameof(MayEnd)));
         }
 
         private static bool IsOwn(HomingMissile it) => it.parentEntity is Player wizard && wizard.playerID == NetManager.OwnSlot;
@@ -82,13 +78,13 @@ namespace WolMultiplayer
             var flight = Of(__instance);
             if (flight != null && ReferenceEquals(_looks, __instance))
             {
-                var target = Target(__instance);
+                var target = __instance.closestTargetInfo;
                 float far = target?.entity == null ? float.MaxValue : Vector2.Distance(__instance.transform.position, target.entity.transform.position);
-                if (!MissileEnd.MaySetOff(IsOwn(__instance), ShotTargetSync.HasWord(__instance), far, Reach(__instance)))
+                if (!MissileEnd.MaySetOff(IsOwn(__instance), ShotTargetSync.HasWord(__instance), far, __instance.homingRadius))
                 {
-                    Circles(__instance) = true;
-                    Target(__instance) = null;
-                    ThrottledLog.Info("missiles-circle", $"[Missile] somebody is in reach here, {far:F1} of {Reach(__instance):F0} units away: it circles on until the host's sets off", burst: 5);
+                    __instance.orbitMode = true;
+                    __instance.closestTargetInfo = null;
+                    ThrottledLog.Info("missiles-circle", $"[Missile] somebody is in reach here, {far:F1} of {__instance.homingRadius:F0} units away: it circles on until the host's sets off", burst: 5);
                     return false;
                 }
             }
@@ -114,7 +110,7 @@ namespace WolMultiplayer
             if (!flight.End.MayEnd(flight.KnowsItsWay && IsOwn(__instance), Time.time, HostsWord.FlightLeft(__instance) + HostsWord.PatienceSec, HostsWord.ReadAt, HostsWord.WhileSilent))
             {
                 flight.MetWall |= atWall;
-                if (!Circles(__instance) && !flight.Stands)
+                if (!__instance.orbitMode && !flight.Stands)
                 {
                     flight.Before = HostsWord.FlightOf(__instance);
                     flight.Stands = true;
@@ -167,7 +163,7 @@ namespace WolMultiplayer
             if (flight == null || flight.TouchedAt >= 0f) return; // it keeps its way at a second one
             flight.TouchedAt = Time.time;
             flight.TouchedFrom = __instance.transform.position;
-            flight.LeftAtTouch = Circles(__instance) ? -1f : HostsWord.FlightLeft(__instance); // one that has not set off yet has the clock of its circles
+            flight.LeftAtTouch = __instance.orbitMode ? -1f : HostsWord.FlightLeft(__instance); // one that has not set off yet has the clock of its circles
             if (NetManager.IsHost)
             {
                 Vector2 at = __instance.transform.position;
@@ -187,7 +183,7 @@ namespace WolMultiplayer
                 if (!ReferenceEquals(flight.It, __instance)) continue;
                 EndsAsTheHosts(flight);
                 if (flight.Told == null || flight.TouchedAt >= 0f) return;
-                if (!Homes(__instance) || __instance.flagForReset || !IsLost(Target(__instance))) return;
+                if (!__instance.isHoming || __instance.flagForReset || !IsLost(__instance.closestTargetInfo)) return;
                 TouchesAsTold(flight, flight.Told.Value);
                 return;
             }
@@ -198,7 +194,7 @@ namespace WolMultiplayer
             var it = flight.It;
             flight.IsAsTold = true; // this touch is the host's, whatever this one still had to fly
             it.transform.position = new Vector3(word.X, word.Y, it.transform.position.z);
-            Touches.Invoke(it, new object?[] { null }); // its flash there, and Touched
+            it.OnTargetHit(null); // its flash there, and Touched
         }
 
         // One that waits asks again and again by itself only if its time was up, not if a wall stopped it.
@@ -207,7 +203,7 @@ namespace WolMultiplayer
             var it = flight.It;
             if (!it.gameObject.activeInHierarchy) return;
             Vector2 at = it.transform.position;
-            if (flight.End.Waits || flight.End.IsDue(!Homes(it) && !Circles(it), at.x, at.y, it.moveVector.x, it.moveVector.y, Time.time)) it.ResetProjectile();
+            if (flight.End.Waits || flight.End.IsDue(!it.isHoming && !it.orbitMode, at.x, at.y, it.moveVector.x, it.moveVector.y, Time.time)) it.ResetProjectile();
         }
 
         // As HomingMissile.Update asks before it turns to its target.

@@ -39,15 +39,6 @@ namespace WolMultiplayer.AutoTest
         private const int DiceOfTheTest = 88888;
 
         private static readonly BoolVarStatMod _survive = new BoolVarStatMod("LightningRest", true, 0), _noFall = new BoolVarStatMod("LightningRest", true, 0), _strong = new BoolVarStatMod("LightningRest", true, 10);
-        private static readonly AccessTools.FieldRef<ThunderFanBall, int> Shot = AccessTools.FieldRefAccess<ThunderFanBall, int>("shootIndex");
-        private static readonly AccessTools.FieldRef<ThunderFanBall, ThunderFanProjectile> LastBolt = AccessTools.FieldRefAccess<ThunderFanBall, ThunderFanProjectile>("currentFP");
-        private static readonly AccessTools.FieldRef<ThunderFanProjectile, LightningStream?> StreamOf = AccessTools.FieldRefAccess<ThunderFanProjectile, LightningStream?>("currentLS");
-        private static readonly AccessTools.FieldRef<Player.TeleStrikeState, bool> HasStruck = AccessTools.FieldRefAccess<Player.TeleStrikeState, bool>("atkCompleted");
-        private static readonly AccessTools.FieldRef<Player.BaseDashState, bool> DashIsOver = AccessTools.FieldRefAccess<Player.BaseDashState, bool>("finishedDashing");
-        private static readonly AccessTools.FieldRef<Player.LightningDashState, ShockLine?> LineOf = AccessTools.FieldRefAccess<Player.LightningDashState, ShockLine?>("currentSL");
-        private static readonly Type Row = AccessTools.Inner(typeof(Player.TeleStrikeState), "TSHVars");
-        private static readonly System.Reflection.FieldInfo Side = AccessTools.Field(Row, "animIndex"), Clock = AccessTools.Field(Row, "stopwatchID"),
-            Rows = AccessTools.Field(typeof(Player.TeleStrikeState), "tshList");
 
         // Of the present step on this screen.
         private static string _how = "";
@@ -66,15 +57,15 @@ namespace WolMultiplayer.AutoTest
         {
             HarmonyMethod Own(string name, int priority = Priority.Normal) => new HarmonyMethod(typeof(LightningRestProof), name) { priority = priority };
             var h = F4Patches.Harmony;
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanBall), "FixedUpdate"), postfix: Own(nameof(EndsBolt), Priority.Last));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanBall), nameof(ThunderFanBall.FixedUpdate)), postfix: Own(nameof(EndsBolt), Priority.Last));
             // Around those of the mod.
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanProjectile), "ResetProjectile"), prefix: Own(nameof(BoltEnds), Priority.First), postfix: Own(nameof(BoltHasEnded), Priority.Last));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanProjectile), "FixedUpdate"), postfix: Own(nameof(EndsOwn), Priority.Last));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanProjectile), nameof(ThunderFanProjectile.ResetProjectile)), prefix: Own(nameof(BoltEnds), Priority.First), postfix: Own(nameof(BoltHasEnded), Priority.Last));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanProjectile), nameof(ThunderFanProjectile.FixedUpdate)), postfix: Own(nameof(EndsOwn), Priority.Last));
             h.Patch(AccessTools.DeclaredMethod(typeof(FanShots), "StreamLate"), postfix: Own(nameof(StreamedLate)));
-            h.Patch(AccessTools.Method(typeof(Entity), "HasLineOfSight"), postfix: Own(nameof(ACornerIsClose)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), "SpawnNewTeleStrike"), prefix: Own(nameof(StrikesFrom), Priority.First));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ShockLine), "FixedUpdate"), prefix: Own(nameof(LineGrows), Priority.First));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Attack), "ChangeAttackInfoLevel"), postfix: Own(nameof(HasGrown)));
+            h.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.HasLineOfSight)), postfix: Own(nameof(ACornerIsClose)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), nameof(Player.TeleStrikeState.SpawnNewTeleStrike)), prefix: Own(nameof(StrikesFrom), Priority.First));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ShockLine), nameof(ShockLine.FixedUpdate)), prefix: Own(nameof(LineGrows), Priority.First));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Attack), nameof(Attack.ChangeAttackInfoLevel)), postfix: Own(nameof(HasGrown)));
         }
 
         // -- The bolt ----------------------------------------------------------------------------
@@ -102,7 +93,7 @@ namespace WolMultiplayer.AutoTest
                 _ended = true;
                 _bolt.ResetProjectile();
             }
-            else if (Shot(__instance) == StreamAt) _bolt = LastBolt(__instance);
+            else if (__instance.shootIndex == StreamAt) _bolt = __instance.currentFP;
         }
 
         private static void BoltEnds(ThunderFanProjectile __instance) => _ends = InDoubt && ReferenceEquals(__instance, _bolt);
@@ -118,7 +109,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void Streamed(ThunderFanProjectile bolt)
         {
-            if (ReferenceEquals(bolt, _bolt) && _stream == "none" && !ReferenceEquals(StreamOf(bolt), null)) _stream = _ball != null || GoesBack ? "at once" : "too late";
+            if (ReferenceEquals(bolt, _bolt) && _stream == "none" && !ReferenceEquals(bolt.currentLS, null)) _stream = _ball != null || GoesBack ? "at once" : "too late";
         }
 
         // The line to the ball is free on one screen only, and a little further on it is free on both.
@@ -136,12 +127,12 @@ namespace WolMultiplayer.AutoTest
         private static void StrikesFrom(Player.TeleStrikeState __instance, object __0, Vector3 __1)
         {
             if (!ReferenceEquals(__instance, _strikes)) return;
-            int row = ((IList)Rows.GetValue(__instance)).IndexOf(__0);
+            int row = ((IList)__instance.tshList).IndexOf(__0);
             if (!_struck.TryGetValue(row, out var all)) _struck[row] = all = new List<string>();
             var whom = GameController.enemies.Where(e => e != null).Select(e => e.GetComponent<Entity>()).Concat(GameController.playerScripts.Cast<Entity>())
                 .Where(e => e != null && e.hurtBoxTransform != null).OrderBy(e => Vector2.Distance(e.hurtBoxTransform.position, __1)).First("somebody whom the strike is for");
             var id = whom.GetComponent<EnemyNetId>();
-            all.Add((id != null ? "e" + id.Id : "w" + (whom as Player)?.playerID) + "/" + Side.GetValue(__0));
+            all.Add((id != null ? "e" + id.Id : "w" + (whom as Player)?.playerID) + "/" + ((object)((Player.TeleStrikeState.TSHVars)__0).animIndex));
         }
 
         // As if its dash had just touched somebody. The state itself is never the wizard's, so nothing moves them: the test calls its Update (as in reach-edge).
@@ -149,16 +140,15 @@ namespace WolMultiplayer.AutoTest
         {
             _strikes = state;
             state.OnEnter();
-            AccessTools.Field(typeof(Player.TeleStrikeState), "targetHit").SetValue(state, true);
-            float beat = (float)AccessTools.Field(typeof(Player.TeleStrikeState), "hitInterval").GetValue(null);
-            var make = AccessTools.FirstConstructor(Row, c => c.GetParameters().Length == 4);
-            var rows = (IList)Rows.GetValue(state);
+            state.targetHit = true;
+            float beat = Player.TeleStrikeState.hitInterval;
+            var rows = state.tshList;
             rows.Clear();
             for (int i = 0; i < StrikeRowCount; i++)
             {
-                var row = make.Invoke(new[] { (object)(Vector2)state.parent.transform.position, beat, AccessTools.Field(typeof(Player.TeleStrikeState), "hitCount").GetValue(state), beat });
-                Side.SetValue(row, i % 4);
-                ChaosStopwatch.AddToRemaingTime((int)Clock.GetValue(row), ApartSec * (NetManager.IsHost ? i : StrikeRowCount - 1 - i));
+                var row = new Player.TeleStrikeState.TSHVars(state.parent.transform.position, beat, state.hitCount, beat);
+                row.animIndex = i % 4;
+                ChaosStopwatch.AddToRemaingTime(row.stopwatchID, ApartSec * (NetManager.IsHost ? i : StrikeRowCount - 1 - i));
                 rows.Add(row);
             }
         }
@@ -177,7 +167,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void LineGrows(ShockLine __instance)
         {
-            if (ReferenceEquals(__instance, _line) && _dash != null && ReferenceEquals(LineOf(_dash), _line) && DashIsOver(_dash)) _steps++;
+            if (ReferenceEquals(__instance, _line) && _dash != null && ReferenceEquals(_dash.currentSL, _line) && _dash.finishedDashing) _steps++;
         }
 
         private static void HasGrown(Attack __instance)
@@ -201,7 +191,7 @@ namespace WolMultiplayer.AutoTest
             _steps = _grown = 0;
             var wizard = Wizard(caster);
             var arcana = wizard.skillsDict[how == RowsOfStrikes ? Strikes : how == Line ? Dash : Fan];
-            AccessTools.Field(typeof(Player.SkillState), "inputVector").SetValue(arcana, aim);
+            arcana.inputVector = aim;
             AttackDice.Give(arcana, DiceOfTheTest);
             if (how == RowsOfStrikes)
             {
@@ -213,7 +203,7 @@ namespace WolMultiplayer.AutoTest
                 SyncRecorder.StepApart("a long frame in a dash");
                 wizard.fsm.ChangeState(Dash, true);
                 _dash = wizard.fsm.currentState as Player.LightningDashState;
-                _line = _dash == null ? null : LineOf(_dash);
+                _line = _dash == null ? null : _dash.currentSL;
                 LaneLink.Nap(HitchMs);
             }
             else if (GoesBack)
@@ -224,20 +214,20 @@ namespace WolMultiplayer.AutoTest
                 _wizard = wizard.attackOriginTrans;
                 try
                 {
-                    AccessTools.Field(typeof(Player.UseThunderFan), "isFirstFan").SetValue(arcana, true);
-                    AccessTools.DeclaredMethod(typeof(Player.UseThunderFan), "ThrowFan").Invoke(arcana, null);
+                    ((Player.UseThunderFan)arcana).isFirstFan = true;
+                    ((Player.UseThunderFan)arcana).ThrowFan();
                 }
                 finally { if (!before) arcana.SetEmpowered(false, _strong); }
-                _bolt = (ThunderFanProjectile)AccessTools.Field(typeof(Player.UseThunderFan), "currentFP").GetValue(arcana);
+                _bolt = ((Player.UseThunderFan)arcana).currentFP;
             }
             else
             {
                 SyncRecorder.StepApart("a corner is beside the way of the lightning");
                 bool before = arcana.isUltimate;
                 arcana.isUltimate = true;
-                try { AccessTools.DeclaredMethod(arcana.GetType(), "ExecuteSkill").Invoke(arcana, null); }
+                try { arcana.ExecuteSkill(); }
                 finally { arcana.isUltimate = before; }
-                _ball = (ThunderFanBall)AccessTools.Field(typeof(Player.UseThunderFan), "currentTB").GetValue(arcana);
+                _ball = ((Player.UseThunderFan)arcana).currentTB;
             }
         }
 
@@ -344,7 +334,7 @@ namespace WolMultiplayer.AutoTest
             // Nobody walks through the door here, and the boss must not come.
             var strip = isNew && !Versus ? SceneThings.One<BossRoomEventHandler>() : null;
             if (strip != null) strip.GetComponent<Collider2D>().enabled = false;
-            if (_strikes != null && !HasStruck(_strikes)) _strikes.Update();
+            if (_strikes != null && !_strikes.atkCompleted) _strikes.Update();
             switch (order[1])
             {
                 case Open:

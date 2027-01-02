@@ -64,7 +64,7 @@ namespace WolMultiplayer.Diagnostics
             for (int i = _shown.Count - 1; i >= 0; i--)
             {
                 var one = _shown[i];
-                if (one.It == null || !one.It.gameObject.activeInHierarchy || HasGoneOut(one.It) || HasLanded(one.It) || one.It is TargetLine line && !TurnRecorder.IsShown(line))
+                if (one.It == null || !one.It.gameObject.activeInHierarchy || HasGoneOut(one.It) || HasLanded(one.It) || one.It is TargetLine line && !line.lineVisible)
                 {
                     End(i);
                     continue;
@@ -74,17 +74,12 @@ namespace WolMultiplayer.Diagnostics
             }
         }
 
-        private static readonly AccessTools.FieldRef<WindBall, bool> BallIsOut = AccessTools.FieldRefAccess<WindBall, bool>("destroyQueued");
-        private static readonly AccessTools.FieldRef<VacuumFlame, bool> FlameIsOut = AccessTools.FieldRefAccess<VacuumFlame, bool>("destroyQueued");
-        private static readonly AccessTools.FieldRef<FlameBuster, bool> BusterIsOut = AccessTools.FieldRefAccess<FlameBuster, bool>("resetQueued");
-        private static readonly AccessTools.FieldRef<ChaosEraser, bool> EraserIsOut = AccessTools.FieldRefAccess<ChaosEraser, bool>("resetQueued");
-
         // These, taken back, stop all their effects and touch nothing any more, and the game keeps what is left of them for a second (refused-sweep-air
         // 2026-12-28_10-13-25, 220.2 s: gone after 0.03 s, and called still there after 1 s). Their strikes go with them: a strike that is written down is
         // the attack within the shot (refused-sweep-fire 2026-12-28_11-27-35, 194.0, 272.6 and 277.6 s).
         // A Chaos Eraser stands still and closes (refused-sweep-chaos 2026-12-28_22-31-04, 95.8 and 100.7 s: three times "until 101.8 s").
         private static bool HasGoneOut(Component it) => (it as Projectile ?? it.GetComponentInParent<Projectile>()) is { } shot && ShotTakeBack.IsEnding(shot)
-            && (shot is WindBall ball ? BallIsOut(ball) : shot is VacuumFlame flame ? FlameIsOut(flame) : shot is ChaosEraser eraser ? EraserIsOut(eraser) : shot is FlameBuster buster && BusterIsOut(buster));
+            && (shot is WindBall ball ? ball.destroyQueued : shot is VacuumFlame flame ? flame.destroyQueued : shot is ChaosEraser eraser ? eraser.resetQueued : shot is FlameBuster buster && buster.resetQueued);
 
         // A wizard that leaps is thrown itself, and its body stays when the flight is over. The flight was written as over only when the next one began, so a refused
         // leap that had been taken back after 0.05 s was called still there after 2 s (refused-sweep-air 2026-12-29_02-32-23, 150.1 s).

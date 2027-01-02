@@ -24,17 +24,12 @@ namespace WolMultiplayer.Diagnostics
         private const float AtTheHand = 0.1f; // else it is somewhere of its own
         private static readonly List<One> _waiting = new List<One>();
 
-        // Whom an effect goes with, by the name that the game gives that. PatchCheck (Placing.cs) finds a hooked effect that is missing here.
-        private static readonly AccessTools.FieldRef<IcicleFormEffect, Transform> IceGoesWith = AccessTools.FieldRefAccess<IcicleFormEffect, Transform>("parentTrans");
-        private static readonly AccessTools.FieldRef<VortexParticleEffect, Transform> VortexGoesWith = AccessTools.FieldRefAccess<VortexParticleEffect, Transform>("parentTrans");
-        private static readonly AccessTools.FieldRef<PowerUpEffect, Transform> GlowGoesWith = AccessTools.FieldRefAccess<PowerUpEffect, Transform>("parentTransform");
-
         private static Transform? GoesWith(Component effect) => effect switch
         {
             ParticleEffect particles => particles.followTransform,
-            IcicleFormEffect ice => IceGoesWith(ice),
-            VortexParticleEffect vortex => VortexGoesWith(vortex),
-            PowerUpEffect glow => GlowGoesWith(glow),
+            IcicleFormEffect ice => ice.parentTrans,
+            VortexParticleEffect vortex => vortex.parentTrans,
+            PowerUpEffect glow => glow.parentTransform,
             FollowTransform other => other.followTransform,
             _ => null
         };

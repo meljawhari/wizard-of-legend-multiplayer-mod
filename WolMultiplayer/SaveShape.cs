@@ -15,10 +15,9 @@ namespace WolMultiplayer
     {
         internal const int GamePlayers = 2;
 
-        private static Action<GameData, string>? _write;
 
         // SaveToFile is generic and cannot be patched itself. These are all that write a GameData with it (PatchCheck looks for more).
-        private static readonly string[] Writers = { "Save", "LoadChaosData", "ResetAllData" };
+        private static readonly string[] Writers = { nameof(GameDataManager.Save), nameof(GameDataManager.LoadChaosData), nameof(GameDataManager.ResetAllData) };
 
         [HarmonyTargetMethods]
         private static IEnumerable<MethodBase> Targets()
@@ -48,12 +47,10 @@ namespace WolMultiplayer
 
         private static void Write(GameData data, string file)
         {
-            _write ??= (Action<GameData, string>)Delegate.CreateDelegate(typeof(Action<GameData, string>),
-                AccessTools.Method(typeof(GameDataManager), "SaveToFile").MakeGenericMethod(typeof(GameData)));
             var inMemory = data?.playerData;
-            if (inMemory == null || inMemory.Length <= GamePlayers) { _write(data!, file); return; }
+            if (inMemory == null || inMemory.Length <= GamePlayers) { GameDataManager.SaveToFile(data!, file); return; }
             data!.playerData = SlotEntries.First(inMemory, GamePlayers);
-            try { _write(data, file); }
+            try { GameDataManager.SaveToFile(data, file); }
             finally { data.playerData = inMemory; }
         }
     }

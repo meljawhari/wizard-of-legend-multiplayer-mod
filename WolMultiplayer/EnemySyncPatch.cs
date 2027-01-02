@@ -96,22 +96,22 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            Prefix(h, typeof(Enemy), "FixedUpdate", "FixedUpdatePrefix");
-            Prefix(h, typeof(BasicMinion), "FixedUpdate", "FixedUpdatePrefix");
-            Prefix(h, typeof(Entity), "PlayAnimOnFaceDirChange", "FaceDirPrefix");
-            Prefix(h, typeof(Enemy), "UpdateTargetInfo", "TargetPrefix");
-            Prefix(h, typeof(Enemy), "HandleExtraSkills", "ExtraSkillsPrefix");
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss), "UpdateTargetInfo"),
+            Prefix(h, typeof(Enemy), nameof(Enemy.FixedUpdate), "FixedUpdatePrefix");
+            Prefix(h, typeof(BasicMinion), nameof(BasicMinion.FixedUpdate), "FixedUpdatePrefix");
+            Prefix(h, typeof(Entity), nameof(Entity.PlayAnimOnFaceDirChange), "FaceDirPrefix");
+            Prefix(h, typeof(Enemy), nameof(Enemy.UpdateTargetInfo), "TargetPrefix");
+            Prefix(h, typeof(Enemy), nameof(Enemy.HandleExtraSkills), "ExtraSkillsPrefix");
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss), nameof(FinalBoss.UpdateTargetInfo)),
                 prefix: new HarmonyMethod(typeof(EnemyPuppets), nameof(LastBossTargetPrefix)),
                 postfix: new HarmonyMethod(typeof(EnemyPuppets), nameof(LastBossTargetPostfix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Boss), "UpdateTargetInfo"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Boss), nameof(Boss.UpdateTargetInfo)),
                 postfix: new HarmonyMethod(typeof(EnemyPuppets), nameof(BossTargetPostfix)));
-            Prefix(h, typeof(BasicMinion), "UpdateTargetInfo", "TargetPrefix");
-            Prefix(h, typeof(Enemy.SkillState), "BaseSkillIsReady", "SkillReadyPrefix");
-            Prefix(h, typeof(ThrownItem), "InitThrow", "LeapPrefix");
-            h.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss.LightningBossTeleStrikeState), "GetOverShootPosition"),
+            Prefix(h, typeof(BasicMinion), nameof(BasicMinion.UpdateTargetInfo), "TargetPrefix");
+            Prefix(h, typeof(Enemy.SkillState), nameof(Enemy.SkillState.BaseSkillIsReady), "SkillReadyPrefix");
+            Prefix(h, typeof(ThrownItem), nameof(ThrownItem.InitThrow), "LeapPrefix");
+            h.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss.LightningBossTeleStrikeState), nameof(LightningBoss.LightningBossTeleStrikeState.GetOverShootPosition)),
                 postfix: new HarmonyMethod(typeof(EnemyPuppets), nameof(OrbPostfix)));
-            h.Patch(AccessTools.Method(typeof(Enemy.EnemyDeadState), "EnemyDropLoot"),
+            h.Patch(AccessTools.Method(typeof(Enemy.EnemyDeadState), nameof(Enemy.EnemyDeadState.EnemyDropLoot)),
                 postfix: new HarmonyMethod(typeof(EnemyPuppets), "DropLootPostfix"));
         }
 
@@ -164,12 +164,8 @@ namespace WolMultiplayer
 
 #if DEBUG
         internal static string NeverAsks = ""; // for the enemies-super-* scenarios: a kind whose copies see no wizard, as below
-#endif
 
-        private static readonly AccessTools.FieldRef<BasicMinion.FollowParentState, string> FollowPicture =
-            AccessTools.FieldRefAccess<BasicMinion.FollowParentState, string>("animName");
-        private static readonly AccessTools.FieldRef<BasicMinion.MoveToEnemyState, string> HuntPicture =
-            AccessTools.FieldRefAccess<BasicMinion.MoveToEnemyState, string>("animName");
+#endif
 
         // The game asks for the turn above only while the enemy sees its target or follows a path. A copy that did neither at that moment was mirrored, but
         // its picture went on, and one with a back and a front showed the old one until it saw its target (enemies-super-2 2026-12-28_13-56-51, 142.8 s).
@@ -180,7 +176,7 @@ namespace WolMultiplayer
             if (state is Enemy.ChaseState || state is Enemy.GoBackState || state is Enemy.SurroundState) PlayTurned(body, puppet, "Run", true, 0f);
             else
             {
-                string picture = state is BasicMinion.FollowParentState follows ? FollowPicture(follows) : state is BasicMinion.MoveToEnemyState hunts ? HuntPicture(hunts) : "";
+                string picture = state is BasicMinion.FollowParentState follows ? follows.animName : state is BasicMinion.MoveToEnemyState hunts ? hunts.animName : "";
                 if (!string.IsNullOrEmpty(picture)) PlayTurned(body, puppet, picture, false, 0f);
             }
         }
@@ -504,7 +500,7 @@ namespace WolMultiplayer
 
     // Reset the id counter once per level (before enemies spawn). Safe to attribute-patch:
     // LayoutGenerator is already attribute-patched elsewhere. Runs on both sides.
-    [HarmonyPatch(typeof(LayoutGenerator), "StartGenerator")]
+    [HarmonyPatch(typeof(LayoutGenerator), nameof(LayoutGenerator.StartGenerator))]
     internal static class EnemyIdResetPatch
     {
         [HarmonyPostfix]

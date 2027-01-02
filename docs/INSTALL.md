@@ -26,10 +26,22 @@ The mod's page there is **[Online Multiplayer](https://thunderstore.io/c/wizard-
 2. Open the mod manager and choose the game **Wizard of Legend**. If it asks for a profile, take the one that is there.
 3. Look for **Online Multiplayer** in its list of mods, and install it. **BepInEx**, the helper program that it needs, comes along by itself.
 4. Start the game **from the mod manager**, with the button that starts it with mods. A black window with text opens beside the game.
-   That is normal: leave it open. A yellow line in it says that the mod "targets a wrong version of BepInEx". That does no harm.
+   That is normal: leave it open, closing it closes the game too. A yellow line in it says that the mod "targets a wrong version of BepInEx". That does no harm.
+   You do not want to see it? [Turn it off](#turn-off-the-black-window).
 5. On the title screen there is a new line **Online**, below **Versus**. That's it, you can play.
 
 **Always start the game from the mod manager.** If you start it from Steam, it runs without the mod.
+
+### Turn off the black window
+
+The window is the log of BepInEx. You do not need it to play.
+
+1. Quit the game.
+2. In the mod manager, open its page for the settings of mods. In Gale it is **Edit mod config**.
+3. Choose **BepInEx** there, and look for the part **Logging.Console**.
+4. Set **Enabled** to off. From the next start on, the window stays away.
+
+The log is still written into a file, in case something goes wrong.
 
 ### Steam invites
 
@@ -37,7 +49,8 @@ If the game is closed and you accept an invite, Steam starts it without the mod,
 
 **The simple way:** start the game from the mod manager *before* you accept an invite.
 
-**Once and for all:** let Steam start the game with the mod. This is new and has not been tried with real Steam yet.
+**Once and for all:** let Steam start the game with the mod. This is new. With real Steam it has been tried once, on 2 January 2027:
+Steam started the game with the mod. Accepting an invite while the game is closed has not been tried yet.
 
 1. Start the game from the mod manager. On the title screen choose **Online**, then **Set Up Steam Invites**, then **Copy**. Quit the game.
 2. In Steam, open your **Library**, right-click **Wizard of Legend** and choose **Properties...**. Stay on the page **General**.
@@ -46,7 +59,11 @@ If the game is closed and you accept an invite, Steam starts it without the mod,
 
 From then on, **start the game from Steam** and no longer from the mod manager. You still use the manager for updates.
 
-Do it again if you use another profile or move the mod manager's folder. **Empty the box again before you remove the mod or the
+Once you have chosen Copy, the line under **Online** is called **Steam Invites Help**. The mod cannot see whether you have pasted the line into
+Steam, so if you have not done it yet, or Steam still starts the game without the mod, choose it: you can copy the line again there.
+
+Do it again if you use another profile or move the mod manager's folder. Empty the box **Launch Options** first, start the game from the mod
+manager, and you find **Set Up Steam Invites** under **Online** once more. **Empty the box again before you remove the mod or the
 mod manager**, or the line leads to files that are gone.
 
 ## By hand

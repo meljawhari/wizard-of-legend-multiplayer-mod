@@ -15,10 +15,10 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(SharedRelics), name);
-            h.Patch(AccessTools.Method(typeof(Inventory), "BothPlayersHaveItem"), prefix: Own(nameof(TwoHaveIt)));
-            h.Patch(AccessTools.Method(typeof(BuffWithFriendship), "OnInventoryChange"), prefix: Own(nameof(FriendsLeft)));
-            h.Patch(AccessTools.Method(typeof(StoreRestock), "RestockItem"), prefix: Own(nameof(FillsOnce)));
-            h.Patch(AccessTools.Method(typeof(HealRestock), "OnBuyEvent"), prefix: Own(nameof(PotionOnce)));
+            h.Patch(AccessTools.Method(typeof(Inventory), nameof(Inventory.BothPlayersHaveItem)), prefix: Own(nameof(TwoHaveIt)));
+            h.Patch(AccessTools.Method(typeof(BuffWithFriendship), nameof(BuffWithFriendship.OnInventoryChange)), prefix: Own(nameof(FriendsLeft)));
+            h.Patch(AccessTools.Method(typeof(StoreRestock), nameof(StoreRestock.RestockItem)), prefix: Own(nameof(FillsOnce)));
+            h.Patch(AccessTools.Method(typeof(HealRestock), nameof(HealRestock.OnBuyEvent)), prefix: Own(nameof(PotionOnce)));
         }
 
         private static int _filled; // the shelf that sold last and was filled again, by Unity's number

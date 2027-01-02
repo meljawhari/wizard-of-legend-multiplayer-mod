@@ -43,9 +43,9 @@ namespace WolMultiplayer
         {
             // Each of these has a method of its own that never calls the one of Projectile, so the patch of that one alone did not run for it (Overridden.cs).
             foreach (var shot in new[] { typeof(Projectile), typeof(FireBoomerang) })
-                h.Patch(AccessTools.DeclaredMethod(shot, "ForceProjectileToReturn"), prefix: new HarmonyMethod(typeof(OwnTakes), nameof(MayGo)));
+                h.Patch(AccessTools.DeclaredMethod(shot, nameof(FireBoomerang.ForceProjectileToReturn)), prefix: new HarmonyMethod(typeof(OwnTakes), nameof(MayGo)));
             foreach (var shot in new[] { typeof(Projectile), typeof(ShockDart), typeof(ThunderOrbProjectile), typeof(VoltSplinterProjectile), typeof(WaterBounceProjectile) })
-                h.Patch(AccessTools.DeclaredMethod(shot, "HandleCollision"), postfix: new HarmonyMethod(typeof(OwnTakes), nameof(HasTouched)));
+                h.Patch(AccessTools.DeclaredMethod(shot, nameof(WaterBounceProjectile.HandleCollision)), postfix: new HarmonyMethod(typeof(OwnTakes), nameof(HasTouched)));
         }
 
         private static void HasTouched(Projectile __instance, Collider2D __0)

@@ -60,9 +60,9 @@ namespace WolMultiplayer.AutoTest
             _at = "lines";
             _width = Screen.width;
             _height = Screen.height;
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(TitleScreen), "StartGame"), prefix: new HarmonyMethod(typeof(MenuDevicesProof), nameof(NotesGame)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(GameController), "Quit"), prefix: new HarmonyMethod(typeof(MenuDevicesProof), nameof(NotesExit)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(TitleScreen), "ConfirmMenuOption"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(TitleScreen), nameof(TitleScreen.StartGame)), prefix: new HarmonyMethod(typeof(MenuDevicesProof), nameof(NotesGame)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.Quit)), prefix: new HarmonyMethod(typeof(MenuDevicesProof), nameof(NotesExit)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(TitleScreen), nameof(TitleScreen.ConfirmMenuOption)),
                 prefix: new HarmonyMethod(typeof(MenuDevicesProof), nameof(CountsConfirm)) { priority = Priority.First });
             _host.Note("handlers", HandlersOf("SinglePlayer") + "; " + HandlersOf("Options"));
             yield return Awaken(SceneThings.One<TitleScreen>());
@@ -106,7 +106,7 @@ namespace WolMultiplayer.AutoTest
         // The game hides its pointer after a while without a mouse, and then no line hears of it. Moving a real one shows it again.
         private static void WakePointer()
         {
-            AccessTools.Field(typeof(ChaosMouseCursor), "idleCounter").SetValue(GameController.mouseCursor, 0f);
+            GameController.mouseCursor.idleCounter = 0f;
             GameController.mouseCursor.Show();
         }
 

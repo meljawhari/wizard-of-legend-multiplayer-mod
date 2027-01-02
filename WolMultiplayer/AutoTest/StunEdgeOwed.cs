@@ -116,7 +116,7 @@ namespace WolMultiplayer.AutoTest
             }
             if (_watchesOwed) return;
             _watchesOwed = true;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningStrike), "Start"), postfix: new HarmonyMethod(typeof(StunEdgeProof), nameof(CountLightning)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningStrike), nameof(LightningStrike.Start)), postfix: new HarmonyMethod(typeof(StunEdgeProof), nameof(CountLightning)));
             if (InputCapture.LocalSlot != Friend) return;
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(PlayerStateSync), nameof(PlayerStateSync.DoesNothing)), postfix: new HarmonyMethod(typeof(StunEdgeProof), nameof(LeaveOut)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(PlayerStateSync), "CastWithHost"), prefix: new HarmonyMethod(typeof(StunEdgeProof), nameof(NoNewsYet)));

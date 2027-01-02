@@ -7,6 +7,7 @@
 
 handshake-mismatch    nocompare=too-short
 settings-smoke        nocompare=too-short
+private-access      1 nocompare=too-short
 screen-keyboard       nocompare=too-short timeout=420
 tcp-regression        tcp
 corrupt-fuzz          nocompare=too-short
@@ -226,6 +227,8 @@ cast-rest                   timeout=420
 cast-rest-versus            timeout=420
 refused-box                 nocompare=attacks-on-one-screen-only timeout=420
 refused-box-versus          nocompare=attacks-on-one-screen-only timeout=420
+refused-name                nocompare=a-cast-on-one-screen-only timeout=420
+refused-name-versus         nocompare=a-cast-on-one-screen-only timeout=420
 refused-counts              3 timeout=420
 refused-counts-versus       3 timeout=420
 steps-cut             nocompare=casts-held-back-on-one-screen timeout=900

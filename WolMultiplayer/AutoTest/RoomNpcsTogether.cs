@@ -70,13 +70,12 @@ namespace WolMultiplayer.AutoTest
 
         private static string LookOfCards()
         {
-            var npc = Find("Shuffler");
+            var npc = (ShufflerNpc?)Find("Shuffler");
             if (npc == null) return "";
-            T Get<T>(string field) => (T)AccessTools.Field(typeof(ShufflerNpc), field).GetValue(npc);
-            var player = Get<Player>("shuffledPlayer");
-            string cards = string.Join(" ", Get<SkillStoreItem[]>("skillItems").Select(card => card == null ? "taken"
+            var player = npc.shuffledPlayer;
+            string cards = string.Join(" ", npc.skillItems.Select(card => card == null ? "taken"
                 : card.skillID + "@" + (card.transform.position.x - npc.transform.position.x).ToString("F1", CultureInfo.InvariantCulture)).ToArray());
-            return $"shuffler|for {(player == null ? "nobody" : "P" + player.playerID)}, open {Get<bool>("pickingInProgress")}, {cards}\n";
+            return $"shuffler|for {(player == null ? "nobody" : "P" + player.playerID)}, open {npc.pickingInProgress}, {cards}\n";
         }
 
         // -- Host --------------------------------------------------------------------------------
@@ -135,7 +134,7 @@ namespace WolMultiplayer.AutoTest
             string At(float after) => after < 0f ? "0" : start.AddSeconds(after).Ticks.ToString();
             yield return Order($"go {start.Ticks} {At(host)} {At(guest)}");
             limit = Time.unscaledTime + FreeLimitSec;
-            bool CardsLie() => name != "Shuffler" || AccessTools.Field(typeof(ShufflerNpc), "pickingInProgress").GetValue(npc).Equals(true);
+            bool CardsLie() => name != "Shuffler" || ((object)((ShufflerNpc)npc).pickingInProgress).Equals(true);
             yield return Until("both-are-through", FreeLimitSec + 5f, () => TalkOver && _guestDone && CardsLie() || Time.unscaledTime >= limit);
             string stuck = (TalkOver ? "" : "the host still stands in its talk; ") + (_guestDone ? "" : "the guest still stands in its talk; ") + (CardsLie() ? "" : "no cards lie open; ");
             yield return Wait(SettleSec);

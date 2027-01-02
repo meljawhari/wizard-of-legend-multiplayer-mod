@@ -43,9 +43,9 @@ namespace WolMultiplayer.AutoTest
         {
             if (_doomed == null || _doomed.Entity == null || !(_doomed.Entity.fsm?.currentState is Mage.BaseSpreadShotState volley)) return;
             // Only if the fields still tell of a volley that flew: without that nothing is tried here.
-            if (Begun(volley) || !Hanging(volley) || !Flew(volley) || _doomed.VolleySteps != 0 || !AttackBeats.AwaitsDeath(_doomed, volley)) return;
+            if (volley.attackInitalized || !volley.projectilesCreated || !volley.projectilesFired || _doomed.VolleySteps != 0 || !AttackBeats.AwaitsDeath(_doomed, volley)) return;
             var picture = _doomed.Entity.anim.GetCurrentAnimatorStateInfo(0);
-            if (!picture.IsName(CastPicture(volley))) return;
+            if (!picture.IsName(volley.castingAnimName)) return;
             _doomedLooks++;
             _doomedFar = Mathf.Max(_doomedFar, picture.normalizedTime);
         }
@@ -115,9 +115,9 @@ namespace WolMultiplayer.AutoTest
             _dooms = false;
             _doomed = null;
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(LastShotsProof), name);
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), postfix: Own(nameof(EndSounds)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), "Update"), prefix: Own(nameof(EndFindsNobody)), finalizer: Own(nameof(HasAsked)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Mage.BaseSpreadShotState), "OnEnter"), prefix: Own(nameof(DoomsAsItBegins)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), postfix: Own(nameof(EndSounds)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), nameof(Archer.ArcherAttackSkillState.Update)), prefix: Own(nameof(EndFindsNobody)), finalizer: Own(nameof(HasAsked)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Mage.BaseSpreadShotState), nameof(global::Mage.BaseSpreadShotState.OnEnter)), prefix: Own(nameof(DoomsAsItBegins)));
         }
 
         private static void EndSounds(string __0)

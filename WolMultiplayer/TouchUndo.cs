@@ -38,9 +38,6 @@ namespace WolMultiplayer
             public Attack.EntityCollisionEventHandler? OnEntity;
         }
 
-        private static readonly AccessTools.FieldRef<Projectile, int> FlightClock = AccessTools.FieldRefAccess<Projectile, int>("flyStopwatchID");
-        private static readonly AccessTools.FieldRef<Projectile, int> LifeClock = AccessTools.FieldRefAccess<Projectile, int>("lifeStopwatchID");
-
         private static readonly Dictionary<Type, FieldInfo?[]> _fields = new Dictionary<Type, FieldInfo?[]>();
 
         // The names are the same in all of them; some do not have all.
@@ -56,8 +53,6 @@ namespace WolMultiplayer
 
         private const int Charge = 0, Blows = 1, Ending = 2, AtWall = 3;
 
-        private static T Of<T>(object of, string name) => (T)AccessTools.Field(of.GetType(), name).GetValue(of);
-
         private static bool Is(object of, int which) => Field(of, which)?.GetValue(of) is bool flag && flag;
 
         internal static Flight Remember(Projectile shot)
@@ -67,13 +62,13 @@ namespace WolMultiplayer
             return new Flight
             {
                 Shot = shot, Speed = shot.moveSpeed, FlyTime = shot.flyTime, At = shot.transform.position,
-                FlightLeft = ChaosStopwatch.GetRemainingTime(FlightClock(shot)), LifeLeft = ChaosStopwatch.GetRemainingTime(LifeClock(shot)),
+                FlightLeft = ChaosStopwatch.GetRemainingTime(shot.flyStopwatchID), LifeLeft = ChaosStopwatch.GetRemainingTime(shot.lifeStopwatchID),
                 Charge = Field(shot, Charge)?.GetValue(shot) is int charge ? charge : 0,
                 Collides = !shot.ignoreProjectileCollisions, Steers = shot.updateVelocity,
                 ThroughWalls = shot.goThroughWalls, Way = shot.moveVector,
                 BoxOn = box.gameObject.activeSelf, HitsOn = box.collider != null && box.collider.enabled, Radius = circle != null ? circle.radius : 0f,
                 WallOn = shot.wallCollider != null && shot.wallCollider.enabled,
-                OrbitOn = shot is VacuumFlame && Of<GameObject>(shot, "orbitSpriteObj").activeSelf,
+                OrbitOn = shot is VacuumFlame flame && flame.orbitSpriteObj.activeSelf,
                 SpriteScale = shot.projectileSpriteRenderer != null ? shot.projectileSpriteRenderer.transform.localScale : Vector3.one,
                 Info = box.atkInfo, Knockback = box.atkInfo != null ? box.atkInfo.knockbackMultiplier : 0f, KnockbackOverride = box.knockbackMultiplierOverride,
                 OnCollider = box.attackCollisionEventHandlers, OnEntity = box.entityCollisionEventHandlers
@@ -96,8 +91,8 @@ namespace WolMultiplayer
             shot.updateVelocity = was.Steers;
             shot.ignoreProjectileCollisions = !was.Collides;
             shot.flyTime = was.FlyTime;
-            Rest(FlightClock(shot), was.FlightLeft - since);
-            Rest(LifeClock(shot), was.LifeLeft - since);
+            Rest(shot.flyStopwatchID, was.FlightLeft - since);
+            Rest(shot.lifeStopwatchID, was.LifeLeft - since);
             if (shot.wallCollider != null) shot.wallCollider.enabled = was.WallOn;
 
             var box = shot.attackBox;
@@ -144,14 +139,13 @@ namespace WolMultiplayer
         // What WindFalcon.SetLockOnParams, Dive and Reposition have changed.
         private static void Unlock(WindFalcon falcon, Flight was)
         {
-            void Set(string name, object? to) => AccessTools.Field(typeof(WindFalcon), name).SetValue(falcon, to);
-            Set("targetEntity", null);
-            Set("repositioning", false);
-            Set("hitCount", 0);
+            falcon.targetEntity = null;
+            falcon.repositioning = false;
+            falcon.hitCount = 0;
             FalconTurns.TakenBack(falcon);
-            var mark = Of<GameObject>(falcon, "lockOnMarker");
+            var mark = falcon.lockOnMarker;
             if (mark != null) Object.Destroy(mark);
-            Set("lockOnMarker", null);
+            falcon.lockOnMarker = null;
             falcon.goThroughWalls = was.ThroughWalls;
             falcon.moveVector = was.Way;
             falcon.isPointedAtMoveVector = false; // it turns that way in its next step
@@ -165,9 +159,9 @@ namespace WolMultiplayer
             if (target.hurtBoxTransform == null) return;
             foreach (var one in falcon.disableOnHit ? CalledBy(falcon, met) : new List<WindFalcon> { falcon })
             {
-                if (one == null || !Of<bool>(one, "targetHit")) continue;
-                AccessTools.Field(typeof(WindFalcon), "targetEntity").SetValue(one, target);
-                var mark = Of<GameObject>(one, "lockOnMarker");
+                if (one == null || !one.targetHit) continue;
+                one.targetEntity = target;
+                var mark = one.lockOnMarker;
                 if (mark == null) continue;
                 mark.transform.SetParent(target.hurtBoxTransform);
                 mark.transform.position = target.hurtBoxTransform.position;
@@ -179,7 +173,7 @@ namespace WolMultiplayer
         {
             var all = new List<WindFalcon>();
             foreach (var one in Object.FindObjectsOfType<WindFalcon>())
-                if (Of<bool>(one, "skipInitialAirBurst") && !ReferenceEquals(met, null) && ReferenceEquals(Of<Entity>(one, "targetEntity"), met)
+                if (one.skipInitialAirBurst && !ReferenceEquals(met, null) && ReferenceEquals(one.targetEntity, met)
                     && ReferenceEquals(one.parentEntity, first.parentEntity)) all.Add(one);
             return all;
         }
@@ -198,37 +192,31 @@ namespace WolMultiplayer
         // What WindBall.OnTargetHit has begun, put out as in its ResetProjectile.
         private static void Close(WindBall ball)
         {
-            foreach (var effect in Of<ParticleEffect[]>(ball, "windBallEffects"))
+            foreach (var effect in ball.windBallEffects)
                 if (effect != null) effect.Stop();
-            var twirl = Of<ParticleEffect>(ball, "windTwirlEffect");
+            var twirl = ball.windTwirlEffect;
             if (twirl != null) twirl.Stop();
-            var sound = Of<AudioSource>(ball, "loopAudio");
+            var sound = ball.loopAudio;
             if (sound != null) sound.Stop();
-            AccessTools.Field(typeof(WindBall), "loopAudio").SetValue(ball, null);
-            foreach (string name in new[] { "windPartSys0", "windPartSys1" })
-            {
-                var wind = Of<ParticleSystem>(ball, name);
-                if (wind != null) wind.Play();
-            }
+            ball.loopAudio = null;
+            if (ball.windPartSys0 != null) ball.windPartSys0.Play();
+            if (ball.windPartSys1 != null) ball.windPartSys1.Play();
         }
 
         // The same for VacuumFlame. The small flames are the signature's.
         private static void Close(VacuumFlame flame, Flight was)
         {
-            foreach (var effect in Of<VortexParticleEffect[]>(flame, "vortEffects"))
+            foreach (var effect in flame.vortEffects)
                 if (effect != null) effect.Stop();
-            var small = Of<VacuumFlameSmall[]>(flame, "vacuumSmallArray");
+            var small = flame.vacuumSmallArray;
             for (int i = 0; i < small.Length; i++)
             {
                 if (small[i] != null) small[i].CleanUp();
                 small[i] = null!;
             }
-            foreach (string name in new[] { "flameRing0", "flameRing1" })
-            {
-                var ring = Of<ParticleSystem>(flame, name);
-                if (ring != null) ring.gameObject.SetActive(false);
-            }
-            Of<GameObject>(flame, "orbitSpriteObj").SetActive(was.OrbitOn);
+            if (flame.flameRing0 != null) flame.flameRing0.gameObject.SetActive(false);
+            if (flame.flameRing1 != null) flame.flameRing1.gameObject.SetActive(false);
+            flame.orbitSpriteObj.SetActive(was.OrbitOn);
             if (flame.projectileSpriteRenderer != null) flame.projectileSpriteRenderer.transform.localScale = was.SpriteScale;
         }
 
@@ -241,7 +229,7 @@ namespace WolMultiplayer
                 case Catcher.ExplosiveCharge: return target != null && Defuse(meeting.Caster, target, category, since);
                 case Catcher.TornadoKick: return target != null && Calm(meeting.Caster, target, category, since);
                 case Catcher.Lunge: return target != null && LungeMarks.TakeBack(target, meeting.Clock);
-                case Catcher.Bolas: return Of<bool>(meeting.Who!, "isUltimate") && Dry(meeting.Caster, new Vector2(meeting.WhomX, meeting.WhomY), category, since);
+                case Catcher.Bolas: return ((PoisonBolasProjectile)meeting.Who!).isUltimate && Dry(meeting.Caster, new Vector2(meeting.WhomX, meeting.WhomY), category, since);
                 case Catcher.LightningSword: return target != null && Unsummon(meeting.Caster, target, category, since);
                 case Catcher.IonSpike: return target != null && Unspike(meeting.Caster, (IonSpike)meeting.Who!, target, since);
                 case Catcher.Falcon: return target != null && SendAway((WindFalcon)meeting.Who!, target, since);
@@ -264,17 +252,17 @@ namespace WolMultiplayer
         {
             const float SameTouchSec = 0.15f, WaitsSec = 1.125f;
             // Else the word about the same one, if it comes yet, would do nothing.
-            Of<List<Entity>>(first, "hitList").Remove(target);
+            first.hitList.Remove(target);
             bool any = false;
             foreach (var spike in Object.FindObjectsOfType<IonSpike>())
             {
-                if (ReferenceEquals(spike, first) || Of<bool>(spike, "attackStarted") || !ReferenceEquals(Of<FollowTransform>(spike, "followScript").followTransform, target.hurtBoxTransform)) continue;
-                var attack = Of<Attack>(spike, "attack");
-                if (!IsBy(attack, Of<string>(first, "skillCat"), Of<string>(first, "skillID"))) continue;
-                float age = WaitsSec - ChaosStopwatch.GetRemainingTime(Of<int>(spike, "delayStopwatchID"));
+                if (ReferenceEquals(spike, first) || spike.attackStarted || !ReferenceEquals(spike.followScript.followTransform, target.hurtBoxTransform)) continue;
+                var attack = spike.attack;
+                if (!IsBy(attack, first.skillCat, first.skillID)) continue;
+                float age = WaitsSec - ChaosStopwatch.GetRemainingTime(spike.delayStopwatchID);
                 if (Mathf.Abs(age - since) > SameTouchSec) continue;
                 if (SyncRecorder.On) SyncRecorder.ThingTakenBack(caster, nameof(IonSpike), attack.atkInfo.skillID, SyncRecorder.OnClock(since), true);
-                var sparks = Of<ParticleEffect>(spike, "lightningEmitter");
+                var sparks = spike.lightningEmitter;
                 if (sparks != null) sparks.Stop();
                 Object.Destroy(spike.gameObject);
                 any = true;
@@ -286,11 +274,11 @@ namespace WolMultiplayer
         private static bool Withers(int caster, CreepingTendril first, float since)
         {
             bool any = false;
-            for (var next = Of<CreepingTendril>(first, "currentCT"); next != null; next = Of<CreepingTendril>(next, "currentCT"))
+            for (var next = first.currentCT; next != null; next = next.currentCT)
             {
-                if (Of<bool>(next, "queueEndAttack")) continue;
+                if (next.queueEndAttack) continue;
                 if (SyncRecorder.On) SyncRecorder.ThingTakenBack(caster, nameof(CreepingTendril), Player.UseCreepingTendril.staticID, SyncRecorder.OnClock(since), true);
-                AccessTools.Method(typeof(CreepingTendril), "EndAttack").Invoke(next, new object[] { 0f });
+                next.EndAttack(0f);
                 any = true;
             }
             return any;
@@ -300,16 +288,16 @@ namespace WolMultiplayer
         internal static bool GrowsAgain(CreepingTendril first)
         {
             if (first == null) return false;
-            AccessTools.Field(typeof(CreepingTendril), "queueEndAttack").SetValue(first, false);
+            first.queueEndAttack = false;
             return true;
         }
 
         /// <summary>It goes on as before it met one that cannot be pushed. False: it is over.</summary>
         internal static bool SpeedsUp(DragonStomp stomp, Vector2 way)
         {
-            if (stomp == null || Of<bool>(stomp, "stopSpawning") || way.sqrMagnitude <= stomp.moveVector.sqrMagnitude) return false;
+            if (stomp == null || stomp.stopSpawning || way.sqrMagnitude <= stomp.moveVector.sqrMagnitude) return false;
             stomp.moveVector = way;
-            AccessTools.Field(typeof(DragonStomp), "moveStopped").SetValue(stomp, false);
+            stomp.moveStopped = false;
             return true;
         }
 
@@ -323,29 +311,28 @@ namespace WolMultiplayer
 
         internal static Roll Remember(EarthWheel wheel) => new Roll
         {
-            Wheel = wheel, At = wheel.transform.position, Size = Of<BoxCollider2D>(wheel, "atkCollider").size, Speed = Of<NumVarStatMod>(wheel, "moveSpeedMod").modValue
+            Wheel = wheel, At = wheel.transform.position, Size = wheel.atkCollider.size, Speed = wheel.moveSpeedMod.modValue
         };
 
         /// <summary>It rolls on as if it had touched nobody, from where it would be by now. False: it has crumbled.</summary>
         internal static bool RollsOn(Roll was, float since)
         {
             var wheel = was.Wheel;
-            if (wheel == null || Of<bool>(wheel, "destroyQueued") || !Of<bool>(wheel, "entityHit")) return false;
-            void Set(string name, object to) => AccessTools.Field(typeof(EarthWheel), name).SetValue(wheel, to);
-            ChaosStopwatch.Stop(Of<int>(wheel, "hitCDStopwatchID"));
-            Set("entityHit", false);
-            Of<BoxCollider2D>(wheel, "atkCollider").size = was.Size;
+            if (wheel == null || wheel.destroyQueued || !wheel.entityHit) return false;
+            ChaosStopwatch.Stop(wheel.hitCDStopwatchID);
+            wheel.entityHit = false;
+            wheel.atkCollider.size = was.Size;
 
             // As in its FixedUpdate. The clock for that has run on.
-            float speed = Mathf.Lerp(Of<float>(wheel, "minMoveSpeed"), Of<float>(wheel, "maxMoveSpeed"), Globals.GetSmoothLerpValue(Of<ChaosQuickStopwatch>(wheel, "speedUpTimer").TimePercentage));
-            var mod = Of<NumVarStatMod>(wheel, "moveSpeedMod");
-            var movement = Of<Movement>(wheel, "movement");
+            float speed = Mathf.Lerp(wheel.minMoveSpeed, wheel.maxMoveSpeed, Globals.GetSmoothLerpValue(wheel.speedUpTimer.TimePercentage));
+            var mod = wheel.moveSpeedMod;
+            var movement = wheel.movement;
             mod.modValue = speed;
             movement.moveSpeedStat.AddMod(mod);
-            if (Of<bool>(wheel, "speedUpCompleted"))
+            if (wheel.speedUpCompleted)
             {
-                Set("usingSlowTrailInterval", false);
-                Of<ChaosQuickStopwatch>(wheel, "trailTimer").SetDelay((float)AccessTools.Field(typeof(EarthWheel), "trailIntervalFast").GetValue(null), false, false);
+                wheel.usingSlowTrailInterval = false;
+                wheel.trailTimer.SetDelay(EarthWheel.trailIntervalFast, false, false);
             }
 
             Vector2 way = wheel.targetVector.normalized;
@@ -356,7 +343,7 @@ namespace WolMultiplayer
             var body = wheel.GetComponent<Rigidbody2D>();
             if (body != null) body.position = to;
             wheel.transform.position = new Vector3(to.x, to.y, wheel.transform.position.z);
-            Of<Attack>(wheel, "attack").collider.enabled = true; // last, as above
+            wheel.attack.collider.enabled = true; // last, as above
             return true;
         }
 
@@ -364,13 +351,13 @@ namespace WolMultiplayer
         private static IEnumerable<LightningSwordSummon> SwordsOf(Entity target, string? category, float since)
         {
             const float SameTouchSec = 0.15f, PerOrbit = 2.5f, PerOrbitOfSignature = 6f; // the last two in LightningSwordSummon.Start
-            float orbit = (float)AccessTools.Field(typeof(LightningSwordSummon), "orbitDelay").GetValue(null);
+            float orbit = LightningSwordSummon.orbitDelay;
             foreach (var sword in Object.FindObjectsOfType<LightningSwordSummon>())
             {
-                if (Of<bool>(sword, "orbitCompleted") || !ReferenceEquals(Of<Transform>(sword, "targetTrans"), target.hurtBoxTransform)
-                    || !IsBy(Of<Attack>(sword, "attack"), category, Player.UseLightningSword.staticID)) continue;
-                float whole = Of<bool>(sword, "isUlt") ? orbit * PerOrbitOfSignature + Of<float>(sword, "atkDelay") : orbit * PerOrbit;
-                float age = whole - ChaosStopwatch.GetRemainingTime(Of<int>(sword, "delayStopwatchID"));
+                if (sword.orbitCompleted || !ReferenceEquals(sword.targetTrans, target.hurtBoxTransform)
+                    || !IsBy(sword.attack, category, Player.UseLightningSword.staticID)) continue;
+                float whole = sword.isUlt ? orbit * PerOrbitOfSignature + sword.atkDelay : orbit * PerOrbit;
+                float age = whole - ChaosStopwatch.GetRemainingTime(sword.delayStopwatchID);
                 if (Mathf.Abs(age - since) <= SameTouchSec) yield return sword;
             }
         }
@@ -395,7 +382,7 @@ namespace WolMultiplayer
             if (met == null || target.hurtBoxTransform == null) return count;
             foreach (var sword in SwordsOf(met, category, since))
             {
-                AccessTools.Field(typeof(LightningSwordSummon), "targetTrans").SetValue(sword, target.hurtBoxTransform);
+                sword.targetTrans = target.hurtBoxTransform;
                 count++;
             }
             return count;
@@ -404,9 +391,9 @@ namespace WolMultiplayer
         // One that has met nobody crumbles as soon as it is thrown.
         private static bool Crumbles(EarthRebound? rock)
         {
-            if (rock == null || Of<bool>(rock, "destroyQueued")) return false;
-            AccessTools.Method(typeof(EarthRebound), "Crumble").Invoke(rock, null);
-            AccessTools.Field(typeof(EarthRebound), "targetHit").SetValue(rock, false);
+            if (rock == null || rock.destroyQueued) return false;
+            rock.Crumble();
+            rock.targetHit = false;
             return true;
         }
 
@@ -417,9 +404,9 @@ namespace WolMultiplayer
             float least = float.MaxValue;
             foreach (var bomb in Object.FindObjectsOfType<FireBomb>())
             {
-                if (!ReferenceEquals(Of<Entity>(bomb, "targetEntity"), target) || !IsBy(Of<Attack>(bomb, "attack"), category, Player.UseExplosiveCharge.staticID)
-                    || Of<bool>(bomb, "markedForDestroy")) continue;
-                float age = Of<float>(bomb, "fuseTime") * Of<ChaosQuickStopwatch>(bomb, "fuseTimer").TimePercentage;
+                if (!ReferenceEquals(bomb.targetEntity, target) || !IsBy(bomb.attack, category, Player.UseExplosiveCharge.staticID)
+                    || bomb.markedForDestroy) continue;
+                float age = bomb.fuseTime * bomb.fuseTimer.TimePercentage;
                 if (Mathf.Abs(age - since) >= least) continue;
                 least = Mathf.Abs(age - since);
                 best = bomb;
@@ -436,11 +423,11 @@ namespace WolMultiplayer
         {
             foreach (var whirl in Object.FindObjectsOfType<TornadoKickBase>())
             {
-                if (!ReferenceEquals(Of<Entity>(whirl, "followEntity"), target) || Of<bool>(whirl, "hitComplete")) continue;
-                var attack = Of<Attack>(whirl, "attack");
+                if (!ReferenceEquals(whirl.followEntity, target) || whirl.hitComplete) continue;
+                var attack = whirl.attack;
                 if (!IsBy(attack, category, Player.UseTornadoKick.staticID)) continue;
                 if (SyncRecorder.On) SyncRecorder.ThingTakenBack(caster, nameof(TornadoKickBase), Player.UseTornadoKick.staticID, SyncRecorder.OnClock(since), true);
-                AccessTools.Field(typeof(TornadoKickBase), "hitComplete").SetValue(whirl, true);
+                whirl.hitComplete = true;
                 attack.collider.enabled = false;
                 whirl.StopTornado();
                 return true;
@@ -455,16 +442,16 @@ namespace WolMultiplayer
             float least = float.MaxValue;
             foreach (var pool in Object.FindObjectsOfType<PoisonBomb>())
             {
-                if (Vector2.Distance(pool.transform.position, at) > PoolReach || Of<bool>(pool, "poisonComplete") || !IsBy(Of<Attack>(pool, "attackBox"), category, "PoisonBurst")) continue;
-                float age = Of<float>(pool, "poisonDuration") - ChaosStopwatch.GetRemainingTime(Of<int>(pool, "durationStopwatchID"));
+                if (Vector2.Distance(pool.transform.position, at) > PoolReach || pool.poisonComplete || !IsBy(pool.attackBox, category, "PoisonBurst")) continue;
+                float age = pool.poisonDuration - ChaosStopwatch.GetRemainingTime(pool.durationStopwatchID);
                 if (Mathf.Abs(age - since) >= least) continue;
                 least = Mathf.Abs(age - since);
                 best = pool;
             }
             if (best == null) return false;
             if (SyncRecorder.On) SyncRecorder.ThingTakenBack(caster, nameof(PoisonBomb), "PoisonBurst", SyncRecorder.OnClock(since), true);
-            AccessTools.Field(typeof(PoisonBomb), "poisonComplete").SetValue(best, true);
-            AccessTools.Method(typeof(PoisonBomb), "StopPoison").Invoke(best, null);
+            best.poisonComplete = true;
+            best.StopPoison();
             Object.Destroy(best.gameObject, 1f); // its cloud goes by itself
             return true;
         }

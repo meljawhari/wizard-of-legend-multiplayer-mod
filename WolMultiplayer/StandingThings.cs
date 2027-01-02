@@ -45,10 +45,7 @@ namespace WolMultiplayer
         }
 
         private static readonly Dictionary<Type, Recipe?> _recipes = new Dictionary<Type, Recipe?>();
-        private static readonly AccessTools.FieldRef<ChaosClone, int> CloneDashes = AccessTools.FieldRefAccess<ChaosClone, int>("dashCounter");
-        private static readonly int MostDashes = (int)AccessTools.Field(typeof(ChaosClone), "maxDashCount").GetValue(null);
-        private static readonly FieldInfo FirstSlide = AccessTools.Field(typeof(ChaosClone.CloneSlideState), "firstSlide");
-        private static readonly MethodInfo DashWithWizard = AccessTools.DeclaredMethod(typeof(ChaosClone), "SetEventHandlers");
+        private static int MostDashes => ChaosClone.maxDashCount;
         private static readonly List<FieldInfo> WayFields = PlainOf(typeof(Movement));
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg)
@@ -104,7 +101,7 @@ namespace WolMultiplayer
                 if (type == typeof(ChaosClone))
                 {
                     recipe.Waits = AccessTools.Field(type, "fsm");
-                    recipe.Clocks.Add(AccessTools.Field(typeof(ChaosClone.CloneIdleState), "delayStopwatchID"));
+                    recipe.Clocks.Add(AccessTools.Field(typeof(ChaosClone.CloneIdleState), nameof(ChaosClone.CloneIdleState.delayStopwatchID)));
                 }
                 if (!strikes || recipe.Clocks.Count == 0) recipe = null;
             }
@@ -113,8 +110,6 @@ namespace WolMultiplayer
         }
 
         // ---- clocks ----
-
-        internal static readonly AccessTools.FieldRef<float> Now = AccessTools.StaticFieldRefAccess<float>(AccessTools.Field(typeof(ChaosStopwatch), "currentTime"));
 
         internal static int IdOf(FieldInfo field, object of) =>
             field.FieldType == typeof(int) ? (int)field.GetValue(of) : (field.GetValue(of) as ChaosQuickStopwatch)?.ID ?? 0;
@@ -127,7 +122,7 @@ namespace WolMultiplayer
             if (float.IsNaN(clock.Whole) || float.IsInfinity(clock.Whole)) clock.Whole = 0f;
             var entry = Entry(IdOf(field, of));
             if (entry == null || (entry.useInterval && entry.intervalsRemaining <= 0)) return clock;
-            clock.Left = Mathf.Clamp(entry.paused ? entry.pauseTime : entry.endTime - Now(), 0f, 3600f);
+            clock.Left = Mathf.Clamp(entry.paused ? entry.pauseTime : entry.endTime - ChaosStopwatch.currentTime, 0f, 3600f);
             if (!entry.useInterval) return clock;
             clock.Rounds = WireFit.Byte("rounds of a clock", entry.intervalsRemaining - 1);
             clock.Round = Mathf.Clamp(entry.intervalTime, 0f, 3600f);
@@ -154,7 +149,7 @@ namespace WolMultiplayer
             }
             var entry = Entry(id);
             if (entry == null) return;
-            entry.endTime = Now() + clock.Left;
+            entry.endTime = ChaosStopwatch.currentTime + clock.Left;
             if (!entry.useInterval) return;
             entry.intervalTime = clock.Round;
             entry.intervalsRemaining = clock.Rounds + 1;
@@ -249,7 +244,7 @@ namespace WolMultiplayer
             if (recipe.Waits != null && (!(recipe.Waits.GetValue(thing) is FSM fsm) || fsm.currentStateName == "Dead")) return 0f;
             float longest = 0f;
             for (int i = 0; i < recipe.Clocks.Count; i++) longest = Mathf.Max(longest, Message.Lasts(ClockOf(recipe, i, thing)));
-            return thing is ChaosClone clone ? longest + (CloneDashes(clone) < MostDashes ? CloneRound : 0f) : longest; // at least one more dash and wait
+            return thing is ChaosClone clone ? longest + (clone.dashCounter < MostDashes ? CloneRound : 0f) : longest; // at least one more dash and wait
         }
 
         /// <summary>It lies there until the game takes it away. A copy would begin with the same sign, and nothing would ever end it.</summary>
@@ -485,10 +480,10 @@ namespace WolMultiplayer
                 UnityEngine.Object.Destroy(body);
                 throw;
             }
-            if (it is ChaosClone clone) DashWithWizard.Invoke(clone, new object[] { true }); // as its Initialize: it dashes with its wizard
+            if (it is ChaosClone clone) clone.SetEventHandlers(true); // as its Initialize: it dashes with its wizard
             if (arcana != null) Hold(arcana, told.Held, it);
             if (told.Summon && owner is Player wizard) wizard.playerSummonsList.Add(it.gameObject); // no aim of its own arcana, and gone with a new round
-            _begun.Add(new Begun { It = it, As = told, Frame = Time.frameCount, At = Now() });
+            _begun.Add(new Begun { It = it, As = told, Frame = Time.frameCount, At = ChaosStopwatch.currentTime });
             return true;
         }
 
@@ -580,7 +575,7 @@ namespace WolMultiplayer
                     own.healthStat.CurrentValue = health;
                     WardHealth.CameBack(one.It, health);
                 }
-                float late = Now() - one.At;
+                float late = ChaosStopwatch.currentTime - one.At;
                 if (recipe.Waits != null)
                 {
                     // It has slid on since its Start. In the middle of a dash on the host: it waits here for a second first.
@@ -588,7 +583,7 @@ namespace WolMultiplayer
                     var states = (FSM)recipe.Waits.GetValue(one.It);
                     states.ChangeState("Idle", false);
                     // Its first slide goes straight into a dash. Taken out of that one, its next slide would do so, for one dash too many.
-                    FirstSlide.SetValue(states.GetState("Slide"), false);
+                    ((ChaosClone.CloneSlideState)states.GetState("Slide")).firstSlide = false;
                     if (one.As.Clocks[0].Left <= 0f) continue;
                 }
                 for (int c = 0; c < recipe.Clocks.Count; c++) Set(recipe.ClockAt(c, one.It, out object of), of, Message.After(one.As.Clocks[c], late));

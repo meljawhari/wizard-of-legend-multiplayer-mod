@@ -16,7 +16,6 @@ namespace WolMultiplayer
     {
         private static readonly GoneSweep _sweep = new GoneSweep();
         private static readonly Dictionary<Type, FieldInfo?> _states = new Dictionary<Type, FieldInfo?>(), _starters = new Dictionary<Type, FieldInfo?>(), _parents = new Dictionary<Type, FieldInfo?>();
-        private static readonly FieldInfo? _texts = AccessTools.Field(typeof(TextManager), "uiTextRefDict");
         private static int _told;
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(961, "gone things", Tick);
@@ -40,14 +39,14 @@ namespace WolMultiplayer
         internal static int LongParts { get; private set; } // over a millisecond
         internal static string Longest { get; private set; } = ""; // whose part it was
 
-        private static void WatchWizards(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(Player), "OnDestroy"), postfix: new HarmonyMethod(typeof(GoneThings), nameof(WizardGoes)));
+        private static void WatchWizards(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.OnDestroy)), postfix: new HarmonyMethod(typeof(GoneThings), nameof(WizardGoes)));
 
         private static void Patch(Harmony h)
         {
             WatchWizards(h);
             // The orb names whom it healed last, and is of a pool. It reads that only in this method, right after it has written it (PatchCheck, HitHistory.cs).
-            h.Patch(AccessTools.DeclaredMethod(typeof(HealthPowerup), "OnTriggerEnter2D"), postfix: new HarmonyMethod(typeof(GoneThings), nameof(Healed)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Arcana), "InitCardSettings"), postfix: new HarmonyMethod(typeof(GoneThings), nameof(CardIsMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(HealthPowerup), nameof(HealthPowerup.OnTriggerEnter2D)), postfix: new HarmonyMethod(typeof(GoneThings), nameof(Healed)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Arcana), nameof(Arcana.InitCardSettings)), postfix: new HarmonyMethod(typeof(GoneThings), nameof(CardIsMade)));
         }
 
         // A card (Arcana) names whose it was and is of a pool. Nothing ever reads that, and one of a summoner's orbs, long gone, kept two wizards through it
@@ -156,52 +155,54 @@ namespace WolMultiplayer
             return known[type] = field;
         }
 
-        private static readonly FieldInfo? _headgear = AccessTools.Field(typeof(Headgear), "_equippedHeadgearList");
-        private static readonly FieldInfo? _previous = AccessTools.Field(typeof(GameController), "previousPlayers");
-
         // The game's last burst, explosion, stream and whip. Each is written down as it is made, read in that method alone (PatchCheck, HitHistory.cs), and then named until the next one
         // comes: destroyed with its floor, it kept the wizards of that floor in memory through its attack (memory-floors 2027-01-01_06-13-04).
-        private static readonly FieldInfo?[] _lastOnes =
+        private static void LetGoOfTheLastOnes()
         {
-            AccessTools.Field(typeof(FlameBurst), "tempBurst"),
-            AccessTools.Field(typeof(FireExplosion), "currentExplosion"),
-            AccessTools.Field(typeof(LightningStream), "tempStream"),
-            AccessTools.Field(typeof(ShockWhip), "tempShock")
-        };
+            if (FlameBurst.tempBurst == null) FlameBurst.tempBurst = null;
+            if (FireExplosion.currentExplosion == null) FireExplosion.currentExplosion = null;
+            if (LightningStream.tempStream == null) LightningStream.tempStream = null;
+            if (ShockWhip.tempShock == null) ShockWhip.tempShock = null;
+        }
 
         // What a run notes of each player names the arcana that it looked at last as it began, and with it the wizard of that time. In versus that were the two of the match's first round
         // in every run (memory-rounds, "met nowhere"). It is read only while it is written (PlayerRunData.Init).
-        private static readonly FieldInfo? _looked = AccessTools.Field(typeof(PlayerRunData), "tempSkillState");
-
         private static void LetGoOfTheLast()
         {
             if (RunData.prdDict != null)
                 foreach (var notes in RunData.prdDict.Values)
-                    if (_looked?.GetValue(notes) is object arcana && IsGone(arcana)) _looked.SetValue(notes, null);
-            foreach (var last in _lastOnes)
-                if (last?.GetValue(null) is UnityEngine.Object it && it == null) last.SetValue(null, null);
+                    if (notes.tempSkillState is object arcana && IsGone(arcana)) notes.tempSkillState = null;
+            LetGoOfTheLastOnes();
         }
 
 #if DEBUG
-        internal static IEnumerable<FieldInfo?> LastOnes => _lastOnes; // memory-floors and memory-rounds put a destroyed one into each
+        /// <summary>memory-floors and memory-rounds put a destroyed one into each.</summary>
+        internal static void NameGoneOnes(Func<Type, UnityEngine.Object> destroyed)
+        {
+            FlameBurst.tempBurst = (FlameBurst)destroyed(typeof(FlameBurst));
+            FireExplosion.currentExplosion = (FireExplosion)destroyed(typeof(FireExplosion));
+            LightningStream.tempStream = (LightningStream)destroyed(typeof(LightningStream));
+            ShockWhip.tempShock = (ShockWhip)destroyed(typeof(ShockWhip));
+        }
 
-        /// <summary>The same tests: which of those fields still name something destroyed, or were not found.</summary>
+        /// <summary>The same tests: which of those fields still name something destroyed.</summary>
         internal static string[] GoneOnesNamed()
         {
             var named = new List<string>();
-            for (int i = 0; i < _lastOnes.Length; i++)
+            void Look(UnityEngine.Object? last, string field)
             {
-                if (_lastOnes[i] == null) named.Add($"field {i} was not found");
-                else if (_lastOnes[i]!.GetValue(null) is UnityEngine.Object it && it == null) named.Add(_lastOnes[i]!.DeclaringType.Name + "." + _lastOnes[i]!.Name);
+                if (last is object && last == null) named.Add(field);
             }
-            if (_looked == null) named.Add("PlayerRunData.tempSkillState was not found");
-            else if (RunData.prdDict != null)
+            Look(FlameBurst.tempBurst, "FlameBurst.tempBurst");
+            Look(FireExplosion.currentExplosion, "FireExplosion.currentExplosion");
+            Look(LightningStream.tempStream, "LightningStream.tempStream");
+            Look(ShockWhip.tempShock, "ShockWhip.tempShock");
+            if (RunData.prdDict != null)
                 foreach (var notes in RunData.prdDict)
-                    if (_looked.GetValue(notes.Value) is object arcana && IsGone(arcana)) named.Add("PlayerRunData.tempSkillState of " + notes.Key);
-            var whose = AccessTools.Field(typeof(Arcana), "entityScript");
+                    if (notes.Value.tempSkillState is object arcana && IsGone(arcana)) named.Add("PlayerRunData.tempSkillState of " + notes.Key);
             int cards = 0;
             foreach (var card in Resources.FindObjectsOfTypeAll<Arcana>())
-                if (whose.GetValue(card) is Entity it && it == null) cards++;
+                if (card.entityScript is Entity it && it == null) cards++;
             if (cards > 0) named.Add($"Arcana.entityScript of {cards}");
             return named.ToArray();
         }
@@ -213,17 +214,22 @@ namespace WolMultiplayer
         // shows (166 MB in soak-coop-3p), and each dead one put one more mark on the new map.
         private static void ForgetGone()
         {
-            if (!NetManager.SessionActive) return;
+            if (NetManager.SessionActive) LetGoOfAll();
+        }
+
+        // By itself: whoever names TextManager has it load its fonts as the method is compiled, and outside a session that is nothing of ours (BUILDING, "Two things to know").
+        private static void LetGoOfAll()
+        {
             LetGoOfTheLast();
             LevelGenerator.levelGeneratedEventHandlers = (LevelGenerator.LevelGeneratedEventHandler)GoneSweep.Without(LevelGenerator.levelGeneratedEventHandlers,
                 target => target is UnityEngine.Object it && it == null)!;
-            (_previous?.GetValue(null) as List<Player>)?.RemoveAll(wizard => wizard == null); // those of the last level load, which only empties and fills it
+            GameController.previousPlayers?.RemoveAll(wizard => wizard == null); // those of the last level load, which only empties and fills it
             if (Ghost.currentGhost == null) Ghost.currentGhost = null; // Unity's null: one that is gone
             // Every wizard and enemy that ever wore something on its head, and never one taken out (Headgear.UpdateEquippedHeadgearList takes out the headgear only): 49 MB after
             // half an hour of co-op (soak-coop-3p 2026-12-30_08-35-52). It is asked only for the wearer of a headgear, and makes an entry where there is none.
-            if (_headgear?.GetValue(null) is Dictionary<Entity, List<Headgear>> wearers) LetGoOf(wearers);
+            if (Headgear._equippedHeadgearList is { } wearers) LetGoOf(wearers);
             // Every text of every menu, and never one taken out: 224 more for each return to the hub, 1 to 2 MB (memory-floors 2026-12-29_22-47-12).
-            if (_texts?.GetValue(null) is System.Collections.IDictionary texts)
+            if (TextManager.uiTextRefDict is System.Collections.IDictionary texts)
             {
                 List<object>? over = null;
                 foreach (object text in texts.Keys)

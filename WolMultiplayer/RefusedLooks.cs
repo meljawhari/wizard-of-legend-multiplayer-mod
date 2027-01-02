@@ -77,9 +77,6 @@ namespace WolMultiplayer
         private static Player.SkillState? _leaves; // the arcana that makes way for another state right now, whoever asked for it
         private static Component? _thrown; // the shot that leaves the hand, or shoots off, right now
         private static Attack? _strikes; // what strikes somebody right now
-        private static readonly AccessTools.FieldRef<AnimEffect, bool> Plays = AccessTools.FieldRefAccess<AnimEffect, bool>("playing");
-        private static readonly AccessTools.FieldRef<ParticleEffect, ParticleSystem?> Emitter = AccessTools.FieldRefAccess<ParticleEffect, ParticleSystem?>("effectEmitter");
-        private static readonly AccessTools.FieldRef<ParticleEffect, bool> Waits = AccessTools.FieldRefAccess<ParticleEffect, bool>("delayRunning");
 #if DEBUG
         internal static int Ended; // for cast-back-arc
         internal static int EndedSparks; // of these, sparks of blows: for cast-back-nova
@@ -89,23 +86,23 @@ namespace WolMultiplayer
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(RefusedLooks), name);
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), "Emit"), postfix: Own(nameof(Emitted)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), "Play"), postfix: Own(nameof(GoesOn)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Attack), "ExecuteAttack"), prefix: Own(nameof(Strikes)), finalizer: Own(nameof(HasStruck)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(SectionedTrailEmitter), "Emit"), postfix: Own(nameof(Trailed)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(DashAirBurst), "BaseBurst"), postfix: Own(nameof(Puffed)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(FloorCrackEffect), "Crack"), postfix: Own(nameof(Stood)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(IcicleFormEffect), "Play"), postfix: Own(nameof(Stood)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(LightningBlastEffect), "Play"), postfix: Own(nameof(Stood)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(VortexParticleEffect), "Play"), postfix: Own(nameof(Stood)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(MultiShotArrow), "SpeedUp"), prefix: Own(nameof(ArrowGoes)), finalizer: Own(nameof(IsGone)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.ShootFireball), "ReleaseFireball"), prefix: Own(nameof(BallGoes)), finalizer: Own(nameof(IsGone)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThrowBoulder), "ThrowBoulder"), prefix: Own(nameof(RockGoes)), finalizer: Own(nameof(IsGone)));
-            yield return () => h.Patch(AccessTools.Method(typeof(FSM), "ChangeState"), prefix: Own(nameof(Leaves)), finalizer: Own(nameof(HasLeft)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(AnimEffect), "Play"), postfix: Own(nameof(Played)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(CastingCirclePool), "Spawn"), postfix: Own(nameof(Drawn)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ChaosBurst), "Spawn", new[] { typeof(Vector2) }), postfix: Own(nameof(Burst)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ChaosBurst), "Spawn", new[] { typeof(Vector2), typeof(int) }), postfix: Own(nameof(Burst)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), nameof(ParticleEffect.Emit)), postfix: Own(nameof(Emitted)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), nameof(ParticleEffect.Play)), postfix: Own(nameof(GoesOn)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Attack), nameof(Attack.ExecuteAttack)), prefix: Own(nameof(Strikes)), finalizer: Own(nameof(HasStruck)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(SectionedTrailEmitter), nameof(SectionedTrailEmitter.Emit)), postfix: Own(nameof(Trailed)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(DashAirBurst), nameof(DashAirBurst.BaseBurst)), postfix: Own(nameof(Puffed)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(FloorCrackEffect), nameof(FloorCrackEffect.Crack)), postfix: Own(nameof(Stood)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(IcicleFormEffect), nameof(IcicleFormEffect.Play)), postfix: Own(nameof(Stood)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(LightningBlastEffect), nameof(LightningBlastEffect.Play)), postfix: Own(nameof(Stood)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(VortexParticleEffect), nameof(VortexParticleEffect.Play)), postfix: Own(nameof(Stood)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(MultiShotArrow), nameof(MultiShotArrow.SpeedUp)), prefix: Own(nameof(ArrowGoes)), finalizer: Own(nameof(IsGone)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.ShootFireball), nameof(Player.ShootFireball.ReleaseFireball)), prefix: Own(nameof(BallGoes)), finalizer: Own(nameof(IsGone)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThrowBoulder), nameof(Player.UseThrowBoulder.ThrowBoulder)), prefix: Own(nameof(RockGoes)), finalizer: Own(nameof(IsGone)));
+            yield return () => h.Patch(AccessTools.Method(typeof(FSM), nameof(FSM.ChangeState)), prefix: Own(nameof(Leaves)), finalizer: Own(nameof(HasLeft)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(AnimEffect), nameof(AnimEffect.Play)), postfix: Own(nameof(Played)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(CastingCirclePool), nameof(CastingCirclePool.Spawn)), postfix: Own(nameof(Drawn)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ChaosBurst), nameof(ChaosBurst.Spawn), new[] { typeof(Vector2) }), postfix: Own(nameof(Burst)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ChaosBurst), nameof(ChaosBurst.Spawn), new[] { typeof(Vector2), typeof(int) }), postfix: Own(nameof(Burst)));
         }
 
         private static void OnSceneLoaded(string scene)
@@ -219,7 +216,7 @@ namespace WolMultiplayer
 
         private static Vector2 PlaceOf(ParticleEffect effect)
         {
-            var emitter = Emitter(effect);
+            var emitter = effect.effectEmitter;
             return (emitter != null ? emitter.transform : effect.transform).position;
         }
 
@@ -302,7 +299,7 @@ namespace WolMultiplayer
                 }
                 // Whether it waits or not: a second one ordered with it leaves no sign of its own once the first has come.
                 particles.StopAllCoroutines();
-                Waits(particles) = false;
+                particles.delayRunning = false;
             }
         }
 
@@ -406,7 +403,7 @@ namespace WolMultiplayer
             name = SyncRecorder.GameName(look.Effect);
             if (look.Effect is AnimEffect picture)
             {
-                Plays(picture) = false;
+                picture.playing = false;
                 picture.gameObject.SetActive(false);
             }
             else if (look.Effect is CastingCircle circle) circle.Reset(true); // at once, and back to its pool
@@ -426,7 +423,7 @@ namespace WolMultiplayer
                 if (look.Due > 0f)
                 {
                     particles.StopAllCoroutines(); // the game waits for its time with one
-                    Waits(particles) = false;
+                    particles.delayRunning = false;
                 }
                 if (look.GoesOn && look.Due <= 0f) Dries(look, particles);
                 particles.ClearAll(); // it goes back to its pool by itself
@@ -440,7 +437,7 @@ namespace WolMultiplayer
         {
             bool isHeld = !ReferenceEquals(look.By, null) || look.OfABuff || look.Slot >= 0 && CastOf(look.Slot).Equals(look.Cast);
             if (!isHeld) particles.Stop();
-            else if (Emitter(particles) is ParticleSystem emitter && emitter != null)
+            else if (particles.effectEmitter is ParticleSystem emitter && emitter != null)
             {
                 var pours = emitter.emission;
                 pours.enabled = false; // ParticleEffect.Play switches it on again

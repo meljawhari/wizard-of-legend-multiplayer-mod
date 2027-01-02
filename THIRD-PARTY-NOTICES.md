@@ -41,6 +41,8 @@ included in this repository or in releases:
   respective copyright holders. This project is an unofficial fan mod and is not affiliated with
   or endorsed by the developers or publishers of Wizard of Legend.
 - BepInEx and HarmonyX - installed separately by players (see README).
+- BepInEx.AssemblyPublicizer.MSBuild (MIT, https://github.com/BepInEx/BepInEx.AssemblyPublicizer) - a build tool that NuGet fetches. It makes the
+  copy of the game's assembly that the compiler reads, which is never shipped.
 
 `WolMultiplayer/lib/System.Runtime.Serialization.dll` is a minimal stub built from this
 repository's own source (`WolMultiplayer/lib/SrsStub/`, MIT); it exists only to satisfy a

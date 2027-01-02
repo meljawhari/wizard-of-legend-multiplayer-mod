@@ -19,8 +19,6 @@ namespace WolMultiplayer
 
         private static bool ShowsOnlyTheSpark(Projectile shot) => Array.IndexOf(OnlyMark, shot.GetType()) >= 0
             || AccessTools.Method(shot.GetType(), "HandleWallCollision").DeclaringType == typeof(Projectile);
-
-        private static readonly AccessTools.FieldRef<Projectile, int> LifeClock = AccessTools.FieldRefAccess<Projectile, int>("lifeStopwatchID");
         private static readonly WallsAtTheEnd _walls = new WallsAtTheEnd();
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(652, "last walls", Tick); // the news is delivered at 650
@@ -34,7 +32,7 @@ namespace WolMultiplayer
         {
             if (!NetManager.IsHost && AttackDice.SeedOf(shot) is int id && id != 0) _walls.Struck(id, Time.time);
             float left = ChaosStopwatch.GetRemainingTime(shot.flyStopwatchID);
-            return shot.lifeTime > 0f ? Mathf.Min(left, ChaosStopwatch.GetRemainingTime(LifeClock(shot))) : left;
+            return shot.lifeTime > 0f ? Mathf.Min(left, ChaosStopwatch.GetRemainingTime(shot.lifeStopwatchID)) : left;
         }
 
         /// <summary>Host: and the game has shown that.</summary>

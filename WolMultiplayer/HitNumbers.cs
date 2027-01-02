@@ -22,11 +22,6 @@ namespace WolMultiplayer
         private static readonly List<HitNumber> _frame = new List<HitNumber>(); // host
         private static readonly List<HitLook> _looks = new List<HitLook>();     // host
 
-        private static readonly AccessTools.FieldRef<Health, string> Text = AccessTools.FieldRefAccess<Health, string>("dmgTextStr");
-        private static readonly AccessTools.FieldRef<Health, Player> Wizard = AccessTools.FieldRefAccess<Health, Player>("playerEntity");
-
-        private static readonly System.Reflection.MethodInfo NextNumber = AccessTools.Method(typeof(OverheadNumberPool), "GetOverheadNumber");
-
         // The TakeDamage that is running. They can nest: a relic may answer a hit.
         internal struct Hit
         {
@@ -48,10 +43,6 @@ namespace WolMultiplayer
         private static readonly EarlyNews<HitNumber> _early = new EarlyNews<HitNumber>(HitNumber.SeenSec);
         private static readonly NumberRows _rows = new NumberRows();
         private const float RowHeight = 0.8f, ColumnWidth = 1.5f; // units; a digit is about 0.5 wide
-        private static readonly AccessTools.FieldRef<OverheadNumber, Vector3> From = AccessTools.FieldRefAccess<OverheadNumber, Vector3>("activationPosition");
-        private static readonly AccessTools.FieldRef<OverheadNumber, Vector3> To = AccessTools.FieldRefAccess<OverheadNumber, Vector3>("finalPosition");
-        private static readonly AccessTools.FieldRef<Health, int> Healed = AccessTools.FieldRefAccess<Health, int>("healRestoreAmount");
-        private static readonly AccessTools.FieldRef<Health, int> TooMuch = AccessTools.FieldRefAccess<Health, int>("calcOverHeal");
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg)
         {
@@ -80,11 +71,11 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(HitNumbers), name);
-            h.Patch(AccessTools.Method(typeof(Health), "TakeDamage"), prefix: Own(nameof(Begin)), finalizer: Own(nameof(End)));
-            h.Patch(AccessTools.Method(typeof(Health), "RestoreHealth"), prefix: Own(nameof(HealBegins)), finalizer: Own(nameof(HealEnds)));
-            h.Patch(AccessTools.Method(typeof(LoadingScreen), "StopLoading"), prefix: Own(nameof(ArrivalBegins)), finalizer: Own(nameof(ArrivalEnds)));
-            h.Patch(AccessTools.Method(typeof(OverheadNumberPool), "DisplayOverheadNumber"), prefix: Own(nameof(Display)));
-            h.Patch(AccessTools.Method(typeof(OverheadNumberPool), "LateUpdate"), postfix: Own(nameof(FrameOver)));
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)), prefix: Own(nameof(Begin)), finalizer: Own(nameof(End)));
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.RestoreHealth)), prefix: Own(nameof(HealBegins)), finalizer: Own(nameof(HealEnds)));
+            h.Patch(AccessTools.Method(typeof(LoadingScreen), nameof(LoadingScreen.StopLoading)), prefix: Own(nameof(ArrivalBegins)), finalizer: Own(nameof(ArrivalEnds)));
+            h.Patch(AccessTools.Method(typeof(OverheadNumberPool), nameof(OverheadNumberPool.DisplayOverheadNumber)), prefix: Own(nameof(Display)));
+            h.Patch(AccessTools.Method(typeof(OverheadNumberPool), nameof(OverheadNumberPool.LateUpdate)), postfix: Own(nameof(FrameOver)));
         }
 
         private static void Begin(Health __instance, AttackInfo givenAttackInfo, Entity attackEntity, out Hit __state)
@@ -102,7 +93,7 @@ namespace WolMultiplayer
         {
             __state = _healing;
             _healing = __instance;
-            if (__1 && NetManager.IsConnected && !NetManager.IsHost && Wizard(__instance) != null) __2 = false; // it comes with the host's number
+            if (__1 && NetManager.IsConnected && !NetManager.IsHost && __instance.playerEntity != null) __2 = false; // it comes with the host's number
         }
 
         private static void HealEnds(Health? __state) => _healing = __state;
@@ -113,15 +104,15 @@ namespace WolMultiplayer
         // The heal of a wizard, or of an enemy that heals itself, that is running shows its number.
         private static bool DisplayHeal(Health health, bool doubled, bool star)
         {
-            var wizard = Wizard(health);
+            var wizard = health.playerEntity;
             ushort target = 0;
             if (wizard == null && !(EnemyHeals.Running && IsShared(health, out target))) return true;
             if (!NetManager.IsHost) return false;
             HitNumber.Sum(_frame, new HitNumber
             {
-                Target = wizard != null ? HitNumber.OfWizard(wizard.playerID) : target, Damage = Mathf.Max(0, Healed(health)), Critical = doubled, FromLeft = star,
+                Target = wizard != null ? HitNumber.OfWizard(wizard.playerID) : target, Damage = Mathf.Max(0, health.healRestoreAmount), Critical = doubled, FromLeft = star,
                 Color = _arriving && wizard != null ? NumberColor.HealOnArrival : NumberColor.Heal,
-                Shielded = TooMuch(health) < Healed(health) && health.HealthPercentage >= 1f
+                Shielded = health.calcOverHeal < health.healRestoreAmount && health.HealthPercentage >= 1f
             });
             return true;
         }
@@ -134,10 +125,10 @@ namespace WolMultiplayer
                 return DisplayHeal(healing, showCritSplash, critType != CritType.Default);
             var target = _running.Target;
             // Something else in the middle of a hit, healing for example, has a text of its own.
-            if (target is null || !NetManager.SessionActive || !ReferenceEquals(displayText, Text(target))) return true;
+            if (target is null || !NetManager.SessionActive || !ReferenceEquals(displayText, target.dmgTextStr)) return true;
             bool onThing = ThingHits.Has(target);
             if (!IsShared(target, out ushort id) && !onThing) return true;
-            bool onPartner = Wizard(target) == null && target is HealthProxy;
+            bool onPartner = target.playerEntity == null && target is HealthProxy;
             bool isNumber = int.TryParse(displayText, out int damage);
             var hit = new HitNumber
             {
@@ -154,7 +145,7 @@ namespace WolMultiplayer
 
         private static bool IsShared(Health target, out ushort id)
         {
-            var wizard = Wizard(target);
+            var wizard = target.playerEntity;
             var enemy = wizard != null ? null : target is HealthProxy ? HitLooks.BossOf(target) : target.GetComponent<EnemyNetId>();
             id = wizard != null ? HitNumber.OfWizard(wizard.playerID) : enemy != null ? (ushort)enemy.Id : (ushort)0;
             return wizard != null || enemy != null;
@@ -312,7 +303,7 @@ namespace WolMultiplayer
             // Without one the number stays where it begins, as the game has it.
             var at = health == null ? null : hit.Partner ? health.transform : health.useHurtBoxTransform && entity!.hurtBoxTransform != null ? entity.hurtBoxTransform : health.transform;
             if (at != null) place = at.position;
-            var number = (OverheadNumber)NextNumber.Invoke(null, null);
+            var number = OverheadNumberPool.GetOverheadNumber();
             if (hit.IsHeal)
             {
                 number.Activate(hit.Damage.ToString(), place, Health.healColor, OverheadNumber.defaultBorderColor,
@@ -326,7 +317,7 @@ namespace WolMultiplayer
         /// <summary>Guest: the host's number over one that has no id, which stands here. target: tells it from everything else.</summary>
         internal static void ShowOver(Health health, HitNumber hit, int target)
         {
-            if (OverheadNumberPool.showNumbers) Put((OverheadNumber)NextNumber.Invoke(null, null), hit, health.transform.position, health.transform, target);
+            if (OverheadNumberPool.showNumbers) Put(OverheadNumberPool.GetOverheadNumber(), hit, health.transform.position, health.transform, target);
         }
 
         private static void Put(OverheadNumber number, HitNumber hit, Vector3 place, Transform? at, int target)
@@ -347,8 +338,8 @@ namespace WolMultiplayer
 #endif
             if (n == 0) return;
             var aside = new Vector3(NumberRows.ColumnOf(n) * ColumnWidth, NumberRows.RowOf(n) * RowHeight, 0f);
-            From(number) += aside;
-            To(number) += aside;
+            number.activationPosition += aside;
+            number.finalPosition += aside;
             number.transform.position += aside;
         }
 

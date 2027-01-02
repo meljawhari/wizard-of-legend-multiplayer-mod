@@ -37,9 +37,9 @@ namespace WolMultiplayer.AutoTest
         {
             _shifts = shifts;
             _running = this;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxeBasic), "InitThrow"), postfix: new HarmonyMethod(typeof(AxeAtWall), nameof(Thrown)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxeBasic), "FixedUpdate"), prefix: new HarmonyMethod(typeof(AxeAtWall), nameof(Flies)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxeBasic), "EndAttack"), prefix: new HarmonyMethod(typeof(AxeAtWall), nameof(Ends)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxeBasic), nameof(EarthAxeBasic.InitThrow)), postfix: new HarmonyMethod(typeof(AxeAtWall), nameof(Thrown)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxeBasic), nameof(EarthAxeBasic.FixedUpdate)), prefix: new HarmonyMethod(typeof(AxeAtWall), nameof(Flies)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxeBasic), nameof(EarthAxeBasic.EndAttack)), prefix: new HarmonyMethod(typeof(AxeAtWall), nameof(Ends)));
         }
 
         internal static bool IsWorn(Player wizard) => PlayerConfigSync.Is(wizard.assignedSkills[SwingSlot], new RunArcana { Id = Arcana });

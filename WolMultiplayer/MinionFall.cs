@@ -10,18 +10,15 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class MinionFall
     {
-        private static readonly AccessTools.FieldRef<ThrownItem, Transform?> Moves = AccessTools.FieldRefAccess<ThrownItem, Transform?>("spriteTrans");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector3> From = AccessTools.FieldRefAccess<ThrownItem, Vector3>("spriteStartPosition");
-
-        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(EarthMinion.EarthMinionAttackState), "SetThrowVars"),
+        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(EarthMinion.EarthMinionAttackState), nameof(EarthMinion.EarthMinionAttackState.SetThrowVars)),
             postfix: new HarmonyMethod(typeof(MinionFall), nameof(FallsFromWhereItIs)));
 
         private static void FallsFromWhereItIs(EarthMinion.EarthMinionAttackState __instance, bool __0)
         {
             if (!__0 || !NetManager.IsConnected) return;
             var thrown = __instance.parent.thrownItem;
-            var moves = thrown != null ? Moves(thrown) : null;
-            if (moves != null) From(thrown!) = moves.localPosition;
+            var moves = thrown != null ? thrown.spriteTrans : null;
+            if (moves != null) thrown!.spriteStartPosition = moves.localPosition;
         }
     }
 }

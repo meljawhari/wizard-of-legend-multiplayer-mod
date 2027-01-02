@@ -70,15 +70,9 @@ namespace WolMultiplayer.AutoTest
         private const float TapSec = 0.04f, LimitSec = 15f, SettleSec = 1f;
         private const float ElsewhereBy = 2f, SamePlace = 0.3f;
         private const float WatchSec = 0.5f, MostOff = 2f; // a swing takes a wizard forward by half a unit
-
-        private static readonly AccessTools.FieldRef<Player.PlayerTeleToLocState, bool> FlightOver =
-            AccessTools.FieldRefAccess<Player.PlayerTeleToLocState, bool>("moveCompleted");
-        private static readonly AccessTools.FieldRef<Player.PlayerTeleToLocState, ChaosQuickStopwatch> Flight =
-            AccessTools.FieldRefAccess<Player.PlayerTeleToLocState, ChaosQuickStopwatch>("moveStopwatch");
         private static readonly System.Reflection.FieldInfo Queues = AccessTools.Field(typeof(NetManager), "_presses");
         private static LandingPressProof? _running;
         private const float FriendAt = 12f, LaterSec = 0.3f, FlightSec = 0.2f; // the game's limit is 10; longer than a difference of 6 units is let be
-        private static readonly AccessTools.FieldRef<Player.PlayerFallState, int> FallDelay = AccessTools.FieldRefAccess<Player.PlayerFallState, int>("fallDelayStopwatchID");
         private float _delayUntil;
         private bool _fellLate, _hostBackFirst, _saidOver;
         private bool _pullAtPress; // host
@@ -107,14 +101,14 @@ namespace WolMultiplayer.AutoTest
         public LandingPressProof(IScenarioHost test) : base(test, test.ScenarioName.EndsWith("-versus", StringComparison.Ordinal))
         {
             _running = this;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerFallState), "OnEnter"), postfix: new HarmonyMethod(typeof(LandingPressProof), nameof(CountFall)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), "OnEnter"), postfix: new HarmonyMethod(typeof(LandingPressProof), nameof(CountFlight)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SpawnPortal), "Spawn"), postfix: new HarmonyMethod(typeof(LandingPressProof), nameof(CountPortal)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerFallState), nameof(Player.PlayerFallState.OnEnter)), postfix: new HarmonyMethod(typeof(LandingPressProof), nameof(CountFall)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), nameof(Player.PlayerTeleToLocState.OnEnter)), postfix: new HarmonyMethod(typeof(LandingPressProof), nameof(CountFlight)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SpawnPortal), nameof(SpawnPortal.Spawn)), postfix: new HarmonyMethod(typeof(LandingPressProof), nameof(CountPortal)));
             if (test.IsHostRole)
                 F4Patches.Harmony.Patch(AccessTools.Method(typeof(NetManager), nameof(NetManager.FlushRemoteInput)),
                     prefix: new HarmonyMethod(typeof(LandingPressProof), nameof(PullAtThePress)));
             if (test.IsHostRole)
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), "FixedUpdate"),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), nameof(Player.PlayerTeleToLocState.FixedUpdate)),
                     postfix: new HarmonyMethod(typeof(LandingPressProof), nameof(StrikeAtItsEnd)));
             if (test.IsHostRole)
                 F4Patches.Harmony.Patch(AccessTools.Method(typeof(PressQueue), nameof(PressQueue.WaitsForLanding)),
@@ -122,7 +116,7 @@ namespace WolMultiplayer.AutoTest
             else
             {
                 InputCapture.SetScriptedProvider(Poll);
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player.PlayerFallState), "Update"),
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player.PlayerFallState), nameof(Player.PlayerFallState.Update)),
                     prefix: new HarmonyMethod(typeof(LandingPressProof), nameof(HideFriend)), finalizer: new HarmonyMethod(typeof(LandingPressProof), nameof(ShowFriend)));
                 Pump.Add(610, "flight watch", WatchFlight); // after the host's places (605)
             }
@@ -348,7 +342,7 @@ namespace WolMultiplayer.AutoTest
                 return;
             }
             _delayUntil = now + LaterSec;
-            FallDelay(fall) = ChaosStopwatch.Begin(LaterSec, false, 0f, 0, 0);
+            fall.fallDelayStopwatchID = ChaosStopwatch.Begin(LaterSec, false, 0f, 0, 0);
         }
 
         private void SayFall(Player wizard, bool begins)
@@ -357,7 +351,7 @@ namespace WolMultiplayer.AutoTest
             Diagnostics.SyncRecorder.FallLonger(wizard.playerID, LaterSec, begins);
         }
 
-        private static Vector2 CameBackAt => (Vector2)SurvivalRoomSync.PulledTo.GetValue(Wizard(Guest));
+        private static Vector2 CameBackAt => Wizard(Guest).reqTeleLocation;
 
         private static string F(float x) => x.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
         private static Vector2 At(string[] order, int first)
@@ -430,7 +424,6 @@ namespace WolMultiplayer.AutoTest
         }
 
         private const float PushedSec = 0.25f, PushedTo = 1.8f; // the comparison lets the own wizard be 2 units off for 0.3 s
-        private static readonly System.Reflection.FieldInfo Feet = AccessTools.Field(typeof(Fall), "fallCol");
         private float _pushUntil; // guest
         private int _pushed;      // frames in which it stood over the pit
 
@@ -545,7 +538,7 @@ namespace WolMultiplayer.AutoTest
             }
             Diagnostics.SyncRecorder.StepApart("the guest's wizard is pushed over a pit here");
             if (wizard.fsm.currentStateName != "Idle") return;
-            if (Physics2D.OverlapPoint(((Collider2D)Feet.GetValue(wizard.fall)).bounds.center, ChaosCollisions.layerPit) != null) _pushed++;
+            if (Physics2D.OverlapPoint((wizard.fall.fallCol).bounds.center, ChaosCollisions.layerPit) != null) _pushed++;
             wizard.rigidbody2D.position = At(order, 0);
             wizard.transform.position = new Vector3(At(order, 0).x, At(order, 0).y, wizard.transform.position.z);
         }
@@ -662,7 +655,7 @@ namespace WolMultiplayer.AutoTest
             }
             if (!_pressFlying) return;
             Diagnostics.SyncRecorder.StepApart("the flight lasts longer");
-            if (wizard.fsm.currentState is Player.PlayerTeleToLocState flight) Flight(flight).Refresh();
+            if (wizard.fsm.currentState is Player.PlayerTeleToLocState flight) flight.moveStopwatch.Refresh();
             bool hostFree = PlayerStateSync.HostFree[Guest];
             _hostFlew |= !hostFree;
             _swing = _hostFlew && hostFree;
@@ -676,7 +669,7 @@ namespace WolMultiplayer.AutoTest
             if (_flier < 0 || Wizard(_flier) == null) return;
             Diagnostics.SyncRecorder.StepApart("a flight lasts until a blow ends it");
             var fsm = Wizard(_flier).fsm;
-            if (fsm.currentState is Player.PlayerTeleToLocState flight) Flight(flight).Refresh();
+            if (fsm.currentState is Player.PlayerTeleToLocState flight) flight.moveStopwatch.Refresh();
             else
             {
                 _heldEnd = fsm.currentStateName == "Hurt" ? "blow ended the flight" : fsm.currentStateName + " ended the flight";
@@ -923,9 +916,9 @@ namespace WolMultiplayer.AutoTest
                 _early = false;
                 _swing = true;
                 // It is there: the game ends the flight itself in the next frame.
-                _landedAt = (Vector2)SurvivalRoomSync.PulledTo.GetValue(wizard);
+                _landedAt = wizard.reqTeleLocation;
                 wizard.transform.position = new Vector3(_landedAt.x, _landedAt.y, wizard.transform.position.z);
-                FlightOver((Player.PlayerTeleToLocState)wizard.fsm.currentState) = true;
+                ((Player.PlayerTeleToLocState)wizard.fsm.currentState).moveCompleted = true;
                 _landings++;
                 _watchUntil = now + WatchSec;
             }

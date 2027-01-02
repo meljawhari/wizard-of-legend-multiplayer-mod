@@ -23,8 +23,6 @@ namespace WolMultiplayer.AutoTest
         private const float FallSettleSec = 2f;
 
         private static readonly string Sold = IgnorePits.staticID, PaysWithHealth = BuyWithHP.staticID, Ring = ResurrectRing.staticID;
-        private static readonly AccessTools.FieldRef<ItemStoreItem, string> Goods = AccessTools.FieldRefAccess<ItemStoreItem, string>("itemID");
-        private static readonly AccessTools.FieldRef<StoreItem, List<Player>> ServedAt = AccessTools.FieldRefAccess<StoreItem, List<Player>>("shoppers");
 
         // Every screen.
         private string _fall = "";
@@ -49,7 +47,7 @@ namespace WolMultiplayer.AutoTest
 
         private void WatchFalls()
         {
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "SpawnAllyPortal"), postfix: new HarmonyMethod(typeof(LastMomentsProof), nameof(PortalOpens)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.SpawnAllyPortal)), postfix: new HarmonyMethod(typeof(LastMomentsProof), nameof(PortalOpens)));
             InputCapture.SetScriptedProvider(PressOnce);
         }
 
@@ -75,7 +73,7 @@ namespace WolMultiplayer.AutoTest
                 case "shelf":
                     if (_shelf == null && !Test.IsHostRole) _shelf = NewShelf(); // it gets the host's goods by its place
                     if (_shelf == null || _shelf.ID != Sold || _shelf.Cost != Cost || Player.goldWallet.balance != Little) return true;
-                    var served = ServedAt(_shelf);
+                    var served = _shelf.shoppers;
                     if (!served.Contains(Wizard(0)) || !served.Contains(Wizard(Guest))) return true;
                     _wasServed = true;
                     Answer(order, Prepared);
@@ -179,7 +177,7 @@ namespace WolMultiplayer.AutoTest
             yield return Wait(RollsSec);
             if (_shelf != null)
             {
-                Goods(_shelf) = Sold;
+                _shelf.itemID = Sold;
                 _shelf.isOnSale = false;
                 _shelf.costStat.Initialize(Cost, true);
             }

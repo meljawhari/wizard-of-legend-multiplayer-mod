@@ -411,7 +411,8 @@ namespace SyncCompare
                 int copy = there.FindIndex(s => s.F[0] == here[i].F[0] && Math.Abs(s.T - here[i].T) <= withinMs);
                 return copy >= 0 && copy + 1 < there.Count && there[copy + 1].F[0] == "Dead" && (!_host.SameFrame(here[i].T, sound.T) && _guest.AtMostAFrame(there[copy].T, there[copy + 1].T)
                         || there[copy + 1].T - there[copy].T <= sound.T - here[i].T + FrameMs && there[copy + 1].T - there[copy].T < here[i + 1].T - here[i].T)
-                    && _host.InOrder("ene", spawns.Key).LastOrDefault(p => p.T <= sound.T) is { } at && Math.Abs(at.Num(0) - sound.Num(1)) <= ItsPlace && Math.Abs(at.Num(1) - sound.Num(2)) <= ItsPlace;
+                    && _host.InOrder("ene", spawns.Key).LastOrDefault(p => p.T <= sound.T) is { } at
+                    && (Math.Abs(at.Num(0) - sound.Num(1)) <= ItsPlace && Math.Abs(at.Num(1) - sound.Num(2)) <= ItsPlace || OfWhatItHadMade(sound, here[i], here[i + 1], there[copy], there[copy + 1]));
             });
         }
 

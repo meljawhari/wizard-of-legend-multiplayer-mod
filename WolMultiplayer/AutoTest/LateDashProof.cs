@@ -44,7 +44,7 @@ namespace WolMultiplayer.AutoTest
         {
             _test = this;
             if (IsHost) { _hosts.Clear(); return; }
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), "OnEnter"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), nameof(Player.BaseDashState.OnEnter)),
                 postfix: new HarmonyMethod(typeof(LateDashProof), nameof(Begins)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(NetManager), nameof(NetManager.FlushRemoteInput)),
                 postfix: new HarmonyMethod(typeof(LateDashProof), nameof(PressIsThere)));
@@ -202,9 +202,6 @@ namespace WolMultiplayer.AutoTest
     internal sealed class RelicParryProof : HubScenario
     {
         private const float StrikeAt = 3f, DoneAt = 6f;
-
-        private static readonly AccessTools.FieldRef<EleArcanaUnlockCountItem, NumVarStatMod> Chance =
-            AccessTools.FieldRefAccess<EleArcanaUnlockCountItem, NumVarStatMod>("chanceMod");
         private static int _stones, _sounds, _parries, _large;
         private float _from;
         private bool _struck;
@@ -212,17 +209,17 @@ namespace WolMultiplayer.AutoTest
         public RelicParryProof(IScenarioHost host, int menuIndex) : base(host, 1, menuIndex == 2)
         {
             var harmony = F4Patches.Harmony;
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthArcanaCountItem), "OnTakeDamage"), prefix: new HarmonyMethod(typeof(RelicParryProof), nameof(Always)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthArcanaCountItem), nameof(EarthArcanaCountItem.OnTakeDamage)), prefix: new HarmonyMethod(typeof(RelicParryProof), nameof(Always)));
             // The one that the relic calls: the other has the kind of stone in front.
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(RockDebrisEmitter), "EmitSingle",
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(RockDebrisEmitter), nameof(RockDebrisEmitter.EmitSingle),
                     new[] { typeof(int?), typeof(Vector3?), typeof(ParticleSystemOverride), typeof(Vector3?), typeof(float), typeof(float?) }), postfix: new HarmonyMethod(typeof(RelicParryProof), nameof(Stones)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(SoundManager), "PlayWithDistAndSPR"), postfix: new HarmonyMethod(typeof(RelicParryProof), nameof(Sounds)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(HitSparkEmitter), "EmitSingle"), postfix: new HarmonyMethod(typeof(RelicParryProof), nameof(Sparks)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ParryState), "OnEnter"), postfix: new HarmonyMethod(typeof(RelicParryProof), nameof(Parries)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(SoundManager), nameof(SoundManager.PlayWithDistAndSPR)), postfix: new HarmonyMethod(typeof(RelicParryProof), nameof(Sounds)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(HitSparkEmitter), nameof(HitSparkEmitter.EmitSingle)), postfix: new HarmonyMethod(typeof(RelicParryProof), nameof(Sparks)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ParryState), nameof(Player.ParryState.OnEnter)), postfix: new HarmonyMethod(typeof(RelicParryProof), nameof(Parries)));
         }
 
         // On every screen: a guest's relic that decided by itself would show it twice.
-        private static void Always(EarthArcanaCountItem __instance) => Chance(__instance).modValue = 1f;
+        private static void Always(EarthArcanaCountItem __instance) => __instance.chanceMod.modValue = 1f;
         private static void Stones() => _stones++;
         private static void Sounds(string __0) { if (__0 == "EarthDust") _sounds++; }
         private static void Sparks(HitSparkType __0) { if (__0 == HitSparkType.Large) _large++; }

@@ -41,8 +41,6 @@ namespace WolMultiplayer.AutoTest
             new KeyValuePair<string, Type>("UseIceBoomerang", typeof(IceBoomerang)),
             new KeyValuePair<string, Type>("UseShockBoomerang", typeof(ShockBoomerang)),
         };
-        private static readonly MethodInfo Negates = AccessTools.DeclaredMethod(typeof(NegateProjectiles), "OnTriggerEnter2D");
-        private static readonly AccessTools.FieldRef<NegateProjectiles, bool> IsOn = AccessTools.FieldRefAccess<NegateProjectiles, bool>("initialized");
 
         private readonly BoolVarStatMod _survive = new BoolVarStatMod("BoomerangHome", true, 0);
         private readonly HashSet<Projectile> _old = new HashSet<Projectile>();
@@ -240,10 +238,10 @@ namespace WolMultiplayer.AutoTest
             }
             var stone = UnityEngine.Object.Instantiate(BoulderShield.Prefab.transform.Find("NegateProjectiles").gameObject, shot.transform.position, Quaternion.identity);
             var blade = stone.GetComponent<NegateProjectiles>();
-            IsOn(blade) = true;
+            blade.initialized = true;
             blade.reflect = false;
             blade.skillCategory = "Enemy";
-            Negates.Invoke(blade, new object[] { shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the boomerang's own collider") });
+            blade.OnTriggerEnter2D(shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the boomerang's own collider"));
             UnityEngine.Object.Destroy(stone);
             _took = shot.forcedReturn;
         }

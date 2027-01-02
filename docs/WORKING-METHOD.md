@@ -215,6 +215,8 @@ After some 1000 faults we sorted them by cause and asked for each kind whether t
 | Waits without an end | `coverage/waits.tsv` |
 | A thing that waits for the host's word with its blow on, and touches somebody on this screen alone | `coverage/waiting-blows.tsv`, PatchCheck `WaitingBlows.cs`; `HostsWord.StopBlow` |
 | A wait that a stutter at the press outlasts, or whose length nobody gave a reason for | `coverage/patience.tsv`, PatchCheck `Patient.cs`; take `AwaitWord.Patience` |
+| The mod uses a private member of the game and the game's old runtime refuses it, which no compiler says | `tools/MonoCheck`, scenario `private-access` |
+| A change of the whole code that should change nothing changes something at one place | `tools/SameProgram`, before against after, Debug and Release; play what it names |
 | A wait by the clock that is wrong for it in the slow motion of a death or a signature | `coverage/wait-clocks.tsv`, PatchCheck `WaitClocks.cs`. For what the other game does, take the time of the game: it is slowed down too |
 | A press refused on the player's own screen for something that has already ended on the host | `coverage/refusals.tsv`, PatchCheck `Refusals.cs`. One rule keeps every such press: `OwnPresses.MetRefusal` |
 | What a method of the game returns, taken for something else | PatchCheck `Results.cs` (only the two methods that misled us) |
@@ -226,6 +228,8 @@ After some 1000 faults we sorted them by cause and asked for each kind whether t
 | A list of names that must hold everything of a kind, and the next one does not get into it: with the mod at rest nobody asked for a script's presses, and `alone` stood still | `Pump.KeepOnly` refuses unknown names; `PumpTests.AScriptIsStillHeardWithTheModAtRest` plays the real stages with the list; PatchCheck: a row for each field of the tests' script |
 | A method or field looked up by a name that the game does not have, or has twice | PatchCheck `Lookups.cs`; not where type or name come from a variable |
 | A patch that asks for an argument, a field or a result of another type, in the mod or in a test | PatchCheck `Fits.cs`; patches that a test puts on: `Direct.cs`, which lists the 20 calls that it cannot read |
+| A lookup by name or by reflection where the source could name the member, so that a wrong name shows only in the game | PatchCheck `Reflected.cs` with `coverage/reflected.tsv`, in both builds |
+| "Any object that has a part of this name" becomes a list of kinds, and one kind is forgotten: it throws or gets nothing, and only where somebody meets it | PatchCheck `Kinds.cs` with `coverage/kinds.tsv`: every list is held against all classes of the game; not a single cast, which names the one kind that it means |
 | An attack that asks on which side of a line the enemy itself stands: a copy a little beside the host's does the other thing | PatchCheck `OwnSide.cs`: every state of the game that compares one part of a place has a row; not a distance or a sum |
 | An attack that asks how far a wizard is: a copy begins later, at the host's next place, and an own wizard is ahead of the host's | PatchCheck `Distances.cs`: every state of the game that asks it has a row in `coverage/distances.tsv` with why the screens agree |
 | An attack that moves its owner off as it lets something off: a late copy begins elsewhere, at the start of a dash or at its end | PatchCheck `Kicking.cs`: every such attack holds the copy or has a reason, and each that is held says what it lets off later |
@@ -258,6 +262,7 @@ After some 1000 faults we sorted them by cause and asked for each kind whether t
 | A thing that a test lets only the host do, or always the same guest | ask `AutoTest/WhoDoes.cs` whose turn it is; `TurnsTests` prints and judges the table by deed and wizard |
 | A patch that never does anything | `tools/PatchMarks`, `coverage/never-did.tsv` |
 | A test whose enemy or wizard stands near a pit | look with `ChaosCollisions.layerAll` along the whole way, not only at the spot (`OpenGround`, `RelicSweepProof.KnightPlace`); the test says when a target fell before its blow, and a sweep shows the rest in the next life |
+| A test that reads the sources knows one way of writing a name, `"Play"` or `nameof(ParticleEffect.Play)`, and finds nothing once it is written the other way | `NameInSource.Said` in the pattern; unit test `NameInSource.NoTestKnowsOnlyTheQuotes` |
 | A test that waits for what never comes | every wait says for what (`Within`, note `waits` in the log and in the verdict), `SuiteTests` adds up its waits against its time in the suite |
 | A status or a buff that somebody who joins is never told of | PatchCheck `Statuses.cs` |
 | Something that stands around a wizard or on the floor, or a relic that works or rests, that somebody who joins is never told of | PatchCheck `Standing.cs`; join-state `standing-things` for the swords |
@@ -268,6 +273,7 @@ After some 1000 faults we sorted them by cause and asked for each kind whether t
 | A test listens to the game (patch, event, pump stage) from `Play()`, which only the host runs, so the guest's count stays 0 | PatchCheck `HostsScript.cs`: in the constructor, or the reason why the host alone is meant |
 | A test for something that the game never makes, or with too many games | PatchCheck `Unmade.cs` (arcana), `Ungenerated.cs` (what only a generated floor has); `SuiteTests.ALineStartsAsManyGamesAsItsScenarioIsFor`, and `right-number-of-games` in the run |
 | The mod asks a field of the game that the game itself never reads or writes, so the answer is always the same | PatchCheck `Untouched.cs` |
+| A check knows one way in which the code says something, and goes blind without a word when the code says it in another | a self-test with a sample of each way (`FindsFaults`), and a smallest number below which the check itself fails (`StartsTheGame.FewestMethods`) |
 | An arcana throws its own wizard, and nothing ends that flight when the host refused the cast | PatchCheck `Leaping.cs`; the refused sweeps ask where the wizard stands |
 | An arcana makes something, and nothing takes it back when the host refused the cast; it need not strike anybody | PatchCheck `Leftover.cs`: a row in `RefusedThings` or the reason |
 | The mod itself makes something in the game, and nothing ends it: it stays until the floor is left | PatchCheck `Made.cs`: a row in `coverage/made.tsv` with who ends it, held against the code of the game |

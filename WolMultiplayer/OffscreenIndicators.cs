@@ -38,7 +38,6 @@ namespace WolMultiplayer
         private static readonly Color TextColor = new Color(0.96f, 0.93f, 0.84f);
         private static readonly Color HealthColor = new Color(0.86f, 0.24f, 0.22f);
         private static readonly Color BarBack = new Color(0.16f, 0.12f, 0.12f);
-        private static readonly FieldInfo DeathBackground = AccessTools.Field(typeof(DeathSummaryUI), "bgImage");
 
 #if DEBUG
         internal static bool DrawsTags => _hud != null && _hud._any && Time.frameCount - _hud._placedFrame <= 1;
@@ -309,7 +308,7 @@ namespace WolMultiplayer
         private static bool DeathSummaryShown()
         {
             if (GameUI.deathSummary == null) return false;
-            var background = DeathBackground.GetValue(GameUI.deathSummary) as UnityEngine.UI.Image;
+            var background = GameUI.deathSummary.bgImage as UnityEngine.UI.Image;
             return background != null && background.enabled;
         }
 
@@ -328,8 +327,7 @@ namespace WolMultiplayer
         internal static ScreenBox? Notice()
         {
             if (GameUI.Instance == null) return null;
-            _noticeField ??= AccessTools.Field(typeof(GameUI), "notice");
-            var text = _noticeField.GetValue(GameUI.Instance) as UnityEngine.UI.Text;
+            var text = GameUI.Instance.notice as UnityEngine.UI.Text;
             if (text == null || !text.isActiveAndEnabled || string.IsNullOrEmpty(text.text) || text.canvas == null || !text.canvas.enabled
                 || text.color.a * text.canvasRenderer.GetAlpha() < 0.05f) return null;
             var letters = text.cachedTextGenerator.verts;
@@ -346,7 +344,6 @@ namespace WolMultiplayer
             float unit = 1f / text.pixelsPerUnit;
             return CanvasPlace.Box(text.canvas, text.rectTransform.TransformPoint(low * unit), text.rectTransform.TransformPoint(high * unit));
         }
-        private static FieldInfo? _noticeField;
 
         private static Vector2 ToGui(Vector3 viewport) =>
             new Vector2(viewport.x * Screen.width, (1f - viewport.y) * Screen.height);

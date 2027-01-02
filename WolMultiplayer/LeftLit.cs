@@ -8,14 +8,12 @@ namespace WolMultiplayer
     // that the host's has no more: no state is left then, and what it had lit would lie there until the next floor. So this goes out with them.
     internal static class LeftLit
     {
-        private static readonly AccessTools.FieldRef<ParticleEffect, bool> Plays = AccessTools.FieldRefAccess<ParticleEffect, bool>("playing");
-
         /// <summary>Just before it is destroyed: what follows it, and what its state holds.</summary>
         internal static void GoesOutWith(Entity entity)
         {
             var body = entity.transform;
             foreach (var effect in UnityEngine.Object.FindObjectsOfType<ParticleEffect>())
-                if (Plays(effect) && effect.followTransform != null && effect.followTransform.IsChildOf(body)) effect.Stop();
+                if (effect.playing && effect.followTransform != null && effect.followTransform.IsChildOf(body)) effect.Stop();
 
             object? state = entity.fsm?.currentState;
             if (state != null) CastThings.StopHeldBy(state);

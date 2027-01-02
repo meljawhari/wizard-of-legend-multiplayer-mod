@@ -15,7 +15,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class SwordTouchSync
     {
-
         private sealed class Sword
         {
             public ChaosSwordProjectile It = null!;
@@ -30,12 +29,7 @@ namespace WolMultiplayer
         private static byte _next;
         private static bool _applying;
 
-        private static readonly MethodInfo Touch = AccessTools.DeclaredMethod(typeof(ChaosSwordProjectile), "OnTargetHit");
-        private static readonly AccessTools.FieldRef<ChaosSwordProjectile, bool> Sticks = AccessTools.FieldRefAccess<ChaosSwordProjectile, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<ChaosSwordProjectile, bool> Follows = AccessTools.FieldRefAccess<ChaosSwordProjectile, bool>("followTarget");
-        private static readonly AccessTools.FieldRef<ChaosSwordProjectile, bool> Ended = AccessTools.FieldRefAccess<ChaosSwordProjectile, bool>("resetQueued");
-        private static readonly AccessTools.FieldRef<ChaosSwordProjectile, Entity?> StuckTo = AccessTools.FieldRefAccess<ChaosSwordProjectile, Entity?>("hitEntity");
-        private static readonly AccessTools.FieldRef<ChaosSwordProjectile, GameObject> Blade = AccessTools.FieldRefAccess<ChaosSwordProjectile, GameObject>("bladeObj");
+        private static readonly MethodInfo Touch = AccessTools.DeclaredMethod(typeof(ChaosSwordProjectile), nameof(ChaosSwordProjectile.OnTargetHit));
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg)
         {
@@ -46,10 +40,10 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(SwordTouchSync), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosSwordSummon), "ExecuteSkill"), prefix: Own(nameof(CastBegins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosSwordSummon), "CreateChaosSword"), postfix: Own(nameof(Created)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosSwordSummon), nameof(Player.UseChaosSwordSummon.ExecuteSkill)), prefix: Own(nameof(CastBegins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosSwordSummon), nameof(Player.UseChaosSwordSummon.CreateChaosSword)), postfix: Own(nameof(Created)));
             h.Patch(Touch, prefix: Own(nameof(Touches)), postfix: Own(nameof(Touched)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosSwordProjectile), "ResetProjectile"), prefix: Own(nameof(MayEnd)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosSwordProjectile), nameof(ChaosSwordProjectile.ResetProjectile)), prefix: Own(nameof(MayEnd)));
         }
 
         private static void OnSceneLoaded(string scene) => _early.Clear();
@@ -87,18 +81,18 @@ namespace WolMultiplayer
             return sword != null;
         }
 
-        internal static bool IsStuck(Projectile shot) => shot is ChaosSwordProjectile sword && Sticks(sword);
+        internal static bool IsStuck(Projectile shot) => shot is ChaosSwordProjectile sword && sword.targetHit;
 
         // Guest: after the host's word the sword's own touches no longer count.
         private static bool Touches(ChaosSwordProjectile __instance, out bool __state)
         {
-            __state = Sticks(__instance);
+            __state = __instance.targetHit;
             return !IsGuest || _applying || Of(__instance)?.Told != true;
         }
 
         private static void Touched(ChaosSwordProjectile __instance, Entity? __0, bool __state)
         {
-            if (__state || !NetManager.IsHost || !Sticks(__instance)) return;
+            if (__state || !NetManager.IsHost || !__instance.targetHit) return;
             var wizard = __0 as Player;
             var enemy = __0 != null ? __0.GetComponent<EnemyNetId>() : null;
             if (__0 != null && wizard == null && enemy == null) return; // a crate: every screen has its own
@@ -120,7 +114,7 @@ namespace WolMultiplayer
         private static bool MayEnd(ChaosSwordProjectile __instance)
         {
             // The host has no word for a sword of a cast that it refused: it stood still for 0.3 s before it went (refused-sweep-chaos 2026-12-28_08-18-23, 184.5 s).
-            if (Ended(__instance) || Sticks(__instance) || ShotTakeBack.IsEnding(__instance)) return true;
+            if (__instance.resetQueued || __instance.targetHit || ShotTakeBack.IsEnding(__instance)) return true;
             if (NetManager.IsHost) Tell(__instance, SwordTouch.Nothing);
             var sword = IsGuest ? Of(__instance) : null;
             if (sword == null || sword.Told) return true;
@@ -161,7 +155,7 @@ namespace WolMultiplayer
         {
             var sword = _swords.FindLast(s => touch.IsAbout(s.Caster, s.Cast, s.Index) && !s.Told && s.It != null);
             if (sword == null) return false;
-            if (Ended(sword.It))
+            if (sword.It.resetQueued)
             {
                 NotHere(touch);
                 return true;
@@ -177,21 +171,21 @@ namespace WolMultiplayer
                 it.ResetProjectile();
                 return true;
             }
-            if (Sticks(it) && (target != null ? StuckTo(it) == target : !Follows(it))) return true; // here too
+            if (it.targetHit && (target != null ? it.hitEntity == target : !it.followTarget)) return true; // here too
             LetGo(it);
             it.transform.position = new Vector3(touch.X, touch.Y, it.transform.position.z);
             _applying = true;
-            try { Touch.Invoke(it, new object?[] { target }); }
+            try { it.OnTargetHit(target); }
             finally { _applying = false; }
-            Blade(it).SetActive(touch.Target != SwordTouch.Wall); // a wall hides it
+            it.bladeObj.SetActive(touch.Target != SwordTouch.Wall); // a wall hides it
             return true;
         }
 
         private static void LetGo(ChaosSwordProjectile it)
         {
-            Sticks(it) = false;
-            Follows(it) = false;
-            StuckTo(it) = null;
+            it.targetHit = false;
+            it.followTarget = false;
+            it.hitEntity = null;
             AttackDice.Again(it, "OnTargetHit"); // the host's rolled once
         }
 

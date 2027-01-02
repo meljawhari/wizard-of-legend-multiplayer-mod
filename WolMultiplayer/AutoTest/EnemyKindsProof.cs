@@ -147,9 +147,6 @@ namespace WolMultiplayer.AutoTest
             internal bool Over => Dead || Gone;
         }
 
-        private static readonly AccessTools.FieldRef<FSM, Dictionary<string, IState>> StatesOf =
-            AccessTools.FieldRefAccess<FSM, Dictionary<string, IState>>("states");
-
         private readonly int _part;
         private readonly string _floor;
         private List<string> _kinds = new List<string>();
@@ -249,7 +246,7 @@ namespace WolMultiplayer.AutoTest
                     prefix: new HarmonyMethod(typeof(EnemyKindsProof), nameof(SeeOnlyThePrey)));
             }
             else
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(ThrownItem), "InitThrow"), postfix: new HarmonyMethod(typeof(EnemyKindsProof), nameof(Leapt)));
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(ThrownItem), nameof(ThrownItem.InitThrow)), postfix: new HarmonyMethod(typeof(EnemyKindsProof), nameof(Leapt)));
             Host.Note("kinds", $"{_kinds.Count} in this part: {Join(_kinds)}");
             if (_part != Creatures) return;
             var unknown = Unused.Where(kind => !Enemy.enemyPrefabPaths.ContainsKey(kind)).ToList();
@@ -687,7 +684,7 @@ namespace WolMultiplayer.AutoTest
                 Go(Step.Clear, now);
                 return;
             }
-            foreach (string state in StatesOf(_life.Enemy.fsm).Keys)
+            foreach (string state in _life.Enemy.fsm.states.Keys)
                 if (!Free.Contains(state) && !NoAttack.Contains(state)) _wanted.Add(state);
             if (_tries == 1 || _told) _owed = new HashSet<string>(_wanted);
             _fighter = _life.Enemy;
@@ -698,7 +695,7 @@ namespace WolMultiplayer.AutoTest
 
         // An ordinary attack that the test asked for and that was over within a frame showed nobody anything. It is asked for again.
         private bool WasOverAtOnce(Life life, string state) =>
-            _asked.Contains(state) && life.State != state && !life.Seen.Contains(state) && StatesOf(life.Enemy.fsm)[state] is Enemy.AttackState;
+            _asked.Contains(state) && life.State != state && !life.Seen.Contains(state) && life.Enemy.fsm.states[state] is Enemy.AttackState;
 
         private void Fight(float now)
         {
@@ -768,7 +765,7 @@ namespace WolMultiplayer.AutoTest
             if (next == "Burst" && life.Enemy is OrbMetalFamiliar own) own.QueueBurst(2.5f, 0f, false, true);
             else
             {
-                if (StatesOf(life.Enemy.fsm)[next] is Enemy.DashState dash)
+                if (life.Enemy.fsm.states[next] is Enemy.DashState dash)
                 {
                     ChoosePlace(dash, life.Enemy);
                     life.Enemy.fsm.ChangeState(next, true);
@@ -787,27 +784,22 @@ namespace WolMultiplayer.AutoTest
         private const string Teleport = "Teleport";
         private static void ComeOutOfHiding(SuperRogue rogue)
         {
-            var hiding = EnemyStateSync.HidingOf(rogue);
-            if (hiding != null && EnemyStateSync.IsHidden(hiding)) hiding.EndStealth();
+            var hiding = rogue.stealthState;
+            if (hiding != null && hiding.isStealthed) hiding.EndStealth();
         }
-
-        private static readonly AccessTools.FieldRef<Enemy.DashState, Vector2> DashGoal =
-            AccessTools.FieldRefAccess<Enemy.DashState, Vector2>("destinationPosition");
-        private static readonly AccessTools.FieldRef<Enemy.DashState, Vector2> DashWay =
-            AccessTools.FieldRefAccess<Enemy.DashState, Vector2>("dashVector");
         private const float ShortDash = 2f;
 
         // The game does it as it asks whether the dash is ready. Without it the wind rogue set off for (0, 0), for 16 seconds.
         internal static void ChoosePlace(Enemy.DashState dash, Enemy enemy)
         {
             Vector2 from = enemy.transform.position, target = enemy.closestTargetInfo.position;
-            DashWay(dash) = (Vector2)AccessTools.Method(dash.GetType(), "GetDashVector").Invoke(dash, new object[] { target });
-            var place = (Vector2)AccessTools.Method(dash.GetType(), "GetDestinationVector").Invoke(dash, new object[] { from, target });
-            DashGoal(dash) = place != Vector2.zero ? place : from + (target - from).normalized * ShortDash;
+            dash.dashVector = dash.GetDashVector(target);
+            var place = dash.GetDestinationVector(from, target);
+            dash.destinationPosition = place != Vector2.zero ? place : from + (target - from).normalized * ShortDash;
         }
 
         private static bool CrossesPits(Enemy enemy, string state) =>
-            StatesOf(enemy.fsm)[state] is Enemy.DashState dash && dash.onlyDashOverPits;
+            enemy.fsm.states[state] is Enemy.DashState dash && dash.onlyDashOverPits;
 
         // As a pit of the floor, for the host's game only: nobody else decides about a dash.
         private void LayPit(Enemy enemy)

@@ -167,8 +167,6 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
-        private static T Get<T>(ShufflerNpc npc, string field) => (T)AccessTools.Field(typeof(ShufflerNpc), field).GetValue(npc);
-
         private void TickJoin(float now)
         {
             if (!_isHost && NetManager.State == ConnectionState.Idle && now >= _nextDial)
@@ -205,7 +203,7 @@ namespace WolMultiplayer.AutoTest
                 Gate gate = _hubReady.Poll(_host, now - _phaseStart);
                 if (gate == Gate.Failed) _phase = Phase.Done;
                 if (gate != Gate.Open) return;
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(LayoutGenerator), "GetMiscRoom"),
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(LayoutGenerator), nameof(LayoutGenerator.GetMiscRoom)),
                     prefix: new HarmonyMethod(typeof(CardShufflerProof), nameof(ShufflersRoom)));
                 LoadFloor(now);
                 return;
@@ -247,7 +245,7 @@ namespace WolMultiplayer.AutoTest
 
         private static bool ShufflersRoom(ref RoomStub __result)
         {
-            __result = (RoomStub)AccessTools.Field(typeof(LayoutGenerator), "shufflerRoom").GetValue(null);
+            __result = LayoutGenerator.shufflerRoom;
             return false;
         }
 
@@ -263,7 +261,7 @@ namespace WolMultiplayer.AutoTest
             Vector2? buyer = at + InFront;
             if (_phase == Phase.Pick)
             {
-                var card = Get<SkillStoreItem[]>(_npc, "skillItems").FirstOrDefault(c => c != null);
+                var card = _npc!.skillItems.FirstOrDefault(c => c != null);
                 if (card != null) buyer = HostPlaces.Before(card);
             }
             else if (_phase == Phase.Settle && Time.unscaledTime - _phaseStart < LastPressSec) buyer = null;
@@ -280,9 +278,9 @@ namespace WolMultiplayer.AutoTest
         private void TickPlay(float now)
         {
             if (_npc == null) { Abort("shuffled", "the shuffler is gone"); return; }
-            if (!Get<bool>(_npc, "pickingInProgress"))
+            if (!_npc!.pickingInProgress)
             {
-                AbortAfter(now, StepLimit, "shuffled", $"no open cards (begun: {Get<bool>(_npc, "cardShuffleInitiated")}, " +
+                AbortAfter(now, StepLimit, "shuffled", $"no open cards (begun: {_npc!.cardShuffleInitiated}, " +
                     $"talking to: {(_npc.player != null ? _npc.player.playerID.ToString() : "nobody")}, " +
                     $"guest's wizard {GameController.playerScripts[Buyer].fsm.currentStateName})");
                 return;
@@ -322,7 +320,7 @@ namespace WolMultiplayer.AutoTest
         private void TickPick(float now)
         {
             if (_npc == null) { Abort("picked", "the shuffler is gone"); return; }
-            int picks = Get<int>(_npc, "pickCounter");
+            int picks = _npc!.pickCounter;
             if (picks >= PicksAllowed) Enter(Phase.Settle, now);
             else AbortAfter(now, StepLimit, "picked", $"{picks} of {PicksAllowed} cards taken");
         }
@@ -331,7 +329,7 @@ namespace WolMultiplayer.AutoTest
         {
             if (_npc == null) { Abort("closed", "the shuffler is gone"); return; }
             if (now - _phaseStart < SettleSec) return;
-            string seen = $"{Bought} picks {Get<int>(_npc, "pickCounter")}, open {Get<bool>(_npc, "pickingInProgress")}, " +
+            string seen = $"{Bought} picks {_npc!.pickCounter}, open {_npc!.pickingInProgress}, " +
                           $"left {Cards()}, gold {Player.goldWallet.balance - _goldBefore:+0;-0;0} | {Loadout()}";
             if (!_isHost)
             {
@@ -345,8 +343,8 @@ namespace WolMultiplayer.AutoTest
                 return;
             }
             string theirs = _report.Read();
-            int left = Get<SkillStoreItem[]>(_npc, "skillItems").Count(c => c != null);
-            bool right = left == CardShuffleNews.Cards - PicksAllowed && !Get<bool>(_npc, "pickingInProgress") &&
+            int left = _npc!.skillItems.Count(c => c != null);
+            bool right = left == CardShuffleNews.Cards - PicksAllowed && !_npc!.pickingInProgress &&
                          Player.goldWallet.balance == _goldBefore;
             if (theirs != seen || !right)
             {
@@ -385,10 +383,9 @@ namespace WolMultiplayer.AutoTest
                 _attacked = true;
                 var evade = new NumVarStatMod("AutoTestEvade", 2f, 10, VarStatModType.Additive, false);
                 wizard.health.evadeStat.AddMod(evade);
-                AccessTools.Method(typeof(Attack), "ExecuteAttack").Invoke(_breath!.attack,
-                    new object[] { wizard.hurtBoxTransform.GetComponent<Collider2D>() });
+                _breath!.attack.ExecuteAttack(wizard.hurtBoxTransform.GetComponent<Collider2D>());
                 wizard.health.evadeStat.RemoveMod(evade);
-                AccessTools.Method(typeof(DragonBreath), "OnTargetHit").Invoke(_breath, new object[] { wizard });
+                _breath.OnTargetHit(wizard);
             }
             float moved = wizard.transform.position.x - _stoodAt;
             _right = Mathf.Max(_right, moved);
@@ -426,7 +423,7 @@ namespace WolMultiplayer.AutoTest
         private string Cards()
         {
             Vector2 at = _npc!.transform.position;
-            return string.Join(" ", Get<SkillStoreItem[]>(_npc, "skillItems").Select(card => card == null ? "taken"
+            return string.Join(" ", _npc!.skillItems.Select(card => card == null ? "taken"
                 : string.Format(CultureInfo.InvariantCulture, "{0}{1}@{2:F1}", card.skillID, card.isEmpowered ? "+" : "",
                     card.transform.position.x - at.x)).ToArray());
         }

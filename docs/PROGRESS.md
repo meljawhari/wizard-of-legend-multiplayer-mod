@@ -108,13 +108,13 @@ incomplete, or aimed at the wrong thing. NO owner approval is available mid-run.
 
 ## Message protocol  `[1-byte MsgType][payload]` (TCP adds a 4-byte length frame)
 Numbers live in `Network/MsgType.cs`; who may send what, what the host forwards and which byte is
-overwritten with the sender's slot live in `Network/MsgPolicy.cs`. Current protocol: **10**
-(unreleased; 1.9.0 went out with 8, 1.9.2 with 9). h = host, g = guest. Delivery is reliable-ordered unless marked "unreliable".
+overwritten with the sender's slot live in `Network/MsgPolicy.cs`. Current protocol: **11**
+(unreleased; 1.9.0 went out with 8, 1.9.2 with 9, 1.9.3 with 10). h = host, g = guest. Delivery is reliable-ordered unless marked "unreliable".
 Guest messages from a connection that has not joined are refused except `Hello`.
 
 | Code | Name | Dir | Payload / purpose |
 |------|------|-----|---------|
-| 0x01 | InputState | g->h, h->g, 60 Hz and at once on a press, a release, the start or end of walking or a shot of a volley, unreliable | [u8 slot][u16 seq][f32 move x,y][f32 aim x,y][u16 held][u16 pressed][u16 released][u8 aim options][u8 mouse distance x32][u8 last shot of the own volley, 0 = none; with bit 64: beats of the Chaos Ball in the low 5 bits, 128 = it went off by itself; with bit 128 but not 64: the name of the last swing of a basic arcana (ToldSwings.cs)][u8 the rest of that name][u16 which way it went, a full turn = 65536][u16 with which hand the own wizard cast last, and which cast that was (ToldHands.cs)][u8 the cast that it cut short and its steps, 0 = none (CutWord)][u8 0, or the run out of a cast (RunOut.cs)][u8 where the wizard looks now, 1 + the direction, 0 = not said (PressFacing.cs)]; bit i = `InputCapture.GameplayActions[i]` (append only); the aim options also say "in a menu" (16), "got fast in its run" (32), "winds up" (64) and "charges" (128) an arcana that is held. Then [u8 life][u8 n]{[u8 slot][u8 life][u16 newest input that has arrived]}[u8 n, at most 32]{[u16 seq][f32 move x,y][f32 aim x,y][u8 pressed][u8 with an arcana: number of the loadout it was pressed with, see 0x0D][u16 released][u8 with a release: casts the own wizard began while the button was down; with a press alone: if it used the signature: 128 + 16 times the number of its button + the casts, up to 15; the host takes that out if its wizard could not (InputState.Signed)][u8 the last SurvivalPull that the own wizard had behind it][u16 from the host only: the last blow that stunned or froze this wizard, if it is younger than 0.3 s, else 0]}: confirmations, and the unconfirmed presses and releases, oldest first; see InputStreams.cs. At most 883 bytes. The host forwards it to other guests without Interact/Confirm. Only the message that lets go of a departed player's buttons is sent reliable |
+| 0x01 | InputState | g->h, h->g, 60 Hz and at once on a press, a release, the start or end of walking or a shot of a volley, unreliable | [u8 slot][u16 seq][f32 move x,y][f32 aim x,y][u16 held][u16 pressed][u16 released][u8 aim options][u8 mouse distance x32][u8 last shot of the own volley, 0 = none; with bit 64: beats of the Chaos Ball in the low 5 bits, 128 = it went off by itself; with bit 128 but not 64: the name of the last swing of a basic arcana (ToldSwings.cs)][u8 the rest of that name][u16 which way it went, a full turn = 65536][u16 with which hand the own wizard cast last, and which cast that was (ToldHands.cs)][u8 the cast that it cut short and its steps, 0 = none (CutWord)][u8 0, or the run out of a cast (RunOut.cs)][u8 where the wizard looks now, 1 + the direction, 0 = not said (PressFacing.cs)][2 x s8 at rest: which way it ran last, 127 = 1, 0 = not said (RunSlide.cs)]; bit i = `InputCapture.GameplayActions[i]` (append only); the aim options also say "in a menu" (16), "got fast in its run" (32), "winds up" (64) and "charges" (128) an arcana that is held. Then [u8 life][u8 n]{[u8 slot][u8 life][u16 newest input that has arrived]}[u8 n, at most 32]{[u16 seq][f32 move x,y][f32 aim x,y][u8 pressed][u8 with an arcana: number of the loadout it was pressed with, see 0x0D][u16 released][u8 with a release: casts the own wizard began while the button was down; with a press alone: if it used the signature: 128 + 16 times the number of its button + the casts, up to 15; the host takes that out if its wizard could not (InputState.Signed)][u8 the last SurvivalPull that the own wizard had behind it][u16 from the host only: the last blow that stunned or froze this wizard, if it is younger than 0.3 s, else 0]}: confirmations, and the unconfirmed presses and releases, oldest first; see InputStreams.cs. At most 883 bytes. The host forwards it to other guests without Interact/Confirm. Only the message that lets go of a departed player's buttons is sent reliable |
 | 0x02 | RoomTransition | h->g | scene name; guest loads the same scene |
 | 0x04 | BiomeOrder | h->g | levelNameList after each shuffle |
 | 0x05 | LayoutData | h->g | recorded tile placements to replay |
@@ -21537,6 +21537,17 @@ still compared. `VolleysHeldUpByTheTest`, for the water minion, stays. Tests: `S
       one that was put on may be held for longer by as much as it cast sooner. One that was held for longer and not put on, a blow at another time, or a gap between cast and picture stays red.
     - *Where else:* `HeldAsLong` still goes by the pieces, with its own limits; no row of it is open. Held swings are left out as before (`SeenForOneDrawing`).
     - *Guard:* `PictureStartsTests.OneBlowEndedBothAndTheHoldCountsFromTheCast`, both rows as recorded and the near cases, each way round.
+  - **A Thunder Drop that fell for less time (package SLAMLATER89, O1339, on combined-1361; comparison only):** spells-versus-lightning-guest+fps120 2027-01-02_13-20-37, 218.5 s, the guest's own wizard: 0.38 and 0.20, 89 ms apart. Not one of the rows above come back: those are
+    the four charged arcana, which hold a picture. Both screens did the same: the landing 448 and 450 ms after the cast (own, host), the burst 406 and 413, over after 767 and 776.
+    - *Cause:* the game puts the picture to 0.20 as the wizard falls, to 0.375 as it lands and back to 0.6 once it is past that (`Player.UseThunderDrop.Update`). A usual fall brings it to 0.45, so the landing sets it back: two pieces. The host had a frame of 116 ms until just before the fall
+      was first seen; 49 ms of the fall were missing, and the landing was no step back of over 0.02 (`LookWatch.Back`): one piece. So the guest's landing was held against the host's fall. A player sees the host's long frame and nothing else.
+    - *Why `SetBackALittle` did not take it:* that is for a step of up to 30 ms and a slow frame at the moment of the step. Here the step is 35 ms, and the frame lay before the fall. Neither limit is changed.
+    - *Now* (`LandedFromAShortFall.cs`): the landing's piece is left out if the other screen has the same fall without one, and landing, burst and end came as long after each screen's own cast (50 ms), the end and the side are alike, and a long frame of the other game, in which the fall began or right
+      before it, was at least as long as what is missing of the fall.
+    - *Where else*, by the game's code (`Update` of each leap): Wind Slam, Water Slam, Earth Jump and Penta Vortex fall with another picture, so the slam begins with the landing. Whirlpool falls and lands with the same picture, both times put to the same place, so a start
+      cannot differ. Heroic Leap is set on from 0 to 0.5: always one piece (915 leaps of 1 and 2 January). Chaos Drop sets its picture once. So the rule is for Thunder Drop alone.
+    - *Guard:* `LandedFromAShortFallTests`, as recorded and nine near cases that stay told, each way round. Nothing in the game: the cause is a long frame of the computer.
+      Old build against new on eleven runs with Thunder Drops (13 pairs of recordings): this row is gone and no other line changed; the rule also applies in refused-sweep-lightning+fps120 2027-01-02_07-30-13, green before and after.
   - SLAMBEGIN3 itself repaired something else, whom a Heroic Leap takes along; its rules for a blow in a charged picture came from two recordings with leads under 20 ms.
 - **Rows that stay red on purpose:** the other wizard cast something else (swing-turn-versus 2026-12-30_09-04-39 and 09-35-25), a guest that was some 0.2 s behind (788.3 s and 597.5 s of the soak above, 1017.1 s of
   2026-12-30_08-25-10, after a reconnect in fault-dropout), a slide or a stagger that turned halfway (1092.0 s and 685.4 s of the soaks of 2026-12-29_07-31-13), the fire boss's Ready (871.4 s) and two small blobs (55 ms).
@@ -23369,6 +23380,9 @@ comparisons say so 16 times, 9 in the stage of the test and 7 in the recorder's.
   on the host alone and without a blow: the relic took that for the blow's. A guest rightly shows no such burst for a loss without a blow (`HurtRelics.FreeAsOnHost`).
 - **Now** `HurtRelics.ForgetBlow` (test builds only) ends that wait before the test takes the health, in the playthroughs and in versus-match, the two that lower the health of wizards with drawn relics.
 - **In play** only the tailor takes health without a blow. After a shielded blow, and with little health left, his price can set the relic off on the host alone: five seconds of free arcana beside a merchant. Read in the code, never seen; left (LEFT-ON-PURPOSE).
+- **Again on 2 January 2027** (package COLDONHOST, O1343, tests only): by-hand+fps120 2027-01-02_14-16-06 (1364), 85.5 s. The host had bought that relic by chance, two blows had taken no health from it, and `StepRun.Fell` ended the run by the health
+  alone: the burst came 9 ms before the health of 0. `StepRun.Fell` and the death of `MomentHooks` (whose random players are dealt every relic) end the wait now.
+  *Guard:* `ExposureTests.WhoFellsAWizardEndsItsWaitForABlowFirst` finds every test that fells a wizard so; one that gives no relic by chance has its reason there.
 - **Tests:** the trial (versus-match) shows that the change breaks nothing. It does not prove the relic case, as nothing makes sure that a shielded blow comes before; the change in PlaythroughProof is shown only by the playthroughs at the end.
 - **Three faults of the comparison, in the same package** (OVERDRIVE954, on combined-954; the first two turned the trial of OVERDRIVE947 red, versus-match 2026-12-30_18-37-54, and have nothing to do with its change):
   - *37.1 s, 28 of the guest's own 258 hits on wizards never were one on the host (limit 10 %).* In 17 of them the host had struck that guest's wizard just before its cast could hit there, and the guest hears of that a trip later; two who strike at each other in one rhythm repeat it.
@@ -27510,6 +27524,7 @@ roles 2027-01-01_03-37-02 (1128), second session, two reds with two causes. No f
   the cast and end with it (`WizardFlights.Movers`).
 - **Not covered:** the guest's own wizard. Nothing puts it on the host's place in a stun, so bodies hold it as they hold the host's, except one that it passes through just then (`Overlap`). That was never seen.
 - **Tests:** landing-cut and landing-cut-versus, step `stopped-UseFlameLeap`; unit tests `StoppedFlightTests`.
+- **Corrected by SLIDESINITSLEAP (O1330, 2027-01-02):** a leap that goes nowhere is not ended; it holds the host's wizard by itself.
 
 ## The step at the very end of a golem's walk (package GOLEMSTEP, O1040, 2027-01-01)
 
@@ -27527,6 +27542,19 @@ roles 2027-01-01_03-37-02 (1128), second session, two reds with two causes. No f
 - **How often:** in the kept versus, soak and playthrough runs hosts let a wizard go for 30 to 35 ms 2846 times; 16 times a guest never did.
 - **Now:** `FreeForOnePictureAfterTheSending`: the host's wizard was free for no more than two usual pictures there, the time less one sending is no longer than one usual picture of that guest, by its own blows too, and the wizard only stood or walked.
 - **Test:** ShortStepsTests.AFriendFreeForTwoPicturesOfWhichOneIsTheSending, with five cases that are still told (a cast, three pictures, 36 ms, a guest that draws twice as often, a later blow).
+
+## The word of a friend's freedom leaves with a picture of the host's (package LETGO32MS, O1338, 2027-01-02, on combined-1361; comparison only)
+
+- **Seen:** versus-match-air 2027-01-02_13-26-46 (1360), slot 3 only, 314.7 s, its only row: the host let the wizard in slot 1 go for 32 ms between two stuns, the guest's was held all along.
+- **What happened:** the host's wizard stood for two pictures (314638 and 314656 ms) and the next blow was there at 314670. Slots 2 and 3 both never had it free; the row of slot 2 was excused by TWOPICTURES' rule, that of slot 3 was not, by 1 ms. Its own player's screen (slot 1) had it free after 11 ms and it cast. No game stood still; all pictures were about 17 ms long.
+- **Cause, the comparison's:** the same kind as O1043 (TWOPICTURES), not O1010's (GUESTSTOODGAP: there the guest's game stood still). `FreeForOnePictureAfterTheSending` reckoned that the word left 17 ms after the freedom. The mod sends as a picture is made, and the host's next picture was there after 18 ms. That the picture of 314638
+  sent nothing is concluded from both guests, which drew a picture at 314651 without it; no row says when a word left.
+- **What a player has of it:** a friend's wizard stands for one picture less between two blows. Nobody can press or lose anything by it: the own wizard goes by its own clock.
+- **Now** the rule takes the host's recorded picture (`SentInThePictureAfter`): what was written first from 17 ms on, if it is a picture of its own before the blow. Without one it is 17 ms as before. The limits (two usual pictures of the host's, one of the guest's) are the same.
+- **The kind:** a rule that reckons with a sending at a fixed time where the recording says when the picture was. *Looked at:* the other uses of `SendingMs`. `FreeWhileTheGuestStoodStill`, `WordWaitedInAStand` and `FreeBetweenLongFrames` ask for a long frame, which 1 ms does not decide; `FreeBetweenTwoSendingsOfAWizard` goes by the host's pictures already. They stay.
+- **Not mended in the mod:** the sending could go out in every picture that is a little shorter than 1/60 s. That changes when every wizard's state leaves, for a picture that nobody misses.
+- **Checked:** 14 versus matches of 1 and 2 January (42 comparisons) with the rules before and after: this row is gone, every other exit code and row is the same.
+- **Test:** `ShortStepsTests.TheWordLeftWithTheHostsNextPicture`, with five cases that are still told (the next picture after 17 ms, none recorded, one too close to the blow, a later blow, a cast).
 
 ## A friend's late swing that a blow ended, and the puffs of shots that went out (package LATESWING, O1046, 2027-01-01)
 
@@ -27831,6 +27859,16 @@ Read out of three plays of versus-match-chaos at once (2027-01-01_06-35-26, 06-4
 - **What a player sees:** one splash and one spark at a wall in the last picture before the ball bursts, which it does everywhere. Nobody was struck, no number was shown. Nothing in the mod was changed.
 - **Now** `SplashOfTheLastBeat` takes such a one too, up to 0.64 units: only if both screens' dashes were cut within 30 ms (a whole one takes 130 and more), and only with the spark on the one screen and none on the other. For every other ball 0.5 holds as before.
 - **Tests:** `LastBeatsTests.OneSplashOfABallWhoseDashWasCutAtOnce`, both ways round, and five that stay red; the recording itself.
+
+## The blast of a fireball is written after the ice that it breaks (package BLASTLATER, O1353, 2027-01-02, on combined-1372; comparison only)
+
+- **Seen:** landing-press 2027-01-02_15-52-51, 47.7 s, in the trial of DIRECTALL: `SmokeEmitter` on the host only. The kind of EARLYPUFF (O1073), in the same step: the trail of the Fireball.
+- **Cause:** the host's ball drew one puff 60 ms after it was made and burst two pictures later; the guest's burst after 77 ms without one. `HitBeforeItsTrail` knows that, and gives the blast two pictures and 4 ms after the puff, 39 here. It was
+  written after 42: in the picture in which a ball bursts, the sounds and splinters of the three blocks of ice that it breaks are written first. The first spark of fire of that picture came 38 ms after the puff.
+- **Not of the conversion:** in 111 such balls of this test since 28 December the blast came up to 7 ms after the first spark of its picture, and 43 and 45 ms after the puff on 31 December and 1 January. Those two runs were not red; probably the other screen had its puff there too, but nobody looked.
+- **What a player sees:** one puff behind a ball that bursts two pictures later. Nothing in the mod was changed.
+- **Now** a blast that is written up to 8 ms too late counts if a spark of fire (`ImpactFire`) right beside it, at most 8 ms older, was in time. The rest of the rule is as it was.
+- **Tests:** `CompareTests.AFireballThatHitsAsItsTrailBeginsHasNoneOnOneScreen`, one case more and seven that stay red; the recording itself.
 
 ## The first puff of a fireball can come a picture sooner (package EARLYPUFF, O1073, 2027-01-01, on combined-1176; comparison only)
 
@@ -28923,7 +28961,20 @@ nothing and are put now here, now there, and the crowd walks after them. `ClearV
 - **Simpler ways, not taken:** writing the option into Steam's own file (Steam must be closed, and we would change somebody else's program); a BepInEx beside the game for everybody (then the manager has no say in its version, and two of them get in each other's way).
 - **Linux:** the copied line alone does not load the starter under Proton; `WINEDLLOVERRIDES="winhttp=n,b" %command%` has to stand before it. Untested, so not in the window.
 - **Tests:** `LaunchLineTests`; scenario `menus-steam-start` (each device, mouse, three window shapes; the text goes to the test, as the clipboard belongs to whoever uses the computer).
-- **Not proven:** the computer's real clipboard, a real manager, and Steam with the line in its options.
+- **Not proven** then: the computer's real clipboard, a real manager, and Steam with the line in its options. All three worked for the owner on 2027-01-02 with 1.9.3 and Gale; an invite accepted with the game closed is still not tried.
+
+## "Set Up Steam Invites" still stood there after it was set up (package INVITESSETUP, O1351, 2027-01-02)
+
+- **Seen (the owner, 1.9.3):** copied, pasted, started by Steam, the mod runs, and "Online" still offers to set it up.
+- **Cause:** the line showed whenever the loader was given its place by arguments. Steam with the pasted line gives the very same ones. Gale starts by `steam.exe -applaunch 445980 --doorstop-enable true --doorstop-target <path>`
+  (its own log), so Steam is the one that starts the game both ways, and no argument tells the two apart. Looking at other programs or into Steam's files is not for a mod.
+- **Now:** Copy keeps a checksum of the line in the mod's own config (`Steam/CopiedLine`, eight digits; never the line, which names the Windows user; no wire setting, in no log). If the line of this start has the same one, the entry is called
+  **Steam Invites Help**, and its window says that all is done if Steam starts the game with the mod, and how to copy and paste again if not. Another profile or a moved folder gives another line: "Set Up Steam Invites" again.
+- **Why not hidden:** the mod knows that the line was copied, not that it was pasted. Who copied something else in between would have no way back. The window for inviting friends is no place for it: it is there only while one hosts.
+- **Two places in one start:** after a move Steam still adds the old line to the manager's. `LaunchLine.From` takes the place from which the mod was loaded (`BepInEx.Paths`), before only the last; else the old line could be copied and count as done.
+- **Its kind:** a line in a menu that asks for something which is done already. Nothing else under "Online" asks for a one-time step. No list guards it: there is one.
+- **Tests:** `LaunchLineTests` (four new cases of the rule); `menus-steam-start`, for each device `nothing-to-do`, `help`, `copies-again`, then `other-profile`, `keeps-no-folder`, and the help window in three window shapes.
+- **Not proven:** a start by Gale with the line in Steam's options (the arguments should then stand there twice), and the order of the two after a move.
 
 ## A blow in the step in which a wizard runs into an icicle (package IMPACTUNHEARD, O1202, 2027-01-02, on combined-1258)
 
@@ -30078,7 +30129,7 @@ Not followed: other calls that fill an array (NonAlloc searches, GetContacts). T
 - **Cause, a fault of the mod, read from the game's scene files:** the own room (PlayerRoom, at -4.5, -3.5), the hub (Hub, at 23.5, 4.5) and the tutorial have an `ItemRespawner` that lays a mana orb, again 3 s after each was taken.
   On a guest the respawner stands still, as the host tells of everything that lies on the floor; and `FloorLootSync.KindOf` did not know this kind, because "the game never drops one". That is true of the game's code only. So the host told nothing, and no guest ever saw the orb:
   who walked over the place got the meter by the host's word, without sound or glow, and its own screen went on counting the cooldowns that the host's had taken away.
-- **Repair:** the orb is a kind of floor loot like the others (`FloorDropKind.Mana`, in protocol 9): it lies on every screen, also for whoever joins. The own wizard's touch shows at once, a friend's with the host's word: sound, glow, no cooldowns. The meter comes from the host as before.
+- **Repair:** the orb is a kind of floor loot like the others (`FloorDropKind.Mana`, in protocol 10): it lies on every screen, also for whoever joins. The own wizard's touch shows at once, a friend's with the host's word: sound, glow, no cooldowns. The meter comes from the host as before.
 - **How often:** in 6781 kept pairs of recordings the host alone had the sound with a full meter at that place three times (menus-game, soak-coop-3p 2026-12-30_16-33-58, hostile-guest 2026-12-29_06-32-45), and once in menus-versus 14-05-16, noted as open then. The scenarios seldom walk there. In play everybody passes it before each run.
 - **The kind:** a list that says "nothing of the game creates this" from the code alone, while a scene has it (the museum's wizard of FIREHALFMORE was the other one). *Looked at:* every script of the 22 scenes against every row that a list calls unused. One more is there, `NegateProjectiles` in the arena, and its reason holds: its chance is 1, so nothing rolls.
   The health orb of the tutorial's respawner was told already. Versus has no such orb; the arena's zone is `SignatureZone`'s. What only the bundles' prefabs have was not looked at.
@@ -30094,6 +30145,12 @@ Not followed: other calls that fill an array (NonAlloc searches, GetContacts). T
   *Not seen by it:* a new meaning of a number that is no enum (bits, event numbers written as constants).
 - **Versions refuse each other:** `WholeSessionTests.EveryReleasedVersionAndThisOneRefuseEachOther` plays every row of `released-wire.tsv` as a guest and as a host. 1.9.0 and 1.9.2 name the version of the other side; 1.1.0 can not, there one reads that the versions differ.
 - **CHANGELOG after a release:** a line that a package wrote among the entries of `[Unreleased]` belongs under the new `[Unreleased]` and not under the released version, where its neighbours stand now.
+
+## After the release of 1.9.3: protocol 11 (package AFTER193, 2027-01-02, on combined-1359)
+
+- **Released:** 1.9.3 is combined-1359 with its number (CHANGELOG, Plugin.cs, csproj, CHANGES-SINCE-1.1.0.md, the row in `coverage/released-wire.tsv`: protocol 10).
+- **Protocol 11:** every change of a message from now on goes into it, with its lines in the entry of 11 in `WireFormats.cs`. That entry begins as a copy of 10's: no message has changed yet, only the number in Hello. The entry of 10 stays as 1.9.3 has it.
+- **Versions refuse each other:** `WholeSessionTests.EveryReleasedVersionAndThisOneRefuseEachOther` plays 1.9.3 too, as a guest and as a host.
 
 ## A phantom knight that struck in the moment after the blow that threw its target away (package KNIGHTSBACK, O1323, 2027-01-02, on combined-1348)
 
@@ -30179,3 +30236,255 @@ Not followed: other calls that fill an array (NonAlloc searches, GetContacts). T
   rates it counts twice, unless it runs alone, has a rate of its own or is a playthrough or soak. The 637 of the status page are names, each once; they never held the second rate.
 - **Guard:** PatchCheck `LoadsNothing.cs` (no loading of code, no start of a program, no download, no registry, in either build); `ReadmeTests.ThatItWasMadeWithAiIsSaid`, PatchCheck `Disclosed.cs`, `make-release.ps1`, `thunderstore.py`; `TestingPageTests` counts every "over N" of both pages and fails if one is too high or if nobody counts it.
 - **The kind:** a rule of the site that our package did not meet. The others of its Global Rules were gone through one by one; none is broken.
+
+## A relic's shots that went out with a refused arcana of the same name (package LASTFIRENOSMOKE, O1324, 2027-01-02, on combined-1354)
+
+- **Seen:** fault-dropout-on-purchase at 120 pictures, 2027-01-02_12-12-21 (1352), 83.7 s: on the host two arcs of fire end at (7.5, 55.7) with smoke and `FireArcEnd`, on the screen of the guest who threw them never.
+- **Cause, a fault of the mod, by recordings, logs and code:** the arcs were the guest's own, two that `OnBasicFireArcItem` adds to a strike; the relic was bought in this test. That guest also had Fire Arc, and its press 3523 had been refused about 1.9 s before (by the numbers of its inputs). The relic gives its arcs the name of Fire Arc.
+  `RefusedAttacks` books an attack by its name on the last cast of that arcana, and for 3 s takes away what a refused cast still makes: 5 ms after they left, both arcs went out there (82.832 s). The host and the other guest had them, and they ended at 83.72 and 83.78 s.
+- **Not the dropout:** it needs a guest with the relic and the arcana, a refused press, and a strike within 3 s. The test shops for a relic at random, which is why it passed before.
+- **For the player:** two arcs that one has just thrown vanish on the own screen; the host's fly on and hit.
+- **Repair:** what is made while a relic adds to a strike, or while an arcana makes something under another arcana's name, is of no cast of the named one (`LateShots.LendsAName`, `CastLedger.NoteLent`). With the strike itself it goes as before (`UnfiredShots.OfARelic`).
+- **The kind:** a name taken for who made it. *Looked at:* every method of the game that names an attack for a wizard. Two relics lend the name of an arcana (`OnBasicFireArcItem`, `OnBasicAirTwisterItem`); the other three of the kind use their own. Dragon Grade does with Fire Arc, Dragon Breath,
+  Shock Dragon and Aqua Dragon, which a wizard can find again after Dragon Grade has taken them in. All are covered by the one rule. Who takes Dragon Grade's back with its own cast: `LateShots` and `RefusedThings`, as before.
+  *Not changed:* the rock of Earth Enhance, whose name is right: with a refused Earth Enhance its rocks have to go.
+- **What stops it:** the rule names no relic for what an arcana makes; for relics it is the list `LateShots.RelicsOnBasic`.
+- **Tests:** `CastLedgerTests.WhatARelicMakesUnderTheNameOfARefusedArcanaStays`; `refused-name` and `refused-name-versus` (suite default): both relics and Dragon Grade, each within 3 s of a refused press.
+
+## A friend hit as its Water Slam rose dashed off on a guest's screen alone (package SLIDESINITSLEAP, O1330, 2027-01-02, on combined-1357)
+
+- **Seen:** moments-versus 2027-01-02_12-46-22 (1355), 77.1 s, `leap.strike.blow.then-other.host`: the host's wizard was hit 4 ms after its Water Slam began and cast Ice Dash as the stun ended. On the host it stood at (22.75, -24.17) all through the dash; both guests showed it up to 3.5
+  units further on and led it back within 0.25 s.
+- **The host is right, by the original game:** a Water Slam rises for 0.875 s on the spot (`jumpRange` 0) before it drops on its aim. `BaseJumpState.OnExit` does not end that throw, so `ThrownItem.FixedUpdate` goes on putting the wizard on the same place, below the stun and below the dash.
+- **Cause, the mod's** (HELDFLIGHT, 1143): `WizardCopies.StopsInTheAir` ends a copy's leap when the host's wizard stands still in its stun, as a body must be holding it. Here nothing held it but the leap itself. Both guests logged "was hit in a leap, and the host's wizard is held", and their copies were free to dash.
+  Not HURTOTHERSIDE's (1355): that is only about the side to which a blow turns a wizard.
+- **Now:** a leap that has less than half a unit to go from the host's place (`StoppedFlight.LeastToGo`) is not ended. It holds the copy as long as the host's holds its wizard.
+- **The kind:** "it stands" taken for "something stops it". *Looked at:* the other places that end a flight (`RefusedCasts.EndFlight`, `LateStrikes.ComeDown`, `BeginPlaces.GoThere`): each has a word of the host for it (refused, died, struck, ice), none goes by standing. The rule asks how far
+  the leap goes, not for the arcana, so it also holds for a leap that a wall in front lets go nowhere.
+- **Open:** if a body does hold the host's wizard in a leap that goes somewhere, the host's leap also goes on below the next cast, and the copy's is over. Seen in no recording; ending it is still better than the 4.7 units of HELDFLIGHT.
+- **Tests:** `StoppedFlightTests.ALeapOnTheSpotHoldsItsOwnWizard`; landing-cut and landing-cut-versus, step `on-the-spot-UseWaterSlam`.
+## A wizard's picture that began again after it had hardly moved (package HURTBEGANONCE, O1328, 2027-01-02, on combined-1360; comparison only)
+
+- **Seen:** moments-random-versus 2027-01-02_12-19-48 (1354), 136.9 s, third screen only: Hurt of the wizard in slot 1 "began again on the host, on the guest it went on".
+- **No blow was lost or overtaken:** 693, 694 and 695 came on all three screens in this order, each stunned, and on that guest too the wizard fell anew with 694, 7 ms after the host's. So HURTOTHERSIDE (1355) changes nothing here.
+- **Cause, the comparison's:** the same as BEGANUNSEEN (O890). That guest's own signature stopped the time 6 ms after blow 693 on its screen, on the host 52 ms after it. Until 694, 0.43 s on, the picture had gone about 5 ms of 250 there and 53 on the host.
+  The recorder sees a picture set back only from 0.02 rounds on (`LookWatch.Back`), so it wrote one record of 772 ms. The record shows the loss: 98 ms of the game's time went by in it, and it stood at 92. No player can see 5 ms of a picture, and that a signature begins at its own player's first is right.
+  `BeganAgainUnseen` knew this for enemies only, and only from 10 ms of lost time on.
+- **Repair:** the same rule for wizards, by the number of the blow: it stunned on both screens, the wizard fell anew with it in the middle of the longer picture, the time was slow on both, and that picture lacks more time than the writing can hide (half a hundredth of it and 2 ms, here 3.25).
+  *Measured:* in 121 runs of 1 and 2 January (moments, versus, fault, chaos) none of 81,000 Hurt pictures of wizards outside of slow motions lacked 3 to 5 ms. One that really went on through the blow lacks nothing and is still told.
+- **The kind:** something set back by less than the recorder can see. *Looked at:* enemies have the rule since O890. A struck helper of a wizard has no numbered blows and is not covered; no such row is known. The recorder stays as it is, for the reason given at BEGANUNSEEN.
+- **What stops it:** the rule names no arcana and no test. *Test:* `BeganUnseenTests`, the recorded case, its mirror and seven near ones that stay told.
+
+## A frost archer's draw in two pieces that was held against its next draw (package ARCHERSTARTSLATE, O1335, 2027-01-02, on combined-1361; comparison only)
+
+- **Seen:** last-shots-3 2027-01-02_13-07-46 (1358), 67.9 s: enemy 16408 (FrostArcher), the picture AttackWind "began at 0.40 of its length on the guest, at 0.00 on the host, 89 ms apart". The only red row.
+- **Cause:** the known one of ARCHERANEW (O825) and DRAWSETBACK (O916), in a new place. Until its five arrows are there the archer sets its draw in every frame to the part that is there. The guest had one frame of 74 ms (69 of them a garbage
+  collection in the test's own "layout watch"); the draw ran on to 0.80 in it and was set back to 0.40 in the next. So the guest has two records (239 and 233 ms) of the one draw that the host has in one (483 ms).
+  `SetToItsArrowsAfterALongFrame` knew that, but was asked only about a piece that found no partner. This archer began its attack anew at once: the piece lay 119 ms from the host's next draw and the guest's own next draw 133 ms, so the piece was
+  held against that one.
+- **For the player:** nothing of the mod. The attack, its five arrows and the next attack came on the guest as on the host, about 0.11 s later; the bow is redrawn for one picture after a long frame, as in the original game.
+- **Now** the two pieces are put together before anything is paired, as FOREHANDHALF does it (`PutOnInTwoParts.cs`), by the same conditions as before. Beginning, length, speed and side of the whole draw are judged then. No limit is changed.
+  If the archer looks to another side in the second piece the two stay apart, and the old way holds.
+- **The kind:** one motion in two records, and the rule for it asked only after the pairing. *Looked at:* the other rules asked there (`StrokePutBackToItsHalf`, `HeldAtItsHalf`, `HeldAnewAfterALongFirstDrawing`, `OneMoreStrokeAsItsLightningEnded`)
+  have the same order. No row in red-rows.tsv shows one of their pieces paired with a later picture, so they stay; such a row would be red and read, not hidden.
+- **Tests:** `PicturesAgainTests.ADrawInTwoPiecesIsPutTogetherBeforeTheNextOne`: as recorded, and the other way round; no long frame, another archer and no part of five stay red. The whole set passed (1407). Ten runs with frost archers, old build
+  against new (14 pairs of recordings, the two runs of O825 and O916 among them): only this row is gone, no other row came or went.
+
+## A game that stands still says who worked meanwhile (package STANDSAT117, O1331, 2027-01-02; test builds only)
+
+- **Seen:** by-hand at 120: the host stood for 2314 ms (12-30-13) and a guest for 2524 ms (11-45-13), both at 117.8 s of the second recording. A third one lay there unread: by-hand 2026-12-27_17-55-08, a guest, 1301 ms.
+- **Where:** each time in step `run-over-again`, when everybody falls for the second time, in the death of the second wizard, 2 to 5 ms after the first. In all other by-hand runs the same place takes 2 to 21 ms, as the first time everybody falls.
+  The main thread ran 16 to 47 ms, waited for the system (reason 0), and the program fetched 87,000 to 146,000 pages (340 to 570 MB). No garbage collection. In 14,785 recordings these three are the only frames with more than 10,000 pages; of 3,183 frames in which
+  two or more wizards fell, no other lasted over 202 ms.
+- **What the game does there:** each death writes the save on the main thread (`Player.DeadState.OnEnter`, `GameDataManager.Save`, `File.Create`), also without the mod. That it stood in this is likely, not proven, and who fetched the pages is not known.
+  Neither recordings nor Windows' event log say it. So no repair was made.
+- **Played three times more with this build** (by-hand at 120, 2027-01-02 13-39-12, 13-42-42, 13-43-27): all passed, the place took 4 to 17 ms on all six screens. So 3 of 26 screens stood there, and the next one that does will say why.
+- **Now** a long frame also says `hitchSaveMs` (time in the game's save), `hitchBesideMs` (the three programs that ran most meanwhile) and `hitchThreadsMs` (the game's other threads, pages from the disk, memory in use), in the words of `compare.txt`.
+  The names of programs stand in the recordings of test builds only.
+- **Kind:** a stop that names the stage but not the cause. Sending and the log had their own times already; the save was the last thing of the game's that writes to the disk in play.
+- **Tests:** `LongStageTests.WhoeverRanWhileAStageStoodIsNamed`, `WindowsSaysWhatAThreadDoes`, and the words in `CompareTests`.
+
+## A friend slides the old way after a turn just before the stop (package SLIDESDOWNFIRST, O1332, 2027-01-02, on combined-1362; protocol 11)
+
+- **Seen:** fault-jitter-50 at 120 pictures, 2027-01-02_12-53-39 (1356), 49.8 s: the host's wizard runs down and slides to the right; on both guests it slides down for 110 to 180 ms, is then shown to the right, and comes to rest 0.85 units aside.
+- **Cause, a fault of the mod, by the recording and the code:** the host turned the stick for one picture of 8 ms and let go. An input goes out 60 times a second, and at once only for a press, a release, a start or a stop
+  (`InputCapture.SendIsDue`). The turn fell between two of them, and the stop, which says 0, overtook it: the host's own recording has no note of a stick to the right. The jitter of the line had no part in it. It would have hidden
+  the turn as well, had it been sent: two inputs in one picture, in the wrong order, or one lost, and only the newest counts.
+- **For the player:** whoever runs diagonally with two keys and lets go of one a moment before the other slides straight; the friends saw it slide on diagonally. Only after 2 s of running, and only in that moment.
+- **Repair:** the stop itself says which way the own wizard ran in its last picture (`InputState.StopWay`, two bytes in every input at rest). A copy that ran another way (over 5 degrees) runs one picture that way and then stops, as the
+  own one did (`RunSlide.TurnFirst`, `SlideRule.TurnsFirst`). The game's own code turns it, moves it and lets it slide. Nothing waits for a message. *Rejected:* sending each turn at once: that helps neither with two inputs in one picture nor
+  with a lost one, and a controller turns in every picture. *Rejected:* the look that every input has (`Looks`): four ways only, and a diagonal one has to be told from a straight one.
+- **The kind:** what a player did with the stick in less time than lies between two inputs. *Looked at:* a press carries its own direction (`InputStreams.Edge.Move`); a run out of a cast says its way (`RunOut`); a push during a cast that one screen misses
+  (STICKFLICK6); the look of a wizard that stands (`WizardFacing`), which also turned the slide here, 180 ms late and without its way. Left was the stop of a run, with or without a slide. A turn in the middle of a run
+  costs a copy a picture of the old way, a tenth of a unit, which `CopyPath` takes back.
+- **What stops it:** `SlideRuleTests.ACopyTurnsBeforeItStopsIfItsPlayerDid`, `TheStopSaysWhichWayItsWizardRan`; step `turned-stop` in run-slide and run-slide-versus, for the host's wizard and the guest's: the turn is held back from
+  the line as between two inputs (`InputCapture.HoldsSlot`, test build only).
+
+## A dart thrown at a slant at a knight on the floor (package LIGHTNINGASIDE, O1336, 2027-01-02, on combined-1361, the comparison)
+
+- **Seen:** the only row of spells-lightning 2027-01-02_13-09-58 (1359), 104.7 s: LightningHitEffect at (-3.62, 41.13) on the host and (-5.08, 41.55) on the guest, 1.52 units apart.
+- **What it was:** the last spark of the second dart of the guest's own Shock Volley, thrown at -16 degrees. It struck knight 16390, whom the first dart was throwing along the floor, 58 ms sooner than the host's and 1.26 units
+  nearer. Both flew back at 163.3 degrees, for 249 and 250 ms, over 10.6 and 10.3 units. The mod then took the guest's away at the host's place, as it should (`ReboundSync`).
+- **Why O540's rule did not take it:** it is the same kind, and that repair has not come undone. `EndOfADartFromWhereItsTargetWasThen` asks whether the dart's line passes within one unit of the flash, to know that it was this dart that struck. The flash is at the
+  middle of the body, and the line of a slanted dart is lower there than at the edge where the two met: 1.01 units for the host's, 0.83 where it met him.
+- **Now** `HeightAtItsTouch` asks there. The limit is still one unit, and the rest of the rule is as it was: the same enemy, a flight back alike to one degree and 0.7 units, and the host's knight where the guest's was struck.
+- **Not changed in the mod:** the own dart acts at once; to show its end where the host's was would make it jump in a flight of a quarter of a second.
+- **The kind:** a place on the body taken for the place of the touch. *Looked at:* the three rules that measure a shot's distance from its line. `TouchAndEndBeforeTheWordOfTheNextTouch` asked the same way and has the same repair; `OwnShots.cs`' third measures the
+  shot's own end, which is on its line.
+- **Guard:** `PlacesTests.AnOwnDartIsAsFarBesideTheBodyAsWhereItMetIt` (a friend's, another way back and one that passed too low stay red), and the slanted cases of `AnOwnDartThatShowedItsEndBeforeTheWordOfItsNextTouch`. The second has no recording: it is reasoned.
+
+## A shuriken that steers at the own wizard of a guest (package SPARK16APART, O1334, 2027-01-02, on combined-1361, the comparison)
+
+- **Seen:** fault-wan-200+fps120 2027-01-02_12-56-19 (1357), 56.6 s, client3: HitSparkEmitter and FireExplosion at (298.13, -293.57) on the host and (298.13, -295.16) on the guest, 1.6 units apart.
+- **What it was:** the shuriken of flame rogue 16415, thrown alike on all screens (153 and 154 degrees) at the wizard in slot 2. It steers at its wizard for three quarters of a second (`Shuriken.HandleHomingMovement`), on each screen at where that one is
+  there. The wizard was running; on its own player's screen it was up to 3.1 units further at the same age of the flight than on the host, by a line of 200 ms. The shuriken missed everybody on all three screens and burst at the same wall:
+  -293.57 on the host, -294.01 on the other guest, -295.16 on its own player's. The game's steering, worked out anew with the recorded places, gives these three ends to within 0.2 units; its strength (7) and speed (13) were fitted to them, not read from the game, and the flights come out 20 to 40 ms longer than recorded.
+- **How often:** 106 pairs of fire shurikens in the kept runs since 1 January, 3 ended over 1.5 units apart, all three in this run and on this guest; two of them while the test was disturbing the line, which is not judged.
+- **Not changed in the mod.** Whom a shuriken touches the host decides already (`FriendShots`), and until then it flies through wizards. Only a burst at a wall lies elsewhere, it hurts nobody, and it was seen once. To have the guest's steer at the host's place of the
+  own wizard (`BossAimPlaces` does so for a boss's aim) would make it fly behind a player who sees himself further on. Row 160 of the list of things left on purpose.
+- **Now** `EndOfAShurikenThatSteeredAtTheOwnWizard` (`SteeredAtTheOwnWizard.cs`) lets go only the burst of the same enemy's shuriken, thrown from one place the same way, on the host at the guest's own wizard, that met nobody on either screen, and whose end lies to the side
+  to which that wizard was ahead at the same age of the flight, and by no more than it was. The limit of 1.5 units stays.
+- **The kind:** what steers by itself at a wizard on each screen. *Looked at:* `coverage/ends.tsv`. Homing missiles and wind shurikens go by the host's word. The super rogue's shuriken is the same class and steers alike, so the rule takes it too (no row of it is known). The
+  fire boss's flares are fire shurikens that leave another way than at the wizard; the rule does not take them, and a difference there is told.
+- **Guard:** `SteeredAtTheOwnWizardTests`, the recorded moment and thirteen neighbours that stay red.
+## The checks of PatchCheck read direct access to the game too (package DIRECTRULES, O1333, 2027-01-02, on combined-1363; tools only)
+
+- **Why:** the mod goes over from lookups by name (`FieldRef`, `GetValue`, `Invoke`) to direct access to the game's private members. Every rule of PatchCheck that looked for a lookup was held against the same mod before and after
+  the conversion, with all lists in `coverage/` emptied, so that each thing a rule finds is a line: 3522 before, 3551 after.
+- **Blind after it, three rules, each without a word:**
+  `StartsTheGame.cs` (10 static lookups before, 0 after) now also finds a static field read, written or taken by address, a static call and `new` of a game type, also in what a start calls, and in the static constructors that it sets off.
+  The old Mono sets off a class's start as it puts a method together that names a static field of it, also behind a `return`.
+  `Untouched.cs` (1919 fields before, 182 after) now also looks at every field that the mod names directly; Steam's own structures, which Steam fills in, are left out.
+  `SettingOff.cs` took the marks of `HasLetOff` from names in a static constructor; now also from the fields that it reads.
+- **A gap of four more:** `Borrowed.cs`, `Reused.cs`, `SetApart.cs` and `Forms.cs` did not take a write by address (`field += x` on a structure, `ref field`) for a write. `ByAddress.cs` says it for all of them.
+  `Borrowed.cs` also knows a field that one method writes for two callers, one of whom puts it back.
+- **Seen wrongly:** `Counting.cs` took `thing.number = other + 1` for a count. It is one only if the same field is read.
+- **Seeing less, rightly:** lookups by name, 6531 before and 4602 after: the compiler looks at the others now.
+- **The kind:** a check that looks for the way in which the code says something, and goes blind when the code says it in another way. *Looked at:* every rule, by the comparison above: nothing that was found before is missing after, but for
+  counts that now go by the name of the game's field, and two that never were counts (`ClearView.WizardOf`, `WaveGaps.Up`).
+- **What stops it:** a self-test in each of the new parts, with samples that must be found and samples that must not, and in `StartsTheGame.cs` a smallest number of methods below which the check fails.
+- **Not in this package:** the lines of the lists that are only true after the conversion. They come with it.
+- **Checked:** PatchCheck, 0 faults on the builds for tests and for players, of the mod as it is.
+## Unit tests that read the sources know a name of the game both ways (package BOTHSTYLES, O1333, 2027-01-02, on combined-1363; tests only)
+
+- **Why:** the mod is being changed to name the game's private members directly (PUBLICIZED). `"Play"` becomes `nameof(ParticleEffect.Play)`, a holder `Goal(item)` becomes `item.targetPosition`. A test that reads the sources as text and knows only the old
+  way finds nothing any more: red if it looks for what must be there, green for ever if it looks for a fault.
+- **Measured, not read:** the built tests were given a counter at each of 893 places that look into a text (Regex, Contains, IndexOf, Split ...) and run on 1357 and on the same version converted whole. Most finds differ by a few declarations that are gone.
+  Where a test found less of what it looks for, it was one of the five that are red there. **None had gone blind in silence.** The sixth red one looks for a private field in the stand-in of the game.
+- **Now** both ways are known: `NameInSource.Said("Play")` is the pattern for a name in quotes or as `nameof` (RefusedLooksTests, NumberedWordsTests, TakenBackShotsTests, StatMemoryTests, `tools/Catalog/Dice.cs`); the flight's end in FeatureHooksTests and the goals
+  in StepPartsTests are read as a field or through the holder, and the reasons stand under the field's name. Written directly, `lancer.targetPosition` of something that is not thrown looks the same: four such lines are named with why.
+  The members of `FakeGame.cs` are public, as the compiler now sees the game.
+- **Counter-proof:** eight faults put into both trees, each turned its test red in both: the old end of a flight, the last boss sent off at any time, no news of `Play` and of `ExecuteAttack`, a goal without `CountsToTheEnd`, a new goal without a reason,
+  a refused shot that waits, a joiner who hears nothing of the traps.
+- **The kind:** a search in the sources that knows one way of writing. *Looked at:* all unit tests, those of SyncCompare and Catalog, and Catalog itself. **Guard:** `NameInSource.NoTestKnowsOnlyTheQuotes` refuses a pattern with a name of the game in quotes only, or with a holder.
+  It knows the three forms that we had (behind `typeof(...)`, before a hook, `FieldRef<`), not every thinkable one. `tools/PatchCheck` is looked at by a package of its own.
+
+## A blizzard that went with its boss before its first sound was due (package BLIZZARDONCE, O1345, 2027-01-02, on combined-1367, the comparison)
+
+- **Seen:** boss-sync 2027-01-02_14-05-44 (1363), second recording, 18.4 s: "sound BlizzardLoop: 2 of the host's 2 had none on the guest within 2.0 s", the only row.
+- **Who made it:** the ice boss herself (`IceBossBlizzard`), two blizzards, which the guest had too, at the same places and with their first sound (`Blizzard`).
+- **Cause:** `Blizzard.FixedUpdate` plays `BlizzardLoop` as a strike of it ends, the first time about 264 ms after it was made. The host's were made at 18.073 s, sounded at 18.336 and went with the boss, who died at 18.404. The guest began the attack 114 ms later
+  (made at 18.203) and heard of the death 25 ms after it, at 18.429: its blizzards were 226 ms old, and the sound was not due yet. Nobody was hurt or frozen by them on either screen.
+- **Why not before:** in the kept boss, moments and playthrough recordings that were looked through (31 December on) this blizzard was cut by the boss's death three times. In the other two its sounds came 66 and 52 ms before the death on the host, and no row was told there.
+- **Not changed in the mod.** A death is shown at once and a state in its turn, on purpose. What is missing is one sound of 0.07 s of a boss that dies.
+- **Now** `OfAnAttackThatDeathCutSooner`, which knew this for a sound within 3 units of the enemy, also takes one that lies on the way of a thing that the attack made (`OfWhatItHadMade`, WorkOfADyingBoss.cs): made on both screens at one place, gone with the enemy's death on both, and
+  the guest's younger at that death than the host's was as it sounded. No limit is changed.
+- **The kind:** what an attack sets off some time after it was made, away from the enemy, cut by a death that reaches the guest sooner than the attack did. The rule names no boss and no sound, so it covers every sound of that kind. *Not covered:* sparks and strikes, which have rules of their own.
+- **Guard:** `WorkOfADyingBossTests`, the recorded moment and eight neighbours that stay red.
+
+## The sound of a slow that further blows make longer (package SLOWUNHEARD, O1368, 2027-01-02, on combined-1375)
+
+- **Seen:** spells-air 2027-01-02_17-41-40 (1375): SlowEffect 160 times on the host, 42 on the guest. It was taken for a fault of the conversion to direct access (DIRECTALL) at first, as 1375 was the first version on which spells-air played again.
+- **Cause:** `EnemyStatus.SoundsNow`, new with SLOWASITDIES (1353, released in 1.9.3), said that a slow is heard only as it begins, like a burn, and `EnemyStatusSync.Show` keeps quiet what the host did not hear. But `SlowDotEffect.Refresh` plays the sound too: the host heard it at each blow that made the slow longer.
+  Not the conversion: moments-1 2027-01-02_14-47-25 (1368) has 12 on the host and 4 on the guest, as a warning only. The slow itself was the same on both screens.
+- **Repair:** a slow sounds each time the host tells of it, except of one that a joiner is told of.
+- **The kind:** what is heard of a status as it begins is not what is heard as it is made longer. *Looked at:* all eleven that the host tells of, in `coverage/status-sounds.tsv`. Only burn, slow, poison and chaos have a sound; burn, poison and chaos were right.
+- **What stops it:** PatchCheck (`StatusSounds.cs`) holds that list against the game's code (Init, InitDotVars, Refresh and what of the same kind they call), and `StatusSoundsTests` holds the mod against the list. Before, PatchCheck looked at the beginning only, and the unit test
+  repeated the wrong rule. In the game: the steps `*-longer` of `dying-status` and `dying-status-versus`, four blows in a row on one that lives.
+
+## The same short steps on two screens, told as a flicker of one (package SAMEFLICKER, O1341, 2027-01-02, on combined-1363; comparison only)
+
+- **Seen:** versus-match-air 2027-01-02_14-03-42 (1363), 150.9 s, two guests: "wizard in slot 2: guest flickered: it entered Idle and more states for under 50 ms each, only there". The only row.
+- **Cause, the comparison's:** host and guests all had Idle, Run, Idle for one or two pictures each and then the Earth Axe, 65 ms in all. `OneGlimpseOfSteps` (kind 2 of the red rows) takes the Run and the second Idle
+  out of the count, and was asked about the host's only. The guest's flicker was then held against that shortened count: five glimpses against three.
+- **For the player:** nothing. The mod did the same on every screen.
+- **Now** what a screen showed stays the witness for the other one, whatever a rule takes out of its own count (`hostShowed`, `guestShowed` in `Comparer.cs`). No limit is changed. A flicker that one screen alone has is still told.
+- **The kind:** a rule that takes from one side's count only, and the other side judged against the rest. *Looked at:* `RanOnTheSpot` and `RanUntilItHeard` take from the guest's only, and the host was judged against what was left;
+  `Unshowable` takes from both. The same repair covers all four, for wizards and enemies. Enemies judged on the guest's side had this already (`hostFlickers`, with its torn bursts).
+- **What stops it:** the witness lists are copied before the first such rule, so a new rule below the copy cannot make this again. *Test:* `WitnessTests`, both directions, each with a one-sided flicker that stays told.
+  The whole set passed (1411). Nine runs, old build against new (versus-match of several kinds, moments-versus): only these rows are gone, no other row came or went.
+
+## The game's private members are used directly (package PUBLICIZED, 2027-01-02, on combined-1357)
+
+- **Why:** the mod reached what the game declares private by reflection, at some 4,500 places. A moderator of Thunderstore asked the author of another mod to use a build-time publicizer instead. It also is easier to read, and a wrong name does not compile.
+- **How:** `BepInEx.AssemblyPublicizer.MSBuild` 0.4.3 makes a public copy of `Assembly-CSharp.dll` in `obj/` at each build; the mod is compiled against it and names the real DLL. `Publicize="true"` stands at the reference:
+  the item form `<Publicize Include="Assembly-CSharp" />` ends in "String '' was not recognized as a valid PublicizeTarget". The firstpass DLL is not needed.
+- **Does the game's Mono allow it?** Yes, and only because of `AllowUnsafeBlocks`, which writes `SkipVerification` into the DLL. `IgnoresAccessChecksTo`, which the tool also writes, means nothing to this Mono. Shown by `tools/MonoCheck` (new): it loads the game's `mono.dll` and has it
+  compile every method of both builds, and once more without that word, when it refuses each direct use (`FieldAccessException`, `MethodAccessException`).
+- **Converted so far:** `StepWays.cs` (fields by FieldRef), `ContactTraps.cs` (private methods), `CardShuffleSync.cs` (GetValue, SetValue). The rest follows file by file; until then both ways stand beside each other.
+- **Found on the way:** the public copy changed the meaning of one old line without a word: `SyncRecorder.OrbGone` read `parent` of a state and meant the base class's; the state has a private one of its own, which the compiler now finds.
+  Both hold the same orb. It is the only such place in the mod: the run of MonoCheck without `SkipVerification`, before anything was converted, named every method that had come to use something private.
+- **To know:** every class of the game that has a static part is marked so that old Mono runs it as it compiles a method that names one of its static fields, not at the line. Reflection ran it at the line.
+- **Kind:** the DLL is fine for every compiler and refused by the game's runtime. *What stops it:* MonoCheck, part of `run-unit-tests.ps1`; `private-access` in the game, one case of each kind.
+
+### DIRECTALL (2 January 2027, O1333): the whole mod uses the game's private members directly
+
+**Why.** The first step (PUBLICIZED) proved that it works. This is the rest: every lookup by name of a game member whose type and name stand in the source became direct access, by a script, in one go, so that a
+name of the game that is wrong stops the build, and not a session.
+
+**How it was checked.** By `tools/SameProgram`, which goes through every method of both builds step by step: a method counts as the same only if it reads, writes, calls and jumps the same in the same order.
+- Release: 15217 methods before, 15170 after: 15099 the same (1075 of them went through lookups by name), 60 otherwise, 15 gone, 11 new, 43 static parts gone that only made lookups.
+- Release: Static parts of the game set off in 51 more places: 3 of classes that load something in it, 0 of those as the mod starts.
+- Release: Counter-proof: 4602 wrong members put in, 0 not seen.
+- Debug: 38280 methods before, 38212 after: 38081 the same (1678 of them went through lookups by name), 119 otherwise, 16 gone, 12 new, 64 static parts gone that only made lookups.
+- Debug: Static parts of the game set off in 89 more places: 4 of classes that load something in it, 0 of those as the mod starts.
+- Debug: Counter-proof: 7387 wrong members put in, 0 not seen.
+Its blind test puts a wrong member into every converted method and looks whether each is seen. What it calls different was read one by one; it differs for these reasons and no other was found:
+null is asked before use where reflection would have thrown (`AnchorBeats`, `ArcanaMeets`, `InReach`, `PitReturn`, `VersusRound`), a holder of a lookup is gone from a lambda or an iterator (`OwnKicks`, `RelicMemory`, `SurvivalRoomSync`,
+`LayoutSync`), an array has its own type now (`EveryoneSummary`), a number of the game is asked where it is used and no longer as the mod's class begins (`HeldShots`, `OutfitUpgrade`, `StandingThings`).
+
+**What SameProgram cannot see: time.** How fast something is, and when the runtime puts a method together. The tests that measure frames and the start played for that.
+
+**Static parts of the game.** A method that names a static field of a game class may set off the static part of that class as it is first put together, where a lookup did so only as it ran. That is the trap of AGENTS.md
+("Deferred-patch / PatchAll trap"). SameProgram names every such place. None lies on the way of the mod's start. Those of a class that loads something there: `GroupBalance.GoalBegins`, `GoalEnds` and `MoreGold`
+(`LootManager`) are patches of `LootManager` and `DropTableEntry` themselves and run first when gold is worked out, which is when the game has begun that class; `HeldMemory.TellTexts` (`TextManager`) is in test builds only and runs at the end of a test.
+
+**What still goes by name, and why.** Names of methods that are patched (Harmony wants the method itself; they stand in `nameof` now, so a wrong one stops the build), members of types that are known only as the mod runs
+(tables of arcana, enemies and relics: `LateStrikes`, `StandingThings`, `HeldTarget`, `ArcanaMeets`, `RelicMemory`), and members of other libraries.
+
+- **Kind:** a change of the whole code that should change nothing changes something at one place. *What stops it:* `tools/SameProgram`, and `tools/PatchMarks/also.txt`, by which each run says whether it went through what differs.
+- **Kind:** a tool beside the mod takes files of the mod and builds them in a project of its own. `BaselineProbe` and `WithoutMod` take `SaveSandbox.cs` and did not build any more; no lane could have started a game, as every lane builds
+  the second one. *What stops it:* both projects have the publicizer and the word for old Mono, and `run-unit-tests.ps1` builds both and has MonoCheck compile them. Had only that word been missing, both would have ended before they touched a save.
+
+### DIRECTLEFT (2 January 2027, O1333): what was left by name, and a check that finds the next one
+
+**Asked by the owner:** how do we know that every place that can name a private part of the game does so? The conversion (DIRECTALL) was a script over the source: it changed what it understood. So the other side is asked now, the finished
+mod: `tools/PatchCheck/Reflected.cs` finds every call that looks up, reads, writes, calls or makes something by reflection, and `Flow.cs` follows from where the field or method comes and where it goes: through locals, fields, arguments,
+results, lists, lambdas and coroutines. What ends in a patch is right by itself. Every other place is a line in `coverage/reflected.tsv` with its class and its reason.
+
+**Counted in the players' build:** 246 places after the conversion by script. 130 of them name the game's parts now, 96 cannot, 20 could but would be worse.
+- *Converted:* tables with names in text became tables with lambdas or generic rows (`LateStrikes`, `RelicMemory`, `TimedRelics`, `ArcanaMemory`, `StepShots`, `ShotTakeBack`, `WallGaps`, `OwnKicks`, `WizardFlights`, `GoneThings`,
+  `TrapClockSync`), helpers that took a name became a `switch` over the kinds (`OwnPrompts`, `RunChoiceSync`, `SessionLoadout`, `LayoutSync`), and single lookups became the member itself. In the test build the same.
+- *Impossible:* 51 places that know class or field only as the mod runs (`StandingThings` goes through all fields of whatever stands there), 34 steps of coroutines, which C# has no names for, 7 private parts of other libraries, 2 that only
+  go to Harmony, 1 readonly field (`GameController.maxPlayerCount`), 1 sound that the engine calls by its name.
+- *Possible, but worse:* `ArcanaMeets`, `CastThings`, `DashEndPlace`, `LeapPlaces`, `LoopSounds` (tables of up to 48 rows whose names other checks read too), `LastingThings`, `EnemyThrows`, and the Steam name: named directly, a copy of the
+  game without Steam would fail there as the method is compiled, where it now finds nothing.
+
+**What is otherwise than before**, by intent: nothing. Against DIRECTALL, in the players' build: 14883 of 15170 methods are the same program, 203 are otherwise, 83 gone, 281 new; in the test build 37723 of 38212, 364, 124 and 340. `SameProgram` cannot call these methods the same, so each of the players' build was read beside the one before. That found one: `GoneThings.ForgetGone` named `TextManager`
+directly, whose static part loads the fonts, and would have had them loaded at the first scene, before its question for a session was asked; what names it is a method of its own now. Three rules of PatchCheck read names in text out of the tables that changed (`Collecting.cs`, `Standing.cs`, `Leaping.cs`) and read the classes now.
+
+**What the check does not see:** something handed on inside an object of another kind; whether a reason is right, which a person has to read. Names that Harmony fills in as `___name` are compiled and checked by Harmony and `Fits.cs`.
+
+- **Kind:** a change of the whole code is called complete by the tool that made it. *What stops it:* the finished mod is asked by another way, in both builds; the check has samples that it must find and some that it must not
+  (`ReflectedSamples.cs`), and says so if it suddenly finds almost nothing.
+
+**One fault came with it, and the trial in the game found it** (run-restore 2027-01-02_16-55-28: "part of the mod did not start: OutfitAlteration.OnSceneLoaded"). `RunChoiceSync.CostOf` had asked any person for the field `cost`; the `switch`
+that took its place named six kinds, and not the outfit merchant of the hub, who is asked there too. So the price of the alteration was unknown and a guest's purchase from that merchant would have thrown. The merchant is in it now. Reading the
+differences had missed it, and no check looked.
+
+So every place of the kind was looked at again, from version 1371 on. 150 lookups went by the class that an object has as the mod runs; 87 of them are otherwise now, 29 in the mod and 58 in the tests, and each was held against the classes that can come there. In the finished mod
+are 64 lists of kinds with 282 kinds (players' build: 52 with 239). The check `tools/PatchCheck/Kinds.cs` holds each against all classes of the game, with those above them: only `CostOf` lacked one. What the other lists leave out stands in `coverage/kinds.tsv`, 40 lines
+with their reasons. Classes that have a part of the same name as one above them, where the class of the variable would decide and not that of the object: 5 places, none of them changed by the conversion.
+
+- **Kind:** "whatever has a part of this name" becomes a list of kinds, and one is forgotten. *What stops it:* `Kinds.cs`; on the version with the fault it is red with that one line. It does not see a single cast, which names the one kind that it means,
+  nor whether a reason is right.

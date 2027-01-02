@@ -742,7 +742,7 @@ namespace WolMultiplayer.AutoTest
                 return;
             }
             // What goes back to a pool is never destroyed.
-            var pools = (Dictionary<Type, string>)AccessTools.Field(typeof(PoolManager), "typeToPoolName").GetValue(null);
+            var pools = PoolManager.typeToPoolName;
             var pooled = RefusedThings.Kinds.Where(k => pools.ContainsKey(k) && !RefusedThings.GoesBack(k)).Select(k => k.Name).ToArray();
             Test.None("pooled-kinds", pooled.Length, RefusedThings.Kinds.Count(pools.ContainsKey),
                 "kinds of the game's pools would be destroyed when taken back" + (pooled.Length == 0 ? "" : ": " + string.Join(", ", pooled)));

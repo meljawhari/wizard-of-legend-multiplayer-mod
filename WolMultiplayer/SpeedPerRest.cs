@@ -14,20 +14,16 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class SpeedPerRest
     {
-        private static readonly AccessTools.FieldRef<MoveSpeedUpPerCD, NumVarStatMod> Bonus = AccessTools.FieldRefAccess<MoveSpeedUpPerCD, NumVarStatMod>("speedMod");
-        private static readonly AccessTools.FieldRef<MoveSpeedUpPerCD, ChaosQuickStopwatch> Clock = AccessTools.FieldRefAccess<MoveSpeedUpPerCD, ChaosQuickStopwatch>("durationStopwatch");
-        private static readonly System.Reflection.MethodInfo Apply = AccessTools.DeclaredMethod(typeof(MoveSpeedUpPerCD), "ApplyMods");
-
         private static BonusBefore[] _before = New();
         private static BonusBefore[] New() => Enumerable.Range(0, NetManager.MaxSlots).Select(_ => new BonusBefore()).ToArray();
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(MoveSpeedUpPerCD), "OnSkillUse"), prefix: new HarmonyMethod(typeof(SpeedPerRest), nameof(Begins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MoveSpeedUpPerCD), nameof(MoveSpeedUpPerCD.OnSkillUse)), prefix: new HarmonyMethod(typeof(SpeedPerRest), nameof(Begins)));
 
         private static void OnSessionEnd() => _before = New();
 
-        internal static float Left(MoveSpeedUpPerCD relic) => Clock(relic).IsRunning ? Mathf.Max(0f, ChaosStopwatch.GetRemainingTime(Clock(relic).ID)) : 0f;
-        internal static float Value(MoveSpeedUpPerCD relic) => Bonus(relic).modValue;
+        internal static float Left(MoveSpeedUpPerCD relic) => relic.durationStopwatch.IsRunning ? Mathf.Max(0f, ChaosStopwatch.GetRemainingTime(relic.durationStopwatch.ID)) : 0f;
+        internal static float Value(MoveSpeedUpPerCD relic) => relic.speedMod.modValue;
 
         internal static MoveSpeedUpPerCD? Of(Player wizard) => wizard.inventory?.GetItem(MoveSpeedUpPerCD.staticID) as MoveSpeedUpPerCD;
 
@@ -44,12 +40,12 @@ namespace WolMultiplayer
         {
             if (!_before[wizard.playerID].NeverWas(cast => cast.Skill == skill && cast.Press == press && (later || cast.Number == number), Time.time, out float value, out float left)) return;
             if (!(Of(wizard) is MoveSpeedUpPerCD relic)) return;
-            var clock = Clock(relic);
+            var clock = relic.durationStopwatch;
             bool goesOn = left > 0f && clock.IsRunning;
-            Bonus(relic).modValue = goesOn ? value : 0f;
+            relic.speedMod.modValue = goesOn ? value : 0f;
             if (goesOn) ChaosStopwatch.Refresh(clock.ID, left);
             else if (clock.IsRunning) clock.IsRunning = false; // the game's routine looks each frame, and ends
-            Apply.Invoke(relic, new object[] { goesOn });
+            relic.ApplyMods(goesOn);
 #if DEBUG
             PutBack++;
 #endif

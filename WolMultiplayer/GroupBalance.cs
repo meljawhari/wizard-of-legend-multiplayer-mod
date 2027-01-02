@@ -23,11 +23,6 @@ namespace WolMultiplayer
         private static bool _setting; // the options follow each other just now
         private static bool _placing; // a group just now: a survival room places its second one by itself
 
-        private static readonly AccessTools.FieldRef<object, float> Base = AccessTools.FieldRefAccess<float>(typeof(Boss.BossHurtState), "baseHurtDuration");
-        private static readonly AccessTools.FieldRef<object, float> Most = AccessTools.FieldRefAccess<float>(typeof(Boss.BossHurtState), "maxHurtDuration");
-        private static readonly AccessTools.FieldRef<object, float> SmallBase = AccessTools.FieldRefAccess<float>(typeof(MiniBoss.MiniBossHurtState), "baseHurtDuration");
-        private static readonly AccessTools.FieldRef<object, float> SmallMost = AccessTools.FieldRefAccess<float>(typeof(MiniBoss.MiniBossHurtState), "maxHurtDuration");
-
         private static void Init(ConfigFile cfg)
         {
             Settings.Register(new SettingDef
@@ -110,16 +105,16 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(GroupBalance), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(LayoutGenerator), "SetGenerationVars"), postfix: Own(nameof(MoreRooms)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(EnemyDecorator), "PlaceEnemyGroup"), prefix: Own(nameof(GroupBegins)), finalizer: Own(nameof(GroupEnds)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(LayoutGenerator), nameof(LayoutGenerator.SetGenerationVars)), postfix: Own(nameof(MoreRooms)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(EnemyDecorator), nameof(EnemyDecorator.PlaceEnemyGroup)), prefix: Own(nameof(GroupBegins)), finalizer: Own(nameof(GroupEnds)));
             foreach (var state in new[] { typeof(Boss.BossHurtState), typeof(FinalBoss.FinalBossHurtState) })
-                h.Patch(AccessTools.DeclaredMethod(state, "HandleDurationIncrease"), prefix: Own(nameof(HoldBegins)), finalizer: Own(nameof(HoldEnds)));
+                h.Patch(AccessTools.DeclaredMethod(state, nameof(FinalBoss.FinalBossHurtState.HandleDurationIncrease)), prefix: Own(nameof(HoldBegins)), finalizer: Own(nameof(HoldEnds)));
             foreach (var state in new[] { typeof(MiniBoss.MiniBossHurtState), typeof(SuperSummoner.SuperSummonerHurtState) }) // his own begins three times as long
-                h.Patch(AccessTools.DeclaredMethod(state, "HandleDurationIncrease"), prefix: Own(nameof(SmallHoldBegins)), finalizer: Own(nameof(SmallHoldEnds)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(DropTableEntry), "get_ItemAmount"), postfix: Own(nameof(MoreLoot)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(DropTableEntry), "get_SkillAmount"), postfix: Own(nameof(MoreLoot)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(DropTableEntry), "get_GoldAmount"), postfix: Own(nameof(MoreGold)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(LootManager), "get_GoldCompensationVal"), prefix: Own(nameof(GoalBegins)), finalizer: Own(nameof(GoalEnds)));
+                h.Patch(AccessTools.DeclaredMethod(state, nameof(SuperSummoner.SuperSummonerHurtState.HandleDurationIncrease)), prefix: Own(nameof(SmallHoldBegins)), finalizer: Own(nameof(SmallHoldEnds)));
+            h.Patch(AccessTools.PropertyGetter(typeof(DropTableEntry), nameof(DropTableEntry.ItemAmount)), postfix: Own(nameof(MoreLoot)));
+            h.Patch(AccessTools.PropertyGetter(typeof(DropTableEntry), nameof(DropTableEntry.SkillAmount)), postfix: Own(nameof(MoreLoot)));
+            h.Patch(AccessTools.PropertyGetter(typeof(DropTableEntry), nameof(DropTableEntry.GoldAmount)), postfix: Own(nameof(MoreGold)));
+            h.Patch(AccessTools.PropertyGetter(typeof(LootManager), nameof(LootManager.GoldCompensationVal)), prefix: Own(nameof(GoalBegins)), finalizer: Own(nameof(GoalEnds)));
         }
 
         private static void OnSceneLoaded(string scene)
@@ -187,10 +182,10 @@ namespace WolMultiplayer
 
         // The game takes both numbers only in here: for the length of the call they are the smaller ones. So a form that sets them anew, and a friend
         // who leaves in the middle of the fight, need nothing of their own.
-        private static void HoldBegins(object __instance, out float __state) => Shorten(ref Base(__instance), ref Most(__instance), out __state);
-        private static void HoldEnds(object __instance, float __state) => Lengthen(ref Base(__instance), ref Most(__instance), __state);
-        private static void SmallHoldBegins(object __instance, out float __state) => Shorten(ref SmallBase(__instance), ref SmallMost(__instance), out __state);
-        private static void SmallHoldEnds(object __instance, float __state) => Lengthen(ref SmallBase(__instance), ref SmallMost(__instance), __state);
+        private static void HoldBegins(object __instance, out float __state) => Shorten(ref ((Boss.BossHurtState)__instance).baseHurtDuration, ref ((Boss.BossHurtState)__instance).maxHurtDuration, out __state);
+        private static void HoldEnds(object __instance, float __state) => Lengthen(ref ((Boss.BossHurtState)__instance).baseHurtDuration, ref ((Boss.BossHurtState)__instance).maxHurtDuration, __state);
+        private static void SmallHoldBegins(object __instance, out float __state) => Shorten(ref ((MiniBoss.MiniBossHurtState)__instance).baseHurtDuration, ref ((MiniBoss.MiniBossHurtState)__instance).maxHurtDuration, out __state);
+        private static void SmallHoldEnds(object __instance, float __state) => Lengthen(ref ((MiniBoss.MiniBossHurtState)__instance).baseHurtDuration, ref ((MiniBoss.MiniBossHurtState)__instance).maxHurtDuration, __state);
 
         private static void Shorten(ref float each, ref float most, out float was)
         {
@@ -227,30 +222,19 @@ namespace WolMultiplayer
             if (factor <= 1f) return;
             int was = __result;
             __result = BalanceTable.Whole(was * factor, UnityEngine.Random.value); // rounded up each time, small sums would grow by a tenth too much
-            if (!___goldCompensation) Purse.NotCounted() += __result - was; // the game leaves the gold of chests out of its goal for a floor
+            if (!___goldCompensation) LootManager.nonCompensatedGoldVal += __result - was; // the game leaves the gold of chests out of its goal for a floor
         }
 
-        // LootManager's own start loads prefabs, and asking for a static field of it starts it. So not with this class, which begins with the mod, but with the
-        // first gold that falls: a class whose static constructor is written out starts as it is first used.
-        private static class Purse
-        {
-            internal static readonly AccessTools.FieldRef<float> NotCounted, Goal;
-
-            static Purse()
-            {
-                NotCounted = AccessTools.StaticFieldRefAccess<float>(AccessTools.Field(typeof(LootManager), "nonCompensatedGoldVal"));
-                Goal = AccessTools.StaticFieldRefAccess<float>(AccessTools.Field(typeof(LootManager), "targetGoldPerStageMulti"));
-            }
-        }
+        // LootManager's own start loads prefabs, and a method that names a static field of it starts it. So only in patches of what LootManager itself calls (DropLoot, and the goal below): it has begun by then.
 
         // The game pays more or less for the second half of a floor's enemies, towards 200 gold a floor. That goal grows with the gold, or it would take it back.
         private static void GoalBegins(out float __state)
         {
-            __state = Purse.Goal();
+            __state = LootManager.targetGoldPerStageMulti;
             float gold = Works ? Now(BalanceValue.Gold) : 1f;
-            if (gold > 1f) Purse.Goal() = __state / gold;
+            if (gold > 1f) LootManager.targetGoldPerStageMulti = __state / gold;
         }
 
-        private static void GoalEnds(float __state) => Purse.Goal() = __state;
+        private static void GoalEnds(float __state) => LootManager.targetGoldPerStageMulti = __state;
     }
 }

@@ -51,7 +51,7 @@ namespace WolMultiplayer.AutoTest
         private const int FoundSlot = 4;
         private const string Dragon = "UseDragonStomp", Grade = "UseDragonGrade";
         private const int Gold = 321, Debt = 45;
-        private static readonly string GrowingOutfit = (string)AccessTools.Field(typeof(Outfit), "lvlStr").GetValue(null);
+        private static string GrowingOutfit => Outfit.lvlStr;
         private const float LimitSec = 210f, StepSec = 90f;
         private const float FamiliarApart = 2.5f, FamiliarsSec = 0.1f; // the guest shows them a little late
         private const float DialSec = 5f, SettleSec = 5f, BalanceSec = 2f, SameSec = 3f, FreezeSec = 8f;
@@ -196,7 +196,7 @@ namespace WolMultiplayer.AutoTest
                 if (_guest.Read() != nameof(Step.Shop) || NetManager.IsSlotConnected(1)) { Limit("dropped-in-the-hub", now, StepSec); return; }
                 ItemStoreItem? shelf = CursedShelves().FirstOrDefault();
                 if (shelf == null) { Abort("sold", Shelves); return; }
-                AccessTools.Method(typeof(ItemStoreItem), "CurseBuyEvent").Invoke(shelf, new object[] { false }); // as ItemStoreItem.Buy in the hub
+                shelf.CurseBuyEvent(false); // as ItemStoreItem.Buy in the hub
                 Check("sold", HubEventHandler.cursePurchased, Shelves);
                 Enter(Step.ShopReturn, now);
                 return;
@@ -297,7 +297,7 @@ namespace WolMultiplayer.AutoTest
             {
                 if (taken.IsEmpowered) _strong |= bit;
                 if (slot == NetManager.OwnSlot && (_strong & bit) != 0 && now - _start > SettleSec + 2f * BalanceSec)
-                    AccessTools.Method(typeof(Player.UseDragonGrade), "CheckForDragons").Invoke(wizard.skillsDict[Grade], null);
+                    ((Player.UseDragonGrade)wizard.skillsDict[Grade]).CheckForDragons();
             }
             else if ((_takenIn & bit) == 0 && (DragonGrades.TakenBy(wizard) & dragon) != 0)
             {
@@ -319,8 +319,7 @@ namespace WolMultiplayer.AutoTest
 
         // As if the own wizard came near.
         private static void Touch(CompassIndicatorTrigger shop) =>
-            AccessTools.Method(typeof(CompassIndicatorTrigger), "OnTriggerEnter2D").Invoke(shop, new object[]
-                { Wizard(NetManager.OwnSlot)!.GetComponentsInChildren<Collider2D>(true).First(c => c.name == "AllyMinimapRevealer", "AllyMinimapRevealer") });
+            shop.OnTriggerEnter2D(Wizard(NetManager.OwnSlot)!.GetComponentsInChildren<Collider2D>(true).First(c => c.name == "AllyMinimapRevealer", "AllyMinimapRevealer"));
 
         private static string Counted => $"{Level.enemiesDefeatedCount} defeated";
         private int _hosts;

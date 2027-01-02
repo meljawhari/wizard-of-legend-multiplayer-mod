@@ -89,12 +89,12 @@ namespace WolMultiplayer.AutoTest
         private static readonly string[] Plain = { "UseFrostFan", "UseDrillFan", "UseThunderFan", "UseFrostSwing", Streak, Whip, Arrows, Bubbles }; // cast as no signature
         private static readonly string[] AllBehind =
         {
-            "MultiShot", "SwordThrow", Lance, "UseAeroRipple", "UseAquaBlitz", "UseEarthAxe", "UseEarthCascade", "UseEarthDrill", "UseFireBeam", "UseFireBombard",
-            "UseFlameReturner", "UseFlameSlash", "UseSlicingBarrage", "UseSonicBoom", "UseSpikeRing", "UseWaterBlast", "UseWhirlingAxe",
-            "UseFrostFan", "UseDrillFan", "UseThunderFan", "UseFrostSwing",
+            "MultiShot", "SwordThrow", Lance, nameof(Player.UseAeroRipple), nameof(Player.UseAquaBlitz), nameof(Player.UseEarthAxe), nameof(Player.UseEarthCascade), nameof(Player.UseEarthDrill), nameof(Player.UseFireBeam), nameof(Player.UseFireBombard),
+            nameof(Player.UseFlameReturner), nameof(Player.UseFlameSlash), nameof(Player.UseSlicingBarrage), nameof(Player.UseSonicBoom), nameof(Player.UseSpikeRing), nameof(Player.UseWaterBlast), nameof(Player.UseWhirlingAxe),
+            nameof(Player.UseFrostFan), nameof(Player.UseDrillFan), nameof(Player.UseThunderFan), nameof(Player.UseFrostSwing),
         };
-        private static readonly string[] AllAhead = { Lance, "UseAquaBlitz", "UseSlicingBarrage", "UseSonicBoom", "UseWhirlingAxe", "UseFrostSwing" };
-        private static readonly string[] AllPress = { "UseAquaBlitz", "UseWaterBlast" }; // the game asks for a dash in every frame of these
+        private static readonly string[] AllAhead = { Lance, nameof(Player.UseAquaBlitz), nameof(Player.UseSlicingBarrage), nameof(Player.UseSonicBoom), nameof(Player.UseWhirlingAxe), nameof(Player.UseFrostSwing) };
+        private static readonly string[] AllPress = { nameof(Player.UseAquaBlitz), nameof(Player.UseWaterBlast) }; // the game asks for a dash in every frame of these
 
         // Mode and arcana.
         private static readonly string[] First = AllBehind.Select(id => Behind + " " + id).Concat(new[] { Loosed + " MultiShot", Flown + " MultiShot" }).Concat(AllAhead.Select(id => Ahead + " " + id)).Concat(AllPress.Select(id => Press + " " + id)).Concat(new[] { Behind + " " + Punch }).ToArray();
@@ -130,7 +130,7 @@ namespace WolMultiplayer.AutoTest
         private const int MostTries = 3, LungesFirst = 2;
         // Two lunges take it 11 units on, and the ground of the ice boss's room is some 9 wide: two runs fell into the pit after one lunge. Their time goes by the picture, not by the way,
         // so they are made short here, on both screens.
-        private static readonly AccessTools.FieldRef<float> LungeSpeed = AccessTools.StaticFieldRefAccess<float>(AccessTools.Field(typeof(Player.FreezingLungeState), "velocityMagnitude"));
+
         private const float Slower = 0.1f;
         private float _lungeSpeed; // the game's; 0 = it is as the game has it
         private static readonly Vector2 GoesFrom = new Vector2(-2.7f, -1.1f), OutOfTheWay = new Vector2(0f, 4f); // where the shield charge passed
@@ -138,21 +138,12 @@ namespace WolMultiplayer.AutoTest
         private void ShortLunges(bool wanted)
         {
             if (wanted == _lungeSpeed > 0f) return;
-            if (wanted) _lungeSpeed = LungeSpeed();
-            LungeSpeed() = wanted ? _lungeSpeed * Slower : _lungeSpeed;
+            if (wanted) _lungeSpeed = Player.FreezingLungeState.velocityMagnitude;
+            Player.FreezingLungeState.velocityMagnitude = wanted ? _lungeSpeed * Slower : _lungeSpeed;
             if (!wanted) _lungeSpeed = 0f;
         }
         private static bool Draws(string mode) => mode == Draw || mode == DrawFriend || mode == Window || mode == WindowFriend;
-        private static readonly AccessTools.FieldRef<Player.UseChaosScytheBasic, bool> LastIsNext = AccessTools.FieldRefAccess<Player.UseChaosScytheBasic, bool>("queueFinalSpin");
-        private static readonly AccessTools.FieldRef<Player.UseChaosScytheBasic, bool> LastIsMade = AccessTools.FieldRefAccess<Player.UseChaosScytheBasic, bool>("atkCompleted");
-        private static readonly AccessTools.FieldRef<Player.UseChaosScytheBasic, int> SpinClock = AccessTools.FieldRefAccess<Player.UseChaosScytheBasic, int>("atkStopwatchID");
-        private static readonly AccessTools.FieldRef<Player.UseShieldCharge, bool> Rushes = AccessTools.FieldRefAccess<Player.UseShieldCharge, bool>("dashStarted");
-        private static readonly AccessTools.FieldRef<Player.UseShieldCharge, ChaosQuickStopwatch> RushTime = AccessTools.FieldRefAccess<Player.UseShieldCharge, ChaosQuickStopwatch>("dashStopwatch");
-        private static readonly AccessTools.FieldRef<Player.UseShieldCharge, bool> HasArrived = AccessTools.FieldRefAccess<Player.UseShieldCharge, bool>("dashCompleted");
         private bool _arrived, _wasAhead; // the copy of a shield charge
-        private static readonly AccessTools.FieldRef<ChaosQuickStopwatch, int> ClockOf = AccessTools.FieldRefAccess<ChaosQuickStopwatch, int>("cswID");
-        private static readonly AccessTools.FieldRef<Player.FreezingLungeState, int> LungesDone = AccessTools.FieldRefAccess<Player.FreezingLungeState, int>("ultCounter");
-        private static readonly AccessTools.FieldRef<Player.FreezingLungeState, bool> LungeBegun = AccessTools.FieldRefAccess<Player.FreezingLungeState, bool>("dashInitiated");
         private float _drawsSince; // the own wizard, for its third lunge
         private const string Over = "over", OverFriend = "over-friend", Surplus = "surplus";
         private static bool TooMany(string mode) => mode == Over || mode == OverFriend || mode == Surplus;
@@ -181,47 +172,46 @@ namespace WolMultiplayer.AutoTest
             if (_steps == Second || Versus && _steps != First)
                 F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(Player.UseWaterBlast), "<SummonWaterBlasts>c__Iterator0"), "MoveNext"),
                     prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(SetsUp)) { priority = Priority.First });
-            if (_steps == First) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MultiShotArrow), "SpeedUp"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(ShootsOff)) { priority = Priority.First });
+            if (_steps == First) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MultiShotArrow), nameof(MultiShotArrow.SpeedUp)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(ShootsOff)) { priority = Priority.First });
             if (_steps.Any(step => Draws(step.Split(' ')[0])))
             {
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.FreezingLungeState), "HandleHoldButton"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(DrawsBack)) { priority = Priority.First });
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.FreezingLungeState), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(LungeMayBegin)),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.FreezingLungeState), nameof(Player.FreezingLungeState.HandleHoldButton)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(DrawsBack)) { priority = Priority.First });
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.FreezingLungeState), nameof(Player.FreezingLungeState.ExecuteSkill)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(LungeMayBegin)),
                     postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(LungeBegins)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosScytheBasic), "FixedUpdate"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(SpinMayCome)),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosScytheBasic), nameof(Player.UseChaosScytheBasic.FixedUpdate)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(SpinMayCome)),
                     postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(Spun)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShieldCharge), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(ShieldIsAhead)) { priority = Priority.First },
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShieldCharge), nameof(Player.UseShieldCharge.ExecuteSkill)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(ShieldIsAhead)) { priority = Priority.First },
                     postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(ShieldRushes)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShieldCharge), "FixedUpdate"), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(ShieldArrives)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShieldCharge), "ExplodeShield"), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(ShieldBurst)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShieldCharge), nameof(Player.UseShieldCharge.FixedUpdate)), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(ShieldArrives)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShieldCharge), nameof(ShieldCharge.ExplodeShield)), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(ShieldBurst)));
             }
             foreach (string id in _steps.Where(step => !Draws(step.Split(' ')[0]) && !BySignature(step.Split(' ')[0]) && !step.StartsWith(Overdue, StringComparison.Ordinal) && !step.EndsWith(Swords, StringComparison.Ordinal)).Select(step => step.Split(' ')[1]).Distinct())
                 F4Patches.Harmony.Patch(StepShots.StepOf(StateOf.TryGetValue(id, out string state) ? state : id),
                     prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(Steps)) { priority = Priority.First });
             if (_steps == First) return;
             foreach (var kind in new[] { typeof(Player.UseFlamePunch), typeof(Player.UseEarthRebound), typeof(Player.UseVineJump), typeof(Player.UseFlameSwirl) })
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(kind, "Update"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(Ripens)) { priority = Priority.First });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlamePunch), "CreateFlamePunch"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(StrikesItself)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthRebound), "CreateEarthRebound"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(StrikesItself)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseVineJump), "CreateVineJump"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(StrikesItself)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameSwirl), "StartFlameSwirl"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(StrikesItself)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(kind, nameof(Player.UseFlameSwirl.Update)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(Ripens)) { priority = Priority.First });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlamePunch), nameof(Player.UseFlamePunch.CreateFlamePunch)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(StrikesItself)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthRebound), nameof(Player.UseEarthRebound.CreateEarthRebound)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(StrikesItself)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseVineJump), nameof(Player.UseVineJump.CreateVineJump)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(StrikesItself)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameSwirl), nameof(Player.UseFlameSwirl.StartFlameSwirl)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(StrikesItself)));
             foreach (var kind in new[] { typeof(Player.SkillState), typeof(Player.MeleeAttackState), typeof(Player.NegMeleeState) })
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(kind, "Update"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(Ripens)) { priority = Priority.First });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.MeleeAttackState), "HandleComboCount"), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(Strikes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), "ExecuteSkill"), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(Strikes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseTwister), "ExecuteSkill"), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(Strikes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "Update"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(BlowIsFirst)) { priority = Priority.First },
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(kind, nameof(Player.NegMeleeState.Update)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(Ripens)) { priority = Priority.First });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.MeleeAttackState), nameof(Player.MeleeAttackState.HandleComboCount)), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(Strikes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), nameof(Player.UseShockNova.ExecuteSkill)), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(Strikes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseTwister), nameof(Player.UseTwister.ExecuteSkill)), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(Strikes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.Update)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(BlowIsFirst)) { priority = Priority.First },
                 postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(StandsStillBefore)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWindBall), "ExecuteSkill"), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(Strikes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWindBall), nameof(Player.UseWindBall.ExecuteSkill)), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(Strikes)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VolleyShots), nameof(VolleyShots.Owes)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(IceComesFirst)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.NegMeleeState), "OnEnter"), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(ClockIsWrong)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.NegMeleeState), "Update"), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(MeetsABlow)) { priority = Priority.First },
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.NegMeleeState), nameof(Player.NegMeleeState.OnEnter)), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(ClockIsWrong)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.NegMeleeState), nameof(Player.NegMeleeState.Update)), prefix: new HarmonyMethod(typeof(StepsCutProof), nameof(MeetsABlow)) { priority = Priority.First },
                 postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(StandsStill)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceBurst), "CreateBurst", new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float) }), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(Bursts)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceBurst), nameof(IceBurst.CreateBurst), new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float) }), postfix: new HarmonyMethod(typeof(StepsCutProof), nameof(Bursts)));
         }
 
         private const string Loosed = "loosed", Flown = "flown";
         private const float HangSec = 0.25f;
-        private static readonly AccessTools.FieldRef<MultiShotArrow, bool> Dissolves = AccessTools.FieldRefAccess<MultiShotArrow, bool>("destroyQueued");
         private readonly HashSet<int> _hung = new HashSet<int>();
         private int _flown;
 
@@ -232,10 +222,10 @@ namespace WolMultiplayer.AutoTest
             if (_running.Test.IsHostRole == (_running._mode == Flown) && _running._hung.Add(__instance.GetInstanceID()))
             {
                 if (_running._heldFrames++ == 0) Diagnostics.SyncRecorder.CastSlowed(_running._caster, true);
-                __instance.Invoke("SpeedUp", HangSec);
+                __instance.Invoke(nameof(MultiShotArrow.SpeedUp), HangSec);
                 return false;
             }
-            if (!Dissolves(__instance)) _running._flown++;
+            if (!__instance.destroyQueued) _running._flown++;
             return true;
         }
 
@@ -268,7 +258,7 @@ namespace WolMultiplayer.AutoTest
         // The third draw: the copy's picture is at its end at once, as if it had begun that much before its player's.
         private static void DrawsBack(Player.FreezingLungeState __instance)
         {
-            if (!IsLunge(__instance) || !__instance.isUltimate || LungesDone(__instance) != LungesFirst) return;
+            if (!IsLunge(__instance) || !__instance.isUltimate || __instance.ultCounter != LungesFirst) return;
             if (__instance.parent == Own)
             {
                 if (_running!._drawsSince == 0f) _running._drawsSince = Time.time;
@@ -281,24 +271,24 @@ namespace WolMultiplayer.AutoTest
             anim.Play(anim.GetCurrentAnimatorStateInfo(0).fullPathHash, 0, __instance.animExecTime);
         }
 
-        private static void SpinMayCome(Player.UseChaosScytheBasic __instance, out bool __state) => __state = LastIsMade(__instance);
+        private static void SpinMayCome(Player.UseChaosScytheBasic __instance, out bool __state) => __state = __instance.atkCompleted;
 
         private static void Spun(Player.UseChaosScytheBasic __instance, bool __state)
         {
             if (!IsLunge(__instance)) return;
-            if (!__state && LastIsMade(__instance)) _running!._struck++;
-            else if (LastIsNext(__instance)) _running!.WindowIsOpen(__instance, SpinClock(__instance));
+            if (!__state && __instance.atkCompleted) _running!._struck++;
+            else if (__instance.queueFinalSpin) _running!.WindowIsOpen(__instance, __instance.atkStopwatchID);
         }
 
         private static void ShieldRushes(Player.UseShieldCharge __instance)
         {
-            if (IsLunge(__instance) && Rushes(__instance)) _running!.WindowIsOpen(__instance, ClockOf(RushTime(__instance)));
+            if (IsLunge(__instance) && __instance.dashStarted) _running!.WindowIsOpen(__instance, __instance.dashStopwatch.cswID);
         }
 
         // The copy's: the slide's picture is far enough as soon as the wizard has arrived.
         private static void ShieldArrives(Player.UseShieldCharge __instance)
         {
-            if (!IsLunge(__instance) || __instance.parent == Own || !HasArrived(__instance) || _running!._arrived) return;
+            if (!IsLunge(__instance) || __instance.parent == Own || !__instance.dashCompleted || _running!._arrived) return;
             _running._arrived = true;
             var anim = __instance.parent.anim;
             anim.Play(anim.GetCurrentAnimatorStateInfo(0).fullPathHash, 0, __instance.animExecTime);
@@ -307,7 +297,7 @@ namespace WolMultiplayer.AutoTest
         // The copy would go off in this call, and no press of the dash is here yet.
         private static void ShieldIsAhead(Player.UseShieldCharge __instance)
         {
-            if (IsLunge(__instance) && __instance.parent != Own && HasArrived(__instance) && !CastHands.NextHasBegun(_running!._caster, DashButton, out _)) _running._wasAhead = true;
+            if (IsLunge(__instance) && __instance.parent != Own && __instance.dashCompleted && !CastHands.NextHasBegun(_running!._caster, DashButton, out _)) _running._wasAhead = true;
         }
 
         private static void ShieldBurst()
@@ -330,11 +320,11 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
-        private static void LungeMayBegin(Player.FreezingLungeState __instance, out bool __state) => __state = LungeBegun(__instance);
+        private static void LungeMayBegin(Player.FreezingLungeState __instance, out bool __state) => __state = __instance.dashInitiated;
 
         private static void LungeBegins(Player.FreezingLungeState __instance, bool __state)
         {
-            if (IsLunge(__instance) && !__state && LungeBegun(__instance)) _running!._struck++;
+            if (IsLunge(__instance) && !__state && __instance.dashInitiated) _running!._struck++;
         }
 
         // The swing that charges begins. On the other screen its clock goes wrong.

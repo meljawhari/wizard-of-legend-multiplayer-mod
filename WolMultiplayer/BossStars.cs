@@ -13,27 +13,22 @@ namespace WolMultiplayer
     // No patches here. EnemyStateSync asks as it sends and as a copy begins its state, EnemyRecovers as the time of stars is up.
     internal static class BossStars
     {
-        private static readonly AccessTools.FieldRef<Boss.BossHurtState, int> ClockOfABoss = AccessTools.FieldRefAccess<Boss.BossHurtState, int>("hurtStopwatchID");
-        private static readonly AccessTools.FieldRef<MiniBoss.MiniBossHurtState, int> ClockOfASmallOne = AccessTools.FieldRefAccess<MiniBoss.MiniBossHurtState, int>("hurtStopwatchID");
-        private static readonly AccessTools.FieldRef<Pinata.PinataHurtState, int> ClockOfAPinata = AccessTools.FieldRefAccess<Pinata.PinataHurtState, int>("hurtStopwatchID");
-        private static readonly AccessTools.FieldRef<BossDummy.BossDummyHurtState, int> ClockOfADummy = AccessTools.FieldRefAccess<BossDummy.BossDummyHurtState, int>("hurtStopwatchID");
-
         /// <summary>The stuns that have a clock of their own. tools/PatchCheck/StunStars.cs names any other of the game.</summary>
         internal static bool Has(IState? state) =>
             state is Boss.BossHurtState || state is MiniBoss.MiniBossHurtState || state is Pinata.PinataHurtState || state is BossDummy.BossDummyHurtState;
 
         internal static int ClockOf(IState stun) =>
-            stun is Boss.BossHurtState boss ? ClockOfABoss(boss)
-            : stun is MiniBoss.MiniBossHurtState small ? ClockOfASmallOne(small)
-            : stun is Pinata.PinataHurtState pinata ? ClockOfAPinata(pinata)
-            : ClockOfADummy((BossDummy.BossDummyHurtState)stun);
+            stun is Boss.BossHurtState boss ? boss.hurtStopwatchID
+            : stun is MiniBoss.MiniBossHurtState small ? small.hurtStopwatchID
+            : stun is Pinata.PinataHurtState pinata ? pinata.hurtStopwatchID
+            : ((BossDummy.BossDummyHurtState)stun).hurtStopwatchID;
 
         private static void SetClock(IState stun, int clock)
         {
-            if (stun is Boss.BossHurtState boss) ClockOfABoss(boss) = clock;
-            else if (stun is MiniBoss.MiniBossHurtState small) ClockOfASmallOne(small) = clock;
-            else if (stun is Pinata.PinataHurtState pinata) ClockOfAPinata(pinata) = clock;
-            else if (stun is BossDummy.BossDummyHurtState dummy) ClockOfADummy(dummy) = clock;
+            if (stun is Boss.BossHurtState boss) boss.hurtStopwatchID = clock;
+            else if (stun is MiniBoss.MiniBossHurtState small) small.hurtStopwatchID = clock;
+            else if (stun is Pinata.PinataHurtState pinata) pinata.hurtStopwatchID = clock;
+            else if (stun is BossDummy.BossDummyHurtState dummy) dummy.hurtStopwatchID = clock;
         }
 
         /// <summary>Host, before the state begins: the next message about it says how long it stuns. A number that says something else of the blow stays, and the length goes beside it.</summary>
@@ -60,8 +55,8 @@ namespace WolMultiplayer
             bool stars = StunShows.HasStars(news.GoalX), turn = EnemyStateSync.HasStars(enemy, hurt);
             EnemyRecovers.WithoutStars = stars ? null : enemy;
             if (stars && turn) return;
-            if (turn) EnemyStateSync.StarsOf(hurt).Stop(false);
-            EnemyStateSync.StarsOf(hurt) = null!;
+            if (turn) hurt.stunEffect.Stop(false);
+            hurt.stunEffect = null!;
         }
 
         /// <summary>Guest: the stun has begun here, by the copy's own count of blows. Now it has the host's clock, and as many stars as that leaves.</summary>
@@ -71,11 +66,11 @@ namespace WolMultiplayer
             ChaosStopwatch.Stop(ClockOf(hurt));
             int clock = ChaosStopwatch.Begin(StunShows.LengthOf(news.GoalX), false, 0f, 0, 0);
             SetClock(hurt, clock);
-            if (EnemyStateSync.HasStars(enemy, hurt)) EnemyStateSync.StarsOf(hurt).Readjust(-1f, clock);
+            if (EnemyStateSync.HasStars(enemy, hurt)) hurt.stunEffect.Readjust(-1f, clock);
         }
 
         /// <summary>Guest: these stars are those of a stun that goes on here, so they stay. The end of the stun takes them away (Reset), and that is the host's to say.</summary>
         internal static bool Stay(Entity enemy, StunEffect stars) =>
-            Has(enemy.fsm?.currentState) && enemy.fsm!.currentState is Entity.HurtState hurt && StunShows.GoWithTheClock(ReferenceEquals(EnemyStateSync.StarsOf(hurt), stars), EnemyStateSync.HasId(enemy));
+            Has(enemy.fsm?.currentState) && enemy.fsm!.currentState is Entity.HurtState hurt && StunShows.GoWithTheClock(ReferenceEquals(hurt.stunEffect, stars), EnemyStateSync.HasId(enemy));
     }
 }

@@ -56,8 +56,6 @@ namespace WolMultiplayer.AutoTest
         private string _arrivals = "";
         private readonly List<StageFile> _missed = new List<StageFile>(); // by slot, arrive-wait: s that the clock did not count
         private const float RestSec = 120f, MissedAgreeSec = 0.35f, MissedLookSec = 1f; // arrivals differ by a round trip and a frame
-        private static readonly AccessTools.FieldRef<StunShield, ChaosQuickStopwatch> RestOf = AccessTools.FieldRefAccess<StunShield, ChaosQuickStopwatch>("cdStopwatch");
-        private static readonly AccessTools.FieldRef<ChaosQuickStopwatch, float> LengthOf = AccessTools.FieldRefAccess<ChaosQuickStopwatch, float>("cswDelay");
         private int _restClock = -1;
         private double _restSince;
 
@@ -230,7 +228,7 @@ namespace WolMultiplayer.AutoTest
             return true;
         }
 
-        private static ChaosQuickStopwatch? Rest => SignatureBonusSync.RelicOf<StunShield>(GameController.playerScripts[0]) is StunShield relic ? RestOf(relic) : null;
+        private static ChaosQuickStopwatch? Rest => SignatureBonusSync.RelicOf<StunShield>(GameController.playerScripts[0]) is StunShield relic ? relic.cdStopwatch : null;
 
         // On every screen, as after a blow. Longer than the game's 16 s, for a slow load.
         private void BeginRest()
@@ -239,7 +237,7 @@ namespace WolMultiplayer.AutoTest
             if (!relics.ContainsItem(StunShield.staticID)) relics.AddItem(StunShield.staticID, false, true);
             var rest = Rest;
             if (rest == null) return; // Missed says so
-            LengthOf(rest) = RestSec;
+            rest.cswDelay = RestSec;
             rest.IsRunning = true;
             _restClock = rest.ID;
             _restSince = DateTime.UtcNow.Ticks / (double)TimeSpan.TicksPerSecond;

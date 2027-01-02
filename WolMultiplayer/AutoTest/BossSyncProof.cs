@@ -179,14 +179,14 @@ namespace WolMultiplayer.AutoTest
             _lastForm = lastForm;
             if (lastForm == 3)
             {
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LaserOrb.LaserOrbAttackState), "OnEnter"), postfix: new HarmonyMethod(typeof(BossSyncProof), nameof(OrbCharges)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LaserOrb.LaserOrbAttackState), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(BossSyncProof), nameof(OrbFires)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LaserOrb.LaserOrbAttackState), nameof(LaserOrb.LaserOrbAttackState.OnEnter)), postfix: new HarmonyMethod(typeof(BossSyncProof), nameof(OrbCharges)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LaserOrb.LaserOrbAttackState), nameof(LaserOrb.LaserOrbAttackState.ExecuteSkill)), prefix: new HarmonyMethod(typeof(BossSyncProof), nameof(OrbFires)));
                 _next.Clear();
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss), "TransitionToNextState"), prefix: new HarmonyMethod(typeof(BossSyncProof), nameof(PicksNext)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss), nameof(FinalBoss.TransitionToNextState)), prefix: new HarmonyMethod(typeof(BossSyncProof), nameof(PicksNext)));
             }
             if (lastForm == 2)
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss), "AllowHurtState"), prefix: new HarmonyMethod(typeof(BossSyncProof), nameof(ArmorChanges)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), "CheckForPerfectFight"), prefix: new HarmonyMethod(typeof(BossSyncProof), nameof(UnhurtAsItIsJudged)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss), nameof(FinalBoss.AllowHurtState)), prefix: new HarmonyMethod(typeof(BossSyncProof), nameof(ArmorChanges)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), nameof(BossRoomEventHandler.CheckForPerfectFight)), prefix: new HarmonyMethod(typeof(BossSyncProof), nameof(UnhurtAsItIsJudged)));
             BossScene = lastForm > 0 ? "FinalBossLevel" : "IceBossLevel";
             _boot = new F4HostBootstrapper(host, "host-bootstrap");
             if (host.IsHostRole)
@@ -425,10 +425,7 @@ namespace WolMultiplayer.AutoTest
             $"own wizard at {OwnPosition()}, trigger {_trigger!.bounds.center} size {_trigger.bounds.size}";
 
         private Boss? RoomBoss() =>
-            AccessTools.Field(typeof(BossRoomEventHandler), "boss").GetValue(_room) as Boss;
-
-        private bool RoomFlag(string field) =>
-            (bool)AccessTools.Field(typeof(BossRoomEventHandler), field).GetValue(_room);
+            _room == null ? null : _room.boss as Boss;
 
         // ---- his health bar ----
 
@@ -436,7 +433,7 @@ namespace WolMultiplayer.AutoTest
 
         private bool BossFights() =>
             _boss != null && _boss.fsm != null && _boss.fsm.currentStateName != DeadState
-            && RoomFlag("bossSpawned") && !RoomFlag("bossDefeated") && (_lastForm == 0 || Form != 0);
+            && _room!.bossSpawned && !_room!.bossDefeated && (_lastForm == 0 || Form != 0);
 
         private void WatchBar(float now)
         {
@@ -463,7 +460,7 @@ namespace WolMultiplayer.AutoTest
         {
             var bar = _boss!.healthBar;
             if (bar == null || !bar.isActiveAndEnabled) return "no bar";
-            if ((bool)AccessTools.Field(typeof(EnemyHealthBar), "fillingIn").GetValue(bar)) return "it still fills up";
+            if (bar.fillingIn) return "it still fills up";
             foreach (string part in new[] { "enemyNameText", "HPBarFill" })
             {
                 var graphic = MenuDriver.Get<UnityEngine.UI.Graphic>(bar, part);
@@ -597,14 +594,14 @@ namespace WolMultiplayer.AutoTest
             {
                 KeepWizardsHealthy();
                 TellGuest();
-                if (!_marked && RoomFlag("bossSpawned"))
+                if (!_marked && _room!.bossSpawned)
                 {
                     _marked = true;
                     _phaseStart = now; // the fight starts here
                     _boss.health.CurrentHealthValue = MarkerHp;
                     if (_lastForm == 3)
                     {
-                        AccessTools.Field(typeof(FinalBossRoomEventHandler), "superModeAvailable").SetValue(_room, true);
+                        ((FinalBossRoomEventHandler)_room!).superModeAvailable = true;
                         ((FinalBoss)_boss).superModeAvailable = true;
                     }
                     CoverageProbe.Hit("W1L.boss.hp");
@@ -642,7 +639,7 @@ namespace WolMultiplayer.AutoTest
                     return;
                 }
                 if (_rejoined && _lastForm == 0 && _lastState != Barrage && _boss.fsm.GetState(Barrage) is Boss.BossUltimateState barrage)
-                    AccessTools.Field(typeof(Boss.BossUltimateState), "queueUltimate").SetValue(barrage, true);
+                    barrage.queueUltimate = true;
                 // Its own late orbs of the barrage before have burst by then, and the first of this one has not.
                 if (_rejoined && ShotPlaceSync.Places == null && HostSays(5) == Counting)
                 {
@@ -778,7 +775,7 @@ namespace WolMultiplayer.AutoTest
         {
             if (!ReferenceEquals(boss, _boss)) return false;
             before();
-            AccessTools.Field(typeof(Boss.BossUltimateState), "queueUltimate").SetValue(boss.fsm.GetState(attack), true);
+            ((Boss.BossUltimateState)boss.fsm.GetState(attack)).queueUltimate = true;
             boss.fsm.ChangeState(attack, true);
             WatchState();
             after(boss.fsm.currentStateName == attack);
@@ -935,7 +932,7 @@ namespace WolMultiplayer.AutoTest
             }
             _host.None("no-intro", _intro.Length > 0 ? 1 : 0, _introLooks, "looks at the boss after the return showed his entrance or a dialog " + _intro);
             CoverageProbe.Hit("W1L.boss.rejoin");
-            AccessTools.Field(typeof(BossRoomEventHandler), "playBossDialog").SetValue(_room, false); // its last words
+            _room!.playBossDialog = false; // its last words
             if (_lastForm == 0 && _backInCast) _host.Pass("back-in-cast", Barrage);
             else if (_lastForm == 0) _host.Fail("back-in-cast", "its boss is in " + _boss!.fsm!.currentStateName);
             _rejoined = true;
@@ -959,10 +956,10 @@ namespace WolMultiplayer.AutoTest
             if (_boss.fsm.currentStateName == "Intro" && (_lastForm == 0 || follows)) _intro = "the boss made its entrance";
             if (!follows) return "the boss does not follow the host yet";
             if (_trigger.enabled) return "the entrance would start the fight again";
-            if (RoomFlag("useTriggerWall") &&
-                !((GameObject)AccessTools.Field(typeof(BossRoomEventHandler), "triggerWall").GetValue(_room)).activeInHierarchy)
+            if (_room!.useTriggerWall &&
+                !(_room.triggerWall).activeInHierarchy)
                 return "no wall";
-            if (!RoomFlag("bossSpawned")) return "the room has not begun its fight";
+            if (!_room!.bossSpawned) return "the room has not begun its fight";
             int bosses = SceneThings.All<Boss>().Length;
             if (bosses != 1) return $"{bosses} bosses";
             if (HostSays(0) != netId!.Id.ToString()) return $"boss id {netId.Id}, on the host {HostSays(0)}";
@@ -991,7 +988,7 @@ namespace WolMultiplayer.AutoTest
                 var last = (FinalBoss)_boss;
                 if (last.health.CurrentShieldValue <= 0) return "he has no shield";
                 if (!LastBossPuppet.HasBarrier(last)) return "no barrier around him";
-                if (!((Collider2D)AccessTools.Field(typeof(FinalBoss), "shieldHurtBoxCollider").GetValue(last)).enabled) return "blows go through his barrier";
+                if (!(last.shieldHurtBoxCollider).enabled) return "blows go through his barrier";
             }
             bool third = _lastForm == 3;
             if (((FinalBoss)_boss).superAuraObj.activeInHierarchy != third) return "his aura is wrong";
@@ -1012,7 +1009,7 @@ namespace WolMultiplayer.AutoTest
 
         internal static string Music()
         {
-            var source = AccessTools.Field(typeof(SoundManager), "currentBGM").GetValue(null) as AudioSource;
+            var source = SoundManager.currentBGM as AudioSource;
             return source != null && source.clip != null ? source.clip.name : "";
         }
 
@@ -1137,7 +1134,7 @@ namespace WolMultiplayer.AutoTest
             }
             WatchState();
             WatchLeftShield(now);
-            if (_boss == null && RoomFlag("bossDefeated") && RoomFlag("bossDespawned"))
+            if (_boss == null && _room!.bossDefeated && _room!.bossDespawned)
             {
                 // It leaves in the frame after him.
                 bool stays = SceneThings.All<EnemyHealthBar>().Length > 0;
@@ -1158,7 +1155,7 @@ namespace WolMultiplayer.AutoTest
                 return;
             }
             TimedOut(now, DeathTimeoutSec, "boss-left",
-                $"boss gone={_boss == null}, defeated={RoomFlag("bossDefeated")}, despawned={RoomFlag("bossDespawned")}, deaths={_deaths}");
+                $"boss gone={_boss == null}, defeated={_room!.bossDefeated}, despawned={_room!.bossDespawned}, deaths={_deaths}");
         }
     }
 }

@@ -13,7 +13,7 @@ namespace WolMultiplayer
         private static readonly bool[] _quiet = new bool[NetManager.MaxSlots];
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(OverdriveEffects), "Burst"), prefix: new HarmonyMethod(typeof(SignatureGivenBack), nameof(Greets)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(OverdriveEffects), nameof(OverdriveEffects.Burst)), prefix: new HarmonyMethod(typeof(SignatureGivenBack), nameof(Greets)));
 
         private static void OnSessionEnd()
         {

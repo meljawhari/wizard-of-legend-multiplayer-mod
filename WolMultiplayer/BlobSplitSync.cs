@@ -22,15 +22,14 @@ namespace WolMultiplayer
     internal static class BlobSplitSync
     {
         private const float ThrowRange = 10f; // as the game passes it
-        private static readonly FieldInfo Parts = AccessTools.Field(typeof(SuperBlob), "childBlobContainer");
 
         private static bool IsGuest => NetManager.IsConnected && !NetManager.IsHost;
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Blob.BlobDeadState), "OnEnter"), prefix: new HarmonyMethod(typeof(BlobSplitSync), nameof(DeadPrefix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(SuperBlob.SuperBlobDeadState), "OnEnter"), prefix: new HarmonyMethod(typeof(BlobSplitSync), nameof(SuperDeadPrefix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Blob.BlobDeadState), "SpawnBlob"), postfix: new HarmonyMethod(typeof(BlobSplitSync), nameof(SplitPostfix)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Blob.BlobDeadState), nameof(Blob.BlobDeadState.OnEnter)), prefix: new HarmonyMethod(typeof(BlobSplitSync), nameof(DeadPrefix)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(SuperBlob.SuperBlobDeadState), nameof(SuperBlob.SuperBlobDeadState.OnEnter)), prefix: new HarmonyMethod(typeof(BlobSplitSync), nameof(SuperDeadPrefix)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Blob.BlobDeadState), nameof(Blob.BlobDeadState.SpawnBlob)), postfix: new HarmonyMethod(typeof(BlobSplitSync), nameof(SplitPostfix)));
         }
 
         // Guest: no parts of its own.
@@ -79,7 +78,7 @@ namespace WolMultiplayer
             part.transform.position = new Vector3(how.FromX, how.FromY, part.transform.position.z);
             if (part.rigidbody2D != null) part.rigidbody2D.position = new Vector2(how.FromX, how.FromY);
             if (part.GetComponent<ThrownItem>() is ThrownItem thrown && thrown != null) thrown.throwHeight = how.Height;
-            if (whole is SuperBlob && Parts.GetValue(whole) is Transform parts && parts != null)
+            if (whole is SuperBlob && ((SuperBlob)whole).childBlobContainer is Transform parts && parts != null)
             {
                 // As in SuperBlobDeadState.OnEnter. The victory waits until this container is empty.
                 part.transform.SetParent(parts);

@@ -116,12 +116,12 @@ namespace WolMultiplayer.AutoTest
                     var wins = MenuDriver.Get<int[]>(PvpMatchEnd.Controller!, "playerWinCounts");
                     var kept = (int[])wins.Clone();
                     for (int s = 0; s < wins.Length; s++) wins[s] = s == slot ? 99 : 0;
-                    try { MenuDriver.Static<StageTitleUI>(typeof(StageTitleUI), "instance")!.AnnounceVictory(TextManager.GetUIText("playerName-0") + won); }
+                    try { MenuDriver.Static<StageTitleUI>(typeof(StageTitleUI), nameof(StageTitleUI.instance))!.AnnounceVictory(TextManager.GetUIText("playerName-0") + won); }
                     finally { kept.CopyTo(wins, 0); }
                 });
                 Then(WinnerSec, () =>
                 {
-                    var text = MenuDriver.Get<Text>(MenuDriver.Static<StageTitleUI>(typeof(StageTitleUI), "instance")!, "stageTitleText");
+                    var text = MenuDriver.Get<Text>(MenuDriver.Static<StageTitleUI>(typeof(StageTitleUI), nameof(StageTitleUI.instance))!, "stageTitleText");
                     string name = PlayerNames.Of(slot);
                     if (!text.text.EndsWith(won) || !name.StartsWith(text.text.Substring(0, text.text.Length - won.Length)))
                     {

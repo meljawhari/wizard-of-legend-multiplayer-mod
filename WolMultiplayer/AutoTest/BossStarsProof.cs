@@ -155,7 +155,7 @@ namespace WolMultiplayer.AutoTest
             Blow(target);
             yield return Wait(HeardSec);
             if (!IsStunned(target) || !HasStars(target)) { attempt.Miss($"no stun with stars: it is in {target.fsm.currentStateName}"); yield break; }
-            EnemyStateSync.StarsOf((Entity.HurtState)target.fsm.currentState).Stop(false); // as when their last frame comes before the stun's
+            ((Entity.HurtState)target.fsm.currentState).stunEffect.Stop(false); // as when their last frame comes before the stun's
             Blow(target);
             if (!IsStunned(target) || HasStars(target)) { attempt.Miss("the next blow brought new ones, or did not stun"); yield break; }
             yield return Within(StunSec, () => !IsStunned(target));

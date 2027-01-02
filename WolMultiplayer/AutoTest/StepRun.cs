@@ -211,7 +211,7 @@ namespace WolMultiplayer.AutoTest
 
         // The text of a sign closes when the wizard walks on; no button does that.
         protected static bool ReadsSign() => SceneThings.All<MuseumPlacard>()
-            .Any(sign => (bool)AccessTools.Field(typeof(MuseumPlacard), "displayActive").GetValue(sign));
+            .Any(sign => sign.displayActive);
 
         // -- Steps ------------------------------------------------------------------------------
 
@@ -529,6 +529,7 @@ namespace WolMultiplayer.AutoTest
         {
             Player? p = Wizard(slot);
             if (p == null || p.IsDead) return;
+            HurtRelics.ForgetBlow(p);
             p.health.CurrentHealthValue = 0; // the next floor looks at the health
             p.fsm.ChangeState("Dead", false);
         }
@@ -587,10 +588,10 @@ namespace WolMultiplayer.AutoTest
             {
                 if (portal is PvpStageLoader stage)
                 {
-                    if (target == ArenaScene && ((string)AccessTools.Field(typeof(PvpStageLoader), "pvpRoomName").GetValue(stage) ?? "") == arena)
+                    if (target == ArenaScene && (stage.pvpRoomName ?? "") == arena)
                         return portal;
                 }
-                else if ((string)AccessTools.Field(typeof(NextLevelLoader), "nextLevelName").GetValue(portal) == target) return portal;
+                else if (portal.nextLevelName == target) return portal;
             }
             return null;
         }
@@ -657,7 +658,7 @@ namespace WolMultiplayer.AutoTest
         private bool _talked;
 
         // From the press on, until the wizard leaves.
-        private static bool Speaks(Npc npc) => (bool)AccessTools.Field(typeof(Npc), "isSpeaking").GetValue(npc);
+        private static bool Speaks(Npc npc) => npc.isSpeaking;
 
         // -- Shared steps -----------------------------------------------------------------------
 
@@ -807,7 +808,7 @@ namespace WolMultiplayer.AutoTest
             if (_loads > _loadsBefore || LoadingScreen.loading) return true;
             KeepPartyUnhurt();
             LevelSummary summary = GameController.levelSummary;
-            if (summary != null && (bool)AccessTools.Field(typeof(LevelSummary), "activated").GetValue(summary))
+            if (summary != null && summary.activated)
             {
                 if (!_seen)
                 {
@@ -829,8 +830,8 @@ namespace WolMultiplayer.AutoTest
 
         // Null until his entrance is over.
         protected static Boss? FightingBoss(BossRoomEventHandler room) =>
-            (bool)AccessTools.Field(typeof(BossRoomEventHandler), "bossSpawned").GetValue(room)
-                ? AccessTools.Field(typeof(BossRoomEventHandler), "boss").GetValue(room) as Boss : null;
+            room.bossSpawned
+                ? room.boss as Boss : null;
 
         protected void WalkIntoBossRoom(BossRoomEventHandler room)
         {

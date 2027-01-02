@@ -154,7 +154,7 @@ namespace WolMultiplayer.Tests
                 .Concat(Find(hooks, @"(?:new\[\] \{ |, |^ *)typeof\((\w+)\)(?=,| \})")).Concat(Find(hooks, "PutOn\\(__instance, __\\d, \"(\\w+)\"")).Concat(Find(hooks, "Warned\\([^\"\n]*\"(\\w+)\""))
                 .Concat(Find(System.IO.File.ReadAllText(code + "SyncRecorder.cs"), "EffectShown\\(\\w+, \"(\\w+)\\.\""))
                 .Concat(Find(texts, "\"(\\w+Title|HitCount)[\".]"))
-                .Concat(Find(hooks, "\\? \"(\\w+Line)\"")).Concat(Find(hooks, @"typeof\((\w+)\), ""\w+"", postfix: ""GroundWarns""")).Distinct().ToArray();
+                .Concat(Find(hooks, "\\? \"(\\w+Line)\"")).Concat(Find(hooks, @"typeof\((\w+)\), " + NameInSource.Said() + @", postfix: ""GroundWarns""")).Distinct().ToArray();
             T.Check(written.Length >= 45, "found only " + string.Join(", ", written));
             T.Equal("", string.Join(", ", written.Except(cues.Select(c => c[0])).ToArray()), "not in coverage/cues.tsv");
         }
@@ -164,7 +164,7 @@ namespace WolMultiplayer.Tests
         private static void EveryHookOfTheRecorderHasItsMethod()
         {
             string hooks = System.IO.File.ReadAllText(System.IO.Path.Combine(SuiteTests.Root()!, "WolMultiplayer/Diagnostics/RecorderHooks.cs"));
-            var named = System.Text.RegularExpressions.Regex.Matches(hooks, @"\bHook\(typeof\([\w.<>]+\), ""\.?\w+""((?:, (?:\w+: )?""\w+"")+)\)").Cast<System.Text.RegularExpressions.Match>()
+            var named = System.Text.RegularExpressions.Regex.Matches(hooks, @"\bHook\(typeof\([\w.<>]+\), (?:""\.\w+""|" + NameInSource.Said() + @")((?:, (?:\w+: )?""\w+"")+)\)").Cast<System.Text.RegularExpressions.Match>()
                 .SelectMany(m => System.Text.RegularExpressions.Regex.Matches(m.Groups[1].Value, @"""(\w+)""").Cast<System.Text.RegularExpressions.Match>()).Select(m => m.Groups[1].Value).Distinct().ToArray();
             T.Check(named.Length >= 40, "found only " + named.Length);
             T.Equal("", string.Join(", ", named.Where(n => !System.Text.RegularExpressions.Regex.IsMatch(hooks, @"static \w+\?? " + n + @"\(")).ToArray()), "no such method in RecorderHooks.cs");

@@ -13,8 +13,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class CastRestSync
     {
-        private static readonly System.Reflection.MethodInfo Increase = AccessTools.DeclaredMethod(typeof(OutOfCombatCrit), "IncreaseCrit");
-
         private static readonly RestBook[] _books = Enumerable.Range(0, NetManager.MaxSlots).Select(_ => new RestBook()).ToArray(); // guest
         private static readonly BonusBefore[] _before = Enumerable.Range(0, NetManager.MaxSlots).Select(_ => new BonusBefore()).ToArray(); // guest: how long it rested yet before each cast
         private static readonly Coroutine?[] _given = new Coroutine?[NetManager.MaxSlots]; // guest: the bonus of a cast that has not begun here
@@ -22,7 +20,7 @@ namespace WolMultiplayer
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => NetManager.Handle(MsgType.CastRest, (from, data) => Hear(CastRest.Read(data)));
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(OutOfCombatCrit), "OnSkillUse"), prefix: new HarmonyMethod(typeof(CastRestSync), nameof(Begins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(OutOfCombatCrit), nameof(OutOfCombatCrit.OnSkillUse)), prefix: new HarmonyMethod(typeof(CastRestSync), nameof(Begins)));
 
         private static void OnSessionEnd()
         {
@@ -68,7 +66,7 @@ namespace WolMultiplayer
             if (arcana?.skillData != null)
             {
                 if (put == RestBook.Put.Off) TakeOff(wizard, arcana);
-                else if (told.WentOff) _given[told.Slot] = wizard.StartCoroutine((IEnumerator)Increase.Invoke(relic, new object[] { arcana }));
+                else if (told.WentOff) _given[told.Slot] = wizard.StartCoroutine(relic.IncreaseCrit(arcana));
             }
             ThrottledLog.Info("cast-rest", $"[Relic] {relic.ID} of P{told.Slot}: {(told.WentOff ? "went off" : "rested")} on the host with cast {told.Cast.Number} of press {told.Cast.Press} of skill {told.Cast.Skill}, here {put}", burst: 5);
         }

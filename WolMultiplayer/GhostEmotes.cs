@@ -14,12 +14,10 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class GhostEmotes
     {
-        private static readonly Type Idle = AccessTools.Inner(typeof(Ghost), "IdleState");
+        private static readonly Type Idle = AccessTools.Inner(typeof(Ghost), nameof(Ghost.IdleState));
         private static readonly string[] Buttons = { "Skill0", "Skill1", "Skill3", "Skill4", "Skill5" };
         private const string DanceButton = "Skill2";
         private const float OverAWizard = 2.5f; // units; over a ghost it is 2.54
-
-        private static readonly AccessTools.FieldRef<Player, EmoteEmitter> OfWizard = AccessTools.FieldRefAccess<Player, EmoteEmitter>("emoteEmitter");
 
         private static Ghost? _own;   // whose buttons the game looks at right now: the own player's ghost
         private static int _friend = -1; // or that of the friend in this slot
@@ -36,12 +34,12 @@ namespace WolMultiplayer
 
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
-            foreach (var state in new[] { Idle, AccessTools.Inner(typeof(Ghost), "DanceState") })
+            foreach (var state in new[] { Idle, AccessTools.Inner(typeof(Ghost), nameof(Ghost.DanceState)) })
             {
-                var looks = AccessTools.DeclaredMethod(state, "Update");
+                var looks = AccessTools.DeclaredMethod(state, nameof(Ghost.DanceState.Update));
                 yield return () => h.Patch(looks, prefix: new HarmonyMethod(typeof(GhostEmotes), nameof(Looks)), finalizer: new HarmonyMethod(typeof(GhostEmotes), nameof(HasLooked)));
             }
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(EmoteEmitter), "Emit"), prefix: new HarmonyMethod(typeof(GhostEmotes), nameof(Tell)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(EmoteEmitter), nameof(EmoteEmitter.Emit)), prefix: new HarmonyMethod(typeof(GhostEmotes), nameof(Tell)));
         }
 
         private static void OnSessionEnd()
@@ -93,7 +91,7 @@ namespace WolMultiplayer
             return _friend >= 0 && button == DanceButton;
         }
 
-        internal static EmoteEmitter? EmitterOf(Player wizard) => OfWizard(wizard);
+        internal static EmoteEmitter? EmitterOf(Player wizard) => wizard.emoteEmitter;
 
         private static void Tell(EmoteEmitter __instance, EmoteType __0)
         {
@@ -123,8 +121,8 @@ namespace WolMultiplayer
             var wizard = GameController.playerScripts[slot];
             if (ghost != null)
                 ghost.emoteEmitter.Emit((EmoteType)emote, null, null, ParticleEffectOverrides.LayerOverlayDoodad, null, 0f, null, ghost.emoteTrans);
-            else if (wizard != null && OfWizard(wizard) != null) // it has got up here already, or its ghost is still to come
-                OfWizard(wizard).Emit((EmoteType)emote, null, wizard.transform.position + Vector3.up * OverAWizard, ParticleEffectOverrides.LayerOverlayDoodad, null, 0f, null, null);
+            else if (wizard != null && wizard.emoteEmitter != null) // it has got up here already, or its ghost is still to come
+                wizard.emoteEmitter.Emit((EmoteType)emote, null, wizard.transform.position + Vector3.up * OverAWizard, ParticleEffectOverrides.LayerOverlayDoodad, null, 0f, null, null);
         }
     }
 }

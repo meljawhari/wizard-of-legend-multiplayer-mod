@@ -52,7 +52,7 @@ namespace WolMultiplayer.AutoTest
 
         private static BossSpeechProof? _running;
         private static readonly MethodInfo OnOrder = AccessTools.DeclaredMethod(typeof(BossDuel), "OnOrder");
-        private static readonly MethodInfo Crossed = AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), "OnTriggerEnter2D");
+        private static readonly MethodInfo Crossed = AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), nameof(BossRoomEventHandler.OnTriggerEnter2D));
 
         private readonly bool _heldBack, _last, _joiner; // which of the scenarios
         private bool _reads;          // this copy's player presses Confirm
@@ -102,8 +102,7 @@ namespace WolMultiplayer.AutoTest
         private static bool Speaks => GameUI.dialogManager != null && GameUI.dialogManager.IsActive;
         private static bool SaysWaiting => GameUI.noticeText == RunOverWait.WaitingText;
 
-        private static T Get<T>(BossRoomEventHandler room, string name) => (T)AccessTools.Field(room.GetType(), name).GetValue(room);
-        private static bool Fights(BossRoomEventHandler? room) => room != null && Get<bool>(room, "bossSpawned");
+        private static bool Fights(BossRoomEventHandler? room) => room != null && room.bossSpawned;
 
         // -- Host ------------------------------------------------------------------------------
 
@@ -185,13 +184,13 @@ namespace WolMultiplayer.AutoTest
                 else yield return Fell();
                 yield return Until("host-speech-" + form, LimitSec, () => Speaks);
                 _reads = true;
-                yield return Until("host-fights-" + form, LimitSec, () => Fights(_room) && BossSyncProof.FormOf((FinalBoss)Get<Boss>(_room!, "boss")) == wanted);
+                yield return Until("host-fights-" + form, LimitSec, () => Fights(_room) && BossSyncProof.FormOf((FinalBoss)_room!.boss) == wanted);
                 _reads = false;
                 if (form == 1)
                 {
                     // As if every lamp had been broken.
-                    AccessTools.Field(typeof(FinalBossRoomEventHandler), "superModeAvailable").SetValue(_room, true);
-                    ((FinalBoss)Get<Boss>(_room!, "boss")).superModeAvailable = true;
+                    ((FinalBossRoomEventHandler)_room!).superModeAvailable = true;
+                    ((FinalBoss)_room!.boss).superModeAvailable = true;
                 }
                 yield return IsCut("cut-" + form, Stall, form.ToString());
                 if (!_fightIsWhole) yield break; // the guest sees no other intro then, and meanwhile the boss has beaten both
@@ -234,7 +233,7 @@ namespace WolMultiplayer.AutoTest
 
         private IEnumerator Fell()
         {
-            var boss = Get<Boss>(_room!, "boss");
+            var boss = _room!.boss;
             float next = 0f;
             yield return Until("boss-falls", LimitSec, () =>
             {
@@ -423,9 +422,9 @@ namespace WolMultiplayer.AutoTest
         private string Missing(string[] order)
         {
             var room = _room!;
-            var boss = Get<Boss>(room, "boss");
+            var boss = room.boss;
             if (room.GetComponent<Collider2D>().enabled) return "the strip still stands";
-            if (Get<bool>(room, "useTriggerWall") && !Get<GameObject>(room, "triggerWall").activeInHierarchy) return "no wall";
+            if (room.useTriggerWall && !room.triggerWall.activeInHierarchy) return "no wall";
             if (!Fights(room) || boss == null) return "no fight";
             int bosses = SceneThings.All<Boss>().Length;
             if (bosses != 1) return bosses + " bosses";
@@ -434,7 +433,7 @@ namespace WolMultiplayer.AutoTest
             if (GameController.cameraController.overrideCameraUpdate) return "the camera is still under way";
             if (!boss.healthBar.gameObject.activeInHierarchy || boss.healthBar.GetComponentsInChildren<UnityEngine.UI.Graphic>().Any(g => g.canvasRenderer.GetAlpha() < 0.9f))
                 return "the boss's bar is not shown";
-            if (((UnityEngine.UI.Text)AccessTools.Field(typeof(EnemyHealthBar), "enemyNameText").GetValue(boss.healthBar)).text.Length == 0) return "no name on the bar";
+            if ((boss.healthBar.enemyNameText).text.Length == 0) return "no name on the bar";
             if (!_last && boss.health.invulnerable) return "the boss cannot be hurt";
             if (boss is FinalBoss last)
             {
@@ -457,7 +456,7 @@ namespace WolMultiplayer.AutoTest
             if (!_behind || !_told) return;
             _behind = false;
             _nobody = _first == null;
-            if (!_nobody) Crossed.Invoke(_room, new object[] { _first! });
+            if (!_nobody) _room!.OnTriggerEnter2D(_first!);
         }
 
         private static bool HoldBack(Collider2D __0)

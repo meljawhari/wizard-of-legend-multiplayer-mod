@@ -1062,7 +1062,7 @@ namespace WolMultiplayer.Tests
             foreach (var kind in new[] { StatusKind.Burn, StatusKind.Slow, StatusKind.Poison, StatusKind.Chaos })
             {
                 T.Equal(kind != StatusKind.Chaos, new EnemyStatus { Kind = kind }.SoundsNow, kind + " as it begins: of chaos the game plays nothing then");
-                T.Equal(kind == StatusKind.Poison || kind == StatusKind.Chaos, new EnemyStatus { Kind = kind, Again = true }.SoundsNow, kind + " that is made longer");
+                T.Equal(kind != StatusKind.Burn, new EnemyStatus { Kind = kind, Again = true }.SoundsNow, kind + " that is made longer");
                 T.Check(!new EnemyStatus { Kind = kind, Runs = true, Ticks = 3, Sec = 1f }.SoundsNow, kind + " that somebody who joins finds");
                 T.Check(!new EnemyStatus { Kind = kind, Runs = true }.SoundsNow, kind + " that is over");
             }

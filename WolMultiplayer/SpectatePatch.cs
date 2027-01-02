@@ -61,8 +61,6 @@ namespace WolMultiplayer
         private static bool Leading => NetManager.SessionActive && NetManager.IsHost;
         private static bool Following => NetManager.IsConnected && !NetManager.IsHost;
 
-        private static FieldInfo DeadField(string name) => AccessTools.Field(AccessTools.Inner(typeof(Player), "DeadState"), name);
-
         private static void Init(ConfigFile cfg)
         {
             NetManager.Handle(MsgType.FallenState, OnState);
@@ -74,21 +72,21 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            Type dead = AccessTools.Inner(typeof(Player), "DeadState");
-            h.Patch(AccessTools.Method(dead, "OnEnter"),
+            Type dead = AccessTools.Inner(typeof(Player), nameof(Player.DeadState));
+            h.Patch(AccessTools.Method(dead, nameof(Player.DeadState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(Spectate), "DeathPrefix"),
                 finalizer: new HarmonyMethod(typeof(Spectate), "DeathFinalizer"));
-            h.Patch(AccessTools.Method(dead, "HandleResurrect"),
+            h.Patch(AccessTools.Method(dead, nameof(Player.DeadState.HandleResurrect)),
                 prefix: new HarmonyMethod(typeof(Spectate), "ResurrectPrefix"));
-            h.Patch(AccessTools.Method(typeof(GameController), "AllPlayersDead"),
+            h.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.AllPlayersDead)),
                 prefix: new HarmonyMethod(typeof(Spectate), "AllDeadPrefix"));
-            h.Patch(AccessTools.Method(typeof(Ghost), "OtherPlayerDead"),
+            h.Patch(AccessTools.Method(typeof(Ghost), nameof(Ghost.OtherPlayerDead)),
                 prefix: new HarmonyMethod(typeof(Spectate), "WatchedDeadPrefix"));
-            h.Patch(AccessTools.Method(typeof(Ghost), "Update"),
+            h.Patch(AccessTools.Method(typeof(Ghost), nameof(Ghost.Update)),
                 postfix: new HarmonyMethod(typeof(Spectate), "GhostPostfix"));
-            h.Patch(AccessTools.Method(AccessTools.Inner(typeof(Ghost), "MoveOnState"), "OnEnter"),
+            h.Patch(AccessTools.Method(AccessTools.Inner(typeof(Ghost), nameof(Ghost.MoveOnState)), nameof(Ghost.MoveOnState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(Spectate), "MoveOnPrefix"));
-            h.Patch(AccessTools.Method(typeof(SoulPowerup), "OnTriggerStay2D"),
+            h.Patch(AccessTools.Method(typeof(SoulPowerup), nameof(SoulPowerup.OnTriggerStay2D)),
                 prefix: new HarmonyMethod(typeof(Spectate), "SoulTouchedPrefix"), postfix: new HarmonyMethod(typeof(Spectate), "SoulTouchedPostfix"));
         }
 
@@ -185,7 +183,7 @@ namespace WolMultiplayer
 
         // The ghost does the rest itself in its next Update.
         private static void Remove(Ghost ghost) =>
-            AccessTools.Field(typeof(Ghost), "queueDestroyGhost").SetValue(ghost, true);
+            ghost.queueDestroyGhost = true;
 
         private static void ShowHint()
         {
@@ -288,8 +286,8 @@ namespace WolMultiplayer
 
         private static Fallen HowIs(Player wizard, Ghost? ghost) =>
             ghost != null ? Fallen.Ghost
-            : !(bool)DeadField("resAvailable").GetValue(wizard.fsm.currentState) ? Fallen.Lying
-            : (bool)DeadField("resQueued").GetValue(wizard.fsm.currentState) ? Fallen.GettingUp : Fallen.HasItem;
+            : !((Player.DeadState)wizard.fsm.currentState).resAvailable ? Fallen.Lying
+            : ((Player.DeadState)wizard.fsm.currentState).resQueued ? Fallen.GettingUp : Fallen.HasItem;
 
         private static FallenState Collect()
         {
@@ -445,13 +443,13 @@ namespace WolMultiplayer
         {
             object state = wizard.fsm.currentState;
             bool available = how == Fallen.HasItem || how == Fallen.GettingUp;
-            if (!available && (bool)DeadField("resAvailable").GetValue(state)) Hide(wizard.overheadPrompt);
-            DeadField("resAvailable").SetValue(state, available);
+            if (!available && ((Player.DeadState)state).resAvailable) Hide(wizard.overheadPrompt);
+            ((Player.DeadState)state).resAvailable = available;
             if (how != Fallen.GettingUp || _how[wizard.playerID] == Fallen.GettingUp) return;
             _getsUpWith[wizard.playerID] = wizard.inventory.GetResurrectItem()?.ID;
 
-            if ((bool)DeadField("resQueued").GetValue(state)) return; // the own player pressed the button here
-            DeadField("resQueued").SetValue(state, true);
+            if (((Player.DeadState)state).resQueued) return; // the own player pressed the button here
+            ((Player.DeadState)state).resQueued = true;
             Hide(wizard.overheadPrompt);
             wizard.anim.Play("GetUp", 0, 0f);
             FriendSounds.Play("Resurrect", wizard);
@@ -502,14 +500,14 @@ namespace WolMultiplayer
             string? id = _getsUpWith[wizard.playerID];
             _getsUpWith[wizard.playerID] = null;
             if (id == null || !wizard.inventory.itemDict.TryGetValue(id, out Item its) || !(its is ResurrectItem item) || !item.IsAvailable) return;
-            if (item is PotionPack) AccessTools.Field(typeof(PotionPack), "resurrectUsed").SetValue(item, true);
+            if (item is PotionPack) ((PotionPack)item).resurrectUsed = true;
             item.HandleReset();
         }
 
         private static void ShowCollected(Ghost ghost)
         {
             FriendSounds.Play("Powerup", ghost);
-            var prefab = (GameObject)AccessTools.PropertyGetter(typeof(SoulPowerup), "SoulEffectPrefab").Invoke(null, null);
+            var prefab = SoulPowerup.SoulEffectPrefab;
             var effect = (GameObject)UnityEngine.Object.Instantiate(prefab, ghost.transform.position, Quaternion.identity);
             effect.transform.SetParent(ghost.transform);
         }
@@ -578,7 +576,7 @@ namespace WolMultiplayer
 
         private static void Vanish(PickupItem soul, bool collected)
         {
-            AccessTools.Field(typeof(SoulPowerup), "pickedUp").SetValue(soul, collected);
+            ((SoulPowerup)soul).pickedUp = collected;
             soul.Disable();
         }
 

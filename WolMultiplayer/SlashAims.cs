@@ -33,20 +33,18 @@ namespace WolMultiplayer
             typeof(Enemy.AttackStateRotational), typeof(Rogue.RogueAttackState), typeof(SuperLancer.SuperLancerHundredLanceState), typeof(PoisonPlant.PoisonPlantAttackState)
         };
 
-        private static readonly AccessTools.FieldRef<OrbChargeFamiliar, Vector2> GivenWay = AccessTools.FieldRefAccess<OrbChargeFamiliar, Vector2>("attackVector");
-
         private static void Patch(Harmony h)
         {
             var asks = new HarmonyMethod(typeof(SlashAims), nameof(AsksHost));
-            foreach (var state in States) h.Patch(AccessTools.DeclaredMethod(state, "OnEnter"), transpiler: asks);
+            foreach (var state in States) h.Patch(AccessTools.DeclaredMethod(state, nameof(PoisonPlant.PoisonPlantAttackState.OnEnter)), transpiler: asks);
             foreach (var state in new[] { typeof(ChaosMinion.ChaosMinionAttackState), typeof(LightningMinion.LightningMinionAttackState), typeof(WindMinion.WindMinionAttackState) })
-                h.Patch(AccessTools.DeclaredMethod(state, "OnEnter"), transpiler: asks);
+                h.Patch(AccessTools.DeclaredMethod(state, nameof(WindMinion.WindMinionAttackState.OnEnter)), transpiler: asks);
             // These note only the place.
             foreach (var state in new[] { typeof(FireMinion.FireMinionAttackState), typeof(WaterMinion.WaterMinionAttackState) })
-                h.Patch(AccessTools.DeclaredMethod(state, "OnEnter"), postfix: new HarmonyMethod(typeof(SlashAims), nameof(HostsPlaceOfMinion)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(BasicMinion), "MoveToTargetOrFollowPath"), prefix: new HarmonyMethod(typeof(SlashAims), nameof(WalksUp)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(OrbShootFamiliar.OrbShootAttackState), "OnEnter"), transpiler: asks);
-            h.Patch(AccessTools.DeclaredMethod(typeof(OrbChargeFamiliar.OrbChargeAttackState), "OnEnter"),
+                h.Patch(AccessTools.DeclaredMethod(state, nameof(WaterMinion.WaterMinionAttackState.OnEnter)), postfix: new HarmonyMethod(typeof(SlashAims), nameof(HostsPlaceOfMinion)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(BasicMinion), nameof(BasicMinion.MoveToTargetOrFollowPath)), prefix: new HarmonyMethod(typeof(SlashAims), nameof(WalksUp)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(OrbShootFamiliar.OrbShootAttackState), nameof(OrbShootFamiliar.OrbShootAttackState.OnEnter)), transpiler: asks);
+            h.Patch(AccessTools.DeclaredMethod(typeof(OrbChargeFamiliar.OrbChargeAttackState), nameof(OrbChargeFamiliar.OrbChargeAttackState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(SlashAims), nameof(TakesHostsWay)), postfix: new HarmonyMethod(typeof(SlashAims), nameof(TellsItsWay)));
         }
 
@@ -103,7 +101,7 @@ namespace WolMultiplayer
         // The game itself goes by a way that is given before it looks for one.
         private static void TakesHostsWay(OrbChargeFamiliar ___parent)
         {
-            if (NetManager.IsConnected && !NetManager.IsHost && EnemyStateSync.HostPointed(___parent, out var aim)) GivenWay(___parent) = aim;
+            if (NetManager.IsConnected && !NetManager.IsHost && EnemyStateSync.HostPointed(___parent, out var aim)) ___parent.attackVector = aim;
         }
 
         private static void TellsItsWay(OrbChargeFamiliar ___parent, Vector3 ___targetVector)

@@ -23,7 +23,7 @@ namespace WolMultiplayer
         }
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(Player.UseAquaPrison), "SetEmpowered"),
+            h.Patch(AccessTools.Method(typeof(Player.UseAquaPrison), nameof(Player.UseAquaPrison.SetEmpowered)),
                 prefix: new HarmonyMethod(typeof(UpgradeWaits), nameof(Before)),
                 postfix: new HarmonyMethod(typeof(UpgradeWaits), nameof(After)));
 

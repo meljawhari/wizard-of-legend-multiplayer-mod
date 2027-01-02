@@ -14,7 +14,7 @@ namespace WolMultiplayer
         private static bool _came; // host: with the purchase that runs now
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(HealRestock), "OnBuyEvent"), postfix: new HarmonyMethod(typeof(PotionBack), nameof(After)));
+            h.Patch(AccessTools.Method(typeof(HealRestock), nameof(HealRestock.OnBuyEvent)), postfix: new HarmonyMethod(typeof(PotionBack), nameof(After)));
 
         // Also after SharedRelics.PotionOnce has kept a second wizard's relic from it: that one has made none in this place.
         private static void After(HealStoreItem __0, HealStoreItem ___newHealItem)

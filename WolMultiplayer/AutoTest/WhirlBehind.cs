@@ -33,7 +33,7 @@ namespace WolMultiplayer.AutoTest
         internal WhirlBehind()
         {
             _running = this;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWhirlwind), "Update"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWhirlwind), nameof(Player.UseWhirlwind.Update)),
                 prefix: new HarmonyMethod(typeof(WhirlBehind), nameof(StaysInIt)), postfix: new HarmonyMethod(typeof(WhirlBehind), nameof(Looked)));
         }
 

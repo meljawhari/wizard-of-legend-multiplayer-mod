@@ -15,37 +15,25 @@ namespace WolMultiplayer
     {
         private const float WorthTelling = 10f; // degrees
 
-        private static readonly AccessTools.FieldRef<Archer, Transform> Bow = AccessTools.FieldRefAccess<Archer, Transform>("bowArm");
-        private static readonly AccessTools.FieldRef<Archer, TargetLine> Line = AccessTools.FieldRefAccess<Archer, TargetLine>("targetLine");
-        private static readonly AccessTools.FieldRef<SuperArcher, Transform> SuperBow = AccessTools.FieldRefAccess<SuperArcher, Transform>("bowArm");
-        private static readonly AccessTools.FieldRef<SuperArcher, TargetLine> SuperLine = AccessTools.FieldRefAccess<SuperArcher, TargetLine>("mainTargetLine");
-        private static readonly AccessTools.FieldRef<SuperArcher.SuperArcherSpreadShotState, bool> FanLocked =
-            AccessTools.FieldRefAccess<SuperArcher.SuperArcherSpreadShotState, bool>("lineLocked");
-
         /// <summary>The line that shows where its one arrow, or its row of them, will go.</summary>
         internal static TargetLine? LineOf(Enemy archer) =>
-            archer is SuperArcher super ? SuperLine(super) : archer is Archer usual ? Line(usual) : null;
+            archer is SuperArcher super ? super.mainTargetLine : archer is Archer usual ? usual.targetLine : null;
 
         private static void Patch(Harmony h)
         {
             foreach (var shot in new[] { typeof(Archer.ArcherAttackSkillState), typeof(FrostArcher.FrostArcherAttackState),
                          typeof(SuperArcher.SuperArcherAttackState), typeof(SuperArcher.SuperArcherSpreadShotState) })
-                h.Patch(AccessTools.DeclaredMethod(shot, "Update"),
+                h.Patch(AccessTools.DeclaredMethod(shot, nameof(SuperArcher.SuperArcherSpreadShotState.Update)),
                     prefix: new HarmonyMethod(typeof(ArcherAim), nameof(TakeHostsAim)),
                     postfix: new HarmonyMethod(typeof(ArcherAim), nameof(TellAim)));
         }
 
-        private static readonly AccessTools.FieldRef<SuperArcher.SuperArcherSpreadShotState, int> FanDraws =
-            AccessTools.FieldRefAccess<SuperArcher.SuperArcherSpreadShotState, int>("chargeStopwatchID");
-        private static readonly AccessTools.FieldRef<SuperArcher.SuperArcherSpreadShotState, int> FanHolds =
-            AccessTools.FieldRefAccess<SuperArcher.SuperArcherSpreadShotState, int>("chargeDelayStopwatchID");
-
         /// <summary>Guest: the host's fan has flown, so in its next step the copy's does too, the way the host held it.</summary>
         internal static void LetFly(SuperArcher.SuperArcherSpreadShotState fan)
         {
-            ChaosStopwatch.Stop(FanDraws(fan));
-            ChaosStopwatch.Stop(FanHolds(fan));
-            FanLocked(fan) = true;
+            ChaosStopwatch.Stop(fan.chargeStopwatchID);
+            ChaosStopwatch.Stop(fan.chargeDelayStopwatchID);
+            fan.lineLocked = true;
         }
 
         /// <summary>It follows its target no more and has not shot everything yet. aim: which way it holds its bow.</summary>
@@ -64,7 +52,7 @@ namespace WolMultiplayer
                     return bow.lineLocked && !bow.projectileReleased;
                 case SuperArcher.SuperArcherSpreadShotState fan:
                     aim = fan.aimVector;
-                    return FanLocked(fan) && !fan.projectileReleased;
+                    return fan.lineLocked && !fan.projectileReleased;
                 default:
                     aim = Vector2.zero;
                     return false;
@@ -93,19 +81,19 @@ namespace WolMultiplayer
                 case Archer.ArcherAttackSkillState bow:
                     bow.aimVector = aim;
                     bow.armVector = arm;
-                    Bow(bow.parent).localEulerAngles = arm;
-                    Line(bow.parent).aimVector = aim;
+                    bow.parent.bowArm.localEulerAngles = arm;
+                    bow.parent.targetLine.aimVector = aim;
                     break;
                 case SuperArcher.SuperArcherAttackState bow:
                     bow.aimVector = aim;
                     bow.armVector = arm;
-                    SuperBow(bow.parent).localEulerAngles = arm;
-                    SuperLine(bow.parent).aimVector = aim;
+                    bow.parent.bowArm.localEulerAngles = arm;
+                    bow.parent.mainTargetLine.aimVector = aim;
                     break;
                 case SuperArcher.SuperArcherSpreadShotState fan:
                     fan.aimVector = aim;
                     fan.armVector = arm;
-                    SuperBow(fan.parent).localEulerAngles = arm;
+                    fan.parent.bowArm.localEulerAngles = arm;
                     fan.parent.SetTargetLineVector(aim);
                     break;
             }

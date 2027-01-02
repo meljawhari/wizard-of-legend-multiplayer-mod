@@ -31,7 +31,7 @@ namespace WolMultiplayer.AutoTest
         private static void WatchVolleys()
         {
             ForgetTheLooks();
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Mage.BaseSpreadShotState), "CreateProjectile"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ShardMade)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Mage.BaseSpreadShotState), nameof(Mage.BaseSpreadShotState.CreateProjectile)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ShardMade)));
         }
 
         private static void ForgetTheLooks()
@@ -102,9 +102,9 @@ namespace WolMultiplayer.AutoTest
 
         private static void WatchTheHand()
         {
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthClap), "OnImpact"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthClap), nameof(EarthClap.OnImpact)),
                 prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(HandStrikes)) { priority = Priority.Last });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthClap), "PelletExplosion"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthClap), nameof(EarthClap.PelletExplosion)),
                 prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(StonesFly)));
             ForgetTheHand();
         }

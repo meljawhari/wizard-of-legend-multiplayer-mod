@@ -34,22 +34,20 @@ namespace WolMultiplayer
             typeof(Player.ShootChargedArrowState), typeof(Player.ShootBallLightningState)
         };
 
-        private static readonly System.Reflection.MethodInfo Charge = AccessTools.DeclaredMethod(typeof(Player.ProjectileChargeAttackState), "AddProjectileCharge"),
-                                                             Shoot = AccessTools.DeclaredMethod(typeof(Player.UseChaosBall), "PlayChargeEffects"),
-                                                             ChargeNova = AccessTools.DeclaredMethod(typeof(Player.UseShockNova), "AddCharge");
-        internal static readonly AccessTools.FieldRef<Player.UseShockNova, ShockNova> NovaOf = AccessTools.FieldRefAccess<Player.UseShockNova, ShockNova>("currentSN");
+        private static readonly System.Reflection.MethodInfo Shoot = AccessTools.DeclaredMethod(typeof(Player.UseChaosBall), nameof(Player.UseChaosBall.PlayChargeEffects)),
+                                                             ChargeNova = AccessTools.DeclaredMethod(typeof(Player.UseShockNova), nameof(Player.UseShockNova.AddCharge));
 
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(BallNeedles), name);
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileChargeAttackState), "OnEnter"), prefix: Own(nameof(Begins)));
-            foreach (var arcana in Charging) yield return () => h.Patch(AccessTools.DeclaredMethod(arcana, "AddProjectileCharge"), prefix: Own(nameof(MayCharge)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileChargeAttackState), nameof(Player.ProjectileChargeAttackState.OnEnter)), prefix: Own(nameof(Begins)));
+            foreach (var arcana in Charging) yield return () => h.Patch(AccessTools.DeclaredMethod(arcana, nameof(Player.UseChaosBall.AddProjectileCharge)), prefix: Own(nameof(MayCharge)));
             yield return () => h.Patch(Shoot, prefix: Own(nameof(MayShoot)), postfix: Own(nameof(HasShot)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileHoldAttackState), "Update"), postfix: Own(nameof(CatchUp)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), "OnEnter"), prefix: Own(nameof(Begins)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileHoldAttackState), nameof(Player.ProjectileHoldAttackState.Update)), postfix: Own(nameof(CatchUp)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), nameof(Player.UseShockNova.OnEnter)), prefix: Own(nameof(Begins)));
             yield return () => h.Patch(ChargeNova, prefix: Own(nameof(MayChargeNova)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), "HandleHoldButton"), postfix: Own(nameof(CatchUpNova)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), "ExecuteSkill"), prefix: Own(nameof(CatchUpNova))); // it goes off in there
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), nameof(Player.UseShockNova.HandleHoldButton)), postfix: Own(nameof(CatchUpNova)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), nameof(Player.UseShockNova.ExecuteSkill)), prefix: Own(nameof(CatchUpNova))); // it goes off in there
         }
 
         private static void OnSessionEnd() => System.Array.Clear(_told, 0, _told.Length);
@@ -108,7 +106,7 @@ namespace WolMultiplayer
         /// <summary>Another's copy: this arcana charges, and what its player's own screen has said so far does not fill it. The Chaos Ball shoots on when it is full.</summary>
         internal static bool MayGetMore(Player.SkillState arcana, int slot)
         {
-            if (arcana is Player.UseShockNova nova) return !nova.isUltimate && TakesMore(NovaOf(nova));
+            if (arcana is Player.UseShockNova nova) return !nova.isUltimate && TakesMore(nova.currentSN);
             if (!(arcana is Player.ProjectileChargeAttackState ball) || System.Array.IndexOf(Charging, ball.GetType()) < 0) return false;
             _told[slot].Hear(NetManager.RemoteInputs[slot].Shot, NetManager.RemoteInputs[slot].Balls);
             return ball is Player.UseChaosBall || _told[slot].Told < Charges(ball);
@@ -119,18 +117,18 @@ namespace WolMultiplayer
         // A full one, and the four of the signature, take no more: the game asks on, and it changes nothing.
         private static bool TakesMore(ShockNova? nova) => nova != null && nova.currentCharge < nova.maxCharge;
 
-        private static bool MayChargeNova(Player.UseShockNova __instance) => __instance.isUltimate || !TakesMore(NovaOf(__instance)) || Beat(__instance, false, int.MaxValue); // it only charges
+        private static bool MayChargeNova(Player.UseShockNova __instance) => __instance.isUltimate || !TakesMore(__instance.currentSN) || Beat(__instance, false, int.MaxValue); // it only charges
 
         private static void CatchUpNova(Player.UseShockNova __instance)
         {
             int slot = SlotOf(__instance);
             if (slot < 0 || slot == NetManager.OwnSlot || __instance.isUltimate) return;
             _told[slot].Hear(NetManager.RemoteInputs[slot].Shot, NetManager.RemoteInputs[slot].Balls);
-            while ((NetManager.IsHost ? _told[slot].Owes : _told[slot].IsBehind) && TakesMore(NovaOf(__instance)))
+            while ((NetManager.IsHost ? _told[slot].Owes : _told[slot].IsBehind) && TakesMore(__instance.currentSN))
             {
                 int before = _told[slot].Beats;
                 _owing = true;
-                try { ChargeNova.Invoke(__instance, null); }
+                try { __instance.AddCharge(); }
                 finally { _owing = false; }
                 if (_told[slot].Beats == before) return;
                 ThrottledLog.Info("beat-owed", $"[Shots] P{slot}: charge {before + 1} of {__instance.skillID}, as on its player's own screen");
@@ -178,7 +176,8 @@ namespace WolMultiplayer
                 try
                 {
                     if (shoots) ball.fullyCharged = true;
-                    (shoots ? Shoot : Charge).Invoke(ball, null);
+                    if (shoots) ((Player.UseChaosBall)ball).PlayChargeEffects();
+                    else ball.AddProjectileCharge();
                 }
                 finally
                 {

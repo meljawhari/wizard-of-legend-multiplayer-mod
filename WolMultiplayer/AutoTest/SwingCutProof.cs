@@ -77,7 +77,7 @@ namespace WolMultiplayer.AutoTest
             GuestClaims.BelieveAll = true; // the host did not give it
             var relics = GameController.playerScripts[Swinger].inventory;
             if (!relics.ContainsItem(OnBasicFireArcItem.staticID)) relics.AddItem(OnBasicFireArcItem.staticID, false, true);
-            AccessTools.Field(typeof(OnBasicUseItem), "activationChance").SetValue(relics.GetItem(OnBasicFireArcItem.staticID), 1000f); // else by chance
+            ((OnBasicUseItem)relics.GetItem(OnBasicFireArcItem.staticID)).activationChance = 1000f; // else by chance
         }
 
         protected override void Drive(InputState state)

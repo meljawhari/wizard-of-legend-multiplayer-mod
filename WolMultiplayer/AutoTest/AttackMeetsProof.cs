@@ -364,7 +364,7 @@ namespace WolMultiplayer.AutoTest
         private const int Deadly = 99999;
 
         private const float WindupSec = 2f; // of a guest's boss that is behind: the host's takes 0.75 s at most
-        private static readonly Type Vortex = AccessTools.Inner(typeof(AirBoss), "AirBossVortexState");
+        private static readonly Type Vortex = typeof(AirBoss.AirBossVortexState);
 
         private struct Case
         {
@@ -389,41 +389,41 @@ namespace WolMultiplayer.AutoTest
 
         private static readonly Case[] Cases =
         {
-            new Case { Enemy = "ThunderRogue", State = typeof(ThunderRogue.ThunderRogueTeleStrikeState), Handler = "OnTargetHit" },
-            new Case { Enemy = "ThunderRogue", State = typeof(ThunderRogue.ThunderRogueTeleStrikeState), Handler = "OnTargetHit", Late = true },
-            new Case { Enemy = "ThunderRogue", State = typeof(ThunderRogue.ThunderRogueTeleStabState), Handler = "OnTargetHit", After = 0.2f },
-            new Case { Enemy = "ThunderRogue", State = typeof(ThunderRogue.ThunderRogueTeleStabState), Handler = "OnTargetHit", After = 0.2f, Ended = true },
-            new Case { Enemy = "ThunderKnight", State = typeof(ThunderKnight.ThunderKnightThunderChargeState), Handler = "OnTargetHit" },
-            new Case { Enemy = "EarthLancer", State = typeof(EarthLancer.EarthLancerDrillChargeState), Handler = "OnTargetHit" },
-            new Case { Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), Handler = "OnTargetHit", Once = "rollStarted" },
-            new Case { Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), Handler = "OnTargetHit", Once = "rollStarted", Stunned = true },
-            new Case { Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), Handler = "OnTargetHit", Once = "rollStarted", Slow = true },
-            new Case { Enemy = "Blob", State = typeof(Blob.BlobAttackState), Handler = "CheckCollision" },
-            new Case { Enemy = "Blob", State = typeof(Blob.BlobAttackState), Handler = "CheckCollision", Struck = true },
-            new Case { Enemy = "SuperBlob", State = typeof(SuperBlob.SuperBlobAttackState), Handler = "OnTargetHit" },
-            new Case { Enemy = "MimicEnemy", State = typeof(MimicEnemy.MimicAttackState), Handler = "CheckCollision" },
-            new Case { Enemy = "Cyclops", State = typeof(Cyclops.CyclopsAttackState), Handler = "OnLaserHit" },
-            new Case { Enemy = "SuperKnight", State = typeof(SuperKnight.SuperKnightLungeState), Handler = "OnAttackHit" },
-            new Case { Enemy = "Rogue", State = typeof(Rogue.RogueLungeState), Handler = "StopLunge" },
-            new Case { Enemy = "Blob", State = typeof(Blob.BlobAttackState), Handler = "CheckCollision", Thing = true },
-            new Case { Enemy = "SuperBlob", State = typeof(SuperBlob.SuperBlobAttackState), Handler = "OnTargetHit", Thing = true },
-            new Case { Enemy = "MimicEnemy", State = typeof(MimicEnemy.MimicAttackState), Handler = "CheckCollision", Thing = true },
-            new Case { Enemy = "Cyclops", State = typeof(Cyclops.CyclopsAttackState), Handler = "OnLaserHit", Thing = true },
-            new Case { Enemy = "Rogue", State = typeof(Rogue.RogueLungeState), Handler = "StopLunge", Thing = true },
-            new Case { Enemy = "ThunderRogue", State = typeof(ThunderRogue.ThunderRogueTeleStrikeState), Handler = "OnTargetHit", Thing = true },
-            new Case { Enemy = "ThunderKnight", State = typeof(ThunderKnight.ThunderKnightThunderChargeState), Handler = "OnTargetHit", Thing = true },
-            new Case { Enemy = "EarthLancer", State = typeof(EarthLancer.EarthLancerDrillChargeState), Handler = "OnTargetHit", Thing = true },
-            new Case { Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), Handler = "OnTargetHit", Once = "rollStarted", Thing = true },
-            new Case { Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), Handler = "OnTargetHit", Once = "rollStarted", Stunned = true, Thing = true },
-            new Case { Enemy = "SuperKnight", State = typeof(SuperKnight.SuperKnightLungeState), Handler = "OnAttackHit", Thing = true },
-            new Case { Enemy = "EarthBoss", State = typeof(EarthBoss.EarthBossDrillAttackState), Handler = "OnTargetHit", Room = "EarthBossLevel", Once = "isDashing" },
-            new Case { Enemy = "AirBoss", State = typeof(AirBoss.AirBossTornadoDashState), Handler = "OnTargetHit", Room = "AirBossLevel" },
-            new Case { Enemy = "FireBoss", State = typeof(FireBoss.FireBossFireDashState), Handler = "OnTargetHit", Room = "FireBossLevel" },
+            new Case { Enemy = "ThunderRogue", State = typeof(ThunderRogue.ThunderRogueTeleStrikeState), Handler = nameof(ThunderRogue.ThunderRogueTeleStrikeState.OnTargetHit) },
+            new Case { Enemy = "ThunderRogue", State = typeof(ThunderRogue.ThunderRogueTeleStrikeState), Handler = nameof(ThunderRogue.ThunderRogueTeleStrikeState.OnTargetHit), Late = true },
+            new Case { Enemy = "ThunderRogue", State = typeof(ThunderRogue.ThunderRogueTeleStabState), Handler = nameof(ThunderRogue.ThunderRogueTeleStabState.OnTargetHit), After = 0.2f },
+            new Case { Enemy = "ThunderRogue", State = typeof(ThunderRogue.ThunderRogueTeleStabState), Handler = nameof(ThunderRogue.ThunderRogueTeleStabState.OnTargetHit), After = 0.2f, Ended = true },
+            new Case { Enemy = "ThunderKnight", State = typeof(ThunderKnight.ThunderKnightThunderChargeState), Handler = nameof(ThunderKnight.ThunderKnightThunderChargeState.OnTargetHit) },
+            new Case { Enemy = "EarthLancer", State = typeof(EarthLancer.EarthLancerDrillChargeState), Handler = nameof(EarthLancer.EarthLancerDrillChargeState.OnTargetHit) },
+            new Case { Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), Handler = nameof(BlobRoller.BlobRollState.OnTargetHit), Once = "rollStarted" },
+            new Case { Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), Handler = nameof(BlobRoller.BlobRollState.OnTargetHit), Once = "rollStarted", Stunned = true },
+            new Case { Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), Handler = nameof(BlobRoller.BlobRollState.OnTargetHit), Once = "rollStarted", Slow = true },
+            new Case { Enemy = "Blob", State = typeof(Blob.BlobAttackState), Handler = nameof(Blob.BlobAttackState.CheckCollision) },
+            new Case { Enemy = "Blob", State = typeof(Blob.BlobAttackState), Handler = nameof(Blob.BlobAttackState.CheckCollision), Struck = true },
+            new Case { Enemy = "SuperBlob", State = typeof(SuperBlob.SuperBlobAttackState), Handler = nameof(SuperBlob.SuperBlobAttackState.OnTargetHit) },
+            new Case { Enemy = "MimicEnemy", State = typeof(MimicEnemy.MimicAttackState), Handler = nameof(MimicEnemy.MimicAttackState.CheckCollision) },
+            new Case { Enemy = "Cyclops", State = typeof(Cyclops.CyclopsAttackState), Handler = nameof(Cyclops.CyclopsAttackState.OnLaserHit) },
+            new Case { Enemy = "SuperKnight", State = typeof(SuperKnight.SuperKnightLungeState), Handler = nameof(SuperKnight.SuperKnightLungeState.OnAttackHit) },
+            new Case { Enemy = "Rogue", State = typeof(Rogue.RogueLungeState), Handler = nameof(Rogue.RogueLungeState.StopLunge) },
+            new Case { Enemy = "Blob", State = typeof(Blob.BlobAttackState), Handler = nameof(Blob.BlobAttackState.CheckCollision), Thing = true },
+            new Case { Enemy = "SuperBlob", State = typeof(SuperBlob.SuperBlobAttackState), Handler = nameof(SuperBlob.SuperBlobAttackState.OnTargetHit), Thing = true },
+            new Case { Enemy = "MimicEnemy", State = typeof(MimicEnemy.MimicAttackState), Handler = nameof(MimicEnemy.MimicAttackState.CheckCollision), Thing = true },
+            new Case { Enemy = "Cyclops", State = typeof(Cyclops.CyclopsAttackState), Handler = nameof(Cyclops.CyclopsAttackState.OnLaserHit), Thing = true },
+            new Case { Enemy = "Rogue", State = typeof(Rogue.RogueLungeState), Handler = nameof(Rogue.RogueLungeState.StopLunge), Thing = true },
+            new Case { Enemy = "ThunderRogue", State = typeof(ThunderRogue.ThunderRogueTeleStrikeState), Handler = nameof(ThunderRogue.ThunderRogueTeleStrikeState.OnTargetHit), Thing = true },
+            new Case { Enemy = "ThunderKnight", State = typeof(ThunderKnight.ThunderKnightThunderChargeState), Handler = nameof(ThunderKnight.ThunderKnightThunderChargeState.OnTargetHit), Thing = true },
+            new Case { Enemy = "EarthLancer", State = typeof(EarthLancer.EarthLancerDrillChargeState), Handler = nameof(EarthLancer.EarthLancerDrillChargeState.OnTargetHit), Thing = true },
+            new Case { Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), Handler = nameof(BlobRoller.BlobRollState.OnTargetHit), Once = "rollStarted", Thing = true },
+            new Case { Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), Handler = nameof(BlobRoller.BlobRollState.OnTargetHit), Once = "rollStarted", Stunned = true, Thing = true },
+            new Case { Enemy = "SuperKnight", State = typeof(SuperKnight.SuperKnightLungeState), Handler = nameof(SuperKnight.SuperKnightLungeState.OnAttackHit), Thing = true },
+            new Case { Enemy = "EarthBoss", State = typeof(EarthBoss.EarthBossDrillAttackState), Handler = nameof(EarthBoss.EarthBossDrillAttackState.OnTargetHit), Room = "EarthBossLevel", Once = "isDashing" },
+            new Case { Enemy = "AirBoss", State = typeof(AirBoss.AirBossTornadoDashState), Handler = nameof(AirBoss.AirBossTornadoDashState.OnTargetHit), Room = "AirBossLevel" },
+            new Case { Enemy = "FireBoss", State = typeof(FireBoss.FireBossFireDashState), Handler = nameof(FireBoss.FireBossFireDashState.OnTargetHit), Room = "FireBossLevel" },
             // In one room one after the other. -behind first: then this fight has had no vortex yet.
-            new Case { Enemy = "AirBoss", State = Vortex, Handler = "OnHit", Room = "AirBossLevel", Behind = true },
-            new Case { Enemy = "AirBoss", State = Vortex, Handler = "OnHit", Room = "AirBossLevel" },
-            new Case { Enemy = "AirBoss", State = Vortex, Handler = "OnHit", Room = "AirBossLevel", HostsOwn = true },
-            new Case { Enemy = "AirBoss", State = Vortex, Handler = "OnHit", Room = "AirBossLevel", Lost = true },
+            new Case { Enemy = "AirBoss", State = Vortex, Handler = nameof(AirBoss.AirBossVortexState.OnHit), Room = "AirBossLevel", Behind = true },
+            new Case { Enemy = "AirBoss", State = Vortex, Handler = nameof(AirBoss.AirBossVortexState.OnHit), Room = "AirBossLevel" },
+            new Case { Enemy = "AirBoss", State = Vortex, Handler = nameof(AirBoss.AirBossVortexState.OnHit), Room = "AirBossLevel", HostsOwn = true },
+            new Case { Enemy = "AirBoss", State = Vortex, Handler = nameof(AirBoss.AirBossVortexState.OnHit), Room = "AirBossLevel", Lost = true },
         };
 
         private struct PartCase
@@ -552,90 +552,90 @@ namespace WolMultiplayer.AutoTest
 
         private static readonly PartCase[] InParts =
         {
-            new PartCase { Name = "BlobSpitter-volley-killed", Enemy = "BlobSpitter", State = typeof(BlobSpitter.BlobSpitState), Make = "CreateThrownBlob", Clock = "shotStopwatchID" },
-            new PartCase { Name = "BlobSpitter-volley-late", Enemy = "BlobSpitter", State = typeof(BlobSpitter.BlobSpitState), Make = "CreateThrownBlob", Clock = "shotStopwatchID", Late = true },
-            new PartCase { Name = "BlobSpitter-volley-stunned", Enemy = "BlobSpitter", State = typeof(BlobSpitter.BlobSpitState), Make = "CreateThrownBlob", Clock = "shotStopwatchID", Stuns = true },
-            new PartCase { Name = "FlameZoneEnemy-fire-killed", Enemy = "FlameZoneEnemy", State = typeof(FlameZoneEnemy.FlameZoneAttackState), Make = "CreateThrownFireball", Clock = "atkStopwatchID" },
-            new PartCase { Name = "WindZoneEnemy-arrows-behind-killed", Enemy = "WindZoneEnemy", State = typeof(WindZoneEnemy.WindZoneAttackState), Make = "CreateArrow", Clock = "shotStopwatchID", Behind = true },
-            new PartCase { Name = "FlameZoneEnemy-fire-stunned", Enemy = "FlameZoneEnemy", State = typeof(FlameZoneEnemy.FlameZoneAttackState), Make = "CreateThrownFireball", Clock = "atkStopwatchID", Stuns = true },
-            new PartCase { Name = "EarthZoneEnemy-waves-late", Enemy = "EarthZoneEnemy", State = typeof(EarthZoneEnemy.EarthZoneAttackState), Make = "CreateEarthWave", Clock = "enterStopwatchID", Late = true, First = true, Echoes = true },
-            new PartCase { Name = "EarthZoneEnemy-waves-late-stunned", Enemy = "EarthZoneEnemy", State = typeof(EarthZoneEnemy.EarthZoneAttackState), Make = "CreateEarthWave", Clock = "enterStopwatchID", Late = true, First = true, Stuns = true },
-            new PartCase { Name = "FrostZoneEnemy-ice-doomed", Enemy = "FrostZoneEnemy", State = typeof(FrostZoneEnemy.FrostZoneAttackState), Make = "CreateFrostStab", Clock = "enterStopwatchID", First = true, Doomed = true },
+            new PartCase { Name = "BlobSpitter-volley-killed", Enemy = "BlobSpitter", State = typeof(BlobSpitter.BlobSpitState), Make = nameof(BlobSpitter.BlobSpitState.CreateThrownBlob), Clock = nameof(BlobSpitter.BlobSpitState.shotStopwatchID) },
+            new PartCase { Name = "BlobSpitter-volley-late", Enemy = "BlobSpitter", State = typeof(BlobSpitter.BlobSpitState), Make = nameof(BlobSpitter.BlobSpitState.CreateThrownBlob), Clock = nameof(BlobSpitter.BlobSpitState.shotStopwatchID), Late = true },
+            new PartCase { Name = "BlobSpitter-volley-stunned", Enemy = "BlobSpitter", State = typeof(BlobSpitter.BlobSpitState), Make = nameof(BlobSpitter.BlobSpitState.CreateThrownBlob), Clock = nameof(BlobSpitter.BlobSpitState.shotStopwatchID), Stuns = true },
+            new PartCase { Name = "FlameZoneEnemy-fire-killed", Enemy = "FlameZoneEnemy", State = typeof(FlameZoneEnemy.FlameZoneAttackState), Make = nameof(FlameZoneEnemy.FlameZoneAttackState.CreateThrownFireball), Clock = nameof(FlameZoneEnemy.FlameZoneAttackState.atkStopwatchID) },
+            new PartCase { Name = "WindZoneEnemy-arrows-behind-killed", Enemy = "WindZoneEnemy", State = typeof(WindZoneEnemy.WindZoneAttackState), Make = nameof(WindZoneEnemy.WindZoneAttackState.CreateArrow), Clock = nameof(WindZoneEnemy.WindZoneAttackState.shotStopwatchID), Behind = true },
+            new PartCase { Name = "FlameZoneEnemy-fire-stunned", Enemy = "FlameZoneEnemy", State = typeof(FlameZoneEnemy.FlameZoneAttackState), Make = nameof(FlameZoneEnemy.FlameZoneAttackState.CreateThrownFireball), Clock = nameof(FlameZoneEnemy.FlameZoneAttackState.atkStopwatchID), Stuns = true },
+            new PartCase { Name = "EarthZoneEnemy-waves-late", Enemy = "EarthZoneEnemy", State = typeof(EarthZoneEnemy.EarthZoneAttackState), Make = nameof(EarthZoneEnemy.EarthZoneAttackState.CreateEarthWave), Clock = nameof(EarthZoneEnemy.EarthZoneAttackState.enterStopwatchID), Late = true, First = true, Echoes = true },
+            new PartCase { Name = "EarthZoneEnemy-waves-late-stunned", Enemy = "EarthZoneEnemy", State = typeof(EarthZoneEnemy.EarthZoneAttackState), Make = nameof(EarthZoneEnemy.EarthZoneAttackState.CreateEarthWave), Clock = nameof(EarthZoneEnemy.EarthZoneAttackState.enterStopwatchID), Late = true, First = true, Stuns = true },
+            new PartCase { Name = "FrostZoneEnemy-ice-doomed", Enemy = "FrostZoneEnemy", State = typeof(FrostZoneEnemy.FrostZoneAttackState), Make = nameof(FrostZoneEnemy.FrostZoneAttackState.CreateFrostStab), Clock = nameof(FrostZoneEnemy.FrostZoneAttackState.enterStopwatchID), First = true, Doomed = true },
             new PartCase { Name = "FrostZoneEnemy-blades-killed", Enemy = "FrostZoneEnemy", State = typeof(FrostZoneEnemy.FrostZoneAttackState), Make = "", Sound = "IceSwordSwing", Stuns = true, Dies = true, Soon = true, Blades = true },
             new PartCase { Name = "FrostZoneEnemy-blades-stunned", Enemy = "FrostZoneEnemy", State = typeof(FrostZoneEnemy.FrostZoneAttackState), Make = "", Sound = "IceSwordSwing", Stuns = true, Soon = true, Blades = true },
-            new PartCase { Name = "LaserOrb-lasers-doomed", Enemy = "LaserOrb", State = typeof(LaserOrb.LaserOrbAttackState), Make = "CreateLasers", First = true, Doomed = true, InFirstFrame = true },
-            new PartCase { Name = "LaserOrb-lasers-doomed-before", Enemy = "LaserOrb", State = typeof(LaserOrb.LaserOrbAttackState), Make = "CreateLasers", First = true, Doomed = true, InFirstFrame = true, Early = true, DeathComes = 0.2f },
-            new PartCase { Name = "EarthZoneEnemy-waves-doomed", Enemy = "EarthZoneEnemy", State = typeof(EarthZoneEnemy.EarthZoneAttackState), Make = "CreateEarthWave", Clock = "enterStopwatchID", First = true, Doomed = true },
-            new PartCase { Name = "SkeletonMage-volley-doomed", Enemy = "SkeletonMage", State = typeof(Mage.MageSpreadShotState), MakeIn = typeof(Mage.BaseSpreadShotState), Make = "CreateProjectile", After = 1, Every = 0.1f, DeathComes = 0.15f, Doomed = true },
-            new PartCase { Name = "NeutralArcher-shot-doomed", Enemy = "Archer", State = typeof(Archer.NeutralArcherAttackState), MakeIn = typeof(Archer.ArcherAttackSkillState), Make = "ReleaseProjectile", Clock = "chargeDelayStopwatchID", First = true, Doomed = true },
-            new PartCase { Name = "NeutralArcher-shot-doomed-stood", Enemy = "Archer", State = typeof(Archer.NeutralArcherAttackState), MakeIn = typeof(Archer.ArcherAttackSkillState), Make = "ReleaseProjectile", Clock = "chargeDelayStopwatchID", First = true, Doomed = true, Stands = true },
-            new PartCase { Name = "FrostZoneEnemy-ice-doomed-stood", Enemy = "FrostZoneEnemy", State = typeof(FrostZoneEnemy.FrostZoneAttackState), Make = "CreateFrostStab", Clock = "enterStopwatchID", First = true, Doomed = true, Stands = true },
-            new PartCase { Name = "Lancer-leap-doomed", Enemy = "Lancer", State = typeof(Lancer.LancerLeapAttackState), Make = "", Sound = "StandardJump", Clock = "windupStopwatchID", First = true, Doomed = true },
-            new PartCase { Name = "Lancer-leap-on-the-dot", Enemy = "Lancer", State = typeof(Lancer.LancerLeapAttackState), Make = "", Sound = "StandardJump", Clock = "windupStopwatchID", First = true, Doomed = true, OnTheDot = true },
+            new PartCase { Name = "LaserOrb-lasers-doomed", Enemy = "LaserOrb", State = typeof(LaserOrb.LaserOrbAttackState), Make = nameof(LaserOrb.LaserOrbAttackState.CreateLasers), First = true, Doomed = true, InFirstFrame = true },
+            new PartCase { Name = "LaserOrb-lasers-doomed-before", Enemy = "LaserOrb", State = typeof(LaserOrb.LaserOrbAttackState), Make = nameof(LaserOrb.LaserOrbAttackState.CreateLasers), First = true, Doomed = true, InFirstFrame = true, Early = true, DeathComes = 0.2f },
+            new PartCase { Name = "EarthZoneEnemy-waves-doomed", Enemy = "EarthZoneEnemy", State = typeof(EarthZoneEnemy.EarthZoneAttackState), Make = nameof(EarthZoneEnemy.EarthZoneAttackState.CreateEarthWave), Clock = nameof(EarthZoneEnemy.EarthZoneAttackState.enterStopwatchID), First = true, Doomed = true },
+            new PartCase { Name = "SkeletonMage-volley-doomed", Enemy = "SkeletonMage", State = typeof(Mage.MageSpreadShotState), MakeIn = typeof(Mage.BaseSpreadShotState), Make = nameof(Mage.BaseSpreadShotState.CreateProjectile), After = 1, Every = 0.1f, DeathComes = 0.15f, Doomed = true },
+            new PartCase { Name = "NeutralArcher-shot-doomed", Enemy = "Archer", State = typeof(Archer.NeutralArcherAttackState), MakeIn = typeof(Archer.ArcherAttackSkillState), Make = nameof(Archer.ArcherAttackSkillState.ReleaseProjectile), Clock = nameof(Archer.NeutralArcherAttackState.chargeDelayStopwatchID), First = true, Doomed = true },
+            new PartCase { Name = "NeutralArcher-shot-doomed-stood", Enemy = "Archer", State = typeof(Archer.NeutralArcherAttackState), MakeIn = typeof(Archer.ArcherAttackSkillState), Make = nameof(Archer.ArcherAttackSkillState.ReleaseProjectile), Clock = nameof(Archer.NeutralArcherAttackState.chargeDelayStopwatchID), First = true, Doomed = true, Stands = true },
+            new PartCase { Name = "FrostZoneEnemy-ice-doomed-stood", Enemy = "FrostZoneEnemy", State = typeof(FrostZoneEnemy.FrostZoneAttackState), Make = nameof(FrostZoneEnemy.FrostZoneAttackState.CreateFrostStab), Clock = nameof(FrostZoneEnemy.FrostZoneAttackState.enterStopwatchID), First = true, Doomed = true, Stands = true },
+            new PartCase { Name = "Lancer-leap-doomed", Enemy = "Lancer", State = typeof(Lancer.LancerLeapAttackState), Make = "", Sound = "StandardJump", Clock = nameof(Lancer.LancerLeapAttackState.windupStopwatchID), First = true, Doomed = true },
+            new PartCase { Name = "Lancer-leap-on-the-dot", Enemy = "Lancer", State = typeof(Lancer.LancerLeapAttackState), Make = "", Sound = "StandardJump", Clock = nameof(Lancer.LancerLeapAttackState.windupStopwatchID), First = true, Doomed = true, OnTheDot = true },
             new PartCase { Name = "Ghoul-swing-on-the-dot", Enemy = "Ghoul", State = typeof(Enemy.AttackState), Make = "", Sound = "GhoulAttack", First = true, ByPicture = true, Doomed = true, OnTheDot = true },
-            new PartCase { Name = "ThunderZoneEnemy-bomb-late", Enemy = "ThunderZoneEnemy", State = typeof(ThunderZoneEnemy.ThunderZoneAttackState), Make = "ExecuteAttack", Clock = "enterStopwatchID", Late = true, First = true },
-            new PartCase { Name = "SuperLancer-lances-late", Enemy = "SuperLancer", State = typeof(SuperLancer.SuperLancerHundredLanceState), Make = "CreateLanceStab", Late = true, After = 6 },
-            new PartCase { Name = "SuperLancer-lances-as-time-stands", Enemy = "SuperLancer", State = typeof(SuperLancer.SuperLancerHundredLanceState), Make = "CreateLanceStab", After = 9, Slows = true },
-            new PartCase { Name = "WindLancer-flurry-as-time-stands", Enemy = "WindLancer", State = typeof(WindLancer.WindLancerWindFlurryState), Make = "CreateWindFlurry", Clock = "attackStopwatchID", After = 2, Slows = true },
-            new PartCase { Name = "WindZoneEnemy-arrows-as-time-stands", Enemy = "WindZoneEnemy", State = typeof(WindZoneEnemy.WindZoneAttackState), Make = "ShootArrows", Clock = "shotStopwatchID", After = 2, Slows = true },
-            new PartCase { Name = "ThunderMage-blast-late", Enemy = "ThunderMage", State = typeof(ThunderMage.ThunderMageThunderBlastState), Make = "CreateThunderBlast", Clock = "windupStopwatchID", Late = true, First = true, PassedOver = true },
-            new PartCase { Name = "WindArcher-trap-late", Enemy = "WindArcher", State = typeof(WindArcher.WindArcherWindTrapState), Make = "CreateVortexTrap", Clock = "windupStopwatchID", Late = true, First = true, Echoes = true },
-            new PartCase { Name = "WindArcher-trap-late-stunned", Enemy = "WindArcher", State = typeof(WindArcher.WindArcherWindTrapState), Make = "CreateVortexTrap", Clock = "windupStopwatchID", Late = true, First = true, Stuns = true, Echoes = true },
-            new PartCase { Name = "FlameKnight-shield-late-stunned", Enemy = "FlameKnight", State = typeof(FlameKnight.FlameKnightFlameShieldState), Make = "ExecuteSkill", Clock = "windupStopwatchID", Late = true, First = true, Stuns = true, Shields = true },
-            new PartCase { Name = "ThunderKnight-shield-late-stunned", Enemy = "ThunderKnight", State = typeof(ThunderKnight.ThunderKnightThunderShieldState), Make = "ExecuteSkill", Clock = "windupStopwatchID", Late = true, First = true, Stuns = true, Shields = true, Lightning = true },
-            new PartCase { Name = "EarthMage-wave-late", Enemy = "EarthMage", State = typeof(EarthMage.EarthMageEarthWaveState), MakeIn = typeof(EarthWave), Make = "ActivateWave", Clock = "windupStopwatchID", Late = true, First = true, Stray = 2 },
+            new PartCase { Name = "ThunderZoneEnemy-bomb-late", Enemy = "ThunderZoneEnemy", State = typeof(ThunderZoneEnemy.ThunderZoneAttackState), Make = nameof(ThunderZoneEnemy.ThunderZoneAttackState.ExecuteAttack), Clock = nameof(ThunderZoneEnemy.ThunderZoneAttackState.enterStopwatchID), Late = true, First = true },
+            new PartCase { Name = "SuperLancer-lances-late", Enemy = "SuperLancer", State = typeof(SuperLancer.SuperLancerHundredLanceState), Make = nameof(SuperLancer.SuperLancerHundredLanceState.CreateLanceStab), Late = true, After = 6 },
+            new PartCase { Name = "SuperLancer-lances-as-time-stands", Enemy = "SuperLancer", State = typeof(SuperLancer.SuperLancerHundredLanceState), Make = nameof(SuperLancer.SuperLancerHundredLanceState.CreateLanceStab), After = 9, Slows = true },
+            new PartCase { Name = "WindLancer-flurry-as-time-stands", Enemy = "WindLancer", State = typeof(WindLancer.WindLancerWindFlurryState), Make = nameof(WindLancer.WindLancerWindFlurryState.CreateWindFlurry), Clock = nameof(WindLancer.WindLancerWindFlurryState.attackStopwatchID), After = 2, Slows = true },
+            new PartCase { Name = "WindZoneEnemy-arrows-as-time-stands", Enemy = "WindZoneEnemy", State = typeof(WindZoneEnemy.WindZoneAttackState), Make = nameof(WindZoneEnemy.WindZoneAttackState.ShootArrows), Clock = nameof(WindZoneEnemy.WindZoneAttackState.shotStopwatchID), After = 2, Slows = true },
+            new PartCase { Name = "ThunderMage-blast-late", Enemy = "ThunderMage", State = typeof(ThunderMage.ThunderMageThunderBlastState), Make = nameof(ThunderMage.ThunderMageThunderBlastState.CreateThunderBlast), Clock = nameof(ThunderMage.ThunderMageThunderBlastState.windupStopwatchID), Late = true, First = true, PassedOver = true },
+            new PartCase { Name = "WindArcher-trap-late", Enemy = "WindArcher", State = typeof(WindArcher.WindArcherWindTrapState), Make = nameof(WindArcher.WindArcherWindTrapState.CreateVortexTrap), Clock = nameof(WindArcher.WindArcherWindTrapState.windupStopwatchID), Late = true, First = true, Echoes = true },
+            new PartCase { Name = "WindArcher-trap-late-stunned", Enemy = "WindArcher", State = typeof(WindArcher.WindArcherWindTrapState), Make = nameof(WindArcher.WindArcherWindTrapState.CreateVortexTrap), Clock = nameof(WindArcher.WindArcherWindTrapState.windupStopwatchID), Late = true, First = true, Stuns = true, Echoes = true },
+            new PartCase { Name = "FlameKnight-shield-late-stunned", Enemy = "FlameKnight", State = typeof(FlameKnight.FlameKnightFlameShieldState), Make = nameof(FlameKnight.FlameKnightFlameShieldState.ExecuteSkill), Clock = nameof(FlameKnight.FlameKnightFlameShieldState.windupStopwatchID), Late = true, First = true, Stuns = true, Shields = true },
+            new PartCase { Name = "ThunderKnight-shield-late-stunned", Enemy = "ThunderKnight", State = typeof(ThunderKnight.ThunderKnightThunderShieldState), Make = nameof(ThunderKnight.ThunderKnightThunderShieldState.ExecuteSkill), Clock = nameof(ThunderKnight.ThunderKnightThunderShieldState.windupStopwatchID), Late = true, First = true, Stuns = true, Shields = true, Lightning = true },
+            new PartCase { Name = "EarthMage-wave-late", Enemy = "EarthMage", State = typeof(EarthMage.EarthMageEarthWaveState), MakeIn = typeof(EarthWave), Make = nameof(EarthWave.ActivateWave), Clock = nameof(EarthMage.EarthMageEarthWaveState.windupStopwatchID), Late = true, First = true, Stray = 2 },
             new PartCase { Name = "EarthRogue-crater-stunned", Enemy = "EarthRogue", State = typeof(EarthRogue.EarthRogueBurrowAttackState), Make = "", Effect = "FloorCraterMed", Stuns = true },
-            new PartCase { Name = "EarthMage-rock-stunned", Enemy = "EarthMage", State = typeof(EarthMage.EarthMageShootRockState), Make = "SummonBoulder", Stuns = true },
+            new PartCase { Name = "EarthMage-rock-stunned", Enemy = "EarthMage", State = typeof(EarthMage.EarthMageShootRockState), Make = nameof(EarthMage.EarthMageShootRockState.SummonBoulder), Stuns = true },
             new PartCase { Name = "Cyclops-beam-stunned", Enemy = "Cyclops", State = typeof(Cyclops.CyclopsAttackState), Make = "", Effect = "AirWaveShockwave", Stuns = true }, // of Laser.ShootState.OnEnter
             new PartCase { Name = "Cyclops-beam-killed-before", Enemy = "Cyclops", State = typeof(Cyclops.CyclopsAttackState), Make = "", Effect = "AirWaveShockwave", First = true, Beam = true },
             new PartCase { Name = "Cyclops-beam-no-hum", Enemy = "Cyclops", State = typeof(Cyclops.CyclopsAttackState), Make = "", Effect = "AirWaveShockwave", Hum = "ChaosBeamLoop", Stuns = true, Soon = true },
-            new PartCase { Name = "ThunderArcher-drawn-unheard", Enemy = "ThunderArcher", State = typeof(ThunderArcher.ThunderArcherShockArrowState), Make = "CreateProjectile", Stuns = true, Unheard = true },
-            new PartCase { Name = "ThunderArcher-second-unheard", Enemy = "ThunderArcher", State = typeof(ThunderArcher.ThunderArcherShockArrowState), Make = "CreateProjectile", Stuns = true, Unheard = true, Second = true },
-            new PartCase { Name = "EarthMage-boulder-unheard", Enemy = "EarthMage", State = typeof(EarthMage.EarthMageThrowBoulderState), Make = "CreateBoulder", Stuns = true, Unheard = true },
-            new PartCase { Name = "EarthKnight-shield-unheard", Enemy = "EarthKnight", State = typeof(EarthKnight.EarthKnightExplosionShieldState), Make = "CreateExplosionShield", Stuns = true, Unheard = true },
-            new PartCase { Name = "OrbShootFamiliar-windup-unheard", Enemy = "OrbShootFamiliar", State = typeof(OrbShootFamiliar.OrbShootAttackState), Make = "OnEnter", Stuns = true, Unheard = true },
-            new PartCase { Name = "OrbChargeFamiliar-windup-unheard", Enemy = "OrbChargeFamiliar", State = typeof(OrbChargeFamiliar.OrbChargeAttackState), Make = "OnEnter", Stuns = true, Unheard = true },
-            new PartCase { Name = "OrbChargeFamiliar-woken-unheard", Enemy = "OrbChargeFamiliar", State = typeof(OrbChargeFamiliar.OrbChargeAttackState), Make = "OnEnter", Stuns = true, Unheard = true, Wakes = true },
-            new PartCase { Name = "OrbMetalFamiliar-spin-unheard", Enemy = "OrbMetalFamiliar", State = typeof(OrbMetalFamiliar.SpinAttackState), Make = "OnEnter", Stuns = true, Unheard = true },
-            new PartCase { Name = "MovingStatue-roar-unheard", Enemy = "MovingStatue", State = typeof(MovingStatue.MovingStatueAttackState), Make = "OnEnter", Stuns = true, Unheard = true },
+            new PartCase { Name = "ThunderArcher-drawn-unheard", Enemy = "ThunderArcher", State = typeof(ThunderArcher.ThunderArcherShockArrowState), Make = nameof(ThunderArcher.ThunderArcherShockArrowState.CreateProjectile), Stuns = true, Unheard = true },
+            new PartCase { Name = "ThunderArcher-second-unheard", Enemy = "ThunderArcher", State = typeof(ThunderArcher.ThunderArcherShockArrowState), Make = nameof(ThunderArcher.ThunderArcherShockArrowState.CreateProjectile), Stuns = true, Unheard = true, Second = true },
+            new PartCase { Name = "EarthMage-boulder-unheard", Enemy = "EarthMage", State = typeof(EarthMage.EarthMageThrowBoulderState), Make = nameof(EarthMage.EarthMageThrowBoulderState.CreateBoulder), Stuns = true, Unheard = true },
+            new PartCase { Name = "EarthKnight-shield-unheard", Enemy = "EarthKnight", State = typeof(EarthKnight.EarthKnightExplosionShieldState), Make = nameof(EarthKnight.EarthKnightExplosionShieldState.CreateExplosionShield), Stuns = true, Unheard = true },
+            new PartCase { Name = "OrbShootFamiliar-windup-unheard", Enemy = "OrbShootFamiliar", State = typeof(OrbShootFamiliar.OrbShootAttackState), Make = nameof(OrbShootFamiliar.OrbShootAttackState.OnEnter), Stuns = true, Unheard = true },
+            new PartCase { Name = "OrbChargeFamiliar-windup-unheard", Enemy = "OrbChargeFamiliar", State = typeof(OrbChargeFamiliar.OrbChargeAttackState), Make = nameof(OrbChargeFamiliar.OrbChargeAttackState.OnEnter), Stuns = true, Unheard = true },
+            new PartCase { Name = "OrbChargeFamiliar-woken-unheard", Enemy = "OrbChargeFamiliar", State = typeof(OrbChargeFamiliar.OrbChargeAttackState), Make = nameof(OrbChargeFamiliar.OrbChargeAttackState.OnEnter), Stuns = true, Unheard = true, Wakes = true },
+            new PartCase { Name = "OrbMetalFamiliar-spin-unheard", Enemy = "OrbMetalFamiliar", State = typeof(OrbMetalFamiliar.SpinAttackState), Make = nameof(OrbMetalFamiliar.SpinAttackState.OnEnter), Stuns = true, Unheard = true },
+            new PartCase { Name = "MovingStatue-roar-unheard", Enemy = "MovingStatue", State = typeof(MovingStatue.MovingStatueAttackState), Make = nameof(MovingStatue.MovingStatueAttackState.OnEnter), Stuns = true, Unheard = true },
             new PartCase { Name = "Rogue-swing-unheard", Enemy = "Rogue", State = typeof(Rogue.RogueAttackState), Make = "", Sound = "RogueAttack", Stuns = true, Unheard = true },
             new PartCase { Name = "Lancer-swing-unheard", Enemy = "Lancer", State = typeof(Lancer.LancerAttackStateRotational), Make = "", Sound = "LancerAttackWindup", Stuns = true, Unheard = true },
-            new PartCase { Name = "SuperArcher-ready-unheard", Enemy = "SuperArcher", State = typeof(MiniBoss.MiniBossReadyState), Make = "OnEnter", Stuns = true, Unheard = true },
-            new PartCase { Name = "Coffin-circle-unheard", Enemy = "Coffin", State = typeof(Coffin.CoffinAttackState), Make = "OnEnter", Stuns = true, Unheard = true },
-            new PartCase { Name = "BlobRoller-warning-unheard", Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), MakeIn = typeof(Enemy.SkillState), Make = "OnEnter", Stuns = true, Unheard = true },
-            new PartCase { Name = "BlobRoller-warning-at-once-unheard", Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), MakeIn = typeof(Enemy.SkillState), Make = "OnEnter", Stuns = true, Unheard = true, AtOnce = true },
-            new PartCase { Name = "ThunderZoneEnemy-drill-unheard", Enemy = "ThunderZoneEnemy", State = typeof(ThunderZoneEnemy.ThunderZoneAttackState), Make = "OnEnter", Stuns = true, Unheard = true },
-            new PartCase { Name = "FlameZoneEnemy-burst-unheard", Enemy = "FlameZoneEnemy", State = typeof(FlameZoneEnemy.FlameZoneAttackState), Make = "OnEnter", Stuns = true, Unheard = true },
-            new PartCase { Name = "WindZoneEnemy-wind-unheard", Enemy = "WindZoneEnemy", State = typeof(WindZoneEnemy.WindZoneAttackState), Make = "OnEnter", Stuns = true, Unheard = true },
-            new PartCase { Name = "EarthZoneEnemy-charge-unheard", Enemy = "EarthZoneEnemy", State = typeof(EarthZoneEnemy.EarthZoneAttackState), Make = "OnEnter", Stuns = true, Unheard = true },
-            new PartCase { Name = "EarthRogue-wave-late", Enemy = "EarthRogue", State = typeof(EarthRogue.EarthRogueEarthDashState), MakeIn = typeof(EarthWave), Make = "ActivateWave", Late = true, After = 1, Echoes = true },
-            new PartCase { Name = "EarthRogue-wave-late-stunned", Enemy = "EarthRogue", State = typeof(EarthRogue.EarthRogueEarthDashState), MakeIn = typeof(EarthWave), Make = "ActivateWave", Late = true, After = 1, Stuns = true, Echoes = true },
+            new PartCase { Name = "SuperArcher-ready-unheard", Enemy = "SuperArcher", State = typeof(MiniBoss.MiniBossReadyState), Make = nameof(MiniBoss.MiniBossReadyState.OnEnter), Stuns = true, Unheard = true },
+            new PartCase { Name = "Coffin-circle-unheard", Enemy = "Coffin", State = typeof(Coffin.CoffinAttackState), Make = nameof(Coffin.CoffinAttackState.OnEnter), Stuns = true, Unheard = true },
+            new PartCase { Name = "BlobRoller-warning-unheard", Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), MakeIn = typeof(Enemy.SkillState), Make = nameof(Enemy.SkillState.OnEnter), Stuns = true, Unheard = true },
+            new PartCase { Name = "BlobRoller-warning-at-once-unheard", Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), MakeIn = typeof(Enemy.SkillState), Make = nameof(Enemy.SkillState.OnEnter), Stuns = true, Unheard = true, AtOnce = true },
+            new PartCase { Name = "ThunderZoneEnemy-drill-unheard", Enemy = "ThunderZoneEnemy", State = typeof(ThunderZoneEnemy.ThunderZoneAttackState), Make = nameof(ThunderZoneEnemy.ThunderZoneAttackState.OnEnter), Stuns = true, Unheard = true },
+            new PartCase { Name = "FlameZoneEnemy-burst-unheard", Enemy = "FlameZoneEnemy", State = typeof(FlameZoneEnemy.FlameZoneAttackState), Make = nameof(FlameZoneEnemy.FlameZoneAttackState.OnEnter), Stuns = true, Unheard = true },
+            new PartCase { Name = "WindZoneEnemy-wind-unheard", Enemy = "WindZoneEnemy", State = typeof(WindZoneEnemy.WindZoneAttackState), Make = nameof(WindZoneEnemy.WindZoneAttackState.OnEnter), Stuns = true, Unheard = true },
+            new PartCase { Name = "EarthZoneEnemy-charge-unheard", Enemy = "EarthZoneEnemy", State = typeof(EarthZoneEnemy.EarthZoneAttackState), Make = nameof(EarthZoneEnemy.EarthZoneAttackState.OnEnter), Stuns = true, Unheard = true },
+            new PartCase { Name = "EarthRogue-wave-late", Enemy = "EarthRogue", State = typeof(EarthRogue.EarthRogueEarthDashState), MakeIn = typeof(EarthWave), Make = nameof(EarthWave.ActivateWave), Late = true, After = 1, Echoes = true },
+            new PartCase { Name = "EarthRogue-wave-late-stunned", Enemy = "EarthRogue", State = typeof(EarthRogue.EarthRogueEarthDashState), MakeIn = typeof(EarthWave), Make = nameof(EarthWave.ActivateWave), Late = true, After = 1, Stuns = true, Echoes = true },
             new PartCase { Name = "LightningBoss-orb-burst-at-death", Room = "LightningBossLevel", State = typeof(OrbMetalFamiliar.BurstAttackState), Make = "", Sound = "LightningPinball", OrbAtDeath = true },
             new PartCase { Name = "BlobRoller-roll-struck-early", Enemy = "BlobRoller", State = typeof(BlobRoller.BlobRollState), Make = "", Sound = "BlobSpin", Stuns = true },
             new PartCase { Name = "SuperArcher-fan-drawn-struck", Enemy = "SuperArcher", State = typeof(SuperArcher.SuperArcherSpreadShotState), Make = "", Sound = "ArcherAttackWindup", Stuns = true },
             new PartCase { Name = "SuperArcher-fan-drawn-early", Enemy = "SuperArcher", State = typeof(SuperArcher.SuperArcherSpreadShotState), Make = "", Sound = "ArcherAttackWindup", Stuns = true, Quick = true },
             new PartCase { Name = "SuperArcher-fan-drawn-early-killed", Enemy = "SuperArcher", State = typeof(SuperArcher.SuperArcherSpreadShotState), Make = "", Sound = "ArcherAttackWindup", Stuns = true, Dies = true, Quick = true },
-            new PartCase { Name = "EarthKnight-reflect-struck", Enemy = "EarthKnight", State = typeof(EarthKnight.EarthKnightReflectShieldState), MakeIn = typeof(ReflectShield), Make = "Start", Stuns = true },
-            new PartCase { Name = "OrbMetalFamiliar-burst-hit", Enemy = "OrbMetalFamiliar", State = typeof(OrbMetalFamiliar.BurstAttackState), MakeIn = typeof(LightningBurst), Make = "CreateBurst", Clock = "delayStopwatchID", Bursts = true },
-            new PartCase { Name = "OrbMetalFamiliar-burst-stood-hit", Enemy = "OrbMetalFamiliar", State = typeof(OrbMetalFamiliar.BurstAttackState), MakeIn = typeof(LightningBurst), Make = "CreateBurst", Clock = "delayStopwatchID", Bursts = true, Stood = true },
-            new PartCase { Name = "OrbMetalFamiliar-burst-killed", Enemy = "OrbMetalFamiliar", State = typeof(OrbMetalFamiliar.BurstAttackState), MakeIn = typeof(LightningBurst), Make = "CreateBurst", Clock = "delayStopwatchID", Bursts = true, First = true },
-            new PartCase { Name = "Lancer-dash-hit", Enemy = "Lancer", State = typeof(Enemy.DiagonalDashState), Make = "PlayDashEffects", InStep = true },
+            new PartCase { Name = "EarthKnight-reflect-struck", Enemy = "EarthKnight", State = typeof(EarthKnight.EarthKnightReflectShieldState), MakeIn = typeof(ReflectShield), Make = nameof(ReflectShield.Start), Stuns = true },
+            new PartCase { Name = "OrbMetalFamiliar-burst-hit", Enemy = "OrbMetalFamiliar", State = typeof(OrbMetalFamiliar.BurstAttackState), MakeIn = typeof(LightningBurst), Make = nameof(LightningBurst.CreateBurst), Clock = nameof(OrbMetalFamiliar.BurstAttackState.delayStopwatchID), Bursts = true },
+            new PartCase { Name = "OrbMetalFamiliar-burst-stood-hit", Enemy = "OrbMetalFamiliar", State = typeof(OrbMetalFamiliar.BurstAttackState), MakeIn = typeof(LightningBurst), Make = nameof(LightningBurst.CreateBurst), Clock = nameof(OrbMetalFamiliar.BurstAttackState.delayStopwatchID), Bursts = true, Stood = true },
+            new PartCase { Name = "OrbMetalFamiliar-burst-killed", Enemy = "OrbMetalFamiliar", State = typeof(OrbMetalFamiliar.BurstAttackState), MakeIn = typeof(LightningBurst), Make = nameof(LightningBurst.CreateBurst), Clock = nameof(OrbMetalFamiliar.BurstAttackState.delayStopwatchID), Bursts = true, First = true },
+            new PartCase { Name = "Lancer-dash-hit", Enemy = "Lancer", State = typeof(Enemy.DiagonalDashState), Make = nameof(Enemy.DiagonalDashState.PlayDashEffects), InStep = true },
             new PartCase { Name = "ThunderRogue-stabs-as-the-hosts", Enemy = "ThunderRogue", State = typeof(ThunderRogue.ThunderRogueTeleStrikeState), Make = "", Far = true },
-            new PartCase { Name = "Rogue-hides-late", Enemy = "Rogue", State = typeof(Rogue.RogueStealthState), MakeIn = typeof(Enemy.StealthState), Make = "ToggleStealth", Hides = true, Behind = true },
+            new PartCase { Name = "Rogue-hides-late", Enemy = "Rogue", State = typeof(Rogue.RogueStealthState), MakeIn = typeof(Enemy.StealthState), Make = nameof(Enemy.StealthState.ToggleStealth), Hides = true, Behind = true },
             new PartCase { Name = "FireBoss-combo-first-step", Room = "FireBossLevel", State = typeof(FireBoss.FireBossFireComboState), Make = "", Sound = "FireArcEnd", Stuns = true, Unheard = true, RunsUp = true },
             new PartCase { Name = "AirBoss-rest-swing", Room = "AirBossLevel", State = typeof(AirBoss.AirBossIdleState), Make = "", Sound = "HeavySwing", CutsRest = true },
-            new PartCase { Name = "AirBoss-gale-first-step", Room = "AirBossLevel", State = typeof(AirBoss.AirBossGaleBlastState), MakeIn = typeof(DashAirBurst), Make = "Burst", Stuns = true, Unheard = true, RunsUp = true },
-            new PartCase { Name = "AirBoss-gale-hop", Room = "AirBossLevel", State = typeof(AirBoss.AirBossGaleBlastState), MakeIn = typeof(DashAirBurst), Make = "Burst", Hops = true },
-            new PartCase { Name = "EarthBoss-rocks-killed", Room = "EarthBossLevel", State = typeof(EarthBoss.EarthBossRockThrowState), Make = "CreateRock", Clock = "punchStopwatchID" },
-            new PartCase { Name = "EarthBoss-rocks-as-time-stands", Room = "EarthBossLevel", State = typeof(EarthBoss.EarthBossRockThrowState), Make = "CreateRock", Clock = "punchStopwatchID", After = 2, Slows = true },
-            new PartCase { Name = "FireBoss-line-killed", Room = "FireBossLevel", State = typeof(FireBoss.FireBossDragonLineState), Make = "CreateFireArcs", Clock = "shotStopwatchID" },
-            new PartCase { Name = "FinalBoss-dash-unheard", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossDashState), Make = "PlayDashEffects", Stuns = true, Unheard = true },
-            new PartCase { Name = "FinalBoss-cluster-unheard", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossSuperClusterState), Make = "CreateChaosCluster", Stuns = true, Unheard = true },
-            new PartCase { Name = "FinalBoss-wave-late-stunned", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosWaveState), Make = "CreateChaosWave", Clock = "windupStopwatchID", Late = true, First = true, Stuns = true },
-            new PartCase { Name = "FinalBoss-beams-late-stunned", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosBeamState), Make = "CreateChaosBeamOrb", Clock = "windupStopwatchID", Late = true, First = true, Stuns = true, Ultimate = true },
-            new PartCase { Name = "FinalBoss-coils-stunned", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosGrabState), MakeIn = typeof(MortalCoil), Make = "CreateMortalCoilProj", Stuns = true, Behind = true },
-            new PartCase { Name = "FinalBoss-coils-ultimate-stunned", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosGrabState), MakeIn = typeof(MortalCoil), Make = "CreateMortalCoilProj", Stuns = true, Ultimate = true, Behind = true },
-            new PartCase { Name = "FinalBoss-slash-fell", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossAirAttackState), Make = "CreateWindSlash", Clock = "windupStopwatchID", Falls = true },
+            new PartCase { Name = "AirBoss-gale-first-step", Room = "AirBossLevel", State = typeof(AirBoss.AirBossGaleBlastState), MakeIn = typeof(DashAirBurst), Make = nameof(DashAirBurst.Burst), Stuns = true, Unheard = true, RunsUp = true },
+            new PartCase { Name = "AirBoss-gale-hop", Room = "AirBossLevel", State = typeof(AirBoss.AirBossGaleBlastState), MakeIn = typeof(DashAirBurst), Make = nameof(DashAirBurst.Burst), Hops = true },
+            new PartCase { Name = "EarthBoss-rocks-killed", Room = "EarthBossLevel", State = typeof(EarthBoss.EarthBossRockThrowState), Make = nameof(EarthBoss.EarthBossRockThrowState.CreateRock), Clock = nameof(EarthBoss.EarthBossRockThrowState.punchStopwatchID) },
+            new PartCase { Name = "EarthBoss-rocks-as-time-stands", Room = "EarthBossLevel", State = typeof(EarthBoss.EarthBossRockThrowState), Make = nameof(EarthBoss.EarthBossRockThrowState.CreateRock), Clock = nameof(EarthBoss.EarthBossRockThrowState.punchStopwatchID), After = 2, Slows = true },
+            new PartCase { Name = "FireBoss-line-killed", Room = "FireBossLevel", State = typeof(FireBoss.FireBossDragonLineState), Make = nameof(FireBoss.FireBossDragonLineState.CreateFireArcs), Clock = nameof(FireBoss.FireBossDragonLineState.shotStopwatchID) },
+            new PartCase { Name = "FinalBoss-dash-unheard", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossDashState), Make = nameof(FinalBoss.FinalBossDashState.PlayDashEffects), Stuns = true, Unheard = true },
+            new PartCase { Name = "FinalBoss-cluster-unheard", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossSuperClusterState), Make = nameof(FinalBoss.FinalBossSuperClusterState.CreateChaosCluster), Stuns = true, Unheard = true },
+            new PartCase { Name = "FinalBoss-wave-late-stunned", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosWaveState), Make = nameof(FinalBoss.FinalBossChaosWaveState.CreateChaosWave), Clock = nameof(FinalBoss.FinalBossChaosWaveState.windupStopwatchID), Late = true, First = true, Stuns = true },
+            new PartCase { Name = "FinalBoss-beams-late-stunned", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosBeamState), Make = nameof(FinalBoss.FinalBossChaosBeamState.CreateChaosBeamOrb), Clock = nameof(FinalBoss.FinalBossChaosBeamState.windupStopwatchID), Late = true, First = true, Stuns = true, Ultimate = true },
+            new PartCase { Name = "FinalBoss-coils-stunned", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosGrabState), MakeIn = typeof(MortalCoil), Make = nameof(MortalCoil.CreateMortalCoilProj), Stuns = true, Behind = true },
+            new PartCase { Name = "FinalBoss-coils-ultimate-stunned", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosGrabState), MakeIn = typeof(MortalCoil), Make = nameof(MortalCoil.CreateMortalCoilProj), Stuns = true, Ultimate = true, Behind = true },
+            new PartCase { Name = "FinalBoss-slash-fell", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossAirAttackState), Make = nameof(FinalBoss.FinalBossAirAttackState.CreateWindSlash), Clock = nameof(FinalBoss.FinalBossAirAttackState.windupStopwatchID), Falls = true },
         };
 
         private const float ToldTooShort = 0.0195f, StepJustWas = 0.0025f, HiddenSec = 0.3f; // StepJustWas: then the second step from now falls into the frame after the next
@@ -721,7 +721,7 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
-        private static float SoundsAt(Enemy enemy) => (float)AccessTools.Field(typeof(Enemy), "attackAnimAudioPlayTime").GetValue(enemy);
+        private static float SoundsAt(Enemy enemy) => enemy.attackAnimAudioPlayTime;
 
         // Host: the picture of its swing comes to the sound in a moment.
         private static bool SwingIsNear(Enemy enemy)
@@ -808,86 +808,86 @@ namespace WolMultiplayer.AutoTest
             {
                 var makes = one.Effect != null || one.Sound != null ? null : AccessTools.DeclaredMethod(one.MakeIn ?? one.State, one.Make, one.MakeIn == typeof(LightningBurst) ? BurstAt : null);
                 if (makes != null && patched.Add(makes)) F4Patches.Harmony.Patch(makes, postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(PartMade)));
-                var begins = AccessTools.Method(one.State, "OnEnter");
+                var begins = AccessTools.Method(one.State, nameof(AirBoss.AirBossGaleBlastState.OnEnter));
                 begins = AccessTools.DeclaredMethod(begins.DeclaringType, "OnEnter"); // an archer's stands in the class before
                 if (begun.Add(begins)) F4Patches.Harmony.Patch(begins, prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(PartsBegin)));
             }
             _stepHits = null;
             _bladesLate = false;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrostStab), "Start"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BladeStarts)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.DiagonalDashState), "FixedUpdate"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(HitsInStep)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrostStab), nameof(FrostStab.Start)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BladeStarts)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.DiagonalDashState), nameof(Enemy.DiagonalDashState.FixedUpdate)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(HitsInStep)));
             foreach (var emits in typeof(ParticleEffect).GetMethods().Where(m => m.Name == "Emit" && m.DeclaringType == typeof(ParticleEffect)))
                 F4Patches.Harmony.Patch(emits, postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(EffectMade)));
             NoteStops();
             NoteDistances();
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Coffin), "Land"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(CoffinLands)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMinion.EarthMinionAttackState), "HandleLanding"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Lands)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(Drum, "CreateThunderWave"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Drums)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(Drum, "OnEnter"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(DrumBegins)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss.LightningBossDashState), "Update"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(EndsDash)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss), "EmitStatueMetalBreak"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(StatueBroke)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(LastDash, "OnEnter"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(DashBegins)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(LastDash, "PlayDashEffects"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Dashes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Coffin), nameof(Coffin.Land)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(CoffinLands)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMinion.EarthMinionAttackState), nameof(EarthMinion.EarthMinionAttackState.HandleLanding)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Lands)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(Drum, nameof(LightningBoss.LightningBossThunderDrumState.CreateThunderWave)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Drums)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(Drum, nameof(LightningBoss.LightningBossThunderDrumState.OnEnter)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(DrumBegins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss.LightningBossDashState), nameof(LightningBoss.LightningBossDashState.Update)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(EndsDash)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss), nameof(LightningBoss.EmitStatueMetalBreak)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(StatueBroke)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(LastDash, nameof(FinalBoss.FinalBossDashState.OnEnter)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(DashBegins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(LastDash, nameof(FinalBoss.FinalBossDashState.PlayDashEffects)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Dashes)));
             NoteBeginnings();
             _aims = null;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossAirRailState), "InitLockOn"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossAirRailState), nameof(AirBoss.AirBossAirRailState.InitLockOn)),
                 prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(LagsBehind)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(LineLies)) { priority = Priority.Last });
             _aimsLate = false;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossAirRailState), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(AimsLate)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossAirRailState), nameof(AirBoss.AirBossAirRailState.ExecuteSkill)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(AimsLate)));
             NoteBack(false);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), "FixedUpdate"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(FliesBack)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.FixedUpdate)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(FliesBack)));
             NoteLone(null);
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(WindArcherChargedArrow), "Release"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(LoneLetGo)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), "FixedUpdate"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(LoneMeets)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), "OnTargetHit"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(LoneBursts)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.Release)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(LoneLetGo)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.FixedUpdate)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(LoneMeets)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.OnTargetHit)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(LoneBursts)));
             StormOver();
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), "ResetProjectile"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NoteWay)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosPillar), "FixedUpdate"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(PillarStrikes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosCircle), "FixedUpdate"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(CircleStrikes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBeam), "FixedUpdate"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BeamStrikes)),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.ResetProjectile)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NoteWay)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosPillar), nameof(ChaosPillar.FixedUpdate)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(PillarStrikes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosCircle), nameof(ChaosCircle.FixedUpdate)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(CircleStrikes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBeam), nameof(ChaosBeam.FixedUpdate)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BeamStrikes)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BeamTouchesNobody)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossSuperEraserState), "CreateChaosEraser"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(EraserMade)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossSuperSpearState), "CreateChaosSword"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SwordThrown)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosSwordProjectile), "OnTargetHit"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(WhetherItHadTaken)),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossSuperEraserState), nameof(FinalBoss.FinalBossSuperEraserState.CreateChaosEraser)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(EraserMade)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossSuperSpearState), nameof(FinalBoss.FinalBossSuperSpearState.CreateChaosSword)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SwordThrown)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosSwordProjectile), nameof(ChaosSwordProjectile.OnTargetHit)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(WhetherItHadTaken)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SwordStuck)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosEraser), "FixedUpdate"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(EraserFlies)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosEraser), "OnTargetHit"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(WhetherItHadTaken)),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosEraser), nameof(ChaosEraser.FixedUpdate)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(EraserFlies)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosEraser), nameof(ChaosEraser.OnTargetHit)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(WhetherItHadTaken)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(EraserTook)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), "Update"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BallGoes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), "OnTargetHit"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BallTouches)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), "OnTargetHit"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(RingTurned)) { priority = Priority.First });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "HandleCollision"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(WhetherItEnds)),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), nameof(ChaosBall.Update)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BallGoes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), nameof(ChaosBall.OnTargetHit)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BallTouches)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), nameof(ChaosBall.OnTargetHit)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(RingTurned)) { priority = Priority.First });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.HandleCollision)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(WhetherItEnds)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(HunterTook)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), "Update"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(HunterStands)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), "InitHoming"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SentOff)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossIceDashState), "ExecuteSkill"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), nameof(ChaosBall.Update)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(HunterStands)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), nameof(ChaosBall.InitHoming)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SentOff)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossIceDashState), nameof(IceBoss.IceBossIceDashState.ExecuteSkill)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(IceGoesOn)) { priority = Priority.Last });
             _slidAt = 0f;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossDragonLineState), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(DashesApart)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossTwisterSlideState), "OnEnter"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossDragonLineState), nameof(FireBoss.FireBossDragonLineState.ExecuteSkill)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(DashesApart)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossTwisterSlideState), nameof(AirBoss.AirBossTwisterSlideState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BeginsElsewhere)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(HasBegun)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossDragonLineState), "PlayAnim"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossDragonLineState), nameof(FireBoss.FireBossDragonLineState.PlayAnim)),
                 prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SlidesTheOtherWay)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(LinePicture)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossDragonLineState), "FixedUpdate"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SlidesOn)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossDragonLineState), nameof(FireBoss.FireBossDragonLineState.FixedUpdate)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SlidesOn)));
             // Two steps of one attack: noted once.
             foreach (var makes in BossesAim.Where(one => !one.Sides && !one.Line && !one.Slides && !one.Late && !one.Ends && !one.Begins && !one.Bursts)
                          .GroupBy(one => new { Method = AccessTools.DeclaredMethod(one.State, one.Make), Notes =
                              one.State == typeof(IceBoss.IceBossIceLanceState) ? nameof(Points) : one.Places ? nameof(Falls) : nameof(Flies) }))
                 F4Patches.Harmony.Patch(makes.Key.Method, postfix: new HarmonyMethod(typeof(AttackMeetsProof), makes.Key.Notes));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockBurstOrb), "Burst"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OrbBursts)) { priority = Priority.Last });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss.LightningBossTeleStrikeState), "CreateBurstOrb"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OrbIsThrown)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningGirl), "HandleAttacks"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(PartnerComesOnce)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockBurstOrb), "ThrowUpdate"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OrbIsStruckEarly)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockBurstOrb), nameof(ShockBurstOrb.Burst)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OrbBursts)) { priority = Priority.Last });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss.LightningBossTeleStrikeState), nameof(LightningBoss.LightningBossTeleStrikeState.CreateBurstOrb)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OrbIsThrown)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningGirl), nameof(LightningGirl.HandleAttacks)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(PartnerComesOnce)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockBurstOrb), nameof(ShockBurstOrb.ThrowUpdate)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OrbIsStruckEarly)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AimsAnew), "IsToWait"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(IsDue)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SoundPlayed)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), "CreateSpinEffect"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Swirls)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VortexTrap), "CreateVacuumShot"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(TrapGoesOff)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VortexTrap), "OnTargetHit"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(TrapMeets)),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SoundPlayed)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.CreateSpinEffect)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Swirls)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VortexTrap), nameof(VortexTrap.CreateVacuumShot)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(TrapGoesOff)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VortexTrap), nameof(VortexTrap.OnTargetHit)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(TrapMeets)),
                 finalizer: new HarmonyMethod(typeof(AttackMeetsProof), nameof(TrapHasMet)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), "ReleaseProjectile"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BoltFlies)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), nameof(Archer.ArcherAttackSkillState.ReleaseProjectile)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BoltFlies)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(PropSync), "EndsAt"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BoltWordComes)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BoltWord)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockSpear), "HandleEntityCollision"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SpearStrikes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockSpear), nameof(ShockSpear.HandleEntityCollision)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SpearStrikes)));
             _standsAside = false;
             ExpectBolt();
             _gale = _notesWay = _notesShot = false;
@@ -896,37 +896,37 @@ namespace WolMultiplayer.AutoTest
             foreach (var one in ShootsAt)
                 F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(one.State, one.Shoots), postfix: new HarmonyMethod(typeof(AttackMeetsProof), one.Turret ? nameof(BallFlies) : nameof(BowShoots)));
             _extraBall = false;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyTurret.TurretAttackState), "Update"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(TurretWaits)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyTurret.TurretAttackState), nameof(EnemyTurret.TurretAttackState.Update)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(TurretWaits)));
             NoteShurikens(false);
             _countsSparks = false;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HitSparkEmitter), "EmitSingle"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SparkShown)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterBarrage), "Release"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OrbsRingIsAside)) { priority = Priority.First },
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HitSparkEmitter), nameof(HitSparkEmitter.EmitSingle)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SparkShown)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterBarrage), nameof(WaterBarrage.Release)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OrbsRingIsAside)) { priority = Priority.First },
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OrbLetGo)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterBarrage), "FixedUpdate"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OrbFlies)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.SkillState), "UpdateTargetVector"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterBarrage), nameof(WaterBarrage.FixedUpdate)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OrbFlies)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.SkillState), nameof(Enemy.SkillState.UpdateTargetVector)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(AimsAt)) { priority = Priority.Last });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.AttackState), "OnEnter"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SwingBegins)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Entity), "FaceTarget"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SwingsOpposite)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Chaos.AnimatorExtensions.AnimationExtension), "PlayDirectional"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.AttackState), nameof(Enemy.AttackState.OnEnter)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SwingBegins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Entity), nameof(Entity.FaceTarget)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SwingsOpposite)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Chaos.AnimatorExtensions.AnimationExtension), nameof(Chaos.AnimatorExtensions.AnimationExtension.PlayDirectional)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(PictureIsPut)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrostLancer.FrostLancerIceLanceState), "CreateIceLance"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrostLancer.FrostLancerIceLanceState), nameof(FrostLancer.FrostLancerIceLanceState.CreateIceLance)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(LanceMade)));
             foreach (var state in SlashAims.States)
             {
                 bool plant = state == typeof(PoisonPlant.PoisonPlantAttackState);
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(state, "OnEnter"), prefix: plant ? null : new HarmonyMethod(typeof(AttackMeetsProof), nameof(SlashSeesOpposite)),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(state, nameof(PoisonPlant.PoisonPlantAttackState.OnEnter)), prefix: plant ? null : new HarmonyMethod(typeof(AttackMeetsProof), nameof(SlashSeesOpposite)),
                     postfix: new HarmonyMethod(typeof(AttackMeetsProof), plant ? nameof(PlantAims) : nameof(SlashTurned)),
                     finalizer: plant ? null : new HarmonyMethod(typeof(AttackMeetsProof), nameof(ShownAgain)));
             }
             foreach (var state in new[] { typeof(OrbShootFamiliar.OrbShootAttackState), typeof(OrbChargeFamiliar.OrbChargeAttackState) })
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(state, "OnEnter"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NotedOpposite)),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(state, nameof(OrbChargeFamiliar.OrbChargeAttackState.OnEnter)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NotedOpposite)),
                     postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OrbAims)));
             // It strafes by the body of the wizard, not by the place noted with it.
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SuperArcher.SuperArcherStrafeState), "OnEnter"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SlashSeesOpposite)),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SuperArcher.SuperArcherStrafeState), nameof(SuperArcher.SuperArcherStrafeState.OnEnter)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SlashSeesOpposite)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(StrafeBegins)), finalizer: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ShownAgain)));
             _own.Clear();
             NoteLeaps();
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthArcher.EarthArcherVineWaveState), "OnEnter"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(VinesSeeOpposite)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthArcher.EarthArcherVineWaveState), nameof(EarthArcher.EarthArcherVineWaveState.OnEnter)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(VinesSeeOpposite)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(OtherTargets), "Same"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OwnAim)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SlashAims), "HostsWay"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OwnSlash)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SlashAims), "WayOfMinion"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(OwnOfMinion)));
@@ -934,14 +934,14 @@ namespace WolMultiplayer.AutoTest
             foreach (var one in MinionsAim)
             {
                 bool strikes = one.Way == nameof(BoltStrikes);
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(one.State, "OnEnter"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), strikes ? nameof(BoltSeesFar) : nameof(SlashSeesOpposite)),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(one.State, nameof(FireMinion.FireMinionAttackState.OnEnter)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), strikes ? nameof(BoltSeesFar) : nameof(SlashSeesOpposite)),
                     postfix: strikes ? null : new HarmonyMethod(typeof(AttackMeetsProof), one.Way) { priority = Priority.Last }, finalizer: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ShownAgain)));
-                if (strikes) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(one.State, "FireLightningStream"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), one.Way));
+                if (strikes) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(one.State, nameof(LightningMinion.LightningMinionAttackState.FireLightningStream)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), one.Way));
             }
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(LaserCharge, "OnEnter"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BeamCharges)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Cyclops.CyclopsAttackState), "OnEnter"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SlashSeesOpposite)),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(LaserCharge, nameof(Laser.ChargeState.OnEnter)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BeamCharges)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Cyclops.CyclopsAttackState), nameof(Cyclops.CyclopsAttackState.OnEnter)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(SlashSeesOpposite)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BeamAims)) { priority = Priority.Last }, finalizer: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ShownAgain)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IonSpike), "GetEndPointVector"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BeamIsMeasured)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IonSpike), nameof(IonSpike.GetEndPointVector)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(BeamIsMeasured)));
             WatchTheHand();
             EnemyStateSync.AimsOnlyAtOnce = false;
             EnemyStateSync.AimsLateSec = 0f;
@@ -959,7 +959,7 @@ namespace WolMultiplayer.AutoTest
             _hearsAfter = 0;
             _landsLate = -1f;
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyStateSync), nameof(EnemyStateSync.HostTick)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(MaySend)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Attack), "OnTriggerEnter2D"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Attack), nameof(Attack.OnTriggerEnter2D)),
                 prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(MayTouchByItself)));
             ShowElsewhere();
             _hunted = null;
@@ -967,25 +967,25 @@ namespace WolMultiplayer.AutoTest
             foreach (var one in Cases)
                 if (!one.OnlyHost && !one.HostsOwn && !one.Thing && one.State != Vortex) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(one.State, one.Handler),
                     prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Reacts)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(Vortex, "OnHit"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Tornado)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(Vortex, nameof(AirBoss.AirBossVortexState.OnHit)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Tornado)));
             _late = _behind = _loses = _slow = _saysHeld = _quickBeam = _slowsWithDeath = false;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "HandleWallCollision"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ComesToWall)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Rogue.RogueAttackState), "OnEnter"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NoteStroke)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMage.EarthMageThrowBoulderState), "OnEnter"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NoteLift)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.HandleWallCollision)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ComesToWall)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Rogue.RogueAttackState), nameof(Rogue.RogueAttackState.OnEnter)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NoteStroke)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMage.EarthMageThrowBoulderState), nameof(EarthMage.EarthMageThrowBoulderState.OnEnter)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NoteLift)));
             if (test.IsHostRole) return;
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyStateSync), nameof(EnemyStateSync.ClientTick)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(MayHear)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyStateSync), nameof(EnemyStateSync.ClientKill)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(DeathSlows)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BlobRoller.BlobRollState), "OnEnter"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(RollWindsUp)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BlobRoller.BlobRollState), nameof(BlobRoller.BlobRollState.OnEnter)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(RollWindsUp)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VortexSync), "Hear"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(HearsOfTheVortex)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(Vortex, "OnEnter"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(Vortex, nameof(AirBoss.AirBossVortexState.OnEnter)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(VortexWindsUp)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AttackTouchSync), "ShowOne"),
                 prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(MayShow)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueLightningMoveState), "OnEnter"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueLightningMoveState), nameof(ThunderRogue.ThunderRogueLightningMoveState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(WindsUp)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), "OnMoveStart"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), nameof(ThunderRogue.ThunderRogueTeleStrikeState.OnMoveStart)),
                 prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Strikes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), "OnMoveEnd"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), nameof(ThunderRogue.ThunderRogueTeleStrikeState.OnMoveEnd)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(StruckOn)));
         }
 
@@ -1055,12 +1055,12 @@ namespace WolMultiplayer.AutoTest
         {
             _strikes++;
             if (EnemyTarget.NobodyStands()) _atNobody++;
-            if (!Is(__instance, "dashToPosCompleted")) _early++;
+            if (!((LightningBoss.LightningBossThunderDrumState)__instance).dashToPosCompleted) _early++;
         }
 
         private static void DrumBegins(IState __instance)
         {
-            if (!Is(__instance, "dashToPosCompleted")) _left++;
+            if (!((LightningBoss.LightningBossThunderDrumState)__instance).dashToPosCompleted) _left++;
         }
 
         private static void Dashes() => _dashes = true;
@@ -1119,30 +1119,30 @@ namespace WolMultiplayer.AutoTest
 
         private static readonly BossAim[] BossesAim =
         {
-            new BossAim { Name = "AirBoss-arrows-aim", Room = "AirBossLevel", State = typeof(AirBoss.AirBossWindArrowBallState), Make = "CreateWindArrowBall", Parts = 3 },
-            new BossAim { Name = "AirBoss-gale-aim", Room = "AirBossLevel", State = typeof(AirBoss.AirBossGaleBlastState), Make = "CreateGaleBlast", Parts = 1 },
-            new BossAim { Name = "AirBoss-gale-place", Room = "AirBossLevel", State = typeof(AirBoss.AirBossGaleBlastState), Make = "CreateGaleBlast", Parts = 1, Places = true, Runs = true },
-            new BossAim { Name = "AirBoss-rail-aim", Room = "AirBossLevel", State = typeof(AirBoss.AirBossAirRailState), Make = "ShootRailArrow", Parts = 1 },
-            new BossAim { Name = "AirBoss-rail-early", Room = "AirBossLevel", State = typeof(AirBoss.AirBossAirRailState), Make = "ShootRailArrow", Parts = 1, Late = true },
-            new BossAim { Name = "AirBoss-twister-aim", Room = "AirBossLevel", State = typeof(AirBoss.AirBossTwisterSlideState), Make = "CreateTwister", Parts = 1, Moves = true },
-            new BossAim { Name = "AirBoss-twister-begins", Room = "AirBossLevel", State = typeof(AirBoss.AirBossTwisterSlideState), Make = "CreateTwister", Parts = 2, Places = true, Begins = true },
-            new BossAim { Name = "AirBoss-twister-word-late", Room = "AirBossLevel", State = typeof(AirBoss.AirBossTwisterSlideState), Make = "CreateTwister", Parts = 3, Moves = true, WordLate = true },
-            new BossAim { Name = "EarthBoss-bombs-aim", Room = "EarthBossLevel", State = typeof(EarthBoss.EarthBossPoisonBombState), Make = "ThrowBomb", Parts = 1, Places = true },
+            new BossAim { Name = "AirBoss-arrows-aim", Room = "AirBossLevel", State = typeof(AirBoss.AirBossWindArrowBallState), Make = nameof(AirBoss.AirBossWindArrowBallState.CreateWindArrowBall), Parts = 3 },
+            new BossAim { Name = "AirBoss-gale-aim", Room = "AirBossLevel", State = typeof(AirBoss.AirBossGaleBlastState), Make = nameof(AirBoss.AirBossGaleBlastState.CreateGaleBlast), Parts = 1 },
+            new BossAim { Name = "AirBoss-gale-place", Room = "AirBossLevel", State = typeof(AirBoss.AirBossGaleBlastState), Make = nameof(AirBoss.AirBossGaleBlastState.CreateGaleBlast), Parts = 1, Places = true, Runs = true },
+            new BossAim { Name = "AirBoss-rail-aim", Room = "AirBossLevel", State = typeof(AirBoss.AirBossAirRailState), Make = nameof(AirBoss.AirBossAirRailState.ShootRailArrow), Parts = 1 },
+            new BossAim { Name = "AirBoss-rail-early", Room = "AirBossLevel", State = typeof(AirBoss.AirBossAirRailState), Make = nameof(AirBoss.AirBossAirRailState.ShootRailArrow), Parts = 1, Late = true },
+            new BossAim { Name = "AirBoss-twister-aim", Room = "AirBossLevel", State = typeof(AirBoss.AirBossTwisterSlideState), Make = nameof(AirBoss.AirBossTwisterSlideState.CreateTwister), Parts = 1, Moves = true },
+            new BossAim { Name = "AirBoss-twister-begins", Room = "AirBossLevel", State = typeof(AirBoss.AirBossTwisterSlideState), Make = nameof(AirBoss.AirBossTwisterSlideState.CreateTwister), Parts = 2, Places = true, Begins = true },
+            new BossAim { Name = "AirBoss-twister-word-late", Room = "AirBossLevel", State = typeof(AirBoss.AirBossTwisterSlideState), Make = nameof(AirBoss.AirBossTwisterSlideState.CreateTwister), Parts = 3, Moves = true, WordLate = true },
+            new BossAim { Name = "EarthBoss-bombs-aim", Room = "EarthBossLevel", State = typeof(EarthBoss.EarthBossPoisonBombState), Make = nameof(EarthBoss.EarthBossPoisonBombState.ThrowBomb), Parts = 1, Places = true },
             // Moves: the rows beside the first go by how far he is from the wizard too.
-            new BossAim { Name = "EarthBoss-pillars-word-late", Room = "EarthBossLevel", State = typeof(EarthBoss.EarthBossEarthPillarState), Make = "CreatePillarWave", Parts = 4, Moves = true, WordLate = true },
-            new BossAim { Name = "FireBoss-heel-aim", Room = "FireBossLevel", State = typeof(FireBoss.FireBossHeelDropState), Make = "CreateCombustionWave", Parts = 3 },
-            new BossAim { Name = "FireBoss-barrage-pushed", Room = "FireBossLevel", State = typeof(FireBoss.FireBossFireBarrageState), Make = "CreateFireball", Parts = 1, Places = true, Pushed = true },
-            new BossAim { Name = "IceBoss-lances-aim", Room = "IceBossLevel", State = typeof(IceBoss.IceBossIceLanceState), Make = "RetargetLances", Parts = 1, Places = true },
+            new BossAim { Name = "EarthBoss-pillars-word-late", Room = "EarthBossLevel", State = typeof(EarthBoss.EarthBossEarthPillarState), Make = nameof(EarthBoss.EarthBossEarthPillarState.CreatePillarWave), Parts = 4, Moves = true, WordLate = true },
+            new BossAim { Name = "FireBoss-heel-aim", Room = "FireBossLevel", State = typeof(FireBoss.FireBossHeelDropState), Make = nameof(FireBoss.FireBossHeelDropState.CreateCombustionWave), Parts = 3 },
+            new BossAim { Name = "FireBoss-barrage-pushed", Room = "FireBossLevel", State = typeof(FireBoss.FireBossFireBarrageState), Make = nameof(FireBoss.FireBossFireBarrageState.CreateFireball), Parts = 1, Places = true, Pushed = true },
+            new BossAim { Name = "IceBoss-lances-aim", Room = "IceBossLevel", State = typeof(IceBoss.IceBossIceLanceState), Make = nameof(IceBoss.IceBossIceLanceState.RetargetLances), Parts = 1, Places = true },
             new BossAim { Name = "IceBoss-dash-ends", Room = "IceBossLevel", State = typeof(IceBoss.IceBossIceDashState), Make = "", Parts = 1, Places = true, Ends = true },
-            new BossAim { Name = "FinalBoss-beam-pushed", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosBeamState), Make = "CreateChaosBeamOrb", Parts = 1, Places = true, Pushed = true },
-            new BossAim { Name = "FinalBoss-balls-word-late", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosBallState), Make = "CreateAllChaos", Parts = 3, Places = true, WordLate = true, Ultimate = true }, // the plain one throws only once
+            new BossAim { Name = "FinalBoss-beam-pushed", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosBeamState), Make = nameof(FinalBoss.FinalBossChaosBeamState.CreateChaosBeamOrb), Parts = 1, Places = true, Pushed = true },
+            new BossAim { Name = "FinalBoss-balls-word-late", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosBallState), Make = nameof(FinalBoss.FinalBossChaosBallState.CreateAllChaos), Parts = 3, Places = true, WordLate = true, Ultimate = true }, // the plain one throws only once
             // With each boss that AimsAnew lets wait and that has no step above. Places of the coils: their ways, of length 1.
-            new BossAim { Name = "FinalBoss-beam-word-late", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosBeamState), Make = "CreateChaosBeamOrb", Parts = 3, Places = true, WordLate = true },
-            new BossAim { Name = "FinalBoss-coils-word-late", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosGrabState), Make = "CreateChaosCoilOrb", Parts = 9, Places = true, WordLate = true, Ultimate = true },
-            new BossAim { Name = "FinalBoss-beam-no-word", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosBeamState), Make = "CreateChaosBeamOrb", Parts = 3, Places = true, WordLate = true, NoWord = true },
+            new BossAim { Name = "FinalBoss-beam-word-late", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosBeamState), Make = nameof(FinalBoss.FinalBossChaosBeamState.CreateChaosBeamOrb), Parts = 3, Places = true, WordLate = true },
+            new BossAim { Name = "FinalBoss-coils-word-late", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosGrabState), Make = nameof(FinalBoss.FinalBossChaosGrabState.CreateChaosCoilOrb), Parts = 9, Places = true, WordLate = true, Ultimate = true },
+            new BossAim { Name = "FinalBoss-beam-no-word", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossChaosBeamState), Make = nameof(FinalBoss.FinalBossChaosBeamState.CreateChaosBeamOrb), Parts = 3, Places = true, WordLate = true, NoWord = true },
             // Moves: the way is from his drum on each screen to the host's place.
-            new BossAim { Name = "LightningBoss-drum-word-late", Room = "LightningBossLevel", State = typeof(LightningBoss.LightningBossThunderDrumState), Make = "CreateThunderWave", Parts = 4, Moves = true, WordLate = true },
-            new BossAim { Name = "LightningBoss-orbs-word-late", Room = "LightningBossLevel", State = typeof(LightningBoss.LightningBossTeleStrikeState), Make = "CreateBurstOrb", Parts = 5, Places = true, WordLate = true },
+            new BossAim { Name = "LightningBoss-drum-word-late", Room = "LightningBossLevel", State = typeof(LightningBoss.LightningBossThunderDrumState), Make = nameof(LightningBoss.LightningBossThunderDrumState.CreateThunderWave), Parts = 4, Moves = true, WordLate = true },
+            new BossAim { Name = "LightningBoss-orbs-word-late", Room = "LightningBossLevel", State = typeof(LightningBoss.LightningBossTeleStrikeState), Make = nameof(LightningBoss.LightningBossTeleStrikeState.CreateBurstOrb), Parts = 5, Places = true, WordLate = true },
             new BossAim { Name = "LightningBoss-strike-word-late", Room = "LightningBossLevel", State = typeof(LightningBoss.LightningBossTeleStrikeState), Make = "", Parts = 5, Places = true, WordLate = true, Bursts = true },
             new BossAim { Name = "LightningBoss-strike-in-flight", Room = "LightningBossLevel", State = typeof(LightningBoss.LightningBossTeleStrikeState), Make = "", Parts = 6, Places = true, Bursts = true, InFlight = true },
             new BossAim { Name = "AirBoss-rail-sides", Room = "AirBossLevel", State = typeof(AirBoss.AirBossAirRailState), Make = "", Parts = 4, Sides = true },
@@ -1151,7 +1151,7 @@ namespace WolMultiplayer.AutoTest
             new BossAim { Name = "FireBoss-line-slides-first", Room = "FireBossLevel", State = typeof(FireBoss.FireBossDragonLineState), Make = "", Parts = 3, Slides = true, Ahead = true },
             new BossAim { Name = "FireBoss-line-slides-mirrored", Room = "FireBossLevel", State = typeof(FireBoss.FireBossDragonLineState), Make = "", Parts = 3, Slides = true, Mirrored = true },
             new BossAim { Name = "FinalBoss-line-slides", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossFireBossState), Make = "", Parts = 3, Slides = true, Mirrored = true },
-            new BossAim { Name = "FinalBoss-stones-aim", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossEarthAttackState), Make = "CreateDragonStomp", Parts = 3, Places = true },
+            new BossAim { Name = "FinalBoss-stones-aim", Room = "FinalBossLevel", State = typeof(FinalBoss.FinalBossEarthAttackState), Make = nameof(FinalBoss.FinalBossEarthAttackState.CreateDragonStomp), Parts = 3, Places = true },
         };
         private const string Aims = "aims";
         private const float SameWay = 1f, SameWayMoving = 10f, Elsewhere = 5f, OutOfReach = 5f, SameSpot = 0.1f, SameStop = 0.8f, SameEnd = 1.5f, SameBurst = 1f; // degrees; degrees; then units. SameEnd: the guest's ice may be a step or so behind. SameBurst: an orb can still fly for its last frame, half a unit
@@ -1245,14 +1245,11 @@ namespace WolMultiplayer.AutoTest
         private static void IceGoesOn(IceBoss.IceBossIceDashState __instance, IceWaveBase ___mainIW, bool ___followWave)
         {
             if (___followWave || ___mainIW == null || !___mainIW.IsSpawning || __instance.GetType() != _aims) return;
-            Vector2 at = NewestIce(___mainIW), way = ___mainIW.moveVector;
-            StraightEnd.EndOf(at.x, at.y, way.x, way.y, IceSpacing(___mainIW), ___mainIW.maxWaveCount - IceStep(___mainIW), out float x, out float y);
+            Vector2 at = ___mainIW.lastWavePosition, way = ___mainIW.moveVector;
+            StraightEnd.EndOf(at.x, at.y, way.x, way.y, ___mainIW.calculatedSpacing, ___mainIW.maxWaveCount - ___mainIW.wavesElapsed, out float x, out float y);
             _ways.Clear();
             _ways.Add(new Vector2(x, y));
         }
-        private static readonly AccessTools.FieldRef<Wave, Vector2> NewestIce = AccessTools.FieldRefAccess<Wave, Vector2>("lastWavePosition");
-        private static readonly AccessTools.FieldRef<Wave, float> IceSpacing = AccessTools.FieldRefAccess<Wave, float>("calculatedSpacing");
-        private static readonly AccessTools.FieldRef<Wave, int> IceStep = AccessTools.FieldRefAccess<Wave, int>("wavesElapsed");
 
         private static void LagsBehind(AirBoss ___parent)
         {
@@ -1271,12 +1268,10 @@ namespace WolMultiplayer.AutoTest
             if (_aimsFrom < 0f) _aimsFrom = Time.unscaledTime;
             return Time.unscaledTime - _aimsFrom >= AimsLateSec;
         }
-
-        private static readonly AccessTools.FieldRef<AirBoss, TargetLine> LineOf = AccessTools.FieldRefAccess<AirBoss, TargetLine>("targetLine");
         private static void LineLies(AirBoss ___parent)
         {
             if (!_line) return;
-            _ways.Add(LineOf(___parent).transform.position);
+            _ways.Add(___parent.targetLine.transform.position);
             ___parent.transform.position = _wasAt;
         }
 
@@ -1378,31 +1373,31 @@ namespace WolMultiplayer.AutoTest
             var back = new HarmonyMethod(typeof(AttackMeetsProof), nameof(ShownAgain));
             foreach (var look in new[]
                      {
-                         AccessTools.DeclaredMethod(typeof(Boss.BossSkillState), "UpdateTargetVector"),
-                         AccessTools.DeclaredMethod(typeof(AirBoss.AirBossTwisterSlideState), "ExecuteSkill"),
-                         AccessTools.DeclaredMethod(typeof(EarthBoss.EarthBossPoisonBombState), "ExecuteSkill"),
-                         AccessTools.DeclaredMethod(typeof(IceBoss.IceBossIceLanceState), "RetargetLances"),
-                         AccessTools.DeclaredMethod(typeof(SuperArcher.SuperArcherAttackState), "Update"),
-                         AccessTools.DeclaredMethod(typeof(SuperArcher.SuperArcherSpreadShotState), "Update")
+                         AccessTools.DeclaredMethod(typeof(Boss.BossSkillState), nameof(Boss.BossSkillState.UpdateTargetVector)),
+                         AccessTools.DeclaredMethod(typeof(AirBoss.AirBossTwisterSlideState), nameof(AirBoss.AirBossTwisterSlideState.ExecuteSkill)),
+                         AccessTools.DeclaredMethod(typeof(EarthBoss.EarthBossPoisonBombState), nameof(EarthBoss.EarthBossPoisonBombState.ExecuteSkill)),
+                         AccessTools.DeclaredMethod(typeof(IceBoss.IceBossIceLanceState), nameof(IceBoss.IceBossIceLanceState.RetargetLances)),
+                         AccessTools.DeclaredMethod(typeof(SuperArcher.SuperArcherAttackState), nameof(SuperArcher.SuperArcherAttackState.Update)),
+                         AccessTools.DeclaredMethod(typeof(SuperArcher.SuperArcherSpreadShotState), nameof(SuperArcher.SuperArcherSpreadShotState.Update))
                      })
                 F4Patches.Harmony.Patch(look, prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ShownOpposite)), finalizer: back);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Boss), "UpdateTargetInfo"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(PicksOpposite)), finalizer: back);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossGaleBlastState), "FixedUpdate"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Boss), nameof(Boss.UpdateTargetInfo)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(PicksOpposite)), finalizer: back);
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossGaleBlastState), nameof(AirBoss.AirBossGaleBlastState.FixedUpdate)),
                 prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(ShownFar)), finalizer: back);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy), "UpdateTargetInfo"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy), nameof(Enemy.UpdateTargetInfo)),
                 postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(InfoOpposite)) { priority = Priority.Last });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Wave), "GetHomingVector"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Wave), nameof(Wave.GetHomingVector)),
                 prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(HuntBegins)), finalizer: new HarmonyMethod(typeof(AttackMeetsProof), nameof(Hunted)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Entity), "GetClosestTarget"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Entity), nameof(Entity.GetClosestTarget)),
                 prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(LooksForTheNearest)), finalizer: new HarmonyMethod(typeof(AttackMeetsProof), nameof(HasLooked)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Wave), "ActivateWave"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NoteWavePlace)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Wave), nameof(Wave.ActivateWave)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NoteWavePlace)));
         }
 
         // The ice boss's lances turn with the wizard until they flash, and only that last look is meant here. Turned the other way before it, they were a shot that flew
         // 171 degrees another way in the comparison (2026-12-28_16-47-33, 233.2 s).
         private static void ShownOpposite(Enemy.SkillState __instance)
         {
-            bool onlyTurns = __instance is IceBoss.IceBossIceLanceState lances && !BossAimPlaces.Flashes(lances);
+            bool onlyTurns = __instance is IceBoss.IceBossIceLanceState lances && !lances.delayStarted;
             Show(__instance, way => onlyTurns ? way : -way);
         }
         // The lightning boss takes the place out of his pick himself.
@@ -1528,7 +1523,7 @@ namespace WolMultiplayer.AutoTest
                 yield return Wait(ShownSec); // the guest's copy has come to rest too
                 KeepStill(boss, false);
             }
-            if (one.Ultimate) AccessTools.Field(typeof(Boss.BossUltimateState), "queueUltimate").SetValue(boss.fsm.GetState(state), true);
+            if (one.Ultimate) ((Boss.BossUltimateState)boss.fsm.GetState(state)).queueUltimate = true;
             if (ready && state != "" && boss.UpdateTargetInfo(-1f, false) != null) EnemyKept.Begins(boss, state);
             if (one.Pushed) boss.transform.position += PushedOn * Vector3.up; // as a wizard inside him does in the next step of the physics
             foreach (int slot in one.Slides || one.Begins || one.Pushed ? new int[0] : new[] { 0, Guest })
@@ -1592,7 +1587,7 @@ namespace WolMultiplayer.AutoTest
             int slot = NetManager.IsHost ? which == 2 ? Guest : which == 3 ? 0 : -1 : which == 1 ? 0 : -1;
             if (slot < 0) return;
             var wizard = Wizard(slot);
-            Announces.Invoke(__instance.attackBox, new object[] { wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard });
+            __instance.attackBox.AnnounceCollisionEvent(wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard);
         }
 
         private static void LoneBursts(WindArcherChargedArrow __instance, Entity __0)
@@ -1623,7 +1618,7 @@ namespace WolMultiplayer.AutoTest
             KeepStill(boss, false);
             if (ready && free && skill != null && boss.UpdateTargetInfo(-1f, false) != null)
             {
-                if (ultimate) AccessTools.Field(typeof(Boss.BossUltimateState), "queueUltimate").SetValue(boss.fsm.GetState(state), true); // a volley, not one arrow
+                if (ultimate) ((Boss.BossUltimateState)boss.fsm.GetState(state)).queueUltimate = true; // a volley, not one arrow
                 boss.fsm.ChangeState(state, true);
             }
             yield return Until(AttackSec, () => _loneMet.Count >= LoneArrows);
@@ -1768,13 +1763,10 @@ namespace WolMultiplayer.AutoTest
             if (___parent is OrbChargeFamiliar) NoteOwn(there - ___parent.transform.position); // the others are asked as they work it out
         }
 
-        private static readonly AccessTools.FieldRef<Cyclops, Laser> CyclopsBeam = AccessTools.FieldRefAccess<Cyclops, Laser>("currentLaser");
-        private static readonly AccessTools.FieldRef<Laser, TargetLine> BeamLine = AccessTools.FieldRefAccess<Laser, TargetLine>("targetLine0");
-
         // After OtherTargets too.
         private static void BeamAims(Cyclops ___parent)
         {
-            if (_notesWay) _ways.Add(BeamLine(CyclopsBeam(___parent)).aimVector);
+            if (_notesWay) _ways.Add(___parent.currentLaser.targetLine0.aimVector);
         }
 
         private static void OrbAims(Vector3 ___targetVector)
@@ -1939,12 +1931,12 @@ namespace WolMultiplayer.AutoTest
 
         private static readonly Shooter[] ShootsAt =
         {
-            new Shooter { Enemy = "FrostArcher", Name = "FrostArcher-shot-aim", State = typeof(FrostArcher.FrostArcherAttackState), Shoots = "ReleaseProjectile" },
-            new Shooter { Enemy = "SuperArcher", Name = "SuperArcher-shot-aim", State = typeof(SuperArcher.SuperArcherAttackState), Shoots = "ReleaseProjectile" },
-            new Shooter { Enemy = "SuperArcher", Name = "SuperArcher-fan-aim", State = typeof(SuperArcher.SuperArcherSpreadShotState), Shoots = "ReleaseProjectiles" },
-            new Shooter { Enemy = "EnemyTurret", Name = "EnemyTurret-shot-aim", State = typeof(EnemyTurret.TurretAttackState), Shoots = "CreateProjectile" },
-            new Shooter { Enemy = "EnemyTurret", Name = "EnemyTurret-after-extra-ball", State = typeof(EnemyTurret.TurretAttackState), Shoots = "CreateProjectile", Extra = true },
-            new Shooter { Enemy = "PoisonPlant", Name = "PoisonPlant-shot-number", State = typeof(PoisonPlant.PoisonPlantAttackState), Shoots = "CreateProjectile" },
+            new Shooter { Enemy = "FrostArcher", Name = "FrostArcher-shot-aim", State = typeof(FrostArcher.FrostArcherAttackState), Shoots = nameof(FrostArcher.FrostArcherAttackState.ReleaseProjectile) },
+            new Shooter { Enemy = "SuperArcher", Name = "SuperArcher-shot-aim", State = typeof(SuperArcher.SuperArcherAttackState), Shoots = nameof(SuperArcher.SuperArcherAttackState.ReleaseProjectile) },
+            new Shooter { Enemy = "SuperArcher", Name = "SuperArcher-fan-aim", State = typeof(SuperArcher.SuperArcherSpreadShotState), Shoots = nameof(SuperArcher.SuperArcherSpreadShotState.ReleaseProjectiles) },
+            new Shooter { Enemy = "EnemyTurret", Name = "EnemyTurret-shot-aim", State = typeof(EnemyTurret.TurretAttackState), Shoots = nameof(EnemyTurret.TurretAttackState.CreateProjectile) },
+            new Shooter { Enemy = "EnemyTurret", Name = "EnemyTurret-after-extra-ball", State = typeof(EnemyTurret.TurretAttackState), Shoots = nameof(EnemyTurret.TurretAttackState.CreateProjectile), Extra = true },
+            new Shooter { Enemy = "PoisonPlant", Name = "PoisonPlant-shot-number", State = typeof(PoisonPlant.PoisonPlantAttackState), Shoots = nameof(PoisonPlant.PoisonPlantAttackState.CreateProjectile) },
         };
         private const string OneShot = "one-shot", ExtraBall = "extra-ball";
         // The guest's turret aims so long before it shoots, longer than the 0.75 s of the game's and shorter than its state is held:
@@ -1985,7 +1977,7 @@ namespace WolMultiplayer.AutoTest
                 string state = turret.fsm != null && turret.health.CurrentHealthValue > 0 && EnemyStateSync.StateNumber(turret.fsm, out id, out _) && id >= 0 ? StateOf(turret, typeof(EnemyTurret.TurretAttackState)) : "";
                 if (state == "") continue;
                 Diagnostics.SyncRecorder.ExtraShot(id);
-                AccessTools.DeclaredMethod(typeof(EnemyTurret.TurretAttackState), "CreateProjectile").Invoke(turret.fsm!.GetState(state), null);
+                ((EnemyTurret.TurretAttackState)turret.fsm!.GetState(state)).CreateProjectile();
                 _ball = null; // the next one is looked at
                 return true;
             }
@@ -2038,8 +2030,6 @@ namespace WolMultiplayer.AutoTest
         private const string MageWaveCase = "EarthMage-wave-hunts", BossWavesCase = "EarthBoss-waves-hunt", Hunts = "hunts";
         private const float SwapSec = 1.5f;
         private static Dictionary<int, int>? _hunted; // which wave and step: the slot that it hunted on this screen
-        private static readonly AccessTools.FieldRef<Wave, Transform?> HuntsWhom = AccessTools.FieldRefAccess<Wave, Transform?>("targetTrans");
-        private static readonly AccessTools.FieldRef<Wave, int> HuntStep = AccessTools.FieldRefAccess<Wave, int>("wavesElapsed");
 
         // Only while the wave looks for the nearest one. The wave then goes to where that wizard really stands: with the two swapped for all of the step it hunted the
         // right one and bent to the place of the other, mirrored to the host's (attack-meets-2 2026-12-28_22-38-13, 126.5 s).
@@ -2070,10 +2060,10 @@ namespace WolMultiplayer.AutoTest
         {
             _homesIn = false;
             int wave = _hunted == null ? -1 : EarthWaves.NumberOf(__instance);
-            var whom = wave < 0 ? null : HuntsWhom(__instance);
+            var whom = wave < 0 ? null : __instance.targetTrans;
             if (whom == null) return;
             int slot = whom == Wizard(0).transform ? 0 : whom == Wizard(Guest).transform ? Guest : -1;
-            _hunted![100 * wave + HuntStep(__instance)] = slot;
+            _hunted![100 * wave + __instance.wavesElapsed] = slot;
         }
 
         private static string HuntsNow() => _hunted == null || _hunted.Count == 0 ? "none" : string.Join("/", _hunted.Select(h => h.Key + ":" + h.Value).ToArray());
@@ -2084,16 +2074,14 @@ namespace WolMultiplayer.AutoTest
         private const float SameHunted = 0.2f; // the one it hunts must stand at one place, or its way is another one by right
         private const int HuntedAt = 1000;     // so much more is the number of a piece under which the place of the one it hunts is noted
         private static Dictionary<int, Vector2>? _wavePlaces; // by the piece: where it came up on this screen
-        private static readonly AccessTools.FieldRef<Wave, Vector2> CameUp = AccessTools.FieldRefAccess<Wave, Vector2>("lastWavePosition");
-        private static readonly AccessTools.FieldRef<Wave, Vector2> HeadsTo = AccessTools.FieldRefAccess<Wave, Vector2>("homingVector");
 
         private static void NoteWavePlace(Wave __instance)
         {
             if (_wavePlaces == null || EarthWaves.NumberOf(__instance) < 0) return;
-            int piece = HuntStep(__instance);
-            _wavePlaces[piece] = CameUp(__instance);
-            if (HuntsWhom(__instance) is Transform hunted && hunted != null) _wavePlaces[HuntedAt + piece] = hunted.position;
-            if (!NetManager.IsHost && piece == PutAsideAt) CameUp(__instance) += PutAside * new Vector2(-HeadsTo(__instance).y, HeadsTo(__instance).x).normalized;
+            int piece = __instance.wavesElapsed;
+            _wavePlaces[piece] = __instance.lastWavePosition;
+            if (__instance.targetTrans is Transform hunted && hunted != null) _wavePlaces[HuntedAt + piece] = hunted.position;
+            if (!NetManager.IsHost && piece == PutAsideAt) __instance.lastWavePosition += PutAside * new Vector2(-__instance.homingVector.y, __instance.homingVector.x).normalized;
         }
 
         private static string WavePlacesNow() => _wavePlaces == null || _wavePlaces.Count == 0 ? "none"
@@ -2251,7 +2239,7 @@ namespace WolMultiplayer.AutoTest
             yield return Until(LimitSec, () => ready = GuestSays() == Ready);
             yield return Until(LimitSec, () => IsFree(Wizard(0)) && IsFree(Wizard(Guest)));
             _hunted = new Dictionary<int, int>();
-            if (ofBoss) AccessTools.Field(typeof(Boss.BossUltimateState), "queueUltimate").SetValue(enemy.fsm.GetState(state), true);
+            if (ofBoss) ((Boss.BossUltimateState)enemy.fsm.GetState(state)).queueUltimate = true;
             if (ready && state != "" && enemy.UpdateTargetInfo(-1f, false) != null) enemy.fsm.ChangeState(state, true);
             yield return Until(AttackSec, () => _hunted.Count > 0);
             if (ofBoss)
@@ -2293,7 +2281,7 @@ namespace WolMultiplayer.AutoTest
             var made = WindShurikens.Made;
             if (made == null || made.Count <= number || made[number] == null) return false;
             var wizard = Wizard(Guest);
-            Announces.Invoke(made[number].attackBox, new object[] { wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard });
+            made[number].attackBox.AnnounceCollisionEvent(wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard);
             return true;
         }
 
@@ -2326,7 +2314,6 @@ namespace WolMultiplayer.AutoTest
 
         private const string TrapsCase = "WindArcher-traps", Traps = "traps";
         private static int _wentOff; // traps on this screen
-        private static readonly AccessTools.FieldRef<VortexTrap, bool> TrapIsReady = AccessTools.FieldRefAccess<VortexTrap, bool>("warmupCompleted");
 
         private const float WayApart = 3f; // degrees; the host's way is told in steps of 1.4
         private static readonly List<Vector2> _trapWays = new List<Vector2>();
@@ -2361,7 +2348,6 @@ namespace WolMultiplayer.AutoTest
         }
 
         private const string BoltOneCase = "ThunderArcher-bolt-one", BoltTwoCase = "ThunderArcher-bolt-two", BoltLateCase = "ThunderArcher-bolt-late", Bolt = "bolt";
-        private static readonly System.Reflection.FieldInfo Drawn = AccessTools.Field(typeof(Archer.ArcherAttackSkillState), "currentProjectile");
         private static int[] _boltTouches = new int[0]; // whom the bolt of this screen is made to touch, until it has
         private static ShockSpear? _bolt; // it flies
         private static int _boltWords, _boltWordsDue;
@@ -2382,7 +2368,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void BoltFlies(Archer.ArcherAttackSkillState __instance)
         {
-            if (_boltTouches.Length == 0 || !(Drawn.GetValue(__instance) is ShockSpear bolt)) return;
+            if (_boltTouches.Length == 0 || !(__instance.currentProjectile is ShockSpear bolt)) return;
             _bolt = bolt;
             _boltFlew = true;
             TouchesNobodyItself(bolt, true);
@@ -2424,10 +2410,8 @@ namespace WolMultiplayer.AutoTest
             if (_bolt == null || _boltWords < _boltWordsDue) return;
             int[] whom = _boltTouches;
             _boltTouches = new int[0];
-            foreach (int slot in whom) Hits.Invoke(_bolt.attackBox, new object[] { Wizard(slot).hurtBoxTransform.GetComponent<Collider2D>() });
+            foreach (int slot in whom) _bolt.attackBox.ExecuteAttack(Wizard(slot).hurtBoxTransform.GetComponent<Collider2D>());
         }
-
-        private static readonly System.Reflection.MethodInfo Hits = AccessTools.Method(typeof(Attack), "ExecuteAttack");
 
         private static void SpearStrikes(ShockSpear __instance, Entity __0, bool __runOriginal)
         {
@@ -2481,12 +2465,12 @@ namespace WolMultiplayer.AutoTest
             int touched = 0;
             yield return Until(AttackSec, () =>
             {
-                var traps = SceneThings.All<VortexTrap>().Where(trap => TrapIsReady(trap)).ToList();
+                var traps = SceneThings.All<VortexTrap>().Where(trap => trap.warmupCompleted).ToList();
                 if (traps.Count < 2) return false;
                 var wizard = Wizard(Guest);
                 foreach (var trap in traps.Take(2))
                 {
-                    Announces.Invoke(trap.GetComponentInChildren<Attack>(), new object[] { wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard });
+                    trap.GetComponentInChildren<Attack>().AnnounceCollisionEvent(wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard);
                     touched++;
                 }
                 return true;
@@ -2510,7 +2494,6 @@ namespace WolMultiplayer.AutoTest
         // Each orb of the barrage, looked at on its way a moment after it was let go, when the host's word of it has come: where it is and which way it flies.
         private const float OnItsWaySec = 0.15f, BesideTheLine = 0.05f, OtherOrbsWay = 0.5f;
         private const int MostOrbs = 4; // of seven
-        private static readonly AccessTools.FieldRef<WaterBarrage, bool> LetGo = AccessTools.FieldRefAccess<WaterBarrage, bool>("released");
         private sealed class OrbsFlight
         {
             public WaterBarrage Orb = null!;
@@ -2537,7 +2520,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void OrbFlies(WaterBarrage __instance)
         {
-            if (!_countsSparks || !LetGo(__instance)) return;
+            if (!_countsSparks || !__instance.released) return;
             var one = _flights.FindLast(f => ReferenceEquals(f.Orb, __instance));
             if (one == null) return;
             Vector2 now = __instance.moveVector;
@@ -2609,8 +2592,6 @@ namespace WolMultiplayer.AutoTest
                 $"sparks of its orbs at walls / numbers of the shots from its pool / where and which way each flew / how many were turned on their way / how many the recorder took for turning on, at most {(off.x < 0f ? "?" : Text(off.x))} units beside the line of the host's and {(off.x < 0f ? "?" : Text(off.y))} degrees another way: on the host {here}/{numbers}/{ways}, on the guest {GuestSays()} {_fault}");
         }
 
-        private static readonly System.Reflection.MethodInfo Announces = AccessTools.Method(typeof(Attack), "AnnounceCollisionEvent");
-
         private IEnumerator TryGale()
         {
             yield return MeetBoss(GaleCase, "AirBossLevel");
@@ -2641,7 +2622,7 @@ namespace WolMultiplayer.AutoTest
                     int number = ArrowEnds.NumberOf(arrow);
                     if (number < 1 || number > GaleArrows || !_galeTouched.Add(number)) continue;
                     var wizard = Wizard(Guest);
-                    Announces.Invoke(arrow.attackBox, new object[] { wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard });
+                    arrow.attackBox.AnnounceCollisionEvent(wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard);
                 }
                 return _galeTouched.Count == GaleArrows;
             });
@@ -2856,13 +2837,11 @@ namespace WolMultiplayer.AutoTest
         private static readonly List<ChaosEraser> _erasers = new List<ChaosEraser>(); // of his row, as he makes them
         private static readonly List<Vector2> _eraserFrom = new List<Vector2>();
         private static readonly List<string> _took = new List<string>(); // which ones took a wizard
-        private static readonly AccessTools.FieldRef<ChaosBall, List<ChaosBall>?> SmallOnes = AccessTools.FieldRefAccess<ChaosBall, List<ChaosBall>?>("subProjList");
         private static int _bigTouched; // small balls that hunt somebody, because their big one has touched
         private static bool _stormSmall, _stormLater, _stormHunt;
         private static readonly List<Vector2> _huntWays = new List<Vector2>();
         private const int HuntersNeeded = 3;
         private const float HunterAbove = 3f, HunterApart = 0.6f, HuntersStandSec = 0.1f;
-        private static readonly AccessTools.FieldRef<ChaosBall, bool> HasSetOff = AccessTools.FieldRefAccess<ChaosBall, bool>("homingStarted");
         private static bool _stormHunters, _hunterBeside, _hunterTouched;
         private static readonly List<ChaosBall> _hunters = new List<ChaosBall>(); // as their big one sends them off
         private static Vector2 _huntersAt;
@@ -2956,7 +2935,7 @@ namespace WolMultiplayer.AutoTest
         private static void TouchedBy(Attack attack, int slot)
         {
             var wizard = Wizard(slot);
-            Announces.Invoke(attack, new object[] { wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard });
+            attack.AnnounceCollisionEvent(wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard);
         }
 
         private static void PillarStrikes(ChaosPillar __instance, Attack ___attack, bool ___readyComplete, bool ___attackComplete, bool ___targetHit, int ___hitStopwatchID)
@@ -3039,7 +3018,7 @@ namespace WolMultiplayer.AutoTest
             if (which < 0) return;
             if (NetManager.IsHost)
                 foreach (var one in __instance.attackBox.GetComponents<Collider2D>()) one.enabled = false;
-            if (!HasSetOff(__instance)) return;
+            if (!__instance.homingStarted) return;
             __instance.moveSpeed = 0.01f;
             Vector2 place = _huntersAt + (HunterAbove + HunterApart * which) * Vector2.up;
             __instance.rigidbody2D.position = place;
@@ -3057,7 +3036,7 @@ namespace WolMultiplayer.AutoTest
                 TouchedBy(_hunterStays.attackBox, 0);
                 return;
             }
-            var stand = _hunters.Where(h => h != null && HasSetOff(h)).ToList();
+            var stand = _hunters.Where(h => h != null && h.homingStarted).ToList();
             if (stand.Count < HuntersNeeded) return;
             if (_huntersStand == 0f) _huntersStand = Time.time;
             if (Time.time - _huntersStand < HuntersStandSec) return;
@@ -3108,7 +3087,7 @@ namespace WolMultiplayer.AutoTest
             {
                 _stormTouched = met = true;
                 TouchedBy(attack, Guest);
-                clock = (int)AccessTools.Field(one.GetType(), "hitStopwatchID").GetValue(one);
+                clock = one is ChaosPillar pillar ? pillar.hitStopwatchID : one is ChaosCircle circle ? circle.hitStopwatchID : ((ChaosBeam)one).hitStopwatchID;
             }
             if (met && !_met.Contains(one)) _met.Add(one);
             if (ChaosStopwatch.GetRemainingCharges(clock) > 0) _blows[one] = blows + 1;
@@ -3132,7 +3111,7 @@ namespace WolMultiplayer.AutoTest
             {
                 // The one that is least beside the way of the big one.
                 Vector2 way = _bigBalls[0].moveVector.normalized;
-                var small = SmallOnes(_bigBalls[0])?.Where(s => s != null)
+                var small = _bigBalls[0].subProjList?.Where(s => s != null)
                     .OrderBy(s => Mathf.Abs(Vector2.Dot(s.transform.position - _bigBalls[0].transform.position, new Vector2(-way.y, way.x)))).FirstOrDefault();
                 if (small == null) return;
                 _stormTouched = true;
@@ -3160,7 +3139,7 @@ namespace WolMultiplayer.AutoTest
         // Before the mod has its say.
         private static void RingTurned(ChaosBall __instance, bool ___targetHit)
         {
-            if (!_stormHunt || ___targetHit || _huntWays.Count > 0 || _older.Contains(__instance) || !(SmallOnes(__instance) is List<ChaosBall> small) || small.Count == 0) return;
+            if (!_stormHunt || ___targetHit || _huntWays.Count > 0 || _older.Contains(__instance) || !(__instance.subProjList is List<ChaosBall> small) || small.Count == 0) return;
             Vector3 middle = __instance.transform.position;
             _ringWas = small.Where(one => one != null).Select(one => Vector2.Distance(one.transform.position, middle)).DefaultIfEmpty(0f).Min();
             if (NetManager.IsHost) return;
@@ -3216,7 +3195,7 @@ namespace WolMultiplayer.AutoTest
             KeepStill(boss, false);
             StormBegins(index);
             _quiet = true;
-            if (one.Balls || one.Erasers) AccessTools.Field(typeof(Boss.BossUltimateState), "queueUltimate").SetValue(boss.fsm.GetState(state), true);
+            if (one.Balls || one.Erasers) ((Boss.BossUltimateState)boss.fsm.GetState(state)).queueUltimate = true;
             if (ready && free && state != "" && boss.UpdateTargetInfo(-1f, false) != null) boss.fsm.ChangeState(state, true);
             if (one.Beams)
             {
@@ -3403,14 +3382,12 @@ namespace WolMultiplayer.AutoTest
             if (___parent.isEnemy) _landings++;
         }
 
-        private static readonly AccessTools.FieldRef<LaserOrb.LaserOrbAttackState, bool> IsFirstFrame = AccessTools.FieldRefAccess<LaserOrb.LaserOrbAttackState, bool>("firstFrame");
-
         // Guest: the copy of a laser orb stays in the first frame of its attack until the number of the deadly blow is here, as the host's does until the blow.
         private static void KeepInFirstFrame()
         {
             foreach (var orb in LivingEnemies().OfType<LaserOrb>())
                 if (orb.fsm?.currentState is LaserOrb.LaserOrbAttackState attack && EnemyStateSync.IdOf(orb.fsm)?.Beats is AttackBeats beats && LaserOrbs.Held == 0)
-                    IsFirstFrame(attack) = !beats.WaitsForDeath(attack);
+                    attack.firstFrame = !beats.WaitsForDeath(attack);
         }
 
         private static void DeathsLate(bool late, float sec = DoomedLate)
@@ -3433,10 +3410,7 @@ namespace WolMultiplayer.AutoTest
             if (_saysHeld) Diagnostics.SyncRecorder.NewsHeld(_saysHeld = false);
         }
 
-        private static readonly AccessTools.FieldRef<EarthMinion.EarthMinionAttackState, bool> FallStarted =
-            AccessTools.FieldRefAccess<EarthMinion.EarthMinionAttackState, bool>("fallStarted");
-
-        private static bool FallsNow(EarthMinion minion) => minion.fsm != null && minion.fsm.currentState is EarthMinion.EarthMinionAttackState leap && FallStarted(leap);
+        private static bool FallsNow(EarthMinion minion) => minion.fsm != null && minion.fsm.currentState is EarthMinion.EarthMinionAttackState leap && leap.fallStarted;
 
         private static bool IsAboutToLand(EarthMinion minion) =>
             FallsNow(minion) && minion.thrownItem.PercentComplete < 1f && (1f - minion.thrownItem.PercentComplete) * minion.thrownItem.baseFlightTime <= JustBefore;
@@ -3489,7 +3463,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void Reacts(System.Reflection.MethodBase __originalMethod, IState __instance)
         {
-            if (_slow && __instance is BlobRoller.BlobRollState && !Is(__instance, "rollStarted")) return; // its winding up would go on and hide the bounce
+            if (_slow && __instance is BlobRoller.BlobRollState rolls && !rolls.rollStarted) return; // its winding up would go on and hide the bounce
             if (__originalMethod.DeclaringType == _kind) _reactions++;
         }
 
@@ -3514,7 +3488,7 @@ namespace WolMultiplayer.AutoTest
         // vortex was never shown, and the boss's state breaks if the tornado is over before the wind-up.
         private static void Tornado(IState __instance)
         {
-            if (_kind == Vortex && Is(__instance, "tornadoStarted") && Is(__instance, "vortexStarted")) _reactions++;
+            if (_kind == Vortex && __instance is AirBoss.AirBossVortexState his && his.tornadoStarted && his.vortexStarted) _reactions++;
         }
 
         // The roll before the touch is told lasts longer than this on the host.
@@ -3538,7 +3512,7 @@ namespace WolMultiplayer.AutoTest
         {
             if (!_behind) return;
             Diagnostics.SyncRecorder.StepApart("the vortex winds up anew");
-            AccessTools.Field(typeof(Enemy.SkillState), "windupStopwatchID").SetValue(__instance, ChaosStopwatch.Begin(WindupSec));
+            ((Enemy.SkillState)__instance).windupStopwatchID = ChaosStopwatch.Begin(WindupSec);
         }
 
         private const string StrikeHeld = "the news waits for the end of the strike";
@@ -3548,7 +3522,7 @@ namespace WolMultiplayer.AutoTest
         {
             if (!_late) return true;
             foreach (var enemy in LivingEnemies())
-                if (enemy.fsm?.currentState is ThunderRogue.ThunderRogueTeleStrikeState strike && Is(strike, "moveCompleted")) return true;
+                if (enemy.fsm?.currentState is ThunderRogue.ThunderRogueTeleStrikeState strike && strike.moveCompleted) return true;
             // The strike goes on, but the body follows the places of the host's, which is further already. So each of its later moves begins at its own goal, and a line without a length
             // has no tip at its end (attack-meets-3 2026-12-30_18-53-53, 28.5 s: the host's went from 0,-3.48 to -1,-4.49, the guest's stood there before it began).
             Diagnostics.SyncRecorder.StepApart(StrikeHeld, fewer: "cos/LightningTip");
@@ -3644,7 +3618,7 @@ namespace WolMultiplayer.AutoTest
 
         private const string TurnCase = "LightningBoss-shock-net";
         private const int Nets = 3; // one turn of five the same by chance would pass the case
-        private static readonly Type ShockNet = AccessTools.Inner(typeof(LightningBoss), "LightningBossShockNetState");
+        private static readonly Type ShockNet = typeof(LightningBoss.LightningBossShockNetState);
 
         private static string Turns() => string.Join(",", AttackDice.Turned.Select(t => t.ToString()).ToArray());
 
@@ -3654,13 +3628,11 @@ namespace WolMultiplayer.AutoTest
         // him still there left it alone with the others (2026-12-29_13-17-55, 526.4 and 537.3 s). So only once they are over, on the guest's screen too. No other boss is taken there:
         // each has a rest of its own.
         private const float RestSec = 50f, BurstsTooSec = 0.2f; // about every fifth time he dashes on before that
-        private static readonly AccessTools.FieldRef<FinalBoss.FinalBossReadyState, int> Bursts = AccessTools.FieldRefAccess<FinalBoss.FinalBossReadyState, int>("effectCounter"),
-            BurstsInAll = AccessTools.FieldRefAccess<FinalBoss.FinalBossReadyState, int>("effectMax");
         private static float _burstsOverAt = -1f;
 
         private static bool BurstsAreOver(Boss boss)
         {
-            if (!(boss.fsm.currentState is FinalBoss.FinalBossReadyState ready) || Bursts(ready) < BurstsInAll(ready)) _burstsOverAt = -1f;
+            if (!(boss.fsm.currentState is FinalBoss.FinalBossReadyState ready) || ready.effectCounter < ready.effectMax) _burstsOverAt = -1f;
             else if (_burstsOverAt < 0f) _burstsOverAt = Time.time;
             return _burstsOverAt >= 0f && Time.time - _burstsOverAt >= BurstsTooSec;
         }
@@ -3827,8 +3799,7 @@ namespace WolMultiplayer.AutoTest
             knockbackVector = -wall.movement.moveVector, knockbackMultiplier = BlowBack
         }, wizard);
 
-        private static void TouchWith(KnockbackWall wall, Player wizard) => AccessTools.Method(typeof(Attack), "AnnounceCollisionEvent")
-            .Invoke(wall.attack, new object[] { wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard });
+        private static void TouchWith(KnockbackWall wall, Player wizard) => wall.attack.AnnounceCollisionEvent(wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard);
 
         // Guest: every frame between the two orders.
         private void ObeyWalls(string[] order, bool isNew)
@@ -3873,22 +3844,20 @@ namespace WolMultiplayer.AutoTest
 
         // host: the boss or enemy dies in the attack, so shortly before its next part that the copy could come to it.
         private const float QuickerSec = 0.045f; // the copy, held by HeldSec, comes to its beam after it has heard of the death and before it has lasted as long as the host's
-        private static readonly Type LaserCharge = AccessTools.Inner(typeof(Laser), "ChargeState");
-        private static readonly System.Reflection.FieldInfo ChargeClock = AccessTools.Field(LaserCharge, "chargeStopwatchID"), LaserStates = AccessTools.Field(typeof(Laser), "fsm"),
-            ChargeSec = AccessTools.Field(typeof(Laser), "chargeTime"), Charging = AccessTools.Field(LaserCharge, "parent");
+        private static readonly Type LaserCharge = typeof(Laser.ChargeState);
         private static bool _quickBeam; // guest
 
         private static void BeamCharges(object __instance)
         {
             if (!_quickBeam) return;
-            var laser = Charging.GetValue(__instance);
-            ChargeSec.SetValue(laser, (float)ChargeSec.GetValue(laser) - QuickerSec); // set anew by each attack
+            var laser = ((object)((Laser.ChargeState)__instance).parent);
+            ((Laser)laser).chargeTime = ((Laser)laser).chargeTime - QuickerSec; // set anew by each attack
         }
 
         // 0: it does not charge now.
         private static int ChargeOf(Enemy enemy) =>
-            enemy is Cyclops cyclops && CyclopsBeam(cyclops) is Laser laser && laser != null && LaserStates.GetValue(laser) is FSM states && states.currentState != null
-                && LaserCharge.IsInstanceOfType(states.currentState) ? (int)ChargeClock.GetValue(states.currentState) : 0;
+            enemy is Cyclops cyclops && cyclops.currentLaser is Laser laser && laser != null && laser.fsm is FSM states && states.currentState != null
+                && LaserCharge.IsInstanceOfType(states.currentState) ? ((Laser.ChargeState)states.currentState).chargeStopwatchID : 0;
 
         private IEnumerator TryParts(int index)
         {
@@ -3949,9 +3918,8 @@ namespace WolMultiplayer.AutoTest
 
         private static void DrawsFaster(SuperArcher.SuperArcherSpreadShotState fan)
         {
-            var clock = AccessTools.Field(typeof(SuperArcher.SuperArcherSpreadShotState), "chargeStopwatchID");
-            ChaosStopwatch.Stop((int)clock.GetValue(fan));
-            clock.SetValue(fan, ChaosStopwatch.Begin(QuickDrawSec));
+            ChaosStopwatch.Stop(fan.chargeStopwatchID);
+            fan.chargeStopwatchID = ChaosStopwatch.Begin(QuickDrawSec);
             Diagnostics.SyncRecorder.StepApart("the fan is drawn faster on the host");
         }
 
@@ -4043,7 +4011,7 @@ namespace WolMultiplayer.AutoTest
                     free = boss.fsm.currentState.GetType() == one.State; // else it has changed its mind
                 }
                 if (one.Unheard && boss is FinalBoss last) last.nextSkillRange = 0f; // else he leaves the dash out when he is near
-                if (one.Ultimate) AccessTools.Field(typeof(Boss.BossUltimateState), "queueUltimate").SetValue(boss.fsm.GetState(state), true);
+                if (one.Ultimate) ((Boss.BossUltimateState)boss.fsm.GetState(state)).queueUltimate = true;
                 if (one.Bursts && boss is OrbMetalFamiliar orb) orb.QueueBurst(BurstSize, one.First ? FuseSec : 0f, false, true);
                 else if (free)
                 {
@@ -4109,7 +4077,7 @@ namespace WolMultiplayer.AutoTest
                 if (one.InFirstFrame)
                 {
                     if (_parts > 0) return true;
-                    IsFirstFrame((LaserOrb.LaserOrbAttackState)boss.fsm.currentState) = true;
+                    ((LaserOrb.LaserOrbAttackState)boss.fsm.currentState).firstFrame = true;
                     if (!told) return false;
                     Blow(boss);
                     return killed = true;
@@ -4421,13 +4389,12 @@ namespace WolMultiplayer.AutoTest
             }
         }, orNot, what);
 
-        private static T Get<T>(BossRoomEventHandler room, string name) => (T)AccessTools.Field(typeof(BossRoomEventHandler), name).GetValue(room);
 
         // The boss of the room on this screen, once his intro is over and he fights. There is no speech (SoakSession).
         internal static Boss? FightingBoss()
         {
             var room = SceneThings.One<BossRoomEventHandler>();
-            var boss = room != null && Get<bool>(room, "bossSpawned") ? Get<Boss>(room, "boss") : null;
+            var boss = room != null && room.bossSpawned ? room.boss : null;
             return boss != null && boss.fsm != null && boss.fsm.currentState != null && EnemyStateSync.HasId(boss) ? boss : null;
         }
 
@@ -4544,7 +4511,7 @@ namespace WolMultiplayer.AutoTest
         // The name under which the enemy knows this state.
         internal static string StateOf(Enemy enemy, Type kind)
         {
-            var states = (Dictionary<string, IState>)AccessTools.Field(typeof(FSM), "states").GetValue(enemy.fsm);
+            var states = enemy.fsm.states;
             foreach (var pair in states)
                 for (var type = pair.Value.GetType(); type != null; type = type.BaseType)
                     if (type == kind) return pair.Key;
@@ -4558,13 +4525,12 @@ namespace WolMultiplayer.AutoTest
             if (_once != null && (enemy.fsm.currentState.GetType() != _kind || !Is(enemy.fsm.currentState, _once))) return false;
             // A blob can touch from its first step of the physics on, and is heard from that step on. Touched before, it was heard on the guest only, where
             // EnemyStateSync.SoundOfTheRoll makes up for that step (2026-12-28_14-48-08, 59.1 and 73.2 s).
-            if (enemy.fsm.currentState is BlobRoller.BlobRollState roll && EnemyStateSync.Hums(roll) == null) return false;
+            if (enemy.fsm.currentState is BlobRoller.BlobRollState roll && roll.spinAudio == null) return false;
             foreach (var attack in SceneThings.All<Attack>())
             {
                 if (!HasHandler(attack.entityCollisionEventHandlers, enemy) && !HasHandler(attack.attackCollisionEventHandlers, enemy)) continue;
                 if (whom != null && stunned) enemy.fsm.ChangeState("Hurt", true);
-                if (whom != null) AccessTools.Method(typeof(Attack), "AnnounceCollisionEvent")
-                    .Invoke(attack, new object?[] { (whom is Player wizard ? wizard.hurtBoxTransform : whom.transform).GetComponent<Collider2D>(), whom });
+                if (whom != null) attack.AnnounceCollisionEvent((whom is Player wizard ? wizard.hurtBoxTransform : whom.transform).GetComponent<Collider2D>(), whom);
                 if (whom != null && struck) enemy.fsm.ChangeState("Hurt", true);
                 return true;
             }

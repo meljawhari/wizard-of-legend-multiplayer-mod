@@ -86,7 +86,7 @@ namespace WolMultiplayer.AutoTest
         internal static string? Last;
 
         internal static void Apply() =>
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(GameUI), "BroadcastNoticeMessage"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(GameUI), nameof(GameUI.BroadcastNoticeMessage)),
                 postfix: new HarmonyMethod(typeof(NoticeTap), nameof(Postfix)));
 
         // The parameter name must be the game's.

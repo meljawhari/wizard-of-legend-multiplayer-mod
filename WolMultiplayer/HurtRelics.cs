@@ -17,26 +17,16 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class HurtRelics
     {
-        private static readonly AccessTools.FieldRef<DestroyEnemyProjectilesOnHit, List<Projectile>> Shots =
-            AccessTools.FieldRefAccess<DestroyEnemyProjectilesOnHit, List<Projectile>>("enemyProjectiles");
-        private static readonly AccessTools.FieldRef<InvulnerableOnMultiHurt, int> Blows = AccessTools.FieldRefAccess<InvulnerableOnMultiHurt, int>("hurtCounter");
-        private static readonly AccessTools.FieldRef<InvulnerableOnMultiHurt, int> BlowsNeeded = AccessTools.FieldRefAccess<InvulnerableOnMultiHurt, int>("activateHurtCount");
-        private static readonly AccessTools.FieldRef<InvulnerableOnMultiHurt, ChaosQuickStopwatch> BlowsCount =
-            AccessTools.FieldRefAccess<InvulnerableOnMultiHurt, ChaosQuickStopwatch>("hurtStopwatch");
-
-        private static readonly AccessTools.FieldRef<FreeCooldownsAtLowHealth, float> Little = AccessTools.FieldRefAccess<FreeCooldownsAtLowHealth, float>("healthThreshold");
-        private static readonly AccessTools.FieldRef<FreeCooldownsAtLowHealth, bool> Struck = AccessTools.FieldRefAccess<FreeCooldownsAtLowHealth, bool>("damageTakenOnFrame");
-        private static readonly AccessTools.FieldRef<BurstOnDotItem, ChaosQuickStopwatch> BurstRests = AccessTools.FieldRefAccess<BurstOnDotItem, ChaosQuickStopwatch>("cdStopwatch");
-        private static readonly FieldInfo FreeRests = AccessTools.Field(typeof(FreeCooldownsAtLowHealth), "idCDDict"); // the game's own: a clock for each wizard
+         // the game's own: a clock for each wizard
         private static readonly int[] _health = new int[NetManager.MaxSlots]; // guest: what each wizard had at the last change, for that relic
         private const float Always = 2f; // of the whole health
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(FreeCooldownsAtLowHealth), "OnHealthChange"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(FreeCooldownsAtLowHealth), nameof(FreeCooldownsAtLowHealth.OnHealthChange)),
                 prefix: new HarmonyMethod(typeof(HurtRelics), nameof(FreeAsOnHost)), postfix: new HarmonyMethod(typeof(HurtRelics), nameof(FreeHasGone)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FreeCooldownsAtLowHealth), "OnTakeDamage"), postfix: new HarmonyMethod(typeof(HurtRelics), nameof(NoteHealth)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(BurstOnDotItem), "OnDotApply"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(FreeCooldownsAtLowHealth), nameof(FreeCooldownsAtLowHealth.OnTakeDamage)), postfix: new HarmonyMethod(typeof(HurtRelics), nameof(NoteHealth)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(BurstOnDotItem), nameof(BurstOnDotItem.OnDotApply)),
                 prefix: new HarmonyMethod(typeof(HurtRelics), nameof(BurstsAsOnHost)), postfix: new HarmonyMethod(typeof(HurtRelics), nameof(HasBurst)));
             foreach (string name in SetOffRelics.Names)
             {
@@ -54,13 +44,13 @@ namespace WolMultiplayer
         internal static bool Rests(Item relic) => relic switch
         {
             FreeCooldownsAtLowHealth free => free.parentPlayer != null && RestsOfFree().TryGetValue(free.parentPlayer.playerID, out int clock) && !ChaosStopwatch.Check(clock),
-            BurstOnDotItem bursts => BurstRests(bursts).IsRunning,
+            BurstOnDotItem bursts => bursts.cdStopwatch.IsRunning,
             _ => TimedRelics.Rests(relic)
         };
 
         internal static void EndRest(Item relic)
         {
-            if (relic is BurstOnDotItem bursts) BurstRests(bursts).IsRunning = false;
+            if (relic is BurstOnDotItem bursts) bursts.cdStopwatch.IsRunning = false;
             else TimedRelics.EndRest(relic);
             if (relic is FreeCooldownsAtLowHealth free && free.parentPlayer != null) RestsOfFree()[free.parentPlayer.playerID] = -1; // as the game has it at first
         }
@@ -74,20 +64,20 @@ namespace WolMultiplayer
                 EndRest(free);
                 RestsOfFree()[free.parentPlayer.playerID] = ChaosStopwatch.Begin(WholeRest(free), false, 0f, 0, 0);
             }
-            else if (relic is BurstOnDotItem bursts) BurstRests(bursts).IsRunning = true;
+            else if (relic is BurstOnDotItem bursts) bursts.cdStopwatch.IsRunning = true;
             else TimedRelics.BeginRest(relic);
         }
 
         private static int ClockOf(Item relic) => relic switch
         {
             FreeCooldownsAtLowHealth free => RestsOfFree()[free.parentPlayer.playerID],
-            BurstOnDotItem bursts => BurstRests(bursts).ID,
+            BurstOnDotItem bursts => bursts.cdStopwatch.ID,
             _ => TimedRelics.RestClock(relic).ID
         };
 
         /// <summary>How long it rests as a whole.</summary>
         internal static float WholeRest(Item relic) =>
-            relic is FreeCooldownsAtLowHealth ? (float)AccessTools.Field(typeof(FreeCooldownsAtLowHealth), "cdTime").GetValue(null) : relic is BurstOnDotItem bursts ? BurstRests(bursts).Delay : TimedRelics.RestClock(relic).Delay;
+            relic is FreeCooldownsAtLowHealth ? FreeCooldownsAtLowHealth.cdTime : relic is BurstOnDotItem bursts ? bursts.cdStopwatch.Delay : TimedRelics.RestClock(relic).Delay;
 
         /// <summary>When its rest is over, in the game's time; 0: it does not rest.</summary>
         internal static float RestEnds(Item relic) => Rests(relic) ? UnityEngine.Time.time + ChaosStopwatch.GetRemainingTime(ClockOf(relic)) : 0f;
@@ -98,13 +88,13 @@ namespace WolMultiplayer
         /// </summary>
         internal static void ForgetBlow(Player wizard)
         {
-            if (wizard.inventory.GetItem(FreeCooldownsAtLowHealth.staticID) is FreeCooldownsAtLowHealth free) Struck(free) = false;
+            if (wizard.inventory.GetItem(FreeCooldownsAtLowHealth.staticID) is FreeCooldownsAtLowHealth free) free.damageTakenOnFrame = false;
         }
 
         internal static void ShortenRest(Item relic, float part) => ChaosStopwatch.Refresh(ClockOf(relic), part * WholeRest(relic));
 #endif
 
-        private static Dictionary<int, int> RestsOfFree() => (Dictionary<int, int>)FreeRests.GetValue(null);
+        private static Dictionary<int, int> RestsOfFree() => FreeCooldownsAtLowHealth.idCDDict;
 
         private static bool OfSession => NetManager.IsConnected && !NetManager.IsHost;
 
@@ -127,18 +117,18 @@ namespace WolMultiplayer
             if (!WizardHitSync.IsShown(wizard, out byte setOff)) return health > before; // less health comes with a blow, which is shown yet
             if (!SetOffRelics.Has(setOff, BitOf(__instance)))
             {
-                Struck(__instance) = false; // this blow reached the health, so the game is done with it
+                __instance.damageTakenOnFrame = false; // this blow reached the health, so the game is done with it
                 return false;
             }
             if (__state) EndRest(__instance);
-            Struck(__instance) = true;
-            Little(__instance) = Always;
+            __instance.damageTakenOnFrame = true;
+            __instance.healthThreshold = Always;
             return true;
         }
 
         private static void FreeHasGone(FreeCooldownsAtLowHealth __instance, bool __state)
         {
-            Little(__instance) = PlayerStatusBar.healthBlinkThreshold; // as the relic is made
+            __instance.healthThreshold = PlayerStatusBar.healthBlinkThreshold; // as the relic is made
             Note(__instance, __state);
         }
 
@@ -168,13 +158,13 @@ namespace WolMultiplayer
             }
             if (__instance is InvulnerableOnMultiHurt counts) // this blow is the last that it needs
             {
-                Blows(counts) = BlowsNeeded(counts) - 1;
-                BlowsCount(counts).IsRunning = true;
+                counts.hurtCounter = counts.activateHurtCount - 1;
+                counts.hurtStopwatch.IsRunning = true;
             }
             if (__instance is DestroyEnemyProjectilesOnHit)
             {
                 // The game wants to know a shot that struck, and asks no more of it than that there is one.
-                var shot = Shots((DestroyEnemyProjectilesOnHit)__instance).Find(one => one != null && one.gameObject.activeInHierarchy);
+                var shot = ((DestroyEnemyProjectilesOnHit)__instance).enemyProjectiles.Find(one => one != null && one.gameObject.activeInHierarchy);
                 if (shot == null)
                 {
                     TimedRelics.BeginRest(__instance); // no shot flies here

@@ -288,16 +288,16 @@ namespace WolMultiplayer.AutoTest
             {
                 // Only the upgraded one cools as it begins; the plain one with the last blow of a basic combo (UseAquaCooling.SetBuffStatus, OnSkillUse).
                 GameController.playerScripts[Thrower].assignedSkills[_place].SetEmpowered(true, new BoolVarStatMod("CastBackCooling", true, 10));
-                if (!IsHost) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseAquaCooling), "LowerEquippedCDs"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Cools)) { priority = Priority.First },
+                if (!IsHost) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseAquaCooling), nameof(Player.UseAquaCooling.LowerEquippedCDs)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Cools)) { priority = Priority.First },
                     postfix: new HarmonyMethod(typeof(CastBackProof), nameof(HasCooled)) { priority = Priority.Last });
                 _cooling = GameController.playerScripts[Thrower].assignedSkills[_place];
                 if (_loses)
                 {
                     GameController.playerScripts[Thrower].inventory.AddItem(LoseArcanaRelicOnHurtChance.staticID, false, true);
-                    _chanceBefore = (float)StealChance.GetValue(null);
-                    StealChance.SetValue(null, 0f);
-                    if (IsHost) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "GetRandomStandardSkill"), postfix: new HarmonyMethod(typeof(CastBackProof), nameof(TakesTheCooling)));
-                    if (IsHost) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Inventory), "GetRandomItem"), postfix: new HarmonyMethod(typeof(CastBackProof), nameof(TakesNoRelic)));
+                    _chanceBefore = LoseArcanaRelicOnHurtChance.stealChance;
+                    LoseArcanaRelicOnHurtChance.stealChance = 0f;
+                    if (IsHost) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.GetRandomStandardSkill)), postfix: new HarmonyMethod(typeof(CastBackProof), nameof(TakesTheCooling)));
+                    if (IsHost) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Inventory), nameof(Inventory.GetRandomItem)), postfix: new HarmonyMethod(typeof(CastBackProof), nameof(TakesNoRelic)));
                 }
                 // Two that rest. The plain dash and the signature have no such cooldown.
                 GameController.playerScripts[Thrower].AssignSkillSlot(1, "FireDash", false, false);
@@ -307,7 +307,7 @@ namespace WolMultiplayer.AutoTest
             {
                 GameController.playerScripts[0].AssignSkillSlot(_place, Sphere, false, false);
                 _sphereSeen = _ballTaken = false;
-                if (!IsHost) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MagSphere), "HandleBiasMoveVector"), postfix: new HarmonyMethod(typeof(CastBackProof), nameof(Takes)));
+                if (!IsHost) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MagSphere), nameof(MagSphere.HandleBiasMoveVector)), postfix: new HarmonyMethod(typeof(CastBackProof), nameof(Takes)));
                 if (IsHost) HostPlaces.Put(GameController.playerScripts[Thrower], (Vector2)GameController.playerScripts[0].transform.position + Vector2.right * BesideIt);
             }
             if (_new == Nova && IsHost)
@@ -327,33 +327,31 @@ namespace WolMultiplayer.AutoTest
             _running = this;
             if (!IsHost && (_new == Hammer || _new == Swords))
             {
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthBurst), "CreateBurst", new[] { typeof(Vector3), typeof(AttackInfo), typeof(float) }), postfix: new HarmonyMethod(typeof(CastBackProof), nameof(Bursts)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceBurst), "CreateBurst", new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float) }), postfix: new HarmonyMethod(typeof(CastBackProof), nameof(Bursts)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthBurst), nameof(EarthBurst.CreateBurst), new[] { typeof(Vector3), typeof(AttackInfo), typeof(float) }), postfix: new HarmonyMethod(typeof(CastBackProof), nameof(Bursts)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceBurst), nameof(IceBurst.CreateBurst), new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float) }), postfix: new HarmonyMethod(typeof(CastBackProof), nameof(Bursts)));
             }
-            if (!IsHost && _new == Swords) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceChargeSword), "EndAttack"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Breaks)));
-            if (!IsHost && _new == Water) F4Patches.Harmony.Patch(AccessTools.Method(typeof(WaterDropEmitter), "EmitCircle"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Drops)));
+            if (!IsHost && _new == Swords) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceChargeSword), nameof(IceChargeSword.EndAttack)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Breaks)));
+            if (!IsHost && _new == Water) F4Patches.Harmony.Patch(AccessTools.Method(typeof(WaterDropEmitter), nameof(WaterDropEmitter.EmitCircle)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Drops)));
             if (IsHost && _new == Spinner)
                 F4Patches.Harmony.Patch(AccessTools.Method(typeof(NetManager), nameof(NetManager.FlushRemoteInput)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(MeetsNoPress)));
             if (IsHost && _new == Spinner) SyncRecorder.PressHeld(Thrower, true);
             if (!IsHost) return;
-            if (_new == Cooling) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseBuffSkill), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
-            if (_inSteps) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosSwordStorm), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
-            if (_new == Whirl) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseTornadoKick), "Update"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
+            if (_new == Cooling) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseBuffSkill), nameof(Player.UseBuffSkill.ExecuteSkill)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
+            if (_inSteps) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosSwordStorm), nameof(Player.UseChaosSwordStorm.ExecuteSkill)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
+            if (_new == Whirl) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseTornadoKick), nameof(Player.UseTornadoKick.Update)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
             if (!_fromTheHand) return;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWaterBall), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseBlazingCombo), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(ThrowsFist)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ShootFireball), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ThrowIceLance), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MultiShotArrow), "SpeedUp"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(ShootsOff)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThrowBoulder), "Update"), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWaterBall), nameof(Player.UseWaterBall.ExecuteSkill)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), nameof(Player.UseShockNova.ExecuteSkill)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseBlazingCombo), nameof(Player.UseBlazingCombo.ExecuteSkill)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(ThrowsFist)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ShootFireball), nameof(Player.ShootFireball.ExecuteSkill)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ThrowIceLance), nameof(Player.ThrowIceLance.ExecuteSkill)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MultiShotArrow), nameof(MultiShotArrow.SpeedUp)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(ShootsOff)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThrowBoulder), nameof(Player.UseThrowBoulder.Update)), prefix: new HarmonyMethod(typeof(CastBackProof), nameof(Throws)));
         }
 
         // Host: it holds its shot, or the storm, until the blow has come.
         private static bool Throws(Player.SkillState __instance) =>
             _running == null || _running._hit || __instance.parent == null || __instance.parent.playerID != Thrower || __instance.skillID != _running._arcana;
-
-        private static readonly System.Reflection.FieldInfo StealChance = AccessTools.Field(typeof(LoseArcanaRelicOnHurtChance), "stealChance");
 
         // Host: the relic takes the arcana that is being cast, and nothing else.
         private static void TakesTheCooling(Player __instance, ref Player.SkillState? __result)
@@ -461,12 +459,10 @@ namespace WolMultiplayer.AutoTest
         // The game's sphere leaves a shot without any owner (MagSphere.HandleBiasMoveVector sets null); two rehearsals looked for the sphere's wizard there and tested nothing.
         private static bool IsNobodys() => _ballTaken && SceneThings.All<Fireball>().Any(ball => ball.parentEntity == null);
 
-        private static readonly AccessTools.FieldRef<MagSphere, Projectile> Caught = AccessTools.FieldRefAccess<MagSphere, Projectile>("otherScript");
-
         // Guest: it stands still from the call on in which the sphere takes it, or it would meet a wizard before the word is here.
         private static void Takes(MagSphere __instance)
         {
-            if (!(Caught(__instance) is Fireball ball) || ball.parentEntity != null) return;
+            if (!(__instance.otherScript is Fireball ball) || ball.parentEntity != null) return;
             HostsWord.StandStill(ball, DoneAt);
             if (_ballTaken) return;
             _ballTaken = true;
@@ -475,15 +471,10 @@ namespace WolMultiplayer.AutoTest
 
         private static bool ShootsOff(Projectile __instance) => _running == null || !_running._isVolley || !(__instance.parentEntity is Player by) || by.playerID != Thrower;
 
-        private static readonly AccessTools.FieldRef<MultiShotArrow, bool> Released = AccessTools.FieldRefAccess<MultiShotArrow, bool>("isReleased");
-
-        private static readonly AccessTools.FieldRef<Player.UseThrowBoulder, bool> RockThrown = AccessTools.FieldRefAccess<Player.UseThrowBoulder, bool>("boulderThrown");
-
         // An arrow that has ended strikes nothing and dissolves for a quarter of a second: so the game ends it, on every screen.
-        private static readonly AccessTools.FieldRef<MultiShotArrow, bool> Dissolves = AccessTools.FieldRefAccess<MultiShotArrow, bool>("destroyQueued");
 
         // Arrows leave the cast as it does its work, and hang then. A rock is lifted as it does its work, and thrown later.
-        private bool HasLeft(Player.SkillState cast) => _isRock ? cast is Player.UseThrowBoulder rock && RockThrown(rock) : _isVolley ? SceneThings.All<MultiShotArrow>().Any(arrow => Released(arrow)) : cast.skillExecuted;
+        private bool HasLeft(Player.SkillState cast) => _isRock ? cast is Player.UseThrowBoulder rock && rock.boulderThrown : _isVolley ? SceneThings.All<MultiShotArrow>().Any(arrow => arrow.isReleased) : cast.skillExecuted;
 
         // What came with the throw and is still to be seen.
         private bool SeesTheThrow() => _isRock ? SceneThings.All<DashAirBurst>().Length > 0 : SceneThings.All<ParticleEffect>().Any(e => e.name.StartsWith(_isVolley ? Trail : ThrowBurst, System.StringComparison.Ordinal)
@@ -541,7 +532,7 @@ namespace WolMultiplayer.AutoTest
             // What works in steps is no thing: it is there while its steps are under way, which only a guest notes.
             var arcana = _new == Cooling ? _cooling : thrower.assignedSkills[AxeSlot];
             if (_new == Cooling) FollowRests(thrower, throwing);
-            bool there = _new == Cooling ? arcana is Player.UseBuffSkill { buffIsActive: true } : _inSteps ? arcana != null && CastMakers.IsUnderWay(arcana) : _isVolley ? SceneThings.All<MultiShotArrow>().Any(arrow => !Dissolves(arrow)) : SceneThings.All(_thing).Length > 0;
+            bool there = _new == Cooling ? arcana is Player.UseBuffSkill { buffIsActive: true } : _inSteps ? arcana != null && CastMakers.IsUnderWay(arcana) : _isVolley ? SceneThings.All<MultiShotArrow>().Any(arrow => !arrow.destroyQueued) : SceneThings.All(_thing).Length > 0;
             if (there) _thereFrame = Time.frameCount;
             if ((_cast || IsHost && _new == Spinner && _hit) && _hurtAt == 0f && thrower.fsm.currentStateName == "Hurt")
             {
@@ -587,7 +578,7 @@ namespace WolMultiplayer.AutoTest
                     : now - _enteredAt >= _hitAfter))
                 {
                     _hit = true;
-                    if (_loses) StealChance.SetValue(null, 1f);
+                    if (_loses) LoseArcanaRelicOnHurtChance.stealChance = 1f;
                     _executed = throwing != null && _new != Whirl && (_isVolley || _isRock ? HasLeft(throwing) : SwingWays.HasActed(throwing));
                     var by = GameController.playerScripts[0];
                     thrower.health.invulnerable = false;
@@ -596,7 +587,7 @@ namespace WolMultiplayer.AutoTest
                         entity = by, skillID = "CastBack", damage = 1, canHitStun = true,
                         hitStunDurationModifier = 1f, attackerPosition = by.transform.position,
                     }, by);
-                    if (_loses) StealChance.SetValue(null, 0f);
+                    if (_loses) LoseArcanaRelicOnHurtChance.stealChance = 0f;
                     if (_new == Spinner) SyncRecorder.PressHeld(Thrower, false);
                 }
             }
@@ -608,7 +599,7 @@ namespace WolMultiplayer.AutoTest
             Check("cast-and-cut", _cast == !(IsHost && _new == Spinner) && _hurtAt > 0f, $"cast={_cast} hurt={_hurtAt > 0f} holds={(held != null ? held.skillID : "nothing")}");
             if (_loses)
             {
-                StealChance.SetValue(null, _chanceBefore);
+                LoseArcanaRelicOnHurtChance.stealChance = _chanceBefore;
                 Check("lost", held == null, held == null ? "the blow took the arcana from its wizard" : "nothing was tested: the relic took no arcana");
             }
             if (_new == Cooling && !IsHost) return CoolingIsBack();

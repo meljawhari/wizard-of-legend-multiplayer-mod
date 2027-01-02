@@ -38,7 +38,7 @@ namespace WolMultiplayer.AutoTest
             {
                 if (On.Body == null || !other.transform.IsChildOf(On.Body.transform)) return;
                 // Not the flames or the gas of the trap, but what sets it off.
-                var plate = On.Body is Hazard ? (Collider2D)AccessTools.Field(typeof(Hazard), "activationCollider").GetValue(On.Body) : null;
+                var plate = On.Body is Hazard ? ((Hazard)On.Body).activationCollider : null;
                 if (plate == null || other == plate) On.Touched = true;
             }
         }
@@ -122,8 +122,8 @@ namespace WolMultiplayer.AutoTest
         private static bool GoesOff(Component trap)
         {
             if (trap == null) return false;
-            if (trap is Hazard) return (bool)AccessTools.Field(typeof(Hazard), "hazardTriggered").GetValue(trap);
-            if (trap is IceTrap) return (bool)AccessTools.Field(typeof(IceTrap), "explodeCompleted").GetValue(trap);
+            if (trap is Hazard) return ((Hazard)trap).hazardTriggered;
+            if (trap is IceTrap) return ((IceTrap)trap).explodeCompleted;
             return DecorationPrefabs.StateOf((FloorSpike)trap) != FloorSpike.FloorSpikeState.Disabled;
         }
 

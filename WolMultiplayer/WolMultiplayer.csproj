@@ -10,8 +10,10 @@
     <AssemblyName>WolMultiplayer</AssemblyName>
     <RootNamespace>WolMultiplayer</RootNamespace>
     <Nullable>enable</Nullable>
-    <Version>1.9.3</Version>
+    <Version>1.9.4</Version>
     <LangVersion>latest</LangVersion>
+    <!-- Lets the game's old Mono run direct access to what the game declares private (see Publicize at the reference below). The mod has no unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!-- Thunderstore asks that a mod written with AI says so here and in the package's README (thunderstore/README.md). .NET 3.5 has no such attribute:
@@ -96,7 +98,7 @@
     </Reference>
 
     <!-- Game assembly (never committed - comes from your own install) -->
-    <Reference Include="Assembly-CSharp">
+    <Reference Include="Assembly-CSharp" Publicize="true">
       <HintPath>$(GameManagedDir)\Assembly-CSharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
@@ -127,6 +129,12 @@
   <!-- Limits for the feel scenarios (test build only). -->
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
     <EmbeddedResource Include="..\scripts\suites\feel-limits.json" LogicalName="feel-limits.json" />
+  </ItemGroup>
+
+  <!-- The game's own types are used directly, also their private members: the compiler gets a copy of the game's DLL in which all is public, made at each
+       build in obj/ and never shipped or committed. The DLL of the mod names the real one. -->
+  <ItemGroup>
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="[0.4.3]" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>

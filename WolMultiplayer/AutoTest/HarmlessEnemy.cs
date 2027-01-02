@@ -24,14 +24,12 @@ namespace WolMultiplayer.AutoTest
             internal bool Surrounds;
         }
 
-        private static readonly AccessTools.FieldRef<Enemy.ChaseState, float> ChasesTo = AccessTools.FieldRefAccess<Enemy.ChaseState, float>("chaseRadius");
-
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Enemy), "UpdateTargetInfo"), prefix: Own(nameof(SeesAsUsual)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Enemy), "HandleExtraSkills"), prefix: Own(nameof(NoSpecials)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderMage.ThunderMageIonSpreadState), "CreateIonSpike"), prefix: Own(nameof(SpikeBegins)), finalizer: Own(nameof(Made)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FlameZoneEnemy.FlameZoneAttackState), "ExecuteAttack"), prefix: Own(nameof(FireBegins)), finalizer: Own(nameof(Made)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Enemy), nameof(Enemy.UpdateTargetInfo)), prefix: Own(nameof(SeesAsUsual)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Enemy), nameof(Enemy.HandleExtraSkills)), prefix: Own(nameof(NoSpecials)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderMage.ThunderMageIonSpreadState), nameof(ThunderMage.ThunderMageIonSpreadState.CreateIonSpike)), prefix: Own(nameof(SpikeBegins)), finalizer: Own(nameof(Made)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FlameZoneEnemy.FlameZoneAttackState), nameof(FlameZoneEnemy.FlameZoneAttackState.ExecuteAttack)), prefix: Own(nameof(FireBegins)), finalizer: Own(nameof(Made)));
         }
 
         private static HarmonyMethod Own(string name) => new HarmonyMethod(typeof(HarmlessEnemy), name);
@@ -81,7 +79,7 @@ namespace WolMultiplayer.AutoTest
             enemy.surroundTarget = false;
             if (enemy.fsm == null) return was;
             // A chase that has begun goes as far as was right then, and one that no longer surrounds would strike there.
-            if (enemy.fsm.HasState("Chase") && enemy.fsm.GetState("Chase") is Enemy.ChaseState chase) ChasesTo(chase) = NoReach;
+            if (enemy.fsm.HasState("Chase") && enemy.fsm.GetState("Chase") is Enemy.ChaseState chase) chase.chaseRadius = NoReach;
             if (enemy.fsm.currentStateName == "Surround") enemy.fsm.ChangeState(enemy.fsm.HasState("Chase") ? "Chase" : enemy.fsm.defaultStateName);
             return was;
         }
@@ -91,7 +89,7 @@ namespace WolMultiplayer.AutoTest
             enemy.attackRadius = was.Reach;
             enemy.surroundTarget = was.Surrounds;
             if (enemy.fsm != null && enemy.fsm.HasState("Chase") && enemy.fsm.GetState("Chase") is Enemy.ChaseState chase)
-                ChasesTo(chase) = was.Surrounds ? enemy.surroundRadius : was.Reach; // as the state itself does when it begins
+                chase.chaseRadius = was.Surrounds ? enemy.surroundRadius : was.Reach; // as the state itself does when it begins
         }
     }
 }

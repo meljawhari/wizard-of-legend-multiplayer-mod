@@ -19,13 +19,6 @@ namespace WolMultiplayer
         private const int Steps = 20;
         private const int Over = -1; // no clock has this number, so the game takes it for one that has run out
 
-        private static readonly AccessTools.FieldRef<ExitRoomEventHandler, bool> Called = AccessTools.FieldRefAccess<ExitRoomEventHandler, bool>("survivalRoomCreated");
-        private static readonly AccessTools.FieldRef<ExitRoomEventHandler, bool> Won = AccessTools.FieldRefAccess<ExitRoomEventHandler, bool>("survivalRoomsCleared");
-        private static readonly AccessTools.FieldRef<ExitRoomEventHandler, bool> Said = AccessTools.FieldRefAccess<ExitRoomEventHandler, bool>("announcementDisplayed");
-        private static readonly AccessTools.FieldRef<ExitRoomEventHandler, int> OpensAt = AccessTools.FieldRefAccess<ExitRoomEventHandler, int>("portalStopwatchID");
-        private static readonly AccessTools.FieldRef<ExitRoomEventHandler, SurvivalRoom> Guardian = AccessTools.FieldRefAccess<ExitRoomEventHandler, SurvivalRoom>("currentSRoom");
-        private static readonly System.Reflection.MethodInfo DropChest = AccessTools.Method(typeof(ExitRoomEventHandler), "CreateTreasureChest");
-
         private static bool _now; // inside one of the game's own steps, which we hurry along
 
         /// <summary>Host, for whoever joins.</summary>
@@ -36,16 +29,16 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             var over = Own(nameof(IsOver));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ExitRoomEventHandler), "Update"), prefix: Own(nameof(FloorBegins)), postfix: Own(nameof(FloorOpens)), finalizer: over);
+            h.Patch(AccessTools.DeclaredMethod(typeof(ExitRoomEventHandler), nameof(ExitRoomEventHandler.Update)), prefix: Own(nameof(FloorBegins)), postfix: Own(nameof(FloorOpens)), finalizer: over);
             var steps = typeof(BossRoomEventHandler).GetNestedTypes(AccessTools.all).First(type => type.Name.StartsWith("<ActivateExitPortal>", StringComparison.Ordinal));
             h.Patch(AccessTools.DeclaredMethod(steps, "MoveNext"), prefix: Own(nameof(BossBegins)), postfix: Own(nameof(BossGoesOn)), finalizer: over);
             // The rest of the show; PropSync.IsQuiet keeps the sounds and the shaking away.
-            h.Patch(AccessTools.Method(typeof(StageTitleUI), "Announce"), prefix: Own(nameof(UnlessNow)));
-            h.Patch(AccessTools.Method(typeof(StageTitleUI), "AnnounceVictory"), prefix: Own(nameof(UnlessNow)));
-            h.Patch(AccessTools.Method(typeof(CastingCirclePool), "Spawn"), prefix: Own(nameof(UnlessNow)));
-            h.Patch(AccessTools.Method(typeof(AnimEffect), "Play"), prefix: Own(nameof(UnlessNow)));
-            h.Patch(AccessTools.Method(typeof(SpawnPortal), "Spawn"), prefix: Own(nameof(NothingIsNew)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Portal), "Start"), postfix: Own(nameof(StandsThere)));
+            h.Patch(AccessTools.Method(typeof(StageTitleUI), nameof(StageTitleUI.Announce)), prefix: Own(nameof(UnlessNow)));
+            h.Patch(AccessTools.Method(typeof(StageTitleUI), nameof(StageTitleUI.AnnounceVictory)), prefix: Own(nameof(UnlessNow)));
+            h.Patch(AccessTools.Method(typeof(CastingCirclePool), nameof(CastingCirclePool.Spawn)), prefix: Own(nameof(UnlessNow)));
+            h.Patch(AccessTools.Method(typeof(AnimEffect), nameof(AnimEffect.Play)), prefix: Own(nameof(UnlessNow)));
+            h.Patch(AccessTools.Method(typeof(SpawnPortal), nameof(SpawnPortal.Spawn)), prefix: Own(nameof(NothingIsNew)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Portal), nameof(Portal.Start)), postfix: Own(nameof(StandsThere)));
         }
 
         private static void OnSessionEnd() => _now = false;
@@ -82,11 +75,11 @@ namespace WolMultiplayer
         private static void FloorBegins(ExitRoomEventHandler __instance, out int __state)
         {
             __state = -1;
-            if (!Called(__instance) || Won(__instance) || !IsOld || Guardian(__instance) == null || !Guardian(__instance).roomCleared) return;
+            if (!__instance.survivalRoomCreated || __instance.survivalRoomsCleared || !IsOld || __instance.currentSRoom == null || !__instance.currentSRoom.roomCleared) return;
             __state = Begin();
-            Won(__instance) = Said(__instance) = true;
-            OpensAt(__instance) = Over;
-            DropChest.Invoke(__instance, null);
+            __instance.survivalRoomsCleared = __instance.announcementDisplayed = true;
+            __instance.portalStopwatchID = Over;
+            __instance.CreateTreasureChest();
         }
 
         private static void FloorOpens(int __state)

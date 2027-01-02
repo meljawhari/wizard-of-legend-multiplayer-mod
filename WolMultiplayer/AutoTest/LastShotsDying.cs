@@ -31,9 +31,6 @@ namespace WolMultiplayer.AutoTest
         private const float SoonSec = (LateAttack.LongestSec + LateAttack.LongestShortSec) / 2f; // the usual wait for a frame ends before that, the wait for a part after it
         private static readonly string[] DyingSteps = { LungePit, BouncedKilled, GhoulFreeze, StrikePit, DashStunned, AnchorsKilled, AnchorsTurnedAway };
 
-        private static readonly AccessTools.FieldRef<BlobRoller.BlobRollState, bool> Bounced = AccessTools.FieldRefAccess<BlobRoller.BlobRollState, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<BlobRoller.BlobRollState, ChaosQuickStopwatch> Dust = AccessTools.FieldRefAccess<BlobRoller.BlobRollState, ChaosQuickStopwatch>("dustTimer");
-
         private static Enemy? _dyer;        // on each screen: the one enemy of the step, from its attack on
         private static IState? _dyerAttack; // while it is in it
         private static float _dyerSince, _dyerRan, _newsAt, _diedAfter; // -1: not yet
@@ -47,9 +44,9 @@ namespace WolMultiplayer.AutoTest
         {
             ForgetDying();
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(LastShotsProof), name);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), "OnMoveEnd"), postfix: Own(nameof(TeleStruck)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderAnchor), "ShootLightningStream"), prefix: Own(nameof(BoltAsked)), postfix: Own(nameof(BoltSent)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BlobRoller.BlobRollState), "Update"), prefix: Own(nameof(Puffs)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), nameof(ThunderRogue.ThunderRogueTeleStrikeState.OnMoveEnd)), postfix: Own(nameof(TeleStruck)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderAnchor), nameof(ThunderAnchor.ShootLightningStream)), prefix: Own(nameof(BoltAsked)), postfix: Own(nameof(BoltSent)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BlobRoller.BlobRollState), nameof(BlobRoller.BlobRollState.Update)), prefix: Own(nameof(Puffs)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyStateSync), nameof(EnemyStateSync.ClientKill)), prefix: Own(nameof(DeathNews)));
         }
 
@@ -64,15 +61,12 @@ namespace WolMultiplayer.AutoTest
 
         private static void TeleStruck() => _strikesDone++;
 
-        private static readonly AccessTools.FieldRef<ThunderAnchor, LightningStream> AnchorsBolt = AccessTools.FieldRefAccess<ThunderAnchor, LightningStream>("currentLS");
-        private static readonly AccessTools.FieldRef<ThunderAnchor, Health> AnchorsLife = AccessTools.FieldRefAccess<ThunderAnchor, Health>("parentHealth");
-
         private static void BoltAsked(ThunderAnchor __instance, out LightningStream __state)
         {
-            __state = AnchorsBolt(__instance);
+            __state = __instance.currentLS;
             _healthThen = 0;
             // Guest: as if the news of the blow were here and that of the death were not. Only while the anchor asks.
-            if (!_turnsAway || _bolts != 1 || _newsAt >= 0f || !(AnchorsLife(__instance) is Health life) || life == null || life.CurrentHealthValue <= 0) return;
+            if (!_turnsAway || _bolts != 1 || _newsAt >= 0f || !(__instance.parentHealth is Health life) || life == null || life.CurrentHealthValue <= 0) return;
             _healthThen = life.CurrentHealthValue;
             life.CurrentHealthValue = 0;
             _turnedAway++;
@@ -80,14 +74,14 @@ namespace WolMultiplayer.AutoTest
 
         private static void BoltSent(ThunderAnchor __instance, LightningStream __state)
         {
-            if (_healthThen > 0) AnchorsLife(__instance).CurrentHealthValue = _healthThen;
+            if (_healthThen > 0) __instance.parentHealth.CurrentHealthValue = _healthThen;
             _healthThen = 0;
-            if (AnchorsBolt(__instance) != null && !ReferenceEquals(AnchorsBolt(__instance), __state)) _bolts++;
+            if (__instance.currentLS != null && !ReferenceEquals(__instance.currentLS, __state)) _bolts++;
         }
 
         private static void Puffs(BlobRoller.BlobRollState __instance)
         {
-            if (!Bounced(__instance) && !Dust(__instance).IsRunning) _puffs++;
+            if (!__instance.targetHit && !__instance.dustTimer.IsRunning) _puffs++;
         }
 
         private static bool IsDyingAttack(IState? state) => state is Enemy.LungeState || state is ThunderRogue.ThunderRogueTeleStrikeState || state is BlobRoller.BlobRollState
@@ -130,7 +124,7 @@ namespace WolMultiplayer.AutoTest
             if (_dyer.fsm == null) return;
             if (_dyerAttack != null)
             {
-                if (_dyerAttack is BlobRoller.BlobRollState roll) _bounced |= Bounced(roll);
+                if (_dyerAttack is BlobRoller.BlobRollState roll) _bounced |= roll.targetHit;
                 if (!ReferenceEquals(_dyer.fsm.currentState, _dyerAttack))
                 {
                     _dyerRan = Time.time - _dyerSince;
@@ -211,7 +205,7 @@ namespace WolMultiplayer.AutoTest
                 {
                     if (!Lives(enemy) || !ReferenceEquals(enemy.fsm.currentState, attack)) return true;
                     bool came = step == LungePit || step == StrikePit ? _heard + _strikesDone > 0
-                        : attack is BlobRoller.BlobRollState roll ? Bounced(roll)
+                        : attack is BlobRoller.BlobRollState roll ? roll.targetHit
                         : attack is GhoulLarge.GhoulLargeAttackState ghoul ? ghoul.windupComplete
                         : attack is WindRogue.WindRogueBlastDashState dash && dash.exitQueued && !dash.windupComplete;
                     if (!came) return false;

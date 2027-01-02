@@ -37,12 +37,6 @@ namespace WolMultiplayer
         private static readonly EarlyNews<Rebound> _words = new EarlyNews<Rebound>(WordSec, MostWords); // guest
         private static readonly RecentWords<bool> _told = new RecentWords<bool>(); // guest: the seeds whose goal is the host's
 
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> Goal = AccessTools.FieldRefAccess<ThrownItem, Vector2>("targetPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, bool> StopsShort = AccessTools.FieldRefAccess<ThrownItem, bool>("useLineCastPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, float> Scatter = AccessTools.FieldRefAccess<ThrownItem, float>("randomOffset");
-        private static readonly AccessTools.FieldRef<ThunderAnchor, Vector2> Back = AccessTools.FieldRefAccess<ThunderAnchor, Vector2>("positionOffset");
-        private static readonly AccessTools.FieldRef<ThunderAnchor, LightningStream> Stream = AccessTools.FieldRefAccess<ThunderAnchor, LightningStream>("currentLS");
-
 #if DEBUG
         /// <summary>Guest, for the throws-land scenario: something stands in the way of each here, after this share of it. 1: nothing.</summary>
         internal static float Lie = 1f;
@@ -71,18 +65,17 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(ThrowLanding), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), "InitThrow"), prefix: Own(nameof(Flies)), postfix: Own(nameof(FliesNow)), finalizer: Own(nameof(PutBack)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss.LightningBossTeleStrikeState), "CreateBurstOrb"), postfix: Own(nameof(OrbMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss.LightningBossSkyJavelinState), "SpawnOrbs"), prefix: Own(nameof(OrbsToCome)), postfix: Own(nameof(OrbsMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ShockBurstOrb), "Burst"), prefix: Own(nameof(OrbMayBurst)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), nameof(ThrownItem.InitThrow)), prefix: Own(nameof(Flies)), postfix: Own(nameof(FliesNow)), finalizer: Own(nameof(PutBack)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss.LightningBossTeleStrikeState), nameof(LightningBoss.LightningBossTeleStrikeState.CreateBurstOrb)), postfix: Own(nameof(OrbMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss.LightningBossSkyJavelinState), nameof(LightningBoss.LightningBossSkyJavelinState.SpawnOrbs)), prefix: Own(nameof(OrbsToCome)), postfix: Own(nameof(OrbsMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ShockBurstOrb), nameof(ShockBurstOrb.Burst)), prefix: Own(nameof(OrbMayBurst)));
         }
 
         // The orbs of the lightning boss are taken from a store, so nothing gave them a number as they were made. It is the next of their attack.
-        private static readonly AccessTools.FieldRef<ShockBurstOrb, ThrownItem> ThrowOf = AccessTools.FieldRefAccess<ShockBurstOrb, ThrownItem>("throwScript");
 
         private static void Number(object attack, ShockBurstOrb orb)
         {
-            if (NetManager.SessionActive && orb != null) AttackDice.GiveNext(attack, ThrowOf(orb));
+            if (NetManager.SessionActive && orb != null) AttackDice.GiveNext(attack, orb.throwScript);
         }
 
         private static void OrbMade(LightningBoss.LightningBossTeleStrikeState __instance, ShockBurstOrb ___currentBO) => Number(__instance, ___currentBO);
@@ -107,7 +100,7 @@ namespace WolMultiplayer
         private static bool OrbMayBurst(ShockBurstOrb __instance, bool ___destroyQueued, ShockBurstOrbMode ___mode)
         {
             if (___destroyQueued || ___mode != 0 || !NetManager.SessionActive) return true;
-            int seed = AttackDice.SeedOf(ThrowOf(__instance));
+            int seed = AttackDice.SeedOf(__instance.throwScript);
             if (seed == 0) return true;
             if (NetManager.IsHost)
             {
@@ -131,7 +124,7 @@ namespace WolMultiplayer
             for (int i = _struck.Count - 1; i >= 0; i--)
             {
                 var one = _struck[i];
-                if (one.Orb == null || !one.Orb.isActiveAndEnabled || AttackDice.SeedOf(ThrowOf(one.Orb)) != one.Seed) _struck.RemoveAt(i); // back in the store
+                if (one.Orb == null || !one.Orb.isActiveAndEnabled || AttackDice.SeedOf(one.Orb.throwScript) != one.Seed) _struck.RemoveAt(i); // back in the store
                 else one.Orb.Burst(); // which asks again
             }
         }
@@ -152,19 +145,19 @@ namespace WolMultiplayer
         /// <summary>Guest: it comes down where the host said, wherever it began.</summary>
         internal static bool IsTold(ThrownItem item) => _told.Count > 0 && _told.Has(AttackDice.SeedOf(item), Time.time);
 
-        private static bool IsOurs(ThrownItem item) => !(item is EarthAxe) && StopsShort(item) && AttackDice.SeedOf(item) != 0;
+        private static bool IsOurs(ThrownItem item) => !(item is EarthAxe) && item.useLineCastPosition && AttackDice.SeedOf(item) != 0;
 
         // __state: null = as the game has it.
         private static void Flies(ThrownItem __instance, out Flight? __state)
         {
             __state = null;
             if (!NetManager.SessionActive) return;
-            __state = new Flight { Stops = StopsShort(__instance), Scatters = Scatter(__instance) };
+            __state = new Flight { Stops = __instance.useLineCastPosition, Scatters = __instance.randomOffset };
             // A bait is thrown a second time in the same frame, by its own Start, from the same place and with what its wizard has taken off its way since.
             __state.Ours = (IsGuest || NetManager.IsHost && NetManager.SessionActive) && IsOurs(__instance) && !(__instance is SharkBait && __instance.throwInitiated);
 #if DEBUG
             // Not one who leaps himself, whose place the news of him has, nor a rogue's caltrop (CaltropLanding).
-            if (NetManager.SessionActive && StopsShort(__instance) && AttackDice.SeedOf(__instance) == 0 && !(__instance is ThrownCaltrop) && __instance.GetComponent<Entity>() == null)
+            if (NetManager.SessionActive && __instance.useLineCastPosition && AttackDice.SeedOf(__instance) == 0 && !(__instance is ThrownCaltrop) && __instance.GetComponent<Entity>() == null)
                 Unnumbered.Add(__instance.GetType().Name);
 #endif
             // Its second throw, and the first has put back what stops it.
@@ -183,16 +176,15 @@ namespace WolMultiplayer
         internal static void GoesTo(ThrownItem item, int seed, Vector2 place)
         {
             _told.Say(seed, true, Time.time);
-            Goal(item) = place;
+            item.targetPosition = place;
             FliesStraight(item);
         }
 
         private static void FliesStraight(ThrownItem item)
         {
-            StopsShort(item) = false; // what stands in the way here does not on the host
-            Scatter(item) = 0f;
+            item.useLineCastPosition = false; // what stands in the way here does not on the host
+            item.randomOffset = 0f;
         }
-
 
         // What stops a thing and scatters it is off only until its throw is worked out. The orbs of the lightning boss come from a store, and the game never sets this anew: one that was once told of
         // flew through the wall ever after, and no word put it right, as it seemed to be none that stops (attack-meets-4 2026-12-30_19-00-21, 45.9 s: 2.1 units behind the wall).
@@ -207,8 +199,8 @@ namespace WolMultiplayer
         private static void PutBack(ThrownItem __instance, Flight? __state)
         {
             if (__state == null) return;
-            StopsShort(__instance) = __state.Stops;
-            Scatter(__instance) = __state.Scatters;
+            __instance.useLineCastPosition = __state.Stops;
+            __instance.randomOffset = __state.Scatters;
         }
 
         /// <summary>Guest: where the host's with this number comes down, once.</summary>
@@ -223,13 +215,13 @@ namespace WolMultiplayer
             int seed = AttackDice.SeedOf(__instance);
             if (NetManager.IsHost)
             {
-                Vector2 goal = Goal(__instance);
+                Vector2 goal = __instance.targetPosition;
                 NetManager.SendMsg(MsgType.Rebound, ReboundWire.Write(new Rebound { Flight = seed, Target = Rebound.Nobody, EnemyId = Rebound.Stop, X = goal.x, Y = goal.y }));
                 return;
             }
 #if DEBUG
             Vector2 from = __instance.transform.position;
-            Goal(__instance) = from + (Goal(__instance) - from) * Lie;
+            __instance.targetPosition = from + (__instance.targetPosition - from) * Lie;
             if (Lie < 1f && SyncRecorder.On) SyncRecorder.PlacesLied(); // the comparison leaves out what comes until the word has put it right
 #endif
             _thrown.RemoveAll(one => one.It == null || ReferenceEquals(one.It, __instance));
@@ -263,9 +255,8 @@ namespace WolMultiplayer
         private static Vector2? WordFor(int seed) => _words.TryTake(Time.time, word => word.Flight == seed && word.IsStop && !word.IsBurst, out var found) ? new Vector2(found.X, found.Y) : (Vector2?)null;
 
         // A flame lancer's ball and a flame archer's throw draw circles on the ground where they come down, as they start.
-        private static readonly AccessTools.FieldRef<CastingCircle, GameObject> DrawnFor = AccessTools.FieldRefAccess<CastingCircle, GameObject>("parentObject");
 
-        internal static bool IsCircleOf(CastingCircle circle, ThrownItem item) => DrawnFor(circle) == item.gameObject;
+        internal static bool IsCircleOf(CastingCircle circle, ThrownItem item) => circle.parentObject == item.gameObject;
 
         private static void MoveCircles(ThrownItem item, Vector2 by)
         {
@@ -275,14 +266,14 @@ namespace WolMultiplayer
         }
 
         // An anchor adds this after its throw is worked out.
-        private static Vector2 AddedTo(ThrownItem item, Vector2 back) => item is ThunderAnchor anchor ? Back(anchor) : back;
+        private static Vector2 AddedTo(ThrownItem item, Vector2 back) => item is ThunderAnchor anchor ? anchor.positionOffset : back;
 
         // The game takes half a unit off the way of a bait right after its throw.
         private static Vector2 BackOf(ThrownItem item) => item is SharkBait bait && bait.player != null && bait.player.fsm.currentState is Player.SkillState cast ? -0.5f * cast.inputVector : Vector2.zero;
 
         private static void ComesDownAt(ThrownItem item, Vector2 place, Vector2 taken)
         {
-            Vector2 back = AddedTo(item, taken), old = Goal(item), goal = place + back, by = goal - old;
+            Vector2 back = AddedTo(item, taken), old = item.targetPosition, goal = place + back, by = goal - old;
             if (by.magnitude <= LeapTurn.SamePlace) return;
 #if DEBUG
             if (AtTheLastMoment && !item.throwComplete) InTheLastMoment++;
@@ -290,10 +281,10 @@ namespace WolMultiplayer
             if (!item.throwComplete) AxeLanding.TurnInFlight(item, goal, back);
             else
             {
-                Goal(item) = goal;
+                item.targetPosition = goal;
                 BodyMoves.By(item.transform, item.GetComponent<Rigidbody2D>(), by);
                 SetDowns.MoveCloud(item, by);
-                if (item is ThunderAnchor anchor && Stream(anchor) is LightningStream stream && stream != null) stream.transform.position += (Vector3)by; // begins at the anchor
+                if (item is ThunderAnchor anchor && anchor.currentLS is LightningStream stream && stream != null) stream.transform.position += (Vector3)by; // begins at the anchor
                 if (SyncRecorder.On) SyncRecorder.ThrownTurned(item, old - back, place);
             }
             MoveCircles(item, by);

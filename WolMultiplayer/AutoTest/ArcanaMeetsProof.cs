@@ -262,8 +262,6 @@ namespace WolMultiplayer.AutoTest
         {
             if (_leftBowIn >= 0 && _followedAfter < 0) _followedAfter = Time.frameCount - _leftBowIn;
         }
-
-        private static readonly AccessTools.FieldRef<Twister, int> TwisterHits = AccessTools.FieldRefAccess<Twister, int>("hitCount");
         private readonly SortedDictionary<int, int> _hitsOfEach = new SortedDictionary<int, int>(); // by the twister's number, the most seen
         private const float GoneSec = 8f;
         private const float SummonSec = 4f;   // the mage's windup and the flight
@@ -303,24 +301,24 @@ namespace WolMultiplayer.AutoTest
             _bursts.Clear();
             ForgetRocks();
             // The game's rocks burst by the first one, those that LateMeets makes up for by the second.
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthBurst), "CreateBurst", new[] { typeof(Vector3), typeof(AttackInfo), typeof(float) }), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockHasBurst)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthBurst), "CreateBurst", new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float) }), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockHasBurst)));
-            if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthRebound), "Update"), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(CastStands)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthBurst), nameof(EarthBurst.CreateBurst), new[] { typeof(Vector3), typeof(AttackInfo), typeof(float) }), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockHasBurst)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthBurst), nameof(EarthBurst.CreateBurst), new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float) }), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockHasBurst)));
+            if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthRebound), nameof(Player.UseEarthRebound.Update)), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(CastStands)));
             if (!test.IsHostRole)
             {
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthRebound), "CreateEarthRebound"), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockComes)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthRebound), "Start"), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockAppears)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthRebound), "OnTargetHit"), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockSticks)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthRebound), nameof(Player.UseEarthRebound.CreateEarthRebound)), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockComes)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthRebound), nameof(EarthRebound.Start)), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockAppears)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthRebound), nameof(EarthRebound.OnTargetHit)), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(RockSticks)));
             }
-            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), "SpawnNewTeleStrike"), prefix: new HarmonyLib.HarmonyMethod(typeof(ArcanaMeetsProof), nameof(Slashes)));
+            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), nameof(Player.TeleStrikeState.SpawnNewTeleStrike)), prefix: new HarmonyLib.HarmonyMethod(typeof(ArcanaMeetsProof), nameof(Slashes)));
             if (!test.IsHostRole)
             {
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(WindArcherChargedArrow), "Release"), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(LeavesBow)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), "CreateSpinEffect"), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(Whirls)));
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.Release)), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(LeavesBow)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.CreateSpinEffect)), postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(Whirls)));
             }
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Attack), "CheckCollision"), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(VineStrikes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VineTrap), "EntityEventHandler"), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(VineTouches)) { priority = Priority.First }, postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(VineTouched)));
-            ArcanaMeets.MostStrikes.SetValue(null, 1); // one enemy alone is not struck seven times by one sword
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Attack), nameof(Attack.CheckCollision)), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(VineStrikes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VineTrap), nameof(VineTrap.EntityEventHandler)), prefix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(VineTouches)) { priority = Priority.First }, postfix: new HarmonyMethod(typeof(ArcanaMeetsProof), nameof(VineTouched)));
+            SwordStorm.maxHitCount = 1; // one enemy alone is not struck seven times by one sword
         }
 
         // Those of this part; all of them if steps were asked for by name.
@@ -480,7 +478,7 @@ namespace WolMultiplayer.AutoTest
             {
                 int number = ArcanaMeets.SeedNumber(twister);
                 _hitsOfEach.TryGetValue(number, out int most);
-                _hitsOfEach[number] = Mathf.Max(most, TwisterHits(twister));
+                _hitsOfEach[number] = Mathf.Max(most, twister.hitCount);
             }
         }
 
@@ -1025,7 +1023,7 @@ namespace WolMultiplayer.AutoTest
                 .Select(e => $"{e.How}:{e.Target}:{e.Marked}").Take(12);
             string lost = _anew != null ? $" {Lost}{Text(_lost)}" : "";
             return $"{CastSeen} {rest.ToString("F2", CultureInfo.InvariantCulture)} {string.Join(" ", seen.ToArray())}".TrimEnd() + lost + (_hurts == arcana.Id ? " " + Hurts : "") + (_holdSeen ? " " + Hold : "") + (_dyingSeen ? " " + DyingSeen : "") + (_lastSeen ? " " + LastSeen : "") + (ArcanaMeets.PartsNamed > 0 ? " " + NearPart : "")
-                + (Wizard(caster).assignedSkills[ButtonOf(arcana)] is Player.UseFlamePunch punch ? " leap:" + LeapsBack(punch).ToString("F1", CultureInfo.InvariantCulture) : "")
+                + (Wizard(caster).assignedSkills[ButtonOf(arcana)] is Player.UseFlamePunch punch ? " leap:" + punch.jumpRange.ToString("F1", CultureInfo.InvariantCulture) : "")
                 + (_closed.Count > 0 ? $" {Closed}{string.Join(",", _closed.OrderBy(place => place, StringComparer.Ordinal).ToArray())}" : "") + (_touchedAbove > 0 ? $" {Touched}{_touchedAbove}" : "")
                 + (LateMeets.RocksMadeUpFor > 0 ? $" {Rocks}{LateMeets.RocksMadeUpFor}" : "")
                 + (_bursts.Count > 0 ? $" {Bursts}{_bursts.Count}" : "") + (_stoodFrames > 0 ? $" {StoodStill}{_stoodFrames}" : "")
@@ -1041,17 +1039,15 @@ namespace WolMultiplayer.AutoTest
         private const string MissesThere = "guest-misses-there", Falcons = "falcons:";
         private const float FalconNear = 0.35f;
         private const int Five = 5;
-        private static readonly AccessTools.FieldRef<WindFalcon, bool> IsCalled = AccessTools.FieldRefAccess<WindFalcon, bool>("skipInitialAirBurst");
         private static bool _wordRead;
         private bool _there;  // this step is that one
-        private static bool IsCalledNow(WindFalcon falcon) => falcon.gameObject.activeInHierarchy && IsCalled(falcon);
+        private static bool IsCalledNow(WindFalcon falcon) => falcon.gameObject.activeInHierarchy && falcon.skipInitialAirBurst;
         private int _falcons; // called on this screen, the most at a time
         // guest-hears-at-end, and -timed: those that dive, and where they were when they were first seen. At 36 units a second two pictures at 30 a second are 2.4 units; the wall is 11 from the target.
         private const string DiveFrom = "dive-from:";
         private const float SameDive = 3f, TimedSec = 0.3f; // by then it is 7 units on and past the target
         private bool _dives, _timed;
         private float? _diveFrom;
-        private static readonly AccessTools.FieldRef<WindFalcon, bool> HasTarget = AccessTools.FieldRefAccess<WindFalcon, bool>("targetHit");
 
         private void WatchDives()
         {
@@ -1059,17 +1055,16 @@ namespace WolMultiplayer.AutoTest
             if (_timed)
                 foreach (var falcon in all)
                 {
-                    if (IsCalled(falcon) || falcon.flyTime == TimedSec) continue;
+                    if (falcon.skipInitialAirBurst || falcon.flyTime == TimedSec) continue;
                     Diagnostics.SyncRecorder.StepApart("the first falcon flies for a shorter time on this screen only");
                     falcon.flyTime = TimedSec;
                     falcon.RefreshFlightTime(false);
                 }
-            var diving = all.Where(falcon => falcon.gameObject.activeInHierarchy && HasTarget(falcon)).ToList();
+            var diving = all.Where(falcon => falcon.gameObject.activeInHierarchy && falcon.targetHit).ToList();
             if (diving.Count == 0) return;
             _falcons = Mathf.Max(_falcons, diving.Count);
             if (_diveFrom == null) _diveFrom = diving.Average(falcon => falcon.transform.position.x);
         }
-
 
         private static bool FalconWordWaits(TargetCaught word)
         {
@@ -1077,7 +1072,7 @@ namespace WolMultiplayer.AutoTest
             var at = new Vector2(word.X, word.Y);
             foreach (var falcon in SceneThings.All<WindFalcon>())
             {
-                if (IsCalled(falcon) || ArcanaMeets.CasterOf(falcon) != word.Caster || !Closest.Same(ArcanaMeets.SeedNumber(falcon), word.Thing)) continue;
+                if (falcon.skipInitialAirBurst || ArcanaMeets.CasterOf(falcon) != word.Caster || !Closest.Same(ArcanaMeets.SeedNumber(falcon), word.Thing)) continue;
                 Vector2 left = at - (Vector2)falcon.transform.position;
                 if (left.magnitude > FalconNear)
                 {
@@ -1192,15 +1187,13 @@ namespace WolMultiplayer.AutoTest
         private const string Back = "back-by:", WentOn = "went-on:";
         private const float MostWentOn = 0.5f, NearlyLanded = 3.7f; // two frames of the leap
         private float _backBy = -1f, _backAtWord; // -1: it did not leap
-        private static readonly HarmonyLib.AccessTools.FieldRef<Player.UseEarthRebound, bool> LeapsNow = HarmonyLib.AccessTools.FieldRefAccess<Player.UseEarthRebound, bool>("jumpStarted");
-        private static readonly HarmonyLib.AccessTools.FieldRef<Player.BaseJumpState, Vector2> LeaptFrom = HarmonyLib.AccessTools.FieldRefAccess<Player.BaseJumpState, Vector2>("startPosition");
 
         private void WatchLeapBack()
         {
             foreach (int slot in new[] { 0, Guest })
-                if (_armed && Wizard(slot) is Player wizard && wizard != null && wizard.fsm != null && wizard.fsm.currentState is Player.UseEarthRebound rebound && LeapsNow(rebound))
+                if (_armed && Wizard(slot) is Player wizard && wizard != null && wizard.fsm != null && wizard.fsm.currentState is Player.UseEarthRebound rebound && rebound.jumpStarted)
                 {
-                    _backBy = Mathf.Max(_backBy, Vector2.Distance(LeaptFrom(rebound), wizard.transform.position));
+                    _backBy = Mathf.Max(_backBy, Vector2.Distance(rebound.startPosition, wizard.transform.position));
                     if (ArcanaMeets.Log == null || !ArcanaMeets.Log.Any(e => e.By == Catcher.EarthRebound && e.How == "nobody")) _backAtWord = _backBy;
                 }
         }
@@ -1232,13 +1225,12 @@ namespace WolMultiplayer.AutoTest
         // From which of four sides each strike of a Tele Strike slashes, on this screen since the step began.
         private const string Sides = "sides:";
         private const int FewSides = 3; // three alike by chance: once in 36
-        private static readonly System.Reflection.FieldInfo SideOf = HarmonyLib.AccessTools.Field(HarmonyLib.AccessTools.Inner(typeof(Player.TeleStrikeState), "TSHVars"), "animIndex");
         private static string _sides = "";
 
         private static void Slashes(object __0)
         {
-            _sides += SideOf.GetValue(__0);
-            if (_strikesFrom == null) _strikesFrom = (Vector2)StreakFrom.GetValue(__0);
+            _sides += ((object)((Player.TeleStrikeState.TSHVars)__0).animIndex);
+            if (_strikesFrom == null) _strikesFrom = ((Player.TeleStrikeState.TSHVars)__0).lastPos;
         }
 
         private static string SidesIn(string report) => report.Split(' ').FirstOrDefault(e => e.StartsWith(Sides, StringComparison.Ordinal)) is string said ? said.Substring(Sides.Length) : "";
@@ -1246,7 +1238,6 @@ namespace WolMultiplayer.AutoTest
         private const string Rocks = "rocks:", Burst = "burst:", Lands = "lands:";
         private const string StrikesAt = "strikes-x:", StrikesAtY = "strikes-y:";
         private const float SameStrikes = 0.1f; // the word carries the place as it is
-        private static readonly System.Reflection.FieldInfo StreakFrom = AccessTools.Field(AccessTools.Inner(typeof(Player.TeleStrikeState), "TSHVars"), "lastPos");
         private static Vector2? _strikesFrom; // where the streak of the first strike began. Its state says where the dash ended, which strikes that are made up for do not use
         private const float SameLanding = 0.25f; // in 18 leaps of the trial of 2026-12-30 (00-34-37, 00-37-03) at most 0.01; a leap that began at the touch lands four to five units off
         private const float SameBurst = 0.4f; // it bursts 1.1 units further on by itself
@@ -1270,7 +1261,7 @@ namespace WolMultiplayer.AutoTest
         private int? _heldKey; // whom the guest's holds after the host's word
 
         // The game makes the leap back of a Flame Punch longer once it has met somebody.
-        private static readonly HarmonyLib.AccessTools.FieldRef<Player.UseFlamePunch, float> LeapsBack = HarmonyLib.AccessTools.FieldRefAccess<Player.UseFlamePunch, float>("jumpRange");
+
         private const string ShortLeap = "leap:2.5", LongLeap = "leap:4.0";
 
         private const string Hurts = "hurts", NearPart = "part", Hold = "hold";

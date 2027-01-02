@@ -5,7 +5,7 @@ using WolMultiplayer.Network;
 namespace WolMultiplayer
 {
     // Host: relay the scene of every GameController.LoadLevel. Guest: note that a relayed one starts.
-    [HarmonyPatch(typeof(GameController), "LoadLevel")]
+    [HarmonyPatch(typeof(GameController), nameof(GameController.LoadLevel))]
     internal static class RoomTransitionPatch
     {
         [HarmonyPrefix]
@@ -48,7 +48,7 @@ namespace WolMultiplayer
 
     // Client side: suppress portal/exit triggers so the client never independently
     // initiates a scene transition. Scene loads only happen via the relay (PluginPump).
-    [HarmonyPatch(typeof(NextLevelLoader), "LoadNextLevel")]
+    [HarmonyPatch(typeof(NextLevelLoader), nameof(NextLevelLoader.LoadNextLevel))]
     internal static class ClientSceneLockPatch
     {
         [HarmonyPrefix]

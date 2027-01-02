@@ -24,15 +24,15 @@ namespace WolMultiplayer
         private sealed class Kind
         {
             public readonly System.Type Type;
-            public readonly System.Reflection.MethodInfo Catch;
+            public readonly System.Action<Projectile, Entity> Catch;
             public readonly System.Func<Projectile, bool> HasCaught;
             public readonly System.Func<Projectile, Entity?, bool> MayTouch; // now, as far as the game goes
             public readonly SharedSearch<Object> Flying;
 
-            public Kind(System.Type type, System.Func<Projectile, bool> hasCaught, System.Func<Projectile, Entity?, bool> mayTouch)
+            public Kind(System.Type type, System.Action<Projectile, Entity> catches, System.Func<Projectile, bool> hasCaught, System.Func<Projectile, Entity?, bool> mayTouch)
             {
                 Type = type;
-                Catch = AccessTools.DeclaredMethod(type, "OnTargetHit");
+                Catch = catches;
                 HasCaught = hasCaught;
                 MayTouch = mayTouch;
                 Flying = new SharedSearch<Object>(() => Object.FindObjectsOfType(type));
@@ -58,21 +58,15 @@ namespace WolMultiplayer
 
         private static readonly EarlyNews<Waiting> _waiting = new EarlyNews<Waiting>(WaitSec, MostWaiting);
         private static readonly List<Held> _held = new List<Held>();
-        private static readonly AccessTools.FieldRef<ChaosEraser, bool> Erases = AccessTools.FieldRefAccess<ChaosEraser, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<ChaosEraser, bool> Ends = AccessTools.FieldRefAccess<ChaosEraser, bool>("resetQueued");
-        private static readonly AccessTools.FieldRef<ChaosEraser, Entity> Ignored = AccessTools.FieldRefAccess<ChaosEraser, Entity>("ignoreEntity");
-        private static readonly AccessTools.FieldRef<AquaPrisonProjectile, bool> Imprisons = AccessTools.FieldRefAccess<AquaPrisonProjectile, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<BallLightning, bool> Strikes = AccessTools.FieldRefAccess<BallLightning, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<BallLightning, bool> Small = AccessTools.FieldRefAccess<BallLightning, bool>("isSecondary");
 
         // By Catcher. The rock is GripSync's.
         private static readonly Kind[] Kinds =
         {
-            new Kind(typeof(ChaosEraser), p => Erases((ChaosEraser)p),
-                (p, target) => !Ends((ChaosEraser)p) && (target == null || Ignored((ChaosEraser)p) != target)),
-            new Kind(typeof(AquaPrisonProjectile), p => Imprisons((AquaPrisonProjectile)p), (p, target) => true),
+            new Kind(typeof(ChaosEraser), (p, target) => ((ChaosEraser)p).OnTargetHit(target), p => ((ChaosEraser)p).targetHit,
+                (p, target) => !((ChaosEraser)p).resetQueued && (target == null || ((ChaosEraser)p).ignoreEntity != target)),
+            new Kind(typeof(AquaPrisonProjectile), (p, target) => ((AquaPrisonProjectile)p).OnTargetHit(target), p => ((AquaPrisonProjectile)p).targetHit, (p, target) => true),
             // Not while it is charged. The small ones that the big one calls to its target come from all sides at once: each screen's own.
-            new Kind(typeof(BallLightning), p => Strikes((BallLightning)p), (p, target) => ((BallLightning)p).released && !Small((BallLightning)p)),
+            new Kind(typeof(BallLightning), (p, target) => ((BallLightning)p).OnTargetHit(target), p => ((BallLightning)p).targetHit, (p, target) => ((BallLightning)p).released && !((BallLightning)p).isSecondary),
         };
         private static bool _applying;
 
@@ -144,10 +138,10 @@ namespace WolMultiplayer
         {
             foreach (var kind in Kinds)
             {
-                h.Patch(kind.Catch,
+                h.Patch(AccessTools.DeclaredMethod(kind.Type, nameof(AquaPrisonProjectile.OnTargetHit)),
                     prefix: new HarmonyMethod(typeof(TargetCaughtSync), nameof(MayCatch)),
                     postfix: new HarmonyMethod(typeof(TargetCaughtSync), nameof(Caught)));
-                h.Patch(AccessTools.DeclaredMethod(kind.Type, "ResetProjectile"),
+                h.Patch(AccessTools.DeclaredMethod(kind.Type, nameof(AquaPrisonProjectile.ResetProjectile)),
                     prefix: new HarmonyMethod(typeof(TargetCaughtSync), nameof(MayEnd)));
             }
         }
@@ -179,7 +173,7 @@ namespace WolMultiplayer
         private static int KindOf(Projectile flying) => System.Array.FindIndex(Kinds, kind => kind.Type == flying.GetType());
 
         /// <summary>An eraser or prison that has caught somebody, and works there from then on. A ball lightning: PropSync.Catches, which knows the small ones.</summary>
-        internal static bool HasCaught(Projectile shot) => shot is ChaosEraser eraser && Erases(eraser) || shot is AquaPrisonProjectile prison && Imprisons(prison);
+        internal static bool HasCaught(Projectile shot) => shot is ChaosEraser eraser && eraser.targetHit || shot is AquaPrisonProjectile prison && prison.targetHit;
 
         // The number of the wizard who cast it, or -1.
         internal static int CasterOf(Projectile flying)
@@ -209,7 +203,7 @@ namespace WolMultiplayer
             if (!IsGuest) return true;
             if (ShotTakeBack.IsEnding(__instance)) return true;
             if (Waits(__instance)) return false;
-            if (__instance is ChaosEraser eraser && !Erases(eraser) && !Ends(eraser))
+            if (__instance is ChaosEraser eraser && !eraser.targetHit && !eraser.resetQueued)
             {
                 _ended.RemoveAll(e => e.Eraser == null || HostsWord.IsPast(e.Until));
                 _ended.Add(new Ended { Eraser = eraser, Way = eraser.moveVector, Until = Time.time + HostsWord.PatienceSec });
@@ -355,7 +349,7 @@ namespace WolMultiplayer
             best.updateVelocity = true;
             best.transform.position = new Vector3(at.x, at.y, best.transform.position.z); // the second eraser starts from here
             _applying = true;
-            try { kind.Catch.Invoke(best, new object[] { target }); }
+            try { kind.Catch(best, target); }
             finally { _applying = false; }
             kind.Flying.Changed();
             return true;
@@ -368,7 +362,7 @@ namespace WolMultiplayer
         {
             if (flying.attackBox == null || flying.attackBox.atkInfo == null || target.hurtBoxTransform == null) return;
             var touch = new AttackInfo(flying.attackBox.atkInfo) { targetObjID = target.hurtBoxTransform.gameObject.GetInstanceID(), time = Time.time };
-            EvadePushSync.NoteAttack.Invoke(flying.attackBox, new object[] { touch.attackInfoKey, touch });
+            flying.attackBox.UpdateAttackHistory(touch.attackInfoKey, touch);
         }
 
         // In spells-chaos 2026-12-27_17-09-53 (83.3 s) the host's touched a knight just before its flight was over; here it had ended,
@@ -390,12 +384,12 @@ namespace WolMultiplayer
         private static ChaosEraser? GoesOn(TargetCaught touch, Entity target, Vector2 at)
         {
             // The nearest: more than one can have ended just now.
-            System.Predicate<Ended> fits = e => e.Eraser != null && !HostsWord.IsPast(e.Until) && CasterOf(e.Eraser) == touch.Caster && Ignored(e.Eraser) != target;
+            System.Predicate<Ended> fits = e => e.Eraser != null && !HostsWord.IsPast(e.Until) && CasterOf(e.Eraser) == touch.Caster && e.Eraser.ignoreEntity != target;
             int found = _ended.FindIndex(e => fits(e) && Closest.Same(SeedNumber(e.Eraser), touch.Thing));
             if (found < 0) found = Closest.IndexOf(_ended, fits, e => Away(e.Eraser, e.Way, at), Closest.Limit(_ended.FindAll(fits).Count, Reach));
             if (found < 0) return null;
             var eraser = _ended[found].Eraser;
-            Ends(eraser) = false;
+            eraser.resetQueued = false;
             eraser.moveVector = _ended[found].Way;
             _ended.RemoveAt(found);
 #if DEBUG

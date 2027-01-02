@@ -71,6 +71,15 @@ namespace WolMultiplayer.AutoTest
         {
             { Needles, Catcher.ChaosBall }, { "UseExplodingBoulder", Catcher.Boulder }, { "UseWindBall", Catcher.WindBall }, { "UseVacuumFlame", Catcher.VacuumFlame }, { "UseWaterBall", Catcher.WaterBall }
         };
+        private static int ChargeOf(Projectile ball) => ball switch
+        {
+            ExplodingBoulder boulder => boulder.currentCharge,
+            WindBall wind => wind.currentCharge,
+            VacuumFlame flame => flame.currentCharge,
+            WaterBallProjectile water => water.currentCharge,
+            BallLightning lightning => lightning.currentCharge,
+            _ => ((ChargedArrow)ball).currentCharge
+        };
         private Projectile? _inHand;
         private int _thing;
         private float _handSince, _wordAt;
@@ -201,21 +210,21 @@ namespace WolMultiplayer.AutoTest
             GuestClaims.BelieveAll = true;
             InputCapture.SetScriptedProvider(test.IsHostRole ? new Func<InputState>(PollHost) : Poll);
             F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(HarmonyLib.AccessTools.Inner(typeof(Player.ShootBoltClaymore), "<HandleDetonation>c__Iterator0"), "MoveNext"), prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(ListensLate)));
-            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(BoltClaymore), "Detonate"), prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(GoesOff)));
-            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(BoltClaymore), "FixedUpdate"), prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(StaysThere)));
+            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(BoltClaymore), nameof(BoltClaymore.Detonate)), prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(GoesOff)));
+            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(BoltClaymore), nameof(BoltClaymore.FixedUpdate)), prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(StaysThere)));
             if (test.IsHostRole)
             {
                 _hostsTest = this;
-                F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.ProjectileHoldAttackState), "Update"),
+                F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.ProjectileHoldAttackState), nameof(Player.ProjectileHoldAttackState.Update)),
                     prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(AskForTheWrongKind)), postfix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(PutTheClockBack)));
                 return;
             }
             _test1 = this;
-            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.ProjectileAttackState), "CreateProjectile"), postfix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(ClaymoreMade)));
-            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.SkillState), "Update"), prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(CastsAfterTheWord)));
-            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(BoltClaymore), "Detonate"), postfix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(ClaymoreGoes)));
-            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.SkillState), "Update"), postfix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(RaiseTheArm)));
-            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.ProjectileChargeAttackState), "HandleHoldButton"),
+            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.ProjectileAttackState), nameof(Player.ProjectileAttackState.CreateProjectile)), postfix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(ClaymoreMade)));
+            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.Update)), prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(CastsAfterTheWord)));
+            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(BoltClaymore), nameof(BoltClaymore.Detonate)), postfix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(ClaymoreGoes)));
+            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.Update)), postfix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(RaiseTheArm)));
+            F4Patches.Harmony.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.ProjectileChargeAttackState), nameof(Player.ProjectileChargeAttackState.HandleHoldButton)),
                 prefix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(ChargeNow)), postfix: new HarmonyLib.HarmonyMethod(typeof(HeldCastsProof), nameof(StandStill)));
         }
 
@@ -684,13 +693,13 @@ namespace WolMultiplayer.AutoTest
                 _began = now;
             }
             if (!_shot && cast is Player.ProjectileHoldAttackState holds && holds.currentProjectile != null) _ball = holds.currentProjectile;
-            if (!_shot && cast is Player.UseShockNova charging && BallNeedles.NovaOf(charging) != null)
+            if (!_shot && cast is Player.UseShockNova charging && charging.currentSN != null)
             {
-                _nova = BallNeedles.NovaOf(charging);
+                _nova = charging.currentSN;
                 if (Test.IsHostRole && !_putOff)
                 {
                     _putOff = true;
-                    ChaosStopwatch.SetIntervalTime((int)HarmonyLib.AccessTools.Field(typeof(Player.UseShockNova), "chargeStopwatchID").GetValue(charging), NovaPace);
+                    ChaosStopwatch.SetIntervalTime(charging.chargeStopwatchID, NovaPace);
                 }
             }
             if (Test.IsHostRole && !_putOff && cast is Player.UseChaosBall ball && ball.fullyCharged)
@@ -709,7 +718,7 @@ namespace WolMultiplayer.AutoTest
             if (_shot || !cast.skillExecuted) return;
             _shot = true;
             _lasted.Add(now - _began);
-            if (Turns != Casts) _charges.Add(_nova != null ? _nova.currentCharge : _ball == null ? -1 : (int)HarmonyLib.AccessTools.Field(_ball.GetType(), "currentCharge").GetValue(_ball));
+            if (Turns != Casts) _charges.Add(_nova != null ? _nova.currentCharge : _ball == null ? -1 : ChargeOf(_ball));
         }
 
         private InputState Poll()

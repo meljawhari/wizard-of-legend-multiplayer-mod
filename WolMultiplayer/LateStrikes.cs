@@ -19,7 +19,7 @@ namespace WolMultiplayer
         internal sealed class Kind
         {
             public Type State = null!;
-            public string Method = "", Flag = ""; // the game's method that strikes, and the field that says so; no field: each call strikes
+            public string Method = ""; // the game's method that strikes
             public bool Struck;                   // what the field says once it has struck
             public bool Counted;                  // what it throws is in CastThings already
             public Action<Player, Player.SkillState> Strike = null!;
@@ -27,45 +27,45 @@ namespace WolMultiplayer
             public Type? Stands; // what the strike leaves there for a second or so, see TakeAhead
             public Func<Player.SkillState, bool>? Has; // instead of a field of the cast: what it made says so
             public Action<Player.SkillState>? TakeBack; // the strike itself can still be taken back
-            public FieldInfo? Says;
+            public Func<Player.SkillState, bool>? Says; // the field that says so; none: each call strikes
             public MethodInfo Game = null!;
 
             internal bool Knows => Says != null || Has != null;
-            internal bool HasStruck(Player.SkillState cast) => Has != null ? Has(cast) : Says != null && (bool)Says.GetValue(cast) == Struck;
+            internal bool HasStruck(Player.SkillState cast) => Has != null ? Has(cast) : Says != null && Says(cast) == Struck;
         }
 
         private static readonly List<Kind> _kinds = new List<Kind>
         {
             // A leap says that a strike is due as it lands, and strikes in one of the next frames.
-            Leap(typeof(Player.UseEarthJump), "attackQueued"),
-            Leap(typeof(Player.UseFlameLeap), "attackQueued"),
-            Leap(typeof(Player.UseWaterSlam), "attackQueued", counted: true),
-            Leap(typeof(Player.UseThunderDrop), "attackQueued", stands: typeof(ThunderBlast)), // of the upgraded one: it strikes a second later
-            Leap(typeof(Player.UseRisingDragon), "slamQueued"),
-            Leap(typeof(Player.UseWhirlpool), "slamQueued"),
-            Leap(typeof(Player.UseWindSlam), "atkQueued"),
-            new Kind { State = typeof(Player.UseEarthRebound), Method = "OnLanding", Flag = "hasLanded", Struck = true, Strike = LandRebound },
-            new Kind { State = typeof(Player.UseHeroicLeap), Method = "Update", Flag = "targetReleased", Struck = true, Strike = EndHeroicLeap, Stands = typeof(Tornado), First = LeapOff },
-            new Kind { State = typeof(Player.UseTornadoKick), Method = "Update", Flag = "kickStarted", Struck = true, Strike = Kick },
+            Leap(typeof(Player.UseEarthJump), cast => ((Player.UseEarthJump)cast).attackQueued),
+            Leap(typeof(Player.UseFlameLeap), cast => ((Player.UseFlameLeap)cast).attackQueued),
+            Leap(typeof(Player.UseWaterSlam), cast => ((Player.UseWaterSlam)cast).attackQueued, counted: true),
+            Leap(typeof(Player.UseThunderDrop), cast => ((Player.UseThunderDrop)cast).attackQueued, stands: typeof(ThunderBlast)), // of the upgraded one: it strikes a second later
+            Leap(typeof(Player.UseRisingDragon), cast => ((Player.UseRisingDragon)cast).slamQueued),
+            Leap(typeof(Player.UseWhirlpool), cast => ((Player.UseWhirlpool)cast).slamQueued),
+            Leap(typeof(Player.UseWindSlam), cast => ((Player.UseWindSlam)cast).atkQueued),
+            new Kind { State = typeof(Player.UseEarthRebound), Method = nameof(Player.UseEarthRebound.OnLanding), Says = cast => ((Player.UseEarthRebound)cast).hasLanded, Struck = true, Strike = LandRebound },
+            new Kind { State = typeof(Player.UseHeroicLeap), Method = nameof(Player.UseHeroicLeap.Update), Says = cast => ((Player.UseHeroicLeap)cast).targetReleased, Struck = true, Strike = EndHeroicLeap, Stands = typeof(Tornado), First = LeapOff },
+            new Kind { State = typeof(Player.UseTornadoKick), Method = nameof(Player.UseTornadoKick.Update), Says = cast => ((Player.UseTornadoKick)cast).kickStarted, Struck = true, Strike = Kick },
             // These two stand still, but it is the same: the boulder is thrown, the rock is kicked to pieces, long after the cast began.
-            new Kind { State = typeof(Player.UseThrowBoulder), Method = "Update", Flag = "boulderThrown", Struck = true, Strike = Throw },
+            new Kind { State = typeof(Player.UseThrowBoulder), Method = nameof(Player.UseThrowBoulder.Update), Says = cast => ((Player.UseThrowBoulder)cast).boulderThrown, Struck = true, Strike = Throw },
             // The hammer is swung around the wizard first, and the last spin of a charged scythe comes after the others: both by a step of the physics. The host's wizard threw its hammer 2 ms before it
             // died, and on another player's screen it was still swung and burst in the hand, 2.2 units away (moments-3 2026-12-30_22-43-52, 163.2 s).
-            new Kind { State = typeof(Player.UseHammerThrow), Method = "FixedUpdate", Flag = "spinCompleted", Struck = true, Strike = ThrowHammer },
-            new Kind { State = typeof(Player.UseChaosScytheBasic), Method = "FixedUpdate", Flag = "atkCompleted", Struck = true, Strike = SpinLast },
-            new Kind { State = typeof(Player.UseShatterStone), Method = "Update", Flag = "shatterComplete", Struck = true, Strike = Shatter },
-            new Kind { State = typeof(Player.UseMortalCoil), Method = "Update", Flag = "retAnimPlayed", Struck = true, Strike = EndCoil, Stands = typeof(ChaosCircle) },
+            new Kind { State = typeof(Player.UseHammerThrow), Method = nameof(Player.UseHammerThrow.FixedUpdate), Says = cast => ((Player.UseHammerThrow)cast).spinCompleted, Struck = true, Strike = ThrowHammer },
+            new Kind { State = typeof(Player.UseChaosScytheBasic), Method = nameof(Player.UseChaosScytheBasic.FixedUpdate), Says = cast => ((Player.UseChaosScytheBasic)cast).atkCompleted, Struck = true, Strike = SpinLast },
+            new Kind { State = typeof(Player.UseShatterStone), Method = nameof(Player.UseShatterStone.Update), Says = cast => ((Player.UseShatterStone)cast).shatterComplete, Struck = true, Strike = Shatter },
+            new Kind { State = typeof(Player.UseMortalCoil), Method = nameof(Player.UseMortalCoil.Update), Says = cast => ((Player.UseMortalCoil)cast).retAnimPlayed, Struck = true, Strike = EndCoil, Stands = typeof(ChaosCircle) },
             // It strikes when its breath can no longer be stopped. The breath comes to that by itself (DragonBreaths.cs), and at the latest the cast does, with its last step.
-            new Kind { State = typeof(Player.UseDragonBreath), Method = "ExecuteSkill", Struck = true, Has = DragonBreaths.IsCertain, Strike = DragonBreaths.Strike, TakeBack = DragonBreaths.TakeBack },
+            new Kind { State = typeof(Player.UseDragonBreath), Method = nameof(Player.UseDragonBreath.ExecuteSkill), Struck = true, Has = DragonBreaths.IsCertain, Strike = DragonBreaths.Strike, TakeBack = DragonBreaths.TakeBack },
             // One swirl after the other.
-            new Kind { State = typeof(Player.UseFlameSwirl), Method = "StartFlameSwirl", Strike = Swirl },
+            new Kind { State = typeof(Player.UseFlameSwirl), Method = nameof(Player.UseFlameSwirl.StartFlameSwirl), Strike = Swirl },
             // These two strike whom they met on the way. A copy that met nobody has nothing to strike: see ArcanaMeets.
-            new Kind { State = typeof(Player.UseBlazingBlitz), Method = "Update", Flag = "finalAttackFinished", Struck = true, Strike = EndBlitz, First = BlowByBlow },
-            new Kind { State = typeof(Player.UseFlameWolf), Method = "Update", Flag = "atkCompleted", Struck = true, Strike = EndWolf },
+            new Kind { State = typeof(Player.UseBlazingBlitz), Method = nameof(Player.UseBlazingBlitz.Update), Says = cast => ((Player.UseBlazingBlitz)cast).finalAttackFinished, Struck = true, Strike = EndBlitz, First = BlowByBlow },
+            new Kind { State = typeof(Player.UseFlameWolf), Method = nameof(Player.UseFlameWolf.Update), Says = cast => ((Player.UseFlameWolf)cast).atkCompleted, Struck = true, Strike = EndWolf },
         };
 
-        private static Kind Leap(Type state, string flag, bool counted = false, Type? stands = null) =>
-            new Kind { State = state, Method = "Update", Flag = flag, Struck = false, Counted = counted, Stands = stands, Strike = (wizard, cast) => Slam(wizard, (Player.BaseJumpState)cast) };
+        private static Kind Leap(Type state, Func<Player.SkillState, bool> says, bool counted = false, Type? stands = null) =>
+            new Kind { State = state, Method = nameof(Player.SkillState.Update), Says = says, Struck = false, Counted = counted, Stands = stands, Strike = (wizard, cast) => Slam(wizard, (Player.BaseJumpState)cast) };
 
         internal static Kind? KindOf(Player.SkillState cast) => _kinds.Find(kind => kind.State == cast.GetType());
 
@@ -96,14 +96,12 @@ namespace WolMultiplayer
                 var kind = each;
                 yield return () =>
                 {
-                    if (kind.Flag.Length > 0) kind.Says = Field(kind.State, kind.Flag);
                     kind.Game = Method(kind.State, kind.Method);
                     h.Patch(kind.Game, prefix: new HarmonyMethod(typeof(LateStrikes), nameof(Before)), postfix: new HarmonyMethod(typeof(LateStrikes), nameof(After)));
                 };
             }
         }
 
-        private static FieldInfo Field(Type type, string name) => AccessTools.Field(type, name) ?? throw new MissingFieldException(type.Name, name);
         private static MethodInfo Method(Type type, string name) => AccessTools.Method(type, name) ?? throw new MissingMethodException(type.Name, name);
 
         private static void Before(Player.SkillState __instance, out bool __state) =>
@@ -179,9 +177,6 @@ namespace WolMultiplayer
             return true;
         }
 
-        private static readonly AccessTools.FieldRef<Player.BaseJumpState, ThrownItem> Flight = AccessTools.FieldRefAccess<Player.BaseJumpState, ThrownItem>("parentThrow");
-        private static readonly AccessTools.FieldRef<Player.BaseJumpState, bool> HasLanded = AccessTools.FieldRefAccess<Player.BaseJumpState, bool>("hasLanded");
-
         // The host's wizard came down where the leap goes, and so does this one, a little early.
         private static void ComeDown(Player wizard, ThrownItem? flight)
         {
@@ -195,10 +190,10 @@ namespace WolMultiplayer
         private static void Slam(Player wizard, Player.BaseJumpState leap)
         {
             // It flies to its place first, and only over that place it drops.
-            if (leap is Player.UseThunderDrop && !(bool)Field(leap.GetType(), "moveCompleted").GetValue(leap)) return;
-            if (!HasLanded(leap))
+            if (leap is Player.UseThunderDrop drop && !drop.moveCompleted) return;
+            if (!leap.hasLanded)
             {
-                ComeDown(wizard, Flight(leap));
+                ComeDown(wizard, leap.parentThrow);
                 leap.OnLanding();
             }
             // One frame with the picture of the slam comes before the strike.
@@ -208,8 +203,8 @@ namespace WolMultiplayer
         private static void LandRebound(Player wizard, Player.SkillState cast)
         {
             var leap = (Player.UseEarthRebound)cast;
-            if (HasLanded(leap) || !(bool)Field(typeof(Player.UseEarthRebound), "jumpStarted").GetValue(leap)) return;
-            ComeDown(wizard, Flight(leap));
+            if (leap.hasLanded || !leap.jumpStarted) return;
+            ComeDown(wizard, leap.parentThrow);
             leap.OnLanding();
         }
 
@@ -217,89 +212,88 @@ namespace WolMultiplayer
         // that it had been hit in its dash, and the tornado stood there for half a second on that screen alone (moments-4 2027-01-01_03-00-23, 326.2 s). One that is behind leaps off now.
         private static void LeapOff(Player.SkillState cast, Func<bool> isBehind)
         {
-            var type = typeof(Player.UseHeroicLeap);
-            if (!isBehind() || (bool)Field(type, "hasJumped").GetValue(cast)) return;
+            var its = (Player.UseHeroicLeap)cast;
+            if (!isBehind() || its.hasJumped) return;
             cast.parent.movement.EndMovement();
-            Field(type, "finishedDashing").SetValue(cast, true);
+            its.finishedDashing = true;
             cast.Update();
         }
 
         private static void EndHeroicLeap(Player wizard, Player.SkillState cast)
         {
-            var type = typeof(Player.UseHeroicLeap);
-            if (!(bool)Field(type, "hasJumped").GetValue(cast)) return;
-            if (!(bool)Field(type, "hasLanded").GetValue(cast))
+            var its = (Player.UseHeroicLeap)cast;
+            if (!its.hasJumped) return;
+            if (!its.hasLanded)
             {
-                ComeDown(wizard, (ThrownItem)Field(type, "parentThrow").GetValue(cast));
-                Method(type, "OnLanding").Invoke(cast, null);
+                ComeDown(wizard, its.parentThrow);
+                its.OnLanding();
             }
             cast.Update();
         }
 
         private static void Kick(Player wizard, Player.SkillState cast)
         {
-            Stop(cast, "kickStopwatch");
+            Stop(((Player.UseTornadoKick)cast).kickStopwatch);
             cast.Update();
         }
 
         private static void Throw(Player wizard, Player.SkillState cast)
         {
-            var type = typeof(Player.UseThrowBoulder);
-            Stop(cast, "riseStopwatch");
-            for (int i = 0; i < 2 && !(bool)Field(type, "boulderThrown").GetValue(cast); i++) // the first only begins the wait for the second
+            var its = (Player.UseThrowBoulder)cast;
+            Stop(its.riseStopwatch);
+            for (int i = 0; i < 2 && !its.boulderThrown; i++) // the first only begins the wait for the second
             {
                 cast.Update();
-                Stop(cast, "delayStopwatch");
+                Stop(its.delayStopwatch);
             }
         }
 
         // It has gone round, and flies the way that its player's screen told.
         private static void ThrowHammer(Player wizard, Player.SkillState cast)
         {
-            if (!(bool)Field(typeof(Player.UseHammerThrow), "spinStarted").GetValue(cast)) cast.ExecuteSkill(); // it has no hammer yet
+            if (!((Player.UseHammerThrow)cast).spinStarted) cast.ExecuteSkill(); // it has no hammer yet
             if (HeldShots.HammerIn(cast) == null) return;
             StepWays.AimHammer((Player.UseHammerThrow)cast);
-            Stop(cast, "spinStopwatch");
+            Stop(((Player.UseHammerThrow)cast).spinStopwatch);
             cast.FixedUpdate();
         }
 
         // Only a charged swing spins on after its first blow.
         private static void SpinLast(Player wizard, Player.SkillState cast)
         {
-            var type = typeof(Player.UseChaosScytheBasic);
-            if (!(bool)Field(type, "atkStarted").GetValue(cast)) return;
-            Field(type, "queueFinalSpin").SetValue(cast, true);
-            ChaosStopwatch.Stop((int)Field(type, "atkStopwatchID").GetValue(cast));
+            var its = (Player.UseChaosScytheBasic)cast;
+            if (!its.atkStarted) return;
+            its.queueFinalSpin = true;
+            ChaosStopwatch.Stop(its.atkStopwatchID);
             cast.FixedUpdate();
         }
 
         // Update kicks once the picture has come to the kick.
         private static void Shatter(Player wizard, Player.SkillState cast)
         {
-            var type = typeof(Player.UseShatterStone);
-            var rock = Field(type, "currentSS").GetValue(cast) as ShatterStone;
+            var its = (Player.UseShatterStone)cast;
+            var rock = its.currentSS;
             if (rock == null) return;
-            Field(type, "shatterComplete").SetValue(cast, true);
+            its.shatterComplete = true;
             rock.Shatter();
         }
 
-        private static void Stop(Player.SkillState cast, string stopwatch) =>
-            ((ChaosQuickStopwatch)Field(cast.GetType(), stopwatch).GetValue(cast)).IsRunning = false;
+        private static void Stop(ChaosQuickStopwatch clock) => clock.IsRunning = false;
 
         // Only the signature strikes at the end, with its storm.
         private static void EndCoil(Player wizard, Player.SkillState cast)
         {
-            var type = typeof(Player.UseMortalCoil);
-            Field(type, "retAnimPlayed").SetValue(cast, true);
-            if (cast.isUltimate) Method(type, "CreateChaosStorm").Invoke(cast, null);
+            var its = (Player.UseMortalCoil)cast;
+            its.retAnimPlayed = true;
+            if (cast.isUltimate) its.CreateChaosStorm();
         }
 
         private static void Swirl(Player wizard, Player.SkillState cast)
         {
-            var type = typeof(Player.UseFlameSwirl);
-            if ((bool)Field(type, "swirlCompleted").GetValue(cast)) return;
-            Method(type, "StartFlameSwirl").Invoke(cast, null);
-            Field(type, "counter").SetValue(cast, (int)Field(type, "counter").GetValue(cast) + 1); // the next one goes the other way
+            var its = (Player.UseFlameSwirl)cast;
+            if (its.swirlCompleted) return;
+            its.StartFlameSwirl();
+            its.counter = its.counter + 1; // the next one goes the other way
         }
 
         /// <summary>Its first swirl, which is the cast itself: the game's Update makes it and says that the work is done.</summary>
@@ -323,35 +317,34 @@ namespace WolMultiplayer
 
         private static void BlowByBlow(Player.SkillState cast, Func<bool> isBehind)
         {
-            var type = typeof(Player.UseBlazingBlitz);
-            bool Is(string field) => (bool)Field(type, field).GetValue(cast);
-            if (!cast.isUltimate || !Is("targetHit") || !Is("targetIsAlive")) return;
-            Field(type, "finishedDashing").SetValue(cast, true);
-            for (int i = 0; i < MostBlows && !Is("comboFinished") && isBehind(); i++)
+            var its = (Player.UseBlazingBlitz)cast;
+            if (!cast.isUltimate || !its.targetHit || !its.targetIsAlive) return;
+            its.finishedDashing = true;
+            for (int i = 0; i < MostBlows && !its.comboFinished && isBehind(); i++)
             {
-                StepShots.IsDueNow((int)Field(type, "comboStopwatchID").GetValue(cast));
+                StepShots.IsDueNow(its.comboStopwatchID);
                 cast.FixedUpdate();
             }
         }
 
         private static void EndBlitz(Player wizard, Player.SkillState cast)
         {
-            var type = typeof(Player.UseBlazingBlitz);
-            if (!(bool)Field(type, "targetHit").GetValue(cast) || !(bool)Field(type, "targetIsAlive").GetValue(cast)) return;
-            Field(type, "finishedDashing").SetValue(cast, true);
-            Field(type, "comboFinished").SetValue(cast, true);
-            ChaosStopwatch.Stop((int)Field(type, "comboStopwatchID").GetValue(cast));
+            var its = (Player.UseBlazingBlitz)cast;
+            if (!its.targetHit || !its.targetIsAlive) return;
+            its.finishedDashing = true;
+            its.comboFinished = true;
+            ChaosStopwatch.Stop(its.comboStopwatchID);
             cast.Update();
         }
 
         private static void EndWolf(Player wizard, Player.SkillState cast)
         {
-            var type = typeof(Player.UseFlameWolf);
-            if (!(bool)Field(type, "targetHit").GetValue(cast)) return;
+            var its = (Player.UseFlameWolf)cast;
+            if (!its.targetHit) return;
             // An empowered one bursts twice.
-            for (int i = 0; i < 2 && !(bool)Field(type, "atkCompleted").GetValue(cast); i++)
+            for (int i = 0; i < 2 && !its.atkCompleted; i++)
             {
-                ChaosStopwatch.Stop((int)Field(type, "atkStopwatchID").GetValue(cast));
+                ChaosStopwatch.Stop(its.atkStopwatchID);
                 cast.Update();
             }
         }
@@ -362,34 +355,34 @@ namespace WolMultiplayer
         /// </summary>
         internal static void MakeReady(Player.SkillState cast)
         {
-            var type = cast.GetType();
-            if (cast is Player.UseVineJump)
+            if (cast is Player.UseVineJump jump)
             {
                 // The vine comes back, with its second blow, and names the place of the leap.
-                if ((bool)Field(type, "atkCompleted").GetValue(cast)) return;
-                var vine = Field(type, "currentVJ").GetValue(cast) as VineJumpWhip;
+                if (jump.atkCompleted) return;
+                var vine = jump.currentVJ;
                 if (vine == null) return;
-                if (!(bool)Field(typeof(VineJumpWhip), "spawnCompleted").GetValue(vine)) Method(typeof(VineJumpWhip), "SpawnComplete").Invoke(vine, null);
-                ChaosStopwatch.Stop((int)Field(typeof(VineJumpWhip), "delayStopwatchID").GetValue(vine));
-                Method(typeof(VineJumpWhip), "FixedUpdate").Invoke(vine, null);
+                if (!vine.spawnCompleted) vine.SpawnComplete();
+                ChaosStopwatch.Stop(vine.delayStopwatchID);
+                vine.FixedUpdate();
             }
             else if (cast is Player.UseTornadoKick) cast.Update(); // its first one makes the whirl; the kick waits for a clock that has just begun
-            else if (cast is Player.UseShieldCharge)
+            else if (cast is Player.UseShieldCharge charge)
             {
-                foreach (string done in new[] { "dashStarted", "dashCompleted", "explodeStarted" }) Field(type, done).SetValue(cast, true);
-                foreach (string wait in new[] { "formStopwatch", "explodeStopwatch" }) Stop(cast, wait);
+                charge.dashStarted = charge.dashCompleted = charge.explodeStarted = true;
+                Stop(charge.formStopwatch);
+                Stop(charge.explodeStopwatch);
             }
             else if (cast is Player.SummonTumbleFistState || cast is Player.UseLightningFist || cast is Player.UseBlazingCombo || cast is Player.UseChaosBall && cast.isUltimate) StepShots.AtOnce(cast, () => CallAfterCall(cast));
-            else if (cast is Player.UseEarthRebound)
+            else if (cast is Player.UseEarthRebound rebound)
             {
                 // One rock after the other, then the leap.
-                int rocks = (int)Field(type, "maxComboCount").GetValue(cast);
-                for (int i = 0; i < 2 * rocks && !IsLastStep(cast, type, rocks); i++)
+                int rocks = rebound.maxComboCount;
+                for (int i = 0; i < 2 * rocks && !IsLastStep(rebound, rocks); i++)
                 {
-                    Stop(cast, "attackStopwatch");
+                    Stop(rebound.attackStopwatch);
                     cast.ExecuteSkill();
                 }
-                Stop(cast, "attackStopwatch");
+                Stop(rebound.attackStopwatch);
             }
         }
 
@@ -399,19 +392,18 @@ namespace WolMultiplayer
         // signature of Chaos Ball, and the fists of a Blazing Combo. One call more did nothing of it.
         private static void CallAfterCall(Player.SkillState cast)
         {
-            var type = cast.GetType();
             if (cast is Player.SummonTumbleFistState || cast is Player.UseLightningFist) cast.animExecTime = 0f; // these two only ask whether the picture is there
             for (int i = 0; i < MostCalls && !cast.skillExecuted; i++)
             {
-                if (cast is Player.SummonTumbleFistState && Field(type, "currentTF").GetValue(cast) is TumbleFist small && small != null) small.attackCompleted = true;
-                else if (cast is Player.UseBlazingCombo) Stop(cast, "delayStopwatch");
-                else if (cast is Player.UseChaosBall) ChaosStopwatch.Stop((int)Field(type, "ultStopwatchID").GetValue(cast));
+                if (cast is Player.SummonTumbleFistState { currentTF: TumbleFist small } && small != null) small.attackCompleted = true;
+                else if (cast is Player.UseBlazingCombo combo) Stop(combo.delayStopwatch);
+                else if (cast is Player.UseChaosBall ball) ChaosStopwatch.Stop(ball.ultStopwatchID);
                 cast.ExecuteSkill();
             }
         }
 
-        private static bool IsLastStep(Player.SkillState cast, Type type, int rocks) =>
-            cast.skillExecuted || (bool)Field(type, "atkPrimed").GetValue(cast) && (int)Field(type, "comboCounter").GetValue(cast) >= rocks;
+        private static bool IsLastStep(Player.UseEarthRebound cast, int rocks) =>
+            cast.skillExecuted || cast.atkPrimed && cast.comboCounter >= rocks;
 
         /// <summary>
         /// Guest: a blow that ends one of these takes away what it made: the ball of a Water Dash, the last dart or spinner. Where the host's

@@ -88,14 +88,14 @@ namespace WolMultiplayer.AutoTest
             _forgets = _spentHere = _toldFull = _readyAgain = _refuses = _endedSlow = false;
             _refuseAfter = _slowAgainAfter = -1;
             _refusedAt = -1f;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "HandleOverdrive"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.HandleOverdrive)),
                 prefix: new HarmonyMethod(typeof(SignatureGlowProof), nameof(HearsOfTheRefusal)) { priority = Priority.First });
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), postfix: new HarmonyMethod(typeof(SignatureGlowProof), nameof(HeardItRunOut)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "HandleOverdrive"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), postfix: new HarmonyMethod(typeof(SignatureGlowProof), nameof(HeardItRunOut)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.HandleOverdrive)),
                 prefix: new HarmonyMethod(typeof(SignatureGlowProof), nameof(ForgetsAsItUses)) { priority = Priority.First });
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(OwnActionPrediction), "ApplyCharge"), prefix: new HarmonyMethod(typeof(SignatureGlowProof), nameof(News)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(OverdriveEffects), "Burst"), postfix: new HarmonyMethod(typeof(SignatureGlowProof), nameof(Flashed)));
-            if (Versus) F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayWithDistAndSPR"), postfix: new HarmonyMethod(typeof(SignatureGlowProof), nameof(Heard)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(OverdriveEffects), nameof(OverdriveEffects.Burst)), postfix: new HarmonyMethod(typeof(SignatureGlowProof), nameof(Flashed)));
+            if (Versus) F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayWithDistAndSPR)), postfix: new HarmonyMethod(typeof(SignatureGlowProof), nameof(Heard)));
         }
 
         private static void ForgetsAsItUses(Player __instance)

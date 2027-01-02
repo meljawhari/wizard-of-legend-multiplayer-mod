@@ -21,7 +21,6 @@ namespace WolMultiplayer
         private static readonly Dictionary<int, BroomNpc> _brooms = new Dictionary<int, BroomNpc>();
         private const int MostWaiting = 32;
         private static BroomRoam? _told; // guest: the roam that starts now
-        private static readonly FieldInfo WayOf = AccessTools.Field(AccessTools.Inner(typeof(BroomNpc), "BroomRoamState"), "moveVector");
         private static int _seed;
 
         private const string Notes = "MusicNoteEmitter";
@@ -76,9 +75,9 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(BroomSync), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(BroomNpc), "Start"), postfix: Own(nameof(Stands)));
-            h.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(BroomNpc), "BroomIdleState"), "Update"), prefix: Own(nameof(MayLeave)));
-            h.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(BroomNpc), "BroomRoamState"), "OnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(BroomNpc), nameof(BroomNpc.Start)), postfix: Own(nameof(Stands)));
+            h.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(BroomNpc), nameof(BroomNpc.BroomIdleState)), nameof(BroomNpc.BroomIdleState.Update)), prefix: Own(nameof(MayLeave)));
+            h.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(BroomNpc), nameof(BroomNpc.BroomRoamState)), nameof(BroomNpc.BroomRoamState.OnEnter)),
                 prefix: Own(nameof(SetsOff)), finalizer: Own(nameof(SetOff)));
         }
 
@@ -116,7 +115,7 @@ namespace WolMultiplayer
             if (!(__state is Setting set)) return;
             Random.state = set.Dice;
             if (_told != null) return;
-            var way = (Vector2)WayOf.GetValue(__instance);
+            var way = ((BroomNpc.BroomRoamState)__instance).moveVector;
             if (way == Vector2.zero) return; // nowhere to go: it stands on, on every screen
             foreach (var pair in _brooms)
             {

@@ -73,15 +73,7 @@ namespace WolMultiplayer
         private static readonly List<KeyValuePair<ThrownFireTrail, int>> _thrown = new List<KeyValuePair<ThrownFireTrail, int>>(); // and by which attack
         private static object? _maker; // the attack, or the wave of ice, that makes waves right now
         private static bool _applying;
-
-        private static readonly AccessTools.FieldRef<Wave, int> Step = AccessTools.FieldRefAccess<Wave, int>("wavesElapsed");
-        private static readonly AccessTools.FieldRef<Wave, int> Damage = AccessTools.FieldRefAccess<Wave, int>("calculatedDamage");
-        private static readonly AccessTools.FieldRef<Wave, Vector2> Last = AccessTools.FieldRefAccess<Wave, Vector2>("lastWavePosition");
-        private static readonly AccessTools.FieldRef<EarthWave, bool> Struck = AccessTools.FieldRefAccess<EarthWave, bool>("stopped");
-        private static readonly AccessTools.FieldRef<Player.FireDashState, FireWall> OfFireDash = AccessTools.FieldRefAccess<Player.FireDashState, FireWall>("currentFW");
-        private static readonly AccessTools.FieldRef<Player.EarthDashState, EarthWave> OfEarthDash = AccessTools.FieldRefAccess<Player.EarthDashState, EarthWave>("currentEW");
-        private static readonly MethodInfo Hits = AccessTools.DeclaredMethod(typeof(Wave), "HandleCollision");
-        private static readonly MethodInfo LosesDamage = AccessTools.DeclaredMethod(typeof(Wave), "ApplyDamageOverride");
+        private static readonly MethodInfo Hits = AccessTools.DeclaredMethod(typeof(Wave), nameof(Wave.HandleCollision));
         private static readonly Dictionary<Type, FieldInfo> _fsms = new Dictionary<Type, FieldInfo>();
         private static FieldInfo? _returns; // the wave of ice whose coroutine this is
 
@@ -112,20 +104,20 @@ namespace WolMultiplayer
             }
             yield return () =>
             {
-                h.Patch(AccessTools.DeclaredMethod(typeof(ThrownFireTrail), "Awake"), postfix: Own(nameof(Thrown)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(ThrownFireTrail), nameof(ThrownFireTrail.Awake)), postfix: Own(nameof(Thrown)));
                 foreach (var dash in new[] { typeof(Player.FireDashState), typeof(Player.EarthDashState) })
-                    h.Patch(AccessTools.DeclaredMethod(dash, "OnExit"), prefix: Own(nameof(DashEnds)), postfix: Own(nameof(DashHasEnded)));
+                    h.Patch(AccessTools.DeclaredMethod(dash, nameof(Player.EarthDashState.OnExit)), prefix: Own(nameof(DashEnds)), postfix: Own(nameof(DashHasEnded)));
             };
             yield return () =>
             {
                 var steps = AccessTools.Inner(typeof(IceWaveBase), "<CreateReturnWave>c__Iterator0") ?? throw new MissingMethodException("IceWaveBase", "CreateReturnWave");
                 _returns = AccessTools.Field(steps, "$this") ?? throw new MissingFieldException("IceWaveBase.CreateReturnWave", "$this");
                 h.Patch(AccessTools.DeclaredMethod(steps, "MoveNext"), prefix: Own(nameof(BeginReturn)), finalizer: Own(nameof(End)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(Wave), "SetSkillData"), postfix: Own(nameof(Made)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(Wave), nameof(Wave.SetSkillData)), postfix: Own(nameof(Made)));
                 h.Patch(Hits, prefix: Own(nameof(MayHit)), postfix: Own(nameof(HasHit)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(EarthWave), "HandleCollision"), prefix: Own(nameof(MayHit)), postfix: Own(nameof(HasHit)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(NegateWaves), "OnTriggerEnter2D"), prefix: Own(nameof(MayTake)), postfix: Own(nameof(HasTaken)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(Wave), "OnWaveCollision"), prefix: Own(nameof(MayMeet)), postfix: Own(nameof(HaveMet)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(EarthWave), nameof(EarthWave.HandleCollision)), prefix: Own(nameof(MayHit)), postfix: Own(nameof(HasHit)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(NegateWaves), nameof(NegateWaves.OnTriggerEnter2D)), prefix: Own(nameof(MayTake)), postfix: Own(nameof(HasTaken)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(Wave), nameof(Wave.OnWaveCollision)), prefix: Own(nameof(MayMeet)), postfix: Own(nameof(HaveMet)));
             };
         }
 
@@ -226,7 +218,7 @@ namespace WolMultiplayer
             return null;
         }
 
-        private static bool HasStruck(Wave wave) => wave is EarthWave rocks ? Struck(rocks) : !wave.IsSpawning;
+        private static bool HasStruck(Wave wave) => wave is EarthWave rocks ? rocks.stopped : !wave.IsSpawning;
 
         // -- It hits somebody --------------------------------------------------------------------
 
@@ -295,7 +287,7 @@ namespace WolMultiplayer
         }
 
         // A wall of fire that has come up whole burns on, and a stronger wave still puts it out.
-        private static bool CanLose(Wave wave) => wave.IsSpawning || wave.persistentWaves && wave.loseDamageOnCollisions && Damage(wave) > 0;
+        private static bool CanLose(Wave wave) => wave.IsSpawning || wave.persistentWaves && wave.loseDamageOnCollisions && wave.calculatedDamage > 0;
 
         private static bool MayMeet(Wave __instance, Collider2D __0, out Pair __state)
         {
@@ -319,7 +311,7 @@ namespace WolMultiplayer
             if (HasLost(__state.Other)) Tell(ShotMetKind.WaveLoses, __state.Other!);
         }
 
-        private static bool HasLost(Wave? wave) => wave is object && !wave.IsSpawning && Damage(wave) <= 0;
+        private static bool HasLost(Wave? wave) => wave is object && !wave.IsSpawning && wave.calculatedDamage <= 0;
 
         // -- A blow ends the dash that makes it --------------------------------------------------
 
@@ -327,7 +319,7 @@ namespace WolMultiplayer
         {
             __state = null;
             if (!NetManager.IsConnected || !NetManager.IsHost) return;
-            Wave? wave = __instance is Player.FireDashState fire ? OfFireDash(fire) : (Wave?)OfEarthDash((Player.EarthDashState)__instance);
+            Wave? wave = __instance is Player.FireDashState fire ? fire.currentFW : (Wave?)((Player.EarthDashState)__instance).currentEW;
             if (wave == null || !wave.IsSpawning) return;
             string? next = ((Player.SkillState)__instance).parent.fsm.nextState?.name;
             // Every end of a plain Earth Dash stops its rocks. That one each screen sees by itself.
@@ -344,10 +336,10 @@ namespace WolMultiplayer
         private static void Tell(ShotMetKind kind, Wave wave)
         {
             if (!(Of(wave) is Known known)) return;
-            var at = Last(wave);
+            var at = wave.lastWavePosition;
             NetManager.SendMsg(MsgType.ShotMet, ShotMetWire.Write(new ShotMet
             {
-                Kind = kind, Flight = known.Number, X = at.x, Y = at.y, Step = WireFit.Byte("piece of a wave", Step(wave))
+                Kind = kind, Flight = known.Number, X = at.x, Y = at.y, Step = WireFit.Byte("piece of a wave", wave.wavesElapsed)
             }));
         }
 
@@ -372,8 +364,8 @@ namespace WolMultiplayer
             if (wave == null || !wave.gameObject.activeInHierarchy) return true;
             bool hits = word.Kind == ShotMetKind.WaveHits;
             if (hits && HasStruck(wave)) return true;
-            if (!now && wave.IsSpawning && Step(wave) < word.Step) return false;
-            ThrottledLog.Info("waves-meet", $"[WavesMeet] {wave.name} {word.Kind} at ({word.X:F1}, {word.Y:F1}), step {word.Step}, as on the host; was at step {Step(wave)}", burst: 5);
+            if (!now && wave.IsSpawning && wave.wavesElapsed < word.Step) return false;
+            ThrottledLog.Info("waves-meet", $"[WavesMeet] {wave.name} {word.Kind} at ({word.X:F1}, {word.Y:F1}), step {word.Step}, as on the host; was at step {wave.wavesElapsed}", burst: 5);
 #if DEBUG
             AutoTest.CoverageProbe.Hit("feature.WavesMeet");
 #endif
@@ -384,12 +376,12 @@ namespace WolMultiplayer
                 {
                     if (wave.IsSpawning) wave.StopWave(true);
                 }
-                else if (hits) Hits.Invoke(wave, new object?[] { null });
+                else if (hits) wave.HandleCollision(null);
                 else if (word.Kind == ShotMetKind.WaveTaken)
                 {
                     if (wave.IsSpawning) wave.OnNegate();
                 }
-                else if (Damage(wave) > 0) LosesDamage.Invoke(wave, new object[] { 0 });
+                else if (wave.calculatedDamage > 0) wave.ApplyDamageOverride(0);
             }
             finally { _applying = false; }
             if (!hits || wave.stopWaveOnHit) WavePieces.HideBeyond(wave, word.Step); // what came up here after the host's was over

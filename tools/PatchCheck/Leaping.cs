@@ -10,19 +10,20 @@ using Mono.Cecil.Cil;
 
 namespace WolMultiplayer.PatchCheck
 {
-    // An arcana that throws its own wizard with a ThrownItem leaves that running when a blow cuts the cast, and it carries the body on. RefusedCasts.Flights
+    // An arcana that throws its own wizard with a ThrownItem leaves that running when a blow cuts the cast, and it carries the body on. RefusedCasts.FlightOf
     // names those whose flight ends when the host refused the cast. A Heroic Leap was missing there, as it is no BaseJumpState (moments-versus 2026-12-29_02-04-29, 220.1 s).
     internal static class Leaping
     {
         internal static List<string> Faults(Assembly mod)
         {
             const BindingFlags Own = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-            var named = (IDictionary)mod.GetType("WolMultiplayer.RefusedCasts", true).GetField("Flights", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+            var asks = Opened.Of(mod.Location).GetType("WolMultiplayer.RefusedCasts")?.Methods.FirstOrDefault(one => one.Name == "FlightOf") ?? throw new MissingMethodException("RefusedCasts", "FlightOf");
+            var named = new HashSet<string>(asks.Body.Instructions.Where(step => step.OpCode == OpCodes.Ldfld).Select(step => (FieldReference)step.Operand).Select(field => field.DeclaringType.Name + "." + field.Name));
             var game = AccessTools.TypeByName("Player").Assembly;
             Type state = game.GetType("Player+SkillState", true)!, thrown = game.GetType("ThrownItem", true)!;
             var fields = AccessTools.GetTypesFromAssembly(game).Where(state.IsAssignableFrom).SelectMany(type => type.GetFields(Own)).Where(field => field.FieldType == thrown).ToList();
-            var faults = fields.Where(field => !Equals(named[field.DeclaringType!], field))
-                .Select(field => $"{field.DeclaringType!.FullName}.{field.Name} throws something, its own wizard perhaps, and RefusedCasts.Flights does not name it").ToList();
+            var faults = fields.Where(field => !named.Contains(field.DeclaringType!.Name + "." + field.Name))
+                .Select(field => $"{field.DeclaringType!.FullName}.{field.Name} throws something, its own wizard perhaps, and RefusedCasts.FlightOf does not name it").ToList();
             if (!fields.Any(field => field.DeclaringType!.Name == "BaseJumpState")) faults.Add("no leap was found: tools/PatchCheck/Leaping.cs looks for the wrong thing");
             Console.WriteLine($"{fields.Count} kinds of arcana throw their own wizard: {string.Join(", ", fields.Select(field => field.DeclaringType!.Name).ToArray())}");
             return faults;

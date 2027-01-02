@@ -12,9 +12,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class LastBossLamps
     {
-        private static readonly AccessTools.FieldRef<FinalBossRoomEventHandler, GameObject[]> Lamps =
-            AccessTools.FieldRefAccess<FinalBossRoomEventHandler, GameObject[]>("superModeLamps");
-
         private static ushort? _standing; // guest: the host's news, until the room is there
 
         private static bool IsGuest => NetManager.IsConnected && !NetManager.IsHost;
@@ -35,7 +32,7 @@ namespace WolMultiplayer
         }
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBossRoomEventHandler), "Start"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBossRoomEventHandler), nameof(FinalBossRoomEventHandler.Start)),
                 prefix: new HarmonyMethod(typeof(LastBossLamps), nameof(BeforeStart)),
                 postfix: new HarmonyMethod(typeof(LastBossLamps), nameof(Started)),
                 finalizer: new HarmonyMethod(typeof(LastBossLamps), nameof(AfterStart)));
@@ -79,7 +76,7 @@ namespace WolMultiplayer
         private static bool Standing(FinalBossRoomEventHandler room, out ushort standing)
         {
             standing = 0;
-            var lamps = Lamps(room);
+            var lamps = room.superModeLamps;
             for (int i = 0; i < lamps.Length; i++)
             {
                 if (lamps[i] == null) continue;
@@ -94,7 +91,7 @@ namespace WolMultiplayer
             if (_standing == null) return;
             ushort standing = _standing.Value;
             _standing = null;
-            var lamps = Lamps(room);
+            var lamps = room.superModeLamps;
             for (int i = 0; i < lamps.Length; i++)
             {
                 if (lamps[i] == null) continue;

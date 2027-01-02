@@ -25,14 +25,6 @@ namespace WolMultiplayer
         private static readonly List<Thrown> _thrown = new List<Thrown>(); // on the host until it flies, on a guest until the word is here
         private static readonly EarlyNews<ShotPlace> _words = new EarlyNews<ShotPlace>(WordSec, MostWords); // guest
 
-        private static readonly AccessTools.FieldRef<EarthRogue.EarthRogueEarthCaltropState, ThrownCaltrop> Made =
-            AccessTools.FieldRefAccess<EarthRogue.EarthRogueEarthCaltropState, ThrownCaltrop>("currentTC");
-        private static readonly AccessTools.FieldRef<EarthRogue.EarthRogueEarthCaltropState, int> Out =
-            AccessTools.FieldRefAccess<EarthRogue.EarthRogueEarthCaltropState, int>("throwCount");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> Goal = AccessTools.FieldRefAccess<ThrownItem, Vector2>("targetPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, bool> StopsShort = AccessTools.FieldRefAccess<ThrownItem, bool>("useLineCastPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, float> Scatter = AccessTools.FieldRefAccess<ThrownItem, float>("randomOffset");
-
 #if DEBUG
         /// <summary>Guest, for the ground-aims scenario: its own caltrops would come down so far beside the host's.</summary>
         internal static Vector2 Shift;
@@ -44,8 +36,8 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueEarthCaltropState), "CreateCaltrop"), postfix: new HarmonyMethod(typeof(CaltropLanding), nameof(Created)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), "InitThrow"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueEarthCaltropState), nameof(EarthRogue.EarthRogueEarthCaltropState.CreateCaltrop)), postfix: new HarmonyMethod(typeof(CaltropLanding), nameof(Created)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), nameof(ThrownItem.InitThrow)),
                 prefix: new HarmonyMethod(typeof(CaltropLanding), nameof(Flies)), postfix: new HarmonyMethod(typeof(CaltropLanding), nameof(FliesNow)));
         }
 
@@ -67,10 +59,10 @@ namespace WolMultiplayer
         private static void Created(EarthRogue.EarthRogueEarthCaltropState __instance)
         {
             if (!IsGuest && !(NetManager.IsHost && NetManager.SessionActive)) return;
-            if (Made(__instance) == null || !EnemyStateSync.StateNumber(__instance.fsm, out int id, out byte state)) return;
+            if (__instance.currentTC == null || !EnemyStateSync.StateNumber(__instance.fsm, out int id, out byte state)) return;
             if (GroundAims.LateState >= 0) state = (byte)GroundAims.LateState;
             _thrown.RemoveAll(one => one.It == null);
-            _thrown.Add(new Thrown { It = Made(__instance), Enemy = id, State = state, Number = (byte)Out(__instance) });
+            _thrown.Add(new Thrown { It = __instance.currentTC, Enemy = id, State = state, Number = (byte)__instance.throwCount });
         }
 
         private static void Flies(ThrownItem __instance)
@@ -79,9 +71,9 @@ namespace WolMultiplayer
             var one = _thrown.Find(t => ReferenceEquals(t.It, __instance));
             if (one == null || !(WordFor(one) is Vector2 place)) return;
             _thrown.Remove(one);
-            Goal(__instance) = place;
-            StopsShort(__instance) = false; // what stands in the way here does not on the host
-            Scatter(__instance) = 0f;
+            __instance.targetPosition = place;
+            __instance.useLineCastPosition = false; // what stands in the way here does not on the host
+            __instance.randomOffset = 0f;
         }
 
         private static void FliesNow(ThrownItem __instance)
@@ -92,12 +84,12 @@ namespace WolMultiplayer
             if (!NetManager.IsHost)
             {
 #if DEBUG
-                Goal(__instance) += Shift;
+                __instance.targetPosition += Shift;
 #endif
                 return;
             }
             _thrown.Remove(one);
-            Vector2 place = Goal(__instance);
+            Vector2 place = __instance.targetPosition;
             NetManager.SendMsg(MsgType.ShotPlace, ShotPlaceWire.Write(new ShotPlace
             {
                 What = ShotEvent.CaltropLands, By = ShotPlace.Boss, Enemy = (ushort)one.Enemy, State = one.State, Number = one.Number, X = place.x, Y = place.y
@@ -134,12 +126,12 @@ namespace WolMultiplayer
 
         private static void ComesDownAt(ThrownCaltrop caltrop, Vector2 place)
         {
-            Vector2 old = Goal(caltrop);
+            Vector2 old = caltrop.targetPosition;
             if (Vector2.Distance(old, place) <= LeapTurn.SamePlace) return;
             if (!caltrop.throwComplete) AxeLanding.TurnInFlight(caltrop, place, Vector2.zero);
             else
             {
-                Goal(caltrop) = place;
+                caltrop.targetPosition = place;
                 var body = caltrop.transform;
                 body.position = new Vector3(place.x, place.y, body.position.z);
                 if (caltrop.GetComponent<Rigidbody2D>() is Rigidbody2D rigid && rigid != null) rigid.position = place;

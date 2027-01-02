@@ -37,7 +37,7 @@ namespace WolMultiplayer
                 object? value = field.GetValue(shot);
                 int id = value is ChaosQuickStopwatch clock ? clock.ID : value is int number ? number : 0;
                 if (id <= 0 || !ChaosStopwatch.entries.TryGetValue(id, out var entry) || entry.paused) continue;
-                entry.endTime = stands ? clocks.Stand(id, entry.endTime, StandingThings.Now()) : clocks.GoOn(id, entry.endTime, StandingThings.Now());
+                entry.endTime = stands ? clocks.Stand(id, entry.endTime, ChaosStopwatch.currentTime) : clocks.GoOn(id, entry.endTime, ChaosStopwatch.currentTime);
             }
         }
     }

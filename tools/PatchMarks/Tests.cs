@@ -66,9 +66,19 @@ namespace WolMultiplayer.PatchMarks
         internal static int Twice(int number) { Done++; return 2 * number; }
     }
 
+    internal static class AlsoSample
+    {
+        internal static int Named(int number) => number > 2 ? 2 * number : 0;
+        internal static int Unnamed(int number) => number;
+        internal static int Lambda(int number) { Func<int, int> more = one => one + 1; return more(number); }
+    }
+
     internal static class Tests
     {
         private static int _failed;
+
+        private static string Number(TypeDefinition type) =>
+            System.Text.RegularExpressions.Regex.Match(type.NestedTypes.SelectMany(one => one.Methods).First(one => one.Name.StartsWith("<Lambda>")).Name, @"b__(\d+)").Groups[1].Value;
 
         internal static int Run()
         {
@@ -78,6 +88,10 @@ namespace WolMultiplayer.PatchMarks
             {
                 var sample = own.GetType(typeof(Sample).FullName);
                 foreach (var method in sample.Methods.Where(one => one.IsStatic && !one.IsConstructor).ToList()) Marker.Mark(method, sample.Fields.First(field => field.Name == "Did"), names);
+                var also = own.GetType(typeof(AlsoSample).FullName);
+                string wanted = also.Methods.First(one => one.Name == nameof(AlsoSample.Named)).FullName;
+                Equal("System.Void Nobody::Here()", string.Join(" ", Marker.MarkAlso(new[] { also }.Concat(also.NestedTypes), new[] { "# a remark", "", wanted, "System.Void Nobody::Here()",
+                    also.NestedTypes.SelectMany(one => one.Methods).First(one => one.Name.StartsWith("<Lambda>")).FullName.Replace("b__" + Number(also), "b__#") }, sample.Fields.First(field => field.Name == "Did"), names).ToArray()), "a name that nothing has is said");
                 var to = new MemoryStream();
                 own.Write(to);
                 made = to.ToArray();
@@ -119,6 +133,18 @@ namespace WolMultiplayer.PatchMarks
                 Call("OnlyNotes", number, 0, null);
             }
             Equal("", Found(), "each did it once");
+
+            // Methods that are no patches, by their names. None of them counts as a patch that never did anything.
+            var others = Assembly.Load(made).GetType(typeof(AlsoSample).FullName);
+            int At(string part) => names.FindIndex(one => one.EndsWith("|also") && one.Contains(part));
+            Equal(2, names.Count(one => one.EndsWith("|also")), "only those that were named");
+            others = marked.Assembly.GetType(typeof(AlsoSample).FullName);
+            Equal(6, others.GetMethod("Named", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { 3 }), "still what it was");
+            Equal(1, (int)did[At("::Named(")], "it was called");
+            Equal(0, (int)did[At("<Lambda>")], "it was not called");
+            Equal(4, others.GetMethod("Lambda", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { 3 }), "a lambda, still what it was");
+            Equal(1, (int)did[At("<Lambda>")], "found though the compiler numbers it");
+            Equal("", Found(), "no patch, so nothing that never did anything");
 
             // The gate: only a reason lets a patch pass that never did anything, and what no test makes is named all the same.
             var idle = new[] { "A.Guard", "A.Untested", "A.Forgotten", "A.Empty" }.Select(one => new KeyValuePair<string, string>(one, "1 never called")).ToList();

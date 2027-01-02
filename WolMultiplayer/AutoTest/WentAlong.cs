@@ -33,13 +33,6 @@ namespace WolMultiplayer.AutoTest
             public Vector2 ShotAt, ShotSpeed;
         }
 
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> StartOf = AccessTools.FieldRefAccess<ThrownItem, Vector2>("startPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> TargetOf = AccessTools.FieldRefAccess<ThrownItem, Vector2>("targetPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> OnItsLine = AccessTools.FieldRefAccess<ThrownItem, Vector2>("lineLerpPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, bool> Begun = AccessTools.FieldRefAccess<ThrownItem, bool>("throwInitiated");
-        private static readonly AccessTools.FieldRef<ThrownItem, bool> Landed = AccessTools.FieldRefAccess<ThrownItem, bool>("throwComplete");
-        private static readonly AccessTools.FieldRef<ThrownItem, bool> OffItsLine = AccessTools.FieldRefAccess<ThrownItem, bool>("ignoreLineLerpPosition");
-
         private readonly HashSet<string> _usual = new HashSet<string>();
         private readonly List<Beside> _beside = new List<Beside>();
         private Player[] _wizards = new Player[0];
@@ -101,11 +94,11 @@ namespace WolMultiplayer.AutoTest
         private static Beside InFlight(Beside one)
         {
             var thrown = one.One.GetComponentInParent<ThrownItem>();
-            if (thrown != null && Begun(thrown) && !Landed(thrown) && !OffItsLine(thrown))
+            if (thrown != null && thrown.throwInitiated && !thrown.throwComplete && !thrown.ignoreLineLerpPosition)
             {
                 one.Thrown = thrown;
-                one.ThrownFrom = StartOf(thrown);
-                one.ThrownTo = TargetOf(thrown);
+                one.ThrownFrom = thrown.startPosition;
+                one.ThrownTo = thrown.targetPosition;
             }
             var shot = one.One.GetComponentInParent<Projectile>();
             if (shot != null && shot.updateVelocity)
@@ -121,7 +114,7 @@ namespace WolMultiplayer.AutoTest
         {
             if (one.Thrown != null)
             {
-                Vector2 at = one.Thrown.transform.position, line = OnItsLine(one.Thrown), from = StartOf(one.Thrown), to = TargetOf(one.Thrown);
+                Vector2 at = one.Thrown.transform.position, line = one.Thrown.lineLerpPosition, from = one.Thrown.startPosition, to = one.Thrown.targetPosition;
                 return OwnFlight.IsTheSameThrow(one.ThrownFrom.x, one.ThrownFrom.y, one.ThrownTo.x, one.ThrownTo.y, from.x, from.y, to.x, to.y) && OwnFlight.IsThere(at.x, at.y, line.x, line.y);
             }
             if (one.Shot == null) return false;

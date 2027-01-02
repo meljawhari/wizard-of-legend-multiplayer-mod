@@ -19,8 +19,6 @@ namespace WolMultiplayer
         // Whose sound it is now, if it is somebody else's.
         private static Transform? _other;
 
-        private static AccessTools.FieldRef<bool>? _bossScene;
-
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(FriendSounds), name);
@@ -28,8 +26,7 @@ namespace WolMultiplayer
             {
                 () =>
                 {
-                    _bossScene = AccessTools.StaticFieldRefAccess<bool>(AccessTools.Field(typeof(SoundManager), "inBossScene"));
-                    h.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), prefix: Own(nameof(ByDistance)));
+                    h.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), prefix: Own(nameof(ByDistance)));
                 }
             };
 
@@ -46,32 +43,32 @@ namespace WolMultiplayer
                     });
                 }
             }
-            Of(nameof(OfWizard), typeof(Player), "ForceOverdriveExpire", "HandleOverdrive", "HandleHealthRegen", "PickUpSkill", "RemoveSkill", "ShowEmote");
-            Of(nameof(OfState), typeof(Player.DeadState), "HandleResurrect");
-            Of(nameof(OfState), typeof(Player.PlayerFrozenState), "OnEnter", "Update");
-            Of(nameof(OfState), typeof(Player.UseFrostSurf), "OnLanding");
-            Of(nameof(OfState), typeof(Player.ChargeState), "OnEnter");
-            Of(nameof(OfState), typeof(Player.ShootEarthShotgun), "ShootShotgun");
-            Of(nameof(OfState), typeof(Player.ShootLaserBeamState), "OnEnter");
-            Of(nameof(OfState), typeof(Player.UseFrostPunch), "OnEnter");
-            Of(nameof(OfHealth), typeof(Health), "RestoreHealth", "set_CurrentShieldValue");
-            Of(nameof(OfInventory), typeof(Inventory), "AddItem");
-            Of(nameof(OfOverdrive), typeof(OverdriveEffects), "Burst");
-            Of(nameof(OfDash), typeof(JustFrameDashListener), "Update");
-            Of(nameof(OfRelic), typeof(RainbowTrail), "Activate");
-            Of(nameof(OfRelic), typeof(UnicornMask), "Activate");
-            Of(nameof(OfRelic), typeof(HealOnStartZeroGold), "OnLoadComplete");
-            Of(nameof(OfRelic), typeof(GoldOnKillStreak), "HandleKillEvent");
-            Of(nameof(OfTouch), typeof(Gold), "OnTriggerStay2D");
-            Of(nameof(OfTouch), typeof(Platinum), "OnTriggerStay2D");
-            Of(nameof(OfTouch), typeof(ManaPowerup), "OnTriggerStay2D");
-            Of(nameof(OfTouch), typeof(HealthPowerup), "OnTriggerEnter2D");
-            Of(nameof(OfGhost), typeof(SoulPowerup), "OnTriggerStay2D");
-            Of(nameof(OfTouch), typeof(OverdriveRegenZone), "OnTriggerEnter2D");
-            Of(nameof(OfKeeper), typeof(MecanimEvents), "PlayAudio");
+            Of(nameof(OfWizard), typeof(Player), nameof(Player.ForceOverdriveExpire), nameof(Player.HandleOverdrive), nameof(Player.HandleHealthRegen), nameof(Player.PickUpSkill), nameof(Player.RemoveSkill), nameof(Player.ShowEmote));
+            Of(nameof(OfState), typeof(Player.DeadState), nameof(Player.DeadState.HandleResurrect));
+            Of(nameof(OfState), typeof(Player.PlayerFrozenState), nameof(Player.PlayerFrozenState.OnEnter), nameof(Player.PlayerFrozenState.Update));
+            Of(nameof(OfState), typeof(Player.UseFrostSurf), nameof(Player.UseFrostSurf.OnLanding));
+            Of(nameof(OfState), typeof(Player.ChargeState), nameof(Player.ChargeState.OnEnter));
+            Of(nameof(OfState), typeof(Player.ShootEarthShotgun), nameof(Player.ShootEarthShotgun.ShootShotgun));
+            Of(nameof(OfState), typeof(Player.ShootLaserBeamState), nameof(Player.ShootLaserBeamState.OnEnter));
+            Of(nameof(OfState), typeof(Player.UseFrostPunch), nameof(Player.UseFrostPunch.OnEnter));
+            Of(nameof(OfHealth), typeof(Health), nameof(Health.RestoreHealth), "set_CurrentShieldValue");
+            Of(nameof(OfInventory), typeof(Inventory), nameof(Inventory.AddItem));
+            Of(nameof(OfOverdrive), typeof(OverdriveEffects), nameof(OverdriveEffects.Burst));
+            Of(nameof(OfDash), typeof(JustFrameDashListener), nameof(JustFrameDashListener.Update));
+            Of(nameof(OfRelic), typeof(RainbowTrail), nameof(RainbowTrail.Activate));
+            Of(nameof(OfRelic), typeof(UnicornMask), nameof(UnicornMask.Activate));
+            Of(nameof(OfRelic), typeof(HealOnStartZeroGold), nameof(HealOnStartZeroGold.OnLoadComplete));
+            Of(nameof(OfRelic), typeof(GoldOnKillStreak), nameof(GoldOnKillStreak.HandleKillEvent));
+            Of(nameof(OfTouch), typeof(Gold), nameof(Gold.OnTriggerStay2D));
+            Of(nameof(OfTouch), typeof(Platinum), nameof(Platinum.OnTriggerStay2D));
+            Of(nameof(OfTouch), typeof(ManaPowerup), nameof(ManaPowerup.OnTriggerStay2D));
+            Of(nameof(OfTouch), typeof(HealthPowerup), nameof(HealthPowerup.OnTriggerEnter2D));
+            Of(nameof(OfGhost), typeof(SoulPowerup), nameof(SoulPowerup.OnTriggerStay2D));
+            Of(nameof(OfTouch), typeof(OverdriveRegenZone), nameof(OverdriveRegenZone.OnTriggerEnter2D));
+            Of(nameof(OfKeeper), typeof(MecanimEvents), nameof(MecanimEvents.PlayAudio));
             foreach (var shelf in new[] { typeof(StoreItem), typeof(ItemStoreItem), typeof(SkillStoreItem), typeof(HealStoreItem) })
-                Of(nameof(OfBuyer), shelf, "Buy");
-            Of(nameof(OfBuyer), typeof(FreePurchaseChance), "OnBuyEvent"); // the horn; guests play it without the purchase (FreePurchase.Show)
+                Of(nameof(OfBuyer), shelf, nameof(StoreItem.Buy));
+            Of(nameof(OfBuyer), typeof(FreePurchaseChance), nameof(FreePurchaseChance.OnBuyEvent)); // the horn; guests play it without the purchase (FreePurchase.Show)
             return parts;
         }
 
@@ -192,7 +189,7 @@ namespace WolMultiplayer
         private static bool ByDistance(string __0, ref float __4, ref AudioSource? __result)
         {
             ShopSounds.Played(__0);
-            if (_other == null || _bossScene!() || (__4 >= 0f && __4 < 1f)) return true;
+            if (_other == null || SoundManager.inBossScene || (__4 >= 0f && __4 < 1f)) return true;
             float heard = SoundManager.GetPercentageVolume(_other, Reach);
             if (heard <= 0f)
             {

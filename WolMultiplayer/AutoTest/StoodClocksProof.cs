@@ -91,7 +91,6 @@ namespace WolMultiplayer.AutoTest
         private static readonly string[] Whose = { OfGuest, OfHost };
         private static string ToldOf(string whose) => "status-told-" + whose;
         private const float NapInSec = 0.2f, IntoTheNapSec = 0.8f, StatusSec = 8f, AwakeSec = 2f, StatusSame = 0.3f;
-        private static readonly AccessTools.FieldRef<DoTEffect, int> ClockOf = AccessTools.FieldRefAccess<DoTEffect, int>("damageStopwatchID");
         private float _napAt = -1f;
 
         private void Watch()
@@ -110,7 +109,7 @@ namespace WolMultiplayer.AutoTest
 
         // Of the guest's wizard on this screen, 0 = it has none.
         private static float StatusLeft() => Wizard(Guest) is Player wizard && wizard.dotManager != null
-            ? EnemyStatusSync.RunningOn(wizard.dotManager).Values.OfType<DamageTakenDotEffect>().Select(one => ChaosStopwatch.GetRemainingTime(ClockOf(one))).DefaultIfEmpty(0f).Max() : 0f;
+            ? wizard.dotManager.dotDict.Values.OfType<DamageTakenDotEffect>().Select(one => ChaosStopwatch.GetRemainingTime(one.damageStopwatchID)).DefaultIfEmpty(0f).Max() : 0f;
 
         private IEnumerator Told(string whose)
         {
@@ -133,8 +132,6 @@ namespace WolMultiplayer.AutoTest
 
         private static string BoxOf(string whose) => "box-stood-" + whose;
         private const float PostsSec = 0.6f, LongPostsSec = 1.5f, StrikesSec = 2.2f, BoxRange = 3f, BoxAside = 6f; // the whole standstill is over before the box strikes. As the host's word comes, the pause has just begun here
-        private static readonly AccessTools.FieldRef<ShockBox, bool> HasStruck = AccessTools.FieldRefAccess<ShockBox, bool>("destroyQueued");
-        private static readonly System.Reflection.PropertyInfo BoxPrefab = AccessTools.Property(typeof(ShockBox), "Prefab");
         private ShockBox? _box;
         private float _boxAt, _boxLasted = -1f;
 
@@ -142,14 +139,14 @@ namespace WolMultiplayer.AutoTest
         {
             _boxLasted = -1f;
             _boxAt = Time.unscaledTime;
-            _box = UnityEngine.Object.Instantiate((GameObject)BoxPrefab.GetValue(null, null), Wizard(0)!.transform.position + Vector3.up * BoxAside, Quaternion.identity).GetComponent<ShockBox>();
+            _box = UnityEngine.Object.Instantiate(ShockBox.Prefab, Wizard(0)!.transform.position + Vector3.up * BoxAside, Quaternion.identity).GetComponent<ShockBox>();
             float posts = whose == OfHost ? LongPostsSec : PostsSec;
             _box.Initialize(null, "", BoxRange, 1, posts, StrikesSec - posts);
         }
 
         private void WatchBox()
         {
-            if (_box is null || _boxLasted >= 0f || _box != null && !HasStruck(_box)) return;
+            if (_box is null || _boxLasted >= 0f || _box != null && !_box.destroyQueued) return;
             _boxLasted = Time.unscaledTime - _boxAt;
         }
 
@@ -174,11 +171,10 @@ namespace WolMultiplayer.AutoTest
         private const string RelicTold = "relic-told-host", PressAfter = "press-after-a-long-frame", Arc = "ShootFireArc";
         private const int LongFrameMs = 200, Tries = 5;
         private const float BeforeTheEnd = 0.05f; // s
-        private static readonly AccessTools.FieldRef<StunShield, ChaosQuickStopwatch> RestOf = AccessTools.FieldRefAccess<StunShield, ChaosQuickStopwatch>("cdStopwatch");
 
         // Of the guest's wizard on this screen, 0 = it does not rest.
-        private static float RelicRests() => Wizard(Guest) is Player wizard && SignatureBonusSync.RelicOf<StunShield>(wizard) is StunShield relic && RestOf(relic).IsRunning
-            ? ChaosStopwatch.GetRemainingTime(RestOf(relic).ID) : 0f;
+        private static float RelicRests() => Wizard(Guest) is Player wizard && SignatureBonusSync.RelicOf<StunShield>(wizard) is StunShield relic && relic.cdStopwatch.IsRunning
+            ? ChaosStopwatch.GetRemainingTime(relic.cdStopwatch.ID) : 0f;
 
         private IEnumerator OfARelic()
         {

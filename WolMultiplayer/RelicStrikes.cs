@@ -41,32 +41,32 @@ namespace WolMultiplayer
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(RelicStrikes), name);
             yield return () =>
             {
-                h.Patch(AccessTools.Method(typeof(RandomDisasters), "SpawnDisaster"),
+                h.Patch(AccessTools.Method(typeof(RandomDisasters), nameof(RandomDisasters.SpawnDisaster)),
                     prefix: Own(nameof(DisasterPrefix)), transpiler: Own(nameof(UseCentre)));
-                h.Patch(AccessTools.Method(typeof(ExplosionOnKillChance), "CreateExplosion"), prefix: Own(nameof(ExplosionPrefix)));
-                h.Patch(AccessTools.Method(typeof(FreezeOnKillChance), "FreezeEntity"), prefix: Own(nameof(FreezePrefix)));
+                h.Patch(AccessTools.Method(typeof(ExplosionOnKillChance), nameof(ExplosionOnKillChance.CreateExplosion)), prefix: Own(nameof(ExplosionPrefix)));
+                h.Patch(AccessTools.Method(typeof(FreezeOnKillChance), nameof(FreezeOnKillChance.FreezeEntity)), prefix: Own(nameof(FreezePrefix)));
                 foreach (var relic in new[] { typeof(FireBombChance), typeof(FireBombChanceOnBasic) })
-                    h.Patch(AccessTools.Method(relic, "OnTakeDamage"),
+                    h.Patch(AccessTools.Method(relic, nameof(FireBombChanceOnBasic.OnTakeDamage)),
                         prefix: Own(nameof(BombRollPrefix)), finalizer: Own(nameof(BombRollFinalizer)));
             };
             yield return () =>
             {
-                h.Patch(AccessTools.Method(typeof(FireBomb), "SpawnFireBomb"), prefix: Own(nameof(BombPrefix)));
-                h.Patch(AccessTools.Method(typeof(MindControlOnHurt), "OnTakeDamageActual"),
+                h.Patch(AccessTools.Method(typeof(FireBomb), nameof(FireBomb.SpawnFireBomb)), prefix: Own(nameof(BombPrefix)));
+                h.Patch(AccessTools.Method(typeof(MindControlOnHurt), nameof(MindControlOnHurt.OnTakeDamageActual)),
                     prefix: Own(nameof(CharmPrefix)), transpiler: Own(nameof(UseDecidedRoll)));
-                h.Patch(AccessTools.Method(typeof(AoEStatusEffects), "OnDoTEvent"),
+                h.Patch(AccessTools.Method(typeof(AoEStatusEffects), nameof(AoEStatusEffects.OnDoTEvent)),
                     prefix: Own(nameof(BurstPrefix)), transpiler: Own(nameof(UseDecidedRoll)));
-                h.Patch(AccessTools.Method(typeof(RootShield), "CreateVineTrap"),
+                h.Patch(AccessTools.Method(typeof(RootShield), nameof(RootShield.CreateVineTrap)),
                     prefix: Own(nameof(PillarPrefix)), postfix: Own(nameof(PillarPostfix)), transpiler: Own(nameof(HostFoundRoom)));
-                h.Patch(AccessTools.Method(typeof(FrostField), "Update"), prefix: Own(nameof(FieldPrefix)));
+                h.Patch(AccessTools.Method(typeof(FrostField), nameof(FrostField.Update)), prefix: Own(nameof(FieldPrefix)));
             };
             yield return () =>
             {
-                h.Patch(AccessTools.Method(typeof(FrostField), "FreezeLocation"), prefix: Own(nameof(FrostPrefix)));
-                h.Patch(AccessTools.Method(typeof(LightningStorm), "Update"), prefix: Own(nameof(FieldPrefix)));
-                h.Patch(AccessTools.Method(typeof(LightningStorm), "StrikeLocation"), prefix: Own(nameof(LightningPrefix)));
+                h.Patch(AccessTools.Method(typeof(FrostField), nameof(FrostField.FreezeLocation)), prefix: Own(nameof(FrostPrefix)));
+                h.Patch(AccessTools.Method(typeof(LightningStorm), nameof(LightningStorm.Update)), prefix: Own(nameof(FieldPrefix)));
+                h.Patch(AccessTools.Method(typeof(LightningStorm), nameof(LightningStorm.StrikeLocation)), prefix: Own(nameof(LightningPrefix)));
                 foreach (var field in new[] { typeof(PoisonField), typeof(WindField) })
-                    h.Patch(AccessTools.Method(field, "Update"), prefix: Own(nameof(FieldPrefix)), postfix: Own(nameof(FieldPostfix)));
+                    h.Patch(AccessTools.Method(field, nameof(WindField.Update)), prefix: Own(nameof(FieldPrefix)), postfix: Own(nameof(FieldPostfix)));
             };
         }
 
@@ -100,7 +100,7 @@ namespace WolMultiplayer
 
         private static IEnumerable<CodeInstruction> UseCentre(IEnumerable<CodeInstruction> code)
         {
-            var camera = AccessTools.PropertyGetter(typeof(CameraController), "V2Position");
+            var camera = AccessTools.PropertyGetter(typeof(CameraController), nameof(CameraController.V2Position));
             foreach (var instruction in code)
             {
                 if (instruction.Calls(camera)) instruction.operand = AccessTools.Method(typeof(RelicStrikes), nameof(Centre));
@@ -122,22 +122,20 @@ namespace WolMultiplayer
             return true;
         }
 
-        private static readonly AccessTools.FieldRef<RootShield, VineTrap> LastPillar = AccessTools.FieldRefAccess<RootShield, VineTrap>("currentVT");
-
         private static bool PillarPrefix(RootShield __instance, out VineTrap? __state)
         {
-            __state = LastPillar(__instance);
+            __state = __instance.currentVT;
             return !IsGuest || _showing;
         }
 
         private static void PillarPostfix(RootShield __instance, Vector2 __0, VineTrap? __state)
         {
-            if (LastPillar(__instance) != __state) Tell(__instance, __instance.parentEntity as Player, "", 0, __0, NoTarget);
+            if (__instance.currentVT != __state) Tell(__instance, __instance.parentEntity as Player, "", 0, __0, NoTarget);
         }
 
         private static IEnumerable<CodeInstruction> HostFoundRoom(IEnumerable<CodeInstruction> code)
         {
-            var check = AccessTools.Method(typeof(Globals), "CheckCircle", new[] { typeof(Vector3), typeof(float), typeof(LayerMask) });
+            var check = AccessTools.Method(typeof(Globals), nameof(Globals.CheckCircle), new[] { typeof(Vector3), typeof(float), typeof(LayerMask) });
             foreach (var instruction in code)
             {
                 if (instruction.Calls(check)) instruction.operand = AccessTools.Method(typeof(RelicStrikes), nameof(HasRoom));
@@ -171,13 +169,11 @@ namespace WolMultiplayer
             return netId != null ? netId.Id : NoTarget;
         }
 
-        private static readonly FieldInfo CharmChance = AccessTools.Field(typeof(MindControlOnHurt), "charmChance");
-
         // __1: whoever hurt the wizard. The game charms only ordinary enemies.
         private static bool CharmPrefix(MindControlOnHurt __instance, Entity __1)
         {
             if (!NetManager.SessionActive || _showing) return true;
-            if (IsGuest || Random.value > (float)CharmChance.GetValue(null)) return false;
+            if (IsGuest || Random.value > MindControlOnHurt.charmChance) return false;
             var netId = __1 is Enemy && !(__1 is Boss) && !(__1 is MiniBoss) ? __1.GetComponent<EnemyNetId>() : null;
             if (netId != null) Tell(__instance, __instance.parentEntity as Player, "", 0, __1.transform.position, netId.Id);
             return true;
@@ -193,17 +189,14 @@ namespace WolMultiplayer
             }
         }
 
-        private static readonly FieldInfo BurstChance = AccessTools.Field(typeof(AoEStatusEffects), "activationChance");
-        private static readonly FieldInfo BurstPause = AccessTools.Field(typeof(AoEStatusEffects), "cdStopwatch");
-
         // The game's own conditions, before its roll. __1: what began, __3: on whom.
         private static bool BurstPrefix(AoEStatusEffects __instance, AttackInfo __0, ElementType __1, Entity __3)
         {
             if (!NetManager.SessionActive || _showing) return true;
-            if (IsGuest || ((ChaosQuickStopwatch)BurstPause.GetValue(__instance)).IsRunning) return false;
+            if (IsGuest || (__instance.cdStopwatch).IsRunning) return false;
             var carrier = __instance.parentEntity as Player;
             if (carrier == null || __3 == null || __3.dotManager == null || __0.isStatusEffect || __0.skillCategory != carrier.skillCategory
-                || __0.skillID.StartsWith(__instance.ID) || Random.value > (float)BurstChance.GetValue(null)) return false;
+                || __0.skillID.StartsWith(__instance.ID) || Random.value > AoEStatusEffects.activationChance) return false;
             // The game makes no burst around somebody who is frozen already.
             if (__1 != ElementType.Water || !__3.fsm.currentStateName.Contains("Frozen"))
                 Tell(__instance, carrier, "", (int)__1, __3.hurtBoxTransform.position, NumberOf(__3));
@@ -217,38 +210,32 @@ namespace WolMultiplayer
         private static bool FieldPrefix(MonoBehaviour __instance)
         {
             if (IsGuest) return false;
-            if (NetManager.SessionActive && (__instance is PoisonField || __instance is WindField)) StruckAt(__instance).SetValue(__instance, Nowhere);
+            if (!NetManager.SessionActive) return true;
+            if (__instance is PoisonField poison) poison.atkPosition = Nowhere;
+            else if (__instance is WindField wind) wind.atkPosition = Nowhere;
             return true;
         }
 
         private static readonly Vector2 Nowhere = new Vector2(1e6f, 1e6f);
 
-        private static FieldInfo StruckAt(MonoBehaviour field) => AccessTools.Field(field.GetType(), "atkPosition");
-
         private static void FieldPostfix(MonoBehaviour __instance)
         {
             if (!NetManager.IsHost || !NetManager.SessionActive) return; // nor once the session is over: its count begins anew with the next one
-            var at = (Vector2)StruckAt(__instance).GetValue(__instance);
+            Vector2 at = __instance is PoisonField poison ? poison.atkPosition : ((WindField)__instance).atkPosition;
             if (at == Nowhere) return;
             string relic = __instance is PoisonField ? PoisonAura.staticID : WindAuraItem.staticID;
             int way = 0;
             if (__instance is WindField)
             {
-                var blows = (Vector2)GustWay.GetValue(__instance);
+                var blows = ((WindField)__instance).attackVector;
                 way = Heading.Of(blows.x, blows.y);
                 // Its channel asks the walls how far it reaches when it starts, and the host's answer goes by this number (WallReach.cs).
                 int count = ++_gusts;
-                if (Gust.GetValue(__instance) is AirChannel channel && channel != null) AttackDice.Give(channel, GustSeed(count));
+                if (((WindField)__instance).currentAC is AirChannel channel && channel != null) AttackDice.Give(channel, GustSeed(count));
                 way |= count << 8;
             }
             Tell(relic, __instance.GetComponentInParent<Player>(), "", way, at, NoTarget);
         }
-
-        // In versus the game's field also picks the wizard that carries it. From its place to its place there is no way, and the gust stays there. A guest has
-        // that wizard a hair elsewhere, found a way in that, and its gust flew off (relics-duel-4 2026-12-28_15-20-18, 34.6 s). So the host tells the way.
-        private static readonly FieldInfo GustWay = AccessTools.Field(typeof(WindField), "attackVector");
-
-        private static readonly FieldInfo Gust = AccessTools.Field(typeof(WindField), "currentAC");
         private static int _gusts; // on the host, of this session
 
         private static void OnSessionEnd()
@@ -327,28 +314,25 @@ namespace WolMultiplayer
                 Struck(carrier, id, at);
                 switch (relic)
                 {
-                    case RandomDisasters _:
+                    case RandomDisasters disasters:
                         _centre = at;
                         AttackDice.Give(relic, seed);
-                        Call(relic, "SpawnDisaster");
+                        disasters.SpawnDisaster();
                         break;
-                    case ExplosionOnKillChance _: Call(relic, "CreateExplosion", skill, at); break;
-                    case FreezeOnKillChance _: Call(relic, "FreezeEntity", at); break;
+                    case ExplosionOnKillChance explodes: explodes.CreateExplosion(skill, at); break;
+                    case FreezeOnKillChance freezes: freezes.FreezeEntity(at); break;
                     case FireBombChance _: Bomb(carrier, skill, target, 0.8f); break; // the fuses are the game's
                     case FireBombChanceOnBasic _: Bomb(carrier, skill, target, 0.5f); break;
-                    case MindControlOnHurt _:
+                    case MindControlOnHurt charms:
                         var charmed = target >= 0 ? EnemyStateSync.EntityOf(target) : null;
-                        if (charmed != null) Call(relic, "OnTakeDamageActual", null, charmed);
+                        if (charmed != null) charms.OnTakeDamageActual(null, charmed);
                         break;
-                    case RootShield _: Call(relic, "CreateVineTrap", at); break;
-                    case AoEStatusEffects _: Burst(relic, carrier, (ElementType)seed, target); break;
+                    case RootShield roots: roots.CreateVineTrap(at); break;
+                    case AoEStatusEffects spreads: Burst(spreads, carrier, (ElementType)seed, target); break;
                 }
             }
             finally { _showing = false; }
         }
-
-        private static void Call(Item relic, string method, params object?[] with) =>
-            AccessTools.Method(relic.GetType(), method).Invoke(relic, with);
 
         private static void Bomb(Player carrier, string skill, int target, float fuse)
         {
@@ -365,16 +349,14 @@ namespace WolMultiplayer
             return target >= 0 ? EnemyStateSync.EntityOrFallen(target) : slot >= 0 && slot < wizards.Length ? wizards[slot] : null;
         }
 
-        private static void Burst(Item relic, Player carrier, ElementType began, int target)
+        private static void Burst(AoEStatusEffects relic, Player carrier, ElementType began, int target)
         {
             var on = EntityOf(target);
             if (on == null || on.hurtBoxTransform == null || on.dotManager == null || on.fsm == null) return;
-            ((ChaosQuickStopwatch)BurstPause.GetValue(relic)).IsRunning = false; // the host's counts
+            relic.cdStopwatch.IsRunning = false; // the host's counts
             var cause = new AttackInfo { skillCategory = carrier.skillCategory, skillID = "", elementType = began, targetNames = new List<string>() };
-            Call(relic, "OnDoTEvent", cause, began, carrier, on);
+            relic.OnDoTEvent(cause, began, carrier, on);
         }
-
-        private static readonly FieldInfo FrostBox = AccessTools.Field(typeof(FrostField), "atkBox");
 
         // False: the relic is none of the fields. The field itself is on its way with the relic.
         private static bool ShowField(Player carrier, string id, Vector2 at, int seed)
@@ -382,14 +364,14 @@ namespace WolMultiplayer
             if (id == FrostAura.staticID)
             {
                 var frost = carrier.GetComponentInChildren<FrostField>();
-                if (frost == null || (Attack)FrostBox.GetValue(frost) == null) return true; // its Start is still to come
-                AccessTools.Method(typeof(FrostField), "FreezeLocation").Invoke(frost, new object[] { at });
+                if (frost == null || frost.atkBox == null) return true; // its Start is still to come
+                frost.FreezeLocation(at);
             }
             else if (id == LightningAura.staticID)
             {
                 var storm = carrier.GetComponentInChildren<LightningStorm>();
                 if (storm == null) return true;
-                AccessTools.Method(typeof(LightningStorm), "StrikeLocation").Invoke(storm, new object[] { at });
+                storm.StrikeLocation(at);
             }
             else if (id == PoisonAura.staticID)
                 PoolManager.GetPoolItem<AttackGeneric>().CircleAttack(at, carrier.skillCategory, id, 1, false, 0.5f, 0f); // as the game's field

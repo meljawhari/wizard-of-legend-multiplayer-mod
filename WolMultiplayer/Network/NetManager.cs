@@ -1666,7 +1666,7 @@ namespace WolMultiplayer.Network
             : BeginsWithPress(slot, out _, out var walked, out _) ? walked
             : RemoteInputs[slot].PressedButtons.Count > 0 ? _presses[slot].PressMove
                 : PlayerStateSync.IsFreeTooSoon(slot) ? new UnityEngine.Vector2()
-                : RunOuts.Stick(slot, RemoteInputs[slot].MoveVector, RemoteInputs[slot].Ran);
+                : WolMultiplayer.RunSlide.Stick(slot, RunOuts.Stick(slot, RemoteInputs[slot].MoveVector, RemoteInputs[slot].Ran));
 
         // This slot's wizard begins a cast at this moment that its player's own made with the press itself, however much later than the press that is here.
         private static bool BeginsWithPress(int slot, out UnityEngine.Vector2 aim, out UnityEngine.Vector2 move, out byte faces)
@@ -2332,6 +2332,7 @@ namespace WolMultiplayer.Network
                             _presses[slot].Move(ri, state, edges);
                             ri.AimVector  = state.AimVector;
                             ri.Ran = state.Ran;
+                            ri.StopWay = state.StopWay;
                             if (!IsHost) PlayerStateSync.AimsOf(slot).Arrived(state.Seq, state.AimVector);
                             ri.MouseDistance = state.MouseDistance;
                         }

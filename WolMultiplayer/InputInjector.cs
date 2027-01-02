@@ -68,7 +68,7 @@ namespace WolMultiplayer
 
         private static readonly Type[] WaitForAPress =
             { typeof(Player.ShootBoltClaymore), typeof(Player.ShootGravityVortex), typeof(Player.UseVinePullProjectile), typeof(Player.UseChaosSwordSummon), typeof(Player.ChargeState) };
-        private static readonly Dictionary<Type, KeyValuePair<FieldInfo, FieldInfo>> StateOf = new Dictionary<Type, KeyValuePair<FieldInfo, FieldInfo>>(); // of a wait: its state, and whose that is
+        private static readonly Dictionary<Type, FieldInfo> StateOf = new Dictionary<Type, FieldInfo>(); // of a wait: its state
 
         private static void OnSessionEnd() => _behindMenu = _letsGo = false;
 
@@ -79,14 +79,14 @@ namespace WolMultiplayer
         {
             void Behind(MethodBase asks, string prefix) =>
                 h.Patch(asks, prefix: new HarmonyMethod(typeof(InputInjector), prefix), finalizer: new HarmonyMethod(typeof(InputInjector), nameof(MenuAsBefore)));
-            Behind(AccessTools.DeclaredMethod(typeof(Ghost), "Update"), nameof(GhostBehindMenu));
-            Behind(AccessTools.DeclaredMethod(typeof(Ghost), "FixedUpdate"), nameof(GhostBehindMenu));
-            Behind(AccessTools.DeclaredMethod(typeof(JustFrameDashListener), "Update"), nameof(DashesBehindMenu));
+            Behind(AccessTools.DeclaredMethod(typeof(Ghost), nameof(Ghost.Update)), nameof(GhostBehindMenu));
+            Behind(AccessTools.DeclaredMethod(typeof(Ghost), nameof(Ghost.FixedUpdate)), nameof(GhostBehindMenu));
+            Behind(AccessTools.DeclaredMethod(typeof(JustFrameDashListener), nameof(JustFrameDashListener.Update)), nameof(DashesBehindMenu));
             foreach (var state in WaitForAPress)
             {
                 string named = state == typeof(Player.ChargeState) ? "<ChargeOn>" : "<HandleDetonation>";
                 var wait = AccessTools.FirstInner(state, t => t.Name.StartsWith(named, StringComparison.Ordinal));
-                StateOf[wait] = new KeyValuePair<FieldInfo, FieldInfo>(AccessTools.Field(wait, "$this"), AccessTools.Field(state, "parent"));
+                StateOf[wait] = AccessTools.Field(wait, "$this");
                 Behind(AccessTools.DeclaredMethod(wait, "MoveNext"), nameof(WaitBehindMenu));
             }
         }
@@ -110,7 +110,7 @@ namespace WolMultiplayer
         {
             __state = new KeyValuePair<bool, bool>(_behindMenu, _letsGo);
             if (!OwnMenuIsOpen || !StateOf.TryGetValue(__instance.GetType(), out var of)) return;
-            if (of.Value.GetValue(of.Key.GetValue(__instance)) is Player caster && caster == OwnWizard()) _behindMenu = _letsGo = true;
+            if (((Player.SkillState)of.GetValue(__instance)).parent is Player caster && caster == OwnWizard()) _behindMenu = _letsGo = true;
         }
 
         private static void MenuAsBefore(KeyValuePair<bool, bool> __state)
@@ -422,13 +422,13 @@ namespace WolMultiplayer
         // some from the first wizard (summaries) or the winner, which can be somebody else's.
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(Player), "AssignPlayerID"),
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.AssignPlayerID)),
                 postfix: new HarmonyMethod(typeof(InputInjector), nameof(NumberDevice)));
-            h.Patch(AccessTools.Method(typeof(InputController), "OnControllerDisconnected"),
+            h.Patch(AccessTools.Method(typeof(InputController), nameof(InputController.OnControllerDisconnected)),
                 postfix: new HarmonyMethod(typeof(InputInjector), nameof(PauseWhenUnplugged)));
-            h.Patch(AccessTools.Method(typeof(GameUI), "GetInputSprite"),
+            h.Patch(AccessTools.Method(typeof(GameUI), nameof(GameUI.GetInputSprite)),
                 prefix: new HarmonyMethod(typeof(InputInjector), nameof(OwnPictures)));
-            foreach (var update in new[] { "Update", "FixedUpdate" })
+            foreach (var update in new[] { nameof(Player.Update), nameof(Player.FixedUpdate) })
                 h.Patch(AccessTools.DeclaredMethod(typeof(Player), update),
                     prefix: new HarmonyMethod(typeof(InputInjector), nameof(UseTheirOptions)),
                     finalizer: new HarmonyMethod(typeof(InputInjector), nameof(RestoreOptions)));

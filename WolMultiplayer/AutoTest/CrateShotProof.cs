@@ -134,8 +134,6 @@ namespace WolMultiplayer.AutoTest
         private static readonly int Evaded = Array.IndexOf(Names, "evaded"), Landed = Array.IndexOf(Names, "landed"), AtHelper = Array.IndexOf(Names, "helper"), HelperAlone = Array.IndexOf(Names, "helper-alone"), WizardAlone = Array.IndexOf(Names, "wizard-alone"), Rows = Ids.Length - 5; // these five have a place of their own, not one in the row
         private const string HelperId = "UseFireMinion", EnemysShot = "CrateShotEnemy";
         private const float LandedSpeed = 24f, SameBlast = 0.3f; // slower than it flies: a picture is 0.4 units then, not one
-        private static readonly AccessTools.FieldRef<Player.PlayerTeleToLocState, bool> FlightOver = AccessTools.FieldRefAccess<Player.PlayerTeleToLocState, bool>("moveCompleted");
-        private static readonly AccessTools.FieldRef<Player.PlayerTeleToLocState, ChaosQuickStopwatch> Flight = AccessTools.FieldRefAccess<Player.PlayerTeleToLocState, ChaosQuickStopwatch>("moveStopwatch");
         private bool _lands, _burst;
         private const string EvadeId = "CrateShotEvade";
         private const float WordSec = 0.5f; // the host's shot has hit the wizard by then
@@ -150,7 +148,6 @@ namespace WolMultiplayer.AutoTest
         private bool _fired, _held, _late, _cast, _casts, _touchesNothing;
         private float _releaseAt, _pressAt, _holdUntil;
         private float _caughtAt, _stayed; // a ball of lightning: when it met something, and how long it was there
-        private static readonly AccessTools.FieldRef<BallLightning, bool> BallCaught = AccessTools.FieldRefAccess<BallLightning, bool>("targetHit");
         private const float StaysAlike = 0.25f, LeastStay = 0.4f;
         private BossRoomEventHandler? _room;
         private string _said = "", _brokeOn = "";
@@ -164,17 +161,17 @@ namespace WolMultiplayer.AutoTest
         {
             InputCapture.SetScriptedProvider(Poll);
             _running = this;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireExplosion), "Explode"), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(Burst)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireArc), "OnTargetHit"), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(ArcBursts)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Fireball), "PlayImpact"), prefix: new HarmonyMethod(typeof(CrateShotProof), nameof(GoesOff)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceLance), "ResetProjectile"), prefix: new HarmonyMethod(typeof(CrateShotProof), nameof(LanceEnds)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireExplosion), nameof(FireExplosion.Explode)), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(Burst)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireArc), nameof(FireArc.OnTargetHit)), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(ArcBursts)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Fireball), nameof(Fireball.PlayImpact)), prefix: new HarmonyMethod(typeof(CrateShotProof), nameof(GoesOff)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceLance), nameof(IceLance.ResetProjectile)), prefix: new HarmonyMethod(typeof(CrateShotProof), nameof(LanceEnds)));
             GuestClaims.BelieveAll = true;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterHitEffect), "EmitSingle"), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(Splashed)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HitSparkEmitter), "EmitSingle"), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(Sparked)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayWithDistAndSPR"), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(Knocked)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(FlameHeard)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Attack), "CheckAttackHistory"), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(MayTouch)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LeafEmitter), "EmitSingle"), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(LeavesFell)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterHitEffect), nameof(WaterHitEffect.EmitSingle)), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(Splashed)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HitSparkEmitter), nameof(HitSparkEmitter.EmitSingle)), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(Sparked)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayWithDistAndSPR)), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(Knocked)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(FlameHeard)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Attack), nameof(Attack.CheckAttackHistory)), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(MayTouch)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(LeafEmitter), nameof(LeafEmitter.EmitSingle)), postfix: new HarmonyMethod(typeof(CrateShotProof), nameof(LeavesFell)));
         }
 
         private static void FlameHeard(string __0)
@@ -1022,8 +1019,7 @@ namespace WolMultiplayer.AutoTest
 
         private static float BeginsOff(Player wizard, string arcana, GameObject prefab, Vector2 at, Vector2 stands, Vector2 ahead)
         {
-            var shot = (Projectile)AccessTools.Method(typeof(Player.ProjectileAttackState), "CreateProjectile").Invoke(wizard.skillsDict[arcana],
-                new object?[] { prefab, (Vector3?)(at + ahead), null, null, true });
+            var shot = ((Player.ProjectileAttackState)wizard.skillsDict[arcana]).CreateProjectile(prefab, (Vector3?)(at + ahead), default(Quaternion?), null, true);
             float apart = Vector2.Distance(shot.transform.position, stands + ahead);
             shot.flagForReset = true; // it has no way to fly
             return apart;
@@ -1105,7 +1101,7 @@ namespace WolMultiplayer.AutoTest
 
         private int Burns => BurnsOn(_prop);
 
-        private static int BurnsOn(Destructible? prop) => prop == null || prop.dotManager == null ? 0 : EnemyStatusSync.RunningOn(prop.dotManager).Count;
+        private static int BurnsOn(Destructible? prop) => prop == null || prop.dotManager == null ? 0 : prop.dotManager.dotDict.Count;
 
         private string FlamesHere => $"flames {_flames} {(IsStanding ? "stands" : "down")}, beside it {(_beside == null || _beside.destroyed ? "none stands" : BurnsOn(_beside).ToString())}";
 
@@ -1243,7 +1239,7 @@ namespace WolMultiplayer.AutoTest
         {
             var before = SceneThings.All<FireArc>().ToList();
             _arcFrom = _stood + (Test.IsHostRole ? BesideIt : _arcHangs) * Vector2.right;
-            AccessTools.Method(typeof(Player.ShootFireArc), "FireFireArc").Invoke(Wizard(0).skillsDict["ShootFireArc"], new object[] { _arcFrom, Vector2.left, true });
+            ((Player.ShootFireArc)Wizard(0).skillsDict["ShootFireArc"]).FireFireArc(_arcFrom, Vector2.left, true);
             var thrown = SceneThings.All<FireArc>().FirstOrDefault(arc => !before.Contains(arc));
             if (thrown != null) thrown.arcRange = FlatRange; // rolled by the cast: one swung out so far that it passed the icicle (2026-12-31_23-11-51)
             return thrown;
@@ -1353,14 +1349,12 @@ namespace WolMultiplayer.AutoTest
             Compare(name, stood, "ice 1 fire 0 down", "ice 1 fire 0 down");
         }
 
-        private static readonly System.Reflection.MethodInfo Touch = AccessTools.DeclaredMethod(typeof(Destructible), "OnTriggerEnter2D");
-
         // As the game calls it when the feet of the host's wizard are there. Not yet broken by that: nothing was touched.
         private bool Touched()
         {
             Collider2D? feet = Wizard(0).GetComponentsInChildren<Collider2D>(true).FirstOrDefault(one => one.name == Globals.allyFCStr);
             if (feet == null || _prop == null) return false;
-            Touch.Invoke(_prop, new object[] { feet });
+            _prop.OnTriggerEnter2D(feet);
             return _prop.destroyed;
         }
 
@@ -1708,7 +1702,7 @@ namespace WolMultiplayer.AutoTest
             }
             if (_lands) LandsBeside(shot);
             if (!_burst) _last = shot.transform.position;
-            if (!(shot is BallLightning ball) || !BallCaught(ball)) return;
+            if (!(shot is BallLightning ball) || !ball.targetHit) return;
             if (_caughtAt == 0f) _caughtAt = Time.time;
             _stayed = Time.time - _caughtAt;
         }
@@ -1720,8 +1714,8 @@ namespace WolMultiplayer.AutoTest
             float past = shot.transform.position.x - _stood.x;
             if (past < 1f && !shot.flagForReset) shot.RefreshFlightTime(false);
             if (!(Wizard(Guest).fsm.currentState is Player.PlayerTeleToLocState way)) return;
-            Flight(way).Refresh();
-            if (past > (Test.IsHostRole ? -0.5f : -2.2f)) FlightOver(way) = true;
+            way.moveStopwatch.Refresh();
+            if (past > (Test.IsHostRole ? -0.5f : -2.2f)) way.moveCompleted = true;
         }
 
         // After the sleep it flies several units in one frame, so where it was in the last one says nothing.

@@ -14,7 +14,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class StormTurns
     {
-        private static readonly AccessTools.FieldRef<Player.UseChaosSwordStorm, bool> IsOver = AccessTools.FieldRefAccess<Player.UseChaosSwordStorm, bool>("swordsCompleted");
         private static readonly NewestSteps[] _storms = NewStorms();
         private static System.Reflection.FieldInfo _arcana = null!, _step = null!;
 
@@ -46,7 +45,7 @@ namespace WolMultiplayer
             if (slot < 0 || slot >= _storms.Length) return true;
             bool begins = (int)_step.GetValue(__instance) == 0;
             // Begun, and the storm is over: all that is left is to close it.
-            if (!begins && IsOver(arcana) || _storms[slot].MayWork(__instance, begins, Time.frameCount)) return true;
+            if (!begins && arcana.swordsCompleted || _storms[slot].MayWork(__instance, begins, Time.frameCount)) return true;
 #if DEBUG
             StoodBack++;
 #endif
@@ -55,7 +54,7 @@ namespace WolMultiplayer
         }
 
         /// <summary>All its swords have fallen. The clocks that it had may be somebody else's by now.</summary>
-        internal static bool HasEnded(Player.UseChaosSwordStorm arcana) => IsOver(arcana);
+        internal static bool HasEnded(Player.UseChaosSwordStorm arcana) => arcana.swordsCompleted;
 
         private static void OnSceneLoaded(string scene) => Forget();
 

@@ -9,16 +9,13 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class DashLine
     {
-        private static readonly AccessTools.FieldRef<Player.BaseDashState, bool> IsOver = AccessTools.FieldRefAccess<Player.BaseDashState, bool>("finishedDashing");
-        private static readonly AccessTools.FieldRef<Player.LightningDashState, ShockLine?> LineOf = AccessTools.FieldRefAccess<Player.LightningDashState, ShockLine?>("currentSL");
-
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(ShockLine), "FixedUpdate"), prefix: new HarmonyMethod(typeof(DashLine), nameof(Grows)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ShockLine), nameof(ShockLine.FixedUpdate)), prefix: new HarmonyMethod(typeof(DashLine), nameof(Grows)));
 
         private static void Grows(ShockLine __instance)
         {
             if (!Network.NetManager.SessionActive || !(__instance.parentEntity is Player wizard) || wizard.fsm == null
-                || !(wizard.fsm.currentState is Player.LightningDashState dash) || !IsOver(dash) || !ReferenceEquals(LineOf(dash), __instance)) return;
+                || !(wizard.fsm.currentState is Player.LightningDashState dash) || !dash.finishedDashing || !ReferenceEquals(dash.currentSL, __instance)) return;
             __instance.StopLerp();
         }
     }

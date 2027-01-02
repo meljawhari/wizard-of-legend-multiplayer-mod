@@ -29,7 +29,7 @@ namespace WolMultiplayer
         });
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(LevelSummary), "SetValues"),
+            h.Patch(AccessTools.Method(typeof(LevelSummary), nameof(LevelSummary.SetValues)),
                 postfix: new HarmonyMethod(typeof(PlayerNames), nameof(NameSummaryColumns)));
 
         /// <summary>Makes a name safe to draw: no markup, no control or invisible characters, at most 32.</summary>
@@ -120,11 +120,11 @@ namespace WolMultiplayer
         {
             var players = GameController.playerScripts;
             if (!NetManager.IsConnected || players == null) return;
-            var columns = (Array)Traverse.Create(__instance).Field("playerStatRefs").GetValue();
+            var columns = __instance.playerStatRefs;
             for (int slot = 0; slot < columns.Length && slot < players.Length; slot++)
             {
                 if (players[slot] == null) continue;
-                var title = (Text)Traverse.Create(columns.GetValue(slot)).Field("buildName").GetValue();
+                var title = columns[slot].buildName;
                 title.horizontalOverflow = HorizontalWrapMode.Overflow; // a long name must not wrap out of sight
                 title.text = Of(slot);
             }

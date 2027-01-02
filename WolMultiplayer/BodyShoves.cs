@@ -27,9 +27,9 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "FixedUpdate"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.FixedUpdate)),
                 prefix: new HarmonyMethod(typeof(BodyShoves), nameof(BeforeStep)), postfix: new HarmonyMethod(typeof(BodyShoves), nameof(AfterStep)));
-            h.Patch(AccessTools.Method(typeof(Entity), "ApplyKnockback"), postfix: new HarmonyMethod(typeof(BodyShoves), nameof(AfterBlow)));
+            h.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.ApplyKnockback)), postfix: new HarmonyMethod(typeof(BodyShoves), nameof(AfterBlow)));
         }
 
         // A blow while it is pushed along: the guest hears of it, but follows and so has no speed of its own.

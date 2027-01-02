@@ -22,9 +22,9 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(MiniBoss), "AllowHurtState"), prefix: new HarmonyMethod(typeof(EnemyArmor), nameof(FallsAlone)),
+            h.Patch(AccessTools.DeclaredMethod(typeof(MiniBoss), nameof(MiniBoss.AllowHurtState)), prefix: new HarmonyMethod(typeof(EnemyArmor), nameof(FallsAlone)),
                     postfix: new HarmonyMethod(typeof(EnemyArmor), nameof(Falls)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(SuperSummoner.SuperSummonerSummonState), "RemoveMinion"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(SuperSummoner.SuperSummonerSummonState), nameof(SuperSummoner.SuperSummonerSummonState.RemoveMinion)),
                     prefix: new HarmonyMethod(typeof(EnemyArmor), nameof(MinionLeaves)), postfix: new HarmonyMethod(typeof(EnemyArmor), nameof(LastMinionLeft)));
         }
 

@@ -10,8 +10,10 @@ namespace WolMultiplayer
     // What it has taken in goes with the loadout now (PlayerConfig), and to whoever comes back with the run (RunState). Only ever more: a new wizard has a new arcana.
     internal static class DragonGrades
     {
-        private static readonly AccessTools.FieldRef<Player.UseDragonGrade, bool>[] Has =
-            new[] { "fireUnlocked", "airUnlocked", "earthUnlocked", "thunderUnlocked", "waterUnlocked" }.Select(AccessTools.FieldRefAccess<Player.UseDragonGrade, bool>).ToArray();
+        private static readonly System.Func<Player.UseDragonGrade, bool>[] Has =
+        {
+            grade => grade.fireUnlocked, grade => grade.airUnlocked, grade => grade.earthUnlocked, grade => grade.thunderUnlocked, grade => grade.waterUnlocked
+        };
 
         private static Player.UseDragonGrade? Of(Player wizard) =>
             wizard.skillsDict != null && wizard.skillsDict.TryGetValue("UseDragonGrade", out var arcana) ? arcana as Player.UseDragonGrade : null;
@@ -29,9 +31,12 @@ namespace WolMultiplayer
 
         internal static void Give(Player wizard, byte dragons)
         {
-            if (Of(wizard) is Player.UseDragonGrade grade)
-                for (int i = 0; i < Has.Length; i++)
-                    if ((dragons & 1 << i) != 0) Has[i](grade) = true;
+            if (!(Of(wizard) is Player.UseDragonGrade grade)) return;
+            grade.fireUnlocked |= (dragons & 1) != 0;
+            grade.airUnlocked |= (dragons & 1 << 1) != 0;
+            grade.earthUnlocked |= (dragons & 1 << 2) != 0;
+            grade.thunderUnlocked |= (dragons & 1 << 3) != 0;
+            grade.waterUnlocked |= (dragons & 1 << 4) != 0;
         }
     }
 }

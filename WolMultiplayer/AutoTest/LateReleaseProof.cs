@@ -96,13 +96,13 @@ namespace WolMultiplayer.AutoTest
             {
                 GuestClaims.BelieveAll = true;
                 // A Circle Strike is executed as it begins, also one that is undone: it counts when its vortex has run its time.
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(AquaVortex), "Awake"),
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(AquaVortex), nameof(AquaVortex.Awake)),
                     postfix: new HarmonyMethod(typeof(LateReleaseProof), nameof(Awoken)));
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player.CircleStrikeState), "CreateAquaVortex"),
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player.CircleStrikeState), nameof(Player.CircleStrikeState.CreateAquaVortex)),
                     postfix: new HarmonyMethod(typeof(LateReleaseProof), nameof(VortexMade)));
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(AquaVortex), "FixedUpdate"),
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(AquaVortex), nameof(AquaVortex.FixedUpdate)),
                     postfix: new HarmonyMethod(typeof(LateReleaseProof), nameof(VortexRuns)));
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(Attack), "ExecuteAttack"),
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.ExecuteAttack)),
                     postfix: new HarmonyMethod(typeof(LateReleaseProof), nameof(Touched)));
                 if (_reach)
                     F4Patches.Harmony.Patch(AccessTools.Method(typeof(PlayerStateSync), "EndExtraCast"),
@@ -121,7 +121,7 @@ namespace WolMultiplayer.AutoTest
             if (!_go || _self == null || _awoken == null || slot < 0 || slot >= 2) return;
             var vortex = new Vortex { Slot = slot };
             _self._vortices[_awoken] = vortex;
-            _self._attacks[(Attack)AccessTools.Field(typeof(AquaVortex), "attack").GetValue(_awoken)] = vortex;
+            _self._attacks[_awoken.attack] = vortex;
             _self._madeAt[slot] = Time.unscaledTime;
         }
 

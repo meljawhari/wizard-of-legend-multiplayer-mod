@@ -18,8 +18,6 @@ namespace WolMultiplayer.AutoTest
     {
         private const string Room = "IceBossLevel", Has = "has", Gone = "gone";
         private const float LimitSec = 30f, ApartSec = 2.4f, LookSec = 1f, GoneSec = 4f, GuestsSec = 1.6f; // the blows: two seconds, and what one is late on the guest
-        private static readonly AccessTools.FieldRef<LimitedGuard, int> Left = AccessTools.FieldRefAccess<LimitedGuard, int>("guardCount");
-        private static readonly AccessTools.FieldRef<LimitedGuard, ChaosQuickStopwatch> Lasts = AccessTools.FieldRefAccess<LimitedGuard, ChaosQuickStopwatch>("activeStopwatch");
         private static bool _strikesAgain;
 
         public LastGuardProof(IScenarioHost test) : base(test, false)
@@ -39,7 +37,7 @@ namespace WolMultiplayer.AutoTest
         private static void AsItEnds(object __instance)
         {
             var guard = Guard;
-            if (!_strikesAgain || !Begun(__instance) || guard == null || Left(guard) > 0 || Lasts(guard).IsRunning) return;
+            if (!_strikesAgain || !Begun(__instance) || guard == null || guard.guardCount > 0 || guard.activeStopwatch.IsRunning) return;
             _strikesAgain = false;
             Strike();
         }
@@ -54,14 +52,14 @@ namespace WolMultiplayer.AutoTest
             yield return Until("guest-has-it", LimitSec, () => GuestSays() == Has);
 
             _strikesAgain = true;
-            while (Guard != null && Left(Guard) > 0)
+            while (Guard != null && Guard.guardCount > 0)
             {
                 Strike();
-                if (Left(Guard) > 0) yield return Wait(ApartSec);
+                if (Guard.guardCount > 0) yield return Wait(ApartSec);
             }
             yield return Within(ApartSec, () => !_strikesAgain);
             yield return Wait(LookSec);
-            Check("goes-on", Guard != null && Left(Guard) < 0, Guard == null ? "it is gone" : $"{Left(Guard)} blows left");
+            Check("goes-on", Guard != null && Guard.guardCount < 0, Guard == null ? "it is gone" : $"{Guard.guardCount} blows left");
             Order("go", "look");
             yield return Within(LimitSec, () => GuestSays() != "");
             Check("stays-there", GuestSays() == Has && Guard != null, $"the guest says \"{GuestSays()}\", the host {(Guard != null ? Has : Gone)}");
@@ -93,7 +91,7 @@ namespace WolMultiplayer.AutoTest
             {
                 _shorter = true;
                 Diagnostics.SyncRecorder.StepApart("the guard's two seconds are shorter on the guest");
-                Lasts(guard).SetDelay(GuestsSec, false, false);
+                guard.activeStopwatch.SetDelay(GuestsSec, false, false);
             }
             if (order[2] == Gone)
             {

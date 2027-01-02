@@ -55,19 +55,8 @@ namespace WolMultiplayer
             public GameObject? Glow;        // on the wizard that took an orb
         }
 
-        private static readonly FieldInfo GoldCollected = AccessTools.Field(typeof(Gold), "isCollected");
-        private static readonly FieldInfo GoldAnim = AccessTools.Field(typeof(Gold), "anim");
-        private static readonly FieldInfo PlatCollected = AccessTools.Field(typeof(Platinum), "isCollected");
-        private static readonly FieldInfo PlatAnim = AccessTools.Field(typeof(Platinum), "anim");
-        private static readonly FieldInfo DoctorOrbs = AccessTools.Field(typeof(DoctorNpc), "healthDropCount");
-        private static readonly FieldInfo BankerBonus = AccessTools.Field(typeof(BankerNpc), "bonusAmount");
-        private static readonly FieldInfo PrescriptionWritten = AccessTools.Field(typeof(DoctorNpc), "prescriptionWritten");
-        private static readonly FieldInfo GoldTraded = AccessTools.Field(typeof(BankerNpc), "goldTraded");
-        private static readonly FieldInfo PickupDelay = AccessTools.Field(typeof(PickupItem), "autoPickupDelayTimer");
-        private static readonly FieldInfo Wizards = AccessTools.Field(typeof(PickupItem), "players");
-
         /// <summary>The wizards that stand at it.</summary>
-        internal static List<Player> WizardsAt(PickupItem item) => (List<Player>)Wizards.GetValue(item);
+        internal static List<Player> WizardsAt(PickupItem item) => item.players;
 
         // host
         private static readonly List<HostDrop> _drops = new List<HostDrop>();
@@ -156,36 +145,36 @@ namespace WolMultiplayer
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(FloorLootSync), name);
             yield return () =>
             {
-                h.Patch(AccessTools.Method(typeof(ItemSpawner), "SpawnItem"),
+                h.Patch(AccessTools.Method(typeof(ItemSpawner), nameof(ItemSpawner.SpawnItem)),
                     prefix: Own(nameof(SpawnItemPrefix)), postfix: Own(nameof(SpawnItemPostfix)));
-                h.Patch(AccessTools.Method(typeof(RelicDrop), "Update"),
+                h.Patch(AccessTools.Method(typeof(RelicDrop), nameof(RelicDrop.Update)),
                     prefix: Own(nameof(RelicDropPrefix)), postfix: Own(nameof(RelicDropPostfix)));
                 // These use what SpawnItem returns, or play a sound for it.
-                h.Patch(AccessTools.Method(typeof(ItemSpawner), "SpawnGoldValue"), prefix: Own(nameof(NotOnGuest)));
-                h.Patch(AccessTools.Method(typeof(ItemRespawner), "Update"), prefix: Own(nameof(NotOnGuest)));
-                h.Patch(AccessTools.Method(typeof(LootManager), "DropSoul"), prefix: Own(nameof(NotOnGuest)));
+                h.Patch(AccessTools.Method(typeof(ItemSpawner), nameof(ItemSpawner.SpawnGoldValue)), prefix: Own(nameof(NotOnGuest)));
+                h.Patch(AccessTools.Method(typeof(ItemRespawner), nameof(ItemRespawner.Update)), prefix: Own(nameof(NotOnGuest)));
+                h.Patch(AccessTools.Method(typeof(LootManager), nameof(LootManager.DropSoul)), prefix: Own(nameof(NotOnGuest)));
             };
             yield return () =>
             {
-                h.Patch(AccessTools.Method(typeof(LootManager), "DropItem"), prefix: Own(nameof(NotOnGuest)));
-                h.Patch(AccessTools.Method(typeof(LootManager), "DropSkill"), prefix: Own(nameof(DropSkillPrefix)));
-                h.Patch(AccessTools.Method(typeof(Gold), "OnTriggerStay2D"), prefix: Own(nameof(CoinPrefix)));
-                h.Patch(AccessTools.Method(typeof(Platinum), "OnTriggerStay2D"), prefix: Own(nameof(CoinPrefix)));
-                h.Patch(AccessTools.Method(typeof(HealthPowerup), "OnTriggerEnter2D"), prefix: Own(nameof(OrbPrefix)));
-                h.Patch(AccessTools.Method(typeof(ManaPowerup), "OnTriggerStay2D"), prefix: Own(nameof(ManaPrefix)), postfix: Own(nameof(ManaPostfix)));
+                h.Patch(AccessTools.Method(typeof(LootManager), nameof(LootManager.DropItem)), prefix: Own(nameof(NotOnGuest)));
+                h.Patch(AccessTools.Method(typeof(LootManager), nameof(LootManager.DropSkill)), prefix: Own(nameof(DropSkillPrefix)));
+                h.Patch(AccessTools.Method(typeof(Gold), nameof(Gold.OnTriggerStay2D)), prefix: Own(nameof(CoinPrefix)));
+                h.Patch(AccessTools.Method(typeof(Platinum), nameof(Platinum.OnTriggerStay2D)), prefix: Own(nameof(CoinPrefix)));
+                h.Patch(AccessTools.Method(typeof(HealthPowerup), nameof(HealthPowerup.OnTriggerEnter2D)), prefix: Own(nameof(OrbPrefix)));
+                h.Patch(AccessTools.Method(typeof(ManaPowerup), nameof(ManaPowerup.OnTriggerStay2D)), prefix: Own(nameof(ManaPrefix)), postfix: Own(nameof(ManaPostfix)));
             };
             yield return () =>
             {
-                h.Patch(AccessTools.Method(typeof(ItemDrop), "OnTriggerStay2D"), prefix: Own(nameof(RelicStayPrefix)));
-                h.Patch(AccessTools.Method(typeof(ItemDrop), "OnInteract"), prefix: Own(nameof(InteractPrefix)));
-                h.Patch(AccessTools.Method(typeof(SkillDrop), "OnInteract"), prefix: Own(nameof(InteractPrefix)));
-                h.Patch(AccessTools.Method(typeof(InventoryMenu), "HandleDropItem"),
+                h.Patch(AccessTools.Method(typeof(ItemDrop), nameof(ItemDrop.OnTriggerStay2D)), prefix: Own(nameof(RelicStayPrefix)));
+                h.Patch(AccessTools.Method(typeof(ItemDrop), nameof(ItemDrop.OnInteract)), prefix: Own(nameof(InteractPrefix)));
+                h.Patch(AccessTools.Method(typeof(SkillDrop), nameof(SkillDrop.OnInteract)), prefix: Own(nameof(InteractPrefix)));
+                h.Patch(AccessTools.Method(typeof(InventoryMenu), nameof(InventoryMenu.HandleDropItem)),
                     prefix: Own(nameof(MenuDropPrefix)), finalizer: Own(nameof(MenuDropFinalizer)));
-                h.Patch(AccessTools.Method(typeof(DoctorNpc), "WritePrescription"), postfix: Own(nameof(DoctorPostfix)));
+                h.Patch(AccessTools.Method(typeof(DoctorNpc), nameof(DoctorNpc.WritePrescription)), postfix: Own(nameof(DoctorPostfix)));
             };
             yield return () =>
             {
-                h.Patch(AccessTools.Method(typeof(BankerNpc), "TradeGold"), postfix: Own(nameof(BankerPostfix)));
+                h.Patch(AccessTools.Method(typeof(BankerNpc), nameof(BankerNpc.TradeGold)), postfix: Own(nameof(BankerPostfix)));
                 _scanned = false; // what fell before these patches
             };
         }
@@ -618,18 +607,18 @@ namespace WolMultiplayer
                     int debt = Player.goldDebtWallet.balance;
                     bool allForDebt = debt > value;
                     if (!allForDebt) value -= debt;
-                    GoldCollected.SetValue(item, true);
+                    ((Gold)item).isCollected = true;
                     item.transform.position = at;
                     if (value > 0) ShowNumber(value, Gold.goldTextColor, item.transform, 0.5f);
                     FriendSounds.Play(allForDebt ? "CoinDebt" : "Coin", wizard);
-                    ((Animator)GoldAnim.GetValue(item)).Play("Pickup", -1, 0f);
+                    (((Gold)item).anim).Play("Pickup", -1, 0f);
                     return true;
                 case FloorDropKind.Platinum:
-                    PlatCollected.SetValue(item, true);
+                    ((Platinum)item).isCollected = true;
                     item.transform.position = at;
                     ShowNumber(1, Platinum.platinumColor, item.transform, 1f);
                     FriendSounds.Play("Gem", wizard);
-                    ((Animator)PlatAnim.GetValue(item)).Play("Pickup", -1, 0f);
+                    (((Platinum)item).anim).Play("Pickup", -1, 0f);
                     return true;
                 case FloorDropKind.Health:
                     FriendSounds.Play("Powerup", wizard);
@@ -664,7 +653,7 @@ namespace WolMultiplayer
         private static bool CoinPrefix(PickupItem __instance, Collider2D __0)
         {
             if (!IsGuest) return true;
-            if (__0.gameObject.CompareTag("Player") && (float)PickupDelay.GetValue(__instance) <= 0f) TouchedBy(__instance, __0);
+            if (__0.gameObject.CompareTag("Player") && __instance.autoPickupDelayTimer <= 0f) TouchedBy(__instance, __0);
             return false;
         }
 
@@ -772,7 +761,7 @@ namespace WolMultiplayer
                     var doctor = NpcNear<DoctorNpc>(wizard);
                     if (doctor == null || !FirstTime(wizard, doctor)) return false;
                     bool token = request.Arg == 1 && wizard.inventory.RemoveItem("TokenDoctor", false, true);
-                    LootManager.DropHealth(doctor.transform.position, (int)DoctorOrbs.GetValue(doctor) + (token ? 2 : 0));
+                    LootManager.DropHealth(doctor.transform.position, doctor.healthDropCount + (token ? 2 : 0));
                     return true;
 
                 case FloorRequestKind.Tailor:
@@ -786,7 +775,7 @@ namespace WolMultiplayer
                 default: // Banker
                     var banker = NpcNear<BankerNpc>(wizard);
                     if (banker == null || !wizard.inventory.RemoveItem("TokenBanker", false, true)) return false;
-                    LootManager.DropPlat(banker.transform.position, (int)BankerBonus.GetValue(banker));
+                    LootManager.DropPlat(banker.transform.position, banker.bonusAmount);
                     return true;
             }
         }
@@ -828,15 +817,15 @@ namespace WolMultiplayer
         internal static void WereServed(byte by)
         {
             if ((by & RunWizard.ByDoctor) != 0)
-                foreach (var doctor in Object.FindObjectsOfType<DoctorNpc>()) PrescriptionWritten.SetValue(doctor, true);
+                foreach (var doctor in Object.FindObjectsOfType<DoctorNpc>()) doctor.prescriptionWritten = true;
             if ((by & RunWizard.ByBanker) != 0)
-                foreach (var banker in Object.FindObjectsOfType<BankerNpc>()) GoldTraded.SetValue(banker, true);
+                foreach (var banker in Object.FindObjectsOfType<BankerNpc>()) banker.goldTraded = true;
         }
 
         /// <summary>Guest: its trade did not count, so it may try once more.</summary>
         internal static void BankerTradesAgain()
         {
-            foreach (var banker in Object.FindObjectsOfType<BankerNpc>()) GoldTraded.SetValue(banker, false);
+            foreach (var banker in Object.FindObjectsOfType<BankerNpc>()) banker.goldTraded = false;
         }
 
         /// <summary>Host: the wizard is gone for good. Whoever takes the place is new to everybody.</summary>

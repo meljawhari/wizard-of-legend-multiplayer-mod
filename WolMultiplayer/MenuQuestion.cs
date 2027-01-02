@@ -14,17 +14,14 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class MenuQuestion
     {
-        private static readonly AccessTools.FieldRef<PauseMenuUI, bool> MenuAsked = AccessTools.FieldRefAccess<PauseMenuUI, bool>("confirmationRequested");
-        private static readonly AccessTools.FieldRef<OptionsMenu, bool> OptionsAsked = AccessTools.FieldRefAccess<OptionsMenu, bool>("confirmationRequested");
-
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(RunHistoryUI), "Toggle"), transpiler: new HarmonyMethod(typeof(MenuQuestion), nameof(ClosesItsOwn)));
+            h.Patch(AccessTools.Method(typeof(RunHistoryUI), nameof(RunHistoryUI.Toggle)), transpiler: new HarmonyMethod(typeof(MenuQuestion), nameof(ClosesItsOwn)));
         }
 
         private static IEnumerable<CodeInstruction> ClosesItsOwn(IEnumerable<CodeInstruction> instructions)
         {
-            MethodInfo closes = AccessTools.Method(typeof(ConfirmHandlerUI), "ForceQuitConfirmation");
+            MethodInfo closes = AccessTools.Method(typeof(ConfirmHandlerUI), nameof(ConfirmHandlerUI.ForceQuitConfirmation));
             int changed = 0;
             foreach (var instruction in instructions)
             {
@@ -62,8 +59,8 @@ namespace WolMultiplayer
         {
             var menu = GameUI.pauseMenu;
             if (!NetManager.SessionActive || menu == null || !menu.paused || !ConfirmHandlerUI.RequestInProgress) return false;
-            var options = PauseMenuSettingsPatch.GameOptions(menu);
-            return MenuAsked(menu) || options != null && options.gameObject.activeInHierarchy && OptionsAsked(options);
+            var options = menu.optionsMenu;
+            return menu.confirmationRequested || options != null && options.gameObject.activeInHierarchy && options.confirmationRequested;
         }
     }
 }

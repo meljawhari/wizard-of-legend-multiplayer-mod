@@ -58,8 +58,6 @@ namespace WolMultiplayer
         }
 
         private static readonly Held[] _held = new Held[NetManager.MaxSlots]; // host: where the last thing that each wizard held was, in the last step of its cast or as that ended
-
-        private static readonly AccessTools.FieldRef<Player.WaterDash, WaterBallProjectile?> Ball = AccessTools.FieldRefAccess<Player.WaterDash, WaterBallProjectile?>("currentWB");
         private static BallAhead _ball; // guest: of the own wizard's last Water Dash that was cut on the host
 
         private static IEnumerable<Action> PatchParts(Harmony h)
@@ -67,11 +65,11 @@ namespace WolMultiplayer
             foreach (var each in Leave.Keys)
             {
                 var one = each;
-                yield return () => h.Patch(AccessTools.DeclaredMethod(one, "OnExit"), prefix: new HarmonyMethod(typeof(DashEndPlace), nameof(ToThePlace)),
+                yield return () => h.Patch(AccessTools.DeclaredMethod(one, nameof(Player.UseFrostSurf.OnExit)), prefix: new HarmonyMethod(typeof(DashEndPlace), nameof(ToThePlace)),
                     finalizer: new HarmonyMethod(typeof(DashEndPlace), nameof(AndBack)));
             }
             // Only there does a cast let go of its thing before it ends (PatchCheck, Leaving.cs).
-            foreach (var step in Holds.Keys.Select(type => AccessTools.DeclaredMethod(type, "ExecuteSkill")).Where(step => step != null))
+            foreach (var step in Holds.Keys.Select(type => AccessTools.DeclaredMethod(type, nameof(Player.UseFrostSurf.ExecuteSkill))).Where(step => step != null))
             {
                 var one = step;
                 yield return () => h.Patch(one, prefix: new HarmonyMethod(typeof(DashEndPlace), nameof(KeepPlace)));
@@ -141,7 +139,7 @@ namespace WolMultiplayer
             if (!(AttackDice.CastBy(wizard, there.Skill, there.Press) is Player.WaterDash dash) || !AttackDice.LastCast(wizard.playerID, there.Skill).Equals(there)) return;
             if (!OwnActionPrediction.TryGetAge(there.Press, met, out float age)) return;
             bool rides = ReferenceEquals(wizard.fsm.currentState, dash);
-            var ball = rides ? Ball(dash) : RefusedThings.MadeByCast(wizard.playerID, there, typeof(WaterBallProjectile)) as WaterBallProjectile;
+            var ball = rides ? dash.currentWB : RefusedThings.MadeByCast(wizard.playerID, there, typeof(WaterBallProjectile)) as WaterBallProjectile;
             if (ball == null || !ball.gameObject.activeInHierarchy) return;
             Vector2 from = at + (Vector2)(wizard.attackOriginTrans.position - wizard.transform.position), way = rides ? dash.inputVector : ball.moveVector;
             _ball = new BallAhead { Cast = there, HostsAge = age, FromX = from.x, FromY = from.y, Reach = Vector2.Dot((Vector2)ball.transform.position - from, way) };
@@ -174,7 +172,7 @@ namespace WolMultiplayer
             var wizard = __instance.parent;
             if (wizard == null || wizard.playerID < 0 || wizard.playerID >= _ends.Length) return;
             if (NetManager.IsHost && HeldBy(__instance) is Component its) Keep(__instance, its);
-            if (!NetManager.IsHost && wizard.playerID == NetManager.OwnSlot && __instance is Player.WaterDash dash && Ball(dash) is WaterBallProjectile ball && ball != null
+            if (!NetManager.IsHost && wizard.playerID == NetManager.OwnSlot && __instance is Player.WaterDash dash && dash.currentWB is WaterBallProjectile ball && ball != null
                 && _ball.Cast.IsKnown && LateShots.CastOf(dash).Equals(_ball.Cast) && AttackDice.CastAgo(dash) is float ago) PutBall(ball, dash.inputVector, ago);
             var end = _ends[wizard.playerID];
             if (!ReferenceEquals(end.Cast, __instance)) return;

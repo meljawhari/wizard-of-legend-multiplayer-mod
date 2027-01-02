@@ -90,12 +90,12 @@ namespace WolMultiplayer.AutoTest
             _running = this;
             GuestClaims.BelieveAll = true; // the guest gives itself another arcana
             InputCapture.SetScriptedProvider(Poll);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWindSlam), "CreateWindSlam"), postfix: new HarmonyMethod(typeof(SlamLandsProof), nameof(Slams)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthJump), "CreateEarthExplosion"), postfix: new HarmonyMethod(typeof(SlamLandsProof), nameof(Struck)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWindSlam), nameof(Player.UseWindSlam.CreateWindSlam)), postfix: new HarmonyMethod(typeof(SlamLandsProof), nameof(Slams)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthJump), nameof(Player.UseEarthJump.CreateEarthExplosion)), postfix: new HarmonyMethod(typeof(SlamLandsProof), nameof(Struck)));
             if (!test.IsHostRole)
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "HandleOverdrive"),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.HandleOverdrive)),
                     prefix: new HarmonyMethod(typeof(SlamLandsProof), nameof(Looks)) { priority = Priority.First });
-            if (test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.Method(typeof(FSM), "ChangeState"), prefix: new HarmonyMethod(typeof(SlamLandsProof), nameof(Enters)));
+            if (test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.Method(typeof(FSM), nameof(FSM.ChangeState)), prefix: new HarmonyMethod(typeof(SlamLandsProof), nameof(Enters)));
             if (test.IsHostRole) return;
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(OwnActionPrediction), nameof(OwnActionPrediction.ApplyCharge)), prefix: new HarmonyMethod(typeof(SlamLandsProof), nameof(HearsOfMeter)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(OwnActionPrediction), nameof(OwnActionPrediction.UseWithPress)), prefix: new HarmonyMethod(typeof(SlamLandsProof), nameof(HearsOfPress)));
@@ -222,7 +222,6 @@ namespace WolMultiplayer.AutoTest
         public override Func<IEnumerable<string>> StepNames => () => Steps().Select(step => step.Name).Concat(new[] { RammedStep });
 
         private const string RammedStep = "rammed-" + Rammed + "-host";
-
 
         private IEnumerator Ram()
         {

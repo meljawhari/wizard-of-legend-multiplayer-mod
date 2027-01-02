@@ -303,7 +303,7 @@ namespace WolMultiplayer.Diagnostics
         // By which names the game knows the texts that are gone: that tells who made them.
         internal static void TellTexts()
         {
-            var texts = (System.Collections.IDictionary)AccessTools.Field(typeof(TextManager), "uiTextRefDict").GetValue(null);
+            var texts = (System.Collections.IDictionary)TextManager.uiTextRefDict;
             var gone = new Dictionary<string, int>();
             foreach (System.Collections.DictionaryEntry one in texts)
             {

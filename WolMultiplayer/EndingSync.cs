@@ -29,7 +29,6 @@ namespace WolMultiplayer
         private static bool _given; // this game has got what the ending of this run gives
         private static float _workerRange = -1f; // of the museum worker, while the wake-up talk runs
         private static FieldInfo _wakeUpStep = null!, _wakeUpMuseum = null!;
-        private static readonly FieldInfo ArcanaOfEnding = AccessTools.Field(typeof(EndingRoomEventHandler), "currentChaosID");
 
         internal static RunEnd State => new RunEnd { Winner = _winner, CreditsToTitle = Credits.transitionToTitle };
 
@@ -53,12 +52,12 @@ namespace WolMultiplayer
                     prefix: new HarmonyMethod(typeof(TutorialSync), nameof(TutorialSync.OwnScreenPrefix)),
                     finalizer: new HarmonyMethod(typeof(TutorialSync), nameof(TutorialSync.OwnScreenFinalizer)));
 
-            h.Patch(AccessTools.DeclaredMethod(typeof(EndingAltar), "Close"), prefix: Own(nameof(EndTalk)));
-            h.Patch(AccessTools.Method(typeof(GameController), "LoadLevel"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(EndingAltar), nameof(EndingAltar.Close)), prefix: Own(nameof(EndTalk)));
+            h.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.LoadLevel)),
                 prefix: new HarmonyMethod(typeof(EndingSync), nameof(BeforeLoad)) { priority = Priority.First });
-            h.Patch(AccessTools.Method(typeof(LootManager), "GetLockedChaosArcana"), prefix: Own(nameof(OneArcana)));
-            h.Patch(AccessTools.Method(typeof(RunData), "GetWinnerData"), prefix: Own(nameof(WinnerPrefix)));
-            h.Patch(AccessTools.Method(typeof(Credits), "Update"), transpiler: Own(nameof(WaitAfterCredits)));
+            h.Patch(AccessTools.Method(typeof(LootManager), nameof(LootManager.GetLockedChaosArcana)), prefix: Own(nameof(OneArcana)));
+            h.Patch(AccessTools.Method(typeof(RunData), nameof(RunData.GetWinnerData)), prefix: Own(nameof(WinnerPrefix)));
+            h.Patch(AccessTools.Method(typeof(Credits), nameof(Credits.Update)), transpiler: Own(nameof(WaitAfterCredits)));
         }
 
         // -- The winner -------------------------------------------------------------------------------
@@ -97,7 +96,7 @@ namespace WolMultiplayer
         // SpawnBosses shows the relic over activePlayers[winner's slot], but the list has no gaps for those who left.
         private static IEnumerable<CodeInstruction> WinnerBySlot(IEnumerable<CodeInstruction> code)
         {
-            FieldInfo slot = AccessTools.Field(typeof(PlayerRunData), "playerID");
+            FieldInfo slot = AccessTools.Field(typeof(PlayerRunData), nameof(PlayerRunData.playerID));
             bool next = false;
             int found = 0;
             foreach (var instruction in code)
@@ -169,7 +168,7 @@ namespace WolMultiplayer
                 return;
             }
             var room = UnityEngine.Object.FindObjectOfType<EndingRoomEventHandler>();
-            string? arcana = room != null ? (string)ArcanaOfEnding.GetValue(room) : null;
+            string? arcana = room != null ? room.currentChaosID : null;
             if (string.IsNullOrEmpty(arcana)) arcana = LootManager.GetLockedChaosArcana(false); // or all are unlocked
             _given = true;
             if (string.IsNullOrEmpty(arcana)) return;
@@ -181,7 +180,7 @@ namespace WolMultiplayer
 
         private static IEnumerable<CodeInstruction> WaitAfterCredits(IEnumerable<CodeInstruction> code)
         {
-            MethodInfo load = AccessTools.Method(typeof(GameController), "LoadLevel");
+            MethodInfo load = AccessTools.Method(typeof(GameController), nameof(GameController.LoadLevel));
             int found = 0;
             foreach (var instruction in code)
             {

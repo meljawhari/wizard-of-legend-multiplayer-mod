@@ -49,20 +49,6 @@ namespace WolMultiplayer
         private static Player.ChaosCloneDash? _now; // the arcana that makes one right now
         private static readonly HunterNumbers[] _numbers = NewNumbers();
 
-        private static readonly AccessTools.FieldRef<ChaosClone, int> Dashes = AccessTools.FieldRefAccess<ChaosClone, int>("dashCounter");
-        private static readonly AccessTools.FieldRef<ChaosClone, Vector2> Way = AccessTools.FieldRefAccess<ChaosClone, Vector2>("moveVector");
-        private static readonly AccessTools.FieldRef<ChaosClone, Movement> Moves = AccessTools.FieldRefAccess<ChaosClone, Movement>("movement");
-        private static readonly AccessTools.FieldRef<ChaosClone, GameObject> Feet = AccessTools.FieldRefAccess<ChaosClone, GameObject>("floorContact");
-        private static readonly AccessTools.FieldRef<ChaosClone, FSM> States = AccessTools.FieldRefAccess<ChaosClone, FSM>("fsm");
-
-        private static readonly AccessTools.FieldRef<ChaosClone.CloneMoveState, ChaosQuickStopwatch> SlideTime = AccessTools.FieldRefAccess<ChaosClone.CloneMoveState, ChaosQuickStopwatch>("moveStopwatch");
-
-        private static readonly AccessTools.FieldRef<ChaosQuickStopwatch, int> SlideClock = AccessTools.FieldRefAccess<ChaosQuickStopwatch, int>("cswID");
-        private static readonly AccessTools.FieldRef<ChaosClone.CloneSlideState, bool> IsFirst = AccessTools.FieldRefAccess<ChaosClone.CloneSlideState, bool>("firstSlide");
-        private static readonly AccessTools.FieldRef<ChaosClone.CloneIdleState, int> RestClock = AccessTools.FieldRefAccess<ChaosClone.CloneIdleState, int>("delayStopwatchID");
-
-        private static readonly AccessTools.FieldRef<FSM, Dictionary<string, IState>> AllStates = AccessTools.FieldRefAccess<FSM, Dictionary<string, IState>>("states");
-
         private static HunterNumbers[] NewNumbers()
         {
             var all = new HunterNumbers[NetManager.MaxSlots];
@@ -74,13 +60,13 @@ namespace WolMultiplayer
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(CloneDashes), name);
             GoneThings.Sweep(_all, clone => clone.It == null);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ChaosCloneDash), "CreateClone"), prefix: Own(nameof(Makes)), finalizer: Own(nameof(HasMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone), "Initialize"), postfix: Own(nameof(Made)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneDashState), "OnEnter"), postfix: Own(nameof(Begins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneMoveState), "ExitTransition"), prefix: Own(nameof(MayEndDash)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneSlideState), "ExitTransition"), prefix: Own(nameof(MayEndSlide)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone), "OnParentDash"), prefix: Own(nameof(WizardDashes)), finalizer: Own(nameof(WentAlong)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneSlideState), "OnEnter"), prefix: Own(nameof(SlideBegins)), finalizer: Own(nameof(SlideHasBegun)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ChaosCloneDash), nameof(Player.ChaosCloneDash.CreateClone)), prefix: Own(nameof(Makes)), finalizer: Own(nameof(HasMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone), nameof(ChaosClone.Initialize)), postfix: Own(nameof(Made)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneDashState), nameof(ChaosClone.CloneDashState.OnEnter)), postfix: Own(nameof(Begins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneMoveState), nameof(ChaosClone.CloneMoveState.ExitTransition)), prefix: Own(nameof(MayEndDash)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneSlideState), nameof(ChaosClone.CloneSlideState.ExitTransition)), prefix: Own(nameof(MayEndSlide)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone), nameof(ChaosClone.OnParentDash)), prefix: Own(nameof(WizardDashes)), finalizer: Own(nameof(WentAlong)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneSlideState), nameof(ChaosClone.CloneSlideState.OnEnter)), prefix: Own(nameof(SlideBegins)), finalizer: Own(nameof(SlideHasBegun)));
         }
 
         /// <summary>A cast begins under the name of one that never was: its first one is the first again.</summary>
@@ -118,7 +104,7 @@ namespace WolMultiplayer
             if (clone == null) return;
             clone.From = it.transform.position;
             clone.Until = 0f;
-            Told(clone, (byte)Dashes(it));
+            Told(clone, (byte)it.dashCounter);
         }
 
         // Its first slide or a dash begins here. Host: says so. Guest: takes the host's word if that is here already.
@@ -126,7 +112,7 @@ namespace WolMultiplayer
         {
             if (NetManager.IsHost)
             {
-                Vector2 way = Way(clone.It);
+                Vector2 way = clone.It.moveVector;
                 NetManager.SendMsg(MsgType.ShotTarget, ShotTargetWire.Write(new ShotTarget
                 {
                     Caster = clone.Caster, Kind = ShotTarget.Clone, Index = clone.Index, Cast = clone.Cast, Round = round, Target = clone.Caster,
@@ -146,7 +132,7 @@ namespace WolMultiplayer
                 ShowStop(clone, word);
                 return;
             }
-            int due = clone == null ? 1 : ShotTargetWire.Due(Dashes(clone.It), word.Round);
+            int due = clone == null ? 1 : ShotTargetWire.Due(clone.It.dashCounter, word.Round);
             if (due > 0) _early.AddForgettingOldest(word, Time.time);
             else if (due < 0) return;
             else if (word.Round == CloneStops.AsItIsMade && clone!.Until != 0f) SlideAnew(clone, word);
@@ -163,7 +149,7 @@ namespace WolMultiplayer
             if (_all.Count == 0 || !NetManager.SessionActive) return true;
             var clone = Of(it);
             if (clone == null) return true;
-            byte stop = CloneStops.Number(Dashes(it), slide);
+            byte stop = CloneStops.Number(it.dashCounter, slide);
             Vector2 at = it.transform.position;
             if (NetManager.IsHost)
             {
@@ -207,9 +193,7 @@ namespace WolMultiplayer
             if (body != null) body.velocity = Vector2.zero;
         }
 
-        private static readonly System.Reflection.MethodInfo Strikes = AccessTools.DeclaredMethod(typeof(ChaosClone), "SetDashAttackStatus");
-        private static readonly object[] No = { false };
-        private static void StopBlow(ChaosClone it) => Strikes.Invoke(it, No);
+        private static void StopBlow(ChaosClone it) => it.SetDashAttackStatus(false);
 
         private static void Passes(Clone clone, int stop, Vector2 at)
         {
@@ -224,11 +208,11 @@ namespace WolMultiplayer
             __state = new Leaving { Sounds = RefusedSounds.Working };
             if (_all.Count == 0 || NetManager.IsHost || !NetManager.SessionActive || !(__0 is Player.BaseDashState)) return;
             var clone = Of(__instance);
-            var states = States(__instance);
+            var states = __instance.fsm;
             if (clone == null || states == null) return;
             if (clone.Until != 0f && states.currentState is ChaosClone.CloneDashState)
             {
-                Passes(clone, CloneStops.Number(Dashes(__instance), false), __instance.transform.position);
+                Passes(clone, CloneStops.Number(__instance.dashCounter, false), __instance.transform.position);
                 states.ChangeState("Slide", false);
             }
             RefusedSounds.WorksNow(__instance); // and not its wizard's dash, which sounds here
@@ -239,7 +223,7 @@ namespace WolMultiplayer
         private static void WentAlong(ChaosClone __instance, Leaving __state)
         {
             RefusedSounds.WorksNow(__state.Sounds);
-            if (__state.Before is CloneBefore before && Dashes(__instance) == before.Dashes + 1 && Of(__instance) is Clone clone) clone.Along = before;
+            if (__state.Before is CloneBefore before && __instance.dashCounter == before.Dashes + 1 && Of(__instance) is Clone clone) clone.Along = before;
         }
 
         private struct Leaving
@@ -254,12 +238,12 @@ namespace WolMultiplayer
             var slide = states.currentState as ChaosClone.CloneSlideState;
             var rest = states.currentState as ChaosClone.CloneIdleState;
             if (!dash.IsKnown || slide == null && rest == null) return null;
-            Vector2 at = it.transform.position, way = Way(it);
+            Vector2 at = it.transform.position, way = it.moveVector;
             return new CloneBefore
             {
-                Dash = dash, Dashes = Dashes(it), Stopped = clone.Stopped, Slides = slide != null, FirstSlide = slide != null && IsFirst(slide),
+                Dash = dash, Dashes = it.dashCounter, Stopped = clone.Stopped, Slides = slide != null, FirstSlide = slide != null && slide.firstSlide,
                 X = at.x, Y = at.y, WayX = way.x, WayY = way.y, FromX = clone.From.x, FromY = clone.From.y, StoppedX = clone.StoppedAt.x, StoppedY = clone.StoppedAt.y,
-                At = Time.time, Began = Time.unscaledTime, LeftSec = ChaosStopwatch.GetRemainingTime(slide != null ? SlideClock(SlideTime(slide)) : RestClock(rest!)), Rolled = AttackDice.UsesOf(AllStates(states)["Idle"], "OnEnter")
+                At = Time.time, Began = Time.unscaledTime, LeftSec = ChaosStopwatch.GetRemainingTime(slide != null ? slide.moveStopwatch.cswID : rest!.delayStopwatchID), Rolled = AttackDice.UsesOf(states.states["Idle"], "OnEnter")
             };
         }
 
@@ -272,7 +256,7 @@ namespace WolMultiplayer
                 var before = clone.Along;
                 if (before == null || clone.Caster != slot || !before.IsOf(cast, later)) continue;
                 clone.Along = null;
-                if (clone.It == null || States(clone.It) == null || !before.GoesBack(Dashes(clone.It), clone.Told)) continue;
+                if (clone.It == null || clone.It.fsm == null || !before.GoesBack(clone.It.dashCounter, clone.Told)) continue;
                 GoBack(clone, before);
                 ThrottledLog.Info("clone-back", $"[ShotSync] A clone of slot {slot} dashed along with a dash that the host's wizard never did, and is back after {1000f * (Time.time - before.At):F0} ms.");
             }
@@ -281,13 +265,13 @@ namespace WolMultiplayer
         private static void GoBack(Clone clone, CloneBefore before)
         {
             var it = clone.It;
-            var states = States(it);
+            var states = it.fsm;
             before.Now(Time.time, out float x, out float y, out float left);
             Vector2 at = new Vector2(before.X, before.Y), to = new Vector2(x, y);
             Move(it, before.Slides ? BeforeAWall(at, to) : to);
             Stand(it);
-            Dashes(it) = before.Dashes;
-            Way(it) = new Vector2(before.WayX, before.WayY);
+            it.dashCounter = before.Dashes;
+            it.moveVector = new Vector2(before.WayX, before.WayY);
             clone.From = new Vector2(before.FromX, before.FromY);
             clone.StoppedAt = new Vector2(before.StoppedX, before.StoppedY);
             clone.Stopped = before.Stopped;
@@ -296,17 +280,17 @@ namespace WolMultiplayer
             states.ChangeState(before.Slides ? "Slide" : "Idle", true); // ends the blow of its dash
             if (states.currentState is ChaosClone.CloneSlideState slide)
             {
-                IsFirst(slide) = before.FirstSlide;
-                Moves(it).moveVector = Way(it);
-                ChaosStopwatch.Stop(SlideClock(SlideTime(slide)));
-                SlideClock(SlideTime(slide)) = ChaosStopwatch.Begin(left, false, 0f, 0, 0);
+                slide.firstSlide = before.FirstSlide;
+                it.movement.moveVector = it.moveVector;
+                ChaosStopwatch.Stop(slide.moveStopwatch.cswID);
+                slide.moveStopwatch.cswID = ChaosStopwatch.Begin(left, false, 0f, 0, 0);
             }
             else if (states.currentState is ChaosClone.CloneIdleState rest)
             {
-                ChaosStopwatch.Stop(RestClock(rest));
-                RestClock(rest) = ChaosStopwatch.Begin(left, false, 0f, 0, 0);
+                ChaosStopwatch.Stop(rest.delayStopwatchID);
+                rest.delayStopwatchID = ChaosStopwatch.Begin(left, false, 0f, 0, 0);
             }
-            AttackDice.NextUseIs(AllStates(states)["Idle"], "OnEnter", before.Rolled); // it has rolled for this rest before
+            AttackDice.NextUseIs(states.states["Idle"], "OnEnter", before.Rolled); // it has rolled for this rest before
             RefusedSounds.EndSince(clone.Caster, it, before.Began);
         }
 
@@ -322,8 +306,8 @@ namespace WolMultiplayer
 
         private static bool GoesByACorner(Clone clone, Vector2 begun, float far)
         {
-            Vector2 way = Way(clone.It);
-            var feet = Feet(clone.It);
+            Vector2 way = clone.It.moveVector;
+            var feet = clone.It.floorContact;
             var body = feet == null ? null : feet.GetComponent<Collider2D>();
             if (body == null || way == Vector2.zero) return false;
             Vector2 from = begun + (Vector2)(body.bounds.center - clone.It.transform.position), aside = CloneStops.Beside * new Vector2(-way.y, way.x).normalized;
@@ -381,14 +365,14 @@ namespace WolMultiplayer
         private static void SlideAnew(Clone clone, ShotTarget word)
         {
             var it = clone.It;
-            if (!(States(it).currentState is ChaosClone.CloneSlideState slide)) return;
+            if (!(it.fsm.currentState is ChaosClone.CloneSlideState slide)) return;
             clone.IsTold = true;
             clone.Until = 0f;
             clone.From = clone.StoppedAt = new Vector2(word.X, word.Y);
             Move(it, clone.From);
             float way = word.Way * Mathf.PI / 128f;
-            Way(it) = Moves(it).moveVector = new Vector2(Mathf.Cos(way), Mathf.Sin(way));
-            SlideTime(slide).IsRunning = true;
+            it.moveVector = it.movement.moveVector = new Vector2(Mathf.Cos(way), Mathf.Sin(way));
+            slide.moveStopwatch.IsRunning = true;
         }
 
         // It has flown past a wall that stops the host's.
@@ -402,7 +386,7 @@ namespace WolMultiplayer
         private static void Follow(Clone clone, ShotTarget word)
         {
             var it = clone.It;
-            Vector2 at = it.transform.position, way = Way(it), from = new Vector2(word.X, word.Y);
+            Vector2 at = it.transform.position, way = it.moveVector, from = new Vector2(word.X, word.Y);
             if (way == Vector2.zero) return;
             ShotTargetWire.Follow(word, clone.From.x, clone.From.y, ref at.x, ref at.y, ref way.x, ref way.y);
             clone.From = from;
@@ -413,8 +397,8 @@ namespace WolMultiplayer
             it.transform.position = new Vector3(at.x, at.y, it.transform.position.z);
             var body = it.GetComponent<Rigidbody2D>();
             if (body != null) body.position = at;
-            Way(it) = way;
-            var movement = Moves(it);
+            it.moveVector = way;
+            var movement = it.movement;
             if (movement.moveVector != Vector2.zero) movement.moveVector = way;
         }
     }

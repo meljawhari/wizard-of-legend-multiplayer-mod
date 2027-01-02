@@ -32,8 +32,6 @@ namespace WolMultiplayer.AutoTest
 
         private static readonly System.Reflection.FieldInfo FlushedMs = AccessTools.Field(typeof(NetManager), "_flushedMs");
         private static readonly System.Reflection.PropertyInfo NowMs = AccessTools.Property(typeof(NetManager), "NowMs");
-        private static readonly AccessTools.FieldRef<Player.SwordThrowState, SwordThrowProjectile> Blade =
-            AccessTools.FieldRefAccess<Player.SwordThrowState, SwordThrowProjectile>("currentST");
 
         private readonly BoolVarStatMod _survive = new BoolVarStatMod("StunEdgeCut", true, 0);
         private string _cutArcana = "";
@@ -48,7 +46,7 @@ namespace WolMultiplayer.AutoTest
 
         private void WatchCut()
         {
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SwordThrowState), "CreateWindBoomerang"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SwordThrowState), nameof(Player.SwordThrowState.CreateWindBoomerang)),
                 postfix: new HarmonyMethod(typeof(StunEdgeProof), nameof(BladeMade)));
             if (Test.IsHostRole) return;
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(NetManager), nameof(NetManager.FlushRemoteInput)),
@@ -58,7 +56,7 @@ namespace WolMultiplayer.AutoTest
         private static void BladeMade(Player.SwordThrowState __instance)
         {
             if (_running == null || __instance.parent == null || __instance.parent.playerID != 0) return;
-            var blade = Blade(__instance);
+            var blade = __instance.currentST;
             _running._sides += blade == null || !blade.useArc ? "0" : blade.positiveArc ? "+" : "-";
         }
 

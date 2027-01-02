@@ -25,7 +25,7 @@ namespace WolMultiplayer.Tests
             { "OverdriveEffects", "sparks of the wizard's own emitter as a signature begins: they have been seen and fade by themselves" },
         };
 
-        private static List<string> Written(string recorder) => Regex.Matches(recorder, @"Hook\(typeof\((\w+)\), ""\w+"", postfix: ""EffectShown""\)").Cast<Match>()
+        private static List<string> Written(string recorder) => Regex.Matches(recorder, @"Hook\(typeof\((\w+)\), " + NameInSource.Said() + @", postfix: ""EffectShown""\)").Cast<Match>()
             .Select(m => m.Groups[1].Value).Distinct().ToList();
 
         private static List<string> Ended(string looks)
@@ -56,8 +56,8 @@ namespace WolMultiplayer.Tests
             T.Equal("", string.Join(" ", Otherwise.Keys.Except(Written(recorder)).ToArray()), "reasons for effects that the recorder does not write");
             // The word of a refused cast is where the gust was forgotten.
             // What goes on until somebody stops it, and the spark of a blow: on a guest's screen until 2027-01-02 (clear-view-versus-4p 05-06-31, 47.8, 50.1 and 73.7 s).
-            T.Check(Regex.IsMatch(looks, @"DeclaredMethod\(typeof\(ParticleEffect\), ""Play""\), postfix: Own\(nameof\(GoesOn\)\)"), "RefusedLooks does not hear of ParticleEffect.Play");
-            T.Check(Regex.IsMatch(looks, @"DeclaredMethod\(typeof\(Attack\), ""ExecuteAttack""\), prefix: Own\(nameof\(Strikes\)\), finalizer: Own\(nameof\(HasStruck\)\)"), "RefusedLooks does not know what strikes");
+            T.Check(Regex.IsMatch(looks, @"DeclaredMethod\(typeof\(ParticleEffect\), " + NameInSource.Said("Play") + @"\), postfix: Own\(nameof\(GoesOn\)\)"), "RefusedLooks does not hear of ParticleEffect.Play");
+            T.Check(Regex.IsMatch(looks, @"DeclaredMethod\(typeof\(Attack\), " + NameInSource.Said("ExecuteAttack") + @"\), prefix: Own\(nameof\(Strikes\)\), finalizer: Own\(nameof\(HasStruck\)\)"), "RefusedLooks does not know what strikes");
             T.Check(Regex.IsMatch(looks, @"if \(!wasPlain && look\.Due <= 0f && !IsWorn\(slot, particles\)\)\s*\{\s*Wipe\("), "RefusedLooks.TakeBack leaves particles that have been seen");
             T.Check(Regex.IsMatch(looks, @"if \(!wasPlain && Stands\(look\.Effect\)\) Wipe\("), "RefusedLooks.TakeBack leaves what Stands");
         }

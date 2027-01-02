@@ -22,33 +22,16 @@ namespace WolMultiplayer
     {
         private const float Everywhere = 1e6f;
 
-        private static readonly AccessTools.FieldRef<ChargeFamiliar.AttackState, bool> InRange =
-            AccessTools.FieldRefAccess<ChargeFamiliar.AttackState, bool>("inRange");
-        private static readonly AccessTools.FieldRef<ChargeFamiliar.AttackState, float> LeashSquared =
-            AccessTools.FieldRefAccess<ChargeFamiliar.AttackState, float>("atkDist");
-        private static readonly AccessTools.FieldRef<ChargeFamiliar.AttackState, UnityEngine.Vector3> Way =
-            AccessTools.FieldRefAccess<ChargeFamiliar.AttackState, UnityEngine.Vector3>("attackVector");
-        private static readonly AccessTools.FieldRef<ChargeFamiliar.AttackState, UnityEngine.Vector3> End =
-            AccessTools.FieldRefAccess<ChargeFamiliar.AttackState, UnityEngine.Vector3>("endVector");
-        private static readonly AccessTools.FieldRef<ChargeFamiliar.AttackState, UnityEngine.Vector2> Start =
-            AccessTools.FieldRefAccess<ChargeFamiliar.AttackState, UnityEngine.Vector2>("startVector");
-        private static readonly AccessTools.FieldRef<ChargeFamiliar, float> Reach = AccessTools.FieldRefAccess<ChargeFamiliar, float>("attackRadius");
-        private static readonly AccessTools.FieldRef<ChargeFamiliar, TargetLine> Line = AccessTools.FieldRefAccess<ChargeFamiliar, TargetLine>("targetLine");
-
-        private static readonly AccessTools.FieldRef<ChargeFamiliar.AttackState, int> WindsUp = AccessTools.FieldRefAccess<ChargeFamiliar.AttackState, int>("chargeUpStopwatchID");
-
-        private static readonly AccessTools.FieldRef<TargetLine, bool> LineIsUp = AccessTools.FieldRefAccess<TargetLine, bool>("lineVisible");
-
-        private static bool HasLine(ChargeFamiliar familiar) => Line(familiar) != null && LineIsUp(Line(familiar));
+        private static bool HasLine(ChargeFamiliar familiar) => familiar.targetLine != null && familiar.targetLine.lineVisible;
 
         /// <summary>The line of its charge is up, and a frame has shown it.</summary>
-        internal static bool ShowedLine(EnemyNetId netId, ChargeFamiliar.AttackState attack) => InRange(attack) && HasLine(attack.parent) && UnityEngine.Time.frameCount > netId.LineFrame;
+        internal static bool ShowedLine(EnemyNetId netId, ChargeFamiliar.AttackState attack) => attack.inRange && HasLine(attack.parent) && UnityEngine.Time.frameCount > netId.LineFrame;
 
         /// <summary>It was close enough and has wound up, which is to be heard. The line comes a frame later.</summary>
-        internal static bool Began(ChargeFamiliar.AttackState attack) => InRange(attack);
+        internal static bool Began(ChargeFamiliar.AttackState attack) => attack.inRange;
 
         /// <summary>It flies at its target, or has. Before that there is only the line, and nothing of it is owed to anybody.</summary>
-        internal static bool IsWoundUp(ChargeFamiliar.AttackState attack) => InRange(attack) && ChaosStopwatch.Check(WindsUp(attack));
+        internal static bool IsWoundUp(ChargeFamiliar.AttackState attack) => attack.inRange && ChaosStopwatch.Check(attack.chargeUpStopwatchID);
 
         private struct Before
         {
@@ -90,16 +73,16 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChargeFamiliar.AttackState), "Update"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChargeFamiliar.AttackState), nameof(ChargeFamiliar.AttackState.Update)),
                 prefix: new HarmonyMethod(typeof(FamiliarCharge), nameof(MayCharge)), finalizer: new HarmonyMethod(typeof(FamiliarCharge), nameof(Charged)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChargeFamiliar.FollowState), "OnEnter"), postfix: new HarmonyMethod(typeof(FamiliarCharge), nameof(FliesBack)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChargeFamiliar.FollowState), nameof(ChargeFamiliar.FollowState.OnEnter)), postfix: new HarmonyMethod(typeof(FamiliarCharge), nameof(FliesBack)));
         }
 
         // False: the host's went as it wound up, and this one has done so. From the next frame on there would be a line.
         private static bool MayCharge(ChargeFamiliar.AttackState __instance, out Before __state)
         {
             var familiar = __instance.parent;
-            __state = new Before { WasInRange = InRange(__instance), LineWasUp = HasLine(familiar) };
+            __state = new Before { WasInRange = __instance.inRange, LineWasUp = HasLine(familiar) };
 #if DEBUG
             __state.Flew = Flies(familiar);
 #endif
@@ -110,8 +93,8 @@ namespace WolMultiplayer
 #if DEBUG
             if (GoesBefore && NetManager.IsHost && !__state.WasInRange)
             {
-                __state.Reach = Reach(familiar);
-                Reach(familiar) = 1f;
+                __state.Reach = familiar.attackRadius;
+                familiar.attackRadius = 1f;
                 Go(familiar);
                 return true;
             }
@@ -120,25 +103,25 @@ namespace WolMultiplayer
             if (puppet == null) return true;
             bool windsUpOnly = EnemyStateSync.WentInWindup(puppet);
             if (__state.WasInRange) return !windsUpOnly || IsWoundUp(__instance);
-            LeashSquared(__instance) = float.MaxValue;
+            __instance.atkDist = float.MaxValue;
             bool told = windsUpOnly || EnemyStateSync.WentWithLine(puppet) || EnemyStateSync.HostHasCharged(puppet, out _, out _);
 #if DEBUG
             if (Blind && !told)
             {
-                __state.Reach = Reach(familiar);
-                Reach(familiar) = 1.2f; // the game takes one off: only right beside it
+                __state.Reach = familiar.attackRadius;
+                familiar.attackRadius = 1.2f; // the game takes one off: only right beside it
                 return true;
             }
 #endif
             if (!told && EnemyStateSync.GoesNow(puppet))
             {
-                __state.Reach = Reach(familiar);
-                Reach(familiar) = 1f; // the host's went before it was close enough
+                __state.Reach = familiar.attackRadius;
+                familiar.attackRadius = 1f; // the host's went before it was close enough
                 return true;
             }
             if (!told) return true;
-            __state.Reach = Reach(familiar);
-            Reach(familiar) = Everywhere;
+            __state.Reach = familiar.attackRadius;
+            familiar.attackRadius = Everywhere;
             return true;
         }
 
@@ -149,33 +132,33 @@ namespace WolMultiplayer
         internal static void HostNamed(ChargeFamiliar familiar)
         {
             EnemyStateSync.HostNamed(familiar);
-            if (familiar.fsm.currentState is ChargeFamiliar.AttackState attack && InRange(attack)) EnemyStateSync.HostCharges(familiar, Way(attack));
+            if (familiar.fsm.currentState is ChargeFamiliar.AttackState attack && attack.inRange) EnemyStateSync.HostCharges(familiar, attack.attackVector);
         }
 
         // Also when the game threw: its reach must be its own again.
         private static void Charged(ChargeFamiliar.AttackState __instance, Before __state)
         {
             var familiar = __instance.parent;
-            bool begins = InRange(__instance) && !__state.WasInRange;
+            bool begins = __instance.inRange && !__state.WasInRange;
             if (!__state.LineWasUp && HasLine(familiar) && EnemyStateSync.IdOf(familiar.fsm) is EnemyNetId its) its.LineFrame = UnityEngine.Time.frameCount;
             if (__state.Reach is float own)
             {
-                Reach(familiar) = own;
-                if (begins) End(__instance) = familiar.transform.position + Way(__instance) * own; // as the game has it
+                familiar.attackRadius = own;
+                if (begins) __instance.endVector = familiar.transform.position + __instance.attackVector * own; // as the game has it
             }
 #if DEBUG
-            if (begins && Mirrored) Turn(__instance, -Way(__instance));
+            if (begins && Mirrored) Turn(__instance, -__instance.attackVector);
             if (__state.WasInRange && HasLine(familiar)) Lines++;
             if (GoesWithLine && NetManager.IsHost && __state.LineWasUp && HasLine(familiar)) Go(familiar);
             if (Flies(familiar) && !__state.Flew)
             {
                 if (Ways.Count >= MostWays) Ways.RemoveAt(0);
-                Ways.Add(Way(__instance));
+                Ways.Add(__instance.attackVector);
             }
 #endif
-            if (InRange(__instance) && !Flies(familiar) && EnemyStateSync.PuppetOf(familiar) is EnemyNetId puppet) TurnAsOnHost(__instance, puppet);
+            if (__instance.inRange && !Flies(familiar) && EnemyStateSync.PuppetOf(familiar) is EnemyNetId puppet) TurnAsOnHost(__instance, puppet);
             if (!begins) return;
-            if (NetManager.IsHost) EnemyStateSync.HostCharges(familiar, Way(__instance));
+            if (NetManager.IsHost) EnemyStateSync.HostCharges(familiar, __instance.attackVector);
 #if DEBUG
             Charges++;
             if (GoesAsItBegins && NetManager.IsHost) Go(familiar);
@@ -190,7 +173,7 @@ namespace WolMultiplayer
         private static void TurnAsOnHost(ChargeFamiliar.AttackState attack, EnemyNetId puppet)
         {
             const float SameLength = 0.02f;
-            UnityEngine.Vector2 own = Way(attack);
+            UnityEngine.Vector2 own = attack.attackVector;
             if (!EnemyStateSync.HostHasCharged(puppet, out byte way, out float length)
                 || way == Heading.Of(own.x, own.y) && UnityEngine.Mathf.Abs(own.magnitude - length) <= SameLength) return;
             Heading.Read(way, out float x, out float y);
@@ -200,8 +183,8 @@ namespace WolMultiplayer
         private static void Turn(ChargeFamiliar.AttackState attack, UnityEngine.Vector3 way)
         {
             var familiar = attack.parent;
-            Way(attack) = way;
-            End(attack) = (UnityEngine.Vector3)Start(attack) + way * Reach(familiar);
+            attack.attackVector = way;
+            attack.endVector = (UnityEngine.Vector3)attack.startVector + way * familiar.attackRadius;
             familiar.attack.knockbackOverwriteVector = way;
         }
 
@@ -210,7 +193,7 @@ namespace WolMultiplayer
             var familiar = __instance.parent;
             if (EnemyStateSync.PuppetOf(familiar) == null) return;
             if (familiar.attack != null && familiar.attack.collider != null) familiar.attack.collider.enabled = false;
-            if (Line(familiar) != null) Line(familiar).IsVisible(false);
+            if (familiar.targetLine != null) familiar.targetLine.IsVisible(false);
         }
     }
 }

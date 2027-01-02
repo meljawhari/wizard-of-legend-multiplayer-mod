@@ -33,9 +33,6 @@ namespace WolMultiplayer.AutoTest
 
         private readonly BoolVarStatMod _survive = new BoolVarStatMod("WindShield", true, 0), _noSkills = new BoolVarStatMod("WindShield", true, 0);
 
-        private static readonly AccessTools.FieldRef<WindKnight, WindKnight.WindKnightShieldDashState> DashOf =
-            AccessTools.FieldRefAccess<WindKnight, WindKnight.WindKnightShieldDashState>("shieldDashState");
-
         // Both screens, for the knight of this step.
         private WindKnight? _knight;
         private string _step = "";
@@ -47,7 +44,7 @@ namespace WolMultiplayer.AutoTest
         {
             InputCapture.SetScriptedProvider(Poll);
             _holds = false;
-            if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindKnight.WindKnightAirShieldState), "OnEnter"), postfix: new HarmonyMethod(typeof(WindShieldProof), nameof(HeldBack)));
+            if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindKnight.WindKnightAirShieldState), nameof(WindKnight.WindKnightAirShieldState.OnEnter)), postfix: new HarmonyMethod(typeof(WindShieldProof), nameof(HeldBack)));
         }
 
         public override Func<IEnumerable<string>> StepNames => () => Steps;
@@ -86,8 +83,8 @@ namespace WolMultiplayer.AutoTest
             EnemyKept.Still(knight, false);
             HarmlessEnemy.Restore(knight, ways);
             knight.UpdateTargetInfo(-1f, false);
-            if (step != Through) DashOf(knight).StartCooldown(DashRestSec);
-            yield return BeginAsInGame(knight, WindShield.ShieldOf(knight).name);
+            if (step != Through) knight.shieldDashState.StartCooldown(DashRestSec);
+            yield return BeginAsInGame(knight, knight.airShieldState.name);
             _swing = true; // it strikes some frames later, and the shield is up a frame after its state has begun
             yield return Within(StateSec, () => _raised);
             yield return Wait(WatchSec);
@@ -191,7 +188,7 @@ namespace WolMultiplayer.AutoTest
         {
             if (_knight == null || _knight.fsm == null || _after) return;
             var state = _knight.fsm.currentState;
-            var shield = WindShield.ShieldOf(_knight);
+            var shield = _knight.airShieldState;
             bool up = EvadePushSync.MayEvade(_knight.health);
             if (ReferenceEquals(state, shield))
             {
@@ -200,7 +197,7 @@ namespace WolMultiplayer.AutoTest
             }
             _raised |= up; // the host may evade in the frame in which it comes up
             if (up) _upSec += Time.deltaTime;
-            if (ReferenceEquals(state, DashOf(_knight)))
+            if (ReferenceEquals(state, _knight.shieldDashState))
             {
                 _dashed = true;
                 _dashFrames++;

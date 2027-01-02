@@ -14,12 +14,10 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class GripSync
     {
-        private static readonly AccessTools.FieldRef<GraspingEarthWave, bool> HasRock = AccessTools.FieldRefAccess<GraspingEarthWave, bool>("targetHit");
-
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(GripSync), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(GraspingEarthWave), "GrabTarget"), prefix: Own(nameof(MayGrab)), postfix: Own(nameof(Grabbed)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(GraspingEarthWave), nameof(GraspingEarthWave.GrabTarget)), prefix: Own(nameof(MayGrab)), postfix: Own(nameof(Grabbed)));
         }
 
         private static bool IsGuest => NetManager.IsConnected && !NetManager.IsHost;
@@ -56,7 +54,7 @@ namespace WolMultiplayer
 
         private static bool MayGrab(GraspingEarthWave __instance, Entity __0, out bool __state)
         {
-            __state = HasRock(__instance);
+            __state = __instance.targetHit;
             bool may = !IsGuest || __0 == null || !IsShared(__0) || WizardOf(__instance.waveSkillCategory) == null;
 #if DEBUG
             if (!may) TargetCaughtSync.TouchedHere++;
@@ -66,7 +64,7 @@ namespace WolMultiplayer
 
         private static void Grabbed(GraspingEarthWave __instance, Entity __0, bool __state)
         {
-            if (__state || !HasRock(__instance) || !NetManager.IsHost) return;
+            if (__state || !__instance.targetHit || !NetManager.IsHost) return;
             var by = WizardOf(__instance.waveSkillCategory);
             if (by != null) Tell(by, __0, __instance.isEmpowered);
         }

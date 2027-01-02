@@ -16,9 +16,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class StormPace
     {
-        private static readonly AccessTools.FieldRef<Player.UseChaosSwordStorm, int> Rows = AccessTools.FieldRefAccess<Player.UseChaosSwordStorm, int>("waveStopwatchID"),
-            Others = AccessTools.FieldRefAccess<Player.UseChaosSwordStorm, int>("randStopwatchID");
-        private static readonly AccessTools.FieldRef<Player.UseChaosSwordStorm, List<int>> Falling = AccessTools.FieldRefAccess<Player.UseChaosSwordStorm, List<int>>("timeIDList");
         private static FieldInfo _arcana = null!, _step = null!;
         private static bool _makesUp;
         private static readonly float[] _began = new float[NetManager.MaxSlots]; // unscaled time
@@ -52,7 +49,7 @@ namespace WolMultiplayer
             finally { _makesUp = false; }
         }
 
-        private static int Due(Player.UseChaosSwordStorm arcana) => Math.Max(Due(Rows(arcana)), Due(Others(arcana)));
+        private static int Due(Player.UseChaosSwordStorm arcana) => Math.Max(Due(arcana.waveStopwatchID), Due(arcana.randStopwatchID));
         private static int Due(int clock) => ChaosStopwatch.entries.TryGetValue(clock, out var values) ? values.charges : 0;
 
         /// <summary>Of this wizard's storm that still falls: the clocks that let swords go, and those of the swords that hang in the air.</summary>
@@ -60,10 +57,10 @@ namespace WolMultiplayer
         {
             // Not among those that it carries now: it may have changed this one for another since, and the storm falls on.
             if (wizard.skillsDict == null || !wizard.skillsDict.TryGetValue(Player.UseChaosSwordStorm.staticID, out var arcana) || !(arcana is Player.UseChaosSwordStorm storm)
-                || StormTurns.HasEnded(storm) || Rows(storm) == 0 && Others(storm) == 0) yield break; // 0: never cast
-            foreach (int clock in new[] { Rows(storm), Others(storm) })
+                || StormTurns.HasEnded(storm) || storm.waveStopwatchID == 0 && storm.randStopwatchID == 0) yield break; // 0: never cast
+            foreach (int clock in new[] { storm.waveStopwatchID, storm.randStopwatchID })
                 if (ChaosStopwatch.entries.TryGetValue(clock, out var values) && values.useInterval) yield return values;
-            foreach (int clock in Falling(storm))
+            foreach (int clock in storm.timeIDList)
                 if (ChaosStopwatch.entries.TryGetValue(clock, out var values)) yield return values;
         }
 

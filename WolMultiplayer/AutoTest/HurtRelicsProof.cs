@@ -30,9 +30,6 @@ namespace WolMultiplayer.AutoTest
     {
         private const string Room = "IceBossLevel", Ready = "ready", Went = "went off", Not = "did not", ShotStays = "went off, the shot flies on";
         private const float RoomSec = 30f, LimitSec = 8f, BetweenSec = 0.7f, NewsSec = 1.5f, SafeSec = 4f; // the last: longer than the three seconds without harm that one of them gives
-        private static readonly AccessTools.FieldRef<DestroyEnemyProjectilesOnHit, List<Projectile>> Shots =
-            AccessTools.FieldRefAccess<DestroyEnemyProjectilesOnHit, List<Projectile>>("enemyProjectiles");
-        private static readonly AccessTools.FieldRef<Fireball, bool> Burst = AccessTools.FieldRefAccess<Fireball, bool>("impactPlayed");
         private Fireball? _shot;
         private bool _hadShot;
 
@@ -142,9 +139,6 @@ namespace WolMultiplayer.AutoTest
             else Check(name, there == wanted, $"on the host {here}, on the guest {there}, wanted {wanted}");
             yield return Wait(NewsSec);
         }
-
-        private static readonly AccessTools.FieldRef<SuperCritChance, float> LuckOf = AccessTools.FieldRefAccess<SuperCritChance, float>("superCritChance");
-        private static readonly AccessTools.FieldRef<SuperCritChance, int> MoreOf = AccessTools.FieldRefAccess<SuperCritChance, int>("superDamage");
         private const string Lucky = "SuperCritChance", Stops = "crit-stops-", OwnRoll = "crit-own-roll";
         private const float HeldBelow = 0.5f, StopSec = 1f;
         private float _slowest = 1f;
@@ -157,8 +151,8 @@ namespace WolMultiplayer.AutoTest
             var bag = Wizard(slot).inventory;
             if (!bag.itemDict.ContainsKey(Lucky)) bag.AddItem(Lucky, false, true);
             if (!bag.itemDict.TryGetValue(Lucky, out Item relic) || !(relic is SuperCritChance one)) return false;
-            LuckOf(one) = 1f;
-            MoreOf(one) = 1;
+            one.superCritChance = 1f;
+            one.superDamage = 1;
             return true;
         }
 
@@ -380,8 +374,8 @@ namespace WolMultiplayer.AutoTest
             _shot = UnityEngine.Object.Instantiate(Fireball.Prefab, Wizard(Guest).transform.position + 3f * Vector3.up, Quaternion.identity).GetComponent<Fireball>();
             _shot.enabled = false; // it bursts at the end, and stays where it is until the next order
             foreach (var edge in _shot.GetComponentsInChildren<Collider2D>(true)) edge.enabled = false;
-            Shots((DestroyEnemyProjectilesOnHit)relic).Clear();
-            Shots((DestroyEnemyProjectilesOnHit)relic).Add(_shot);
+            ((DestroyEnemyProjectilesOnHit)relic).enemyProjectiles.Clear();
+            ((DestroyEnemyProjectilesOnHit)relic).enemyProjectiles.Add(_shot);
             _hadShot = true;
         }
 
@@ -436,7 +430,7 @@ namespace WolMultiplayer.AutoTest
                     Answer(order, Ready);
                     break;
                 case "did-rest":
-                    if (isNew) Answer(order, !_went ? Not : TakesShots(order[2]) && _shot != null && _shot.gameObject.activeInHierarchy && !Burst(_shot) ? ShotStays : Went);
+                    if (isNew) Answer(order, !_went ? Not : TakesShots(order[2]) && _shot != null && _shot.gameObject.activeInHierarchy && !_shot.impactPlayed ? ShotStays : Went);
                     break;
                 case "did-ready":
                     if (isNew) Answer(order, _went ? Went : Not);

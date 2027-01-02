@@ -51,7 +51,7 @@ namespace WolMultiplayer
         private static Health? _shownOn;
         private static bool _shownGuarded, _shownParried;
         private static readonly System.Reflection.MethodInfo SetHurtDirection =
-            AccessTools.Method(typeof(Health), "SetHurtDirection");
+            AccessTools.Method(typeof(Health), nameof(Health.SetHurtDirection));
         private static BoolVarStatMod _survive = null!, _noStun = null!;
         private static int _count;
         internal static int Stuns { get; private set; } // in this session: host sent, guest shown
@@ -162,21 +162,21 @@ namespace WolMultiplayer
         {
             _survive = new BoolVarStatMod("WolMpHostOwnsHp", true, 0);
             _noStun = new BoolVarStatMod("WolMpHostOwnsStun", true, 0);
-            h.Patch(AccessTools.Method(typeof(Health), "TakeDamage"),
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)),
                 prefix: new HarmonyMethod(typeof(WizardHitSync), nameof(TakeDamagePrefix)),
                 finalizer: new HarmonyMethod(typeof(WizardHitSync), nameof(TakeDamageFinalizer)));
-            h.Patch(AccessTools.Method(typeof(Health), "AnnounceTakeDamageEnter"),
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.AnnounceTakeDamageEnter)),
                 prefix: new HarmonyMethod(typeof(WizardHitSync), nameof(EnterPrefix)),
                 postfix: new HarmonyMethod(typeof(WizardHitSync), nameof(EnterPostfix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ParryState), "OnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ParryState), nameof(Player.ParryState.OnEnter)),
                 postfix: new HarmonyMethod(typeof(WizardHitSync), nameof(ParryPostfix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(EarthArcanaCountItem), "OnTakeDamage"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(EarthArcanaCountItem), nameof(EarthArcanaCountItem.OnTakeDamage)),
                 prefix: new HarmonyMethod(typeof(WizardHitSync), nameof(RelicPrefix)), finalizer: new HarmonyMethod(typeof(WizardHitSync), nameof(RelicFinalizer)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerHurtState), "OnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerHurtState), nameof(Player.PlayerHurtState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(WizardHitSync), nameof(StunPrefix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Entity), "FaceTarget"), postfix: new HarmonyMethod(typeof(WizardFacing), nameof(WizardFacing.FaceTargetPostfix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PoisonDotEffect), "InitDotVars"), postfix: new HarmonyMethod(typeof(WizardHitSync), nameof(PoisonBegins)));
-            h.Patch(AccessTools.Method(typeof(DoTManager), "AddDot"), prefix: new HarmonyMethod(typeof(WizardHitSync), nameof(MayAdd)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Entity), nameof(Entity.FaceTarget)), postfix: new HarmonyMethod(typeof(WizardFacing), nameof(WizardFacing.FaceTargetPostfix)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PoisonDotEffect), nameof(PoisonDotEffect.InitDotVars)), postfix: new HarmonyMethod(typeof(WizardHitSync), nameof(PoisonBegins)));
+            h.Patch(AccessTools.Method(typeof(DoTManager), nameof(DoTManager.AddDot)), prefix: new HarmonyMethod(typeof(WizardHitSync), nameof(MayAdd)));
             h.Patch(SetHurtDirection, postfix: new HarmonyMethod(typeof(WizardFacing), nameof(WizardFacing.HurtDirectionPostfix)));
         }
 
@@ -194,12 +194,10 @@ namespace WolMultiplayer
         // Now it comes with the host's hit.
         private const string PoisonTicks = "PoisonEffect", PoisonHit = "PoisonStatus";
         private const float PoisonReach = 24f; // as DoTEffect.Update asks for it
-        private static readonly AccessTools.FieldRef<DoTEffect, string> SoundOf = AccessTools.FieldRefAccess<DoTEffect, string>("sfxName");
-        private static readonly AccessTools.FieldRef<DoTEffect, Entity> BearerOf = AccessTools.FieldRefAccess<DoTEffect, Entity>("parentEntity");
 
         private static void PoisonBegins(PoisonDotEffect __instance)
         {
-            if (IsGuest && BearerOf(__instance) is Player) SoundOf(__instance) = "";
+            if (IsGuest && __instance.parentEntity is Player) __instance.sfxName = "";
         }
 
         private static bool TakeDamagePrefix(Health __instance, AttackInfo givenAttackInfo, Entity attackEntity,
@@ -810,7 +808,7 @@ namespace WolMultiplayer
                 info.showDamageNumber = info.showDamageEffect = false;
                 if (Has(HitFlags.Critical) && Has(HitFlags.ShowEffect)) HitLooks.PlayCritical(health); // left out then
                 // The game turns the wizard to the attacker only together with the effects, and not as they were shown at once: nobody can be hurt then (HitEffects.EffectsShown).
-                if (WizardHit.TurnsWhomItHits(hit.Flags) && health.faceHurtDirection) SetHurtDirection.Invoke(health, new object[] { info });
+                if (WizardHit.TurnsWhomItHits(hit.Flags) && health.faceHurtDirection) health.SetHurtDirection(info);
             }
 
             health.invulnerable = Has(HitFlags.Invulnerable);

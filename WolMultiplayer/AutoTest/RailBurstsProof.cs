@@ -48,11 +48,11 @@ namespace WolMultiplayer.AutoTest
             GuestClaims.BelieveAll = true; // the guest gives itself another arcana
             InputCapture.SetScriptedProvider(Poll);
             HarmonyMethod Mine(string name, int priority) => new HarmonyMethod(typeof(RailBurstsProof), name) { priority = priority };
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BoltRailBasic), "HandleComboCount"), postfix: Mine(nameof(Swings), Priority.Last));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BoltRailBasic), nameof(Player.BoltRailBasic.HandleComboCount)), postfix: Mine(nameof(Swings), Priority.Last));
             _late.Clear();
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(RailBursts), "Hear"), prefix: Mine(nameof(KeepWord), Priority.Normal));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BoltRail), "CheckCollision"), prefix: Mine(nameof(Touches), Priority.First));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Attack), "SetAttackInfo", new[] { typeof(string), typeof(string), typeof(int), typeof(bool) }), postfix: Mine(nameof(Bursts), Priority.Normal));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BoltRail), nameof(BoltRail.CheckCollision)), prefix: Mine(nameof(Touches), Priority.First));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.SetAttackInfo), new[] { typeof(string), typeof(string), typeof(int), typeof(bool) }), postfix: Mine(nameof(Bursts), Priority.Normal));
         }
 
         private static readonly List<Rebound> _late = new List<Rebound>();
@@ -84,15 +84,13 @@ namespace WolMultiplayer.AutoTest
             if (!test._blown) test._blownAt = Time.unscaledTime;
             test._blown = true;
             test._rows++;
-            if (test.Misses) Occurred(rail) = true; // as if it had touched somebody already: it does nothing more
+            if (test.Misses) rail.collisionOccurred = true; // as if it had touched somebody already: it does nothing more
         }
-
-        private static readonly AccessTools.FieldRef<MeleeAttackObject, bool> Occurred = AccessTools.FieldRefAccess<MeleeAttackObject, bool>("collisionOccurred");
 
         // Whom it touches first is given: on the host the nearer knight, on the guest the one behind it.
         private static void Touches(BoltRail __instance, ref Collider2D __0)
         {
-            if (!(_running is { _go: true } test) || !__instance.addLightningBurst || Occurred(__instance)) return;
+            if (!(_running is { _go: true } test) || !__instance.addLightningBurst || __instance.collisionOccurred) return;
             var knights = Knights();
             if (knights.Length < 2) return;
             test._touches++;
@@ -102,7 +100,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void Bursts(Attack __instance, string __0, string __1)
         {
-            if (!(_running is { _go: true } test) || __1 != (string)RailBursts.BurstId.GetValue(null) || ReferenceEquals(test._last, __instance)) return;
+            if (!(_running is { _go: true } test) || __1 != Player.BoltRailBasic.burstSkillID || ReferenceEquals(test._last, __instance)) return;
             if (Wizard(test._caster) is Player caster && caster.skillCategory != __0) return;
             test._last = __instance;
             test._bursts.Add(__instance.transform.position);

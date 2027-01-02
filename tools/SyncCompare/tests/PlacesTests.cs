@@ -382,6 +382,23 @@ namespace SyncCompare.Tests
             }
         }
 
+        // spells-lightning 2027-01-02_13-09-58, 104.4 to 104.7 s: thrown at -16 degrees at a knight who is thrown along the floor. The dart met him 0.83 units below the flash, and its line passed 1.01 from that.
+        [Test]
+        private static void AnOwnDartIsAsFarBesideTheBodyAsWhereItMetIt()
+        {
+            foreach (var (what, owner, turned, higher, clean) in new[]
+            {
+                ("as recorded", "w1", 0.0, 0.0, true), ("a friend's", "w2", 0.0, 0.0, false), ("it sprang 3 degrees another way", "w1", 3.0, 0.0, false), ("it passed below the knight", "w1", 0.0, 0.3, false),
+            })
+            {
+                var s = Newer();
+                Dart(s.Host, owner, "-16", 50.090, 50.139, 0.250, 102.37, 100.37 + higher, 91.77, 102.50 + higher, 0, 0.2);
+                Dart(s.Guest, owner, "-16", 50.065, 50.081, 0.249, 101.11, 100.37 + higher, 90.31, 102.92 + higher, turned, 0.2, (50.414, 91.77, 102.50 + higher));
+                var rows = Compare(s).Mismatches.Where(m => m.Kind == "cos" && m.Text.Contains("units apart")).Select(m => m.Text).ToArray();
+                T.Check(rows.Length == 0 == clean, $"{what}: clean should be {clean}: {string.Join(" | ", rows)}");
+            }
+        }
+
         // One dart of the own Shock Volley from the throw over the blow to its end, with the knight on his way.
         private static void Dart(List<Ev> side, string owner, string way, double thrown, double struck, double flew, double x, double y, double endX, double endY, double turned, double comesSec, (double Sec, double X, double Y)? taken = null)
         {
@@ -490,6 +507,8 @@ namespace SyncCompare.Tests
         {
             foreach (var (what, owner, guestsWay, guestStrikes, wasThere, next, nextAt, flew, goneAt, goneX, clean) in new[]
             {
+                // Its line passes 1.04 units from the middle of the host's knight, and it met him 0.93 below that; then a quarter of a unit lower.
+                ("slanted", "w1", "-16", "e7", true, "e8", 50.314, 0.250, 50.795, 100.89, true), ("slanted, too low", "w1", "-16", "e7", true, "e8", 50.314, 0.250, 50.795, 100.89, false),
                 ("as recorded", "w1", "-5", "e7", true, "e8", 50.314, 0.250, 50.795, 100.89, true),
                 ("a friend's", "w2", "-5", "e7", true, "e8", 50.314, 0.250, 50.795, 100.89, false),
                 ("thrown another way", "w1", "5", "e7", true, "e8", 50.314, 0.250, 50.795, 100.89, false),
@@ -504,10 +523,10 @@ namespace SyncCompare.Tests
             })
             {
                 var s = Newer();
-                foreach (var (side, thrown, way, struck, whom, x) in new[] { (s.Host, 50.000, "-5", 50.150, "e7", 109.50), (s.Guest, 49.968, guestsWay, 50.063, guestStrikes, 107.82) })
+                foreach (var (side, thrown, way, struck, whom, x) in new[] { (s.Host, 50.000, what.StartsWith("slanted") ? "-16" : "-5", 50.150, "e7", 109.50), (s.Guest, 49.968, guestsWay, 50.063, guestStrikes, 107.82) })
                 {
                     bool host = side == s.Host;
-                    side.Add(New(thrown, "prj", "900", owner, "ShockDart", "104.28", "99.81"));
+                    side.Add(New(thrown, "prj", "900", owner, "ShockDart", "104.28", what == "slanted" ? "100.42" : what == "slanted, too low" ? "100.17" : "99.81"));
                     side.Add(New(thrown + 0.03, "turn", "p900", way, "1.00"));
                     foreach (string enemy in new[] { "7", "8" })
                         foreach (var (sec, at) in new[] { (struck - 0.2, host && !wasThere ? x : x - 3.4), (struck, x), (struck + 0.2, x + 1.5) })

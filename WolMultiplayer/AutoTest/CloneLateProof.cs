@@ -33,8 +33,6 @@ namespace WolMultiplayer.AutoTest
         private static readonly string[] Names = { Late, Longer };
         private static readonly int[] NapMs = { 150, 330 }; // the game counts up to 333 ms of a picture; over 360 the comparison may lose the wizard (NapTests)
         private static CloneLateProof? _running;
-        private static readonly AccessTools.FieldRef<ChaosClone, int> Dashes = AccessTools.FieldRefAccess<ChaosClone, int>("dashCounter");
-        private static readonly AccessTools.FieldRef<ChaosClone, Vector2> Way = AccessTools.FieldRefAccess<ChaosClone, Vector2>("moveVector");
 
         private bool _go, _pressed, _patched;
         private int _napMs, _seen;
@@ -53,7 +51,7 @@ namespace WolMultiplayer.AutoTest
         {
             if (_patched) return;
             _patched = true;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone), "Initialize"), postfix: new HarmonyMethod(typeof(CloneLateProof), nameof(Made)) { priority = Priority.Last });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone), nameof(ChaosClone.Initialize)), postfix: new HarmonyMethod(typeof(CloneLateProof), nameof(Made)) { priority = Priority.Last });
             WatchCut();
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(CloneDashes), "Follow"), prefix: new HarmonyMethod(typeof(CloneLateProof), nameof(WordComes)));
         }
@@ -73,8 +71,8 @@ namespace WolMultiplayer.AutoTest
         private static void WordComes(CloneDashes.Clone __0, ShotTarget __1)
         {
             var test = _running;
-            if (test == null || test._made == null || __1.Round != 1 || __1.Caster != Guest || Dashes(__0.It) != 1) return;
-            var way = Way(__0.It);
+            if (test == null || test._made == null || __1.Round != 1 || __1.Caster != Guest || __0.It.dashCounter != 1) return;
+            var way = __0.It.moveVector;
             float here = Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg;
             test._off = Mathf.Max(test._off, Vector2.Distance(__0.From, new Vector2(__1.X, __1.Y)));
             test._degrees = Mathf.Max(test._degrees, Mathf.Abs(Mathf.DeltaAngle(here, __1.Way * 180f / 128f)));

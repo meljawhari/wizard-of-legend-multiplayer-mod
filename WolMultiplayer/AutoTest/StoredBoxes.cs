@@ -11,7 +11,6 @@ namespace WolMultiplayer.AutoTest
     /// </summary>
     internal static class StoredBoxes
     {
-        private static readonly AccessTools.FieldRef<AttackGeneric, bool> NeverUsed = AccessTools.FieldRefAccess<AttackGeneric, bool>("initReset");
         private static AttackGeneric[] _boxes = new AttackGeneric[0];
 
         internal static int Looked { get; private set; }
@@ -32,7 +31,7 @@ namespace WolMultiplayer.AutoTest
             int wrong = 0;
             foreach (var one in _boxes)
             {
-                if (one == null || NeverUsed(one)) continue;
+                if (one == null || one.initReset) continue;
                 Looked++;
                 if (!one.gameObject.activeSelf && IsOn(one)) wrong++;
             }

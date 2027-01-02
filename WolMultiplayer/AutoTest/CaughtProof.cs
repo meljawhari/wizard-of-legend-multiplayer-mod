@@ -72,19 +72,18 @@ namespace WolMultiplayer.AutoTest
         {
             public string Id = "";
             public Type Type = typeof(Projectile);
-            public string Target = "";
             public float HoldSec, Away = 4f;
             public bool NoLastBlow, Upgraded;
         }
 
         private static readonly Arcana[] All =
         {
-            new Arcana { Id = "UseAquaPrison", Type = typeof(AquaPrisonProjectile), Target = "targetEntity", HoldSec = 0.1f },
-            new Arcana { Id = "ShootBallLightning", Type = typeof(BallLightning), Target = "targetEntity", HoldSec = 0.8f }, // charged
-            new Arcana { Id = "UseChaosEraser", Type = typeof(ChaosEraser), Target = "hitEntity", HoldSec = 0.1f, NoLastBlow = true },
+            new Arcana { Id = "UseAquaPrison", Type = typeof(AquaPrisonProjectile), HoldSec = 0.1f },
+            new Arcana { Id = "ShootBallLightning", Type = typeof(BallLightning), HoldSec = 0.8f }, // charged
+            new Arcana { Id = "UseChaosEraser", Type = typeof(ChaosEraser), HoldSec = 0.1f, NoLastBlow = true },
             new Arcana { Id = Rock, HoldSec = 0.8f, Away = 3f, NoLastBlow = true },                    // charged
         };
-        private static readonly Arcana Swords = new Arcana { Id = "UseChaosSwordSummon", Type = typeof(ChaosSwordProjectile), Target = "hitEntity", HoldSec = 0.1f, Away = 2f };
+        private static readonly Arcana Swords = new Arcana { Id = "UseChaosSwordSummon", Type = typeof(ChaosSwordProjectile), HoldSec = 0.1f, Away = 2f };
 
         private const string Rock = "UseGraspingEarth"; // GripSync
         private static readonly Arcana UpgradedRock = new Arcana { Id = Rock, HoldSec = 0.8f, Away = 3f, NoLastBlow = true, Upgraded = true };
@@ -110,16 +109,14 @@ namespace WolMultiplayer.AutoTest
         private int _done, _wentOnBefore, _touchedBefore, _afterDeathBefore, _wordsFirstBefore;
         private const string WentOn = "went-on", SecondFlew = "second-flew", Touched = "touched";
         private bool _secondFlew; // for so long that the game began its glow, 0.47 s
-        private static readonly AccessTools.FieldRef<ChaosEraser, Entity> ComesFrom = AccessTools.FieldRefAccess<ChaosEraser, Entity>("ignoreEntity");
-        private static readonly AccessTools.FieldRef<ChaosEraser, bool> Glows = AccessTools.FieldRefAccess<ChaosEraser, bool>("chargeEffectStarted");
         private const float EndsBefore = 1f; // units, less than TargetCaughtSync.Reach
 
         public CaughtProof(IScenarioHost test) : base(test, false)
         {
             InputCapture.SetScriptedProvider(Poll);
             GuestClaims.BelieveAll = true;
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), prefix: new HarmonyMethod(typeof(CaughtProof), nameof(Heard)) { priority = Priority.First });
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player.UseGraspingEarth), "CreateGraspingWave"), postfix: new HarmonyMethod(typeof(CaughtProof), nameof(WaveMade)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), prefix: new HarmonyMethod(typeof(CaughtProof), nameof(Heard)) { priority = Priority.First });
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player.UseGraspingEarth), nameof(Player.UseGraspingEarth.CreateGraspingWave)), postfix: new HarmonyMethod(typeof(CaughtProof), nameof(WaveMade)));
         }
 
         private static bool AllFree => IsFree(Wizard(0)) && IsFree(Wizard(Guest));
@@ -232,8 +229,8 @@ namespace WolMultiplayer.AutoTest
             if (!_listens)
             {
                 var harmony = new Harmony("wol.autotest.caught");
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(SoundManager), "PlayWithDistAndSPR"), postfix: new HarmonyMethod(typeof(CaughtProof), nameof(Struck)));
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(SoundManager), "PlayAudio"), postfix: new HarmonyMethod(typeof(CaughtProof), nameof(Held)));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(SoundManager), nameof(SoundManager.PlayWithDistAndSPR)), postfix: new HarmonyMethod(typeof(CaughtProof), nameof(Struck)));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(SoundManager), nameof(SoundManager.PlayAudio)), postfix: new HarmonyMethod(typeof(CaughtProof), nameof(Held)));
                 harmony.Patch(AccessTools.DeclaredMethod(FlashSteps, "MoveNext"), prefix: new HarmonyMethod(typeof(CaughtProof), nameof(Flashes)));
             }
             _listens = true;
@@ -285,10 +282,6 @@ namespace WolMultiplayer.AutoTest
 
         private const string PastEnd = "swords-past-end";
         private const float FliesSec = 0.1f, LongerSec = 0.15f, LongerOwnSec = 0.3f; // so short that no sword comes to a wall: from the middle one is there within 0.35 s, and its word comes then; the host's so much longer, less than the guest's patience.
-        // Those of the host's own wizard longer still, as a guest sees its cast about 0.1 s later
-        private static readonly AccessTools.FieldRef<ChaosSwordProjectile, bool> HasTouched = AccessTools.FieldRefAccess<ChaosSwordProjectile, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<ChaosSwordProjectile, bool> IsEnding = AccessTools.FieldRefAccess<ChaosSwordProjectile, bool>("resetQueued");
-        private static readonly AccessTools.FieldRef<Projectile, int> FlyClock = AccessTools.FieldRefAccess<Projectile, int>("flyStopwatchID");
         private static bool _pastPatched, _pastOn;
         private static int _pastCaster;
         private static string _pastOwnClocks = ""; // flight and life of a sword as the game makes it
@@ -332,8 +325,8 @@ namespace WolMultiplayer.AutoTest
                     if (!_pastPatched)
                     {
                         _pastPatched = true;
-                        F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosSwordSummon), "CreateChaosSword"), postfix: new HarmonyMethod(typeof(CaughtProof), nameof(FliesLonger)));
-                        F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosSwordProjectile), "Update"), postfix: new HarmonyMethod(typeof(CaughtProof), nameof(SwordWaits)));
+                        F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosSwordSummon), nameof(Player.UseChaosSwordSummon.CreateChaosSword)), postfix: new HarmonyMethod(typeof(CaughtProof), nameof(FliesLonger)));
+                        F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosSwordProjectile), nameof(ChaosSwordProjectile.Update)), postfix: new HarmonyMethod(typeof(CaughtProof), nameof(SwordWaits)));
                     }
                     if (caster == InputCapture.LocalSlot) Equip(Swords.Id);
                 }
@@ -363,12 +356,12 @@ namespace WolMultiplayer.AutoTest
 
         private static void SwordWaits(ChaosSwordProjectile __instance)
         {
-            if (!_pastOn || NetManager.IsHost || HasTouched(__instance) || IsEnding(__instance) || !ChaosStopwatch.Check(FlyClock(__instance))) return;
+            if (!_pastOn || NetManager.IsHost || __instance.targetHit || __instance.resetQueued || !ChaosStopwatch.Check(__instance.flyStopwatchID)) return;
             _pastWaited++;
             if (__instance.attackBox.collider.enabled) _pastStrikes++;
         }
 
-        private static bool IsStuck(ChaosSwordProjectile sword) => (bool)AccessTools.Field(typeof(ChaosSwordProjectile), "followTarget").GetValue(sword);
+        private static bool IsStuck(ChaosSwordProjectile sword) => sword.followTarget;
 
         private static void PlaceEnemy(Enemy enemy, Vector2 at) => EnemyPlaces.Put(enemy, at);
 
@@ -567,24 +560,23 @@ namespace WolMultiplayer.AutoTest
         private IEnumerator CardLaidAgain()
         {
             var card = PoolManager.GetPoolItem<global::Arcana>("Arcana");
-            var fields = Traverse.Create(card);
-            var picture = fields.Field("animEffect").GetValue<AnimEffect>();
-            fields.Field("objRef").SetValue(null);
-            fields.Field("spawnPlayed").SetValue(true);
-            fields.Field("flipPlayed").SetValue(true);
+            var picture = card.animEffect;
+            card.objRef = null;
+            card.spawnPlayed = true;
+            card.flipPlayed = true;
             picture.ignoreAnimCheck = true; // it stays when it is over
             picture.PlayAnim("SummonEntity", 1f);
             for (int i = 0; i < 3; i++) yield return null;
             bool wasOpen = picture.GetAnimTime() >= 1f;
             card.Spawn();
-            fields.Field("spawnPlayed").SetValue(false);
-            fields.Field("flipPlayed").SetValue(false);
+            card.spawnPlayed = false;
+            card.flipPlayed = false;
             for (int i = 0; i < 3; i++) yield return null;
-            bool early = fields.Field("spawnPlayed").GetValue<bool>();
+            bool early = card.spawnPlayed;
             if (wasOpen && !early) Test.Pass(LaidAgain, "it is laid out first");
             else Test.Fail(LaidAgain, early ? "it turns at once" : "it had not opened before");
             _done++;
-            yield return Within(CardLimitSec, () => fields.Field("flipPlayed").GetValue<bool>());
+            yield return Within(CardLimitSec, () => card.flipPlayed);
             yield return Wait(1f);
         }
 
@@ -620,17 +612,15 @@ namespace WolMultiplayer.AutoTest
 
         private bool _seenInRows, _seenInOne; // numbers that began together: one above the other, or on the same spot
         private const float InOnePlace = 0.4f; // half of HitNumbers.RowHeight
-        private static readonly AccessTools.FieldRef<OverheadNumber, bool> Flies = AccessTools.FieldRefAccess<OverheadNumber, bool>("isRunning");
-        private static readonly AccessTools.FieldRef<OverheadNumber, float> Flown = AccessTools.FieldRefAccess<OverheadNumber, float>("flyTimePercentage");
 
         // The numbers themselves, which fly for half a second. The mod only knows that it meant to put them in rows.
         private void LookAtNumbers()
         {
-            var all = SceneThings.All<OverheadNumber>().Where(number => Flies(number)).ToList();
+            var all = SceneThings.All<OverheadNumber>().Where(number => number.isRunning).ToList();
             for (int i = 0; i < all.Count; i++)
                 for (int j = 0; j < i; j++)
                 {
-                    if (Flown(all[i]) != Flown(all[j])) continue; // one of an earlier frame
+                    if (all[i].flyTimePercentage != all[j].flyTimePercentage) continue; // one of an earlier frame
                     if (Vector2.Distance(all[i].transform.position, all[j].transform.position) < InOnePlace) _seenInOne = true;
                     else _seenInRows = true;
                 }
@@ -966,7 +956,7 @@ namespace WolMultiplayer.AutoTest
             foreach (var rock in SceneThings.All<GraspingEarth>())
             {
                 See(rock, rock.targetEntity!);
-                if (rock.targetEntity == null || RockIsOver(rock)) continue;
+                if (rock.targetEntity == null || rock.durationComplete) continue;
                 if (_rockSince == 0f) _rockSince = Time.time;
                 _rockUntil = Time.time;
                 if (_heldWave == null) continue;
@@ -982,12 +972,10 @@ namespace WolMultiplayer.AutoTest
         private bool _rockFirst;
         private float _rockSince, _rockUntil; // time of the game
         private float RockHeld => _rockUntil - _rockSince;
-        private static readonly AccessTools.FieldRef<GraspingEarth, bool> RockIsOver = AccessTools.FieldRefAccess<GraspingEarth, bool>("durationComplete");
-        private static readonly AccessTools.FieldRef<Player.UseGraspingEarth, GraspingEarthWave> WaveOf = AccessTools.FieldRefAccess<Player.UseGraspingEarth, GraspingEarthWave>("currentWave");
 
         internal static void WaveMade(Player.UseGraspingEarth __instance)
         {
-            var wave = WaveOf(__instance);
+            var wave = __instance.currentWave;
             if (_waitsForWord == null || wave == null) return;
             Diagnostics.SyncRecorder.StepApart("the wave begins later on this screen");
             wave.enabled = false; // before its Start
@@ -1009,13 +997,13 @@ namespace WolMultiplayer.AutoTest
             if (arcana.Id == Rock) { WatchRock(misses); return; }
             foreach (Projectile flying in SceneThings.All(arcana.Type))
             {
-                bool caught = (bool)AccessTools.Field(arcana.Type, "targetHit").GetValue(flying);
+                bool caught = flying switch { AquaPrisonProjectile prison => prison.targetHit, BallLightning ball => ball.targetHit, ChaosEraser eraser => eraser.targetHit, _ => ((ChaosSwordProjectile)flying).targetHit };
                 if (!caught)
                 {
                     // The second one flies as in the game.
-                    if (flying is ChaosEraser second && ComesFrom(second) != null)
+                    if (flying is ChaosEraser second && second.ignoreEntity != null)
                     {
-                        _secondFlew |= Glows(second);
+                        _secondFlew |= second.chargeEffectStarted;
                         continue;
                     }
                     if (_result == Unseen) _result = Nobody;
@@ -1036,7 +1024,7 @@ namespace WolMultiplayer.AutoTest
                     }
                     continue;
                 }
-                var target = (Entity)AccessTools.Field(arcana.Type, arcana.Target).GetValue(flying);
+                var target = flying switch { AquaPrisonProjectile prison => prison.targetEntity, BallLightning ball => ball.targetEntity, ChaosEraser eraser => eraser.hitEntity, _ => ((ChaosSwordProjectile)flying).hitEntity };
                 See(flying, target);
             }
         }

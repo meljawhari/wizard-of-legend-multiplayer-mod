@@ -427,6 +427,7 @@ feature	FanLightning	lightning-rest,lightning-rest-versus	check	fan-back-*	a bol
 feature	FanShots	shots-apart,shots-apart-versus	check	fan-*	the ball of Thunder Fan shoots 14 bolts or 10 on the guest, 11 on the host
 feature	FanShots (in doubt)	lightning-rest,lightning-rest-versus	check	fan-doubt-*	a bolt of Thunder Fan beside a corner of a wall sends lightning back on the guest only, or too late
 feature	DashLine	lightning-rest,lightning-rest-versus	check	dash-line-*	the line of a Lightning Dash grows to its full strength in a long frame
+feature	WizardCopies	landing-cut,landing-cut-versus	check	on-the-spot-*	a friend that was hit as its Water Slam rose dashes away on a guest's screen although it stands on the host's
 feature	LungeWays	landing-cut,landing-cut-versus	check	long-picture-*	the last daggers of a great Freezing Lunge set out behind the wizard when a guest's game stands still right before the stroke
 feature	InReach (rows)	lightning-rest,lightning-rest-versus	check	strike-rows-*	the rows of the Tele Strike signature swap targets and sides on the guest
 feature	ShotPlaceSync	shots-apart,shots-apart-versus	check	aura-host	the lightning of Electric Aura goes 20 degrees another way on the guest
@@ -709,6 +710,7 @@ feature	StatusesBack	statuses-back-plain,statuses-back-plain-versus	check	plain-
 feature	CastRestSync	cast-rest,cast-rest-versus	check	ready-again,spent,next-rests	the relic for the first arcana after a rest was spent on one screen and ready on the other after a cast that only one of them had
 feature	WeaponsBack (a cast that never was)	weapons-back-unbegun,weapons-back-unbegun-versus	check	came-back,rock-went-out	a Chaos Weapon and a rock of Earth Enhance that a basic cast let go fly on the guest's own screen alone when the host's wizard was hit before it met the press
 feature	RefusedAttacks (a box of the pool)	refused-box,refused-box-versus	check	put-away,strikes-once	a box with which a refused cast struck is put away switched on: from its next use on it lies there invisibly until the next floor, and strikes on this screen whoever comes into it
+feature	RefusedAttacks (a name lent to a relic or to Dragon Grade)	refused-name,refused-name-versus	check	stays-*	the shots that a relic adds to a strike go out on their own player's screen, because the arcana whose name they bear was refused shortly before
 feature	RefusedCounts	refused-counts,refused-counts-versus	check	held-one-name,held-no-more	after a strike that the host refused, its wizard strikes once more than its player's, and the dash comes late or never
 feature	WeaponsGo	shots-apart,shots-apart-versus	check	weapon-over-*	chaos weapons whose time is up fly another way on the guest when their wizard turns or comes to rest just then, up to 28 units from the host's; those that a cast lets go fly 0.3 to 0.7 units beside the host's and meet what those pass (weapon-beside-*), and slide aside by the speed with which they hovered (weapon-slides-*)
 feature	StepWays	-	test	ShotAimsTests.EachStepOfASignatureGoesTheWayItsPlayerSaw	a step takes the word of another one

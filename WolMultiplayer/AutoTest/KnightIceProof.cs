@@ -19,8 +19,6 @@ namespace WolMultiplayer.AutoTest
     {
         private const string Room = "IceBossLevel", Kind = "FrostKnight", Ready = "ready", None = "-";
         private const float LimitSec = 20f, StateSec = 3f, SettleSec = 0.4f, Away = 4f, SamePlace = 0.5f, LateInTheSwing = 0.8f, GrownSec = 0.1f;
-        private static readonly AccessTools.FieldRef<FrostKnight.FrostKnightIceShieldState, IceBarrier> Called = AccessTools.FieldRefAccess<FrostKnight.FrostKnightIceShieldState, IceBarrier>("currentIB");
-        private static readonly AccessTools.FieldRef<IceBarrier, IcicleFormEffect> Growing = AccessTools.FieldRefAccess<IceBarrier, IcicleFormEffect>("icicleFormEffect");
         private readonly BoolVarStatMod _survive = new BoolVarStatMod("KnightIce", true, 0);
         private FrostKnight? _knight;
         private int _count;
@@ -148,11 +146,11 @@ namespace WolMultiplayer.AutoTest
             // The knight can still walk on: where it stands belongs to the moment.
             if (_noted == "") _noted = Written(SyncRecorder.IceBegan - (Vector2)knight.transform.position) + ";" + Written(SyncRecorder.IceWritten - (Vector2)knight.transform.position);
             _sinceSec += Time.deltaTime;
-            var barrier = Called(state);
-            if (_sinceSec < GrownSec || barrier == null || Growing(barrier) == null) return;
+            var barrier = state.currentIB;
+            if (_sinceSec < GrownSec || barrier == null || barrier.icicleFormEffect == null) return;
             Vector2 from = knight.transform.position;
             string[] noted = _noted.Split(';');
-            _seen = noted[1] + " " + Written((Vector2)Growing(barrier).transform.position - from) + " " + noted[0];
+            _seen = noted[1] + " " + Written((Vector2)barrier.icicleFormEffect.transform.position - from) + " " + noted[0];
         }
 
         protected override void Judge(bool isHost) { } // the host asks the guest on the way

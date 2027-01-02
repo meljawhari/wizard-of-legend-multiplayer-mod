@@ -25,7 +25,6 @@ namespace WolMultiplayer.AutoTest
         private const int Tries = 3;
         private const string Went = "went";
         private static readonly string[] Tornadoes = { Second, AtItsEnd, OnItsWay };
-        private static readonly AccessTools.FieldRef<Boss.BossDashSkillState, float> DashSec = AccessTools.FieldRefAccess<Boss.BossDashSkillState, float>("dashDuration");
 
         // Both screens.
         private AirBoss.AirBossTornadoDashState? _dash;
@@ -114,8 +113,8 @@ namespace WolMultiplayer.AutoTest
                 _dash = _enemy.fsm.currentState as AirBoss.AirBossTornadoDashState;
                 if (_dash == null) return;
             }
-            if (ReferenceEquals(_enemy.fsm.currentState, _dash)) _went = AttackTouchSync.DashGoes(_dash);
-            var now = ReferenceEquals(_enemy.fsm.currentState, _dash) ? AttackTouchSync.TornadoNow(_dash) : null;
+            if (ReferenceEquals(_enemy.fsm.currentState, _dash)) _went = _dash.dashStarted;
+            var now = ReferenceEquals(_enemy.fsm.currentState, _dash) ? _dash.currentTD : null;
             if (now != null)
             {
                 if (!_isOut) _tornadoes++;
@@ -132,14 +131,14 @@ namespace WolMultiplayer.AutoTest
             _isOut = now != null;
             if (AttackTouchSync.TornadoComesTooLate && _isOut && _tornadoes == 1) Diagnostics.SyncRecorder.StepApart("the word about the tornado waits for the end of its dash");
             if (!Test.IsHostRole || _hasTouched || now == null) return;
-            bool goes = AttackTouchSync.DashGoes(_dash);
-            int dashes = AttackTouchSync.DashesCounted(_dash);
+            bool goes = _dash.dashStarted;
+            int dashes = _dash.dashCounter;
             if (goes && _dashSince < 0f) _dashSince = Time.time;
-            if (order[2] == OnItsWay ? dashes != 2 || !goes : order[2] == Second ? dashes != 1 || goes : dashes != 1 || !goes || Time.time - _dashSince < DashSec(_dash) - AtTheEndSec) return;
+            if (order[2] == OnItsWay ? dashes != 2 || !goes : order[2] == Second ? dashes != 1 || goes : dashes != 1 || !goes || Time.time - _dashSince < _dash.dashDuration - AtTheEndSec) return;
             _hasTouched = true;
             AttackTouchSync.OnlyTheTestsTornado = false;
             foreach (int slot in order[2] == Second ? new[] { 0, Guest } : new[] { 0 })
-                AccessTools.Method(typeof(Attack), "AnnounceCollisionEvent").Invoke(now.attackBox, new object[] { Wizard(slot).hurtBoxTransform.GetComponent<Collider2D>(), Wizard(slot) });
+                now.attackBox.AnnounceCollisionEvent(Wizard(slot).hurtBoxTransform.GetComponent<Collider2D>(), Wizard(slot));
             AttackTouchSync.OnlyTheTestsTornado = true;
         }
     }

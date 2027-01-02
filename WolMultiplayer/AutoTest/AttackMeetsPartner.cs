@@ -34,10 +34,9 @@ namespace WolMultiplayer.AutoTest
         {
             _overPartner.Clear();
             if (_seesPartner) return;
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(OverheadNumber), "Activate"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NumberRises)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(OverheadNumber), nameof(OverheadNumber.Activate)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NumberRises)));
             _seesPartner = true;
         }
-
 
         private static void NumberOfOwn(bool __runOriginal)
         {
@@ -139,8 +138,8 @@ namespace WolMultiplayer.AutoTest
                 if (!isNew) return;
                 if (!_hearsPartner)
                 {
-                    F4Patches.Harmony.Patch(AccessTools.Method(typeof(OverheadNumberPool), "DisplayOverheadNumber"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NumberOfOwn)));
-                    F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayWithDistAndSPR"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(HeavyOfOwn)));
+                    F4Patches.Harmony.Patch(AccessTools.Method(typeof(OverheadNumberPool), nameof(OverheadNumberPool.DisplayOverheadNumber)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(NumberOfOwn)));
+                    F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayWithDistAndSPR)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(HeavyOfOwn)));
                     _hearsPartner = true;
                 }
                 HitNumbers.OverPartner.Clear();

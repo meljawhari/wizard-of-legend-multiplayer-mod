@@ -11,7 +11,7 @@ namespace WolMultiplayer
     // GameController.coopOn travels with it: vanilla sets it from the title menu, which a
     // guest never uses, so a guest kept single-player behaviour (wizard rings, controller
     // claiming, revive rules).
-    [HarmonyPatch(typeof(GameController), "TogglePvpMode")]
+    [HarmonyPatch(typeof(GameController), nameof(GameController.TogglePvpMode))]
     internal static class PvpModePatch
     {
         [HarmonyPostfix]

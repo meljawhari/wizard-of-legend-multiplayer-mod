@@ -30,7 +30,7 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), "AttackTarget"), transpiler: new HarmonyMethod(typeof(AsksDistance), nameof(StabAsks)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), nameof(ThunderRogue.ThunderRogueTeleStrikeState.AttackTarget)), transpiler: new HarmonyMethod(typeof(AsksDistance), nameof(StabAsks)));
         }
 
         private static IEnumerable<CodeInstruction> StabAsks(IEnumerable<CodeInstruction> instructions) =>
@@ -60,12 +60,9 @@ namespace WolMultiplayer
                 : copy.Pictures.Knows(copy.AppliedSeq, picture, StabPicture, Time.unscaledTime) ? true
                 : copy.Pictures.Knows(copy.AppliedSeq, picture, LeftOut, Time.unscaledTime) ? false : (bool?)null;
             float? hosts = null;
-            if (Struck(strike) is Player wizard && wizard.playerID >= 0 && wizard.playerID < NetManager.MaxSlots && PlayerStateSync.HasStreamPos[wizard.playerID])
+            if (strike.hitEntity is Player wizard && wizard.playerID >= 0 && wizard.playerID < NetManager.MaxSlots && PlayerStateSync.HasStreamPos[wizard.playerID])
                 hosts = (PlayerStateSync.LastStreamPos[wizard.playerID] - (Vector2)strike.parent.transform.position).sqrMagnitude;
             return AskedDistance.OfStab(told, here, hosts);
         }
-
-        private static readonly AccessTools.FieldRef<ThunderRogue.ThunderRogueTeleStrikeState, Entity> Struck =
-            AccessTools.FieldRefAccess<ThunderRogue.ThunderRogueTeleStrikeState, Entity>("hitEntity");
     }
 }

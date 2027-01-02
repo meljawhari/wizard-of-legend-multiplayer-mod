@@ -36,17 +36,6 @@ namespace WolMultiplayer
             null, null, null, null, null, "Speak", null, "PointDown", "FlexDown", "Laugh", "IdleArmsCrossed", "TauntEnd", "FistPump", "CrossArms",
         };
 
-        private static readonly AccessTools.FieldRef<Npc, Animator> Body = AccessTools.FieldRefAccess<Npc, Animator>("anim");
-        private static readonly AccessTools.FieldRef<Npc, bool> Speaks = AccessTools.FieldRefAccess<Npc, bool>("isSpeaking");
-        // The game's own notes of what it has shown.
-        private static readonly AccessTools.FieldRef<WardrobeNpc, bool> WardrobeShut = AccessTools.FieldRefAccess<WardrobeNpc, bool>("closeAnimPlayed");
-        private static readonly AccessTools.FieldRef<SpellBookNpc, bool> BookBack = AccessTools.FieldRefAccess<SpellBookNpc, bool>("returnAnimPlayed");
-        private static readonly AccessTools.FieldRef<SpellBookNpc, bool> BookAtPage = AccessTools.FieldRefAccess<SpellBookNpc, bool>("openAnimPlayed");
-        private static readonly AccessTools.FieldRef<JukeboxNpc, bool> TrackChanged = AccessTools.FieldRefAccess<JukeboxNpc, bool>("trackChanged");
-        private static readonly AccessTools.FieldRef<JukeboxNpc, Vector2> NotesAt = AccessTools.FieldRefAccess<JukeboxNpc, Vector2>("fxPosition");
-        private static readonly System.Reflection.MethodInfo EmitNote = AccessTools.Method(typeof(JukeboxNpc), "EmitNote");
-        private static readonly AccessTools.FieldRef<MimicNpc, bool> ChestShut = AccessTools.FieldRefAccess<MimicNpc, bool>("closed");
-
         private static readonly KeeperUse[] _uses = new KeeperUse[NetManager.MaxSlots]; // the own one as it was told
         private static readonly Npc?[] _here = new Npc?[Kinds.Length];
         private static readonly float[] _nextLook = new float[Kinds.Length], _ownUntil = new float[Kinds.Length];
@@ -74,25 +63,25 @@ namespace WolMultiplayer
             yield return () =>
             {
                 foreach (var kind in new[] { typeof(LoadoutNpc), typeof(WardrobeNpc), typeof(SpellBookNpc) })
-                    h.Patch(AccessTools.DeclaredMethod(kind, "Interacted"), prefix: Own(nameof(SpokenTo)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(MimicNpc), "InteractEvent"), prefix: Own(nameof(ChestSpokenTo)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(JukeboxNpc), "Interacted"), prefix: Own(nameof(JukeboxSpokenTo)));
+                    h.Patch(AccessTools.DeclaredMethod(kind, nameof(SpellBookNpc.Interacted)), prefix: Own(nameof(SpokenTo)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(MimicNpc), nameof(MimicNpc.InteractEvent)), prefix: Own(nameof(ChestSpokenTo)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(JukeboxNpc), nameof(JukeboxNpc.Interacted)), prefix: Own(nameof(JukeboxSpokenTo)));
             };
             yield return () =>
             {
-                h.Patch(AccessTools.DeclaredMethod(typeof(JukeboxNpc), "SelectAlbum"), postfix: Own(nameof(AlbumChosen)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(MirrorNpc), "Interacted"), prefix: Own(nameof(PoserSpokenTo)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(BossNpc), "HandleConditionalInteraction"), prefix: Own(nameof(PoserSpokenTo)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(JukeboxNpc), nameof(JukeboxNpc.SelectAlbum)), postfix: Own(nameof(AlbumChosen)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(MirrorNpc), nameof(MirrorNpc.Interacted)), prefix: Own(nameof(PoserSpokenTo)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(BossNpc), nameof(BossNpc.HandleConditionalInteraction)), prefix: Own(nameof(PoserSpokenTo)));
                 foreach (var kind in new[] { typeof(MirrorNpc), typeof(BossNpc) })
-                    h.Patch(AccessTools.DeclaredMethod(kind, "Exiting"), postfix: Own(nameof(PoserLeft)));
+                    h.Patch(AccessTools.DeclaredMethod(kind, nameof(BossNpc.Exiting)), postfix: Own(nameof(PoserLeft)));
             };
             yield return () =>
             {
                 foreach (var kind in new[] { typeof(WardrobeNpc), typeof(SpellBookNpc) })
-                    h.Patch(AccessTools.DeclaredMethod(kind, "Exiting"), prefix: Own(nameof(ExitingPrefix)), finalizer: Own(nameof(ExitingFinalizer)));
-                h.Patch(AccessTools.PropertyGetter(typeof(PlayerRoomUI), "WardrobeIsOpen"), postfix: Own(nameof(WardrobeIsOpen)));
-                h.Patch(AccessTools.PropertyGetter(typeof(PlayerRoomUI), "SpellBookIsOpen"), postfix: Own(nameof(BookIsOpen)));
-                h.Patch(AccessTools.PropertyGetter(typeof(PlayerRoomUI), "SpellBookElementChosen"), postfix: Own(nameof(BookIsAtPage)));
+                    h.Patch(AccessTools.DeclaredMethod(kind, nameof(SpellBookNpc.Exiting)), prefix: Own(nameof(ExitingPrefix)), finalizer: Own(nameof(ExitingFinalizer)));
+                h.Patch(AccessTools.PropertyGetter(typeof(PlayerRoomUI), nameof(PlayerRoomUI.WardrobeIsOpen)), postfix: Own(nameof(WardrobeIsOpen)));
+                h.Patch(AccessTools.PropertyGetter(typeof(PlayerRoomUI), nameof(PlayerRoomUI.SpellBookIsOpen)), postfix: Own(nameof(BookIsOpen)));
+                h.Patch(AccessTools.PropertyGetter(typeof(PlayerRoomUI), nameof(PlayerRoomUI.SpellBookElementChosen)), postfix: Own(nameof(BookIsAtPage)));
             };
         }
 
@@ -144,7 +133,7 @@ namespace WolMultiplayer
             GiveBack(__instance);
             if (!NetManager.SessionActive || ___isSpeaking) return;
             // An open one jumps, but not while it still does something else. Then it is only spoken to.
-            if (ChestShut(__instance) || AnimationExtension.AnimPlayed(Body(__instance), 1f)) Greets(__instance);
+            if (__instance.closed || AnimationExtension.AnimPlayed(__instance.anim, 1f)) Greets(__instance);
             else _spokenTo = __instance;
         }
 
@@ -195,9 +184,9 @@ namespace WolMultiplayer
                 finally { _ownOnly = false; }
             }
             if (use.Keeper != Keeper.None) return use;
-            var spokenTo = _spokenTo != null && Speaks(_spokenTo) && !_lent ? KindOf(_spokenTo) : Keeper.None;
+            var spokenTo = _spokenTo != null && _spokenTo.isSpeaking && !_lent ? KindOf(_spokenTo) : Keeper.None;
             // It dances until the player walks away and the new album plays (JukeboxNpc.HandleTransition).
-            if (_ownDance != null && !TrackChanged(_ownDance) && !SoundManager.BGMTransitionInProgress) _ownDance = null;
+            if (_ownDance != null && !_ownDance.trackChanged && !SoundManager.BGMTransitionInProgress) _ownDance = null;
             if (_ownDance != null && (spokenTo == Keeper.None || spokenTo == Keeper.Jukebox)) use = new KeeperUse { Keeper = Keeper.Jukebox, Stage = KeeperStage.Open };
             else if (spokenTo != Keeper.None) use = new KeeperUse { Keeper = spokenTo, Stage = KeeperStage.Talk };
             return use;
@@ -212,8 +201,8 @@ namespace WolMultiplayer
             for (int kind = 0; kind < _opensNext.Length; kind++)
                 if (_opensNext[kind]) OpensAfterGreeting((Keeper)kind);
             // Somebody opened it before this screen had it.
-            if (!_opensNext[(int)Keeper.Wardrobe] && FriendsHaveOpen(Keeper.Wardrobe) && Here(Keeper.Wardrobe) is WardrobeNpc wardrobe && WardrobeShut(wardrobe)) Opens(wardrobe);
-            if (!_opensNext[(int)Keeper.Book] && FriendsHaveOpen(Keeper.Book) && Here(Keeper.Book) is SpellBookNpc book && BookBack(book)) Opens(book);
+            if (!_opensNext[(int)Keeper.Wardrobe] && FriendsHaveOpen(Keeper.Wardrobe) && Here(Keeper.Wardrobe) is WardrobeNpc wardrobe && wardrobe.closeAnimPlayed) Opens(wardrobe);
+            if (!_opensNext[(int)Keeper.Book] && FriendsHaveOpen(Keeper.Book) && Here(Keeper.Book) is SpellBookNpc book && book.returnAnimPlayed) Opens(book);
             StrikePoses();
             Dance();
         }
@@ -252,31 +241,31 @@ namespace WolMultiplayer
             _greeted[(int)kind] = true;
             _greeting[(int)kind].Begins(Time.frameCount);
             string pose = GreetingOf(kind);
-            if (keeper is MimicNpc chest && ChestShut(chest))
+            if (keeper is MimicNpc chest && chest.closed)
             {
                 pose = "Open";
-                ChestShut(chest) = false;
+                chest.closed = false;
             }
-            Body(keeper).Play(pose, -1, 0f);
+            keeper.anim.Play(pose, -1, 0f);
         }
 
         private static void Opens(Npc keeper)
         {
             _greeted[(int)KindOf(keeper)] = false;
-            Body(keeper).Play(keeper is WardrobeNpc ? "Open" : "Straighten", -1, 0f);
-            if (keeper is WardrobeNpc wardrobe) WardrobeShut(wardrobe) = false;
-            if (keeper is SpellBookNpc book) BookBack(book) = BookAtPage(book) = false; // the game then opens it at a page and puts it back
+            keeper.anim.Play(keeper is WardrobeNpc ? "Open" : "Straighten", -1, 0f);
+            if (keeper is WardrobeNpc wardrobe) wardrobe.closeAnimPlayed = false;
+            if (keeper is SpellBookNpc book) book.returnAnimPlayed = book.openAnimPlayed = false; // the game then opens it at a page and puts it back
         }
 
         // As JukeboxNpc.SelectAlbum, without the music and the picture of the album, which are the friend's own.
         private static void ShowNewAlbum(JukeboxNpc jukebox)
         {
-            NotesAt(jukebox) = jukebox.transform.position + Vector3.up;
+            jukebox.fxPosition = jukebox.transform.position + Vector3.up;
             jukebox.PlayDefaultEmote();
-            Body(jukebox).Play("Dance", -1, 0f);
+            jukebox.anim.Play("Dance", -1, 0f);
             FriendSounds.Play("StandardChestSpawn", jukebox.transform);
             for (int i = 0; i < 5; i++)
-                PoolManager.GetPoolItem<ParticleEffect>("SparkleAura").Emit(3, NotesAt(jukebox) + new Vector2(UnityEngine.Random.Range(-0.75f, 0.75f), 0.25f),
+                PoolManager.GetPoolItem<ParticleEffect>("SparkleAura").Emit(3, jukebox.fxPosition + new Vector2(UnityEngine.Random.Range(-0.75f, 0.75f), 0.25f),
                     ParticleEffectOverrides.LayerOverlayDoodad, null, 0f, null, null);
         }
 
@@ -289,17 +278,17 @@ namespace WolMultiplayer
             _dances = friends;
             if (!friends)
             {
-                if (_ownDance == null) Body(jukebox).Play("Idle");
+                if (_ownDance == null) jukebox.anim.Play("Idle");
                 return;
             }
-            if (Stands(jukebox, "Idle")) Body(jukebox).Play("Dance", -1, 0f);
+            if (Stands(jukebox, "Idle")) jukebox.anim.Play("Dance", -1, 0f);
             if (Time.time < _nextNote) return;
             _nextNote = Time.time + NoteSec;
-            NotesAt(jukebox) = jukebox.transform.position + Vector3.up;
-            EmitNote.Invoke(jukebox, null);
+            jukebox.fxPosition = jukebox.transform.position + Vector3.up;
+            jukebox.EmitNote();
         }
 
-        private static bool Stands(Npc npc, string pose) => Body(npc).GetCurrentAnimatorStateInfo(0).IsName(pose);
+        private static bool Stands(Npc npc, string pose) => npc.anim.GetCurrentAnimatorStateInfo(0).IsName(pose);
 
         // The mirror and the bosses. While the own player speaks to them the game does it.
         private static void StrikePoses()
@@ -313,12 +302,12 @@ namespace WolMultiplayer
                 var npc = Here((Keeper)kind);
                 if (npc == null) continue;
                 _posed[kind] = friends;
-                if (npc == _spokenTo && Speaks(npc)) continue;
-                if (!friends) Body(npc).Play(npc is MirrorNpc ? "Float" : "Idle");
+                if (npc == _spokenTo && npc.isSpeaking) continue;
+                if (!friends) npc.anim.Play(npc is MirrorNpc ? "Float" : "Idle");
                 else if (!Stands(npc, pose))
                 {
                     if (npc is MirrorNpc mirror) NpcCompany.SpeaksAlready(mirror);
-                    Body(npc).Play(pose);
+                    npc.anim.Play(pose);
                 }
             }
         }
@@ -344,7 +333,7 @@ namespace WolMultiplayer
 #endif
 
         private static bool LooksOpen(Npc keeper) => !_greeted[(int)KindOf(keeper)]
-            && !(keeper is WardrobeNpc wardrobe ? WardrobeShut(wardrobe) : keeper is SpellBookNpc book && BookBack(book));
+            && !(keeper is WardrobeNpc wardrobe ? wardrobe.closeAnimPlayed : keeper is SpellBookNpc book && book.returnAnimPlayed);
 
         private static bool FriendsHaveOpen(Keeper keeper, KeeperStage least = KeeperStage.Open)
         {
@@ -389,14 +378,14 @@ namespace WolMultiplayer
 
         internal static void Lend(Npc chest)
         {
-            if (Speaks(chest)) return;
+            if (chest.isSpeaking) return;
             _lent = ChestIsUsed(chest);
-            if (_lent) Speaks(chest) = true;
+            if (_lent) chest.isSpeaking = true;
         }
 
         internal static bool ChestIsUsed(Npc chest)
         {
-            if (Speaks(chest)) return true;
+            if (chest.isSpeaking) return true;
             int own = InputCapture.LocalSlot;
             for (int slot = 0; slot < _uses.Length; slot++)
                 if (slot != own && _uses[slot].Keeper == Keeper.Chest) return true;
@@ -407,7 +396,7 @@ namespace WolMultiplayer
         {
             if (!_lent) return;
             _lent = false;
-            Speaks(chest) = false;
+            chest.isSpeaking = false;
         }
 
         // ---- which is which ----

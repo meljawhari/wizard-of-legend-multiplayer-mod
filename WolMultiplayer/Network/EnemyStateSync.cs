@@ -463,7 +463,7 @@ namespace WolMultiplayer.Network
                     netId.Span.Enter(Time.time, Time.frameCount);
                     netId.StateSinceReal = Time.unscaledTime;
                     netId.Choice = ChoiceOf(netId, fsm.currentState, fsm.GetState(target));
-                    if (fsm.GetState(target) is Enemy.DashState dash) netId.Goal = StateMemory.Goal(dash, DashGoal(dash));
+                    if (fsm.GetState(target) is Enemy.DashState dash) netId.Goal = StateMemory.Goal(dash, dash.destinationPosition);
                     if (ReckonsFromHere(fsm.GetState(target))) TellLetOff(netId, new LetOff { State = netId.StateSeq, Part = LetOff.Begins, X = netId.Entity.transform.position.x, Y = netId.Entity.transform.position.y });
                     else if (!isPut && BeginsOnTheWay(netId, fsm.GetState(target))) TellLetOff(netId, new LetOff { State = netId.StateSeq, Part = LetOff.Begins, X = netId.Entity.transform.position.x, Y = netId.Entity.transform.position.y }, EnemyTrack.Interrupts(target));
                     else if (EnemyTrack.Interrupts(target) && netId.Stopped.Again(netId.StateSeq, Time.unscaledTime, out var first)) HostTell(MsgType.LetOff, first.Write());
@@ -518,7 +518,7 @@ namespace WolMultiplayer.Network
                     }
                     // An ordinary swing that had sounded, whatever comes after it but a blow, which says so by itself (Choice). Told by the length of the attack alone, one that
                     // ended a frame or two after its sound was in doubt, and in doubt there was none (last-shots 2026-12-30_14-47-12, 44.2 s: a knight, 37 ms).
-                    if (netId.GoalNumber == 0 && !EnemyTrack.Interrupts(target) && fsm.currentState is Enemy.AttackState swung && !(netId.Entity is MimicEnemy) && SwingSounded(swung))
+                    if (netId.GoalNumber == 0 && !EnemyTrack.Interrupts(target) && fsm.currentState is Enemy.AttackState swung && !(netId.Entity is MimicEnemy) && swung.soundPlayed)
                     {
                         netId.GoalNumber = EnemyStateEntry.VolleyGoal;
                         netId.GoalHeading = EnemyStateEntry.BowHeard;
@@ -576,9 +576,6 @@ namespace WolMultiplayer.Network
             return false;
         }
 
-        private static readonly AccessTools.FieldRef<SuperRogue, Enemy.SkillState> Healing =
-            AccessTools.FieldRefAccess<SuperRogue, Enemy.SkillState>("regenState");
-
         // A state can be over before a message tells of it: an archer that dashes a short way shoots after 0.03 s. The
         // glow, the smoke and the burst with which it began were then missing on the guests, and a body that had
         // teleported slid there. A metal orb of the lightning boss bursts in the frame after he says so. An earth mage's boulder and an earth
@@ -624,7 +621,7 @@ namespace WolMultiplayer.Network
             if (netId.LetOff.StillCounts(Time.time) && !(netId.Choice && netId.Entity is Lancer && state is Enemy.AttackState)) return false;
             if (ToldOnceItRan(state)) return (ran || state is Enemy.SkillState skill && HasLetOff(skill)) && !ArcherVolley.CameToNothing(state, netId); // a coffin's circle is there as it begins
             // An ordinary swing only once it has sounded, by the game's clock (Rogue) or by its picture (a lancer: LancerAttackWindup), else for each one that a blow stops at once a guest would hear of nothing.
-            if (state is Enemy.AttackState swing) return SwingSounded(swing) || netId.SoundedSeq == netId.StateSeq;
+            if (state is Enemy.AttackState swing) return swing.soundPlayed || netId.SoundedSeq == netId.StateSeq;
             return AttackBeats.Counts(state) && !AttackBeats.NothingYet(state, StepsOf(netId, state, out byte notes), notes);
         }
 
@@ -646,41 +643,30 @@ namespace WolMultiplayer.Network
             if (EnemyTrack.Interrupts(next.name)) return netId.LetOff.CameOff;
             if (current is Archer.ArcherAttackSkillState) return !ArcherVolley.CameToNothing(current, netId); // see CameToNothing below
             if (current is Lancer.LancerLeapAttackState leap) return LancerJump.StepsOf(leap) > 0;
-            return netId.Entity is SuperRogue rogue && next is SuperRogue.SuperRogueStealthState ? Healing(rogue).IsReady()
+            return netId.Entity is SuperRogue rogue && next is SuperRogue.SuperRogueStealthState ? rogue.regenState.IsReady()
                 : StateMemory.IsLaterPart(next);
         }
 
         private static bool CameOff(EnemyNetId netId, IState? current) =>
             current is SuperCoffin.SuperCoffinJumpAttackState jump ? CoffinJump.LandsAnyway(jump)
-            : current is OrbChargeFamiliar.OrbChargeAttackState rush ? Rushes(rush)
+            : current is OrbChargeFamiliar.OrbChargeAttackState rush ? rush.attackStarted
             : current is Enemy.SkillState skill ? HasLetOff(skill) // the blow after it says the same
             : current is MimicEnemy.MimicAttackState ? netId.HasBitten // it sounds as it begins
-            : current is Enemy.AttackState swing ? SwingSounded(swing) // for the news of a death (LastSwingSounds)
+            : current is Enemy.AttackState swing ? swing.soundPlayed // for the news of a death (LastSwingSounds)
             : current != null && EnemyTrack.Interrupts(current.name) && netId.Choice;
-
-        // A summoner's orb winds up and rushes off with a burst of air and a sound. Hit 16 ms after that, it had none on two guests
-        // (playthrough-loop 2026-12-28_10-42-21, 623.6 s).
-        private static readonly AccessTools.FieldRef<OrbChargeFamiliar.OrbChargeAttackState, bool> Rushes =
-            AccessTools.FieldRefAccess<OrbChargeFamiliar.OrbChargeAttackState, bool>("attackStarted");
-        private static readonly AccessTools.FieldRef<OrbChargeFamiliar.OrbChargeAttackState, ChaosQuickStopwatch> RushWaits =
-            AccessTools.FieldRefAccess<OrbChargeFamiliar.OrbChargeAttackState, ChaosQuickStopwatch>("chargeStopwatch");
 
         // The rush ends with dust and a sound of its own. Hit a frame before that, the host's orb had neither, and the copies, up to two frames longer in
         // their rush, had both (playthrough-fire 2026-12-28_15-03-34, 737.7 s, both guests).
         private const byte Done = 1, RushOver = Done;
-        private static readonly AccessTools.FieldRef<OrbChargeFamiliar.OrbChargeAttackState, bool> RushIsOver =
-            AccessTools.FieldRefAccess<OrbChargeFamiliar.OrbChargeAttackState, bool>("attackComplete");
-        private static readonly AccessTools.FieldRef<Movement, float> DashTimer = AccessTools.FieldRefAccess<Movement, float>("dashTimer");
-        private static readonly AccessTools.FieldRef<Movement, bool> DashBegun = AccessTools.FieldRefAccess<Movement, bool>("dashInitiated");
 
         // An earth mage's rock is there half a second before it is thrown, and a blow said only that it was there. Hit 50 ms before the throw, the host's went out in
         // its hands, and both guests' mages, up to 53 ms longer in their attack, threw theirs (playthrough 2026-12-28_18-04-39, 365.2 s).
         private const byte RockThrown = Done;
 
-        private static byte RushNotes(IState? state) => state is OrbChargeFamiliar.OrbChargeAttackState rush && RushIsOver(rush) ? RushOver
+        private static byte RushNotes(IState? state) => state is OrbChargeFamiliar.OrbChargeAttackState rush && rush.attackComplete ? RushOver
             : state is EarthMage.EarthMageShootRockState rock && rock.windupComplete ? RockThrown
-            : state is Cyclops.CyclopsAttackState eye && BeamHums(BeamOf(CyclopsOf(eye))) ? BeamHeard
-            : state is SuperArcher.SuperArcherSpreadShotState fan && FanSounded(fan) ? FanHeard : (byte)0;
+            : state is Cyclops.CyclopsAttackState eye && BeamHums(eye.parent.currentLaser) ? BeamHeard
+            : state is SuperArcher.SuperArcherSpreadShotState fan && fan.drawSoundPlayed ? FanHeard : (byte)0;
 
         // The draw of a super archer's fan, as of the other bows (EnemyStateEntry.HeardTheBow). See SoundOfTheFan.
         private const byte FanHeard = Done;
@@ -688,20 +674,19 @@ namespace WolMultiplayer.Network
         // A cyclops's beam hums from its first Update on, one frame after it came out. Hit in the frame in which it came out, the host's was gone before that, and the
         // copy's, which went on for two frames more, stood there for 72 ms and hummed (attack-meets-1 2026-12-29_21-45-21, 164.1 s).
         private const byte BeamHeard = Done;
-        private static readonly Type ShootType = AccessTools.Inner(typeof(Laser), "ShootState");
-        private static readonly System.Reflection.FieldInfo BeamHum = AccessTools.Field(ShootType, "beamAudio");
+        private static readonly Type ShootType = typeof(Laser.ShootState);
 
         private static bool BeamHums(Laser laser) =>
-            laser != null && LaserFsm(laser)?.currentState is IState shoot && shoot.GetType() == ShootType && BeamHum.GetValue(shoot) is AudioSource hum && hum != null;
+            laser != null && laser.fsm?.currentState is IState shoot && shoot.GetType() == ShootType && ((Laser.ShootState)shoot).beamAudio is AudioSource hum && hum != null;
 
         // Guest: the copy's beam is out, and all that the host's had of it has been shown.
         private static bool BeamIsOver(EnemyNetId puppet) =>
             !puppet.StateDone && puppet.Entity.fsm!.currentState is Cyclops.CyclopsAttackState eye
-            && LateAttack.HadOnlyItsBeginning(BeamIsOut(BeamOf(CyclopsOf(eye))), NotesAtItsEnd(puppet), BeamHeard);
+            && LateAttack.HadOnlyItsBeginning(BeamIsOut(eye.parent.currentLaser), NotesAtItsEnd(puppet), BeamHeard);
 
         // Guest: the copy would throw its rock now, and the host's was hit or killed before that.
         private static bool RockStaysHeld(EnemyNetId puppet, IState state) =>
-            state is EarthMage.EarthMageShootRockState rock && BoulderMade(rock) && !rock.windupComplete && ChaosStopwatch.Check(rock.windupStopwatchID)
+            state is EarthMage.EarthMageShootRockState rock && rock.isSummoned && !rock.windupComplete && ChaosStopwatch.Check(rock.windupStopwatchID)
             && NotesAtItsEnd(puppet) is byte notes && notes != RockThrown;
 
         // Guest: what the host's enemy had noted as a blow, its death or a call of its summoner ended the attack that the copy is still in. None: that has not been heard of.
@@ -717,16 +702,16 @@ namespace WolMultiplayer.Network
         // Guest: the host's rush had come to its end before the blow or the death, so the copy's does now. An earth mage's rock is thrown.
         private static void EndRush(EnemyNetId netId, byte notes)
         {
-            if (notes == RockThrown && !netId.StateDone && netId.Entity.fsm!.currentState is EarthMage.EarthMageShootRockState rock && BoulderMade(rock) && !rock.windupComplete)
+            if (notes == RockThrown && !netId.StateDone && netId.Entity.fsm!.currentState is EarthMage.EarthMageShootRockState rock && rock.isSummoned && !rock.windupComplete)
             {
                 ChaosStopwatch.Stop(rock.windupStopwatchID);
                 RunState(netId, fixedStep: false, justBegun: true);
                 if (rock.windupComplete) netId.AppliedFrame = Time.frameCount; // it flies off before the blow
                 return;
             }
-            if (notes != RushOver || netId.StateDone || !(netId.Entity.fsm!.currentState is OrbChargeFamiliar.OrbChargeAttackState rush) || !Rushes(rush) || RushIsOver(rush)) return;
-            DashBegun(netId.Entity.movement) = true;
-            DashTimer(netId.Entity.movement) = 0f;
+            if (notes != RushOver || netId.StateDone || !(netId.Entity.fsm!.currentState is OrbChargeFamiliar.OrbChargeAttackState rush) || !rush.attackStarted || rush.attackComplete) return;
+            netId.Entity.movement.dashInitiated = true;
+            netId.Entity.movement.dashTimer = 0f;
             RunState(netId, fixedStep: true, justBegun: true);
         }
 
@@ -746,7 +731,7 @@ namespace WolMultiplayer.Network
 
         // A mage's wind-up counts as complete only after the last of its shots, an archer's never.
         private static bool HasLetOff(Enemy.SkillState skill) =>
-            skill.windupComplete && !HadAllItCalls(skill) || skill is Mage.BaseSpreadShotState volley && Initialized(volley) || ArcherVolley.StepsOf(skill) > 0
+            skill.windupComplete && !HadAllItCalls(skill) || skill is Mage.BaseSpreadShotState volley && volley.attackInitalized || ArcherVolley.StepsOf(skill) > 0
             || skill is Lancer.LancerLeapAttackState leap && LancerJump.Jumped(leap) || GroundAims.HasMadeItsBlast(skill)
             || HasShownSomething(skill);
 
@@ -757,59 +742,38 @@ namespace WolMultiplayer.Network
         // hummed on no guest's screen (playthrough-earth 2026-12-28_11-56-16, 930.4 s, twice).
         private static bool HasShownSomething(Enemy.SkillState skill) =>
             skill is Cyclops.CyclopsAttackState beams && BeamIsOut(beams)
-            || skill is EarthMage.EarthMageShootRockState rock && BoulderMade(rock)
-            || skill is ThunderRogue.ThunderRogueLightningMoveState strike && HasArrived(strike)
-            || skill is FrostLancer.FrostLancerIceBeamState beam && BeamStarted(beam)
-            || skill is BlobRoller.BlobRollState roll && Hums(roll) != null || HasSetOff(skill);
+            || skill is EarthMage.EarthMageShootRockState rock && rock.isSummoned
+            || skill is ThunderRogue.ThunderRogueLightningMoveState strike && strike.moveCompleted
+            || skill is FrostLancer.FrostLancerIceBeamState beam && beam.beamStarted
+            || skill is BlobRoller.BlobRollState roll && roll.spinAudio != null || HasSetOff(skill);
 
         // These strike in the moment in which this is set, with their sound, but call their wind-up complete only when all is done. A thunder lancer was hit 32 ms
         // after its thrust began, and no guest saw the thrust, which hurts (playthrough-loop 2026-12-28_12-45-02, 882.5 s, both guests).
-        private static readonly Dictionary<Type, System.Reflection.FieldInfo> SetOffBy = new Dictionary<Type, System.Reflection.FieldInfo>
+        private static readonly Dictionary<Type, Func<IState, bool>> SetOffBy = new Dictionary<Type, Func<IState, bool>>
         {
-            { typeof(Enemy.LungeState), AccessTools.Field(typeof(Enemy.LungeState), "lungeStarted") }, // rogue, knights, spike spider
-            { typeof(ThunderLancer.ThunderLancerPiercingShockState), AccessTools.Field(typeof(ThunderLancer.ThunderLancerPiercingShockState), "dashStarted") },
-            { typeof(ThunderKnight.ThunderKnightThunderChargeState), AccessTools.Field(typeof(ThunderKnight.ThunderKnightThunderChargeState), "dashStarted") },
-            { typeof(ThunderRogue.ThunderRogueTeleStabState), AccessTools.Field(typeof(ThunderRogue.ThunderRogueTeleStabState), "lsThrown") },
-            { typeof(WindLancer.WindLancerWindLanceState), AccessTools.Field(typeof(WindLancer.WindLancerWindLanceState), "dashStarted") },
-            { typeof(WindLancer.WindLancerWindFlurryState), AccessTools.Field(typeof(WindLancer.WindLancerWindFlurryState), "attackStarted") },
-            { typeof(WindRogue.WindRogueWindShurikenState), AccessTools.Field(typeof(WindRogue.WindRogueWindShurikenState), "shotStarted") },
-            { typeof(WindRogue.WindRogueSlicingBarrageState), AccessTools.Field(typeof(WindRogue.WindRogueSlicingBarrageState), "sliceStarted") },
+            { typeof(Enemy.LungeState), state => ((Enemy.LungeState)state).lungeStarted }, // rogue, knights, spike spider
+            { typeof(ThunderLancer.ThunderLancerPiercingShockState), state => ((ThunderLancer.ThunderLancerPiercingShockState)state).dashStarted },
+            { typeof(ThunderKnight.ThunderKnightThunderChargeState), state => ((ThunderKnight.ThunderKnightThunderChargeState)state).dashStarted },
+            { typeof(ThunderRogue.ThunderRogueTeleStabState), state => ((ThunderRogue.ThunderRogueTeleStabState)state).lsThrown },
+            { typeof(WindLancer.WindLancerWindLanceState), state => ((WindLancer.WindLancerWindLanceState)state).dashStarted },
+            { typeof(WindLancer.WindLancerWindFlurryState), state => ((WindLancer.WindLancerWindFlurryState)state).attackStarted },
+            { typeof(WindRogue.WindRogueWindShurikenState), state => ((WindRogue.WindRogueWindShurikenState)state).shotStarted },
+            { typeof(WindRogue.WindRogueSlicingBarrageState), state => ((WindRogue.WindRogueSlicingBarrageState)state).sliceStarted },
             // These three were found by the check in tools/PatchCheck/SettingOff.cs, not by a run. The first dashes twice, and the flag is off between the two.
-            { typeof(Enemy.DiagonalDashState), AccessTools.Field(typeof(Enemy.DiagonalDashState), "dashEffectPlayed") },
-            { typeof(SuperLancer.SuperLancerRainLanceState), AccessTools.Field(typeof(SuperLancer.SuperLancerRainLanceState), "hasJumped") },
-            { typeof(SuperArcher.SuperArcherSpreadShotState), AccessTools.Field(typeof(SuperArcher.SuperArcherSpreadShotState), "projectileReleased") },
+            { typeof(Enemy.DiagonalDashState), state => ((Enemy.DiagonalDashState)state).dashEffectPlayed },
+            { typeof(SuperLancer.SuperLancerRainLanceState), state => ((SuperLancer.SuperLancerRainLanceState)state).hasJumped },
+            { typeof(SuperArcher.SuperArcherSpreadShotState), state => ((SuperArcher.SuperArcherSpreadShotState)state).projectileReleased },
         };
 
         // The bolts of a thunder archer's spread come one after another, and the wind-up is complete after the last.
-        private static readonly AccessTools.FieldRef<ThunderArcher.ThunderArcherThunderSpreadState, int> BoltsMade =
-            AccessTools.FieldRefAccess<ThunderArcher.ThunderArcherThunderSpreadState, int>("atkCounter");
 
-        internal static bool HasSetOff(IState state) => state is ThunderArcher.ThunderArcherThunderSpreadState spread ? BoltsMade(spread) > 0 :
-            (SetOffBy.TryGetValue(state.GetType(), out var set) || state is Enemy.LungeState && SetOffBy.TryGetValue(typeof(Enemy.LungeState), out set)) && (bool)set.GetValue(state);
-
-        internal static readonly AccessTools.FieldRef<BlobRoller.BlobRollState, AudioSource> Hums =
-            AccessTools.FieldRefAccess<BlobRoller.BlobRollState, AudioSource>("spinAudio");
-
-        // A frost lancer's beam grows for a while after it starts, and only then is the wind-up complete. Hit 33 ms after the start, it had started on no
-        // guest's screen (playthrough-loop 2026-12-28_10-42-21, 1874.5 s).
-        private static readonly AccessTools.FieldRef<FrostLancer.FrostLancerIceBeamState, bool> BeamStarted =
-            AccessTools.FieldRefAccess<FrostLancer.FrostLancerIceBeamState, bool>("beamStarted");
-
-        private static readonly AccessTools.FieldRef<ThunderRogue.ThunderRogueLightningMoveState, bool> HasArrived =
-            AccessTools.FieldRefAccess<ThunderRogue.ThunderRogueLightningMoveState, bool>("moveCompleted");
+        internal static bool HasSetOff(IState state) => state is ThunderArcher.ThunderArcherThunderSpreadState spread ? spread.atkCounter > 0 :
+            (SetOffBy.TryGetValue(state.GetType(), out var set) || state is Enemy.LungeState && SetOffBy.TryGetValue(typeof(Enemy.LungeState), out set)) && set(state);
 
         /// <summary>A cyclops's beam goes by a clock of its own, not by one of the attack.</summary>
-        internal static bool BeamIsOut(Cyclops.CyclopsAttackState attack) => BeamIsOut(BeamOf(CyclopsOf(attack)));
+        internal static bool BeamIsOut(Cyclops.CyclopsAttackState attack) => BeamIsOut(attack.parent.currentLaser);
 
-        private static bool BeamIsOut(Laser laser) => laser != null && LaserFsm(laser) is FSM beam && beam.currentStateName.Contains("Shoot");
-
-        private static readonly AccessTools.FieldRef<Cyclops, Laser> BeamOf = AccessTools.FieldRefAccess<Cyclops, Laser>("currentLaser");
-        private static readonly AccessTools.FieldRef<Laser, FSM> LaserFsm = AccessTools.FieldRefAccess<Laser, FSM>("fsm");
-
-        private static readonly AccessTools.FieldRef<Cyclops.CyclopsAttackState, Cyclops> CyclopsOf =
-            AccessTools.FieldRefAccess<Cyclops.CyclopsAttackState, Cyclops>("parent");
-        internal static readonly AccessTools.FieldRef<EarthMage.EarthMageShootRockState, bool> BoulderMade =
-            AccessTools.FieldRefAccess<EarthMage.EarthMageShootRockState, bool>("isSummoned");
+        private static bool BeamIsOut(Laser laser) => laser != null && laser.fsm is FSM beam && beam.currentStateName.Contains("Shoot");
 
         private static bool CountsSteps(IState? attack) =>
             attack is Mage.BaseSpreadShotState || ArcherVolley.Counts(attack) || AttackBeats.Counts(attack);
@@ -914,9 +878,6 @@ namespace WolMultiplayer.Network
             !NetManager.IsHost && _byFsm.TryGetValue(fsm, out var netId) && netId.AppliedSeq >= 0 && _tracks.TryGetValue(netId.Id, out var track)
             && track.Following((byte)netId.AppliedSeq, out var next) ? next.HostSteps : 0;
 
-        private static readonly AccessTools.FieldRef<Mage.BaseSpreadShotState, bool> Initialized =
-            AccessTools.FieldRefAccess<Mage.BaseSpreadShotState, bool>("attackInitalized");
-
         /// <summary>Guest: the host's is dead, and the copy only finishes its attack here.</summary>
         internal static bool IsDeadOnHost(Entity enemy) => _dying.Count > 0 && enemy.GetComponent<EnemyNetId>() is EnemyNetId copy && _dying.ContainsKey(copy.Id);
 
@@ -959,10 +920,10 @@ namespace WolMultiplayer.Network
             }
             if (netId.Entity.fsm!.currentState is OrbChargeFamiliar.OrbChargeAttackState rush)
             {
-                if (Rushes(rush)) return;
-                RushWaits(rush).IsRunning = false;
+                if (rush.attackStarted) return;
+                rush.chargeStopwatch.IsRunning = false;
                 RunState(netId, fixedStep: false, justBegun: true);
-                if (Rushes(rush)) netId.AppliedFrame = Time.frameCount;
+                if (rush.attackStarted) netId.AppliedFrame = Time.frameCount;
                 return;
             }
             if (!(netId.Entity.fsm!.currentState is Enemy.SkillState skill) || HasLetOff(skill)) return;
@@ -1002,15 +963,8 @@ namespace WolMultiplayer.Network
         // 1589.7 s, both guests).
         private static void ComesOutOfHiding(SuperRogue rogue, IState? next)
         {
-            if (next is SuperRogue.SuperRogueTeleportState && HidingOf(rogue) is SuperRogue.SuperRogueStealthState hiding && IsHidden(hiding)) hiding.EndStealth();
+            if (next is SuperRogue.SuperRogueTeleportState && rogue.stealthState is SuperRogue.SuperRogueStealthState hiding && hiding.isStealthed) hiding.EndStealth();
         }
-
-        internal static readonly AccessTools.FieldRef<SuperRogue, SuperRogue.SuperRogueStealthState> HidingOf =
-            AccessTools.FieldRefAccess<SuperRogue, SuperRogue.SuperRogueStealthState>("stealthState");
-        internal static readonly AccessTools.FieldRef<Enemy.StealthState, bool> IsHidden = AccessTools.FieldRefAccess<Enemy.StealthState, bool>("isStealthed");
-
-        private static readonly AccessTools.FieldRef<BlobRoller.BlobRollState, bool> RollTouched =
-            AccessTools.FieldRefAccess<BlobRoller.BlobRollState, bool>("targetHit");
 
         /// <summary>
         /// Guest: a rolling blob is heard from its first step of the physics. A bounce of the host's can come here before the copy's own first
@@ -1019,14 +973,9 @@ namespace WolMultiplayer.Network
         /// </summary>
         internal static void SoundOfTheRoll(BlobRoller.BlobRollState roll)
         {
-            if (Hums(roll) != null || RollTouched(roll) || roll.parent == null) return;
-            Hums(roll) = SoundManager.PlayIfNotPlaying("BlobSpin", null, roll.parent.transform, false, -1f, -1f);
+            if (roll.spinAudio != null || roll.targetHit || roll.parent == null) return;
+            roll.spinAudio = SoundManager.PlayIfNotPlaying("BlobSpin", null, roll.parent.transform, false, -1f, -1f);
         }
-
-        private static readonly AccessTools.FieldRef<SuperArcher.SuperArcherSpreadShotState, bool> FanSounded =
-            AccessTools.FieldRefAccess<SuperArcher.SuperArcherSpreadShotState, bool>("drawSoundPlayed");
-        private static readonly AccessTools.FieldRef<SuperArcher.SuperArcherSpreadShotState, float> FanCharge =
-            AccessTools.FieldRefAccess<SuperArcher.SuperArcherSpreadShotState, float>("chargeTime");
         private const float FanSoundsAt = 0.25f; // of its charge (Update)
 
         // Guest: a super archer's fan of arrows sounds a quarter into its charge. The host's blow, fall or next state says whether it had. The length of the attack said it before, but
@@ -1035,9 +984,9 @@ namespace WolMultiplayer.Network
         {
             // What comes after it can have a place of its own to tell and no word of this (a dash). Then the length says it, but not of the last frame: one that had nobody left to
             // aim at goes before it looks at that clock.
-            float heardFor = ranOnHost - FanSoundsAt * FanCharge(fan);
-            if (FanSounded(fan) || !heard && (byABlow || heardFor <= HostFrameSec)) return;
-            FanSounded(fan) = true;
+            float heardFor = ranOnHost - FanSoundsAt * fan.chargeTime;
+            if (fan.drawSoundPlayed || !heard && (byABlow || heardFor <= HostFrameSec)) return;
+            fan.drawSoundPlayed = true;
             ArcherVolley.DrawFor(netId.Entity, heardFor);
         }
 
@@ -1058,13 +1007,6 @@ namespace WolMultiplayer.Network
         // (enemies-flame+fps120 2027-01-01_10-45-50, 76.4 s). In the game only the end of the rush itself leads on to something other than a blow, so then it has burst.
         private static bool BurstsAsItEnds(IState? state) => state is FlameRogue.FlameRogueFlameRushState;
 
-        // Apart from the marks that HasLetOff asks for (tools/PatchCheck/SettingOff.cs reads those out of this class): they say that the burst has come, not that something was let off.
-        private static class RushEnd
-        {
-            internal static readonly AccessTools.FieldRef<FlameRogue.FlameRogueFlameRushState, bool> Burst = AccessTools.FieldRefAccess<FlameRogue.FlameRogueFlameRushState, bool>("dashComplete");
-            internal static readonly AccessTools.FieldRef<Enemy.DashState, bool> Dashes = AccessTools.FieldRefAccess<Enemy.DashState, bool>("isDashing");
-        }
-
         // Guest: the host's came to its end, and the copy has not, so it does now. ended: when this screen shows the body where it was then. pieces: of its fire that had come up. What it made has to
         // begin: it goes on in a later frame, and one that was still in its wind-up in the one after that, as its fire begins first.
         private static bool BurstFirst(EnemyNetId netId, EnemyTrack track, float? ended, byte pieces)
@@ -1078,7 +1020,7 @@ namespace WolMultiplayer.Network
                 if (rush.windupComplete) return true;
             }
             // The host's may stand there for a moment after its burst, and its fire still comes up: a copy that has burst too can lack the last of it.
-            bool burst = netId.StateDone || RushEnd.Burst(rush);
+            bool burst = netId.StateDone || rush.dashComplete;
             var wave = WavePieces.Of(rush);
             if (burst && (wave == null || WavePieces.Owed(wave, pieces) <= 0)) return false;
             if (ended is float then)
@@ -1089,10 +1031,10 @@ namespace WolMultiplayer.Network
             }
             if (wave != null) WavePieces.LayOwed(wave, pieces, netId.Entity.transform);
             if (burst) return false;
-            RushEnd.Dashes(rush) = false;
+            rush.isDashing = false;
             ChaosStopwatch.Stop(rush.exitStopwatchID);
             RunState(netId, fixedStep: false, justBegun: true);
-            if (!RushEnd.Burst(rush)) return false;
+            if (!rush.dashComplete) return false;
             netId.AppliedFrame = Time.frameCount;
             EnemyShots.Settle();
             ThrottledLog.Info("burst-first", $"[EnemySync] {netId.Entity.name} bursts at the end of its rush, which the host's had come to");
@@ -1128,10 +1070,6 @@ namespace WolMultiplayer.Network
             ChaosStopwatch.Stop(hides.stealthStopwatchID); // a clock that is gone counts as run out
             RunState(netId, fixedStep: false, justBegun: true);
         }
-
-        private static readonly AccessTools.FieldRef<Enemy.AttackState, bool> SwingSounded = AccessTools.FieldRefAccess<Enemy.AttackState, bool>("soundPlayed");
-        private static readonly AccessTools.FieldRef<Enemy, float> SwingSoundsAt = AccessTools.FieldRefAccess<Enemy, float>("attackAnimAudioPlayTime");
-        private static readonly System.Reflection.MethodInfo SwingSound = AccessTools.DeclaredMethod(typeof(Enemy.AttackState), "PlayAttackAudio");
         private const float HostFrameSec = 1f / 60;
 
         // Guest: a blow ends the attack of an ordinary enemy, whose sound the host's had made and the copy has not. The blow says so (ChoiceOf). Until
@@ -1145,7 +1083,7 @@ namespace WolMultiplayer.Network
                 return;
             }
             if (netId.StateDone || !(netId.Entity is Enemy enemy) || !(enemy.fsm!.currentState is Enemy.AttackState swing)
-                || SwingSounded(swing) || enemy.anim == null) return;
+                || swing.soundPlayed || enemy.anim == null) return;
             if (EnemyTrack.Interrupts(end.State))
             {
                 if (end.Choice) LetSound(enemy, swing);
@@ -1158,7 +1096,7 @@ namespace WolMultiplayer.Network
             }
             // No word of it, as the next state had an aim or a place to tell: its length says it.
             if (Time.frameCount <= netId.AppliedFrame + 1) return; // the picture is not on yet
-            float at = SwingSoundsAt(enemy);
+            float at = enemy.attackAnimAudioPlayTime;
             // Slowed, it takes longer to come there. Whether the engine's length has that in it already is not sure, and in doubt there is no sound.
             float length = enemy.anim.GetCurrentAnimatorStateInfo(0).length / Mathf.Min(1f, enemy.anim.speed);
             if (!LateAttack.HadSounded(enemy.anim.GetAnimTime(), at, length, Time.time - netId.AppliedAt, end.LastedMs / 1000f, HostFrameSec)) return;
@@ -1185,11 +1123,7 @@ namespace WolMultiplayer.Network
                 LetSound(beside, enemy, "PlayAudioWithDistance", "HeavySwing");
         }
 
-        // An enemy whose picture is in two objects: that beside its own has sounds too. PatchCheck (SettingOff.cs) fails for one that is not here.
-        private static readonly AccessTools.FieldRef<AirBoss, Animator> AirBall = AccessTools.FieldRefAccess<AirBoss, Animator>("airBallAnim");
-        private static readonly AccessTools.FieldRef<IceBoss, Animator> IceWheel = AccessTools.FieldRefAccess<IceBoss, Animator>("iceWheelAnim");
-
-        private static Animator? PictureBeside(Enemy enemy) => enemy is AirBoss air ? AirBall(air) : enemy is IceBoss ice ? IceWheel(ice) : null;
+        private static Animator? PictureBeside(Enemy enemy) => enemy is AirBoss air ? air.airBallAnim : enemy is IceBoss ice ? ice.iceWheelAnim : null;
 
         // How far its picture is, 1 = once through, and how many seconds once through takes. Null: it shows none, or stands still.
         private static float? LengthOf(Animator picture, out float length)
@@ -1228,17 +1162,17 @@ namespace WolMultiplayer.Network
         private static void LastSwingSounds(EnemyNetId netId)
         {
             if (netId.Entity is MimicEnemy) MimicBite.BiteFirst(netId);
-            else if (!netId.StateDone && netId.Entity is Enemy enemy && enemy.anim != null && enemy.fsm!.currentState is Enemy.AttackState swing && !SwingSounded(swing))
+            else if (!netId.StateDone && netId.Entity is Enemy enemy && enemy.anim != null && enemy.fsm!.currentState is Enemy.AttackState swing && !swing.soundPlayed)
                 LetSound(enemy, swing);
         }
 
         private static void LetSound(Enemy enemy, Enemy.AttackState swing)
         {
-            float at = SwingSoundsAt(enemy);
+            float at = enemy.attackAnimAudioPlayTime;
             // The game's own, which looks at the picture first.
-            SwingSoundsAt(enemy) = 0f;
-            try { SwingSound.Invoke(swing, null); }
-            finally { SwingSoundsAt(enemy) = at; }
+            enemy.attackAnimAudioPlayTime = 0f;
+            try { swing.PlayAttackAudio(); }
+            finally { enemy.attackAnimAudioPlayTime = at; }
             ThrottledLog.Info("swing-sound", $"[EnemySync] The sound of an attack of {enemy.name} that a blow or a death ended comes with it");
         }
 
@@ -1401,51 +1335,44 @@ namespace WolMultiplayer.Network
         {
             var state = netId.Entity.fsm?.currentState;
             if (netId.GoalNumber == StunNumber && state is Entity.HurtState hurt && HasStunLength(state))
-                netId.Goal.x = StunShows.Said(StunOf(hurt), HasStars(netId.Entity, hurt));
+                netId.Goal.x = StunShows.Said(hurt.prevHitStunDuration, HasStars(netId.Entity, hurt));
             else BossStars.Tell(netId, state);
         }
-
-        private static readonly AccessTools.FieldRef<Entity.HurtState, float> StunOf = AccessTools.FieldRefAccess<Entity.HurtState, float>("prevHitStunDuration");
-        internal static readonly AccessTools.FieldRef<Entity.HurtState, StunEffect> StarsOf = AccessTools.FieldRefAccess<Entity.HurtState, StunEffect>("stunEffect");
-
-        private static readonly AccessTools.FieldRef<StunEffect, bool> StarsTurn = AccessTools.FieldRefAccess<StunEffect, bool>("playing");
-        private static readonly AccessTools.FieldRef<StunEffect, FollowTransform> StarsFollow = AccessTools.FieldRefAccess<StunEffect, FollowTransform>("followTransform");
 
         /// <summary>
         /// The stars of a stun go by themselves when their time is over, and the state keeps them. A rogue was hit in the very moment in which the host's went. The host
         /// still said that it had some, and on one guest, where they had 12 ms left, the blow gave them the time of the new stun, blow after blow: they turned
         /// for 0.7 s longer, until it died (playthrough 2026-12-28_18-04-39, 806.2 s).
         /// </summary>
-        internal static bool HasStars(Entity enemy, Entity.HurtState hurt) => StarsOf(hurt) is StunEffect stars && stars != null && stars.gameObject.activeSelf
-            && StarsTurn(stars) && StarsFollow(stars) != null && StarsFollow(stars).followTransform == enemy.transform;
+        internal static bool HasStars(Entity enemy, Entity.HurtState hurt) => hurt.stunEffect is StunEffect stars && stars != null && stars.gameObject.activeSelf
+            && stars.playing && stars.followTransform != null && stars.followTransform.followTransform == enemy.transform;
 
         /// <summary>Guest: these are the stars of an enemy whose stuns come from the host with their length, and it is still stunned.</summary>
         internal static bool StunIsTheHosts(Entity enemy, StunEffect stars) => enemy.fsm?.currentState is Entity.HurtState hurt && HasStunLength(hurt)
-            && ReferenceEquals(StarsOf(hurt), stars) && IdOf(enemy.fsm) != null;
+            && ReferenceEquals(hurt.stunEffect, stars) && IdOf(enemy.fsm) != null;
 
         private static void PrepareStun(Entity enemy, Entity.HurtState hurt, float said)
         {
             enemy.hitStunDurationModifier = StunShows.LengthOf(said);
-            StunOf(hurt) = 0f; // what is left of the blow before it is in the host's number already
+            hurt.prevHitStunDuration = 0f; // what is left of the blow before it is in the host's number already
             EnemyRecovers.WithoutStars = StunShows.HasStars(said) ? null : enemy;
-            if (StunShows.HasStars(said) || StarsOf(hurt) == null) return;
-            if (HasStars(enemy, hurt)) StarsOf(hurt).Stop(false); // else they may turn over somebody else by now
-            StarsOf(hurt) = null!;
+            if (StunShows.HasStars(said) || hurt.stunEffect == null) return;
+            if (HasStars(enemy, hurt)) hurt.stunEffect.Stop(false); // else they may turn over somebody else by now
+            hurt.stunEffect = null!;
         }
 
         // Two blows in one frame: the first stunned a sleeping mage for long, with stars, and the game took off from that how far its picture was, which was that of its
         // sleep. The stars stayed on the host. A guest heard of the short stun alone, which has none (playthrough 2026-12-28_14-43-34, 201.0 s, both guests).
-        internal static readonly AccessTools.FieldRef<Entity.HurtState, float> LengthOfStun = AccessTools.FieldRefAccess<Entity.HurtState, float>("hurtAnimDuration");
 
         // Those that did not appear (EnemyRecovers) go back to the pool, or they would be taken for the enemy's.
         private static void StunHasBegun(Entity enemy)
         {
             if (EnemyRecovers.WithoutStars == null) return;
             EnemyRecovers.WithoutStars = null;
-            if (enemy.fsm.currentState is Entity.HurtState hurt && (HasStunLength(hurt) || BossStars.Has(hurt)) && StarsOf(hurt) is StunEffect unseen && unseen != null && !HasStars(enemy, hurt))
+            if (enemy.fsm.currentState is Entity.HurtState hurt && (HasStunLength(hurt) || BossStars.Has(hurt)) && hurt.stunEffect is StunEffect unseen && unseen != null && !HasStars(enemy, hurt))
             {
                 unseen.gameObject.SetActive(false);
-                StarsOf(hurt) = null!;
+                hurt.stunEffect = null!;
             }
         }
 
@@ -1453,10 +1380,10 @@ namespace WolMultiplayer.Network
         {
             if (enemy.fsm.currentState != hurt) return;
             // The game gives an effect that has ended only a new time, and shows none even of a long stun. The copy, which has forgotten it, began new ones.
-            if (!StunShows.HasStars(said) && HasStars(enemy, hurt)) StarsOf(hurt).Stop(false);
+            if (!StunShows.HasStars(said) && HasStars(enemy, hurt)) hurt.stunEffect.Stop(false);
             if (!StunShows.LacksStars(said, HasStars(enemy, hurt))) return;
-            float length = LengthOfStun(hurt);
-            var stars = StarsOf(hurt) = PoolManager.GetPoolItem<StunEffect>();
+            float length = hurt.hurtAnimDuration;
+            var stars = hurt.stunEffect = PoolManager.GetPoolItem<StunEffect>();
             stars.duration = length;
             stars.Play(-1, enemy.transform, 2.5f * Vector3.up);
             stars.Readjust(length, -1); // as many as the host's has left
@@ -2703,13 +2630,6 @@ namespace WolMultiplayer.Network
             next == "Hurt" && enemy.fsm.currentState is Boss.BossSkillState && !(enemy is FinalBoss)
             && StateOf(enemy.fsm, "Idle") is Boss.BossIdleState;
 
-        private static readonly AccessTools.FieldRef<Enemy.DashState, Vector2> DashGoal =
-            AccessTools.FieldRefAccess<Enemy.DashState, Vector2>("destinationPosition");
-        private static readonly AccessTools.FieldRef<Enemy.RandomTeleportState, Vector2> TeleportGoal =
-            AccessTools.FieldRefAccess<Enemy.RandomTeleportState, Vector2>("teleportLocation");
-        private static readonly AccessTools.FieldRef<Enemy.RandomTeleportState, Vector2> TeleportTarget =
-            AccessTools.FieldRefAccess<Enemy.RandomTeleportState, Vector2>("targetPosition");
-
         internal static IState? StateOf(FSM? fsm, string state) => fsm != null && fsm.HasState(state) ? fsm.GetState(state) : null;
 
         // The blow says how long it stuns, and only the host has it. From a certain length on stars show over the enemy.
@@ -2730,7 +2650,7 @@ namespace WolMultiplayer.Network
             if (news.Jumps) enemy.transform.position = new Vector3(entry.X, entry.Y, enemy.transform.position.z);
             if (state != null && ReckonsFromHere(state) && netId.Strike.Began(entry.StateSeq, out var stood)) enemy.transform.position = new Vector3(stood.X, stood.Y, enemy.transform.position.z);
             else if (!news.Jumps && netId.Strike.Began(entry.StateSeq, out var onItsWay)) enemy.transform.position = new Vector3(onItsWay.X, onItsWay.Y, enemy.transform.position.z);
-            if (state is Enemy.DashState dash) DashGoal(dash) = goal;
+            if (state is Enemy.DashState dash) dash.destinationPosition = goal;
             else if (state != null && HasStunLength(state))
             {
                 if (entry.HasGoal && state is Entity.HurtState hurt) PrepareStun(enemy, hurt, entry.GoalX);
@@ -2738,14 +2658,14 @@ namespace WolMultiplayer.Network
             else if (state != null && BossStars.Has(state)) BossStars.Prepare(enemy, entry, state);
             else if (state is Enemy.RandomTeleportState teleport)
             {
-                TeleportGoal(teleport) = new Vector2(entry.X, entry.Y);
+                teleport.teleportLocation = new Vector2(entry.X, entry.Y);
                 var target = ((Enemy)enemy).closestTargetInfo;
-                if (target != null) TeleportTarget(teleport) = target.position;
+                if (target != null) teleport.targetPosition = target.position;
                 enemy.transform.position = new Vector3(news.FromX, news.FromY, enemy.transform.position.z);
             }
             // He goes into hiding with smoke where he stood and smoke where he comes out. The copy had slid over there in the two frames before, and both puffs
             // were in the new place (last-shots 2026-12-28_15-28-25, 599.0 and 602.8 s). One who is hidden already goes nowhere.
-            else if (state is SuperRogue.SuperRogueStealthState hides && news.Jumps && !IsHidden(hides))
+            else if (state is SuperRogue.SuperRogueStealthState hides && news.Jumps && !hides.isStealthed)
                 enemy.transform.position = new Vector3(news.FromX, news.FromY, enemy.transform.position.z);
             // After a fall the last boss leaves from where he lies and gets up in the middle: the game sounds at both places and puts him there itself. The copy had slid over there as it
             // lay, up to 9.9 units in two frames, and both sounds came from the middle (26 of 82 falls in the runs of 2026-12-29).
@@ -2785,9 +2705,6 @@ namespace WolMultiplayer.Network
             // The game's stopwatches move with the physics step, so the state may need one more than it did on the host.
             return Time.time - netId.AppliedAt < entry.LastedMs / 1000f + Time.fixedDeltaTime;
         }
-
-        private static readonly AccessTools.FieldRef<EnemyTurret, int> TurretPause =
-            AccessTools.FieldRefAccess<EnemyTurret, int>("attackCDStopwatchID");
         private static FSM? _applying; // the FSM whose next change comes from the host
         private static EnemyNetId? _entering; // the copy whose state of the host's begins right now
 
@@ -2811,7 +2728,7 @@ namespace WolMultiplayer.Network
             netId.AppliedAt = Time.time;
             EnemyTarget.Refresh(netId); // attack states expect one
             // The only enemy whose attack waits for its pause to end. The host's has ended; this one began later.
-            if (netId.Entity is EnemyTurret turret) ChaosStopwatch.Stop(TurretPause(turret));
+            if (netId.Entity is EnemyTurret turret) ChaosStopwatch.Stop(turret.attackCDStopwatchID);
             _applying = fsm;
             _entering = netId;
             try
@@ -2887,7 +2804,7 @@ namespace WolMultiplayer.Network
         // air and a sound (playthrough-loop 2026-12-28_10-42-21, 1115.6 and 1845.8 s, both guests).
         private static bool RushesNoMore(EnemyNetId puppet, IState state)
         {
-            if (!(state is OrbChargeFamiliar.OrbChargeAttackState rush) || Rushes(rush) || puppet.AppliedSeq < 0) return false;
+            if (!(state is OrbChargeFamiliar.OrbChargeAttackState rush) || rush.attackStarted || puppet.AppliedSeq < 0) return false;
             if (_dying.TryGetValue(puppet.Id, out var one) && one.Death.Attack == (byte)puppet.AppliedSeq) return !one.Death.LetOff;
             return _tracks.TryGetValue(puppet.Id, out var track) && track.Following((byte)puppet.AppliedSeq, out var next)
                 && EnemyTrack.Interrupts(next.State) && !next.Choice;
@@ -2901,17 +2818,12 @@ namespace WolMultiplayer.Network
 
         // Every kind that AttackBeats leaves out because it has its own steps is here, or a mage: tools/PatchCheck/SettingOff.cs.
         private static bool IsAboutToLetGo(Entity enemy, IState state) =>
-            state is Archer.ArcherAttackSkillState bow ? !HasLetOff(bow) && IsOut(ArcherDraws(bow)) && IsOut(ArcherHolds(bow))
+            state is Archer.ArcherAttackSkillState bow ? !HasLetOff(bow) && IsOut(bow.chargeStopwatchID) && IsOut(bow.chargeDelayStopwatchID)
             : state is Lancer.LancerLeapAttackState leap ? !HasLetOff(leap) && IsOut(leap.windupStopwatchID)
-            : state is Enemy.AttackState swing && !(state is MimicEnemy.MimicAttackState) && enemy is Enemy one && !SwingSounded(swing) && !string.IsNullOrEmpty(SwingSoundId(one))
-                && one.anim != null && one.anim.AnimPlayed(SwingSoundsAt(one));
-
-        private static readonly AccessTools.FieldRef<Enemy, string> SwingSoundId = AccessTools.FieldRefAccess<Enemy, string>("attackAudioID");
+            : state is Enemy.AttackState swing && !(state is MimicEnemy.MimicAttackState) && enemy is Enemy one && !swing.soundPlayed && !string.IsNullOrEmpty(one.attackAudioID)
+                && one.anim != null && one.anim.AnimPlayed(one.attackAnimAudioPlayTime);
 
         private static bool IsOut(int clock) => clock >= 0 && ChaosStopwatch.Check(clock); // -1: it has none
-
-        private static readonly AccessTools.FieldRef<Archer.ArcherAttackSkillState, int> ArcherDraws = AccessTools.FieldRefAccess<Archer.ArcherAttackSkillState, int>("chargeStopwatchID"),
-            ArcherHolds = AccessTools.FieldRefAccess<Archer.ArcherAttackSkillState, int>("chargeDelayStopwatchID");
 
         private static bool HostLetNothingGo(EnemyNetId puppet)
         {
@@ -2923,9 +2835,9 @@ namespace WolMultiplayer.Network
         // Guest: this step of the physics would bring the copy's rush to its end, and the host's was hit or killed before that.
         private static bool RushStaysOpen(EnemyNetId puppet, IState state)
         {
-            if (!(state is OrbChargeFamiliar.OrbChargeAttackState rush) || !Rushes(rush) || RushIsOver(rush) || puppet.AppliedSeq < 0) return false;
+            if (!(state is OrbChargeFamiliar.OrbChargeAttackState rush) || !rush.attackStarted || rush.attackComplete || puppet.AppliedSeq < 0) return false;
             var movement = puppet.Entity.movement;
-            if (!DashBegun(movement) || DashTimer(movement) > Time.fixedDeltaTime) return false;
+            if (!movement.dashInitiated || movement.dashTimer > Time.fixedDeltaTime) return false;
             return NotesAtItsEnd(puppet) is byte notes && notes != RushOver;
         }
 

@@ -20,11 +20,13 @@ namespace WolMultiplayer.PatchCheck
             { "FarBursts.BurstOf", "from the shot that ended here" },
             { "GripSync.MakeRock", "the host says it (TargetCaught.Upgraded)" },
             { "InReach.InItsForm", "only the signature of the ice waves aims at somebody (SummonIceWaveState.SetUltVars), and only those are made up for" },
+            { "LateBursts.FalconSpent", "from the very falcon that was spent here, and given back with its number at the host's word" },
             { "LateMeets.GiveFormBack", "the form that it had before" },
             { "LateMeets.InItsForm", "the form that it had before" },
             { "LateMeets.TakeForm", "of the cast that the word names: it waits until that has begun here (ArcanaMeets.FollowCast)" },
             { "PlayerConfigSync.GiveArcana", "taken from one that this wizard no longer has" },
             { "PlayerConfigSync.SetUpgraded", "the host says it (PlayerConfig)" },
+            { "ShotTakeBack.Patch", "only takes it away: what goes out by the host's word makes no burst of an upgraded one" },
             { "StoreStockSync.SetUpCard", "the host says it (StoreStock)" },
             { "WizardHelpers.CreateMinion", "the host says it (EntitySpawn)" },
             { "WizardHelpers.CreateSeeker", "the host says it (EntitySpawn)" },
@@ -51,7 +53,7 @@ namespace WolMultiplayer.PatchCheck
         }
 
         private static bool GivesForm(Instruction step) =>
-            step.OpCode == OpCodes.Stfld && step.Operand is FieldReference field && Fields.Contains(field.Name) && OfTheGame(field.DeclaringType)
+            step.Operand is FieldReference field && ByAddress.IsWritten(step) && Fields.Contains(field.Name) && OfTheGame(field.DeclaringType)
             || (step.OpCode == OpCodes.Call || step.OpCode == OpCodes.Callvirt) && step.Operand is MethodReference called && called.Name == Setter && OfTheGame(called.DeclaringType);
 
         private static bool OfTheGame(TypeReference type) => type.Scope.Name.StartsWith("Assembly-CSharp", StringComparison.Ordinal);

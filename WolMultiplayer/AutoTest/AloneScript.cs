@@ -197,7 +197,7 @@ namespace WolMultiplayer.AutoTest
         private void LookAtTitle()
         {
             var title = SceneThings.One<TitleScreen>();
-            var entries = ((Text[])AccessTools.Field(typeof(TitleScreen), "menuTextOpts").GetValue(title)).Select(text => text.text).ToList();
+            var entries = (title.menuTextOpts).Select(text => text.text).ToList();
             Sheet["title.entry-of-the-mod"] = entries.Remove("Online") ? "yes" : "no";
             Sheet["title.menu"] = string.Join(", ", entries.ToArray());
         }
@@ -266,14 +266,11 @@ namespace WolMultiplayer.AutoTest
             Sheet["gold.given"] = (Player.goldWallet.balance - had).ToString();
         }
 
-        private static readonly AccessTools.FieldRef<PlayerStatusBar, Player> HolderOf = AccessTools.FieldRefAccess<PlayerStatusBar, Player>("player");
-        private static readonly AccessTools.FieldRef<PlayerStatusBar, Text> HealthOn = AccessTools.FieldRefAccess<PlayerStatusBar, Text>("HPText");
-
         private static string Bar(int which)
         {
             var bars = GameController.playerStatusBars;
-            if (bars == null || which >= bars.Length || bars[which] == null || !bars[which].gameObject.activeInHierarchy || HolderOf(bars[which]) == null) return "none";
-            return $"{HealthOn(bars[which]).text} of wizard {HolderOf(bars[which]).playerID}";
+            if (bars == null || which >= bars.Length || bars[which] == null || !bars[which].gameObject.activeInHierarchy || bars[which].player == null) return "none";
+            return $"{bars[which].HPText.text} of wizard {bars[which].player.playerID}";
         }
 
         private IEnumerator Clock(string when)
@@ -469,7 +466,7 @@ namespace WolMultiplayer.AutoTest
         private IEnumerator Die()
         {
             for (int slot = Players - 1; slot >= 0; slot--) yield return Fall(slot);
-            var lines = (Dictionary<string, Text>)AccessTools.Field(typeof(DeathSummaryUI), "stats").GetValue(GameUI.deathSummary);
+            var lines = GameUI.deathSummary.stats;
             yield return StepScript.Must(StepSec, "the results", () => lines["cancel"].gameObject.activeInHierarchy && lines["time"].text != "");
             yield return 1f;
             Sheet["death.summary"] = string.Join(", ", lines.Where(line => line.Value.gameObject.activeInHierarchy && line.Value.text.Trim() != "")
@@ -507,8 +504,7 @@ namespace WolMultiplayer.AutoTest
             Sheet["save.wizard"] = Of(after, "own.wizard");
         }
 
-        private static int Felled() => ((Dictionary<string, int>)AccessTools.Field(typeof(GameData.GameStats), "enemiesDefeatedDictionary")
-            .GetValue(GameDataManager.gameData.gameStats)).Values.Sum();
+        private static int Felled() => (GameDataManager.gameData.gameStats.enemiesDefeatedDictionary).Values.Sum();
     }
 }
 #endif

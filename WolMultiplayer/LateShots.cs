@@ -70,28 +70,28 @@ namespace WolMultiplayer
             foreach (var each in RelicsOnBasic)
             {
                 var relic = each;
-                yield return () => h.Patch(AccessTools.DeclaredMethod(relic, "CreateItemEffect"),
+                yield return () => h.Patch(AccessTools.DeclaredMethod(relic, nameof(OnBasicAirTwisterItem.CreateItemEffect)),
                     prefix: new HarmonyMethod(typeof(LateShots), nameof(RelicBegins)), finalizer: new HarmonyMethod(typeof(LateShots), nameof(RelicEnds)));
             }
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthEnhance), "OnSkillUse"),
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthEnhance), nameof(Player.UseEarthEnhance.OnSkillUse)),
                 prefix: new HarmonyMethod(typeof(LateShots), nameof(EarthBegins)), finalizer: new HarmonyMethod(typeof(LateShots), nameof(EarthEnds)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ReduceCDWithBasicFinalHit), "OnSkillExit"), prefix: new HarmonyMethod(typeof(LateShots), nameof(CountsHere)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "CreateProjectile"), postfix: new HarmonyMethod(typeof(LateShots), nameof(ShotMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ReduceCDWithBasicFinalHit), nameof(ReduceCDWithBasicFinalHit.OnSkillExit)), prefix: new HarmonyMethod(typeof(LateShots), nameof(CountsHere)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.CreateProjectile)), postfix: new HarmonyMethod(typeof(LateShots), nameof(ShotMade)));
         }
 
         private static void PatchShots(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileAttackState), "CreateProjectile"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileAttackState), nameof(Player.ProjectileAttackState.CreateProjectile)),
                 postfix: new HarmonyMethod(typeof(LateShots), nameof(Created)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ShootFireball), "OnExit"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.ShootFireball), nameof(Player.ShootFireball.OnExit)),
                 prefix: new HarmonyMethod(typeof(LateShots), nameof(Drops)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWhirlpool), "OnExit"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWhirlpool), nameof(Player.UseWhirlpool.OnExit)),
                 prefix: new HarmonyMethod(typeof(LateShots), nameof(DropsWater)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerFallState), "OnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerFallState), nameof(Player.PlayerFallState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(LateShots), nameof(Falls)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.DeadState), "OnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.DeadState), nameof(Player.DeadState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(LateShots), nameof(Dies)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), "OnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), nameof(Player.PlayerTeleToLocState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(LateShots), nameof(IsPulled)));
         }
 
@@ -105,6 +105,10 @@ namespace WolMultiplayer
         private static void RelicBegins(Player.MeleeAttackState __0) => _relicFor = NetManager.IsConnected && !NetManager.IsHost ? __0 : null;
 
         private static void RelicEnds() => _relicFor = null;
+
+        /// <summary>Guest: what is made right now under the name of this arcana is none of its casts': a relic adds it to a strike (OnBasicFireArcItem, OnBasicAirTwisterItem), or Dragon Grade sends
+        /// the dragon or the arcs of another arcana.</summary>
+        internal static bool LendsAName(string? arcana) => _relicFor != null || _counting != null && _counting.skillID != arcana;
 
         // Earth Enhance throws a rock as each basic cast begins and one as it ends. They bear the name of Earth Enhance, whose own press the host knows, so they stayed when the basic cast went out that
         // the host's never began. The blow ends that cast here only after it was taken back: at that end nothing comes any more, neither the rock nor the shorter cooldowns of ReduceCDWithBasicFinalHit.
@@ -290,22 +294,15 @@ namespace WolMultiplayer
                 skill < 0 ? (ushort)0 : NetManager.LastPress(slot, skill), Time.unscaledTime, cast, index);
         }
 
-        private static readonly AccessTools.FieldRef<Player.ShootFireball, Fireball> InHand =
-            AccessTools.FieldRefAccess<Player.ShootFireball, Fireball>("currentFB");
-        private static readonly AccessTools.FieldRef<Player.SkillState, bool> Thrown = AccessTools.FieldRefAccess<Player.SkillState, bool>("skillExecuted");
-
         // As the game's OnExit goes by: a ball that was not thrown yet is dropped when a blow comes first.
         private static void Drops(Player.ShootFireball __instance)
         {
-            var ball = InHand(__instance);
-            if (!Thrown(__instance)) FallsFromTheHand(ball);
+            var ball = __instance.currentFB;
+            if (!__instance.skillExecuted) FallsFromTheHand(ball);
         }
 
         // The water that Whirlpool holds: whatever is left of it as the arcana ends is destroyed.
-        private static void DropsWater(Player.UseWhirlpool __instance) => FallsFromTheHand(Water(__instance));
-
-        private static readonly AccessTools.FieldRef<Player.UseWhirlpool, WaterBallProjectile> Water =
-            AccessTools.FieldRefAccess<Player.UseWhirlpool, WaterBallProjectile>("currentWB");
+        private static void DropsWater(Player.UseWhirlpool __instance) => FallsFromTheHand(__instance.currentWB);
 
         private static void FallsFromTheHand(Projectile? ball)
         {

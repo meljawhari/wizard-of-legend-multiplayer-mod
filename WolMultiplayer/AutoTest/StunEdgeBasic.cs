@@ -75,7 +75,7 @@ namespace WolMultiplayer.AutoTest
             _darts.Clear();
             if (_watchesDarts || Test.IsHostRole) return;
             _watchesDarts = true; // not sooner: the game's types are ready now
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.AirDartBasic), "CreateAirDart"), postfix: new HarmonyMethod(typeof(StunEdgeProof), nameof(DartThrown)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.AirDartBasic), nameof(Player.AirDartBasic.CreateAirDart)), postfix: new HarmonyMethod(typeof(StunEdgeProof), nameof(DartThrown)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.AirDartBasic), nameof(Player.AirDartBasic.OnExit)),
                 prefix: new HarmonyMethod(typeof(StunEdgeProof), nameof(DartsLeave)), postfix: new HarmonyMethod(typeof(StunEdgeProof), nameof(DartsLeft)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AirDart), nameof(AirDart.ResetProjectile)), prefix: new HarmonyMethod(typeof(StunEdgeProof), nameof(DartBreaks)));

@@ -25,17 +25,7 @@ namespace WolMultiplayer
         private const string RootId = "RootStatus"; // as in Health.HandleRootStatusEffect
 
         private static readonly EarlyNews<EnemyStatus> _news = new EarlyNews<EnemyStatus>(most: 256); // all that runs is told in one frame
-        private static readonly AccessTools.FieldRef<DoTEffect, string> CategoryOf = AccessTools.FieldRefAccess<DoTEffect, string>("category");
-        private static readonly AccessTools.FieldRef<DoTEffect, float> IntervalOf = AccessTools.FieldRefAccess<DoTEffect, float>("damageInterval");
-        private static readonly AccessTools.FieldRef<DoTEffect, Entity> AttackerOf = AccessTools.FieldRefAccess<DoTEffect, Entity>("attackEntity");
-        private static readonly AccessTools.FieldRef<DoTEffect, int> ClockOf = AccessTools.FieldRefAccess<DoTEffect, int>("damageStopwatchID");
-        private static readonly AccessTools.FieldRef<DoTEffect, bool> IsFirstHit = AccessTools.FieldRefAccess<DoTEffect, bool>("firstHit");
-        private static readonly AccessTools.FieldRef<DoTEffect, bool> HitsOf = AccessTools.FieldRefAccess<DoTEffect, bool>("useInterval");
-        private static readonly AccessTools.FieldRef<ElementalWeaknessDotEffect, ElementType> ElementOf = AccessTools.FieldRefAccess<ElementalWeaknessDotEffect, ElementType>("element");
         private const float WeakBy = 0.2f, HarmBy = 0.1f; // as Ward and ChaosWard have them
-        private static readonly AccessTools.FieldRef<MindControlCloudDotEffect, bool> IsFaster = AccessTools.FieldRefAccess<MindControlCloudDotEffect, bool>("applyBuffs");
-        internal static readonly AccessTools.FieldRef<DoTManager, Dictionary<string, DoTEffect>> RunningOn =
-            AccessTools.FieldRefAccess<DoTManager, Dictionary<string, DoTEffect>>("dotDict");
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg)
         {
@@ -53,17 +43,17 @@ namespace WolMultiplayer
         // The methods of the game in which the dice fall. Water's is the one that they ask: it freezes.
         private static readonly string[] Rolls =
         {
-            "HandleChaosStatusEffect", "HandleFireStatusEffect", "HandleAirStatusEffect", "HandleEarthStatusEffect", "HandleLightningStatusEffect",
-            "HandleRootStatusEffect", "CheckFreezeChance",
+            nameof(Health.HandleChaosStatusEffect), nameof(Health.HandleFireStatusEffect), nameof(Health.HandleAirStatusEffect), nameof(Health.HandleEarthStatusEffect), nameof(Health.HandleLightningStatusEffect),
+            nameof(Health.HandleRootStatusEffect), nameof(Health.CheckFreezeChance),
         };
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(DoTManager), "AddDot"), postfix: new HarmonyMethod(typeof(EnemyStatusSync), nameof(Added)));
+            h.Patch(AccessTools.Method(typeof(DoTManager), nameof(DoTManager.AddDot)), postfix: new HarmonyMethod(typeof(EnemyStatusSync), nameof(Added)));
             // PatchCheck (Statuses.cs) reads here which attacks are the host's in this; every other one that gives a status needs its reason there.
             foreach (var ward in new[] { typeof(Ward), typeof(ChaosWard) })
-                h.Patch(AccessTools.DeclaredMethod(ward, "OnTargetHit"), prefix: new HarmonyMethod(typeof(EnemyStatusSync), nameof(MayMark)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(CreepingTendril), "OnTargetEntHit"), prefix: new HarmonyMethod(typeof(EnemyStatusSync), nameof(MayMark)));
+                h.Patch(AccessTools.DeclaredMethod(ward, nameof(ChaosWard.OnTargetHit)), prefix: new HarmonyMethod(typeof(EnemyStatusSync), nameof(MayMark)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(CreepingTendril), nameof(CreepingTendril.OnTargetEntHit)), prefix: new HarmonyMethod(typeof(EnemyStatusSync), nameof(MayMark)));
             foreach (string roll in Rolls)
                 h.Patch(AccessTools.DeclaredMethod(typeof(Health), roll), prefix: new HarmonyMethod(typeof(EnemyStatusSync), nameof(MayRoll)),
                     finalizer: new HarmonyMethod(typeof(EnemyStatusSync), nameof(HasRolled)));
@@ -196,7 +186,7 @@ namespace WolMultiplayer
         private static void Tell(EnemyStatus status, DoTEffect brought, bool again)
         {
             status.Again = again;
-            status.RootSec = IntervalOf(brought); // for so long from now
+            status.RootSec = brought.damageInterval; // for so long from now
             NetManager.SendMsg(MsgType.EnemyStatus, EnemyStatusWire.Write(status));
         }
 
@@ -214,14 +204,14 @@ namespace WolMultiplayer
         {
             if (!(KindOf(status) is StatusKind kind)) return null;
             if (status is MindControlCloudDotEffect charm)
-                return new EnemyStatus { Enemy = (ushort)on, Kind = kind, Level = (byte)(IsFaster(charm) ? 1 : 0), By = EnemyStatus.NoWizard, Category = "" };
+                return new EnemyStatus { Enemy = (ushort)on, Kind = kind, Level = (byte)(charm.applyBuffs ? 1 : 0), By = EnemyStatus.NoWizard, Category = "" };
             if (kind == StatusKind.Lock) return new EnemyStatus { Enemy = (ushort)on, Kind = kind, By = EnemyStatus.NoWizard, Category = "" };
-            var wizard = AttackerOf(status) as Player;
+            var wizard = status.attackEntity as Player;
             return new EnemyStatus
             {
-                Enemy = (ushort)on, Kind = kind, Level = status is ElementalWeaknessDotEffect weak ? (byte)ElementOf(weak) : WireFit.Byte("level of an effect", status.skillLevel),
-                By = wizard != null ? (byte)wizard.playerID : EnemyStatus.NoWizard, Category = CategoryOf(status) ?? "",
-                RootSec = IntervalOf(status)
+                Enemy = (ushort)on, Kind = kind, Level = status is ElementalWeaknessDotEffect weak ? (byte)weak.element : WireFit.Byte("level of an effect", status.skillLevel),
+                By = wizard != null ? (byte)wizard.playerID : EnemyStatus.NoWizard, Category = status.category ?? "",
+                RootSec = status.damageInterval
             };
         }
 
@@ -240,7 +230,7 @@ namespace WolMultiplayer
         {
             if (!CanHave(on)) return 0;
             int told = 0;
-            foreach (var running in RunningOn(on.dotManager).Values)
+            foreach (var running in on.dotManager.dotDict.Values)
             {
                 if (!((on is Destructible prop ? OfProp(running, prop) : Describe(running, id)) is EnemyStatus status)) continue;
                 status.OnWizard = onWizard;
@@ -255,8 +245,8 @@ namespace WolMultiplayer
         // False: it is as good as over.
         private static bool HowLong(DoTEffect running, ref EnemyStatus status)
         {
-            int clock = ClockOf(running);
-            bool hits = HitsOf(running);
+            int clock = running.damageStopwatchID;
+            bool hits = running.useInterval;
             status.Runs = true;
             // The game's number still has the hit that is due in this very frame. Sec goes to the one after it, so with it the status lasted one hit too long (clear-view-versus 2027-01-02_01-38-38, 61.1 s).
             status.Ticks = hits ? WireFit.Byte("hits an effect has left", ChaosStopwatch.GetRemainingIntervals(clock) - ChaosStopwatch.GetRemainingCharges(clock)) : (byte)0;
@@ -276,7 +266,7 @@ namespace WolMultiplayer
         internal static bool GoOn(Player wizard, EnemyStatus status)
         {
             if (!CanHave(wizard)) return false;
-            foreach (var running in RunningOn(wizard.dotManager).Values)
+            foreach (var running in wizard.dotManager.dotDict.Values)
                 if (KindOf(running) == status.Kind)
                 {
                     if (LeftOf(running, wizard.playerID) != null) return false;
@@ -289,7 +279,7 @@ namespace WolMultiplayer
         }
 
         /// <summary>The clocks of all statuses that run on somebody.</summary>
-        internal static int[] ClocksOn(DoTManager on) => RunningOn(on).Values.Select(status => ClockOf(status)).ToArray();
+        internal static int[] ClocksOn(DoTManager on) => on.dotDict.Values.Select(status => status.damageStopwatchID).ToArray();
 
         private static bool CanHave(Entity? on) => on != null && on.dotManager != null && on.health != null && on.health.healthStat.CurrentValue > 0f;
 
@@ -314,7 +304,7 @@ namespace WolMultiplayer
             {
                 var one = _told[i];
                 bool isThere = CanHave(one.On); // else it is gone there too, with all that was on it
-                if (isThere && RunningOn(one.On.dotManager).ContainsKey(one.Id)) continue;
+                if (isThere && one.On.dotManager.dotDict.ContainsKey(one.Id)) continue;
                 _told.RemoveAt(i);
                 if (!isThere) continue;
                 one.Status.Ticks = 0;
@@ -326,9 +316,9 @@ namespace WolMultiplayer
         // Guest: the game takes it off in its own way.
         private static void End(DoTManager on, EnemyStatus over)
         {
-            foreach (var running in RunningOn(on).Values)
-                if (KindOf(running) == over.Kind && (over.Kind > StatusKind.Root || (CategoryOf(running) ?? "") == over.Category)
-                    && !(running is ElementalWeaknessDotEffect weak && (byte)ElementOf(weak) != over.Level)) // an empowered ward gives two
+            foreach (var running in on.dotDict.Values)
+                if (KindOf(running) == over.Kind && (over.Kind > StatusKind.Root || (running.category ?? "") == over.Category)
+                    && !(running is ElementalWeaknessDotEffect weak && (byte)weak.element != over.Level)) // an empowered ward gives two
                 {
                     on.RemoveDot(running.ID);
                     return;
@@ -341,7 +331,7 @@ namespace WolMultiplayer
             on.RemoveDot(over.ID); // stops its clock
             if (on.DotIsActive(over.ID)) return;
             on.AnnounceStatusEvent(over, false);
-            RunningOn(on).Remove(over.ID);
+            on.dotDict.Remove(over.ID);
         }
 
         private static void Tick()
@@ -373,12 +363,12 @@ namespace WolMultiplayer
             var added = Create(status, on!, WizardOf(status.By)!);
             // The host tells of one only if nothing stronger ran there. Here it can run a moment longer, and the game would then leave this one out (StrongerStatus).
             // Not of what a joiner is told on a wizard: a stronger one there can be from a blow since.
-            if (!(status.Runs && status.OnWizard) && RunningOn(on!.dotManager).TryGetValue(added.ID, out var before) && before.skillLevel > added.skillLevel) EndFirst(on.dotManager, before);
+            if (!(status.Runs && status.OnWizard) && on!.dotManager.dotDict.TryGetValue(added.ID, out var before) && before.skillLevel > added.skillLevel) EndFirst(on.dotManager, before);
             if (EnemyStatus.IsHeard(status.Kind) && !status.SoundsNow) PropSync.Quietly(() => on!.dotManager.AddDot(added));
             else on!.dotManager.AddDot(added);
             if (status.Runs) SetClock(on!, added, status);
-            if (!RunningOn(on!.dotManager).TryGetValue(added.ID, out var runs)) return;
-            LostTimeSync.Began(ClockOf(runs), status.HeardMs);
+            if (!on!.dotManager.dotDict.TryGetValue(added.ID, out var runs)) return;
+            LostTimeSync.Began(runs.damageStopwatchID, status.HeardMs);
         }
 
         private static Arrival ArrivalOf(EnemyStatus status)
@@ -420,15 +410,15 @@ namespace WolMultiplayer
         // It has just begun here as a new one, or for longer again if a hit since the arrival had brought it already.
         private static void SetClock(Entity on, DoTEffect added, EnemyStatus status)
         {
-            if (!RunningOn(on.dotManager).TryGetValue(added.ID, out var running) || running.skillLevel > added.skillLevel) return;
-            int clock = ClockOf(running);
-            if (HitsOf(running))
+            if (!on.dotManager.dotDict.TryGetValue(added.ID, out var running) || running.skillLevel > added.skillLevel) return;
+            int clock = running.damageStopwatchID;
+            if (running.useInterval)
             {
                 // Burn, poison and shock begin with a hit at once, and that one was long ago: with it the status hurt here too early, and was over one hit before the host's.
                 while (ChaosStopwatch.CheckInterval(clock, true) == StopwatchState.Ready) { }
-                IsFirstHit(running) = false;
+                running.firstHit = false;
                 ChaosStopwatch.RefreshIntervals(clock, status.Ticks);
-                ChaosStopwatch.Refresh(clock, status.Sec - IntervalOf(running)); // the game adds an interval
+                ChaosStopwatch.Refresh(clock, status.Sec - running.damageInterval); // the game adds an interval
             }
             else ChaosStopwatch.Refresh(clock, status.Sec);
         }

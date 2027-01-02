@@ -11,7 +11,7 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class AxeWalls
     {
-        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(EarthAxeBasic), "FixedUpdate"),
+        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(EarthAxeBasic), nameof(EarthAxeBasic.FixedUpdate)),
             prefix: new HarmonyMethod(typeof(AxeWalls), nameof(MayLook)), postfix: new HarmonyMethod(typeof(AxeWalls), nameof(HasLooked)));
 
         private static void MayLook(bool ___throwStarted, ChaosQuickStopwatch ___throwStopwatch, out bool __state) => __state = ___throwStarted && !___throwStopwatch.IsRunning;

@@ -261,7 +261,7 @@ namespace WolMultiplayer.AutoTest
                     if (_hubReady.Poll(_host, now - _phaseStart) != Gate.Open) break;
                     if (_sync)
                     {
-                        F4Patches.Harmony.Patch(AccessTools.Method(typeof(LayoutGenerator), "GetMiscRoom"),
+                        F4Patches.Harmony.Patch(AccessTools.Method(typeof(LayoutGenerator), nameof(LayoutGenerator.GetMiscRoom)),
                             prefix: new HarmonyMethod(typeof(ChestProof), nameof(RoomWithChest)));
                         RaiseChances();
                     }
@@ -443,8 +443,8 @@ namespace WolMultiplayer.AutoTest
         {
             string scene = SceneManager.GetActiveScene().name;
             if (scene != MimicFloor && scene != Floors[Floors.Length - 1]) return true;
-            var rooms = (Dictionary<MapDirections, List<RoomStub>>)AccessTools.Field(typeof(LayoutGenerator), "mainRoomDict").GetValue(null);
-            var built = (List<RoomStub>)AccessTools.Field(typeof(LayoutGenerator), "createdRoomsList").GetValue(null);
+            var rooms = LayoutGenerator.mainRoomDict;
+            var built = LayoutGenerator.createdRoomsList;
             foreach (var list in rooms.Values)
             {
                 RoomStub room = list.Find(r => r.name.Equals(ChestRoom, StringComparison.OrdinalIgnoreCase));

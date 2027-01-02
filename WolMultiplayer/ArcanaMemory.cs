@@ -35,11 +35,13 @@ namespace WolMultiplayer
         private struct Kept
         {
             internal Type Arcana;
-            internal FieldInfo Field;
+            internal Func<string> Id;
+            internal Func<Player.SkillState, float> Get;
+            internal Action<Player.SkillState, float> Put;
             internal bool Turns; // a bool that is turned round
             internal bool ByHits; // a cast sets it only when it hits: what a cut one of the host has done to it nobody knows here
             internal bool Way; // of the last strike, for every basic arcana
-            internal FieldInfo? Count, Flying; // Wind Slam: how many more it has sent, and whether its signature is under way
+            internal bool Counts; // Wind Slam: how many more it has sent, and whether its signature is under way
         }
 
         // The place in this list goes over the wire (RunState).
@@ -49,23 +51,36 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h) // not before the game's types can be touched
         {
-            foreach (var charged in new[] { typeof(Player.ShootBallLightningState), typeof(Player.ShootChargedArrowState), typeof(Player.UseChaosBall),
-                typeof(Player.UseExplodingBoulder), typeof(Player.UseVacuumFlame), typeof(Player.UseWaterBall), typeof(Player.UseWindBall) })
-                All.Add(new Kept { Arcana = charged, Field = AccessTools.Field(typeof(Player.ProjectileChargeAttackState), "calcChargeTime") });
-            All.Add(new Kept { Arcana = typeof(Player.SwordThrowState), Field = AccessTools.Field(typeof(Player.SwordThrowState), "positiveArc"), Turns = true });
-            All.Add(new Kept { Arcana = typeof(Player.UseFireBombard), Field = AccessTools.Field(typeof(Player.UseFireBombard), "posArc"), Turns = true });
-            All.Add(new Kept
+            Charged<Player.ShootBallLightningState>(() => Player.ShootBallLightningState.staticID);
+            Charged<Player.ShootChargedArrowState>(() => Player.ShootChargedArrowState.staticID);
+            Charged<Player.UseChaosBall>(() => Player.UseChaosBall.staticID);
+            Charged<Player.UseExplodingBoulder>(() => Player.UseExplodingBoulder.staticID);
+            Charged<Player.UseVacuumFlame>(() => Player.UseVacuumFlame.staticID);
+            Charged<Player.UseWaterBall>(() => Player.UseWaterBall.staticID);
+            Charged<Player.UseWindBall>(() => Player.UseWindBall.staticID);
+            Keep<Player.SwordThrowState>(() => Player.SwordThrowState.staticID, one => one.positiveArc ? 1f : 0f, (one, to) => one.positiveArc = to != 0f, turns: true);
+            Keep<Player.UseFireBombard>(() => Player.UseFireBombard.staticID, one => one.posArc ? 1f : 0f, (one, to) => one.posArc = to != 0f, turns: true);
+            Keep<Player.UseWindSlam>(() => Player.UseWindSlam.staticID, one => SentSlams.Of(one.empCompleted, one.empCounter, one.ultInProgress),
+                (one, to) => SentSlams.Read(to, out one.empCompleted, out one.empCounter, out one.ultInProgress), counts: true);
+            Keep<Player.UseFireBeam>(() => Player.UseFireBeam.staticID, one => one.animStartTime, (one, to) => one.animStartTime = to);
+            Keep<Player.UseFlamePunch>(() => Player.UseFlamePunch.staticID, one => one.jumpRange, (one, to) => one.jumpRange = to, byHits: true);
+            Keep<Player.UseShockWhip>(() => Player.UseShockWhip.staticID, one => one.targetHit ? 1f : 0f, (one, to) => one.targetHit = to != 0f, byHits: true);
+            Keep<Player.SkillState>(() => "", one => StrikeWay.Of(one.inputVector.x, one.inputVector.y), (one, to) =>
             {
-                Arcana = typeof(Player.UseWindSlam), Field = AccessTools.Field(typeof(Player.UseWindSlam), "empCompleted"),
-                Count = AccessTools.Field(typeof(Player.UseWindSlam), "empCounter"), Flying = AccessTools.Field(typeof(Player.UseWindSlam), "ultInProgress")
-            });
-            All.Add(new Kept { Arcana = typeof(Player.UseFireBeam), Field = AccessTools.Field(typeof(Player.SkillState), "animStartTime") });
-            All.Add(new Kept { Arcana = typeof(Player.UseFlamePunch), Field = AccessTools.Field(typeof(Player.BaseJumpState), "jumpRange"), ByHits = true });
-            All.Add(new Kept { Arcana = typeof(Player.UseShockWhip), Field = AccessTools.Field(typeof(Player.UseShockWhip), "targetHit"), ByHits = true });
-            All.Add(new Kept { Arcana = typeof(Player.SkillState), Field = AccessTools.Field(typeof(Player.SkillState), "inputVector"), Way = true });
+                StrikeWay.Read(to, out float x, out float y);
+                one.inputVector = new Vector2(x, y);
+            }, way: true);
             for (int slot = 0; slot < _casts.GetLength(0); slot++)
                 for (int skill = 0; skill < _casts.GetLength(1); skill++) _casts[slot, skill] = new CastMemory();
         }
+
+        private static void Charged<T>(Func<string> id) where T : Player.ProjectileChargeAttackState => Keep<T>(id, one => one.calcChargeTime, (one, to) => one.calcChargeTime = to);
+
+        private static void Keep<T>(Func<string> id, Func<T, float> get, Action<T, float> put, bool turns = false, bool byHits = false, bool counts = false, bool way = false)
+            where T : Player.SkillState => All.Add(new Kept
+            {
+                Arcana = typeof(T), Id = id, Get = arcana => get((T)arcana), Put = (arcana, to) => put((T)arcana, to), Turns = turns, ByHits = byHits, Counts = counts, Way = way
+            });
 
         private static void OnSessionEnd()
         {
@@ -84,33 +99,8 @@ namespace WolMultiplayer
         private static bool Find(Player.SkillState? arcana, out Kept kept)
         {
             kept = arcana == null ? default(Kept) : All.Find(k => k.Arcana == arcana.GetType());
-            if (kept.Field == null && arcana != null && arcana.isBasic) kept = All.Find(k => k.Way);
-            return kept.Field != null;
-        }
-
-        private static float ValueOf(Kept kept, object arcana)
-        {
-            if (kept.Count != null) return SentSlams.Of((bool)kept.Field.GetValue(arcana), (int)kept.Count.GetValue(arcana), (bool)kept.Flying!.GetValue(arcana));
-            object now = kept.Field.GetValue(arcana);
-            return now is Vector2 way ? StrikeWay.Of(way.x, way.y) : now is bool yes ? yes ? 1f : 0f : (float)now;
-        }
-
-        private static void Set(Kept kept, object arcana, float value)
-        {
-            if (kept.Count == null)
-            {
-                if (kept.Way)
-                {
-                    StrikeWay.Read(value, out float x, out float y);
-                    kept.Field.SetValue(arcana, new Vector2(x, y));
-                }
-                else kept.Field.SetValue(arcana, kept.Field.FieldType == typeof(bool) ? (object)(value != 0f) : value);
-                return;
-            }
-            SentSlams.Read(value, out bool sent, out int count, out bool flying);
-            kept.Field.SetValue(arcana, sent);
-            kept.Count.SetValue(arcana, count);
-            kept.Flying!.SetValue(arcana, flying);
+            if (kept.Arcana == null && arcana != null && arcana.isBasic) kept = All.Find(k => k.Way);
+            return kept.Arcana != null;
         }
 
         /// <summary>AttackDice: this cast begins and has its number; its state has done nothing yet.</summary>
@@ -120,8 +110,8 @@ namespace WolMultiplayer
             if (!ReferenceEquals(_of[slot, skill], arcana)) _casts[slot, skill].Clear();
             _of[slot, skill] = arcana;
             var cast = AttackDice.LastCast(slot, skill);
-            float now = ValueOf(kept, arcana), first = _casts[slot, skill].Begins(cast.Press, cast.Number, now);
-            if (first != now) Set(kept, arcana, first);
+            float now = kept.Get(arcana), first = _casts[slot, skill].Begins(cast.Press, cast.Number, now);
+            if (first != now) kept.Put(arcana, first);
         }
 
         /// <summary>Guest: the host's wizard did not cast with this press. later: not after its stun either.</summary>
@@ -131,12 +121,6 @@ namespace WolMultiplayer
         /// <summary>Guest: the host's wizard never began exactly this cast: a blow, a death or a fall came first. Said again, it changes nothing.</summary>
         internal static void NeverBegan(int slot, CastId cast) =>
             TakeOut(slot, cast.Skill, (CastMemory casts, bool turns, ref float now) => casts.NeverMadeThis(cast.Press, cast.Number, turns, ref now));
-
-        private static readonly AccessTools.FieldRef<Player.ProjectileChargeAttackState, float> ChargeTime =
-            AccessTools.FieldRefAccess<Player.ProjectileChargeAttackState, float>("chargeTime");
-        private static readonly AccessTools.FieldRef<Player.SkillState, float> BeginsToAct = AccessTools.FieldRefAccess<Player.SkillState, float>("animExecTime");
-        private static readonly AccessTools.FieldRef<Player.ProjectileChargeAttackState, bool> FasterEmpowered =
-            AccessTools.FieldRefAccess<Player.ProjectileChargeAttackState, bool>("lowerChargeTimeOnEmpower");
 
         /// <summary>Guest: something cut this cast short on the host. After what it still owes has been fired here.</summary>
         internal static void CutThere(Player wizard, CutCast cut)
@@ -150,11 +134,11 @@ namespace WolMultiplayer
             if (!ReferenceEquals(_of[slot, skill], arcana)) _casts[slot, skill].Clear();
             _of[slot, skill] = arcana;
             // As ProjectileChargeAttackState.OnEnter.
-            float sets = arcana is Player.UseFireBeam ? arcana.isUltimate ? BeginsToAct(arcana) : 0.1f // as UseFireBeam.OnEnter
-                : arcana is Player.ProjectileChargeAttackState charged ? ChargeTime(charged) * (FasterEmpowered(charged) && charged.IsEmpowered ? 0.5f : 1f) : 0f;
-            float was = ValueOf(kept, arcana), now = was;
+            float sets = arcana is Player.UseFireBeam ? arcana.isUltimate ? arcana.animExecTime : 0.1f // as UseFireBeam.OnEnter
+                : arcana is Player.ProjectileChargeAttackState charged ? charged.chargeTime * (charged.lowerChargeTimeOnEmpower && charged.IsEmpowered ? 0.5f : 1f) : 0f;
+            float was = kept.Get(arcana), now = was;
             if (!_casts[slot, skill].CutThere(cut.Cast.Press, cut.Cast.Number, kept.Turns, (cut.Made & 1) != 0, sets, ref now)) return;
-            Set(kept, arcana, now);
+            kept.Put(arcana, now);
             ThrottledLog.Info("arcana-memory", $"[Sync] P{slot}'s {arcana.skillID} remembered {was:0.##}; the host's was hit out of a cast after {cut.Made} shots; now {now:0.##}");
         }
 
@@ -164,9 +148,9 @@ namespace WolMultiplayer
         {
             if (slot < 0 || slot >= NetManager.MaxSlots || skill < 0 || skill >= InputState.Skills || !Find(_of[slot, skill], out var kept)) return;
             var arcana = _of[slot, skill]!;
-            float was = ValueOf(kept, arcana), now = was;
+            float was = kept.Get(arcana), now = was;
             if (!change(_casts[slot, skill], kept.Turns, ref now)) return;
-            Set(kept, arcana, now);
+            kept.Put(arcana, now);
             ThrottledLog.Info("arcana-memory", $"[Sync] P{slot}'s {arcana.skillID} remembered {was:0.##} from a cast that the host never made; now {now:0.##}");
         }
 
@@ -179,7 +163,7 @@ namespace WolMultiplayer
             if (DragonGrades.TakenBy(wizard) is byte taken && taken != 0) into.Add(new RunMemory { Slot = (byte)wizard.playerID, Which = Dragons, Value = taken });
             for (int i = 0; i < All.Count; i++)
                 if (StateOf(wizard, All[i]) is Player.SkillState arcana)
-                    into.Add(new RunMemory { Slot = (byte)wizard.playerID, Which = (byte)i, Value = ValueOf(All[i], arcana) });
+                    into.Add(new RunMemory { Slot = (byte)wizard.playerID, Which = (byte)i, Value = All[i].Get(arcana) });
         }
 
         internal static void Restore(Player wizard, List<RunMemory> from)
@@ -187,15 +171,15 @@ namespace WolMultiplayer
             foreach (var one in from.Where(each => each.Which == Dragons && each.Slot == wizard.playerID)) DragonGrades.Give(wizard, (byte)((int)one.Value & DragonNames.All));
             foreach (var one in from)
                 if (one.Slot == wizard.playerID && one.Which < All.Count && StateOf(wizard, All[one.Which]) is Player.SkillState arcana)
-                    Set(All[one.Which], arcana, one.Value);
+                    All[one.Which].Put(arcana, one.Value);
         }
 
 #if DEBUG
         /// <summary>For refused-sweep: what this arcana remembers now. Not Wind Slam, which counts its slams as they go out, nor what goes by hits or by the aim.</summary>
         internal static bool TryRemembered(Player.SkillState arcana, out float value)
         {
-            bool found = Find(arcana, out var kept) && kept.Count == null && !kept.ByHits && !kept.Way;
-            value = found ? ValueOf(kept, arcana) : 0f;
+            bool found = Find(arcana, out var kept) && !kept.Counts && !kept.ByHits && !kept.Way;
+            value = found ? kept.Get(arcana) : 0f;
             return found;
         }
 #endif
@@ -203,7 +187,7 @@ namespace WolMultiplayer
         private static Player.SkillState? StateOf(Player wizard, Kept kept)
         {
             if (kept.Way) return PlayerStateSync.ArcanaOf(wizard).Length > 0 && wizard.assignedSkills[0] is Player.SkillState basic && basic.isBasic ? basic : null;
-            string id = (string)AccessTools.Field(kept.Arcana, "staticID").GetValue(null);
+            string id = kept.Id();
             return wizard.fsm != null && wizard.fsm.HasState(id) ? wizard.fsm.GetState(id) as Player.SkillState : null;
         }
     }

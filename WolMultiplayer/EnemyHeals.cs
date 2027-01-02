@@ -31,12 +31,12 @@ namespace WolMultiplayer
 #endif
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(Enemy.RegenState), "Update"), transpiler: new HarmonyMethod(typeof(EnemyHeals), nameof(ByTheHost)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Enemy.RegenState), nameof(Enemy.RegenState.Update)), transpiler: new HarmonyMethod(typeof(EnemyHeals), nameof(ByTheHost)));
 
         private static IEnumerable<CodeInstruction> ByTheHost(IEnumerable<CodeInstruction> code)
         {
-            var heal = AccessTools.Method(typeof(Health), "RestoreHealth");
-            var sound = AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance");
+            var heal = AccessTools.Method(typeof(Health), nameof(Health.RestoreHealth));
+            var sound = AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance));
             int found = 0;
             foreach (var instruction in code)
             {

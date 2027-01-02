@@ -27,9 +27,8 @@ CardShufflerProof.ShufflersRoom	patch	host	CardShufflerProof.cs: which room the 
 CastBackProof.MeetsNoPress	patch	host	CastCutProof.cs: the host meets the press only after the blow, as one that is still on its way
 CloneLateProof.MeetsNoPress	patch	host	CloneCutStep.cs: PressHeld says so for as long as the host keeps the guest's press back, and StepApart that the dash is the guest's alone
 CoopFloorsProof.UserMenu	GameUI.TogglePause	own	CoopFloorsProof.cs: this guest opens and closes the pause menu, as its player would, and the mod tells the others
-CoopStoreRelayProof.SelectRelic	Traverse.SetValue	own	CoopStoreRelayProof.cs: whoever drops the relic marks it in the own inventory menu, which only that player sees
+CoopStoreRelayProof.SelectRelic	InventoryMenu.SelectItem InventoryMenu.SwapFocus InventoryMenu.navigationIndex	own	CoopStoreRelayProof.cs: whoever drops the relic marks it in the own inventory menu, which only that player sees
 FloorBuildProof.Begins	patch	host	FloorBuildProof.cs: the host asks for more rooms, as GroupBalance does, and the guest builds the layout that the host tells it
-GroundAimsProof.TouchesTwice	MethodBase.Invoke	hidden	GroundAimsProof.cs: a second touch of the guest's arc at the same wizard, which must not show
 HandshakeMismatchProof.EveryLanguage	TextManager.SetLanguage	own	HandshakeMismatchProof.cs: the letters of the guest's own window at the title screen, outside of any session
 HandshakeMismatchProof.TickFit	mod:NetManager.ModVersion	own	HandshakeMismatchProof.cs: the guest is of the host's version again before it joins
 HandshakeMismatchProof.TickOtherModBack	mod:NetManager.ModVersion	own	HandshakeMismatchProof.cs: the guest is of another version as it comes back, and the host refuses it
@@ -41,6 +40,7 @@ LastShotsProof.BoltSent	both:Health.set_CurrentHealthValue	look	LastShotsDying.c
 LastShotsProof.TakePlaces	both:Health.set_CurrentHealthValue	host	LastShotsProof.cs: a part of the rows, which the host plays
 LastShotsProof.TryHeard	both:Health.set_CurrentHealthValue	host	LastShotsProof.cs: one of the rows, which the host plays
 MomentHooks.BringBack	both:Health.set_CurrentHealthValue	host	MomentHooks.cs: called from what the host plays; in ThrowsLandProof.Lands after a fall that only the host notes
+PauseAloneProof.GuestPlays	Hazard.gRapidAltPri Hazard.gRapidAltSec Hazard.globalAltPri Hazard.globalAltSec Hazard.globalState	hidden	PauseAloneProof.cs: the clocks of this guest's traps, before it comes back into the run: the host's word as it comes puts them right, which is what the step looks at
 RelicSweepProof.LeaveInMeter	both:Player.set_OverdriveProgress	each	RelicSweepProof.cs: empty or nearly so, a ready signature runs out on each screen by itself
 RoomNpcsProof.BeforeAnswer	patch	host	RoomNpcsProof.cs: the host's answer to a trade is lost or held back, as on a bad line, and the guest has to come right without it
 ShotsApartProof.HoldsArchersWord	patch	hidden	ShotsApartProof.cs: the word at whom the phantom archers aim comes late to the guest, whose copies have to wait and aim at the same one
@@ -60,6 +60,8 @@ TargetGoneProof.HoldsGoal	patch	host	TargetGoneProof.cs: the host's enemy keeps 
 VersusMatchProof.LiesFirst	FSM.ChangeState	same	VersusMatchProof.cs: the winner of the second round falls on the host too (WinnerFollows) and the news of it is on its way; the guest only has it before its own game looks who still stands
 WeaponsUnbegunProof.MeetsNoPress	patch	host	WeaponsBackProof.cs: the host meets the press only after the blow, as one that is still on its way, and Act says that a press is held
 RefusedBoxProof.MeetsNoPress	patch	host	RefusedBoxProof.cs: the host meets the press only after the blow, as one that is still on its way, and HoldAndHit says that a press is held
+RefusedNameProof.BeginPart	Inventory.RemoveItem	same	RefusedNameProof.cs: the relic of the part before goes on both screens, each for itself, as guests hear only in a run that one is gone
+RefusedNameProof.MeetsNoPress	patch	host	RefusedNameProof.cs: the host meets the press only after the blow, as one that is still on its way, and HoldAndHit says that a press is held
 RefusedCountsProof.MeetsNoPress	patch	host	RefusedCountsProof.cs: the host meets the press only after the blow, as one that is still on its way, and HoldAndHit says that a press is held
 RefusedColdProof.MeetsNoPress	patch	host	RefusedColdProof.cs: the host meets the press only after the blow, as one that is still on its way, and DashWithPortal says that a press is held
 RefusedColdProof.Obey	mod:WizardHitSync.HoldUntil	alone	RefusedColdProof.cs: the guest keeps the word of the blow back until its dash or leap has begun; the recordings of refused-cold are not compared (nocompare in the suite)
@@ -71,7 +73,6 @@ CastBackProof.TakesTheCooling	patch	host	CastCutProof.cs: the relic's roll on th
 CaughtProof.SetCardSpeed	Animator.set_speed	said	CaughtProof.cs: ObeyLateCard says that the cards do not turn
 ChestProof.OthersBlowSpares	VarStat`1.set_CurrentValue mod:SyncRecorder.On	alone	ChestProof.cs: the recording is off for the length of that blow, and the prop is put back
 CrateShotProof.AtEarly	Transform.set_position	said	CrateShotProof.cs: StepApart says as it is armed that the barrel lies a little aside on this screen
-CrateShotProof.BeginsOff	MethodBase.Invoke Projectile.flagForReset	said	CrateShotProof.cs: MakeAside says that the copy makes a shot of its own
 DyingStatusProof.MayLook	both:Health.set_CurrentHealthValue	look	DyingStatusProof.cs: only where the death of a dead enemy is held back for a moment, the lost health before it, as an earlier word brings it
 EndingRun.ChangeArcana	Player.AssignSkillSlot	own	EndingRun.cs: a guest changes its arcana in the hub, and every screen has to show it
 EnemyKindsProof.SeeOnlyThePrey	patch	host	EnemyKindsProof.cs: whom the host's enemies see, and it tells the guests whom they hunt
@@ -86,7 +87,6 @@ JourneyProof.ChangeLoadout	Player.AssignSkillSlot Player.EquipOutfit	own	Journey
 LastShotsProof.DeathNews	TimeScaleController.StandardFreezeIntoEaseOutTimeScale	same	LastShotsProof.cs: with an *-as-time-stands the host slows down with the same call as its enemy dies (Try); for GhoulLarge-freeze its order says StepApart before
 LastShotsProof.EndFindsNobody	Enemy.closestTargetInfo	same	LastShotsEnds.cs: the guest's archer finds nobody left, as after the death of the last wizard; the order "ends" says StepApart before
 LastShotsProof.Turns	patch	host	LastShotsProof.cs: the host's archer goes on to another attack, and the guests follow
-MirrorProbe.TryEarlyJoin	FieldInfo.SetValue MethodBase.Invoke	own	MirrorProbe.cs: a guest presses Confirm in its own window
 MomentsProof.HoldKnights	Rigidbody2D.set_constraints	same	MomentsProof.cs: the host's knights stand fast since Put
 OthersBlowsProof.Knock	AttackInfo.canHitStun AttackInfo.damage AttackInfo.entity AttackInfo.knockbackVector AttackInfo.skillCategory AttackInfo.skillID Health.TakeDamage	own	OthersBlowsProof.cs: the guest's own blow on a barrel, which the host has to hear of
 OwnHudProof.Begin	CooldownUI.RefreshEntries Player.AssignSkillSlot	own	OwnHudProof.cs: each player has another arcana, and every screen has to show it
@@ -110,7 +110,6 @@ SetDownWatch.Draw	patch	host	SetDownWatch.cs: the host's game draws an unlucky p
 StunEdgeProof.LeaveOutFate	patch	said	StunEdgeProof.cs: KeepBlow says that a blow is told late, and its fate waits with it
 StunEdgeProof.LeaveOutOwnFate	patch	said	StunEdgePair.cs: ObeyPair says as the step begins that the host's word on a press is heard late
 StunEdgeProof.LetNewsIn	MethodBase.Invoke	said	StunEdgeProof.cs: KeepBlow says that a blow is told late, and here it comes
-AttackMeetsProof.KeepInFirstFrame	FieldRef	said	AttackMeetsProof.cs: DeathsLate says that the news is late; the host's orb is kept in the same frame, so both begin the same
 ShotsMeetProof.Rides	MethodBase.Invoke	same	ShotsMeetProof.cs: on a guest it lets the mod read the host's word, which it would do in the next picture
 StoppedBallProof.ComesLate	patch	said	StoppedBallProof.cs: the host's word is read later here; what shows of it is a ball that goes off and is ended, which Obey says
 MovedAsideProof.FlyOn	ChaosQuickStopwatch.set_IsRunning	said	MovedAsideProof.cs: FliesToo said that this screen's wizard flies until the host has put its own elsewhere; this only keeps that flight going
@@ -121,3 +120,8 @@ AttackMeetsProof.SlidesTheOtherWay	Entity.facingDirection Entity.isFacingRight	h
 NoAimProof.NotYet	patch	hidden	NoAimProof.cs: whether the copy's arcana is ready by its own cooldown, which the host's word that it was cast has to overrule
 GroundAimsProof.WatchTheZone	Object.Destroy	same	GroundAimsProof.cs: only the zone that this screen made for the step itself a line before; the host makes and removes its own, and nothing of either is seen or recorded
 AttackMeetsProof.OrbsRingIsAside	Transform.set_position	hidden	AttackMeetsProof.cs: from where the guest's own ring lets an orb go, which the host's word has to put right
+GroundAimsProof.TouchesTwice	FireArc.OnTargetHit	hidden	GroundAimsProof.cs: a second touch of the guest's arc at the same wizard, which must not show
+CrateShotProof.BeginsOff	Projectile.flagForReset ProjectileAttackState.CreateProjectile	said	CrateShotProof.cs: MakeAside says that the copy makes a shot of its own
+MirrorProbe.TryEarlyJoin	PlayerCharacterSelectUI.ClaimInputDevice PlayerCharacterSelectUI.currentController	own	MirrorProbe.cs: a guest presses Confirm in its own window
+AttackMeetsProof.KeepInFirstFrame	LaserOrbAttackState.firstFrame	said	AttackMeetsProof.cs: DeathsLate says that the news is late; the host's orb is kept in the same frame, so both begin the same
+AttackMeetsProof.NoteWavePlace	Wave.lastWavePosition	hidden	AttackMeetsProof.cs: the fifth piece of the guest's wave is put 1.4 units aside, less than the comparison lets pass, and the next ones must come back to the host's way

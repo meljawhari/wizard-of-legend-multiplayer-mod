@@ -71,10 +71,10 @@ namespace WolMultiplayer
         // The game's menus and dialogues that ask for Interact. They run on the own screen only.
         internal static MethodBase[] ReadsInteract() => new MethodBase[]
         {
-            AccessTools.Method(typeof(DialogManager), "HandleDialog"),
-            AccessTools.Method(typeof(InventoryMenu), "HandleDropItem"),
-            AccessTools.Method(typeof(LoadoutUI), "Update"),
-            AccessTools.Method(typeof(RunHistoryUI), "Update"),
+            AccessTools.Method(typeof(DialogManager), nameof(DialogManager.HandleDialog)),
+            AccessTools.Method(typeof(InventoryMenu), nameof(InventoryMenu.HandleDropItem)),
+            AccessTools.Method(typeof(LoadoutUI), nameof(LoadoutUI.Update)),
+            AccessTools.Method(typeof(RunHistoryUI), nameof(RunHistoryUI.Update)),
         };
 
         // A dialogue can be read from inside Npc.Update, whose scope goes on after it.
@@ -132,7 +132,7 @@ namespace WolMultiplayer
         {
             if (Time.unscaledTime - _lastShopperDiag < 2f) return;
             _lastShopperDiag = Time.unscaledTime;
-            var shoppers = AccessTools.Field(typeof(StoreItem), "shoppers").GetValue(item) as List<Player>;
+            var shoppers = item.shoppers as List<Player>;
             if (shoppers == null) return;
             var ids = shoppers.ConvertAll(s => s != null ? s.playerID.ToString() : "null").ToArray();
             Plugin.Log.LogInfo($"[Store] Update: shoppers=[{string.Join(",", ids)}] item={item.GetType().Name}");
@@ -317,7 +317,6 @@ namespace WolMultiplayer
         }
 
         private const int LeastHeal = 50; // the game's own
-        private static readonly MethodInfo HealValue = AccessTools.Method(typeof(HealStoreItem), "GetHealValue");
 
         // As HealStoreItem.Buy: a part of each wizard's own health, less with every potion bought in this run.
         // The shelf still stands here; the message that empties it comes after this one.
@@ -330,7 +329,7 @@ namespace WolMultiplayer
             {
                 if (p == null || p.fsm.currentStateName == "Dead") continue;
                 if (p.health.CurrentHealthValue <= 0) continue;
-                int heal = shelf != null ? (int)HealValue.Invoke(shelf, new object[] { p }) : LeastHeal;
+                int heal = shelf != null ? shelf.GetHealValue(p) : LeastHeal;
                 HealRoll.Repeat(p.health, heal, (doubled & 1 << p.playerID) != 0);
                 Plugin.Log.LogInfo($"[Store] HealAll replay: P{p.playerID} +{heal} hp={p.health.CurrentHealthValue}");
             }

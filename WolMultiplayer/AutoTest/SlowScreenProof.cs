@@ -50,8 +50,8 @@ namespace WolMultiplayer.AutoTest
         {
             _running = this;
             GuestClaims.BelieveAll = true; // the guest gives itself the leap
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthJump), "OnLanding"), prefix: new HarmonyMethod(typeof(SlowScreenProof), nameof(Lands)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthJump), "OnExit"), prefix: new HarmonyMethod(typeof(SlowScreenProof), nameof(Leaves)), postfix: new HarmonyMethod(typeof(SlowScreenProof), nameof(HasLeft)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthJump), nameof(Player.UseEarthJump.OnLanding)), prefix: new HarmonyMethod(typeof(SlowScreenProof), nameof(Lands)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthJump), nameof(Player.UseEarthJump.OnExit)), prefix: new HarmonyMethod(typeof(SlowScreenProof), nameof(Leaves)), postfix: new HarmonyMethod(typeof(SlowScreenProof), nameof(HasLeft)));
             if (!test.IsHostRole) InputCapture.SetScriptedProvider(Poll);
             // After the host's news (605). A scenario has its turn at the beginning of a frame: there each charge was seen a whole picture after it was back, and 20 to 75 ms were 84 to 170 (2026-12-30_13-55-56).
             Pump.Add(607, "slow screen", () =>

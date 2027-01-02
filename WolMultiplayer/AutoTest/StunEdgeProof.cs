@@ -563,7 +563,7 @@ namespace WolMultiplayer.AutoTest
                     if (!Test.IsHostRole && !_countsBursts)
                     {
                         _countsBursts = true; // not sooner: the game's types are ready now
-                        F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Fireball), "PlayImpact"),
+                        F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Fireball), nameof(global::Fireball.PlayImpact)),
                             prefix: new HarmonyMethod(typeof(StunEdgeProof), nameof(CountBurst)));
                     }
                     _bursts = _burstsBefore = 0;

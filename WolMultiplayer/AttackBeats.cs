@@ -72,41 +72,26 @@ namespace WolMultiplayer
         internal static bool InParts(IState? state) => state is ThunderRogue.ThunderRogueTeleStrikeState || state is WindLancer.WindLancerWindFlurryState
             || state is WindRogue.WindRogueWindShurikenState || state is WindRogue.WindRogueSlicingBarrageState || state is ThunderArcher.ThunderArcherThunderSpreadState;
 
-        // An earth minion's leap notes its landing nowhere else.
-        private static readonly AccessTools.FieldRef<EarthMinion.EarthMinionAttackState, EarthExplosion> Blast =
-            AccessTools.FieldRefAccess<EarthMinion.EarthMinionAttackState, EarthExplosion>("currentEX");
-        private static readonly AccessTools.FieldRef<EarthMinion.EarthMinionAttackState, bool> Leapt =
-            AccessTools.FieldRefAccess<EarthMinion.EarthMinionAttackState, bool>("windupComplete");
-
         // The last boss's grab puts orbs around him, and each strikes by its own clock. The attack notes that of the first one only, a frame later, and
         // in its strongest form of none. A blow right after a strike then came first on a guest, and nobody there saw what had hurt.
         private const int MostCoils = 15; // eight, or five times three
-        private static readonly AccessTools.FieldRef<FinalBoss.FinalBossChaosGrabState, List<ChaosCoilOrb>> Coils =
-            AccessTools.FieldRefAccess<FinalBoss.FinalBossChaosGrabState, List<ChaosCoilOrb>>("coList");
-        private static readonly AccessTools.FieldRef<ChaosCoilOrb, bool> LetGo = AccessTools.FieldRefAccess<ChaosCoilOrb, bool>("coilCreated");
-        private static readonly AccessTools.FieldRef<ChaosCoilOrb, MortalCoil> CoilOf = AccessTools.FieldRefAccess<ChaosCoilOrb, MortalCoil>("currentMC");
-        private static readonly AccessTools.FieldRef<MortalCoil, bool> Strikes = AccessTools.FieldRefAccess<MortalCoil, bool>("attackStarted");
-
-        private static readonly AccessTools.FieldRef<FrostZoneEnemy.FrostZoneAttackState, List<FrostStab>> Blades =
-            AccessTools.FieldRefAccess<FrostZoneEnemy.FrostZoneAttackState, List<FrostStab>>("fsList");
-        private static readonly AccessTools.FieldRef<FrostStab, bool> Swung = AccessTools.FieldRefAccess<FrostStab, bool>("attackCompleted");
 
         // The ice blades of a frost spirit swing 0.75 s after they came up, by a clock of their own, and the end of its attack takes them away. The host's swung in the frame in
         // which it died, the guest's were 14 ms short of it: no swing was heard there (last-shots-3 2026-12-30_23-07-28, 413.8 s). One that is gone by itself has swung.
         private static bool HaveSwung(FrostZoneEnemy.FrostZoneAttackState attack)
         {
-            foreach (var blade in Blades(attack))
-                if (blade == null || Swung(blade)) return true;
+            foreach (var blade in attack.fsList)
+                if (blade == null || blade.attackCompleted) return true;
             return false;
         }
 
         // Also once it is over: the game takes the coil away, and then the orb.
         private static bool HasStruck(FinalBoss.FinalBossChaosGrabState grab, int number)
         {
-            var orbs = Coils(grab);
+            var orbs = grab.coList;
             if (orbs.Count <= number) return false;
             var orb = orbs[number];
-            return orb == null || LetGo(orb) && (CoilOf(orb) == null || Strikes(CoilOf(orb)));
+            return orb == null || orb.coilCreated && (orb.currentMC == null || orb.currentMC.attackStarted);
         }
 
         // Volleys of mages and archers and the leaps of lancers.
@@ -274,7 +259,7 @@ namespace WolMultiplayer
             }
             _attack = attack;
             _health = health;
-            if (attack is EarthMinion.EarthMinionAttackState leap) _blastBefore = Blast(leap);
+            if (attack is EarthMinion.EarthMinionAttackState leap) _blastBefore = leap.currentEX;
             _count.Begin();
             _seen = 0;
             SteppedAt = Time.time;
@@ -289,7 +274,7 @@ namespace WolMultiplayer
                 _count.See(i, id, !ChaosStopwatch.Check(id), ChaosStopwatch.GetRemainingIntervals(id), noted, inStep);
             }
             for (int i = 0; i < _layout.Notes.Count; i++) _count.Note(i, _layout.Notes[i](_attack!));
-            if (_attack is EarthMinion.EarthMinionAttackState leap && !Leapt(leap)) _blastBefore = Blast(leap);
+            if (_attack is EarthMinion.EarthMinionAttackState leap && !leap.windupComplete) _blastBefore = leap.currentEX;
             _count.Note(_layout.Notes.Count, _landed || HasBlasted());
             _count.NotesSeen();
             if (_count.Beats + _count.Changes == _seen) return;
@@ -301,7 +286,7 @@ namespace WolMultiplayer
         // the host's minion ended 75 ms after it, and the copy, 95 ms behind, went without having struck (spells-earth 2026-12-31_11-52-24, 151.1 s).
         // The copy can even come down from its first leap in the second attack: the host's word began that while the copy was still in the air, and it landed 25 ms later (helpers-1 2026-12-31_18-40-15,
         // 173.2 s). So a blast counts only if it came after the leap of this very attack (Look).
-        private bool HasBlasted() => _attack is EarthMinion.EarthMinionAttackState leap && Blast(leap) is EarthExplosion blast && blast != null && !ReferenceEquals(blast, _blastBefore);
+        private bool HasBlasted() => _attack is EarthMinion.EarthMinionAttackState leap && leap.currentEX is EarthExplosion blast && blast != null && !ReferenceEquals(blast, _blastBefore);
 
         private bool Due()
         {
@@ -318,7 +303,7 @@ namespace WolMultiplayer
         {
             if (!ChaosStopwatch.entries.TryGetValue(IdOf(clock), out var its)) return 0f;
             if (its.paused) return null;
-            return its.useInterval && its.charges > 0 ? 0f : Mathf.Max(0f, its.endTime - StandingThings.Now());
+            return its.useInterval && its.charges > 0 ? 0f : Mathf.Max(0f, its.endTime - ChaosStopwatch.currentTime);
         }
 
         /// <summary>Guest, as the game's time all but stands: the clock that the copy's attack waits for next has run out, and as much time is over for its others (EnemyStateSync.ComesAtOnce).</summary>

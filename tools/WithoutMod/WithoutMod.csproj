@@ -9,6 +9,8 @@
     <TargetFramework>net35</TargetFramework>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
+    <!-- As in the mod's own project: the linked files use private members of the game directly, and its old Mono allows that only with this. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <GameManagedDir>$(GameDir)\WizardOfLegend_Data\Managed</GameManagedDir>
     <BepInExCoreDir>$(GameDir)\BepInEx\core</BepInExCoreDir>
     <!-- The linked sandbox is test code: it only exists with DEBUG. -->
@@ -27,7 +29,8 @@
     <Reference Include="Rewired_Core"><HintPath>$(GameManagedDir)\Rewired_Core.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>$(GameManagedDir)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UI"><HintPath>$(GameManagedDir)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Assembly-CSharp"><HintPath>$(GameManagedDir)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp" Publicize="true"><HintPath>$(GameManagedDir)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="[0.4.3]" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>

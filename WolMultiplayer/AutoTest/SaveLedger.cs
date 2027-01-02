@@ -95,24 +95,21 @@ namespace WolMultiplayer.AutoTest
             foreach (var relic in data.ItemDataDict) Add("relic." + relic.Key, relic.Value.isUnlocked);
             foreach (var npc in data.npcDataDictionary) Add("npc." + npc.Key, npc.Value);
             foreach (GameData.Stat stat in Enum.GetValues(typeof(GameData.Stat))) Add("stat." + stat, data.gameStats.GetIntStatValue(stat));
-            foreach (var enemy in Dictionary<string, int>(data.gameStats, "enemiesDefeatedDictionary")) Add("enemy." + enemy.Key, enemy.Value);
+            foreach (var enemy in data.gameStats.enemiesDefeatedDictionary) Add("enemy." + enemy.Key, enemy.Value);
 
-            foreach (var choice in Dictionary<GameVarsKey, bool>(vars, "boolDict")) Add("choice." + choice.Key, choice.Value);
-            foreach (var choice in Dictionary<GameVarsKey, string>(vars, "strDict")) Add("choice." + choice.Key, choice.Value ?? "");
-            foreach (var choice in Dictionary<GameVarsKey, int>(vars, "intDict"))
+            foreach (var choice in vars.boolDict) Add("choice." + choice.Key, choice.Value);
+            foreach (var choice in vars.strDict) Add("choice." + choice.Key, choice.Value ?? "");
+            foreach (var choice in vars.intDict)
                 Add((choice.Key == GameVarsKey.TitleBG ? "own." : "choice.") + choice.Key, choice.Value);
-            Add("own.runs", string.Join("/", ((RunHistoryEntry[])Field(vars, "runEntries")).Select(run => run == null ? "" : $"{run.outfitID} {run.timeText}").ToArray()));
-            Add("own.loadouts", Loadouts(vars, "p1Loadouts"));
-            Add("friend.loadouts", Loadouts(vars, "p2Loadouts"));
+            Add("own.runs", string.Join("/", vars.runEntries.Select(run => run == null ? "" : $"{run.outfitID} {run.timeText}").ToArray()));
+            Add("own.loadouts", Loadouts(vars.p1Loadouts));
+            Add("friend.loadouts", Loadouts(vars.p2Loadouts));
             return all;
         }
 
-        private static string Loadouts(GameVars vars, string field) => string.Join("/", ((LoadoutEntry[])Field(vars, field))
+        private static string Loadouts(LoadoutEntry[] all) => string.Join("/", all
             .Select(l => l == null ? "" : $"{l.outfitID} {l.relicID} {string.Join(",", l.arcanaIDs ?? new string[0])}").ToArray());
 
-        private static object Field(object of, string name) => AccessTools.Field(of.GetType(), name).GetValue(of);
-
-        private static Dictionary<TKey, TValue> Dictionary<TKey, TValue>(object of, string name) => (Dictionary<TKey, TValue>)Field(of, name);
     }
 }
 #endif

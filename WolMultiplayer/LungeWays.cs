@@ -14,18 +14,13 @@ namespace WolMultiplayer
     {
         private const float HoldsAheadSec = 0.0625f; // so long the game takes to bring it from behind the wizard to the front of it
         private const float WallGap = 0.05f;
-
-        private static readonly AccessTools.FieldRef<Player.SkillState, float> Begins = AccessTools.FieldRefAccess<Player.SkillState, float>("animExecTime");
-        private static readonly AccessTools.FieldRef<Player.SkillState, float> Ends = AccessTools.FieldRefAccess<Player.SkillState, float>("cancelThreshold");
-        private static readonly AccessTools.FieldRef<FreezingLungeFist, Vector3> HeldAt = AccessTools.FieldRefAccess<FreezingLungeFist, Vector3>("followOffset");
-        private static readonly AccessTools.FieldRef<FreezingLungeFist, Transform> HeldBy = AccessTools.FieldRefAccess<FreezingLungeFist, Transform>("followTrans");
         private static readonly RaycastHit2D[] _walls = new RaycastHit2D[8];
         private static Collider2D? _feet;
 
         private static void OnSessionEnd() => _feet = null;
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(FreezingLungeFist), "Execute"), postfix: new HarmonyMethod(typeof(LungeWays), nameof(MakeUp)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FreezingLungeFist), nameof(FreezingLungeFist.Execute)), postfix: new HarmonyMethod(typeof(LungeWays), nameof(MakeUp)));
 
         // The game has just given the wizard its speed, and looks next whether the lunge is over.
         private static void MakeUp(FreezingLungeFist __instance)
@@ -34,7 +29,7 @@ namespace WolMultiplayer
             var body = wizard.rigidbody2D;
             if (body == null) return;
             var picture = wizard.anim.GetCurrentAnimatorStateInfo(0);
-            float sec = LungeWay.MissedSec(picture.normalizedTime, Begins(lunge), Ends(lunge), picture.length, Time.deltaTime);
+            float sec = LungeWay.MissedSec(picture.normalizedTime, lunge.animExecTime, lunge.cancelThreshold, picture.length, Time.deltaTime);
             if (sec <= 0f) return;
             Vector2 speed = body.velocity;
             _feet = wizard.floorContact != null ? wizard.floorContact.GetComponent<Collider2D>() : null;
@@ -42,7 +37,7 @@ namespace WolMultiplayer
             Vector2 way = CopyPath.UpToWalls(_feet.bounds.center, LungeWay.Goes(body.drag, sec, Time.fixedDeltaTime) * speed, WallGap, SeesWall);
             BodyMoves.By(wizard.transform, body, way);
             body.velocity = LungeWay.Slowed(body.drag, sec, Time.fixedDeltaTime) * speed;
-            if (HeldBy(__instance) != null) __instance.transform.position = HeldBy(__instance).position + Mathf.Clamp01(sec / HoldsAheadSec) * HeldAt(__instance);
+            if (__instance.followTrans != null) __instance.transform.position = __instance.followTrans.position + Mathf.Clamp01(sec / HoldsAheadSec) * __instance.followOffset;
         }
 
         // The feet as a box. A wall that it only goes along, or away from, stops nothing.

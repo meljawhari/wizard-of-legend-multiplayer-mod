@@ -16,20 +16,6 @@ namespace WolMultiplayer
         private const float LeapLateSec = 0.15f; // a leap that has flown longer stays as it is
         private const float Turned = 10f;        // degrees: less is not to be seen
 
-        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, Vector2> Way = AccessTools.FieldRefAccess<Player.UseEarthDrill, Vector2>("drillVector");
-        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, float> Speed = AccessTools.FieldRefAccess<Player.UseEarthDrill, float>("veloMultiplier");
-        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, bool> Dashing = AccessTools.FieldRefAccess<Player.UseEarthDrill, bool>("dashInitialized");
-        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, bool> Dashed = AccessTools.FieldRefAccess<Player.UseEarthDrill, bool>("dashCompleted");
-        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, EarthDrill> Held = AccessTools.FieldRefAccess<Player.UseEarthDrill, EarthDrill>("currentED");
-        private static readonly AccessTools.FieldRef<Player.BaseJumpState, float> Reach = AccessTools.FieldRefAccess<Player.BaseJumpState, float>("jumpRange");
-        private static readonly AccessTools.FieldRef<Player.BaseJumpState, Vector2> From = AccessTools.FieldRefAccess<Player.BaseJumpState, Vector2>("startPosition");
-        private static readonly AccessTools.FieldRef<Player.BaseJumpState, ThrownItem> Throw = AccessTools.FieldRefAccess<Player.BaseJumpState, ThrownItem>("parentThrow");
-        private static readonly AccessTools.FieldRef<Player.UseEarthJump, int> Leap = AccessTools.FieldRefAccess<Player.UseEarthJump, int>("jumpIndex");
-        private static readonly AccessTools.FieldRef<Player.SkillState, Vector2> Aim = AccessTools.FieldRefAccess<Player.SkillState, Vector2>("inputVector");
-        private static readonly System.Reflection.MethodInfo Forehand = AccessTools.PropertyGetter(typeof(Player), "ForehandAnimStr");
-        private static readonly System.Reflection.MethodInfo JumpPicture = AccessTools.PropertyGetter(typeof(Player), "JumpAnimStr");
-        private static readonly AccessTools.FieldRef<Player.SkillState, float> AnimStart = AccessTools.FieldRefAccess<Player.SkillState, float>("animStartTime");
-
         private static AimMeeting[,] _meet = Fresh();
 
 #if DEBUG
@@ -49,8 +35,8 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthDrill), "OnEnterVars"), postfix: new HarmonyMethod(typeof(AimReadSync), nameof(Drills)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseJumpState), "SetThrowValues"), postfix: new HarmonyMethod(typeof(AimReadSync), nameof(Leaps)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthDrill), nameof(Player.UseEarthDrill.OnEnterVars)), postfix: new HarmonyMethod(typeof(AimReadSync), nameof(Drills)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseJumpState), nameof(Player.BaseJumpState.SetThrowValues)), postfix: new HarmonyMethod(typeof(AimReadSync), nameof(Leaps)));
         }
 
         private static void OnSessionEnd()
@@ -68,7 +54,7 @@ namespace WolMultiplayer
         {
             int slot = SlotOf(__instance);
             if (slot < 0 || __1) return;
-            if (NetManager.IsHost) Tell(slot, AimReadWire.Drill, 0, Way(__instance), 0f);
+            if (NetManager.IsHost) Tell(slot, AimReadWire.Drill, 0, __instance.drillVector, 0f);
             else if (_meet[slot, AimReadWire.Drill].Comes(0, Time.unscaledTime, WordSec, out var word)) Turn(__instance, new Vector2(word.X, word.Y));
         }
 
@@ -78,13 +64,13 @@ namespace WolMultiplayer
             var jump = __instance as Player.UseEarthJump;
             int slot = jump == null ? -1 : SlotOf(jump);
             if (slot < 0) return;
-            byte nth = (byte)Leap(jump!);
-            if (NetManager.IsHost) Tell(slot, AimReadWire.Jump, nth, Aim(jump!), Reach(jump!));
+            byte nth = (byte)jump!.jumpIndex;
+            if (NetManager.IsHost) Tell(slot, AimReadWire.Jump, nth, jump!.inputVector, jump!.jumpRange);
             else if (_meet[slot, AimReadWire.Jump].Comes(nth, Time.unscaledTime, WordSec, out var word))
             {
-                Aim(jump!) = new Vector2(word.X, word.Y);
-                Reach(jump!) = word.Reach;
-                Face(jump!.parent, Aim(jump)); // before the leap's picture begins
+                jump!.inputVector = new Vector2(word.X, word.Y);
+                jump!.jumpRange = word.Reach;
+                Face(jump!.parent, jump.inputVector); // before the leap's picture begins
             }
         }
 
@@ -110,26 +96,26 @@ namespace WolMultiplayer
             {
                 if (wizard.fsm.currentState is Player.UseEarthDrill drilling) Turn(drilling, way);
             }
-            else if (wizard.fsm.currentState is Player.UseEarthJump jump && Leap(jump) == word.Nth
-                     && (Vector2.Angle(Aim(jump), way) > Turned || Mathf.Abs(Reach(jump) - word.Reach) > 0.1f))
+            else if (wizard.fsm.currentState is Player.UseEarthJump jump && jump.jumpIndex == word.Nth
+                     && (Vector2.Angle(jump.inputVector, way) > Turned || Mathf.Abs(jump.jumpRange - word.Reach) > 0.1f))
             {
-                Aim(jump) = way;
-                Reach(jump) = word.Reach;
-                Throw(jump).ThrowToTargetVector(Globals.GetSafeLinecastVector(From(jump), way, word.Reach, ChaosCollisions.layerAllWallAndObst));
+                jump.inputVector = way;
+                jump.jumpRange = word.Reach;
+                jump.parentThrow.ThrowToTargetVector(Globals.GetSafeLinecastVector(jump.startPosition, way, word.Reach, ChaosCollisions.layerAllWallAndObst));
                 Face(wizard, way);
-                Chaos.AnimatorExtensions.AnimationExtension.PlayDirectional(wizard.anim, (string)JumpPicture.Invoke(wizard, null), -1, AnimStart(jump));
+                Chaos.AnimatorExtensions.AnimationExtension.PlayDirectional(wizard.anim, wizard.JumpAnimStr, -1, jump.animStartTime);
                 Count(word.Slot);
             }
         }
 
         private static void Turn(Player.UseEarthDrill state, Vector2 way)
         {
-            if (Vector2.Angle(Way(state), way) <= Turned) return;
+            if (Vector2.Angle(state.drillVector, way) <= Turned) return;
             var wizard = state.parent;
-            Way(state) = way;
-            if (Dashing(state) && !Dashed(state))
-                wizard.rigidbody2D.velocity = way * Speed(state) * wizard.movement.dashDurationStat.CurrentValue * 8f; // as ExecuteSkill
-            var drill = Held(state);
+            state.drillVector = way;
+            if (state.dashInitialized && !state.dashCompleted)
+                wizard.rigidbody2D.velocity = way * state.veloMultiplier * wizard.movement.dashDurationStat.CurrentValue * 8f; // as ExecuteSkill
+            var drill = state.currentED;
             if (drill != null)
             {
                 drill.followOffset = way * 0.75f;
@@ -138,7 +124,7 @@ namespace WolMultiplayer
                 drill.attack.knockbackOverwriteVector = way;
             }
             Face(wizard, way);
-            Chaos.AnimatorExtensions.AnimationExtension.PlayDirectional(wizard.anim, (string)Forehand.Invoke(wizard, null), -1, AnimStart(state));
+            Chaos.AnimatorExtensions.AnimationExtension.PlayDirectional(wizard.anim, wizard.ForehandAnimStr, -1, state.animStartTime);
             Count(wizard.playerID);
         }
 

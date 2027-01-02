@@ -37,11 +37,11 @@ namespace WolMultiplayer.AutoTest
             InputCapture.SetScriptedProvider(Poll);
             if (!test.IsHostRole) return;
             foreach (var type in new[] { typeof(Gold), typeof(Platinum) })
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(type, "OnTriggerStay2D"), prefix: new HarmonyMethod(typeof(CloneCoinProof), nameof(Touches)),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(type, nameof(Platinum.OnTriggerStay2D)), prefix: new HarmonyMethod(typeof(CloneCoinProof), nameof(Touches)),
                     postfix: new HarmonyMethod(typeof(CloneCoinProof), nameof(Touched)));
         }
 
-        private static bool IsTaken(PickupItem item) => (bool)AccessTools.Field(item.GetType(), "isCollected").GetValue(item);
+        private static bool IsTaken(PickupItem item) => item is Gold coin ? coin.isCollected : ((Platinum)item).isCollected;
         private static void Touches(PickupItem __instance, out bool __state) => __state = IsTaken(__instance);
         private static void Touched(PickupItem __instance, Collider2D __0, bool __state)
         {

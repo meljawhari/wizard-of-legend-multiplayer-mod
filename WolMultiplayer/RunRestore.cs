@@ -88,25 +88,25 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(Player), "Start"),
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.Start)),
                 prefix: new HarmonyMethod(typeof(RunRestore), nameof(StartPrefix)),
                 finalizer: new HarmonyMethod(typeof(RunRestore), nameof(StartFinalizer)));
 
             var loud = new HarmonyMethod(typeof(RunRestore), nameof(UnlessQuiet));
-            foreach (string drop in new[] { "DropGold", "DropHealth", "DropItem" })
+            foreach (string drop in new[] { nameof(LootManager.DropGold), nameof(LootManager.DropHealth), nameof(LootManager.DropItem) })
                 h.Patch(AccessTools.Method(typeof(LootManager), drop), prefix: loud);
-            h.Patch(AccessTools.Method(typeof(Health), "RestoreHealth"), prefix: loud);
-            h.Patch(AccessTools.Method(typeof(Health), "TakeDamage"), prefix: loud);
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.RestoreHealth)), prefix: loud);
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)), prefix: loud);
 
-            h.Patch(AccessTools.Method(typeof(Inventory), "RemoveItem"),
+            h.Patch(AccessTools.Method(typeof(Inventory), nameof(Inventory.RemoveItem)),
                 postfix: new HarmonyMethod(typeof(RunRestore), nameof(RemovePostfix)));
-            h.Patch(AccessTools.Method(typeof(EmpowerArcanaOnStageLoad), "OnLevelLoad"),
+            h.Patch(AccessTools.Method(typeof(EmpowerArcanaOnStageLoad), nameof(EmpowerArcanaOnStageLoad.OnLevelLoad)),
                 prefix: new HarmonyMethod(typeof(RunRestore), nameof(HostPicks)));
-            h.Patch(AccessTools.Method(typeof(LootManager), "GetAvailableItemID"),
+            h.Patch(AccessTools.Method(typeof(LootManager), nameof(LootManager.GetAvailableItemID)),
                 prefix: new HarmonyMethod(typeof(RunRestore), nameof(NoNewRelic)));
-            h.Patch(AccessTools.Method(typeof(ReplaceNonCursedRelics), "ReplaceItems"),
+            h.Patch(AccessTools.Method(typeof(ReplaceNonCursedRelics), nameof(ReplaceNonCursedRelics.ReplaceItems)),
                 prefix: new HarmonyMethod(typeof(RunRestore), nameof(ReplacePrefix)), finalizer: new HarmonyMethod(typeof(RunRestore), nameof(ReplaceOver)));
-            h.Patch(AccessTools.Method(typeof(CurseEveryFloor), "AddCursedItem"),
+            h.Patch(AccessTools.Method(typeof(CurseEveryFloor), nameof(CurseEveryFloor.AddCursedItem)),
                 prefix: new HarmonyMethod(typeof(RunRestore), nameof(HostPicks)));
             foreach (var clear in AccessTools.GetDeclaredMethods(typeof(Inventory)))
                 if (clear.Name == "ClearInventory")
@@ -116,8 +116,8 @@ namespace WolMultiplayer
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
             var changed = new HarmonyMethod(typeof(RunRestore), nameof(InventoryChanged));
-            yield return () => h.Patch(AccessTools.Method(typeof(Inventory), "AddItem", new[] { typeof(Item), typeof(bool), typeof(bool) }), postfix: changed);
-            yield return () => h.Patch(AccessTools.Method(typeof(Inventory), "RemoveItem"), postfix: changed);
+            yield return () => h.Patch(AccessTools.Method(typeof(Inventory), nameof(Inventory.AddItem), new[] { typeof(Item), typeof(bool), typeof(bool) }), postfix: changed);
+            yield return () => h.Patch(AccessTools.Method(typeof(Inventory), nameof(Inventory.RemoveItem)), postfix: changed);
             yield return () =>
             {
                 foreach (var clear in AccessTools.GetDeclaredMethods(typeof(Inventory)))
@@ -344,7 +344,7 @@ namespace WolMultiplayer
             (ushort)WireFit.Within("full health of a wizard", wizard.health.healthStat.ModifiedValue, 0f, ushort.MaxValue);
 
         internal static Inventory? PartsOf(Item relic) => relic is GroupItem
-            ? (Inventory)AccessTools.Field(typeof(GroupItem), "itemInven").GetValue(relic) : null;
+            ? ((GroupItem)relic).itemInven : null;
 
         // -- Guest ------------------------------------------------------------------------------
 

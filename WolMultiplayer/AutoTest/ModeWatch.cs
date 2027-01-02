@@ -12,8 +12,6 @@ namespace WolMultiplayer.AutoTest
     internal static class ModeWatch
     {
         private const float LookEverySec = 1f;
-        private static readonly FieldInfo RunMods = AccessTools.Field(typeof(RunModifier), "runMods");
-        private static readonly FieldInfo Modifier = AccessTools.Field(typeof(RunModifier), "instance");
         private static readonly GameSettings Defaults = new GameSettings();
         private static float _next;
 
@@ -36,7 +34,7 @@ namespace WolMultiplayer.AutoTest
             // As RunHistoryEntry.Save tells them apart.
             GameMode mode = Level.isBossRushMode ? GameMode.Speed : GameController.loopCount > 0 ? GameMode.Endless : GameMode.Standard;
             CoverageProbe.Hit("mode.GameMode." + mode);
-            if (Modifier.GetValue(null) is RunModifier modifier && RunMods.GetValue(modifier) is IDictionary mods)
+            if (RunModifier.instance is RunModifier modifier && modifier.runMods is IDictionary mods)
                 foreach (object mod in mods.Values) CoverageProbe.Hit("mode." + mod.GetType().Name);
         }
     }

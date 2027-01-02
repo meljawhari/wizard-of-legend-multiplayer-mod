@@ -230,7 +230,7 @@ namespace WolMultiplayer.PatchCheck
             at + 1 < code.Count && code[at].OpCode.Code == Code.Ldtoken && code[at].Operand is TypeReference type && !type.ContainsGenericParameter
                 && code[at + 1].Operand is MethodReference { Name: "GetTypeFromHandle" } ? mod.ManifestModule.ResolveType(type.MetadataToken.ToInt32()) : null;
 
-        private static int Pushes(Instruction line)
+        internal static int Pushes(Instruction line)
         {
             if (line.Operand is MethodReference called && line.OpCode.FlowControl == FlowControl.Call)
                 return line.OpCode.Code == Code.Newobj || called.ReturnType.FullName != "System.Void" ? 1 : 0;
@@ -242,7 +242,7 @@ namespace WolMultiplayer.PatchCheck
             }
         }
 
-        private static int Pops(Instruction line)
+        internal static int Pops(Instruction line)
         {
             if (line.Operand is MethodReference called && line.OpCode.FlowControl == FlowControl.Call)
                 return called.Parameters.Count + (called.HasThis && line.OpCode.Code != Code.Newobj ? 1 : 0);

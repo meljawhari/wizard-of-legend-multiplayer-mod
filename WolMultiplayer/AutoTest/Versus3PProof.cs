@@ -363,7 +363,7 @@ namespace WolMultiplayer.AutoTest
                 var dev = new ChaosInputDevice(rewired);
                 if (ReInput.controllers.Keyboard != null)
                     dev.SetPrimaryController(ReInput.controllers.Keyboard);
-                AccessTools.Field(typeof(PlayerCharacterSelectUI), "playerInputDev").SetValue(ui, dev);
+                ui.playerInputDev = dev;
                 ui.SpawnPlayer();
                 ui.Disable(false);
                 _host.Note("host-wizard-spawned", "P1 panel SpawnPlayer executed (real join path)");
@@ -574,8 +574,7 @@ namespace WolMultiplayer.AutoTest
 
             if (!_nplayersAsserted)
             {
-                var field = AccessTools.Field(typeof(PvpController), "numberOfPlayers");
-                int n = (int)field.GetValue(pc);
+                int n = pc.numberOfPlayers;
                 CoverageProbe.Hit("F3.nplayers.check");
                 if (n == TotalPlayers)
                 {
@@ -592,9 +591,7 @@ namespace WolMultiplayer.AutoTest
                     return;
                 }
             }
-
-            var liveField = AccessTools.Field(typeof(PvpController), "matchInProgress");
-            bool live = (bool)liveField.GetValue(pc);
+            bool live = pc.matchInProgress;
             if (live)
             {
                 CoverageProbe.Hit("F3.warmup.check");
@@ -607,8 +604,7 @@ namespace WolMultiplayer.AutoTest
             DebugMarkers.StatusText = "phase=warmup (awaiting matchInProgress)";
             if (now - _phaseStart > WarmupTimeoutSec)
             {
-                var readyField = AccessTools.Field(typeof(PvpController), "playerReadyCheck");
-                var readyArr = readyField?.GetValue(pc) as bool[];
+                var readyArr = pc == null ? null : pc.playerReadyCheck;
                 var sb = new StringBuilder($"matchInProgress never flipped within {WarmupTimeoutSec:F0}s; ready=[");
                 if (readyArr != null)
                     foreach (bool b in readyArr) sb.Append(b ? 'Y' : 'n');
@@ -656,7 +652,7 @@ namespace WolMultiplayer.AutoTest
                     if (NetManager.RemoteInputs[s].PressedButtons.Contains(ReadyButton)) _confirmed[s]++;
 
             int alive = AliveCount();
-            if (_step == Step.Death && alive >= 2 && Field<bool>(pc, "matchOver"))
+            if (_step == Step.Death && alive >= 2 && pc.matchOver)
             {
                 FailAndFinish("round-continues", $"the round ended with {alive} wizards alive: {Describe()}");
                 return;
@@ -729,8 +725,8 @@ namespace WolMultiplayer.AutoTest
                     FailAndFinish("round-live", $"not running within {BellTimeoutSec:F0}s: {wrong}; {Describe()}");
                 return;
             }
-            var wins = Field<int[]>(pc, "playerWinCounts");
-            int counted = Field<int>(pc, "roundCounter");
+            var wins = pc.playerWinCounts;
+            int counted = pc.roundCounter;
             wrong = counted != _round + 1 ? $"the game calls it round {counted}"
                 : !WinsAsExpected(wins) ? $"wins are [{Join(wins)}], expected [{Join(_expectedWins)}]"
                 : WrongStart(pc);
@@ -748,7 +744,7 @@ namespace WolMultiplayer.AutoTest
         private string? NotLive(PvpController pc)
         {
             if (!WizardsPresent(TotalPlayers)) return "a wizard is missing";
-            if (Field<bool>(pc, "matchOver") || !Field<bool>(pc, "playersReady")) return "the countdown has not started";
+            if (pc.matchOver || !pc.playersReady) return "the countdown has not started";
             if (!GameController.pvpOn) return "the bell has not rung";
             for (int s = 0; s < TotalPlayers; s++)
             {
@@ -856,7 +852,7 @@ namespace WolMultiplayer.AutoTest
             int winner = WinnerOf(_round);
             if (!_sawMatchOver)
             {
-                if (Field<bool>(pc, "matchOver"))
+                if (pc.matchOver)
                 {
                     if (alive != 1 || !IsAlive(winner))
                     {
@@ -871,7 +867,7 @@ namespace WolMultiplayer.AutoTest
                 return;
             }
 
-            var wins = Field<int[]>(pc, "playerWinCounts");
+            var wins = pc.playerWinCounts;
             bool right = WinsAsExpected(wins);
             var tokens = new int[TotalPlayers];
             for (int s = 0; s < TotalPlayers; s++)
@@ -915,8 +911,6 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
-        private static T Field<T>(PvpController pc, string name) =>
-            (T)AccessTools.Field(typeof(PvpController), name).GetValue(pc);
 
         private static bool IsDead(Player p) => p.fsm != null && p.fsm.currentStateName == DeadStateName;
 
@@ -943,7 +937,7 @@ namespace WolMultiplayer.AutoTest
         // What the player sees: the tokens hanging in this slot's row.
         private static int TokensInRow(PvpController pc, int slot)
         {
-            var row = slot < 2 ? Field<Transform[]>(pc, "winCountTransform")[slot]
+            var row = slot < 2 ? pc.winCountTransform[slot]
                                : PvpWinTokenWidenPatch.ExtraContainers[slot];
             return row != null ? row.childCount : 0;
         }

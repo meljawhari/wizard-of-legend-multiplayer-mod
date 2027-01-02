@@ -97,9 +97,9 @@ namespace WolMultiplayer.AutoTest
         public CrossingProof(IScenarioHost test) : base(test, false)
         {
             _watches = false;
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Attack), "SetAttackInfo", new[] { typeof(string), typeof(string), typeof(int), typeof(bool) }),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.SetAttackInfo), new[] { typeof(string), typeof(string), typeof(int), typeof(bool) }),
                 postfix: new HarmonyMethod(typeof(CrossingProof), nameof(Begins)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), "TakeDamage"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)),
                 prefix: new HarmonyMethod(typeof(CrossingProof), nameof(BeforeBlow)), postfix: new HarmonyMethod(typeof(CrossingProof), nameof(Hurts)));
             if (!test.IsHostRole) InputCapture.SetScriptedProvider(Poll);
         }

@@ -64,9 +64,6 @@ namespace WolMultiplayer.AutoTest
         private static EnemyGroupRule.Group? _outer, _group; // the one that is being placed, and the one of this call
         private static bool _hooked;
         private static int _roomsGame, _roomsAsked, _starts;
-        private static readonly AccessTools.FieldRef<object, float> Each = AccessTools.FieldRefAccess<float>(typeof(Boss.BossHurtState), "baseHurtDuration");
-        private static readonly AccessTools.FieldRef<object, float> Most = AccessTools.FieldRefAccess<float>(typeof(Boss.BossHurtState), "maxHurtDuration");
-        private static readonly AccessTools.FieldRef<object, float> Grows = AccessTools.FieldRefAccess<float>(typeof(Boss.BossHurtState), "durationIncreaseMultiplier");
 
         private readonly int[] _full = new int[NetManager.MaxSlots];
         private float _bossHealth, _smallHealth;
@@ -85,12 +82,12 @@ namespace WolMultiplayer.AutoTest
             _hooked = true;
             HarmonyMethod Own(string name, int priority) => new HarmonyMethod(typeof(GroupBalanceProof), name) { priority = priority };
             var h = F4Patches.Harmony;
-            h.Patch(AccessTools.DeclaredMethod(typeof(Boss.BossHurtState), "HandleDurationIncrease"), prefix: Own(nameof(Struck), Priority.First));
-            h.Patch(AccessTools.Method(typeof(LootManager), "DropGold"), prefix: Own(nameof(GoldFalls), Priority.Last));
-            var rooms = AccessTools.DeclaredMethod(typeof(LayoutGenerator), "SetGenerationVars");
+            h.Patch(AccessTools.DeclaredMethod(typeof(Boss.BossHurtState), nameof(Boss.BossHurtState.HandleDurationIncrease)), prefix: Own(nameof(Struck), Priority.First));
+            h.Patch(AccessTools.Method(typeof(LootManager), nameof(LootManager.DropGold)), prefix: Own(nameof(GoldFalls), Priority.Last));
+            var rooms = AccessTools.DeclaredMethod(typeof(LayoutGenerator), nameof(LayoutGenerator.SetGenerationVars));
             h.Patch(rooms, postfix: Own(nameof(RoomsOfTheGame), Priority.First));
             h.Patch(rooms, postfix: Own(nameof(RoomsWithOurs), Priority.Last));
-            var group = AccessTools.DeclaredMethod(typeof(EnemyDecorator), "PlaceEnemyGroup");
+            var group = AccessTools.DeclaredMethod(typeof(EnemyDecorator), nameof(EnemyDecorator.PlaceEnemyGroup));
             h.Patch(group, prefix: Own(nameof(GroupOfTheGame), Priority.First));
             h.Patch(group, prefix: Own(nameof(GroupWithOurs), Priority.Last));
             h.Patch(group, finalizer: Own(nameof(GroupIsPlaced), Priority.Last));
@@ -101,7 +98,7 @@ namespace WolMultiplayer.AutoTest
         private static void Struck(object __instance, bool __0)
         {
             if (__0) _holds.Clear();
-            _holds.Add(new Hold { At = Time.time, Each = Each(__instance), Most = Most(__instance), Grows = Grows(__instance) });
+            _holds.Add(new Hold { At = Time.time, Each = ((Boss.BossHurtState)__instance).baseHurtDuration, Most = ((Boss.BossHurtState)__instance).maxHurtDuration, Grows = ((Boss.BossHurtState)__instance).durationIncreaseMultiplier });
         }
 
         private static void GoldFalls(int __1) => _gold.Add(__1);
@@ -351,7 +348,7 @@ namespace WolMultiplayer.AutoTest
         {
             _starts = 0;
             yield return Load(FloorScene);
-            int left = Traverse.Create(typeof(LayoutGenerator)).Field("roomsRemaining").GetValue<int>();
+            int left = LayoutGenerator.roomsRemaining;
             Tell(name + "-rooms", _starts > 0 && _roomsAsked == _roomsGame + turn.Rooms && left <= 0,
                 $"the game asked for {_roomsGame}, then {_roomsAsked}, expected {turn.Rooms} more; {left} not built; built {_starts} time(s)");
             for (int i = 1; i < MoreFloors.Length && _groups.Count == 0; i++) yield return Load(MoreFloors[i]);

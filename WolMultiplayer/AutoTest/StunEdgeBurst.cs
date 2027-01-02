@@ -119,7 +119,7 @@ namespace WolMultiplayer.AutoTest
                 if (!_countsHeals)
                 {
                     _countsHeals = true;
-                    F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), prefix: new HarmonyMethod(typeof(StunEdgeProof), nameof(CountHealSound)));
+                    F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), prefix: new HarmonyMethod(typeof(StunEdgeProof), nameof(CountHealSound)));
                 }
                 _healSounds = 0;
                 _healLights.Clear();
@@ -271,7 +271,7 @@ namespace WolMultiplayer.AutoTest
             if (!_watchesTurn)
             {
                 _watchesTurn = true;
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "Update"), prefix: new HarmonyMethod(typeof(StunEdgeProof), nameof(StrikeInTurn)) { priority = Priority.First });
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.Update)), prefix: new HarmonyMethod(typeof(StunEdgeProof), nameof(StrikeInTurn)) { priority = Priority.First });
             }
             yield return Within(LimitSec, () => IsFree(Wizard(Guest)));
             Order("arm"); // a new number
@@ -391,7 +391,7 @@ namespace WolMultiplayer.AutoTest
                 if (!_hearsStates) // on the guests too, PlayBurst runs on the host alone
                 {
                     _hearsStates = true;
-                    F4Patches.Harmony.Patch(AccessTools.Method(typeof(FSM), "ChangeState"), prefix: new HarmonyMethod(typeof(StunEdgeProof), nameof(StateBegins)) { priority = Priority.First });
+                    F4Patches.Harmony.Patch(AccessTools.Method(typeof(FSM), nameof(FSM.ChangeState)), prefix: new HarmonyMethod(typeof(StunEdgeProof), nameof(StateBegins)) { priority = Priority.First });
                     if (InputCapture.LocalSlot == Friend)
                     {
                         F4Patches.Harmony.Patch(AccessTools.Method(typeof(NetManager), nameof(NetManager.FlushRemoteInput)), prefix: new HarmonyMethod(typeof(StunEdgeProof), nameof(KeepPressBack)),

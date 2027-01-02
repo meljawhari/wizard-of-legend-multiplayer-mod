@@ -146,16 +146,16 @@ namespace WolMultiplayer.AutoTest
             _leave = _alone ? 0 : arg - _clients;
             _boot = new F4HostBootstrapper(host, "host-bootstrap");
             _heals = Spectate.Returns = Spectate.ReturnPortals = 0;
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), postfix: new HarmonyMethod(typeof(BossDuelProof), nameof(Heard)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), postfix: new HarmonyMethod(typeof(BossDuelProof), nameof(Heard)));
             if (_alone)
             {
                 _portals = 0;
                 _noTeleport = _goes = false;
                 _refused = 0;
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player), "SpawnAllyPortal"), postfix: new HarmonyMethod(typeof(BossDuelProof), nameof(PortalShown)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(Ghost), "MoveOnState"), "OnEnter"),
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player), nameof(Player.SpawnAllyPortal)), postfix: new HarmonyMethod(typeof(BossDuelProof), nameof(PortalShown)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Ghost.MoveOnState), nameof(Ghost.MoveOnState.OnEnter)),
                     prefix: new HarmonyMethod(typeof(BossDuelProof), nameof(GhostGoes)), postfix: new HarmonyMethod(typeof(BossDuelProof), nameof(GhostWent)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Entity), "GetAvailableNearbyLocations"), prefix: new HarmonyMethod(typeof(BossDuelProof), nameof(NoneIsFree)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Entity), nameof(Entity.GetAvailableNearbyLocations)), prefix: new HarmonyMethod(typeof(BossDuelProof), nameof(NoneIsFree)));
             }
             _hubReady = new HubRendezvous(_clients);
             DebugMarkers.Ensure(_host.ScenarioName, _host.IsHostRole ? "host" : "client");
@@ -331,7 +331,7 @@ namespace WolMultiplayer.AutoTest
 
         private void TickEnter(float now)
         {
-            if (RoomBoss() != null && RoomFlag("bossSpawned"))
+            if (RoomBoss() != null && _room!.bossSpawned)
             {
                 if (_host.IsHostRole)
                     for (int slot = 0; slot <= _clients; slot++)
@@ -505,7 +505,7 @@ namespace WolMultiplayer.AutoTest
                 else _host.Fail(check, wrong);
                 _wayOut = portal;
                 if (_host.IsHostRole && portal != null && !_alone)
-                    ((NextLevelLoader)AccessTools.Field(typeof(ExitPortal), "nextLevelLoader").GetValue(portal)).LoadNextLevel();
+                    (portal.nextLevelLoader).LoadNextLevel();
                 _portalsBefore = _portals;
                 _nextSoul = now + 2f * SoulsEverySec; // until every screen has come this far
                 EnterPhase(_alone && wrong == null ? Phase.Souls : Phase.Leaving, now);
@@ -575,7 +575,7 @@ namespace WolMultiplayer.AutoTest
         {
             var summary = GameController.levelSummary;
             bool open = SceneManager.GetActiveScene().name == BossScene && now - _phaseStart > 1f && summary != null
-                && (bool)AccessTools.Field(typeof(LevelSummary), "activated").GetValue(summary);
+                && summary.activated;
             if (open && _leave == 0 && !_alone && LooksOn(now))
             {
                 _phaseStart = now - 1.1f; // the time for leaving counts from the end of this
@@ -586,10 +586,10 @@ namespace WolMultiplayer.AutoTest
                 _host.Fail("summary-seen", $"the summary closed here with {_looks.Count} looks left");
                 PutBack();
             }
-            if (_host.IsHostRole && open)
+            if (_host.IsHostRole && open && summary != null)
             {
                 _host.Pass("summary", "the level summary opened");
-                AccessTools.Method(typeof(LevelSummary), "Deactivate").Invoke(summary, null);
+                summary.Deactivate();
                 return;
             }
             int own = _host.IsHostRole ? 0 : NetManager.OwnSlot;
@@ -709,10 +709,8 @@ namespace WolMultiplayer.AutoTest
         }
 
         private Boss? RoomBoss() =>
-            AccessTools.Field(typeof(BossRoomEventHandler), "boss").GetValue(_room) as Boss;
+            _room == null ? null : _room.boss as Boss;
 
-        private bool RoomFlag(string field) =>
-            (bool)AccessTools.Field(typeof(BossRoomEventHandler), field).GetValue(_room);
     }
 }
 #endif

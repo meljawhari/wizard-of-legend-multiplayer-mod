@@ -137,7 +137,7 @@ namespace WolMultiplayer.AutoTest
             if (_watched) return;
             _watched = true;
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(PlayerConfigSync), "OnRefused"), prefix: new HarmonyMethod(typeof(RoomNpcsProof), nameof(SeeRefusal)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(EmoteEmitter), "Emit"), prefix: new HarmonyMethod(typeof(RoomNpcsProof), nameof(SeeEmote)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(EmoteEmitter), nameof(EmoteEmitter.Emit)), prefix: new HarmonyMethod(typeof(RoomNpcsProof), nameof(SeeEmote)));
         }
 
         private static int _refusedInLoad; // guest
@@ -227,8 +227,8 @@ namespace WolMultiplayer.AutoTest
         {
             switch (_name)
             {
-                case "Doctor": return Traverse.Create(_npc).Field("prescriptionWritten").GetValue<bool>();
-                case "Banker": return Traverse.Create(_npc).Field("goldTraded").GetValue<bool>();
+                case "Doctor": return ((DoctorNpc)_npc!).prescriptionWritten;
+                case "Banker": return ((BankerNpc)_npc!).goldTraded;
                 case "Tailor": return OutfitUpgrade.On(Wizard(_talker));
                 default: return _greeted; // the well does the rest
             }
@@ -309,7 +309,7 @@ namespace WolMultiplayer.AutoTest
         internal static void ForceRoom(string person)
         {
             if (_room == "")
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(LayoutGenerator), "GetMiscRoom"),
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(LayoutGenerator), nameof(LayoutGenerator.GetMiscRoom)),
                     prefix: new HarmonyMethod(typeof(RoomNpcsProof), nameof(ThatRoom)));
             _room = person.ToLowerInvariant() + "Room";
         }
@@ -575,25 +575,24 @@ namespace WolMultiplayer.AutoTest
         private static int GamePays(int gold)
         {
             var banker = SceneThings.One<BankerNpc>();
-            var line = DialogManager.dialogDict[(string)AccessTools.Field(typeof(Npc), "myDialogID").GetValue(banker)];
+            var line = DialogManager.dialogDict[banker.myDialogID];
             int purse = Player.goldWallet.balance, platinum = Player.platWallet.balance;
             int level = GameController.levelPlat, total = GameController.totalPlat, index = line.CurrentIndex;
-            var traded = Traverse.Create(banker).Field("goldTraded");
-            bool was = traded.GetValue<bool>();
+            bool was = banker.goldTraded;
             Player player = banker.player;
             try
             {
                 banker.player = null;
                 Player.goldWallet.balance = gold;
                 Diagnostics.SyncRecorder.StepApart(AsksThePrice, more: "cos/" + BankersJoy);
-                AccessTools.Method(typeof(BankerNpc), "TradeGold").Invoke(banker, new object[] { false });
+                banker.TradeGold(false);
                 Diagnostics.SyncRecorder.StepOver(AsksThePrice);
                 return GameController.totalPlat - total;
             }
             finally
             {
                 banker.player = player;
-                traded.SetValue(was);
+                banker.goldTraded = was;
                 line.CurrentIndex = index;
                 Player.goldWallet.balance = purse;
                 Player.platWallet.balance = platinum;

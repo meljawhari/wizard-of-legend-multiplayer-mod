@@ -184,27 +184,18 @@ namespace WolMultiplayer.AutoTest
         private static bool _listens;
         private const float FlightLength = 14f, Together = 1.5f, LateTogether = 1.2f; // units; a strike comes 2 to 2.5 units before the target
         private const int KnightCount = 5, Strikes = 4, FlipAt = 3, StrikesUntilGone = 2, StrikesOfSignature = 3 + 6 + 3 + 4 + 5;  // strikes that are left after the first run
-
-        private static readonly AccessTools.FieldRef<ThunderFanBall, int> Shot = AccessTools.FieldRefAccess<ThunderFanBall, int>("shootIndex");
-        private static readonly AccessTools.FieldRef<PhantomKnight, int> StrikesLeft = AccessTools.FieldRefAccess<PhantomKnight, int>("hitCount");
-        private static readonly AccessTools.FieldRef<PhantomKnight, bool> Struck = AccessTools.FieldRefAccess<PhantomKnight, bool>("moveDone");
-        private static readonly AccessTools.FieldRef<PhantomKnight, float> DashesFrom = AccessTools.FieldRefAccess<PhantomKnight, float>("dashAnimThreshold");
-        private static readonly AccessTools.FieldRef<PhantomKnight, float> GatheredBefore = AccessTools.FieldRefAccess<PhantomKnight, float>("chargeAnimStartTime");
         private const int DiceOfTheTest = 88888;
         private const float DashesAtOnce = 1.4f; // the clip of its blow is so far when a run ends; from 1.35 on also the last knight has gathered
 
         // Of the present cast on this screen.
         private static ThunderFanBall? _ball;
         private const float AuraReach = 1.5f, AuraLooksFor = 6f, SameWayDegrees = 2f;
-        private static readonly AccessTools.FieldRef<Player.UseElectricAura, Vector2> AuraWay = AccessTools.FieldRefAccess<Player.UseElectricAura, Vector2>("strikeVector");
         private static Player.UseElectricAura? _aura;
         private static bool _auraSaw; // somebody stood in reach of its blow
-        private static Vector2 AuraStruck => _aura == null ? Vector2.zero : AuraWay(_aura);
+        private static Vector2 AuraStruck => _aura == null ? Vector2.zero : _aura.strikeVector;
         private static ThunderFanProjectile? _bolt; // the one that sends lightning back
         private static int _streamAt; // its number; 0: no such step
         private static bool _streamed;
-        private static readonly AccessTools.FieldRef<ThunderFanBall, ThunderFanProjectile> LastBolt = AccessTools.FieldRefAccess<ThunderFanBall, ThunderFanProjectile>("currentFP");
-        private static readonly AccessTools.FieldRef<ThunderFanProjectile, LightningStream?> StreamOf = AccessTools.FieldRefAccess<ThunderFanProjectile, LightningStream?>("currentLS");
         private static int _cutAt = Uncut, _bolts = -1, _goneOut, _late;
         private static bool _flip, _quick, _anew, _endThem, _hide, _beside, _lastRun, _wall, _dead;
         private static Vector2? _bodyAt;     // of the dead enemy, as long as a knight goes for it
@@ -224,7 +215,6 @@ namespace WolMultiplayer.AutoTest
         private static readonly Dictionary<int, string> _alive = new Dictionary<int, string>(); // as _strikes, of the step in which one dies: number and place of a target that lived
 
         private static readonly Dictionary<int, float> _hidden = new Dictionary<int, float>(); // knight -> until when it finds nobody
-        private static readonly AccessTools.FieldRef<PhantomKnight, Entity?> KnightsTarget = AccessTools.FieldRefAccess<PhantomKnight, Entity?>("targetEntity");
 
         private const float WordHeldSec = 0.45f; // from where the last of the guest's archers is about to pick; well over AwaitWord.WaitSec and a round trip, well under SharedRun.LastWordSec
         private static bool _archersLate, _letsWordsGo;
@@ -235,20 +225,12 @@ namespace WolMultiplayer.AutoTest
         private static float _archersFrom; // 0: no such step. How far from its target each archer is put before its second shot
         private static readonly List<PhantomArcher> _put = new List<PhantomArcher>(), _acted = new List<PhantomArcher>();
         private static readonly List<string> _archersDid = new List<string>();
-        private static readonly AccessTools.FieldRef<PhantomArcher, bool> Opens = AccessTools.FieldRefAccess<PhantomArcher, bool>("isFirstAtk");
-        private static readonly AccessTools.FieldRef<PhantomArcher, bool> Leaves = AccessTools.FieldRefAccess<PhantomArcher, bool>("resetQueued");
-        private static readonly AccessTools.FieldRef<PhantomArcher, bool> Stopped = AccessTools.FieldRefAccess<PhantomArcher, bool>("dashCompleted");
-        private static readonly AccessTools.FieldRef<PhantomArcher, bool> Shooting = AccessTools.FieldRefAccess<PhantomArcher, bool>("atkStarted");
-        private static readonly AccessTools.FieldRef<PhantomArcher, int> Pause = AccessTools.FieldRefAccess<PhantomArcher, int>("delayStopwatchID");
-        private static readonly AccessTools.FieldRef<PhantomArcher, TargetInfo?> ArchersTarget = AccessTools.FieldRefAccess<PhantomArcher, TargetInfo?>("targetInfo");
 
         private static ChaosWeapon? _weapon;
         private static bool _seenAsItSetsOff; // _burst is where the weapon was after the first step of its flight
         private static Vector2 _weaponWay; // where to it flew as it burst
         private static bool _byItself;     // its time is up: nobody lets it go
-        private static readonly AccessTools.FieldRef<ChaosWeapon, Vector2> WeaponFlies = AccessTools.FieldRefAccess<ChaosWeapon, Vector2>("relVec");
         private static Vector2? _burst, _targetThen; // where its target stood then
-        private static readonly AccessTools.FieldRef<ChaosWeapon, bool> Released = AccessTools.FieldRefAccess<ChaosWeapon, bool>("relCompleted");
 
         // Where each orb burst, or from where each mage shot, in their order.
         private static readonly SortedDictionary<int, Vector2> _ended = new SortedDictionary<int, Vector2>();
@@ -261,10 +243,7 @@ namespace WolMultiplayer.AutoTest
         private const int LancerCount = 4;
         private const float LancerAside = 3f, ArcherAside = 1.5f, LancersSec = 6f, StandSec = 8f;
         private static readonly Dictionary<PhantomArcher, int> _picks = new Dictionary<PhantomArcher, int>();
-        private static readonly AccessTools.FieldRef<PhantomLancer, Vector2> LancersGoal = AccessTools.FieldRefAccess<PhantomLancer, Vector2>("targetPosition");
         private const float RingSec = 0.5f, RingSpeed = 3f, RingLongestSec = 3f, RingDegrees = 10f;
-        private static readonly AccessTools.FieldRef<PhantomOrb, TargetInfo?> OrbsTarget = AccessTools.FieldRefAccess<PhantomOrb, TargetInfo?>("targetInfo");
-        private static readonly AccessTools.FieldRef<Player.UseChaosWeapons, Vector2> RingWay = AccessTools.FieldRefAccess<Player.UseChaosWeapons, Vector2>("curDirVec");
 
         private static MagmaBomb? _bomb;
         private const float BombHeldSec = 0.25f, BombFlies = 0.5f;
@@ -276,9 +255,6 @@ namespace WolMultiplayer.AutoTest
         private const float FormsLaterSec = 0.6f;
         private static bool _bombFormed, _bombInTime; // as it burst: its orb had formed; its own time for that had come
         private static float _bombFormsAt;
-        private static readonly AccessTools.FieldRef<MagmaBomb, float> FormSec = AccessTools.FieldRefAccess<MagmaBomb, float>("primeTime");
-        private static readonly AccessTools.FieldRef<MagmaBomb, bool> BombPrimed = AccessTools.FieldRefAccess<MagmaBomb, bool>("primed");
-        private static readonly AccessTools.FieldRef<MagmaBomb, Entity?> BombHunts = AccessTools.FieldRefAccess<MagmaBomb, Entity?>("currentEntity");
         private static AquaDragon? _dragon;
         private static bool _wanders, _pushedAside;
         private static float _dragonSince;
@@ -289,20 +265,11 @@ namespace WolMultiplayer.AutoTest
         private static string _dragonsEnd = "";      // PastEnd, LastCry or MidCry
         private static float _dragonEnds;            // by its own clock, before anything was added
         private static int _dragonPut, _dragonTouched, _criesBefore; // steps on the target, touches
-        private static readonly AccessTools.FieldRef<AquaDragon, FSM> DragonStates = AccessTools.FieldRefAccess<AquaDragon, FSM>("fsm");
-        private static readonly AccessTools.FieldRef<AquaDragon, TargetInfo?> DragonTarget = AccessTools.FieldRefAccess<AquaDragon, TargetInfo?>("closestTargetInfo");
         private const float AsideAt = 1f, SeenAt = 5f, Aside = 3f, LastSec = 0.12f; // DragonEnd.NearSec is shorter
-        private static readonly AccessTools.FieldRef<AquaDragon, int> DragonLife = AccessTools.FieldRefAccess<AquaDragon, int>("lifeStopwatchID");
-        private static readonly AccessTools.FieldRef<AquaDragon, Vector2> DragonHeads = AccessTools.FieldRefAccess<AquaDragon, Vector2>("currentVector");
         private const int DragonSetsOutMs = 100; // a step of the physics or two; it looks every 250 ms by itself
         private static float _dragonTold; // when this guest heard whom the host's goes for
         private static int _dragonAfterMs; // so long after that its own set out
         private static string _dragonHunts = "nobody"; // whom it went for first
-        private static readonly AccessTools.FieldRef<MagmaBomb, float> BlastRadius = AccessTools.FieldRefAccess<MagmaBomb, float>("blastRadius");
-        private static readonly AccessTools.FieldRef<MagmaBomb, ChaosQuickStopwatch> BombLooksAgain = AccessTools.FieldRefAccess<MagmaBomb, ChaosQuickStopwatch>("targetStopwatch");
-        private static readonly AccessTools.FieldRef<AquaDragon, float> DragonSees = AccessTools.FieldRefAccess<AquaDragon, float>("targetRange");
-        private static readonly AccessTools.FieldRef<Player.UseAquaDragon, Vector2> DragonFrom = AccessTools.FieldRefAccess<Player.UseAquaDragon, Vector2>("currentPosition");
-        private static readonly AccessTools.FieldRef<Player.UseAquaDragon, AquaDragon> NewDragon = AccessTools.FieldRefAccess<Player.UseAquaDragon, AquaDragon>("currentAD");
 
         private static readonly SortedDictionary<int, float> _gathered = new SortedDictionary<int, float>(); // by knight
 
@@ -313,76 +280,71 @@ namespace WolMultiplayer.AutoTest
         {
             HarmonyMethod Own(string name, int priority = Priority.Normal) => new HarmonyMethod(typeof(ShotsApartProof), name) { priority = priority };
             var h = F4Patches.Harmony;
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanBall), "FixedUpdate"), postfix: Own(nameof(Cut), Priority.Last));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanBall), "ResetProjectile"), postfix: Own(nameof(BallOver)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanBall), nameof(ThunderFanBall.FixedUpdate)), postfix: Own(nameof(Cut), Priority.Last));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanBall), nameof(ThunderFanBall.ResetProjectile)), postfix: Own(nameof(BallOver)));
             h.Patch(AccessTools.DeclaredMethod(typeof(HostsWord), "GoOut"), prefix: Own(nameof(GoesOut)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosSwordStorm), "QueueSword"), prefix: Own(nameof(SwordQueued)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosSwordStorm), nameof(Player.UseChaosSwordStorm.QueueSword)), prefix: Own(nameof(SwordQueued)));
             h.Patch(AccessTools.DeclaredMethod(typeof(FanShots), "ShootLate"), postfix: Own(nameof(ShotLate)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanProjectile), "ResetProjectile"), postfix: Own(nameof(SentBack)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanProjectile), nameof(ThunderFanProjectile.ResetProjectile)), postfix: Own(nameof(SentBack)));
             h.Patch(AccessTools.DeclaredMethod(typeof(FanShots), "StreamLate"), postfix: Own(nameof(SentBackLate)));
             h.Patch(AccessTools.DeclaredMethod(typeof(SharedRun), "EndsHere"), prefix: Own(nameof(SeemsElsewhere)));
             // Before KnightRuns looks where the run has ended.
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), "Update"), prefix: Own(nameof(Runs)), postfix: Own(nameof(RunOver), Priority.First));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), "FixedUpdate"), prefix: Own(nameof(Dashes), Priority.First), postfix: Own(nameof(StrikesNow)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), "AquireTarget"), postfix: Own(nameof(FindsNobody), Priority.Last));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), nameof(PhantomKnight.Update)), prefix: Own(nameof(Runs)), postfix: Own(nameof(RunOver), Priority.First));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), nameof(PhantomKnight.FixedUpdate)), prefix: Own(nameof(Dashes), Priority.First), postfix: Own(nameof(StrikesNow)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), nameof(PhantomKnight.AquireTarget)), postfix: Own(nameof(FindsNobody), Priority.Last));
             h.Patch(AccessTools.DeclaredMethod(typeof(KnightRuns), nameof(KnightRuns.HostsSide)), prefix: Own(nameof(HostStruck)));
             h.Patch(AccessTools.DeclaredMethod(typeof(KnightRuns), nameof(KnightRuns.HostsSide)), prefix: Own(nameof(HoldsSide)));
             h.Patch(ShowsWord, prefix: Own(nameof(HoldsWord)));
-            h.Patch(AccessTools.Method(typeof(Entity), "ApplyKnockback"), postfix: Own(nameof(TargetIsHit)));
+            h.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.ApplyKnockback)), postfix: Own(nameof(TargetIsHit)));
             h.Patch(AccessTools.DeclaredMethod(typeof(PhantomTargetSync), "Show"), prefix: Own(nameof(HoldsArchersWord)));
             // Before PhantomTargetSync looks how far it is.
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), "Update"), prefix: Own(nameof(PutArcher), Priority.First));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), "StartDash"), prefix: Own(nameof(ArcherDashes)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), "CreateProjectile"), prefix: Own(nameof(ArcherShoots)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "HandleCollision"), prefix: Own(nameof(WeaponTouches)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWeapon), "ResetProjectile"), prefix: Own(nameof(WeaponBursts)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWeapon), "FixedUpdate"), prefix: Own(nameof(WeaponHasSetOff)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), "Update"), prefix: Own(nameof(BombFindsNobody), Priority.First));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), "FixedUpdate"), prefix: Own(nameof(LetBombFly)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), "Detonate"), prefix: Own(nameof(BombBursts), Priority.Last));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.VinePullDash), "CreateVine"), prefix: Own(nameof(VineTakes)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonIceWaveState), "SetUltVars"), prefix: Own(nameof(WaveTakes)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon), "FixedUpdate"), prefix: Own(nameof(DragonFlies), Priority.First), postfix: Own(nameof(DragonAtItsEnd), Priority.Last));
-            h.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(AquaDragon), "DeadState"), "OnEnter"), postfix: Own(nameof(DragonBursts)));
-            h.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(AquaDragon), "AttackState"), "OnTargetHit"), prefix: Own(nameof(DragonTouches)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(BoulderShield), "Start"), postfix: Own(nameof(BoulderBegins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomSummoner), "CreateOrb"), postfix: Own(nameof(OrbIsThere)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomOrb), "Attack"), prefix: Own(nameof(OrbPicks)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), nameof(PhantomArcher.Update)), prefix: Own(nameof(PutArcher), Priority.First));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), nameof(PhantomArcher.StartDash)), prefix: Own(nameof(ArcherDashes)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), nameof(PhantomArcher.CreateProjectile)), prefix: Own(nameof(ArcherShoots)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.HandleCollision)), prefix: Own(nameof(WeaponTouches)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWeapon), nameof(ChaosWeapon.ResetProjectile)), prefix: Own(nameof(WeaponBursts)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWeapon), nameof(ChaosWeapon.FixedUpdate)), prefix: Own(nameof(WeaponHasSetOff)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), nameof(MagmaBomb.Update)), prefix: Own(nameof(BombFindsNobody), Priority.First));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), nameof(MagmaBomb.FixedUpdate)), prefix: Own(nameof(LetBombFly)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), nameof(MagmaBomb.Detonate)), prefix: Own(nameof(BombBursts), Priority.Last));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.VinePullDash), nameof(Player.VinePullDash.CreateVine)), prefix: Own(nameof(VineTakes)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonIceWaveState), nameof(Player.SummonIceWaveState.SetUltVars)), prefix: Own(nameof(WaveTakes)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon), nameof(AquaDragon.FixedUpdate)), prefix: Own(nameof(DragonFlies), Priority.First), postfix: Own(nameof(DragonAtItsEnd), Priority.Last));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon.DeadState), nameof(AquaDragon.DeadState.OnEnter)), postfix: Own(nameof(DragonBursts)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon.AttackState), nameof(AquaDragon.AttackState.OnTargetHit)), prefix: Own(nameof(DragonTouches)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(BoulderShield), nameof(BoulderShield.Start)), postfix: Own(nameof(BoulderBegins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomSummoner), nameof(PhantomSummoner.CreateOrb)), postfix: Own(nameof(OrbIsThere)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomOrb), nameof(PhantomOrb.Attack)), prefix: Own(nameof(OrbPicks)));
             // Before PhantomTargetSync hears of it.
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomOrb), "FindTarget"), postfix: Own(nameof(OrbFindsNobody), Priority.First));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomOrb), "DestroyOrb"), postfix: Own(nameof(OrbBursts)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomLancer), "FindTarget"), postfix: Own(nameof(LancerPicks), Priority.First));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomLancer), "CreatePillar"), prefix: Own(nameof(LancerLands)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), "FindTarget"), postfix: Own(nameof(ArcherPicks), Priority.First));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), "ReleaseProjectile"), prefix: Own(nameof(ArcherLetsGo)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomOrb), nameof(PhantomOrb.FindTarget)), postfix: Own(nameof(OrbFindsNobody), Priority.First));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomOrb), nameof(PhantomOrb.DestroyOrb)), postfix: Own(nameof(OrbBursts)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomLancer), nameof(PhantomLancer.FindTarget)), postfix: Own(nameof(LancerPicks), Priority.First));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomLancer), nameof(PhantomLancer.CreatePillar)), prefix: Own(nameof(LancerLands)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), nameof(PhantomArcher.FindTarget)), postfix: Own(nameof(ArcherPicks), Priority.First));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomArcher), nameof(PhantomArcher.ReleaseProjectile)), prefix: Own(nameof(ArcherLetsGo)));
             // Before PhantomMages puts it where the host's stands.
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomMage), "Create"), postfix: Own(nameof(MageIsThere), Priority.First));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomMage), "CreateFireball"), prefix: Own(nameof(MageShoots)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomMage), nameof(PhantomMage.Create)), postfix: Own(nameof(MageIsThere), Priority.First));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomMage), nameof(PhantomMage.CreateFireball)), prefix: Own(nameof(MageShoots)));
             h.Patch(AccessTools.DeclaredMethod(typeof(HunterSync), "Show"), prefix: Own(nameof(DragonIsTold), Priority.First));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon), "UpdateTargetInfo"), postfix: Own(nameof(DragonHunts), Priority.Last));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon), nameof(AquaDragon.UpdateTargetInfo)), postfix: Own(nameof(DragonHunts), Priority.Last));
         }
-
-        // -- On both screens ---------------------------------------------------------------------
-
-        private static readonly AccessTools.FieldRef<PhantomSummoner, PhantomOrb> NewOrb = AccessTools.FieldRefAccess<PhantomSummoner, PhantomOrb>("currentPO");
-        private static readonly AccessTools.FieldRef<PhantomOrb, bool> Dashed = AccessTools.FieldRefAccess<PhantomOrb, bool>("atkCompleted");
 
         // The orbs of the two summoners are told apart by where they appear: the dice of the summoners may let the second go first on one screen.
         private static void OrbIsThere(PhantomSummoner __instance)
         {
-            if (_phantoms) _made.Add(NewOrb(__instance));
+            if (_phantoms) _made.Add(__instance.currentPO);
         }
 
         private static int NumberOf(Component thing) => _made.FindIndex(m => ReferenceEquals(m, thing));
 
         private static void OrbPicks(PhantomOrb __instance)
         {
-            if (_alone && NetManager.IsHost && NumberOf(__instance) >= 0 && Dashed(__instance) && _putAside.Count == 0)
+            if (_alone && NetManager.IsHost && NumberOf(__instance) >= 0 && __instance.atkCompleted && _putAside.Count == 0)
             {
                 _putAside.Add(__instance); // once
                 LaneLink.Nap(LateWordMs);
             }
-            if (_alone || NetManager.IsHost || NumberOf(__instance) < 0 || !Dashed(__instance) || _putAside.Contains(__instance)) return;
+            if (_alone || NetManager.IsHost || NumberOf(__instance) < 0 || !__instance.atkCompleted || _putAside.Contains(__instance)) return;
             _putAside.Add(__instance);
             Diagnostics.SyncRecorder.StepApart("the phantom orb is pushed aside");
             __instance.transform.position += OrbAside * Vector3.up;
@@ -390,14 +352,14 @@ namespace WolMultiplayer.AutoTest
 
         private static void OrbFindsNobody(PhantomOrb __instance, ref bool __result)
         {
-            if (NumberOf(__instance) < 0 || !Dashed(__instance)) return;
+            if (NumberOf(__instance) < 0 || !__instance.atkCompleted) return;
             if (!_nobody)
             {
                 if (!_alone || NetManager.IsHost || _putAside.Contains(__instance)) return;
                 _putAside.Add(__instance);
             }
             if (_alone) Diagnostics.SyncRecorder.StepApart("the phantom orb finds nobody");
-            OrbsTarget(__instance) = null;
+            __instance.targetInfo = null;
             __result = false;
         }
 
@@ -414,7 +376,7 @@ namespace WolMultiplayer.AutoTest
             if (!_lancers || !__result || NumberOf(__instance) >= 0) return;
             _made.Add(__instance);
             if (_stopped) StandsInTheWay(__instance);
-            else if (!NetManager.IsHost) LancersGoal(__instance) += LancerAside * Vector2.up;
+            else if (!NetManager.IsHost) __instance.targetPosition += LancerAside * Vector2.up;
         }
 
         private static bool _stopped;
@@ -425,7 +387,7 @@ namespace WolMultiplayer.AutoTest
         {
             if (NumberOf(lancer) % 2 == 0 != NetManager.IsHost) return;
             Diagnostics.SyncRecorder.StepApart("something stands in the way of a phantom lancer");
-            Vector2 at = lancer.transform.position, goal = LancersGoal(lancer);
+            Vector2 at = lancer.transform.position, goal = lancer.targetPosition;
             var obstacle = new GameObject("InTheWay") { layer = LayerMask.NameToLayer("Obstacle") };
             obstacle.transform.position = (at + goal) / 2f;
             obstacle.AddComponent<CircleCollider2D>().radius = 0.25f;
@@ -477,14 +439,14 @@ namespace WolMultiplayer.AutoTest
             {
                 // One step after it was shot: it has begun by then.
                 if (NetManager.IsHost && _bolt != null && !_streamed) _bolt.ResetProjectile();
-                if (ReferenceEquals(_bolt, null) && Shot(__instance) == _streamAt) _bolt = LastBolt(__instance);
+                if (ReferenceEquals(_bolt, null) && __instance.shootIndex == _streamAt) _bolt = __instance.currentFP;
             }
-            if (ReferenceEquals(__instance, _ball) && _bolts < 0 && Shot(__instance) >= _cutAt) __instance.ResetProjectile();
+            if (ReferenceEquals(__instance, _ball) && _bolts < 0 && __instance.shootIndex >= _cutAt) __instance.ResetProjectile();
         }
 
         private static void BallOver(ThunderFanBall __instance)
         {
-            if (ReferenceEquals(__instance, _ball) && _bolts < 0) _bolts = Shot(__instance);
+            if (ReferenceEquals(__instance, _ball) && _bolts < 0) _bolts = __instance.shootIndex;
         }
 
         // Guest: the bolt comes to its end only when the ball is gone.
@@ -499,7 +461,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void SentBackLate(ThunderFanProjectile __0)
         {
-            if (ReferenceEquals(__0, _bolt) && !ReferenceEquals(StreamOf(__0), null)) _streamed = true;
+            if (ReferenceEquals(__0, _bolt) && !ReferenceEquals(__0.currentLS, null)) _streamed = true;
         }
 
         private static void GoesOut() => _goneOut++;
@@ -510,9 +472,9 @@ namespace WolMultiplayer.AutoTest
 
         private static void Runs(PhantomKnight __instance, out int __state)
         {
-            __state = StrikesLeft(__instance);
-            _gathered[NumberOf(__instance)] = GatheredBefore(__instance);
-            if (_quick) DashesFrom(__instance) = DashesAtOnce;
+            __state = __instance.hitCount;
+            _gathered[NumberOf(__instance)] = __instance.chargeAnimStartTime;
+            if (_quick) __instance.dashAnimThreshold = DashesAtOnce;
             WaitsForTheFall(__instance);
             if (_dead && ShotTargetSync.TargetOf(__instance) is Entity body && body != null && body.health.CurrentHealthValue <= 0)
             {
@@ -533,7 +495,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void RunOver(PhantomKnight __instance, int __state)
         {
-            int left = StrikesLeft(__instance);
+            int left = __instance.hitCount;
             NotesRun(__instance, __state);
             NotesOut(__instance);
             NotesGlide(__instance, __state);
@@ -542,7 +504,7 @@ namespace WolMultiplayer.AutoTest
             if (left == 0 && _lastFrom.TryGetValue(NumberOf(__instance), out Vector2 from)) _lastWays[NumberOf(__instance)] = __instance.rigidbody2D.position - from;
             if (left == 0 && __state == 1 && NumberOf(__instance) % 2 == 1) LooksAnew(__instance);
             if (_endThem && NetManager.IsHost && left == Strikes - StrikesUntilGone && __state == left + 1)
-                AccessTools.DeclaredMethod(typeof(PhantomKnight), "DestroyKnight").Invoke(__instance, null);
+                __instance.DestroyKnight();
             var target = ShotTargetSync.TargetOf(__instance);
             _seen = null;
             if (_wall && !NetManager.IsHost && left != __state && left == FlipAt && target != null) PutBeforeWall(__instance, target.transform.position);
@@ -605,14 +567,12 @@ namespace WolMultiplayer.AutoTest
             _seen = null;
         }
 
-        private static readonly AccessTools.FieldRef<PhantomKnight, bool> OnItsWay = AccessTools.FieldRefAccess<PhantomKnight, bool>("dashStarted");
-
         // Before KnightRuns looks where the target stands.
         private static void Dashes(PhantomKnight __instance, out bool __state)
         {
-            __state = Struck(__instance);
+            __state = __instance.moveDone;
             var target = ShotTargetSync.TargetOf(__instance);
-            if (_lastRun && !NetManager.IsHost && !__state && target != null && OnItsWay(__instance) && StrikesLeft(__instance) == 1 && !_turned.Contains(NumberOf(__instance)))
+            if (_lastRun && !NetManager.IsHost && !__state && target != null && __instance.dashStarted && __instance.hitCount == 1 && !_turned.Contains(NumberOf(__instance)))
             {
                 Vector2 stands = target.transform.position, off = __instance.rigidbody2D.position - stands;
                 if (off.magnitude >= StrikesFrom + 0.1f) return;
@@ -621,8 +581,8 @@ namespace WolMultiplayer.AutoTest
                 EnemyPlaces.Put(__instance, stands + new Vector2(-off.y, off.x));
                 return;
             }
-            if (_throws && !NetManager.IsHost && !__state && target != null && OnItsWay(__instance)) ComesAsItFlies(__instance, target);
-            if (!_beside || __state || !OnItsWay(__instance) || target == null) return;
+            if (_throws && !NetManager.IsHost && !__state && target != null && __instance.dashStarted) ComesAsItFlies(__instance, target);
+            if (!_beside || __state || !__instance.dashStarted || target == null) return;
             Vector2 its = target.transform.position, from = (Vector2)__instance.transform.position - its;
             if (from.magnitude >= StrikesFrom + 0.1f) return;
             float quarter = Mathf.Floor(Mathf.Atan2(from.y, from.x) * Mathf.Rad2Deg / 90f) * 90f;
@@ -708,33 +668,33 @@ namespace WolMultiplayer.AutoTest
         private static void StrikesNow(PhantomKnight __instance, bool __state)
         {
             var target = ShotTargetSync.TargetOf(__instance);
-            if (__state || !Struck(__instance) || target == null) return;
+            if (__state || !__instance.moveDone || target == null) return;
             int knight = NumberOf(__instance);
             _struck++;
-            NotesStrike(knight, StrikesLeft(__instance), target);
-            HowLate(knight, StrikesLeft(__instance), NetManager.IsHost || KnightRuns.KnowsSide(__instance));
-            if (StrikesLeft(__instance) == 1)
+            NotesStrike(knight, __instance.hitCount, target);
+            HowLate(knight, __instance.hitCount, NetManager.IsHost || KnightRuns.KnowsSide(__instance));
+            if (__instance.hitCount == 1)
             {
                 _lastFrom[knight] = __instance.rigidbody2D.position;
                 _lastStruckAt[knight] = Time.time;
             }
-            _strikes[10 * knight + StrikesLeft(__instance)] = __instance.transform.position - (_dead || _throws ? Vector3.zero : target.transform.position);
+            _strikes[10 * knight + __instance.hitCount] = __instance.transform.position - (_dead || _throws ? Vector3.zero : target.transform.position);
             Vector2 way = target.transform.position - __instance.transform.position;
-            _sides[10 * knight + StrikesLeft(__instance)] = $"{(byte)__instance.facingDirection}{StrikeSides.Of(way.x, way.y)}{(NetManager.IsHost || KnightRuns.KnowsSide(__instance) ? "" : "?")}";
+            _sides[10 * knight + __instance.hitCount] = $"{(byte)__instance.facingDirection}{StrikeSides.Of(way.x, way.y)}{(NetManager.IsHost || KnightRuns.KnowsSide(__instance) ? "" : "?")}";
             if (_dead && target.health.CurrentHealthValue > 0 && target.GetComponent<EnemyNetId>() is EnemyNetId its && its != null)
-                _alive[10 * knight + StrikesLeft(__instance)] = $"{its.Id}/{Text(target.transform.position.x)}/{Text(target.transform.position.y)}";
-            if (StrikesLeft(__instance) == 1 && knight % 2 == 0) LooksAnew(__instance);
+                _alive[10 * knight + __instance.hitCount] = $"{its.Id}/{Text(target.transform.position.x)}/{Text(target.transform.position.y)}";
+            if (__instance.hitCount == 1 && knight % 2 == 0) LooksAnew(__instance);
         }
 
         // Guest: as if its enemy were not there yet.
         private static void FindsNobody(PhantomKnight __instance)
         {
-            if (!_hide || NetManager.IsHost || StrikesLeft(__instance) != FlipAt) return;
+            if (!_hide || NetManager.IsHost || __instance.hitCount != FlipAt) return;
             int knight = NumberOf(__instance);
             if (!_hidden.TryGetValue(knight, out float until)) _hidden[knight] = until = Time.time + HidesSec;
             if (Time.time >= until) return;
             Diagnostics.SyncRecorder.StepApart("the phantom knight finds nobody");
-            KnightsTarget(__instance) = null;
+            __instance.targetEntity = null;
         }
 
         private static Entity? ArchersAim() => GameController.pvpOn ? Wizard(_caster == 0 ? Guest : 0)
@@ -766,8 +726,8 @@ namespace WolMultiplayer.AutoTest
                 if (!_acted.Contains(__instance) && _archersWay.TryGetValue(__instance, out var itsWay) && ArchersAim() is Entity pushed) StandsFrom(__instance, pushed, itsWay);
                 LetsArchersWordsGo();
             }
-            if (_archersFrom <= 0f || Opens(__instance) || Leaves(__instance) || Shooting(__instance) || !Stopped(__instance)
-                || !ChaosStopwatch.Check(Pause(__instance)) || _put.Contains(__instance) || !(ArchersAim() is Entity target)) return;
+            if (_archersFrom <= 0f || __instance.isFirstAtk || __instance.resetQueued || __instance.atkStarted || !__instance.dashCompleted
+                || !ChaosStopwatch.Check(__instance.delayStopwatchID) || _put.Contains(__instance) || !(ArchersAim() is Entity target)) return;
             _put.Add(__instance);
             _lastPutAt = Time.time;
             Vector2 its = target.transform.position;
@@ -798,17 +758,17 @@ namespace WolMultiplayer.AutoTest
         {
             if (!_put.Contains(archer) || _acted.Contains(archer)) return;
             _acted.Add(archer);
-            _archersDid.Add(ArchersTarget(archer)?.entity == ArchersAim() ? what : what + "-at-another");
+            _archersDid.Add(archer.targetInfo?.entity == ArchersAim() ? what : what + "-at-another");
         }
 
         private static bool WeaponTouches(Projectile __instance) => NetManager.IsHost || _byItself || !ReferenceEquals(__instance, _weapon);
 
         private static void WeaponBursts(ChaosWeapon __instance)
         {
-            if (ReferenceEquals(__instance, _weapon) && Released(__instance) && _burst == null)
+            if (ReferenceEquals(__instance, _weapon) && __instance.relCompleted && _burst == null)
             {
                 _burst = __instance.transform.position;
-                _weaponWay = WeaponFlies(__instance);
+                _weaponWay = __instance.relVec;
                 _targetThen = ArchersAim() is Entity target ? target.transform.position : (Vector2?)null;
             }
         }
@@ -825,13 +785,13 @@ namespace WolMultiplayer.AutoTest
         {
             if (NetManager.IsHost || !ReferenceEquals(__instance, _bomb)) return;
             Diagnostics.SyncRecorder.StepApart("the bomb finds nobody");
-            BombLooksAgain(__instance).IsRunning = true;
+            __instance.targetStopwatch.IsRunning = true;
         }
 
         // False: it is held.
         private static bool LetBombFly(MagmaBomb __instance)
         {
-            if (NetManager.IsHost && !_holdBomb || !ReferenceEquals(__instance, _bomb) || !BombPrimed(__instance)) return true;
+            if (NetManager.IsHost && !_holdBomb || !ReferenceEquals(__instance, _bomb) || !__instance.primed) return true;
             _bombWas = __instance.transform.position;
             if (!_holdBomb) return true;
             if (_bombFreeAt == 0f) _bombFreeAt = Time.time + BombHeldSec;
@@ -841,8 +801,8 @@ namespace WolMultiplayer.AutoTest
         private static void BombBursts(MagmaBomb __instance, bool __runOriginal)
         {
             if (!__runOriginal || !ReferenceEquals(__instance, _bomb) || _burst != null) return;
-            _bombHunts = BombHunts(__instance) != null;
-            _bombFormed = BombPrimed(__instance);
+            _bombHunts = __instance.currentEntity != null;
+            _bombFormed = __instance.primed;
             _bombInTime = Time.time >= _bombFormsAt;
             _byWord = !NetManager.IsHost && HunterSync.BurstByWord;
             _burst = __instance.transform.position;
@@ -876,11 +836,11 @@ namespace WolMultiplayer.AutoTest
                 {
                     Diagnostics.SyncRecorder.StepApart("the dragon is pushed aside");
                     body.position += Aside * Vector2.up;
-                    DragonHeads(__instance) = -DragonHeads(__instance);
+                    __instance.currentVector = -__instance.currentVector;
                 }
             }
             if (age >= SeenAt && _dragonAt == null) _dragonAt = body.position;
-            if (NetManager.IsHost || _asideAgain || !ChaosStopwatch.entries.TryGetValue(DragonLife(__instance), out var life) || life.endTime - StandingThings.Now() > LastSec) return;
+            if (NetManager.IsHost || _asideAgain || !ChaosStopwatch.entries.TryGetValue(__instance.lifeStopwatchID, out var life) || life.endTime - ChaosStopwatch.currentTime > LastSec) return;
             _asideAgain = true;
             Diagnostics.SyncRecorder.StepApart("the dragon is pushed aside at its end");
             body.position += Aside * Vector2.up;
@@ -891,8 +851,8 @@ namespace WolMultiplayer.AutoTest
         private static void DragonAtItsEnd(AquaDragon __instance)
         {
             var dragon = __instance;
-            if (_dragonsEnd == "" || !ReferenceEquals(dragon, _dragon) || !ChaosStopwatch.entries.TryGetValue(DragonLife(dragon), out var life) || !(ArchersAim() is Entity target)) return;
-            float now = StandingThings.Now();
+            if (_dragonsEnd == "" || !ReferenceEquals(dragon, _dragon) || !ChaosStopwatch.entries.TryGetValue(dragon.lifeStopwatchID, out var life) || !(ArchersAim() is Entity target)) return;
+            float now = ChaosStopwatch.currentTime;
             if (_dragonEnds == 0f)
             {
                 life.endTime = now + ShortSec + (_dragonsEnd == PastEnd && NetManager.IsHost ? HostLongerSec : 0f);
@@ -904,8 +864,8 @@ namespace WolMultiplayer.AutoTest
             if (there && _dragonPut++ == 0)
             {
                 Diagnostics.SyncRecorder.StepApart(_dragonsEnd == MidCry ? "the dragon is put on the target" : "the dragon is put on the target at its end");
-                DragonTarget(dragon) = Entity.GetTargetInfoFromObject(target.gameObject, 0f);
-                DragonStates(dragon).ChangeState("Attack", false); // else it hears of no touch
+                dragon.closestTargetInfo = Entity.GetTargetInfoFromObject(target.gameObject, 0f);
+                dragon.fsm.ChangeState("Attack", false); // else it hears of no touch
             }
             dragon.GetComponent<Rigidbody2D>().position = there ? at : at + OutOfReach * Vector2.up;
         }
@@ -931,14 +891,12 @@ namespace WolMultiplayer.AutoTest
             var id = target != null ? target.GetComponentInParent<EnemyNetId>() : null;
             if (_listens && id != null) _taken.Add(id.Id.ToString());
         }
-
-        private static readonly AccessTools.FieldRef<BoulderShield, int> PuffsAfter = AccessTools.FieldRefAccess<BoulderShield, int>("audioStopwatchID");
         private static readonly List<float> _puffs = new List<float>(); // of the boulders of the present cast, as they were made: after how long
         private const float RingGoneSec = 5f; // it lies there for 4.25 s
 
         private static void BoulderBegins(BoulderShield __instance)
         {
-            if (Wizard(_caster) is Player wizard && ReferenceEquals(__instance.parentEntity, wizard)) _puffs.Add(ChaosStopwatch.GetRemainingTime(PuffsAfter(__instance)));
+            if (Wizard(_caster) is Player wizard && ReferenceEquals(__instance.parentEntity, wizard)) _puffs.Add(ChaosStopwatch.GetRemainingTime(__instance.audioStopwatchID));
         }
 
         private static string PuffsText() => _puffs.Count == 0 ? "none" : string.Join(",", _puffs.Select(Text).ToArray());
@@ -1069,7 +1027,7 @@ namespace WolMultiplayer.AutoTest
             _listens = kind == Vines || kind == Waves;
             bool turned = _listens && !NetManager.IsHost;
             if (turned) GameController.enemies.Reverse();
-            AccessTools.Field(typeof(Player.SkillState), "inputVector").SetValue(arcana, aim);
+            arcana.inputVector = aim;
             // A shot is known by its dice. The guest's weapon had those of the host's, which was over: the host's word was taken for that one
             // (2026-12-28_08-32-35_L1, 08-34-58_L1). In a real cast slot and press are among them.
             AttackDice.Give(arcana, DiceOfTheTest + (kind == Weapon ? caster : IsGap(kind) ? cutAt : how == StormSecond ? 1 : 0));
@@ -1078,19 +1036,20 @@ namespace WolMultiplayer.AutoTest
                 if (kind == Aura)
                 {
                     _aura = (Player.UseElectricAura)arcana;
-                    AuraWay(_aura) = Vector2.zero;
+                    _aura.strikeVector = Vector2.zero;
                     var wizard = Wizard(caster);
                     Vector2 from = wizard.transform.position;
                     _auraSaw = Entity.GetClosestTarget(GameController.enemies, from, AuraLooksFor, false, wizard.playerSummonsList, wizard.gameObject, false, 0) != null; // as the game asks
                     if (!NetManager.IsHost) LastBlow(_aura, (Player.MeleeAttackState)wizard.GetBasicSkill());
-                    else if (how != AuraAlone) AccessTools.DeclaredMethod(arcana.GetType(), "CreateGroundShock").Invoke(arcana, new object[] { from, from + AuraReach * aim });
+                    else if (how != AuraAlone) _aura.CreateGroundShock(from, from + AuraReach * aim);
                 }
                 else if (kind == Storm)
                 {
                     var others = SceneThings.All<SwordStorm>().ToList(); // one of the step before can still fly on the guest
-                    AccessTools.DeclaredMethod(arcana.GetType(), "SummonSwords").Invoke(arcana, new object[] { (Vector2)Wizard(caster).transform.position, 1 });
+                    var storm = (Player.SummonSwordStorm)arcana;
+                    storm.SummonSwords(Wizard(caster).transform.position, 1);
                     // Only a sword of the enhanced arcana is let go at its end. The arcana asks its upgrade for that, not isUltimate.
-                    IsEnhanced((SwordStorm)AccessTools.Field(arcana.GetType(), "currentSS").GetValue(arcana)) = how != StormStone;
+                    storm.currentSS.isEmpowered = how != StormStone;
                     _swords.Clear();
                     _swords.AddRange(SceneThings.All<SwordStorm>().Where(sword => !others.Contains(sword)));
                     _swordsSeen = _swords.Count;
@@ -1111,25 +1070,25 @@ namespace WolMultiplayer.AutoTest
                     var made = UnityEngine.Object.Instantiate(MagmaBomb.Prefab, wizard.transform.position + (GameController.pvpOn ? BombAhead : 0f) * (Vector3)aim, Quaternion.identity);
                     _bomb = made.GetComponent<MagmaBomb>();
                     _bomb.Initialize(wizard.skillCategory, arcana.skillID, false);
-                    BlastRadius(_bomb) = BombRadius;
-                    if (how == BombUnformed && !NetManager.IsHost) FormSec(_bomb) += FormsLaterSec;
-                    _bombFormsAt = Time.time + FormSec(_bomb);
+                    _bomb.blastRadius = BombRadius;
+                    if (how == BombUnformed && !NetManager.IsHost) _bomb.primeTime += FormsLaterSec;
+                    _bombFormsAt = Time.time + _bomb.primeTime;
                     _bombFrom = _bombWas = made.transform.position;
                     HunterSync.Follow(_bomb, caster, 0);
                 }
                 else if (kind == Dragon)
                 {
                     var dragons = (Player.UseAquaDragon)arcana;
-                    DragonFrom(dragons) = Wizard(caster).transform.position;
-                    AccessTools.DeclaredMethod(arcana.GetType(), "CreateAquaDragon").Invoke(arcana, new object[] { aim, false });
-                    _dragon = NewDragon(dragons);
+                    dragons.currentPosition = Wizard(caster).transform.position;
+                    dragons.CreateAquaDragon(aim, false);
+                    _dragon = dragons.currentAD;
                     _dragonSince = Time.time;
-                    if (!NetManager.IsHost || _wanders || _dragonsEnd != "") DragonSees(_dragon) = SeesNobody;
+                    if (!NetManager.IsHost || _wanders || _dragonsEnd != "") _dragon.targetRange = SeesNobody;
                 }
                 else if (kind == Weapon)
                 {
                     Vector2 from = Wizard(caster).transform.position;
-                    _weapon = (ChaosWeapon)AccessTools.DeclaredMethod(arcana.GetType(), "CreateChaosWeapon").Invoke(arcana, new object[] { from + aim, 0 });
+                    _weapon = ((Player.UseChaosWeapons)arcana).CreateChaosWeapon(from + aim, 0);
                     // The arcana gives it as long as it has itself, and that is 0 until it is really cast: it burst as it appeared, on both screens.
                     _byItself = how == WeaponOver || how == WeaponBeside || how == WeaponSlides;
                     _seenAsItSetsOff = how == WeaponBeside || how == WeaponSlides;
@@ -1147,7 +1106,7 @@ namespace WolMultiplayer.AutoTest
                     else if (_byItself) _weapon.UpdateOffset(NetManager.IsHost ? aim : -aim); // as in each frame, by where its wizard goes
                     else _weapon.FireWeapon(from, aim);
                 }
-                else AccessTools.DeclaredMethod(arcana.GetType(), "ExecuteSkill").Invoke(arcana, null);
+                else arcana.ExecuteSkill();
             }
             finally
             {
@@ -1155,7 +1114,7 @@ namespace WolMultiplayer.AutoTest
                 _listens = false;
                 if (turned) GameController.enemies.Reverse();
             }
-            if (kind == Fan) _ball = (ThunderFanBall)AccessTools.Field(typeof(Player.UseThunderFan), "currentTB").GetValue(arcana);
+            if (kind == Fan) _ball = ((Player.UseThunderFan)arcana).currentTB;
         }
 
         private static string Text(float v) => v.ToString("0.00", CultureInfo.InvariantCulture);
@@ -1663,7 +1622,7 @@ namespace WolMultiplayer.AutoTest
             try
             {
                 if (basic.HitsRemaining != 0) throw new System.InvalidOperationException($"{basic.HitsRemaining} blows of {basic.skillID} left");
-                AccessTools.DeclaredMethod(typeof(Player.UseElectricAura), "OnSkillUse").Invoke(aura, new object[] { basic });
+                aura.OnSkillUse(basic);
             }
             finally { basic.comboCounter = before; }
         }
@@ -1672,24 +1631,25 @@ namespace WolMultiplayer.AutoTest
         private const float SecondStormSec = 1f, StutterSec = 2f; // a storm falls for 2.3 s
         private const int SwordsOfAStorm = 149, StutterMs = 70, LongEach = 3; // 49 in rows, and 100 where the dice say
         private static readonly SortedDictionary<int, int> _cells = new SortedDictionary<int, int>(); // place in the storm's square -> swords of the newest storm there
-        private static readonly AccessTools.FieldRef<Player.UseChaosSwordStorm, Vector2> Rows = AccessTools.FieldRefAccess<Player.UseChaosSwordStorm, Vector2>("waveVec"),
-            Beside = AccessTools.FieldRefAccess<Player.UseChaosSwordStorm, Vector2>("perpVec");
 
         // As its OnEnter and ExecuteSkill do for the signature.
         private static void Rain(Player.UseChaosSwordStorm arcana)
         {
-            foreach (var pair in new Dictionary<string, object> { { "initDelay", 0f }, { "randDelay", 0.02f }, { "randSwordCount", 100 }, { "waveDelay", 0f }, { "waveSideCount", 3 } })
-                AccessTools.Field(typeof(Player.UseChaosSwordStorm), pair.Key).SetValue(arcana, pair.Value);
+            arcana.initDelay = 0f;
+            arcana.randDelay = 0.02f;
+            arcana.randSwordCount = 100;
+            arcana.waveDelay = 0f;
+            arcana.waveSideCount = 3;
             _cells.Clear();
             _rainedAt = _lastSwordAt = Time.realtimeSinceStartup;
-            AccessTools.DeclaredMethod(typeof(Player.UseChaosSwordStorm), "ExecuteSkill").Invoke(arcana, null);
+            ((Player.UseChaosSwordStorm)arcana).ExecuteSkill();
         }
 
         // __1: seen from where the storm begins. The game adds that place to it in this method: after it the swords lay by the place of the caster, between two cells in
         // versus, and the hundredth of a unit by which the way that the guest is told is rounded put them into other ones (2026-12-29_23-30-18_L5: 66 of 149).
         private static void SwordQueued(Player.UseChaosSwordStorm __instance, Vector2 __1)
         {
-            Vector2 row = Rows(__instance), beside = Beside(__instance);
+            Vector2 row = __instance.waveVec, beside = __instance.perpVec;
             int cell = 10 * Mathf.RoundToInt(Vector2.Dot(__1, row) / row.sqrMagnitude) + Mathf.RoundToInt(Vector2.Dot(__1, beside) / beside.sqrMagnitude) + 3;
             _cells.TryGetValue(cell, out int swords);
             _cells[cell] = swords + 1;
@@ -1768,34 +1728,35 @@ namespace WolMultiplayer.AutoTest
         // As the arcana does it, without the move of its wizard: a row of places, each of which is asked for.
         private static void RowOf(string kind, Player.SkillState arcana, Vector2 at, Vector2 aim)
         {
-            void Set(string field, object value) => AccessTools.Field(arcana.GetType(), field).SetValue(arcana, value);
-            void Do(string method, params object[] with) => AccessTools.DeclaredMethod(arcana.GetType(), method).Invoke(arcana, with);
             Vector2 beside = Globals.GetPerpendicular(aim, true);
             WallGaps.WallAt = NetManager.IsHost ? HostsGap : GuestsGap;
             try
             {
                 if (kind == GapBeam)
                 {
-                    Do("CreateChaosBeamOrb", at, aim, true);
+                    var beam = (Player.UseChaosBeam)arcana;
+                    beam.CreateChaosBeamOrb(at, aim, true);
                     for (int i = 1; i <= Side7; i++)
-                        foreach (int side in new[] { 1, -1 }) Do("CreateChaosBeamOrb", at + 1.5f * side * i * beside, aim, false);
+                        foreach (int side in new[] { 1, -1 }) beam.CreateChaosBeamOrb(at + 1.5f * side * i * beside, aim, false);
                 }
                 else if (kind == GapVacuum)
                 {
-                    Set("spawnPosition", at);
-                    Do("CreateVacuumWall");
+                    var shots = (Player.ShootVacuumShot)arcana;
+                    shots.spawnPosition = at;
+                    shots.CreateVacuumWall();
                 }
                 else if (kind == GapChess)
                 {
-                    Set("spawnCenter", at + aim);
-                    Set("perpendVec", beside);
-                    Do("ExecuteSkill");
+                    var chess = (Player.UseChessPiece)arcana;
+                    chess.spawnCenter = at + aim;
+                    chess.perpendVec = beside;
+                    chess.ExecuteSkill();
                 }
                 else
                     for (int i = 0; i < 4; i++)
                     {
                         Vector2 to = 1.75f * Globals.GetRotatedCircleVector(4, i, aim);
-                        Do("CreateDropClone", at + 2f * to, at + to, -to, false, true);
+                        ((Player.UseChaosDrop)arcana).CreateDropClone(at + 2f * to, at + to, -to, false, true);
                     }
             }
             finally { WallGaps.WallAt = -1; }
@@ -1830,8 +1791,6 @@ namespace WolMultiplayer.AutoTest
         private const float RowGoneSec = 3f; // an orb waits for 0.3 s, and its beam burns for up to 2.5 s
 
         private const float LetGoSec = 0.05f, StormGoneSec = 10f; // it flies for 0.25 s after it is let go
-        private static readonly AccessTools.FieldRef<SwordStorm, bool> IsEnhanced = AccessTools.FieldRefAccess<SwordStorm, bool>("isEmpowered");
-        private static readonly AccessTools.FieldRef<SwordStorm, Vector3> PointsTo = AccessTools.FieldRefAccess<SwordStorm, Vector3>("pointingVector");
         private SwordStorm? _letGo;
         private string _stormSays = ""; // guest: why there is no moment to look at
         private float _letGoAt = -1f;
@@ -1848,7 +1807,7 @@ namespace WolMultiplayer.AutoTest
             // The guest's is gone. A last strike of this one would let go the sword of the next cast there, as nobody else is left whom its word could mean.
             foreach (var sword in SceneThings.All<SwordStorm>())
             {
-                IsEnhanced(sword) = false;
+                sword.isEmpowered = false;
                 sword.ResetProjectile();
             }
             yield return Until("swords-are-gone", StormGoneSec, () => SceneThings.All<SwordStorm>().Length == 0);
@@ -1871,7 +1830,7 @@ namespace WolMultiplayer.AutoTest
             foreach (var sword in SceneThings.All<SwordStorm>())
             {
                 swords++;
-                for (int strike = 0; strike < (int)ArcanaMeets.MostStrikes.GetValue(null); strike++) AccessTools.DeclaredMethod(typeof(SwordStorm), "IncrementHitCounter").Invoke(sword, new object[] { its });
+                for (int strike = 0; strike < SwordStorm.maxHitCount; strike++) sword.IncrementHitCounter(its);
             }
             UnityEngine.Object.Destroy(stone);
             Order(Count, StormStone);
@@ -1896,14 +1855,14 @@ namespace WolMultiplayer.AutoTest
         {
             if (isNew)
             {
-                _letGo = SceneThings.All<SwordStorm>().FirstOrDefault(s => !ArcanaMeets.IsLetGo(s));
+                _letGo = SceneThings.All<SwordStorm>().FirstOrDefault(s => !s.isReleased);
                 _letGoAt = Time.time;
                 _stormSays = _letGo == null ? "no sword was there" : "";
                 if (_letGo == null) return true;
                 Diagnostics.SyncRecorder.StepApart("a sword of the storm is let go on this screen only");
-                PointsTo(_letGo) = new Vector3(Number(order[3]), Number(order[4])); // where no wall is
+                _letGo.pointingVector = new Vector3(Number(order[3]), Number(order[4])); // where no wall is
                 _letGo.ResetProjectile(); // as when its time is over
-                if (!ArcanaMeets.IsLetGo(_letGo)) _stormSays = "it ended and was not let go, as a plain one";
+                if (!_letGo.isReleased) _stormSays = "it ended and was not let go, as a plain one";
                 else ArcanaMeets.MeetsByWord(Catcher.StormSword, _letGo, Wizard(0));
             }
             return _stormSays != "" || Time.time - _letGoAt >= LetGoSec;
@@ -2028,8 +1987,8 @@ namespace WolMultiplayer.AutoTest
         private static Vector2 RingOf(int caster)
         {
             var weapons = (Player.UseChaosWeapons)Wizard(caster).skillsDict["UseChaosWeapons"];
-            AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), "WhileBuffActive").Invoke(weapons, null);
-            return RingWay(weapons);
+            ((Player.UseChaosWeapons)weapons).WhileBuffActive();
+            return weapons.curDirVec;
         }
 
         // Guest: the crowd pushes the wizard here the other way than on the host, just as its weapons look which way it goes.

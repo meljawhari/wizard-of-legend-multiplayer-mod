@@ -52,7 +52,7 @@ namespace WolMultiplayer.AutoTest
             _heavy = _bursts = 0;
             _place = null;
             // Here and not in Play, which only the host runs.
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayWithDistAndSPR"), postfix: new HarmonyMethod(typeof(IceDecoyProof), nameof(Heard)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayWithDistAndSPR)), postfix: new HarmonyMethod(typeof(IceDecoyProof), nameof(Heard)));
         }
 
         // What this screen really played, by whatever way it came.

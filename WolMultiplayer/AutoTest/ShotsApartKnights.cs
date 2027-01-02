@@ -15,7 +15,6 @@ namespace WolMultiplayer.AutoTest
         private const int LastKnight = KnightCount - 1;
         private const float HoldsAtMostSec = 3f; // the step fails then, and nothing hangs
         private static readonly MethodInfo ShowsWord = AccessTools.DeclaredMethod(typeof(ShotTargetSync), "Show");
-        private static readonly AccessTools.FieldRef<PhantomKnight, bool> HasGathered = AccessTools.FieldRefAccess<PhantomKnight, bool>("frameSkipped");
         private static bool _fells, _passes;
         private static ShotTarget? _heldWord;
         private static float _fellSince;
@@ -62,7 +61,7 @@ namespace WolMultiplayer.AutoTest
         private static void NotesGlide(PhantomKnight knight, int before)
         {
             if (!_glides) return;
-            int left = StrikesLeft(knight), key = 10 * NumberOf(knight) + left;
+            int left = knight.hitCount, key = 10 * NumberOf(knight) + left;
             if (left < before && left > 0)
             {
                 _runEnds[key] = knight.rigidbody2D.position;
@@ -72,7 +71,7 @@ namespace WolMultiplayer.AutoTest
                 knight.rigidbody2D.velocity = Vector2.zero;
                 return;
             }
-            if (!OnItsWay(knight) || _glided.ContainsKey(key) || !_runEnds.TryGetValue(key, out Vector2 end)) return;
+            if (!knight.dashStarted || _glided.ContainsKey(key) || !_runEnds.TryGetValue(key, out Vector2 end)) return;
             if (!NetManager.IsHost)
             {
                 if (!(KnightRuns.HostsEnd(knight) is Vector2 its)) return; // no word: nothing to compare with
@@ -158,16 +157,14 @@ namespace WolMultiplayer.AutoTest
 
         // knights-cut: the game's own call, as it makes it once the target is gone.
         private const float CutAfterSec = 0.05f; // that run is 3 to 5 units long
-        private static readonly MethodInfo Vanishes = AccessTools.DeclaredMethod(typeof(PhantomKnight), "DestroyKnight");
-        private static readonly AccessTools.FieldRef<PhantomKnight, bool> IsVanishing = AccessTools.FieldRefAccess<PhantomKnight, bool>("destroyQueued");
         private static bool _cuts;
 
         private static void CutsLastRun(PhantomKnight knight)
         {
             int number = NumberOf(knight);
             if (!_cuts || !_lastFrom.TryGetValue(number, out Vector2 from)) return;
-            if (NetManager.IsHost && !IsVanishing(knight) && StrikesLeft(knight) == 1 && Time.time - _lastStruckAt[number] >= CutAfterSec) Vanishes.Invoke(knight, null);
-            if (IsVanishing(knight)) _lastWays[number] = knight.rigidbody2D.position - from;
+            if (NetManager.IsHost && !knight.destroyQueued && knight.hitCount == 1 && Time.time - _lastStruckAt[number] >= CutAfterSec) knight.DestroyKnight();
+            if (knight.destroyQueued) _lastWays[number] = knight.rigidbody2D.position - from;
         }
 
         private void JudgesCut(string name, string[] said)
@@ -196,10 +193,10 @@ namespace WolMultiplayer.AutoTest
         // As one that is behind the host's.
         private static void WaitsForTheFall(PhantomKnight knight)
         {
-            if (_fells && !NetManager.IsHost && !_heldUntilFell && NumberOf(knight) == LastKnight && StrikesLeft(knight) == Strikes && !OnItsWay(knight) && Time.time - _fellSince < HoldsAtMostSec)
+            if (_fells && !NetManager.IsHost && !_heldUntilFell && NumberOf(knight) == LastKnight && knight.hitCount == Strikes && !knight.dashStarted && Time.time - _fellSince < HoldsAtMostSec)
             {
                 Diagnostics.SyncRecorder.StepApart("the last knight waits until its enemy has fallen");
-                HasGathered(knight) = false;
+                knight.frameSkipped = false;
             }
         }
 
@@ -250,7 +247,7 @@ namespace WolMultiplayer.AutoTest
         private static void ComesAsItFlies(PhantomKnight knight, Entity target)
         {
             int number = NumberOf(knight);
-            if (StrikesLeft(knight) != Strikes || number >= PutInReach || _inReach.Contains(number)) return;
+            if (knight.hitCount != Strikes || number >= PutInReach || _inReach.Contains(number)) return;
             Vector2 its = target.transform.position;
             if (_targetStoodAt == 0f || Time.time - _targetStoodAt > FlownSec && Vector2.Distance(its, _targetStood) < Flown)
             {
@@ -335,8 +332,8 @@ namespace WolMultiplayer.AutoTest
 
         private static void NotesOut(PhantomKnight knight)
         {
-            int key = 10 * NumberOf(knight) + StrikesLeft(knight);
-            if (OnItsWay(knight) && StrikesLeft(knight) > 0 && !_outs.ContainsKey(key)) _outs[key] = DateTime.UtcNow.Ticks / TimeSpan.TicksPerMillisecond;
+            int key = 10 * NumberOf(knight) + knight.hitCount;
+            if (knight.dashStarted && knight.hitCount > 0 && !_outs.ContainsKey(key)) _outs[key] = DateTime.UtcNow.Ticks / TimeSpan.TicksPerMillisecond;
         }
 
         private static string OutsText() => string.Join("/", _outs.OrderBy(o => o.Key).Select(o => $"{o.Key}={o.Value}").ToArray());
@@ -359,11 +356,11 @@ namespace WolMultiplayer.AutoTest
         private static void NotesRun(PhantomKnight knight, int before)
         {
             if (!_dead && !_stutters && !_glides || _notes.Count >= 100) return;
-            int key = 10 * NumberOf(knight) + StrikesLeft(knight);
+            int key = 10 * NumberOf(knight) + knight.hitCount;
             Vector2 at = knight.rigidbody2D.position;
             string place = $"{at.x:0.0}/{at.y:0.0} at {NetManager.NowMs % 100000}";
-            if (StrikesLeft(knight) < before) _notes.Add($"{key} ends {place}, {knight.rigidbody2D.velocity.magnitude:0} fast");
-            if (!OnItsWay(knight)) _onTheWay.Remove(key);
+            if (knight.hitCount < before) _notes.Add($"{key} ends {place}, {knight.rigidbody2D.velocity.magnitude:0} fast");
+            if (!knight.dashStarted) _onTheWay.Remove(key);
             else if (_onTheWay.Add(key)) _notes.Add($"{key} dashes {place}, {KnightRuns.FactsOf(knight)}");
         }
 

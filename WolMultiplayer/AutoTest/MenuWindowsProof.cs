@@ -400,7 +400,7 @@ namespace WolMultiplayer.AutoTest
             yield return LookSec;
             if (!settings) yield break;
             int at = Array.IndexOf(PauseMenuChoice.Entries(), "Multiplayer");
-            yield return To(DPad, "Multiplayer", () => MenuDriver.Get<int>(GameUI.pauseMenu, "currentIndex") == at);
+            yield return To(DPad, "Multiplayer", () => GameUI.pauseMenu.currentIndex == at);
             yield return Tap(DPad, "confirm");
             yield return MenuDriver.Until("settings open", 3f, () => SettingsMenu.IsShown);
             yield return LookSec;
@@ -409,8 +409,8 @@ namespace WolMultiplayer.AutoTest
         private IEnumerator PauseByMouse()
         {
             yield return OpenPause(settings: false);
-            var lines = MenuDriver.Get<List<Text>>(GameUI.pauseMenu, "pauseMenuOptions");
-            Func<int> at = () => MenuDriver.Get<int>(GameUI.pauseMenu, "currentIndex");
+            var lines = GameUI.pauseMenu.pauseMenuOptions;
+            Func<int> at = () => GameUI.pauseMenu.currentIndex;
             int ours = Array.IndexOf(PauseMenuChoice.Entries(), "Multiplayer");
             // The game's own handlers carry the numbers of a menu without our line.
             var wrong = new List<string>();

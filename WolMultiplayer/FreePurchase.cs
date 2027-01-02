@@ -9,9 +9,7 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class FreePurchase
     {
-        private static readonly AccessTools.FieldRef<float> Chance =
-            AccessTools.StaticFieldRefAccess<float>(AccessTools.Field(typeof(FreePurchaseChance), "activateChance"));
-        private static readonly System.Reflection.MethodInfo OnBuy = AccessTools.Method(typeof(FreePurchaseChance), "OnBuyEvent");
+        private static readonly System.Reflection.MethodInfo OnBuy = AccessTools.Method(typeof(FreePurchaseChance), nameof(FreePurchaseChance.OnBuyEvent));
         private static bool _wasFree; // host: the purchase that runs now
 
         private static void Patch(Harmony h) =>
@@ -38,10 +36,11 @@ namespace WolMultiplayer
         internal static void Show(Player? buyer)
         {
             if (buyer == null || !(LootManager.completeItemDict.TryGetValue(FreePurchaseChance.staticID, out Item item) && item is FreePurchaseChance relic)) return;
-            float chance = Chance();
-            Chance() = 2f; // the host has rolled
-            try { OnBuy.Invoke(relic, new object?[] { buyer, null, 1 }); }
-            finally { Chance() = chance; }
+            float chance = FreePurchaseChance.activateChance;
+            FreePurchaseChance.activateChance = 2f; // the host has rolled
+            int price = 1;
+            try { relic.OnBuyEvent(buyer, null, ref price); }
+            finally { FreePurchaseChance.activateChance = chance; }
 #if DEBUG
             Shown++;
 #endif

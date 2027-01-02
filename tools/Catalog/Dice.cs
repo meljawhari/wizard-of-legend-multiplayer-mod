@@ -26,7 +26,7 @@ internal static class Dice
 
     private static readonly string[] WithFile = { "synced", "same", "host" }, WithReason = { "looks", "unused" };
     internal static readonly Regex AttackLine = new Regex(@"^\s*""([\w/]+): ([\w~ ]+)"",", RegexOptions.Multiline);
-    private static readonly Regex SharedLine = new Regex(@"\bShare\(typeof\((\w+)\), ""(\w+)""");
+    private static readonly Regex SharedLine = new Regex(@"\bShare\(typeof\((\w+)\), (?:""|nameof\((?:\w+\.)+)(\w+)[""\)]");
 
     internal sealed class Answers
     {

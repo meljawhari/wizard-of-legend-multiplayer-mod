@@ -36,19 +36,6 @@ namespace WolMultiplayer
             public Action<Entity> End = helper => helper.fsm.ChangeState(DeadState, false);
         }
 
-        private static readonly AccessTools.FieldRef<Player.UseBaseMinion, GameObject> MinionPrefab =
-            AccessTools.FieldRefAccess<Player.UseBaseMinion, GameObject>("minionPrefab");
-        private static readonly AccessTools.FieldRef<Player.UseBaseMinion, List<BasicMinion>> MinionList = AccessTools.FieldRefAccess<Player.UseBaseMinion, List<BasicMinion>>("minionList");
-        private static readonly AccessTools.FieldRef<Player.UseSeekers, GameObject> SeekerPrefab =
-            AccessTools.FieldRefAccess<Player.UseSeekers, GameObject>("seekerPrefab");
-        private static readonly AccessTools.FieldRef<Turret, TargetInfo?> TurretTarget =
-            AccessTools.FieldRefAccess<Turret, TargetInfo?>("closestTargetInfo");
-        private static readonly AccessTools.FieldRef<ChaosMinion, Transform> ChaosCore = AccessTools.FieldRefAccess<ChaosMinion, Transform>("coreTrans");
-        private static readonly AccessTools.FieldRef<ChargeFamiliar, TargetInfo?> FamiliarTarget =
-            AccessTools.FieldRefAccess<ChargeFamiliar, TargetInfo?>("closestTarget");
-        private static readonly AccessTools.FieldRef<Snowman, bool> WindsUp = AccessTools.FieldRefAccess<Snowman, bool>("windingUp");
-        private static readonly AccessTools.FieldRef<Snowman, int> LifeTime = AccessTools.FieldRefAccess<Snowman, int>("lifeTimeStopwatchID");
-
         private static readonly Kind[] Kinds =
         {
             new Kind
@@ -62,16 +49,16 @@ namespace WolMultiplayer
             new Kind
             {
                 Is = e => e is Turret turret && !turret.isEnemy,
-                Target = e => TurretTarget((Turret)e),
-                Aim = (e, target) => TurretTarget((Turret)e) = target,
+                Target = e => ((Turret)e).closestTargetInfo,
+                Aim = (e, target) => ((Turret)e).closestTargetInfo = target,
                 Create = CreateTurret,
             },
             new Kind { Is = e => e is Seeker seeker && !seeker.isEnemy, Create = CreateSeeker },
             new Kind
             {
                 Is = e => e is ChargeFamiliar,
-                Target = e => FamiliarTarget((ChargeFamiliar)e),
-                Aim = (e, target) => FamiliarTarget((ChargeFamiliar)e) = target,
+                Target = e => ((ChargeFamiliar)e).closestTarget,
+                Aim = (e, target) => ((ChargeFamiliar)e).closestTarget = target,
             },
             new Kind { Is = e => e is Snowman, Create = CreateSnowman, End = Melt }, // has no states
         };
@@ -112,16 +99,16 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseBaseMinion), "SummonMinion"), postfix: Own(nameof(MinionSummoned)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonTurretState), "ExecuteSkill"), postfix: Own(nameof(TurretSummoned)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSeekers), "CreateSeeker"), postfix: Own(nameof(SeekerSummoned)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonSnowman), "ExecuteSkill"), postfix: Own(nameof(SnowmanSummoned)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChargeFamiliar), "Start"), postfix: Own(nameof(FamiliarStarted)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseBaseMinion), nameof(Player.UseBaseMinion.SummonMinion)), postfix: Own(nameof(MinionSummoned)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonTurretState), nameof(Player.SummonTurretState.ExecuteSkill)), postfix: Own(nameof(TurretSummoned)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSeekers), nameof(Player.UseSeekers.CreateSeeker)), postfix: Own(nameof(SeekerSummoned)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonSnowman), nameof(Player.SummonSnowman.ExecuteSkill)), postfix: Own(nameof(SnowmanSummoned)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChargeFamiliar), nameof(ChargeFamiliar.Start)), postfix: Own(nameof(FamiliarStarted)));
 
-            h.Patch(AccessTools.DeclaredMethod(typeof(Turret), "TrackClosestTarget"), prefix: Own(nameof(TrackPrefix)), postfix: Own(nameof(Tracked)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(BasicMinion), "HandleTeleportToPlayer"), prefix: Own(nameof(MayTeleport)), postfix: Own(nameof(HasGoneHome)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Turret), nameof(Turret.TrackClosestTarget)), prefix: Own(nameof(TrackPrefix)), postfix: Own(nameof(Tracked)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(BasicMinion), nameof(BasicMinion.HandleTeleportToPlayer)), prefix: Own(nameof(MayTeleport)), postfix: Own(nameof(HasGoneHome)));
             foreach (var type in new[] { typeof(BasicMinion), typeof(FireMinion), typeof(EarthMinion), typeof(WindMinion) })
-                h.Patch(AccessTools.DeclaredMethod(type, "DestroyMinion"), prefix: Own(nameof(MayEnd)));
+                h.Patch(AccessTools.DeclaredMethod(type, nameof(WindMinion.DestroyMinion)), prefix: Own(nameof(MayEnd)));
         }
 
         private static HarmonyMethod Own(string name) => new HarmonyMethod(typeof(WizardHelpers), name);
@@ -145,14 +132,14 @@ namespace WolMultiplayer
 
         private static void MinionSummoned(Player.UseBaseMinion __instance, BasicMinion __result)
         {
-            if (__result != null) Summoned(__result, __instance, MinionPrefab(__instance).name, __result.startingHealth);
+            if (__result != null) Summoned(__result, __instance, __instance.minionPrefab.name, __result.startingHealth);
         }
 
         private static void TurretSummoned(Player.SummonTurretState __instance, Turret ___currentST) =>
             Summoned(___currentST, __instance, nameof(Turret));
 
         private static void SeekerSummoned(Player.UseSeekers __instance, Seeker ___currentSeeker) =>
-            Summoned(___currentSeeker, __instance, SeekerPrefab(__instance).name, ___currentSeeker.startingHealth);
+            Summoned(___currentSeeker, __instance, __instance.seekerPrefab.name, ___currentSeeker.startingHealth);
 
         private static void SnowmanSummoned(Player.SummonSnowman __instance, Snowman ___currentSM) =>
             Summoned(___currentSM, __instance, nameof(Snowman));
@@ -296,7 +283,7 @@ namespace WolMultiplayer
         // The rest is as in the ExecuteSkill of each arcana.
         private static Entity? CreateMinion(Player wizard, Named named)
         {
-            var arcana = Arcana<Player.UseBaseMinion>(wizard, a => MinionPrefab(a) != null && MinionPrefab(a).name == named.Prefab);
+            var arcana = Arcana<Player.UseBaseMinion>(wizard, a => a.minionPrefab != null && a.minionPrefab.name == named.Prefab);
             if (arcana == null) return null;
             arcana.summonDuration = arcana.skillData.GetValue<float>(StatData.durStr, -1);
             arcana.summonHealth = named.Health;
@@ -305,13 +292,13 @@ namespace WolMultiplayer
             var minion = arcana.SummonMinion();
             minion.isUltimate = named.Signature;
             minion.isEmpowered = named.Upgraded;
-            if (named.Signature) MinionList(arcana).Remove(minion); // it does not count towards the most that a wizard can have
+            if (named.Signature) arcana.minionList.Remove(minion); // it does not count towards the most that a wizard can have
             return minion;
         }
 
         private static Entity? CreateSeeker(Player wizard, Named named)
         {
-            var arcana = Arcana<Player.UseSeekers>(wizard, a => SeekerPrefab(a) != null && SeekerPrefab(a).name == named.Prefab);
+            var arcana = Arcana<Player.UseSeekers>(wizard, a => a.seekerPrefab != null && a.seekerPrefab.name == named.Prefab);
             if (arcana == null) return null;
             arcana.duration = arcana.skillData.GetValue<float>(StatData.durStr, -1);
             arcana.spawnHealth = named.Health;
@@ -364,8 +351,8 @@ namespace WolMultiplayer
         private static void Melt(Entity entity)
         {
             var snowman = (Snowman)entity;
-            if (WindsUp(snowman)) UnityEngine.Object.Destroy(snowman.gameObject); // its time has not begun
-            else ChaosStopwatch.Stop(LifeTime(snowman));
+            if (snowman.windingUp) UnityEngine.Object.Destroy(snowman.gameObject); // its time has not begun
+            else ChaosStopwatch.Stop(snowman.lifeTimeStopwatchID);
         }
 
         private static bool MayEnd(BasicMinion __instance)
@@ -510,7 +497,7 @@ namespace WolMultiplayer
 
         // Where the attack of a minion starts.
         private static Transform Origin(BasicMinion minion) =>
-            minion is ChaosMinion chaos ? ChaosCore(chaos) : minion.hurtBoxTransform != null ? minion.hurtBoxTransform : minion.transform;
+            minion is ChaosMinion chaos ? chaos.coreTrans : minion.hurtBoxTransform != null ? minion.hurtBoxTransform : minion.transform;
 
         /// <summary>Host: which way a minion strikes at its target, see Heading; 0 for the other helpers. Where the target stands on
         /// the minion, hundredths decide the way: a chaos minion fired left on the host and right on a guest, whose copy of the enemy
@@ -546,7 +533,7 @@ namespace WolMultiplayer
             if (puppet == null || !EnemyStateSync.HostStrikesAt(puppet, out int target)) return true;
             var info = InfoOf(puppet, target);
             if (info == null && target != StrikeWord.Nobody) return true;
-            TurretTarget(__instance) = info; // nobody: the volley goes on to where the last one was
+            __instance.closestTargetInfo = info; // nobody: the volley goes on to where the last one was
             return false;
         }
 

@@ -45,11 +45,6 @@ namespace WolMultiplayer
 
         private static bool IsGuest => NetManager.IsConnected && !NetManager.IsHost;
 
-        private static readonly AccessTools.FieldRef<IgnoreDeathChance, ChaosQuickStopwatch> Safe =
-            AccessTools.FieldRefAccess<IgnoreDeathChance, ChaosQuickStopwatch>("activeStopwatch");
-        private static readonly AccessTools.FieldRef<DeathProofCrown, ChaosQuickStopwatch> CrownSafe =
-            AccessTools.FieldRefAccess<DeathProofCrown, ChaosQuickStopwatch>("activeStopwatch");
-
         private static void Init(BepInEx.Configuration.ConfigFile cfg)
         {
             NetManager.Handle(MsgType.DeathCheated, (from, data) =>
@@ -64,36 +59,36 @@ namespace WolMultiplayer
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(RelicChance), name);
 
-            h.Patch(AccessTools.Method(typeof(RandomSkillAfterUse), "HandleSkillUse"),
+            h.Patch(AccessTools.Method(typeof(RandomSkillAfterUse), nameof(RandomSkillAfterUse.HandleSkillUse)),
                 prefix: Own(nameof(SwapPrefix)), postfix: Own(nameof(SwapPostfix)));
-            h.Patch(AccessTools.Method(typeof(LoseArcanaRelicOnHurtChance), "OnTakeDamage"),
+            h.Patch(AccessTools.Method(typeof(LoseArcanaRelicOnHurtChance), nameof(LoseArcanaRelicOnHurtChance.OnTakeDamage)),
                 prefix: Own(nameof(LossPrefix)), postfix: Own(nameof(LossPostfix)));
 
             var roll = Own(nameof(UseRoll));
-            h.Patch(AccessTools.Method(typeof(ResetCDChance), "ResetCD"),
+            h.Patch(AccessTools.Method(typeof(ResetCDChance), nameof(ResetCDChance.ResetCD)),
                 prefix: Own(nameof(ResetPrefix)), postfix: Own(nameof(ResetPostfix)), transpiler: roll);
-            h.Patch(AccessTools.Method(typeof(WaterArcanaCountItem), "OnSkillExec"),
+            h.Patch(AccessTools.Method(typeof(WaterArcanaCountItem), nameof(WaterArcanaCountItem.OnSkillExec)),
                 prefix: Own(nameof(WaterPrefix)), postfix: Own(nameof(WaterPostfix)), transpiler: roll);
-            h.Patch(AccessTools.Method(typeof(AltElementLowersCD), "OnSkillEnter"),
+            h.Patch(AccessTools.Method(typeof(AltElementLowersCD), nameof(AltElementLowersCD.OnSkillEnter)),
                 prefix: Own(nameof(ElementPrefix)), postfix: Own(nameof(ElementPostfix)));
-            h.Patch(AccessTools.Method(typeof(FreeDashChargesOnKillChance), "HandleKillEvent"),
+            h.Patch(AccessTools.Method(typeof(FreeDashChargesOnKillChance), nameof(FreeDashChargesOnKillChance.HandleKillEvent)),
                 prefix: Own(nameof(KillPrefix)), postfix: Own(nameof(KillPostfix)), transpiler: roll);
-            h.Patch(AccessTools.Method(typeof(Player), "HandleOverdrive"), transpiler: Own(nameof(UseSignatureRoll)));
-            h.Patch(AccessTools.Method(typeof(EleArcanaUnlockCountItem), "ArcanaConditional"), postfix: Own(nameof(CountsPostfix)));
-            h.Patch(AccessTools.Method(typeof(IgnoreDeathChance), "OnTakeDamageEvent"),
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.HandleOverdrive)), transpiler: Own(nameof(UseSignatureRoll)));
+            h.Patch(AccessTools.Method(typeof(EleArcanaUnlockCountItem), nameof(EleArcanaUnlockCountItem.ArcanaConditional)), postfix: Own(nameof(CountsPostfix)));
+            h.Patch(AccessTools.Method(typeof(IgnoreDeathChance), nameof(IgnoreDeathChance.OnTakeDamageEvent)),
                 prefix: Own(nameof(DeathPrefix)), postfix: Own(nameof(DeathPostfix)));
-            h.Patch(AccessTools.Method(typeof(DeathProofCrown), "OnTakeDamageEvent"),
+            h.Patch(AccessTools.Method(typeof(DeathProofCrown), nameof(DeathProofCrown.OnTakeDamageEvent)),
                 prefix: Own(nameof(DeathPrefix)), postfix: Own(nameof(DeathPostfix)));
-            h.Patch(AccessTools.Method(typeof(PlatFinderItem), "OnMinimapReveal"),
+            h.Patch(AccessTools.Method(typeof(PlatFinderItem), nameof(PlatFinderItem.OnMinimapReveal)),
                 prefix: Own(nameof(FinderPrefix)), finalizer: Own(nameof(FinderOver)));
-            h.Patch(AccessTools.Method(typeof(LootManager), "DropPlat"), prefix: Own(nameof(PlatPrefix)));
+            h.Patch(AccessTools.Method(typeof(LootManager), nameof(LootManager.DropPlat)), prefix: Own(nameof(PlatPrefix)));
         }
 
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
             var crit = new HarmonyMethod(typeof(RelicChance), nameof(CritPrefix));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(HealOnCrit), "OnCritEvent"), prefix: crit);
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(VampireSet), "OnCritEvent"), prefix: crit);
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(HealOnCrit), nameof(HealOnCrit.OnCritEvent)), prefix: crit);
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(VampireSet), nameof(VampireSet.OnCritEvent)), prefix: crit);
         }
 
         // Both only heal there.
@@ -135,7 +130,7 @@ namespace WolMultiplayer
         // -- A death is ignored --------------------------------------------------------------------
 
         private static bool KeepsAlive(Item relic) =>
-            relic is DeathProofCrown crown ? CrownSafe(crown).IsRunning : Safe((IgnoreDeathChance)relic).IsRunning;
+            relic is DeathProofCrown crown ? crown.activeStopwatch.IsRunning : ((IgnoreDeathChance)relic).activeStopwatch.IsRunning;
 
         private static void DeathPrefix(Item __instance, out bool __state) => __state = KeepsAlive(__instance);
 
@@ -153,8 +148,7 @@ namespace WolMultiplayer
             if (wizard == null || wizard.inventory == null) return;
             foreach (var pair in wizard.inventory.itemDict)
                 if ((crown ? pair.Value is DeathProofCrown : pair.Value is IgnoreDeathChance) && !KeepsAlive(pair.Value))
-                    wizard.StartCoroutine((System.Collections.IEnumerator)AccessTools.DeclaredMethod(pair.Value.GetType(), "StartDeathProof")
-                        .Invoke(pair.Value, new object[] { wizard }));
+                    wizard.StartCoroutine(pair.Value is DeathProofCrown its ? its.StartDeathProof(wizard) : ((IgnoreDeathChance)pair.Value).StartDeathProof(wizard));
         }
 
         // -- An arcana is swapped ---------------------------------------------------------------
@@ -200,24 +194,21 @@ namespace WolMultiplayer
         // -- Rolls ------------------------------------------------------------------------------
 
         private static bool ResetPrefix(ResetCDChance __instance, string __0) =>
-            OwnerRolls(__instance, __0, Again(__instance, "ResetCD", __0));
+            OwnerRolls(__instance, __0, () => __instance.ResetCD(__0));
 
         private static void ResetPostfix(Item __instance, string __0) => Tell(__instance, __0);
 
         private static bool WaterPrefix(WaterArcanaCountItem __instance, Player.SkillState? __0) =>
-            OwnerRolls(__instance, __0 != null ? __0.skillID : "", Again(__instance, "OnSkillExec", __0));
+            OwnerRolls(__instance, __0 != null ? __0.skillID : "", () => __instance.OnSkillExec(__0));
 
         private static void WaterPostfix(Item __instance, Player.SkillState? __0) =>
             Tell(__instance, __0 != null ? __0.skillID : "");
 
-        private static readonly AccessTools.FieldRef<AltElementLowersCD, ChaosQuickStopwatch> SinceTheLast =
-            AccessTools.FieldRefAccess<AltElementLowersCD, ChaosQuickStopwatch>("waitStopwatch");
-
         private static bool ElementPrefix(AltElementLowersCD __instance, Player.SkillState? __0)
         {
             if (__0 == null) return true; // the game does nothing then
-            if (!OwnerRolls(__instance, __0.skillID, Again(__instance, "OnSkillEnter", __0))) return false;
-            var clock = SinceTheLast(__instance);
+            if (!OwnerRolls(__instance, __0.skillID, () => __instance.OnSkillEnter(__0))) return false;
+            var clock = __instance.waitStopwatch;
             bool runs = RelicRolls.StillRuns(_given, clock.IsRunning);
             if (_given == null) _rolled = RelicRolls.OfTime(runs);
             else if (clock.IsRunning != runs) clock.IsRunning = runs;
@@ -283,12 +274,9 @@ namespace WolMultiplayer
                 Repeat(_rolls.Arrive(KeyOf(wizard.playerID, relic, arcana), Time.unscaledTime, roll), roll);
             }
             else if (relic == FreeDashChargesOnKillChance.staticID && IsGuest
-                     && wizard.inventory.itemDict.TryGetValue(relic, out Item item))
-                Repeat(Again(item, "HandleKillEvent", null, null), roll); // it looks at neither
+                     && wizard.inventory.itemDict.TryGetValue(relic, out Item item) && item is FreeDashChargesOnKillChance dashes)
+                Repeat(() => dashes.HandleKillEvent(null, null), roll); // it looks at neither
         }
-
-        private static Action Again(Item relic, string method, params object?[] with) =>
-            () => AccessTools.Method(relic.GetType(), method).Invoke(relic, with);
 
         private static void Repeat(Action? moment, float roll)
         {

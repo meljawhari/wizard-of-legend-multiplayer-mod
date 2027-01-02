@@ -53,15 +53,8 @@ namespace WolMultiplayer
         private static bool _follow; // guest: a room may not be as the host has it
         private static float _nextLook;
 
-        private static readonly MethodInfo ActivateRoom = AccessTools.Method(typeof(SurvivalRoom), "Activate");
-        private static readonly MethodInfo UpdateRoom = AccessTools.Method(typeof(SurvivalRoom), "Update");
-        private static readonly MethodInfo ResetRooms = AccessTools.Method(typeof(SurvivalRoom), "ResetSurvivalRooms");
-        private static readonly AccessTools.FieldRef<SurvivalRoom, SurvivalRoom[]> Waves =
-            AccessTools.FieldRefAccess<SurvivalRoom, SurvivalRoom[]>("survivalRooms");
-        private static readonly AccessTools.FieldRef<SurvivalRoom, EnemyFactory[]> Spawners =
-            AccessTools.FieldRefAccess<SurvivalRoom, EnemyFactory[]>("enemyFactories");
-        private static readonly AccessTools.FieldRef<SurvivalRoom, Player> Trigger =
-            AccessTools.FieldRefAccess<SurvivalRoom, Player>("targetPlayer");
+        private static readonly MethodInfo ActivateRoom = AccessTools.Method(typeof(SurvivalRoom), nameof(SurvivalRoom.Activate));
+        private static readonly MethodInfo ResetRooms = AccessTools.Method(typeof(SurvivalRoom), nameof(SurvivalRoom.ResetSurvivalRooms));
 
         private static bool IsGuest => NetManager.IsConnected && !NetManager.IsHost;
 
@@ -71,8 +64,6 @@ namespace WolMultiplayer
             _hostRelayed.Clear();
             _follow = true;
         }
-
-        internal static readonly FieldInfo PulledTo = AccessTools.Field(typeof(Player), "reqTeleLocation");
         private static bool _locking; // inside SurvivalRoom.Activate
         private static int _pulling; // guest: inside the pull that the host told, the same number as FlightOf
         /// <summary>The flight of this wizard that begins now, as CameDown counts: 0, or 1 and the number of the room's pull, which on the host is counted right after its beginning.</summary>
@@ -136,19 +127,19 @@ namespace WolMultiplayer
                 prefix: new HarmonyMethod(typeof(SurvivalRoomSync), "LockPrefix"),
                 postfix: new HarmonyMethod(typeof(SurvivalRoomSync), "LockPostfix"),
                 finalizer: new HarmonyMethod(typeof(SurvivalRoomSync), "LockFinalizer"));
-            h.Patch(AccessTools.Method(typeof(SurvivalRoom), "OnTriggerEnter2D"),
+            h.Patch(AccessTools.Method(typeof(SurvivalRoom), nameof(SurvivalRoom.OnTriggerEnter2D)),
                 prefix: new HarmonyMethod(typeof(SurvivalRoomSync), "EnterPrefix"));
             h.Patch(ResetRooms,
                 prefix: new HarmonyMethod(typeof(SurvivalRoomSync), "ResetPrefix"),
                 postfix: new HarmonyMethod(typeof(SurvivalRoomSync), "ResetPostfix"));
-            h.Patch(AccessTools.Method(typeof(Player), "RequestTeleportMoveToLocation"),
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.RequestTeleportMoveToLocation)),
                 prefix: new HarmonyMethod(typeof(SurvivalRoomSync), "PullPrefix"),
                 postfix: new HarmonyMethod(typeof(SurvivalRoomSync), "PullPostfix"));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "Update"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.Update)),
                 prefix: new HarmonyMethod(typeof(SurvivalRoomSync), nameof(BeforeOwnUpdate)));
-            h.Patch(AccessTools.Method(typeof(MiniBossActivationCircle), "Activate"),
+            h.Patch(AccessTools.Method(typeof(MiniBossActivationCircle), nameof(MiniBossActivationCircle.Activate)),
                 postfix: new HarmonyMethod(typeof(SurvivalRoomSync), "CircleActivatePostfix"));
-            h.Patch(AccessTools.Method(typeof(MiniBossActivationCircle), "Update"),
+            h.Patch(AccessTools.Method(typeof(MiniBossActivationCircle), nameof(MiniBossActivationCircle.Update)),
                 postfix: new HarmonyMethod(typeof(SurvivalRoomSync), "CircleUpdatePostfix"));
         }
 
@@ -172,7 +163,7 @@ namespace WolMultiplayer
         private static void ResetPostfix(SurvivalRoom __instance)
         {
             if (IsGuest) return;
-            foreach (var wave in Waves(__instance))
+            foreach (var wave in __instance.survivalRooms)
             {
                 int key = KeyOf(wave);
                 _hostRelayed.Remove(key);
@@ -197,7 +188,7 @@ namespace WolMultiplayer
         {
             if (!_locking || !NetManager.IsConnected || !NetManager.IsHost) return;
             if (__instance.fsm == null || __instance.fsm.currentStateName != "TeleToLoc") return; // a dead one stays
-            var to = (Vector2)PulledTo.GetValue(__instance);
+            var to = __instance.reqTeleLocation;
             int slot = __instance.playerID;
             if (slot == NetManager.OwnSlot || NetManager.IsSlotConnected(slot)) _pulls[slot]++; // nobody else would hear of it
             NetManager.SendMsg(MsgType.SurvivalPull, new RoomPull { Slot = (byte)slot, X = to.x, Y = to.y, Number = _pulls[slot], Faces = (byte)__instance.facingDirection,
@@ -244,14 +235,13 @@ namespace WolMultiplayer
         {
             if (!IsGuest || !_guardianCalled || Called(__instance)) return;
             if (LoadingScreen.loading || SpawnSync.ClientGenActive || NetManager.PendingSceneName != null) return;
-            var activate = AccessTools.Method(typeof(MiniBossActivationCircle), "Activate");
             if (!_guardianEarly)
             {
-                activate.Invoke(__instance, null);
+                __instance.Activate();
                 return;
             }
             // Before this guest came: the circle has long gone out.
-            PropSync.Quietly(() => activate.Invoke(__instance, null));
+            PropSync.Quietly(() => __instance.Activate());
             var picture = __instance.GetComponent<Animator>();
             if (picture != null) ExitsAtRest.Finish(picture);
             foreach (var sparks in __instance.GetComponentsInChildren<ParticleSystem>()) sparks.Clear();
@@ -267,7 +257,7 @@ namespace WolMultiplayer
         }
 
         internal static bool Called(MiniBossActivationCircle circle) =>
-            (bool)AccessTools.Field(typeof(MiniBossActivationCircle), "miniBossActivated").GetValue(circle);
+            circle.miniBossActivated;
 
         private static int KeyOf(SurvivalRoom room) =>
             _keys.TryGetValue(room.GetInstanceID(), out int key) ? key : ~(PlaceOf(room) * WavesPerRoom + room.order);
@@ -350,28 +340,28 @@ namespace WolMultiplayer
 
         // The Start of all its waves has run.
         private static bool IsReady(SurvivalRoom room) =>
-            Waves(room) != null && System.Array.TrueForAll(Waves(room), wave => Spawners(wave) != null);
+            room.survivalRooms != null && System.Array.TrueForAll(room.survivalRooms, wave => wave.enemyFactories != null);
 
         private static SurvivalRoom? Running(SurvivalRoom room) =>
-            Waves(room) == null ? null : System.Array.Find(Waves(room), wave => wave.triggered && !wave.roomCleared);
+            room.survivalRooms == null ? null : System.Array.Find(room.survivalRooms, wave => wave.triggered && !wave.roomCleared);
 
         private static void SetOff(SurvivalRoom room, bool quiet)
         {
             // The game pulls the others to this wizard; here nobody is pulled, but it reads the place.
             var wizards = GameController.activePlayers;
-            if (wizards.Length > 0) Trigger(room) = wizards[0];
+            if (wizards.Length > 0) room.targetPlayer = wizards[0];
             if (quiet) PropSync.Quietly(() => CatchUp(room));
-            else ActivateRoom.Invoke(room, new object?[] { null, null });
+            else room.Activate(null, null);
             Plugin.Log.LogInfo($"[SurvivalSync] room of wave {KeyOf(room)} locked{(quiet ? $", quietly; {(Running(room) != null ? "the fight goes on" : "already won")}" : "")}");
         }
 
         // The game goes through one wave per frame, with the sounds and effects of the last one.
         private static void CatchUp(SurvivalRoom room)
         {
-            ActivateRoom.Invoke(room, new object?[] { null, null });
+            room.Activate(null, null);
             for (var wave = Running(room); wave != null && _clientCleared.Contains(KeyOf(wave)); wave = Running(room))
             {
-                UpdateRoom.Invoke(wave, null);
+                wave.Update();
                 wave.StopAllCoroutines(); // the victory sound, which comes a moment later
             }
         }
@@ -379,7 +369,7 @@ namespace WolMultiplayer
         private static void StartOver(SurvivalRoom room)
         {
             _resetting = true;
-            try { ResetRooms.Invoke(room, null); }
+            try { room.ResetSurvivalRooms(); }
             finally { _resetting = false; }
             Plugin.Log.LogInfo($"[SurvivalSync] room of wave {KeyOf(room)} starts over");
         }

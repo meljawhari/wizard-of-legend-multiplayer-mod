@@ -15,7 +15,7 @@ namespace WolMultiplayer
     // On the host the second panel stays closed too: the wizards there belong to guests, and a
     // couch player's wizard would get no input. Hosting starts at the title screen only, where no wizard is
     // left, and ends there: so nobody shares the host's couch in a session, and SessionLoadout has no save of such a player to keep.
-    [HarmonyPatch(typeof(PlayerCharacterSelectUI), "ClaimInputDevice")]
+    [HarmonyPatch(typeof(PlayerCharacterSelectUI), nameof(PlayerCharacterSelectUI.ClaimInputDevice))]
     internal static class ClientPanelClaimPatch
     {
         [HarmonyPrefix]
@@ -35,7 +35,7 @@ namespace WolMultiplayer
     /// by finding Rewired player 1 and setting up a ChaosInputDevice for them,
     /// then calling SpawnPlayer directly.
     /// </summary>
-    [HarmonyPatch(typeof(PlayerCharacterSelectUI), "Update")]
+    [HarmonyPatch(typeof(PlayerCharacterSelectUI), nameof(PlayerCharacterSelectUI.Update))]
     internal static class P2JoinPatch
     {
         static bool Prefix(PlayerCharacterSelectUI __instance)
@@ -80,13 +80,13 @@ namespace WolMultiplayer
                 // inputScheme defaults to Gamepad and P2's prompts render controller glyphs.
                 if (ReInput.controllers.Keyboard != null)
                     inputDev.SetPrimaryController(ReInput.controllers.Keyboard);
-                AccessTools.Field(typeof(PlayerCharacterSelectUI), "playerInputDev").SetValue(__instance, inputDev);
+                __instance.playerInputDev = inputDev;
 
                 // Call SpawnPlayer directly — bypasses the controllerCount > 0 gate in Update
                 // that would otherwise require a physical controller to be assigned.
                 Plugin.Log.LogInfo("[Net] Auto-joining P2 via network...");
-                AccessTools.Method(typeof(PlayerCharacterSelectUI), "SpawnPlayer").Invoke(__instance, null);
-                AccessTools.Method(typeof(PlayerCharacterSelectUI), "Disable").Invoke(__instance, new object[] { false });
+                __instance.SpawnPlayer();
+                __instance.Disable(false);
 
                 Plugin.Log.LogInfo("[Net] P2 spawned.");
                 didSpawn = true;

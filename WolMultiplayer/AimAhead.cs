@@ -21,9 +21,9 @@ namespace WolMultiplayer
             var transpiler = new HarmonyMethod(typeof(AimAhead), nameof(AskHost));
             foreach (var aim in new[]
             {
-                AccessTools.DeclaredMethod(typeof(FinalBoss), "GetTrackingVector"), // coil, beam, spear, eraser
-                AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossSuperClusterState), "OnEnter"),
-                AccessTools.DeclaredMethod(typeof(LightningBoss), "GetTrackingPosition")
+                AccessTools.DeclaredMethod(typeof(FinalBoss), nameof(FinalBoss.GetTrackingVector)), // coil, beam, spear, eraser
+                AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossSuperClusterState), nameof(FinalBoss.FinalBossSuperClusterState.OnEnter)),
+                AccessTools.DeclaredMethod(typeof(LightningBoss), nameof(LightningBoss.GetTrackingPosition))
             })
                 h.Patch(aim, transpiler: transpiler);
         }

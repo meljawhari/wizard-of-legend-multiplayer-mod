@@ -17,22 +17,6 @@ namespace WolMultiplayer
     {
         private delegate void Finder(Player.SkillState cast, bool hurt, List<Projectile> into);
 
-        private static readonly AccessTools.FieldRef<Player.SkillState, bool> Executed = AccessTools.FieldRefAccess<Player.SkillState, bool>("skillExecuted");
-        private static readonly AccessTools.FieldRef<Player.ShootFireball, Fireball> Ball = AccessTools.FieldRefAccess<Player.ShootFireball, Fireball>("currentFB");
-        private static readonly AccessTools.FieldRef<Player.UseThrowBoulder, Boulder> Rock = AccessTools.FieldRefAccess<Player.UseThrowBoulder, Boulder>("currentTB");
-        private static readonly AccessTools.FieldRef<Player.UseThrowBoulder, bool> RockThrown = AccessTools.FieldRefAccess<Player.UseThrowBoulder, bool>("boulderThrown");
-        private static readonly AccessTools.FieldRef<Player.UseHammerThrow, EarthHammer> Hammer = AccessTools.FieldRefAccess<Player.UseHammerThrow, EarthHammer>("currentEH");
-        private static readonly AccessTools.FieldRef<Player.UseHammerThrow, bool> HammerThrown = AccessTools.FieldRefAccess<Player.UseHammerThrow, bool>("spinCompleted");
-        private static readonly AccessTools.FieldRef<Player.UseBlazingCombo, BlazingComboProjectile> Fist = AccessTools.FieldRefAccess<Player.UseBlazingCombo, BlazingComboProjectile>("currentBC");
-        private static readonly AccessTools.FieldRef<Player.ThrowIceLance, IceLance[]> Lances = AccessTools.FieldRefAccess<Player.ThrowIceLance, IceLance[]>("lanceArray");
-        private static readonly AccessTools.FieldRef<Player.ThrowIceLance, int> LanceCount = AccessTools.FieldRefAccess<Player.ThrowIceLance, int>("spawnCount");
-        private static readonly AccessTools.FieldRef<IceLance, bool> LanceThrown = AccessTools.FieldRefAccess<IceLance, bool>("thrown");
-        private static readonly AccessTools.FieldRef<Player.AirDartBasic, AirDart> Dart = AccessTools.FieldRefAccess<Player.AirDartBasic, AirDart>("currentAD");
-        private static readonly AccessTools.FieldRef<Player.AirSpinBasic, AirSpinner> Spinner = AccessTools.FieldRefAccess<Player.AirSpinBasic, AirSpinner>("currentAS");
-
-        private static readonly AccessTools.FieldRef<Player.MultiShotState, List<Projectile>> Arrows = AccessTools.FieldRefAccess<Player.MultiShotState, List<Projectile>>("arrowList");
-        private static readonly AccessTools.FieldRef<MultiShotArrow, bool> Released = AccessTools.FieldRefAccess<MultiShotArrow, bool>("isReleased");
-
         // For which next states the OnExit of an arcana takes more than what waits in the hand: it asks whether the name has this in it. Death was taken for a stun with all three, so an air
         // spinner that the host's dead wizard had never made went on round the guest's (last-cast 2026-12-29_23-41-51). coverage/cast-ends.tsv has all arcana that ask, and PatchCheck
         // (InTheHand.cs) compares both with the game.
@@ -49,21 +33,21 @@ namespace WolMultiplayer
         // Whose OnExit drops shots, and which ones, as that method decides it. ThrowIceLance calls the one of the held arcana, and is found first.
         private static readonly KeyValuePair<Type, Finder>[] Droppers =
         {
-            Row<Player.ShootFireball>((cast, hurt, into) => { if (!Executed(cast)) Add(Ball(cast), into); }),
-            Row<Player.UseThrowBoulder>((cast, hurt, into) => { if (!RockThrown(cast)) Add(Rock(cast), into); }),
-            Row<Player.UseHammerThrow>((cast, hurt, into) => { if (!HammerThrown(cast)) Add(Hammer(cast), into); }),
-            Row<Player.UseBlazingCombo>((cast, hurt, into) => Add(Fist(cast), into)), // it lets go of each that it throws
+            Row<Player.ShootFireball>((cast, hurt, into) => { if (!cast.skillExecuted) Add(cast.currentFB, into); }),
+            Row<Player.UseThrowBoulder>((cast, hurt, into) => { if (!cast.boulderThrown) Add(cast.currentTB, into); }),
+            Row<Player.UseHammerThrow>((cast, hurt, into) => { if (!cast.spinCompleted) Add(cast.currentEH, into); }),
+            Row<Player.UseBlazingCombo>((cast, hurt, into) => Add(cast.currentBC, into)), // it lets go of each that it throws
             Row<Player.ThrowIceLance>(OfLances),
-            Row<Player.ProjectileHoldAttackState>((cast, hurt, into) => { if (!Executed(cast)) Add(cast.currentProjectile, into); }),
+            Row<Player.ProjectileHoldAttackState>((cast, hurt, into) => { if (!cast.skillExecuted) Add(cast.currentProjectile, into); }),
             // These two go only with a wizard that is stunned, not with one that dies (Asks), and also when they are on their way.
-            Row<Player.AirDartBasic>((cast, hurt, into) => { if (hurt) Add(Dart(cast), into); }),
-            Row<Player.AirSpinBasic>((cast, hurt, into) => { if (hurt) Add(Spinner(cast), into); }),
+            Row<Player.AirDartBasic>((cast, hurt, into) => { if (hurt) Add(cast.currentAD, into); }),
+            Row<Player.AirSpinBasic>((cast, hurt, into) => { if (hurt) Add(cast.currentAS, into); }),
             // Its arrows hang in the air for a moment before they shoot off, and a stun or a death takes those that still hang. They shoot off in the order in which they were made.
             Row<Player.MultiShotState>((cast, hurt, into) =>
             {
                 if (!hurt) return;
-                foreach (var arrow in Arrows(cast))
-                    if (arrow is MultiShotArrow one && one != null && !Released(one)) Add(one, into);
+                foreach (var arrow in cast.arrowList)
+                    if (arrow is MultiShotArrow one && one != null && !one.isReleased) Add(one, into);
             }),
         };
 
@@ -87,10 +71,8 @@ namespace WolMultiplayer
         /// sounds, 0.3 s long (soak-versus-4p 2026-12-29_22-02-09, 62.7 s).</summary>
         internal static Type? NeverSetOff(Player.SkillState? cast, bool fired) => !fired && cast != null && SetOff.TryGetValue(cast.GetType(), out var kind) ? kind : null;
 
-        private static readonly AccessTools.FieldRef<ShockNova, bool> NovaWentOff = AccessTools.FieldRefAccess<ShockNova, bool>("isReleased");
-
         /// <summary>This thing of SetOff has gone off here, or has ended. What it sounded and showed before that, the host's had too while it was held.</summary>
-        internal static bool HasGoneOff(Component? thing) => thing is ShockNova nova && NovaWentOff(nova);
+        internal static bool HasGoneOff(Component? thing) => thing is ShockNova nova && nova.isReleased;
 
         /// <summary>The host's wizard had made this shot too, and what ended its cast broke it there: arrows and a ball that a guest's copy had already let go. Such a one does not
         /// just vanish: seven arrows did, without the puff that the host saw, and the ball of a Water Dash without its splash (last-cast 2026-12-30_06-49-01, 28.7 and 32.5 s).
@@ -141,13 +123,13 @@ namespace WolMultiplayer
         internal static void HadShotOff(Player wizard, Player.SkillState? arcana, string next, int made)
         {
             if (!(arcana is Player.MultiShotState volley) || !ReferenceEquals(wizard.fsm.currentState, arcana) || !Array.Exists(Asks[typeof(Player.MultiShotState)], next.Contains)) return;
-            var all = Arrows(volley);
+            var all = volley.arrowList;
             for (int i = 0; i < made && i < all.Count; i++)
-                if (all[i] is MultiShotArrow one && one != null) Released(one) = true;
+                if (all[i] is MultiShotArrow one && one != null) one.isReleased = true;
         }
 
         /// <summary>The hammer that this cast swings and has not thrown yet, or null.</summary>
-        internal static EarthHammer? HammerIn(Player.SkillState cast) => cast is Player.UseHammerThrow swing && !HammerThrown(swing) && Hammer(swing) != null ? Hammer(swing) : null;
+        internal static EarthHammer? HammerIn(Player.SkillState cast) => cast is Player.UseHammerThrow swing && !swing.spinCompleted && swing.currentEH != null ? swing.currentEH : null;
 
         /// <summary>This cast forgets a shot of Of, and the game does not end it as the cast ends.</summary>
         internal static void LetGo(Player.SkillState cast, Projectile shot)
@@ -161,22 +143,22 @@ namespace WolMultiplayer
                         for (int i = 0; i < all.Length; i++)
                             if (ReferenceEquals(all[i], shot)) all[i] = null!;
                 }
-            if (cast is Player.MultiShotState volley) Arrows(volley).Remove(shot);
+            if (cast is Player.MultiShotState volley) volley.arrowList.Remove(shot);
         }
 
         private static void OfLances(Player.ThrowIceLance cast, bool hurt, List<Projectile> into)
         {
-            if (Executed(cast)) return;
-            var all = Lances(cast);
-            for (int i = 0; all != null && i < all.Length && i < LanceCount(cast); i++)
+            if (cast.skillExecuted) return;
+            var all = cast.lanceArray;
+            for (int i = 0; all != null && i < all.Length && i < cast.spawnCount; i++)
             {
                 // Ice or a fall takes only those that wait. They leave in another order than they were made in: PlaceOf.
-                if (hurt || all[i] == null || !LanceThrown(all[i])) Add(all[i], into);
+                if (hurt || all[i] == null || !all[i].thrown) Add(all[i], into);
             }
             Add(cast.currentProjectile, into);
         }
 
-        private static readonly int[] Order = (int[])AccessTools.Field(typeof(Player.ThrowIceLance), "shootArr").GetValue(null);
+        private static int[] Order => Player.ThrowIceLance.shootArr;
 
         /// <summary>
         /// Which one of its cast a shot is that was made as number made: in the order in which they leave the hand, for the word of a cut is only how many have left.

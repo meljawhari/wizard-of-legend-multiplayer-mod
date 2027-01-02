@@ -16,7 +16,7 @@ namespace WolMultiplayer
         internal static int Moved; // for crate-shot
 #endif
 
-        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileAttackState), "CreateProjectile"),
+        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileAttackState), nameof(Player.ProjectileAttackState.CreateProjectile)),
             prefix: new HarmonyMethod(typeof(ShotStarts), nameof(FromTheHostsHand)));
 
         private static void FromTheHostsHand(Player.ProjectileAttackState __instance, ref Vector3? __1)

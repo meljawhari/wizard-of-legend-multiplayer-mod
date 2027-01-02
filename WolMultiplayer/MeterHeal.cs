@@ -21,8 +21,8 @@ namespace WolMultiplayer
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(MeterHeal), name);
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player), "HandleOverdrive"), prefix: Own(nameof(Begins)), finalizer: Own(nameof(Ends)));
-            yield return () => h.Patch(AccessTools.Method(typeof(Health), "RestoreHealth"), prefix: Own(nameof(Heals)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.HandleOverdrive)), prefix: Own(nameof(Begins)), finalizer: Own(nameof(Ends)));
+            yield return () => h.Patch(AccessTools.Method(typeof(Health), nameof(Health.RestoreHealth)), prefix: Own(nameof(Heals)));
         }
 
         /// <summary>

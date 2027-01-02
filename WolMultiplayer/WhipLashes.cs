@@ -28,7 +28,7 @@ namespace WolMultiplayer
         internal static bool IsMakingUp => _makingUp != null;
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockWhip), "CreateGroundShock"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockWhip), nameof(Player.UseShockWhip.CreateGroundShock)),
                 prefix: new HarmonyMethod(typeof(WhipLashes), nameof(Begins)) { priority = Priority.Last }, // its dice are there
                 finalizer: new HarmonyMethod(typeof(WhipLashes), nameof(IsOver)));
 

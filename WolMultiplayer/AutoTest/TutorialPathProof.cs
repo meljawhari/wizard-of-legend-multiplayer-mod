@@ -120,7 +120,7 @@ namespace WolMultiplayer.AutoTest
             if (!_guestLeaves || _isHost) return;
             _toldOfFire = _ownFires = 0;
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HitLooks), "Receive"), postfix: new HarmonyMethod(typeof(TutorialPathProof), nameof(ToldOfABlow)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireArc), "OnTargetHit"), postfix: new HarmonyMethod(typeof(TutorialPathProof), nameof(ArcStruck)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireArc), nameof(FireArc.OnTargetHit)), postfix: new HarmonyMethod(typeof(TutorialPathProof), nameof(ArcStruck)));
         }
 
         private static void ToldOfABlow(HitLook __0)

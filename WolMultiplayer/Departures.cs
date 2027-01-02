@@ -203,7 +203,7 @@ namespace WolMultiplayer
 
     // The hub's exits open for the pair of slots 0 and 1. Online they open for whoever is here:
     // also for a host who is alone, and for slots 0 and 2.
-    [HarmonyPatch(typeof(PlayerRoom), "Update")]
+    [HarmonyPatch(typeof(PlayerRoom), nameof(PlayerRoom.Update))]
     internal static class HubExitPatch
     {
         [HarmonyPrefix]
@@ -226,7 +226,7 @@ namespace WolMultiplayer
     }
 
     // The door of the versus lobby: a fight needs somebody else.
-    [HarmonyPatch(typeof(PvpStageLoader), "Update")]
+    [HarmonyPatch(typeof(PvpStageLoader), nameof(PvpStageLoader.Update))]
     internal static class VersusDoorPatch
     {
         [HarmonyPrefix]

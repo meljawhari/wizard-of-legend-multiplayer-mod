@@ -101,7 +101,6 @@ namespace WolMultiplayer.AutoTest
         private static readonly string[] InSteps = { "SummonTornado", Fireball, Cascade, Hammer, Weapons, "ThrowIceLance", "ShootBallLightning", Boom, Flicked, Drill }; // the drill last: it let a ring of weapons go that was still up (2027-01-02_08-28-01)
         private const string Weapons = "UseChaosWeapons", Hammer = "UseHammerThrow", Boom = "UseSonicBoom", Cascade = "UseEarthCascade";
         private const string Drill = "UseEarthDrill";
-        private static readonly AccessTools.FieldRef<Player.UseEarthDrill, Vector2> DrillWay = AccessTools.FieldRefAccess<Player.UseEarthDrill, Vector2>("drillVector");
         private const int RowWordsLateMs = 50; // three frames, of the 250 that a copy waits
         private const string Flicked = "UseSonicBoomFlicked", TapStep = "look-after-a-tap-", Tap = "tap", ByFriend = TapStep + "friend";
         private const float TapWalkSec = 0.06f, TapLooksSec = 1f; // the guest puts its own wizard right after 0.15 s and the way there
@@ -166,8 +165,7 @@ namespace WolMultiplayer.AutoTest
         private static readonly float[] WordComesLate = { 0f, 0.05f, 0f }; // the stone rises for 0.13 s and bursts at 0.28 s: as soon as can be, while it rises, and the third time once it stands
         // By the clock, 0.2 s after the word had come, that was the moment of the burst: it came too late for a stone that burst after 0.265 s (wall-places-versus 2027-01-01_04-00-17).
         private const int OnceItStands = 2;
-        private static readonly AccessTools.FieldRef<ShatterStone, bool> HasRisen = AccessTools.FieldRefAccess<ShatterStone, bool>("riseComplete");
-        private static bool NoStoneRises() => SceneThings.All<ShatterStone>().All(stone => HasRisen(stone));
+        private static bool NoStoneRises() => SceneThings.All<ShatterStone>().All(stone => stone.riseComplete);
         private const float RoomAhead = 1.2f, PutBackTo = 1.5f; // halved, that is more than what is left as it is (0.25)
 
         private const int Third = 2;
@@ -178,7 +176,6 @@ namespace WolMultiplayer.AutoTest
         private BossRoomEventHandler? _room;
         private string _mine = "", _id = "";
         private int _caster = -1;
-        private static readonly AccessTools.FieldRef<Player.UseThrowBoulder, bool> IsThrown = AccessTools.FieldRefAccess<Player.UseThrowBoulder, bool>("boulderThrown");
         private bool _flicks, _flicked, _leftIt, _copyRan;
         private int _stoodWrong;
         private float _tapsAfter;
@@ -197,12 +194,12 @@ namespace WolMultiplayer.AutoTest
             _running = this;
             if (_walls) _axe = new AxeAtWall(!test.IsHostRole);
             else if (test.ScenarioName.StartsWith("whirl-behind", StringComparison.Ordinal)) _whirl = new WhirlBehind();
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), "HandleWallCollision"), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DragonAtWall)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), "HandleWallCollision"), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(HostsDragonAtWall)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), "CreateDropBurst"), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DragonStrikes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), "Update"), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DragonRises)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthDrill), "OnEnterVars"), postfix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DrillBegins)) { priority = Priority.Last });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthDrill), "OnExit"), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DrillEnds)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), nameof(ShockDragon.HandleWallCollision)), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DragonAtWall)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), nameof(ShockDragon.HandleWallCollision)), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(HostsDragonAtWall)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), nameof(ShockDragon.CreateDropBurst)), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DragonStrikes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), nameof(ShockDragon.Update)), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DragonRises)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthDrill), nameof(Player.UseEarthDrill.OnEnterVars)), postfix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DrillBegins)) { priority = Priority.Last });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseEarthDrill), nameof(Player.UseEarthDrill.OnExit)), prefix: new HarmonyMethod(typeof(StepsAndWallsProof), nameof(DrillEnds)));
             GuestClaims.BelieveAll = true;
             StepWays.Untold = StepWays.Told = 0;
             StepWays.LooksAway = BoomSteering.NoneFlies = !_walls;
@@ -698,7 +695,7 @@ namespace WolMultiplayer.AutoTest
                 if (_before.Contains(number)) continue;
                 // Where a boulder rises is what the host says. Then it flies half a unit and more in a picture and breaks at the same wall from wherever: where it was last seen
                 // was 1 unit apart though it broke at the same place (wall-places 2026-12-29_17-17-18, 13.76 on both).
-                if (_id == Boulder && !(wizard.fsm.currentState is Player.UseThrowBoulder rising && !IsThrown(rising))) continue;
+                if (_id == Boulder && !(wizard.fsm.currentState is Player.UseThrowBoulder rising && !rising.boulderThrown)) continue;
                 float x = attack.transform.position.x;
                 _stood[number] = Array.IndexOf(Flying, _id) >= 0 && _stood.TryGetValue(number, out float farthest) ? Mathf.Max(farthest, x) : x;
             }
@@ -787,10 +784,10 @@ namespace WolMultiplayer.AutoTest
         // The second argument is false for the second dash only. What the game goes by, not what the mod wrote down.
         private static void DrillBegins(Player.UseEarthDrill __instance, bool __1)
         {
-            if (!__1) StepWays.NoteWay(__instance.parent.playerID, DrillWay(__instance));
+            if (!__1) StepWays.NoteWay(__instance.parent.playerID, __instance.drillVector);
         }
 
-        private static void DrillEnds(Player.UseEarthDrill __instance) => StepWays.NoteWay(__instance.parent.playerID, DrillWay(__instance));
+        private static void DrillEnds(Player.UseEarthDrill __instance) => StepWays.NoteWay(__instance.parent.playerID, __instance.drillVector);
 
         private static void DragonStrikes(ShockDragon __instance, Vector2 __0)
         {

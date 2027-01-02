@@ -19,22 +19,19 @@ namespace WolMultiplayer
         {
             public byte Bit;
             public string Speaker = "";
-            public FieldInfo Out = null!;
-            public MethodInfo Spawn = null!;
+            public System.Func<bool> IsOut = null!;
+            public System.Action ComesOut = null!;
         }
 
         private static readonly One[] All =
         {
-            Of(Greeters.Tomi, "SpellBook", typeof(SkillStoreItem), "tomiSpawned", "SpawnTomi"),
-            Of(Greeters.Mimi, "Mimic", typeof(ItemStoreItem), "mimiSpawned", "SpawnMimi"),
-            Of(Greeters.Ward, "Wardrobe", typeof(OutfitStoreItem), "wardSpawned", "SpawnWard"),
+            new One { Bit = Greeters.Tomi, Speaker = "SpellBook", IsOut = () => SkillStoreItem.tomiSpawned, ComesOut = () => { SkillStoreItem.tomiSpawned = true; SkillStoreItem.SpawnTomi(); } },
+            new One { Bit = Greeters.Mimi, Speaker = "Mimic", IsOut = () => ItemStoreItem.mimiSpawned, ComesOut = () => { ItemStoreItem.mimiSpawned = true; ItemStoreItem.SpawnMimi(); } },
+            new One { Bit = Greeters.Ward, Speaker = "Wardrobe", IsOut = () => OutfitStoreItem.wardSpawned, ComesOut = () => { OutfitStoreItem.wardSpawned = true; OutfitStoreItem.SpawnWard(); } },
         };
 
         private static readonly Greeters State = new Greeters();
         private static float _nextLook;
-
-        private static One Of(byte bit, string speaker, System.Type shelf, string field, string spawn) =>
-            new One { Bit = bit, Speaker = speaker, Out = AccessTools.Field(shelf, field), Spawn = AccessTools.Method(shelf, spawn) };
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg)
         {
@@ -58,7 +55,7 @@ namespace WolMultiplayer
             _nextLook = 0f;
         }
 
-        private static byte Shown() => (byte)All.Where(one => (bool)one.Out.GetValue(null)).Sum(one => one.Bit);
+        private static byte Shown() => (byte)All.Where(one => one.IsOut()).Sum(one => one.Bit);
 
         private static void Tick()
         {
@@ -74,8 +71,7 @@ namespace WolMultiplayer
             {
                 if ((due & one.Bit) == 0 || !spawners.Any(spawner => spawner.speakerID == one.Speaker)) continue;
                 State.CameOut(one.Bit);
-                one.Out.SetValue(null, true);
-                one.Spawn.Invoke(null, null);
+                one.ComesOut();
             }
         }
     }

@@ -71,6 +71,7 @@ namespace SyncCompare
                     || By(p.Host, FurtherOnItsWayAsItWoundUpLonger(p.Host, p.Guest, place, rule.Distance))
                     || kind == "cos" && By(p.Host, CrumbledInItsFall(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, IceOfAGuardTooShortToBeSeen(p.Host, p.Guest))
+                    || kind == "cos" && By(p.Host, EndOfAShurikenThatSteeredAtTheOwnWizard(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, EndOfADartFromWhereItsTargetWasThen(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, TouchAndEndBeforeTheWordOfTheNextTouch(p.Host, p.Guest))
                     || kind == "cos" && By(p.Host, BothBeforeOneThingThatTheyStruck(p.Host, p.Guest))

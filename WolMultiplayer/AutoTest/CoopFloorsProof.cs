@@ -100,7 +100,7 @@ namespace WolMultiplayer.AutoTest
             DebugMarkers.Ensure(_host.ScenarioName, _host.IsHostRole ? "host" : "client");
             InputCapture.SetScriptedProvider(BotPolicy);
             _startedHere = false;
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(NextLevelLoader), "Update"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(NextLevelLoader), nameof(NextLevelLoader.Update)),
                 prefix: new HarmonyMethod(typeof(CoopFloorsProof), "PortalPrefix"),
                 postfix: new HarmonyMethod(typeof(CoopFloorsProof), "PortalPostfix"));
         }
@@ -172,7 +172,7 @@ namespace WolMultiplayer.AutoTest
         private string CircleButton(Player me)
         {
             // The own menu is the left one of the two.
-            bool open = MenuStance.IsOpen(me) && Traverse.Create(GameUI.P1Hud).Field("equipMenuActive").GetValue<bool>();
+            bool open = MenuStance.IsOpen(me) && GameUI.P1Hud.equipMenuActive;
             if (!_menuTested)
             {
                 if (!open) return "EquipMenu";
@@ -373,7 +373,7 @@ namespace WolMultiplayer.AutoTest
                     Finish();
                     return;
                 }
-                var caller = (Player)AccessTools.Field(typeof(MiniBossActivationCircle), "player").GetValue(circle);
+                var caller = circle.player;
                 int slot = caller != null ? caller.playerID : -1;
                 if (_host.IsHostRole && slot != UserSlot) _host.Fail("guardian-called", $"by slot {slot}, expected {UserSlot}");
                 else _host.Pass("guardian-called", $"the circle at {_exitPos} was set off, no portal yet");
@@ -426,7 +426,7 @@ namespace WolMultiplayer.AutoTest
             else if (_menuStep == 1 && age > UserMenuUntil)
             {
                 _menuStep = 2;
-                bool started = (bool)AccessTools.Field(typeof(ExitPortal), "tpStarted").GetValue(portal);
+                bool started = portal.tpStarted;
                 if (started) _host.Fail("portal-waits-for-host", "Interact under the pause menu started the portal on this screen only");
                 else _host.Pass("portal-waits-for-host", "Interact under the pause menu did nothing");
                 GameUI.TogglePause();
@@ -457,10 +457,10 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
-        private static bool OptionsOpen => PauseMenuSettingsPatch.GameOptions(GameUI.pauseMenu).gameObject.activeInHierarchy;
+        private static bool OptionsOpen => GameUI.pauseMenu.optionsMenu.gameObject.activeInHierarchy;
 
         private static bool SummaryOpen => GameController.levelSummary != null
-            && (bool)AccessTools.Field(typeof(LevelSummary), "activated").GetValue(GameController.levelSummary);
+            && GameController.levelSummary.activated;
 
         // Everybody: nothing lies over the summary, the world stands still, and a guest reads who goes on.
         private void WatchSummary(float now)
@@ -483,9 +483,9 @@ namespace WolMultiplayer.AutoTest
             if (!_portalUsed)
             {
                 var loader = portal.GetComponentInChildren<NextLevelLoader>();
-                if (loader == null || !(bool)AccessTools.Field(typeof(NextLevelLoader), "portalEntered").GetValue(loader)) return;
+                if (loader == null || !loader.portalEntered) return;
                 _portalUsed = true;
-                var user = (Player)AccessTools.Field(typeof(NextLevelLoader), "player").GetValue(loader);
+                var user = loader.player;
                 int slot = user != null ? user.playerID : -1;
                 if (slot == UserSlot) _host.Pass("portal-used", $"by slot {slot}, over the relay");
                 else _host.Fail("portal-used", $"by slot {slot}, expected {UserSlot}");
@@ -493,7 +493,7 @@ namespace WolMultiplayer.AutoTest
 
             // It listens to the real devices only, which scripted input cannot press.
             if (SummaryOpen && now - _summaryAt > SummaryShownSec)
-                AccessTools.Method(typeof(LevelSummary), "Deactivate").Invoke(GameController.levelSummary, null);
+                GameController.levelSummary.Deactivate();
         }
 
         private bool Guards(KeyValuePair<int, Enemy> pair) =>

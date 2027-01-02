@@ -104,21 +104,19 @@ namespace WolMultiplayer.AutoTest
             BossAimPlaces.DashEnds = DashEnds;
             _noTouch = false;
             if (!test.IsHostRole) Pump.Add(619, "own turn", SetOffAtTheWord);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossFireDashState), "OnTargetHit"), prefix: new HarmonyMethod(typeof(OwnKicksProof), nameof(TouchCounts)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossFireDashState), nameof(FireBoss.FireBossFireDashState.OnTargetHit)), prefix: new HarmonyMethod(typeof(OwnKicksProof), nameof(TouchCounts)));
             _trails = this;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Wave), "ActivateWave"), postfix: new HarmonyMethod(typeof(OwnKicksProof), nameof(LaysPiece)) { priority = Priority.Last });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Wave), nameof(Wave.ActivateWave)), postfix: new HarmonyMethod(typeof(OwnKicksProof), nameof(LaysPiece)) { priority = Priority.Last });
         }
 
         private static bool TouchCounts() => !_noTouch;
-
-        private static readonly AccessTools.FieldRef<Wave, Vector2> CameUp = AccessTools.FieldRefAccess<Wave, Vector2>("lastWavePosition");
         private static OwnKicksProof? _trails;
 
         private static void LaysPiece(Wave __instance)
         {
             if (!(_trails is OwnKicksProof one) || one._attack == null || one._over || !(WaveWays.LaidBy(__instance) is Enemy body) || !ReferenceEquals(body, one._enemy)) return;
-            one._trail.Add(CameUp(__instance));
-            one._trailAside |= Vector2.Distance(CameUp(__instance), body.transform.position) > SamePlace;
+            one._trail.Add(__instance.lastWavePosition);
+            one._trailAside |= Vector2.Distance(__instance.lastWavePosition, body.transform.position) > SamePlace;
         }
 
         // The five flares of one dash, and the puff of fire with them, come from one place.

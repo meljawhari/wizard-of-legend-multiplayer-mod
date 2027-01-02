@@ -70,7 +70,6 @@ namespace WolMultiplayer.AutoTest
 
         private static readonly string Relic = DoctorVial.staticID;
         private static readonly string Second = IgnorePits.staticID; // on the other shelf; there are no pits here
-        private static readonly FieldInfo Shoppers = AccessTools.Field(typeof(StoreItem), "shoppers"), OnShelf = AccessTools.Field(typeof(ItemStoreItem), "itemID");
 
         private static readonly string Refills = StoreRestock.staticID;
 
@@ -118,11 +117,11 @@ namespace WolMultiplayer.AutoTest
             yield return Until("wizards-free", 30f, () => Party().All(slot => Wizard(slot) != null && IsFree(Wizard(slot))) && (Versus || _room != null));
             Vector2 middle = SpellSweepProof.OpenPlace(Versus ? ((Vector2)Wizard(0).transform.position + (Vector2)Wizard(Guest).transform.position) / 2f
                 : (Vector2)_room!.transform.Find("BossSpawnPosition").position);
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(LootManager), "DropLoot", new[] { typeof(string), typeof(Vector2) }),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(LootManager), nameof(LootManager.DropLoot), new[] { typeof(string), typeof(Vector2) }),
                 postfix: new HarmonyMethod(typeof(BothAtOnceProof), nameof(CountLoot)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(LootManager), "DropGold"), postfix: new HarmonyMethod(typeof(BothAtOnceProof), nameof(CountGold)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(LootManager), "DropPlat"), postfix: new HarmonyMethod(typeof(BothAtOnceProof), nameof(CountGems)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Destructible), "OnTriggerEnter2D"), prefix: new HarmonyMethod(typeof(BothAtOnceProof), nameof(Bumps)),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(LootManager), nameof(LootManager.DropGold)), postfix: new HarmonyMethod(typeof(BothAtOnceProof), nameof(CountGold)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(LootManager), nameof(LootManager.DropPlat)), postfix: new HarmonyMethod(typeof(BothAtOnceProof), nameof(CountGems)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Destructible), nameof(Destructible.OnTriggerEnter2D)), prefix: new HarmonyMethod(typeof(BothAtOnceProof), nameof(Bumps)),
                 postfix: new HarmonyMethod(typeof(BothAtOnceProof), nameof(Bumped)));
             HealRoll.TestRoll = HealRoll.Plain; // the host's dice: a doubled heal would fill both alike
             foreach (Thing thing in Enum.GetValues(typeof(Thing)))
@@ -142,8 +141,6 @@ namespace WolMultiplayer.AutoTest
 
         // -- The exit, every screen --------------------------------------------------------------
 
-        private static readonly FieldInfo ExitPrefab = AccessTools.Field(typeof(BossRoomEventHandler), "exitPortalPrefab"),
-            AtExit = AccessTools.Field(typeof(NextLevelLoader), "player");
         private const float LoadSec = 90f;
         private static int _exits, _pressFrame, _otherFrame;
         private static bool _countsExits;
@@ -210,7 +207,7 @@ namespace WolMultiplayer.AutoTest
             if (!_countsExits)
             {
                 _countsExits = true;
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ExitPortal), "Close"), postfix: new HarmonyMethod(typeof(BothAtOnceProof), nameof(CountExit)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ExitPortal), nameof(ExitPortal.Close)), postfix: new HarmonyMethod(typeof(BothAtOnceProof), nameof(CountExit)));
             }
             _exits = 0;
             _thing = Thing.Relic; // the button
@@ -218,14 +215,14 @@ namespace WolMultiplayer.AutoTest
             _pair[1] = int.Parse(order[3]);
             _middle = new Vector2(Number(order[4]), Number(order[5]));
             _at = DateTime.MaxValue;
-            _exit = _room == null ? null : ((GameObject)UnityEngine.Object.Instantiate((GameObject)ExitPrefab.GetValue(_room), _middle, Quaternion.identity)).GetComponent<ExitPortal>();
+            _exit = _room == null ? null : ((GameObject)UnityEngine.Object.Instantiate(_room.exitPortalPrefab, _middle, Quaternion.identity)).GetComponent<ExitPortal>();
         }
 
         // It is open, and whoever of the two sits here is the one it listens to on this screen.
         private bool ExitIsReady()
         {
             var loader = _exit == null ? null : _exit.GetComponentInChildren<NextLevelLoader>();
-            var at = loader == null ? null : AtExit.GetValue(loader) as Player;
+            var at = loader == null ? null : loader.player as Player;
             return at != null && (Array.IndexOf(_pair, InputCapture.LocalSlot) < 0 || at == Own);
         }
 
@@ -379,7 +376,7 @@ namespace WolMultiplayer.AutoTest
             {
                 var shelf = _shelves[i];
                 if (shelf == null) { Test.Note("no-shelf", "it found nothing to sell and is gone"); continue; }
-                OnShelf.SetValue(shelf, i == 0 ? Relic : Second);
+                shelf.itemID = i == 0 ? Relic : Second;
                 shelf.isOnSale = false;
                 shelf.costStat.Initialize(Price, true);
             }
@@ -459,7 +456,7 @@ namespace WolMultiplayer.AutoTest
                 if (!Test.IsHostRole) _shelves[i] = NewShelf(i); // the one before showed what an earlier step had sold
                 return false;
             }
-            var at = (List<Player>)Shoppers.GetValue(shelf);
+            var at = shelf.shoppers;
             bool stocked = shelf.gameObject.activeInHierarchy && shelf.ID == (i == 0 ? Relic : Second) && shelf.Cost == Price
                 && (IsOneShelf(_thing) ? _pair.All(slot => at.Contains(Wizard(slot))) : at.Contains(Wizard(_pair[i])));
             if (!stocked) _lacks += $"shelf {i} has {shelf.ID} for {shelf.Cost}, at it {string.Join("+", at.Select(wizard => wizard.playerID.ToString()).ToArray())}. ";

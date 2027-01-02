@@ -80,6 +80,32 @@ namespace WolMultiplayer.Tests
             T.Equal("", seen.Take().ReadyIn, "taken");
         }
 
+        // by-hand 2027-01-02_12-30-13, 117.8 s: 2.3 s in the death of a wizard, and nothing said who worked meanwhile.
+        [Test]
+        private static void WhoeverRanWhileAStageStoodIsNamed()
+        {
+            System.Collections.Generic.Dictionary<int, WhoRan.Program> Programs(double scan, double build, string third = "idle") => new()
+            {
+                [4] = new WhoRan.Program { Name = "scan", Ms = scan }, [8] = new WhoRan.Program { Name = "build", Ms = build },
+                [12] = new WhoRan.Program { Name = third, Ms = 900 }, [16] = new WhoRan.Program { Name = "still", Ms = 70 },
+            };
+            WhoRan.Own Own(double ms, uint disk, long mb) => new() { ThreadsMs = ms, HardFaults = disk, InUse = mb << 20 };
+
+            var ran = new WhoRan();
+            T.Equal(0.0, ran.Take().ForMs, "nothing was seen");
+            ran.See(7, 100, Programs(5000, 100), Own(40, 10, 800));
+            T.Check(!ran.Due(7, 115) && ran.Due(7, 130) && ran.Due(8, 101), "not at each look, but at each new stage");
+            ran.See(7, 1100, Programs(5700, 350, "new one"), Own(55, 15, 790));
+            T.Check(!ran.Due(7, 1340) && ran.Due(7, 1350), "the longer it stands, the rarer");
+            var sums = ran.Take();
+            T.Equal("new one 900, scan 700, build 250", sums.Most, "the busiest first; a number that went over to another program counts from nothing");
+            T.Equal(1000.0, sums.ForMs, "for");
+            T.Check(sums.MostMs == 900 && sums.OwnThreadsMs == 15 && sums.HardFaults == 5 && sums.MoreMb == -10, $"{sums.MostMs} {sums.OwnThreadsMs} {sums.HardFaults} {sums.MoreMb}");
+            T.Equal(0.0, ran.Take().ForMs, "taken");
+            ran.See(9, 2000, Programs(1, 1), Own(0, 0, 0));
+            T.Equal(0.0, ran.Take().ForMs, "one look says nothing");
+        }
+
         // The places in what Windows answers: a thread that sleeps, one that waits for a lock and one that works must look like that.
         [Test]
         private static void WindowsSaysWhatAThreadDoes()
@@ -105,6 +131,10 @@ namespace WolMultiplayer.Tests
                 }
             Volatile.Write(ref over, true);
             T.Check(!look.At(-5, out _, out _), "a thread that is none");
+            var programs = look.Programs();
+            T.Check(programs.Count > 3 && System.Linq.Enumerable.Any(programs.Values, p => p.Ms > 0 && p.Name.EndsWith(".exe")), $"{programs.Count} other programs");
+            var own = look.Own(-5);
+            T.Check(own.InUse > 1 << 20 && own.InUse < 1L << 40 && own.ThreadsMs > 0, $"this program: {own.InUse} bytes, its threads ran {own.ThreadsMs} ms");
             look.Free();
         }
 

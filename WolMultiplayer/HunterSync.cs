@@ -33,20 +33,7 @@ namespace WolMultiplayer
         private static readonly EarlyNews<ShotTarget> _words = new EarlyNews<ShotTarget>(); // one that is not made here yet
         private static readonly HunterNumbers[] _bombs = NewNumbers(), _dragons = NewNumbers();
         private static Player.SkillState? _maker; // the arcana that makes some right now
-
-        private static readonly AccessTools.FieldRef<MagmaBomb, Entity?> BombsTarget = AccessTools.FieldRefAccess<MagmaBomb, Entity?>("currentEntity");
-        private static readonly AccessTools.FieldRef<MagmaBomb, SpriteRenderer> Circle = AccessTools.FieldRefAccess<MagmaBomb, SpriteRenderer>("circleSprite");
-        private static readonly AccessTools.FieldRef<MagmaBomb, ChaosQuickStopwatch> Looks = AccessTools.FieldRefAccess<MagmaBomb, ChaosQuickStopwatch>("targetStopwatch");
-        private static readonly AccessTools.FieldRef<MagmaBomb, Movement> Moves = AccessTools.FieldRefAccess<MagmaBomb, Movement>("movement");
-        private static readonly AccessTools.FieldRef<MagmaBomb, ChaosQuickStopwatch> Speeds = AccessTools.FieldRefAccess<MagmaBomb, ChaosQuickStopwatch>("moveStopwatch");
-        private static readonly AccessTools.FieldRef<MagmaBomb, bool> AtFullSpeed = AccessTools.FieldRefAccess<MagmaBomb, bool>("moveCompleted");
-        private static readonly AccessTools.FieldRef<MagmaBomb, bool> HasFormed = AccessTools.FieldRefAccess<MagmaBomb, bool>("primed");
-        private static readonly AccessTools.FieldRef<MagmaBomb, int> FormsIn = AccessTools.FieldRefAccess<MagmaBomb, int>("primeStopwatchID");
-        private static readonly MethodInfo Bursting = AccessTools.DeclaredMethod(typeof(MagmaBomb), "Detonate");
-        private static readonly AccessTools.FieldRef<float> SlowSpeed = AccessTools.StaticFieldRefAccess<float>(AccessTools.Field(typeof(MagmaBomb), "minSpeed"));
-        private static readonly AccessTools.FieldRef<AquaDragon, TargetInfo?> DragonsTarget = AccessTools.FieldRefAccess<AquaDragon, TargetInfo?>("closestTargetInfo");
-        private static readonly AccessTools.FieldRef<AquaDragon, FSM?> DragonsStates = AccessTools.FieldRefAccess<AquaDragon, FSM?>("fsm");
-        private static readonly AccessTools.FieldRef<AquaDragon.IdleState, ChaosQuickStopwatch> DragonLooks = AccessTools.FieldRefAccess<AquaDragon.IdleState, ChaosQuickStopwatch>("targetStopwatch");
+        private static readonly MethodInfo Bursting = AccessTools.DeclaredMethod(typeof(MagmaBomb), nameof(MagmaBomb.Detonate));
 
         private static HunterNumbers[] NewNumbers()
         {
@@ -61,16 +48,16 @@ namespace WolMultiplayer
             GoneThings.Sweep(_all, hunter => hunter.It == null);
             foreach (var maker in new[]
                      {
-                         AccessTools.DeclaredMethod(typeof(Player.MagmaBombDash), "OnEnter"),
-                         AccessTools.DeclaredMethod(typeof(Player.UseAquaDragon), "CreateAquaDragon"),
-                         AccessTools.DeclaredMethod(typeof(Player.UseDragonGrade), "CreateSurge")
+                         AccessTools.DeclaredMethod(typeof(Player.MagmaBombDash), nameof(Player.MagmaBombDash.OnEnter)),
+                         AccessTools.DeclaredMethod(typeof(Player.UseAquaDragon), nameof(Player.UseAquaDragon.CreateAquaDragon)),
+                         AccessTools.DeclaredMethod(typeof(Player.UseDragonGrade), nameof(Player.UseDragonGrade.CreateSurge))
                      })
                 h.Patch(maker, prefix: Own(nameof(Makes)), finalizer: Own(nameof(HasMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), "Initialize"), postfix: Own(nameof(Made)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon), "Initialize"), postfix: Own(nameof(Made)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), "Update"), prefix: Own(nameof(BombLooks)), postfix: Own(nameof(BombLooked)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), nameof(MagmaBomb.Initialize)), postfix: Own(nameof(Made)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon), nameof(AquaDragon.Initialize)), postfix: Own(nameof(Made)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MagmaBomb), nameof(MagmaBomb.Update)), prefix: Own(nameof(BombLooks)), postfix: Own(nameof(BombLooked)));
             h.Patch(Bursting, prefix: Own(nameof(BombMayBurst)), postfix: Own(nameof(BombBurst)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon), "UpdateTargetInfo"), postfix: Own(nameof(DragonLooked)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AquaDragon), nameof(AquaDragon.UpdateTargetInfo)), postfix: Own(nameof(DragonLooked)));
         }
 
         private static void OnSessionEnd()
@@ -143,14 +130,14 @@ namespace WolMultiplayer
             // It looks for another one only when its own is gone.
             if (hunter.It is AquaDragon dragon)
             {
-                if (DragonsTarget(dragon) != null) TurnTo(dragon, target);
+                if (dragon.closestTargetInfo != null) TurnTo(dragon, target);
                 // One that circles looks every quarter of a second. It flew on for as long after the host's had set out, and cried at nobody that it touched meanwhile: it does so only once it attacks.
-                else if (DragonsStates(dragon)?.currentState is AquaDragon.IdleState circles)
+                else if (dragon.fsm?.currentState is AquaDragon.IdleState circles)
                 {
 #if DEBUG
-                    if (HasJustLooked) DragonLooks(circles).IsRunning = true;
+                    if (HasJustLooked) circles.targetStopwatch.IsRunning = true;
 #endif
-                    DragonLooks(circles).IsRunning = false;
+                    circles.targetStopwatch.IsRunning = false;
                 }
             }
             return true;
@@ -191,12 +178,12 @@ namespace WolMultiplayer
             __instance.transform.position = new Vector3(there.x, there.y, __instance.transform.position.z);
             // Half a second after the dash its orb forms, with smoke and a sound, and one that lies beside its target bursts in the next frame. A copy began up to 45 ms later, and the word was
             // here first: it burst without having formed, unseen and unheard on all guests (soak-versus-4p 2026-12-30_15-26-47, 1039.4 s). Now it forms at the word and bursts a frame later.
-            if (!HasFormed(__instance))
+            if (!__instance.primed)
             {
-                ChaosStopwatch.Stop(FormsIn(__instance)); // the game asks it right after this
+                ChaosStopwatch.Stop(__instance.primeStopwatchID); // the game asks it right after this
                 return;
             }
-            Bursting.Invoke(__instance, null); // its Update does nothing any more then
+            __instance.Detonate(); // its Update does nothing any more then
         }
 
         // The game asks again in the next step for as long as the bomb is there, or its time is over.
@@ -227,26 +214,26 @@ namespace WolMultiplayer
 
         private static void GoesForTheHosts(MagmaBomb __instance)
         {
-            if (!(HostsTargetOf(__instance) is Entity target) || ReferenceEquals(BombsTarget(__instance), target)) return;
-            bool lay = BombsTarget(__instance) == null;
-            BombsTarget(__instance) = target;
+            if (!(HostsTargetOf(__instance) is Entity target) || ReferenceEquals(__instance.currentEntity, target)) return;
+            bool lay = __instance.currentEntity == null;
+            __instance.currentEntity = target;
             if (!lay) return;
             // As the game does it when the bomb has found somebody.
-            Circle(__instance).enabled = false;
-            Moves(__instance).moveSpeedStat.CurrentValue = SlowSpeed();
-            Speeds(__instance).IsRunning = true;
-            AtFullSpeed(__instance) = false;
+            __instance.circleSprite.enabled = false;
+            __instance.movement.moveSpeedStat.CurrentValue = MagmaBomb.minSpeed;
+            __instance.moveStopwatch.IsRunning = true;
+            __instance.moveCompleted = false;
         }
 
         // Guest: the host's found nobody, so this one gives up whom it has found.
         private static void FindsNone(Component it)
         {
-            if (it is AquaDragon dragon) DragonsTarget(dragon) = null;
-            else if (it is MagmaBomb bomb && BombsTarget(bomb) != null)
+            if (it is AquaDragon dragon) dragon.closestTargetInfo = null;
+            else if (it is MagmaBomb bomb && bomb.currentEntity != null)
             {
-                BombsTarget(bomb) = null;
-                Circle(bomb).enabled = true; // as the game leaves one that found nobody
-                Moves(bomb).EndMovement();
+                bomb.currentEntity = null;
+                bomb.circleSprite.enabled = true; // as the game leaves one that found nobody
+                bomb.movement.EndMovement();
             }
         }
 
@@ -254,7 +241,7 @@ namespace WolMultiplayer
         {
             if (IsGuest && Of(__instance) is Hunter hunter && hunter.None) FindsNone(__instance);
             // Not before it has looked.
-            else if (BombsTarget(__instance) != null || Looks(__instance).IsRunning) Tell(__instance, BombsTarget(__instance));
+            else if (__instance.currentEntity != null || __instance.targetStopwatch.IsRunning) Tell(__instance, __instance.currentEntity);
         }
 
         // What it found is also what it gives back.
@@ -266,16 +253,16 @@ namespace WolMultiplayer
                 __result = null;
                 return;
             }
-            if (HostsTargetOf(__instance) is Entity target && TurnTo(__instance, target)) __result = DragonsTarget(__instance);
+            if (HostsTargetOf(__instance) is Entity target && TurnTo(__instance, target)) __result = __instance.closestTargetInfo;
             Tell(__instance, __result?.entity);
         }
 
         private static bool TurnTo(AquaDragon dragon, Entity target)
         {
-            if (ReferenceEquals(DragonsTarget(dragon)?.entity, target)) return true;
+            if (ReferenceEquals(dragon.closestTargetInfo?.entity, target)) return true;
             var info = Entity.GetTargetInfoFromObject(target.gameObject, 0f);
             if (info == null) return false;
-            DragonsTarget(dragon) = info;
+            dragon.closestTargetInfo = info;
             return true;
         }
     }

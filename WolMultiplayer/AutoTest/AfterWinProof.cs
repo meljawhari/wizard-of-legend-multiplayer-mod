@@ -80,10 +80,10 @@ namespace WolMultiplayer.AutoTest
             _crossed.Clear();
             _mostAtOnce = 0;
             if (_case == Case.Together)
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EndingRoomEventHandler), "OnTriggerEnter2D"),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EndingRoomEventHandler), nameof(EndingRoomEventHandler.OnTriggerEnter2D)),
                     prefix: new HarmonyMethod(typeof(AfterWinProof), nameof(Crosses)) { priority = Priority.First });
             if (_case == Case.HostLeavesCredits)
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(GameController), "LoadLevel"),
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.LoadLevel)),
                     postfix: new HarmonyMethod(typeof(AfterWinProof), nameof(LoadLevelPostfix)));
             if (_isHost)
             {
@@ -400,7 +400,7 @@ namespace WolMultiplayer.AutoTest
             if (NetManager.State != ConnectionState.Idle) Wrong("the session is not over");
             if (Time.timeScale != 1f || PauseSync.WorldPaused) Wrong("the game stands still");
             if (GameUI.dialogManager.IsActive) Wrong("the talk is still open");
-            if (Traverse.Create(GameUI.deathSummary).Field("bgImage").GetValue<UnityEngine.UI.Image>().enabled) Wrong("the summary is still open");
+            if (GameUI.deathSummary.bgImage.enabled) Wrong("the summary is still open");
             if (_summaryAsItEnds) Wrong("the summary never opened as the connection ended");
             CheckUnlocks(now);
             if (!LobbyScreen.Choose("Back")) Wrong("the message has no Back");

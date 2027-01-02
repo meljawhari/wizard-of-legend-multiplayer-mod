@@ -13,22 +13,17 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class OutfitAlteration
     {
-        private static readonly FieldInfo Altered = AccessTools.Field(typeof(OutfitMerchantNpc), "playerBuffed");
-
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(OutfitMerchantNpc), "HandleConditionalInteraction"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(OutfitMerchantNpc), nameof(OutfitMerchantNpc.HandleConditionalInteraction)),
                 prefix: new HarmonyMethod(typeof(OutfitAlteration), nameof(TalkPrefix)),
                 postfix: new HarmonyMethod(typeof(OutfitAlteration), nameof(TalkPostfix)));
             // The game undoes it when the wizard changes clothes or is gone, but only on a screen that has had this merchant.
-            var changed = Handler<Player.OutfitEquipEventHandler>("PlayerOutfitEquipEvent");
-            var gone = Handler<Player.PlayerEventHandler>("PlayerDestroyEvent");
+            Player.OutfitEquipEventHandler changed = OutfitMerchantNpc.PlayerOutfitEquipEvent;
+            Player.PlayerEventHandler gone = OutfitMerchantNpc.PlayerDestroyEvent;
             Player.outfitEquipEventHandlers = (Player.OutfitEquipEventHandler)Delegate.Combine(Delegate.Remove(Player.outfitEquipEventHandlers, changed), changed);
             Player.playerDestroyEventHandlers = (Player.PlayerEventHandler)Delegate.Combine(Delegate.Remove(Player.playerDestroyEventHandlers, gone), gone);
         }
-
-        private static T Handler<T>(string method) where T : Delegate =>
-            (T)Delegate.CreateDelegate(typeof(T), AccessTools.Method(typeof(OutfitMerchantNpc), method));
 
         // The host charges a guest for it, also on the first floor, where the merchant is not any more.
         private static int _cost;
@@ -47,7 +42,7 @@ namespace WolMultiplayer
             if (scene == "Hub") _ = Cost;
         }
 
-        private static bool[] All => (bool[])Altered.GetValue(null);
+        private static bool[] All => OutfitMerchantNpc.playerBuffed;
 
         internal static bool On(Player wizard) => All[wizard.playerID];
 

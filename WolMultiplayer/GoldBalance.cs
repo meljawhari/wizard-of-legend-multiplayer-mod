@@ -13,7 +13,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class GoldBalance
     {
-        private static readonly MethodInfo Announce = AccessTools.Method(typeof(Wallet), "AnnounceDepositEvent");
         private static readonly PurseWord _word = new PurseWord();
         private static bool _early; // guest: came while this screen was loading
         private static int _earlyGold, _earlyDebt;
@@ -66,7 +65,7 @@ namespace WolMultiplayer
             {
                 // Not Deposit: a relic that adds to each gain would add to this too.
                 purse.balance = onHost;
-                Announce.Invoke(purse, new object[] { more });
+                purse.AnnounceDepositEvent(more);
             }
         }
     }

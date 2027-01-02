@@ -19,21 +19,13 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class OtherTargets
     {
-        private static readonly AccessTools.FieldRef<FrostLancer.FrostLancerIceLanceState, Vector2> LanceWay =
-            AccessTools.FieldRefAccess<FrostLancer.FrostLancerIceLanceState, Vector2>("throwVector");
-
-        private static readonly AccessTools.FieldRef<Cyclops, Laser> BeamOf = AccessTools.FieldRefAccess<Cyclops, Laser>("currentLaser");
-        private static readonly AccessTools.FieldRef<Laser, Vector3> BeamGoal = AccessTools.FieldRefAccess<Laser, Vector3>("targetVector");
-        private static readonly AccessTools.FieldRef<Laser, TargetLine> BeamLine = AccessTools.FieldRefAccess<Laser, TargetLine>("targetLine0");
-        private static readonly System.Reflection.MethodInfo AimBeam = AccessTools.DeclaredMethod(typeof(Laser), "InitAimVectors");
-
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Enemy.SkillState), "UpdateTargetVector"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Enemy.SkillState), nameof(Enemy.SkillState.UpdateTargetVector)),
                 postfix: new HarmonyMethod(typeof(OtherTargets), nameof(SameAim)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FrostLancer.FrostLancerIceLanceState), "CreateIceLance"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(FrostLancer.FrostLancerIceLanceState), nameof(FrostLancer.FrostLancerIceLanceState.CreateIceLance)),
                 prefix: new HarmonyMethod(typeof(OtherTargets), nameof(SameLance)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Cyclops.CyclopsAttackState), "OnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Cyclops.CyclopsAttackState), nameof(Cyclops.CyclopsAttackState.OnEnter)),
                 postfix: new HarmonyMethod(typeof(OtherTargets), nameof(SameBeam)));
         }
 
@@ -49,18 +41,18 @@ namespace WolMultiplayer
         }
 
         // It aims its lance by a direction of its own, which is there when the lance is made.
-        private static void SameLance(FrostLancer.FrostLancerIceLanceState __instance) => Same(__instance.parent, ref LanceWay(__instance));
+        private static void SameLance(FrostLancer.FrostLancerIceLanceState __instance) => Same(__instance.parent, ref __instance.throwVector);
 
         // ___targetTrans: null: it has nobody to aim at and makes no beam.
         private static void SameBeam(Cyclops ___parent, Transform ___targetTrans)
         {
             if (___targetTrans == null) return;
-            var beam = BeamOf(___parent);
-            Vector3 from = BeamLine(beam).transform.position;
-            Vector2 goal = BeamGoal(beam) - from, way = goal;
+            var beam = ___parent.currentLaser;
+            Vector3 from = beam.targetLine0.transform.position;
+            Vector2 goal = beam.targetVector - from, way = goal;
             if (!Same(___parent, ref way)) return;
-            BeamGoal(beam) = from + (Vector3)(way * goal.magnitude);
-            AimBeam.Invoke(beam, null);
+            beam.targetVector = from + (Vector3)(way * goal.magnitude);
+            beam.InitAimVectors();
         }
 
         // True: this is a guest, and the aim is the host's now.

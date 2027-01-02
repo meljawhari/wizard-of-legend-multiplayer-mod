@@ -13,6 +13,7 @@ ArcanaMeets._kinds	lasts	a table of the kinds of arcana, filled once
 ArcanaMeets._onlyByWord	swept	what was taken back; lets go only when the next one comes
 ArcanaMeets._waiting	goes	Unsay and Tick let go of each as it is over
 ArcanaMemory._of	goes	ForgetGone lets go of each arcana whose wizard is gone
+ArcanaMemory.All	lasts	made once as the mod begins: kinds of the game and what to do with one of each, which names no thing
 ArcBursts._burstAt	swept	each arc of fire that has burst at a wizard on a guest; it is asked for as long as the arc flies
 AttackDice._by	goes	ForgetGone takes out the arcana of a wizard that is gone, OnSceneLoaded all of them
 ArcanaRest._underWay	goes	Tick lets go of each as it is over
@@ -64,9 +65,9 @@ ClearView._clones	swept	clones of the Chaos Clone Dash; Initialize takes out tho
 ClearView._copies	lasts	our own pictures, used again in every frame: as many as bodies were seen at once, destroyed as the session ends
 CloneDashes._all	swept	otherwise only when the next clone comes
 CloneDashes._now	call	Makes and HasMade stand around one call
-CloneDashes.No	lasts	the one word "false" for a call, no thing of the game
 CoffinBlocks._landings	goes	Tick lets go of those destroyed
 CoffinBlocks._thrown	goes	Tick lets go of those destroyed
+CutCasts.OwnUpdates	lasts	made once as the mod begins: kinds of the game and what to do with one of each, which names no thing
 DecorationPrefabs.Placed	goes	Test builds only: the decorations of the level, emptied as the next one is made
 DecorationPrefabs._paths	lasts	the game's own prefabs, one entry for each kind
 Departures._waiting	goes	the wizards of one moment, four at most
@@ -89,6 +90,7 @@ EnemyStateSync._lastWays	goes	GlideTheDead lets go of each as it is over
 EnemyStateSync._running.Made	moment	one entry, of the moment: the next one takes its place
 EnemyStateSync._running.MadeByState	moment	one entry, of the moment: the next one takes its place
 EnemyStateSync._unborn	moment	enemies that die before they are bound; EndTheUnborn empties it
+EnemyStateSync.SetOffBy	lasts	made once as the mod begins: kinds of the game and what to do with one of each, which names no thing
 EnemyStatusSync._told	goes	TellOfEnded lets go of each as it is over
 EnemyStrikes._echoes	moment	the echoes of one moment; Listen empties it
 EnemyStrikes._loose	moment	lives for one call: After empties it
@@ -190,6 +192,8 @@ OffscreenIndicators._hud._signs	moment	the signs of one frame; the next frame em
 OldAxes._kept	goes	PutBack and EndThoseOver let go of each as it is over
 OnScreenKeyboard._faces	lasts	the keys of one keyboard; Close empties it
 RecorderHooks._railLine	call	the line that is drawn right now
+RelicMemory.Fields	lasts	made once as the mod begins: kinds of the game and what to do with one of each, which names no thing
+RelicMemory.Tables	lasts	made once as the mod begins: kinds of the game and what to do with one of each, which names no thing
 RogueTurns._turned	swept	the last turn of each rogue; the next turn of any lets go of those that are gone
 OrbitalFlights._flights	swept	the orbitals of a cast; Moved lets go of each as it comes to rest, Begin of those destroyed before only when the next cast comes
 OwnKicks.Next	lasts	a table in the code
@@ -260,6 +264,7 @@ ShotPlaceSync._grade	call	GradeBegins and GradeEnds stand around one call
 ShotPlaceSync._shots	goes	Add, TakeRing and OrbMayBurst let go of those destroyed
 ShotTakeBack._beginning	goes	shots of the frame in which they began
 ShotTakeBack._harmless	goes	FliesAgain and ForgetThoseGone let go of each as it is over
+ShotTakeBack._quiet	lasts	made once as the mod begins: kinds of the game and what to do with one of each, which names no thing
 ShotTakeBack._unmade	goes	GoOut and Finish let go of each as it is over
 ShotTargetSync._shots	goes	Add and GoOut let go of those destroyed
 ShotsMeet._doubts	goes	Doubt lets go of those destroyed, and ForgetGone of those that are over
@@ -292,12 +297,14 @@ SyncRecorder._thrownAt	swept	thrown things that were recorded and not taken back
 HandEffects._waiting	moment	effects at an enemy's hand, until the next picture
 SyncRecorder._toPlace	moment	strikes without a place, until the end of the frame
 SyncRecorder._wizards	goes	the last one of each slot; ForgetGone lets go of one that is gone
+TimedRelics.Rows	lasts	made once as the mod begins: kinds of the game and what to do with one of each, which names no thing
 TurnRecorder._alone	swept	rogues that met somebody on this screen only
 TurnRecorder._rogues	swept	strikes of rogues, some seconds of them
 TurnRecorder._seen	goes	Tick lets go of each that has been told or is over, in every frame
 TurnRecorder._thrown	swept	a Sonic Boom until it is announced; one that ends before that is not
 WallGaps._again	call	the place that is filled by the host's word right now; MakeAt empties it, also after a fault
 WallGaps._casts	goes	ForgetGone lets go of those of wizards that are gone
+WallGaps._rows	lasts	made once as the mod begins: kinds of the game and what to do with one of each, which names no thing
 WallGaps.Filled	goes	Test builds only: those of wizards that are gone go some time after them
 WallGaps._now	call	the place that an arcana asks about right now; HasAsked empties it, also after a fault
 WallGaps._open	goes	Tick lets go of each 2 s after its cast, or once the host's word has come
@@ -337,6 +344,7 @@ WhipLashes._books._told	goes	ForgetGone empties the books in the middle of a lev
 WindShurikens.Made	lasts	Test builds only: none but while its scenario asks for it
 WindShurikens._flights	goes	Tick lets go of each as it is over
 WizardFlights._flights	goes	OnSceneLoaded clears each
+WizardFlights.Stands	lasts	made once as the mod begins: kinds of the game and what to do with one of each, which names no thing
 WizardHelpers._familiars	goes	NameFamiliars lets go of those destroyed
 WizardHitSync._running	call	the blow that is running; the finalizer gives back the one around it
 WizardHitSync._shown	call	set and let go in one method (Show)

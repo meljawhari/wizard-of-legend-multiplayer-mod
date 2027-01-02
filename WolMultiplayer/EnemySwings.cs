@@ -12,8 +12,8 @@ namespace WolMultiplayer
     {
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Entity), "FaceTarget"), postfix: new HarmonyMethod(typeof(EnemySwings), nameof(FacesAsOnHost)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MecanimEvents), "PlayAudioWithDistance"), prefix: new HarmonyMethod(typeof(EnemySwings), nameof(MaySound)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Entity), nameof(Entity.FaceTarget)), postfix: new HarmonyMethod(typeof(EnemySwings), nameof(FacesAsOnHost)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MecanimEvents), nameof(MecanimEvents.PlayAudioWithDistance)), prefix: new HarmonyMethod(typeof(EnemySwings), nameof(MaySound)));
         }
 
         private static bool MaySound(MecanimEvents __instance)

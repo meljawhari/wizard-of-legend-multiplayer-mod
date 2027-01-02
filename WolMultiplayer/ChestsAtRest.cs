@@ -18,7 +18,7 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             foreach (var type in new[] { typeof(TreasureChest), typeof(TreasureChestElemental), typeof(TreasureChestParty) })
-                h.Patch(AccessTools.DeclaredMethod(type, "Start"), prefix: new HarmonyMethod(typeof(ChestsAtRest), nameof(Begins)), postfix: new HarmonyMethod(typeof(ChestsAtRest), nameof(Lies)),
+                h.Patch(AccessTools.DeclaredMethod(type, nameof(TreasureChestParty.Start)), prefix: new HarmonyMethod(typeof(ChestsAtRest), nameof(Begins)), postfix: new HarmonyMethod(typeof(ChestsAtRest), nameof(Lies)),
                     finalizer: new HarmonyMethod(typeof(ChestsAtRest), nameof(IsOver)));
         }
 

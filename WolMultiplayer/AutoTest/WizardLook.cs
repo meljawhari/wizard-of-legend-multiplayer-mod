@@ -22,15 +22,6 @@ namespace WolMultiplayer.AutoTest
     {
         private const string Skills = "Skills"; // the part of the game's stat table that holds arcana and attacks
 
-        private static readonly FieldInfo NumMods = AccessTools.Field(typeof(VarStat<float>), "modifiers");
-        private static readonly FieldInfo BoolMods = AccessTools.Field(typeof(VarStat<bool>), "modifiers");
-        private static readonly FieldInfo NumValue = AccessTools.Field(typeof(NumVarStatMod), "modValue");
-        private static readonly FieldInfo BoolValue = AccessTools.Field(typeof(BoolVarStatMod), "modValue");
-        private static readonly FieldInfo NumDict = AccessTools.Field(typeof(StatData), "numVarStatDict");
-        private static readonly FieldInfo BoolDict = AccessTools.Field(typeof(StatData), "boolVarStatDict");
-
-        private static readonly FieldInfo Charges = AccessTools.Field(typeof(Cooldown), "maxChargeStat");
-
         private static readonly Type[] SharedTypes =
         {
             typeof(LootManager), typeof(StoreItem), typeof(HealStoreItem), typeof(Enemy), typeof(ExplosiveBarrel),
@@ -114,7 +105,7 @@ namespace WolMultiplayer.AutoTest
             StatsOf(mods, skill, skill.GetType());
             if (skill.cooldownRef != null) StatsOf(mods, skill.cooldownRef, typeof(Cooldown));
             Line(look, p + "arcana", $"{place} {skill.skillID}{(skill.isSignature ? " signature" : "")}{(skill.empoweredStat != null && skill.IsEmpowered ? " empowered" : "")}"
-                + (skill.cooldownRef != null && Charges.GetValue(skill.cooldownRef) != null // only an arcana with charges has them
+                + (skill.cooldownRef != null && skill.cooldownRef.maxChargeStat != null // only an arcana with charges has them
                     ? " charges " + skill.cooldownRef.MaxChargeCount : ""));
             Write(look, p + "arcana", mods);
         }
@@ -165,17 +156,17 @@ namespace WolMultiplayer.AutoTest
 
         private static void StatsOf(Dictionary<string, int> mods, StatData data)
         {
-            foreach (DictionaryEntry stat in (IDictionary)NumDict.GetValue(data)) Stat(mods, (string)stat.Key, stat.Value);
-            foreach (DictionaryEntry stat in (IDictionary)BoolDict.GetValue(data)) Stat(mods, (string)stat.Key, stat.Value);
+            foreach (DictionaryEntry stat in (IDictionary)data.numVarStatDict) Stat(mods, (string)stat.Key, stat.Value);
+            foreach (DictionaryEntry stat in (IDictionary)data.boolVarStatDict) Stat(mods, (string)stat.Key, stat.Value);
         }
 
         private static void Stat(Dictionary<string, int> mods, string name, object? stat)
         {
-            object? list = stat is VarStat<float> ? NumMods.GetValue(stat) : stat is VarStat<bool> ? BoolMods.GetValue(stat) : null;
+            object? list = stat is VarStat<float> ? ((object)((VarStat<float>)stat).modifiers) : stat is VarStat<bool> ? ((object)((VarStat<bool>)stat).modifiers) : null;
             if (list == null) return;
             foreach (object mod in (IList)list)
-                if (mod is NumVarStatMod number) Count(mods, name, number.ID, NumValue.GetValue(number));
-                else if (mod is BoolVarStatMod flag) Count(mods, name, flag.ID, BoolValue.GetValue(flag));
+                if (mod is NumVarStatMod number) Count(mods, name, number.ID, (object)number.modValue);
+                else if (mod is BoolVarStatMod flag) Count(mods, name, flag.ID, (object)flag.modValue);
         }
 
         private static void Count(Dictionary<string, int> mods, string name, string id, object value)

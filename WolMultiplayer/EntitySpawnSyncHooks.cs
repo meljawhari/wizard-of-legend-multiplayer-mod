@@ -5,7 +5,7 @@ namespace WolMultiplayer
 {
     internal static class EntitySpawnHostHooks
     {
-        [HarmonyPatch(typeof(Summoner.SummonerMinionState), "SummonEnemy")]
+        [HarmonyPatch(typeof(Summoner.SummonerMinionState), nameof(Summoner.SummonerMinionState.SummonEnemy))]
         internal static class SummonerMinionRelay
         {
             [HarmonyPrefix]
@@ -21,7 +21,7 @@ namespace WolMultiplayer
             }
         }
 
-        [HarmonyPatch(typeof(Summoner.SummonerSeekerState), "SummonEnemy")]
+        [HarmonyPatch(typeof(Summoner.SummonerSeekerState), nameof(Summoner.SummonerSeekerState.SummonEnemy))]
         internal static class SummonerSeekerRelay
         {
             [HarmonyPrefix]

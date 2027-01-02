@@ -26,16 +26,11 @@ namespace WolMultiplayer
 
         private static readonly List<Flight> _flights = new List<Flight>();
 
-        private static readonly AccessTools.FieldRef<Player.UseVortexOrbital, VortexOrbital[]> Made = AccessTools.FieldRefAccess<Player.UseVortexOrbital, VortexOrbital[]>("voArray");
-        private static readonly AccessTools.FieldRef<Player.UseVortexOrbital, int> Count = AccessTools.FieldRefAccess<Player.UseVortexOrbital, int>("spawnCount");
-        private static readonly AccessTools.FieldRef<VortexOrbital, int> Clock = AccessTools.FieldRefAccess<VortexOrbital, int>("atkStopwatchID");
-        private static readonly AccessTools.FieldRef<VortexOrbital, bool> Over = AccessTools.FieldRefAccess<VortexOrbital, bool>("atkCompleted");
-
         private static void Patch(Harmony h)
         {
             GoneThings.Sweep(_flights, one => one.It == null); // one that was cut short, and with it its wizard, until the next cast
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseVortexOrbital), "ExecuteSkill"), postfix: new HarmonyMethod(typeof(OrbitalFlights), nameof(Begin)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(VortexOrbital), "FixedUpdate"), postfix: new HarmonyMethod(typeof(OrbitalFlights), nameof(Moved)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseVortexOrbital), nameof(Player.UseVortexOrbital.ExecuteSkill)), postfix: new HarmonyMethod(typeof(OrbitalFlights), nameof(Begin)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(VortexOrbital), nameof(VortexOrbital.FixedUpdate)), postfix: new HarmonyMethod(typeof(OrbitalFlights), nameof(Moved)));
         }
 
         private static void OnSceneLoaded(string scene) => _flights.Clear();
@@ -45,8 +40,8 @@ namespace WolMultiplayer
         {
             _flights.RemoveAll(one => one.It == null);
             if (!SetDowns.CastOf(__instance, out var cast)) return;
-            var orbitals = Made(__instance);
-            for (int i = 0; orbitals != null && i < orbitals.Length && i < Count(__instance); i++) // behind these are the ones of a greater cast before
+            var orbitals = __instance.voArray;
+            for (int i = 0; orbitals != null && i < orbitals.Length && i < __instance.spawnCount; i++) // behind these are the ones of a greater cast before
                 if (orbitals[i] != null) _flights.Add(new Flight { It = orbitals[i], Cast = cast, Which = i });
         }
 
@@ -79,9 +74,9 @@ namespace WolMultiplayer
         internal static bool AreAbout => _flights.Exists(one => one.It != null);
 #endif
 
-        internal static bool IsOver(VortexOrbital orbital) => Over(orbital);
+        internal static bool IsOver(VortexOrbital orbital) => orbital.atkCompleted;
 
         internal static bool IsAtRest(VortexOrbital orbital) =>
-            !LastingThings.Circles(orbital) && (!ChaosStopwatch.entries.TryGetValue(Clock(orbital), out var clock) || clock.intervalsRemaining <= RestTicks);
+            !LastingThings.Circles(orbital) && (!ChaosStopwatch.entries.TryGetValue(orbital.atkStopwatchID, out var clock) || clock.intervalsRemaining <= RestTicks);
     }
 }

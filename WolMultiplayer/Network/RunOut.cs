@@ -33,8 +33,14 @@ namespace WolMultiplayer.Network
             w.Write((byte)(Cast.Skill + 1));
             w.Write(Cast.Press);
             w.Write(Cast.Number);
-            w.Write(Part(Way.x));
-            w.Write(Part(Way.y));
+            WriteWay(w, Way);
+        }
+
+        /// <summary>A direction in two bytes. Exact where it matters: straight, and diagonal to both sides alike.</summary>
+        internal static void WriteWay(BinaryWriter w, Vector2 way)
+        {
+            w.Write(Part(way.x));
+            w.Write(Part(way.y));
         }
 
         internal static RunOut Read(BinaryReader r)
@@ -43,10 +49,15 @@ namespace WolMultiplayer.Network
             int skill = r.ReadByte();
             if (skill == 0) return run;
             run.Cast = new CastId { Skill = skill - 1, Press = r.ReadUInt16(), Number = r.ReadByte() };
+            run.Way = ReadWay(r);
+            return run;
+        }
+
+        internal static Vector2 ReadWay(BinaryReader r)
+        {
             float x = r.ReadSByte() / 127f, y = r.ReadSByte() / 127f;
             double length = Math.Sqrt(x * x + y * y);
-            run.Way = length > 1.0 ? new Vector2((float)(x / length), (float)(y / length)) : new Vector2(x, y);
-            return run;
+            return length > 1.0 ? new Vector2((float)(x / length), (float)(y / length)) : new Vector2(x, y);
         }
 
         private static sbyte Part(float value) => (sbyte)Math.Round(Math.Max(-1f, Math.Min(1f, value)) * 127f);

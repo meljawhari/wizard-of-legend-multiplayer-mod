@@ -41,7 +41,7 @@ namespace WolMultiplayer.AutoTest
         // released in the same frame. So the confining calls must never run.
         internal static void LeaveMouseAlone(Harmony harmony)
         {
-            foreach (string method in new[] { "Toggle", "OnApplicationFocus" })
+            foreach (string method in new[] { nameof(ChaosMouseCursor.Toggle), nameof(ChaosMouseCursor.OnApplicationFocus) })
                 harmony.Patch(AccessTools.Method(typeof(ChaosMouseCursor), method),
                     prefix: new HarmonyMethod(typeof(TestWindow), nameof(Skip)));
             Plugin.Log.LogInfo("[AUTOTEST] cursor confinement disabled for this test run");

@@ -35,6 +35,9 @@ FloorLootSync.Fulfil	LootManager.DropHealth	word	loot of the floor with the host
 FloorLootSync.Fulfil	LootManager.DropPlat	word	loot of the floor with the host's number: picked up by the host's word, or left with the floor
 FloorLootSync.Glow	GameObject	mod FloorLootSync.Restore	the glow of a healing orb, as the game makes it under the wizard; taken away if the host does not confirm the pickup
 FriendBars.NewRow	GameObject	mod FriendBars.OnSessionEnd	the small bar of a friend, below the own one: used again, switched off when there are fewer friends, destroyed as the session ends
+GreeterSync..cctor	ItemStoreItem.SpawnMimi	game NPCSpawner::OnTriggerEnter2D	somebody of the hub comes out as in the game, which does it there when the first wizard comes near; it goes with the hub
+GreeterSync..cctor	OutfitStoreItem.SpawnWard	game NPCSpawner::OnTriggerEnter2D	somebody of the hub comes out as in the game, which does it there when the first wizard comes near; it goes with the hub
+GreeterSync..cctor	SkillStoreItem.SpawnTomi	game NPCSpawner::OnTriggerEnter2D	somebody of the hub comes out as in the game, which does it there when the first wizard comes near; it goes with the hub
 GripSync.MakeRock	GameObject	itself GraspingEarth	the rock asks for its prisoner in every picture and goes when that one is free, dead or gone, or after its time
 GuestSummonBlock.ClonePrefix	Enemy.SpawnEnemyPortal	itself SpawnPortal	the swirl of a summoned enemy; it closes by itself
 HandBursts.Hear	EarthBurst	itself	a burst strikes and shows for a moment, and puts itself away, as the one that the game makes of a hammer that a blow stops

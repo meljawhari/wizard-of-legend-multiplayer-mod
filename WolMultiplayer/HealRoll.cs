@@ -14,8 +14,6 @@ namespace WolMultiplayer
         // The game asks whether the roll is below the chance.
         internal const float Doubled = -1f, Plain = 2f;
 
-        private static readonly FieldInfo WasDoubled = AccessTools.Field(typeof(Health), "isCriticalHeal");
-
         private static float? _given; // for the next roll
 
 #if DEBUG
@@ -23,7 +21,7 @@ namespace WolMultiplayer
 #endif
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(Health), "RestoreHealth"), transpiler: new HarmonyMethod(typeof(HealRoll), nameof(UseRoll)));
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.RestoreHealth)), transpiler: new HarmonyMethod(typeof(HealRoll), nameof(UseRoll)));
 
         /// <summary>The heal as the host rolled it.</summary>
         internal static void Repeat(Health health, int amount, bool doubled)
@@ -34,7 +32,7 @@ namespace WolMultiplayer
         }
 
         /// <summary>Whether the last heal was doubled here.</summary>
-        internal static bool LastWasDoubled(Health health) => (bool)WasDoubled.GetValue(health);
+        internal static bool LastWasDoubled(Health health) => health.isCriticalHeal;
 
         /// <summary>One bit for each slot whose last heal was doubled.</summary>
         internal static byte LastDoubled()

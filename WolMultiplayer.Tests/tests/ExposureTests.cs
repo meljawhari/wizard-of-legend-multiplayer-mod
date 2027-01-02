@@ -475,6 +475,46 @@ namespace WolMultiplayer.Tests
             T.Equal("", string.Join(" ", WeakTooSoon(new[] { "    var knight = Enemy.Spawn(\"Knight\", at);", "    yield return Wait(1f);", "    knight.health.CurrentHealthValue = 1;" })), "after a wait");
         }
 
+        // FreeCooldownsAtLowHealth waits after a blow until the health changes, also after one that took none. A test that then fells its wizard by the health alone sets it off on the host only, and
+        // the guest rightly shows nothing (playthrough-earth 2026-12-30_17-08-13, by-hand 2027-01-02_14-16-06). So HurtRelics.ForgetBlow stands before it wherever a wizard may carry a relic by chance.
+        private static readonly Dictionary<string, string> NoRelicByChance = new Dictionary<string, string>
+        {
+            { "ArrowsProof.cs", "gives two relics by name" },
+            { "AttackMeetsProof.cs", "gives the ring by name" },
+            { "BossDuelProof.cs", "no relics" },
+            { "FallenPressProof.cs", "arcana only" },
+            { "HealthReturnsProof.cs", "gives the ring by name" },
+            { "HostCountsProof.cs", "gives its relics by name" },
+            { "LastCastProof.cs", "no relics" },
+            { "LayoutProof.cs", "gives two relics by name" },
+            { "MomentsProof.cs", "gives the relic of its cell by name" },
+            { "RoundBellProof.cs", "no relics" },
+            { "RunRestoreProof.cs", "gives its relics by name" },
+            { "SessionEndProof.cs", "no relics" },
+            { "SpectateProof.cs", "gives its relics by name" },
+        };
+
+        [Test]
+        private static void WhoFellsAWizardEndsItsWaitForABlowFirst()
+        {
+            string? root = SuiteTests.Root();
+            if (root == null) { T.Skip("needs the repository"); return; }
+            var open = Directory.GetFiles(Path.Combine(root, "WolMultiplayer", "AutoTest"), "*.cs").Where(file => FelledWithoutABlow(File.ReadAllLines(file)).Any()).Select(file => Path.GetFileName(file)).ToList();
+            T.Equal("", string.Join("; ", open.Where(file => !NoRelicByChance.ContainsKey(file))), "HurtRelics.ForgetBlow before it, or a line in NoRelicByChance");
+            T.Equal("", string.Join("; ", NoRelicByChance.Keys.Where(file => !open.Contains(file))), "a line of NoRelicByChance that nothing needs");
+            const string health = "    p.health.CurrentHealthValue = 0; // why", dead = "    p.fsm.ChangeState(\"Dead\", false);";
+            T.Equal("1", string.Join(" ", FelledWithoutABlow(new[] { health, dead })), "without it");
+            T.Equal("", string.Join(" ", FelledWithoutABlow(new[] { "    HurtRelics.ForgetBlow(p);", health, dead })), "with it");
+            T.Equal("", string.Join(" ", FelledWithoutABlow(new[] { health, "    Count();" })), "an enemy's health");
+        }
+
+        private static IEnumerable<int> FelledWithoutABlow(string[] lines)
+        {
+            for (int i = 0; i + 1 < lines.Length; i++)
+                if (System.Text.RegularExpressions.Regex.IsMatch(lines[i], @"\.CurrentHealthValue = 0;") && System.Text.RegularExpressions.Regex.IsMatch(lines[i + 1], @"\.ChangeState\((""Dead""|DeadState)")
+                    && (i == 0 || !lines[i - 1].Contains("HurtRelics.ForgetBlow("))) yield return i + 1;
+        }
+
         private static IEnumerable<int> WeakTooSoon(string[] lines)
         {
             bool fresh = false;

@@ -72,7 +72,7 @@ namespace WolMultiplayer
 
         // The game calls it right after it has shown the blow.
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(Health), "AnnounceTakeDamageEvent"), prefix: new HarmonyMethod(typeof(ThingHits), nameof(BlowShown)));
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.AnnounceTakeDamageEvent)), prefix: new HarmonyMethod(typeof(ThingHits), nameof(BlowShown)));
 
         private static void OnSceneLoaded(string scene) => Clear();
         private static void OnSessionEnd() => Clear();

@@ -10,25 +10,30 @@ namespace WolMultiplayer
     // Now the input says whether the own wizard had got fast (AimOptions.FastRun), and the copies do as it did.
     // Getting fast also shows a burst of air, with a sound. A copy gets fast when its player's own did, not by its own clock, or
     // the burst would be on one screen only if the player let go in between.
+    // A slide goes the way of the run's last picture, and never turns. A player who turns and lets go at once, or lets go of one of two keys first, slid
+    // another way than the copies: a turn waits for the next of 60 inputs a second, and the stop, sent at once, came before it (fault-jitter-50 at 120
+    // 2027-01-02_12-53-39, 49.7 s: down for 179 ms instead of right). So the stop says which way the own wizard ran last (InputState.StopWay), and a copy
+    // that runs another way runs one picture that way before it stops, as the own one did.
     [ModFeature]
     internal static class RunSlide
     {
         private static float[] _since = new float[NetManager.MaxSlots]; // when the present run of each wizard began here
 
-        private static readonly System.Reflection.FieldInfo Fast = AccessTools.Field(typeof(Player.RunState), "moveSpeedApplied"),
-                                                            Clock = AccessTools.Field(typeof(Player.RunState), "speedupStopwatchID");
-
         private static void Patch(Harmony h)
         {
             var run = typeof(Player.RunState);
-            h.Patch(AccessTools.DeclaredMethod(run, "OnEnter"), postfix: new HarmonyMethod(typeof(RunSlide), nameof(Begins)));
-            h.Patch(AccessTools.DeclaredMethod(run, "Update"), prefix: new HarmonyMethod(typeof(RunSlide), nameof(BeforeUpdate)));
+            h.Patch(AccessTools.DeclaredMethod(run, nameof(Player.RunState.OnEnter)), postfix: new HarmonyMethod(typeof(RunSlide), nameof(Begins)));
+            h.Patch(AccessTools.DeclaredMethod(run, nameof(Player.RunState.Update)), prefix: new HarmonyMethod(typeof(RunSlide), nameof(BeforeUpdate)));
         }
 
         private static void OnSessionEnd()
         {
             _since = new float[NetManager.MaxSlots];
             _ownFast = false;
+            _ownStop = Vector2.zero;
+            _ways = new Vector2[NetManager.MaxSlots];
+            _turnedIn = new float[NetManager.MaxSlots];
+            _turnsAt = new int[NetManager.MaxSlots];
 #if DEBUG
             _stops = new float[NetManager.MaxSlots];
             _dueOf = new float[NetManager.MaxSlots];
@@ -36,8 +41,8 @@ namespace WolMultiplayer
 #endif
         }
 
-        internal static bool IsFast(Player.RunState run) => (bool)Fast.GetValue(run);
-        internal static int ClockOf(Player.RunState run) => (int)Clock.GetValue(run); // to getting fast; for run-slide
+        internal static bool IsFast(Player.RunState run) => run.moveSpeedApplied;
+        internal static int ClockOf(Player.RunState run) => run.speedupStopwatchID; // to getting fast; for run-slide
 
         private static bool _ownFast;
 
@@ -49,10 +54,43 @@ namespace WolMultiplayer
             return _ownFast;
         }
 
+        private static Vector2[] _ways = new Vector2[NetManager.MaxSlots]; // the stick in the last picture of each wizard's run here, 0 = none yet
+        private static Vector2 _ownStop; // the same of the own wizard, once it has let go
+        private static float[] _turnedIn = new float[NetManager.MaxSlots]; // copies: the run (_since) that has had its turn
+        private static int[] _turnsAt = new int[NetManager.MaxSlots];      // and the picture in which that was
+
+        /// <summary>For the input that is sent now: which way the own wizard ran as its player let go of the stick.</summary>
+        internal static Vector2 OwnStop(bool still) => still ? _ownStop : _ownStop = Vector2.zero;
+
+        /// <summary>The stick of another player's wizard, which can have a turn to make before it stops.</summary>
+        internal static Vector2 Stick(int slot, Vector2 arrived) =>
+            arrived == Vector2.zero && slot >= 0 && slot < _turnsAt.Length && _turnsAt[slot] == Time.frameCount ? NetManager.RemoteInputs[slot].StopWay : arrived;
+
+        // Once in each run.
+        private static void TurnFirst(Player wizard, int slot)
+        {
+            Vector2 stick = wizard.inputDevice.GetMoveVector(), way = _ways[slot], told = NetManager.RemoteInputs[slot].StopWay;
+            if (stick != Vector2.zero) _ways[slot] = stick;
+            if (stick != Vector2.zero || _turnedIn[slot] == _since[slot]) return;
+            if (!SlideRule.TurnsFirst(way.x, way.y, told.x, told.y)) return;
+            _turnedIn[slot] = _since[slot];
+            _turnsAt[slot] = Time.frameCount;
+            ThrottledLog.Info("stop-turns", $"[Sync] P{slot} ran {way} here and {told} on its player's screen as it stopped: it turns first.");
+        }
+
+        private static void FollowOwn(Player own)
+        {
+            Vector2 stick = own.inputDevice.GetMoveVector();
+            if (stick != Vector2.zero) _ways[own.playerID] = stick;
+            else _ownStop = _ways[own.playerID];
+        }
+
         private static void Begins(Player.RunState __instance)
         {
             int slot = __instance.parent.playerID;
-            if (slot >= 0 && slot < _since.Length) _since[slot] = Time.time;
+            if (slot < 0 || slot >= _since.Length) return;
+            _since[slot] = Time.time;
+            _ways[slot] = Vector2.zero;
         }
 
         private static void BeforeUpdate(Player.RunState __instance)
@@ -60,7 +98,13 @@ namespace WolMultiplayer
             if (!NetManager.SessionActive) return;
             var wizard = __instance.parent;
             int slot = wizard.playerID;
-            if (slot < 0 || slot >= _since.Length || slot == NetManager.OwnSlot || wizard.inputDevice == null) return;
+            if (slot < 0 || slot >= _since.Length || wizard.inputDevice == null) return;
+            if (slot == NetManager.OwnSlot)
+            {
+                FollowOwn(wizard);
+                return;
+            }
+            TurnFirst(wizard, slot);
             bool here = IsFast(__instance), told = (NetManager.RemoteInputs[slot].Options & AimOptions.FastRun) != 0;
             float ran = Time.time - _since[slot], needed = wizard.runSpeedupStat.CurrentValue;
 #if DEBUG
@@ -88,7 +132,7 @@ namespace WolMultiplayer
             }
 #endif
             if (slides == here) return;
-            Fast.SetValue(__instance, slides); // the end of the run takes the speed away in either case
+            __instance.moveSpeedApplied = slides; // the end of the run takes the speed away in either case
             if (slides) ShowBurst(wizard);
         }
 

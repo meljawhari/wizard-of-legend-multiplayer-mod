@@ -76,7 +76,7 @@ namespace WolMultiplayer.AutoTest
             else InputCapture.SetScriptedProvider(Poll);
             _justBack = 0;
             _longestRest = 0f;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "Update"), prefix: new HarmonyMethod(typeof(CooldownEdgeProof), nameof(LookAtCharge)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.Update)), prefix: new HarmonyMethod(typeof(CooldownEdgeProof), nameof(LookAtCharge)));
         }
 
         private static void LookAtCharge(Player __instance)

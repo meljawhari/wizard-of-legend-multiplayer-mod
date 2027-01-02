@@ -41,7 +41,7 @@ namespace WolMultiplayer.Network
         public static void OverrideConnOffset()
         {
             if (!HasPendingOffset) return;
-            AccessTools.Field(typeof(LayoutGenerator), "roomConnOffset").SetValue(null, PendingOffset);
+            LayoutGenerator.roomConnOffset = PendingOffset;
             HasPendingOffset = false;
         }
     }

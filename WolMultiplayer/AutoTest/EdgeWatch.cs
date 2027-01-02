@@ -173,7 +173,7 @@ namespace WolMultiplayer.AutoTest
             if (Closely && Time.frameCount % SearchEvery == 0)
             {
                 foreach (var ghost in SceneThings.All<Ghost>()) if (ghost != null) Note(Saw.Ghost);
-                foreach (var clone in SceneThings.All<ChaosClone>()) if (clone != null && Picture(clone) != null) LikenessIn(Picture(clone), Of(clone), shows, own, versus, clone.name);
+                foreach (var clone in SceneThings.All<ChaosClone>()) if (clone != null && clone.sprite != null) LikenessIn(clone.sprite, Of(clone), shows, own, versus, clone.name);
             }
             foreach (var decoy in IceDecoys.Here)
                 if (decoy != null && decoy.fsm?.currentStateName != "Dead" && decoy.health.CurrentHealthValue > 0 && decoy.attack?.atkInfo != null && WizardCategory.SlotOf(decoy.attack.atkInfo.skillCategory, NetManager.MaxSlots) is int slot && slot >= 0)
@@ -221,10 +221,7 @@ namespace WolMultiplayer.AutoTest
                 + (its.HasProperty("_OutlineColor2") ? $" rings={its.GetColor("_OutlineColor").a:F1}/{its.GetColor("_OutlineColor2").a:F1}" : "")
                 + (its.HasProperty("_FlashAmount") ? $" flash={its.GetFloat("_FlashAmount"):F1}" : "") + (its.HasProperty("_DissolveAmount") ? $" dissolve={its.GetFloat("_DissolveAmount"):F1}" : ""));
         }
-
-        private static readonly HarmonyLib.AccessTools.FieldRef<ChaosClone, Player> Whose = HarmonyLib.AccessTools.FieldRefAccess<ChaosClone, Player>("parentPlayer");
-        private static readonly HarmonyLib.AccessTools.FieldRef<ChaosClone, SpriteRenderer> Picture = HarmonyLib.AccessTools.FieldRefAccess<ChaosClone, SpriteRenderer>("sprite");
-        private static int Of(ChaosClone clone) => Whose(clone) != null ? Whose(clone).playerID : -1;
+        private static int Of(ChaosClone clone) => clone.parentPlayer != null ? clone.parentPlayer.playerID : -1;
 
         // It has the edge of its wizard, or it is told from it. In co-op, and the own ones: none.
         private static void LikenessIn(SpriteRenderer picture, int slot, EdgesFor shows, int own, bool versus, string name)

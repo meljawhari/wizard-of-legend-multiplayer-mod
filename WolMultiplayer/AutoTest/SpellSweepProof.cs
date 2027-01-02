@@ -285,11 +285,11 @@ namespace WolMultiplayer.AutoTest
             _running = this;
             GuestClaims.BelieveAll = true; // the guest gives itself upgraded arcana
             if (test.IsHostRole)
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), "TakeDamage"),
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)),
                     prefix: new HarmonyMethod(typeof(SpellSweepProof), nameof(BeforeHit)) { priority = Priority.First },
                     postfix: new HarmonyMethod(typeof(SpellSweepProof), nameof(AfterHit)));
             _strikes = 0;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderSeeker), "HandleCollision"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderSeeker), nameof(ThunderSeeker.HandleCollision)),
                 postfix: new HarmonyMethod(typeof(SpellSweepProof), nameof(SeekerStrikes)));
             InputCapture.SetScriptedProvider(Poll);
         }
@@ -945,18 +945,13 @@ namespace WolMultiplayer.AutoTest
             Answer(order, "ready");
         }
 
-        private static readonly AccessTools.FieldRef<Player.UseVortexOrbital, bool> OrbitalsReady =
-            AccessTools.FieldRefAccess<Player.UseVortexOrbital, bool>("skillReady");
-
         // While they circle, the game refuses this arcana whatever its cooldown says.
         internal static bool HasOrbitals(Player wizard)
         {
             foreach (var arcana in wizard.skillsDict.Values)
-                if (arcana is Player.UseVortexOrbital orbitals && !OrbitalsReady(orbitals)) return true;
+                if (arcana is Player.UseVortexOrbital orbitals && !orbitals.skillReady) return true;
             return false;
         }
-
-        private static readonly System.Reflection.MethodInfo ShiftIsOpen = AccessTools.PropertyGetter(typeof(Player.UseVoidShift), "DetonateAvailable");
 
         /// <summary>
         /// Such an arcana begins its cooldown only when what it made is gone. If the screens set all cooldowns back in between, each a moment apart, it cools down on one of them
@@ -974,7 +969,7 @@ namespace WolMultiplayer.AutoTest
                         axe.Reset();
                         comes = true;
                     }
-                comes |= arcana is Player.UseSeekers seekers && seekers.SeekersActive || arcana is Player.UseVoidShift shift && (bool)ShiftIsOpen.Invoke(shift, null);
+                comes |= arcana is Player.UseSeekers seekers && seekers.SeekersActive || arcana is Player.UseVoidShift shift && shift.DetonateAvailable;
             }
             return comes;
         }
@@ -1265,13 +1260,8 @@ namespace WolMultiplayer.AutoTest
 
         private string _changes = "", _faults = "";
         private static string _wouldTake = "";
-        private static readonly System.Reflection.FieldInfo Normal = AccessTools.Field(typeof(Outfit), "normalOutfit");
 
-        private static string WouldTake() => string.Join("+", ((Outfit)Normal.GetValue(null)).modList.Select(mod => mod.modType.ToString()).ToArray());
-
-        private static readonly System.Reflection.FieldInfo NumberMods = AccessTools.Field(typeof(VarStat<float>), "modifiers"), SwitchMods = AccessTools.Field(typeof(VarStat<bool>), "modifiers"),
-            Numbers = AccessTools.Field(typeof(OutfitModStat), "targetNumVarStatList"), Switches = AccessTools.Field(typeof(OutfitModStat), "targetBoolVarStatList"),
-            OwnSwitch = AccessTools.Field(typeof(OutfitModStat), "boolModifier");
+        private static string WouldTake() => string.Join("+", (Outfit.normalOutfit).modList.Select(mod => mod.modType.ToString()).ToArray());
 
         // What the outfit changes for its wizard on this screen, and what it should and does not.
         private static string Works(Player wizard, out string faults)
@@ -1286,16 +1276,16 @@ namespace WolMultiplayer.AutoTest
                 if (mod.hasMultiValue) wanted.Add(mod.multiModifier.ID);
                 if (mod.hasOverrideValue) wanted.Add(mod.overrideModifier.ID);
                 int stats = 0, lacking = 0;
-                foreach (var stat in (List<NumVarStat>)Numbers.GetValue(mod) ?? new List<NumVarStat>())
+                foreach (var stat in mod.targetNumVarStatList ?? new List<NumVarStat>())
                 {
                     stats++;
-                    var there = ((IEnumerable)NumberMods.GetValue(stat)).Cast<object>().Select(one => ((VarStatMod<float>)one).ID).ToList();
+                    var there = ((IEnumerable)stat.modifiers).Cast<object>().Select(one => ((VarStatMod<float>)one).ID).ToList();
                     if (wanted.Count == 0 || wanted.Any(id => !there.Contains(id))) lacking++;
                 }
-                foreach (var stat in (List<BoolVarStat>)Switches.GetValue(mod) ?? new List<BoolVarStat>())
+                foreach (var stat in mod.targetBoolVarStatList ?? new List<BoolVarStat>())
                 {
                     stats++;
-                    if (!((IEnumerable)SwitchMods.GetValue(stat)).Cast<object>().Any(one => ((VarStatMod<bool>)one).ID == ((BoolVarStatMod)OwnSwitch.GetValue(mod)).ID)) lacking++;
+                    if (!((IEnumerable)stat.modifiers).Cast<object>().Any(one => ((VarStatMod<bool>)one).ID == (mod.boolModifier).ID)) lacking++;
                 }
                 changes.Add($"{mod.modType} {string.Join("/", new[] { mod.addModifier, mod.multiModifier, mod.overrideModifier }.Select(one => one.modValue.ToString("0.###", CultureInfo.InvariantCulture)).ToArray())} ({stats})");
                 if (stats == 0 || lacking > 0) faults += $"P{wizard.playerID}'s {wizard.outfitID} should change {mod.modType}, but {(stats == 0 ? "no number is behind it" : $"{lacking} of {stats} numbers do not have it")}; ";

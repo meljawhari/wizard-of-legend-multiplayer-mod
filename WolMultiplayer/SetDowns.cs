@@ -35,50 +35,7 @@ namespace WolMultiplayer
         private static AirSlideTrap? _airTrap; // made in the OnExit that runs
         private static Player.UseThunderAnchor? _anchors; // its ExecuteSkill runs
         private static Player.FireMineDash? _mines; // its OnEnter runs, and makes one or several
-
-        private static readonly AccessTools.FieldRef<Player.ProjectileAttackState, Projectile> NewShot = AccessTools.FieldRefAccess<Player.ProjectileAttackState, Projectile>("newProjectile");
-        private static readonly AccessTools.FieldRef<Player.BaseWardState, Ward> NewWard = AccessTools.FieldRefAccess<Player.BaseWardState, Ward>("currentWard");
-        private static readonly AccessTools.FieldRef<Player.PoisonDash, PoisonBomb> NewBomb = AccessTools.FieldRefAccess<Player.PoisonDash, PoisonBomb>("currentPB");
-        private static readonly AccessTools.FieldRef<Player.IceDashState, IceDecoy> NewDecoy = AccessTools.FieldRefAccess<Player.IceDashState, IceDecoy>("currentID");
-        private static readonly AccessTools.FieldRef<Player.UseFlameTrap, FlameTrap> NewTrap = AccessTools.FieldRefAccess<Player.UseFlameTrap, FlameTrap>("currentFT");
-
-        private static readonly AccessTools.FieldRef<Player.SummonShark, SharkBait> NewBait = AccessTools.FieldRefAccess<Player.SummonShark, SharkBait>("currentSB");
-        private static readonly AccessTools.FieldRef<Player.UseChaosCluster, ChaosCluster> NewCluster = AccessTools.FieldRefAccess<Player.UseChaosCluster, ChaosCluster>("currentCC");
-        private static readonly AccessTools.FieldRef<Player.SummonBlizzardState, Blizzard> NewBlizzard = AccessTools.FieldRefAccess<Player.SummonBlizzardState, Blizzard>("currentSB");
-        private static readonly AccessTools.FieldRef<Player.UseVoidShift, VoidShift[]> Shifts = AccessTools.FieldRefAccess<Player.UseVoidShift, VoidShift[]>("vsArray");
-        private static readonly AccessTools.FieldRef<Player.UseVoidShift, int> ShiftCount = AccessTools.FieldRefAccess<Player.UseVoidShift, int>("vsIndexCount");
-
-        private static readonly AccessTools.FieldRef<Player.UseCircleBurner, CircleBurner> NewBurner = AccessTools.FieldRefAccess<Player.UseCircleBurner, CircleBurner>("currentCB");
-        private static readonly AccessTools.FieldRef<Player.SlicingFieldDash, SlicingBarrageField> NewField = AccessTools.FieldRefAccess<Player.SlicingFieldDash, SlicingBarrageField>("currentSF");
-
-        private static readonly AccessTools.FieldRef<Player.UseChessPiece, ChessPiece> NewPiece = AccessTools.FieldRefAccess<Player.UseChessPiece, ChessPiece>("currentCP");
-        private static readonly AccessTools.FieldRef<Player.UsePlantBarrage, PlantBarrage> NewCactus = AccessTools.FieldRefAccess<Player.UsePlantBarrage, PlantBarrage>("currentPB");
-        private static readonly AccessTools.FieldRef<DragonBreath, Vector2> BreathFrom = AccessTools.FieldRefAccess<DragonBreath, Vector2>("startPosition");
-        private static readonly AccessTools.FieldRef<DragonBreath, bool> BreathWentOff = AccessTools.FieldRefAccess<DragonBreath, bool>("blastCompleted");
-        private static readonly AccessTools.FieldRef<DragonBreath, bool> BreathIsOver = AccessTools.FieldRefAccess<DragonBreath, bool>("destroyQueued");
         private static int _piece; // how many of the four its cast has come to
-
-        private static readonly AccessTools.FieldRef<Blizzard, bool> BlizzardIsOver = AccessTools.FieldRefAccess<Blizzard, bool>("queuedForDestroy");
-        private static readonly AccessTools.FieldRef<VoidShift, bool> ShiftOpened = AccessTools.FieldRefAccess<VoidShift, bool>("detonateQueued");
-        private static readonly AccessTools.FieldRef<BoltClaymore, bool> ClaymoreWentOff = AccessTools.FieldRefAccess<BoltClaymore, bool>("detonated");
-        private static readonly AccessTools.FieldRef<AirSlideTrap, bool> AirTrapWentOff = AccessTools.FieldRefAccess<AirSlideTrap, bool>("detonated");
-        private static readonly AccessTools.FieldRef<FlameTrap, bool> FlameTrapWentOff = AccessTools.FieldRefAccess<FlameTrap, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<Ward, bool> WardIsOver = AccessTools.FieldRefAccess<Ward, bool>("destroyQueued");
-        private static readonly AccessTools.FieldRef<PoisonBomb, bool> PoisonIsOver = AccessTools.FieldRefAccess<PoisonBomb, bool>("poisonComplete");
-
-        private static readonly AccessTools.FieldRef<PlantBarrage, bool> CactusIsOver = AccessTools.FieldRefAccess<PlantBarrage, bool>("destroyQueued");
-
-        // Places that they keep.
-        private static readonly AccessTools.FieldRef<PlantBarrage, Vector2> CactusFrom = AccessTools.FieldRefAccess<PlantBarrage, Vector2>("startPosition");
-        private static readonly AccessTools.FieldRef<PlantBarrage, Vector2> CactusTo = AccessTools.FieldRefAccess<PlantBarrage, Vector2>("endPosition");
-        private static readonly AccessTools.FieldRef<Ward, Vector2> WardPlace = AccessTools.FieldRefAccess<Ward, Vector2>("spawnPosition");
-        private static readonly AccessTools.FieldRef<FlameTrap, Vector2> TrapPlace = AccessTools.FieldRefAccess<FlameTrap, Vector2>("currentPosition");
-        private static readonly AccessTools.FieldRef<ShockNova, Vector2> NovaPlace = AccessTools.FieldRefAccess<ShockNova, Vector2>("spawnPosition");
-        private static readonly AccessTools.FieldRef<ShockNova, List<Vector2>> NovaRing = AccessTools.FieldRefAccess<ShockNova, List<Vector2>>("circlePositionList");
-        private static readonly AccessTools.FieldRef<ShockNova, CastingCircle> NovaCircle = AccessTools.FieldRefAccess<ShockNova, CastingCircle>("castingCircle");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> ThrownFrom = AccessTools.FieldRefAccess<ThrownItem, Vector2>("startPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> ThrownTo = AccessTools.FieldRefAccess<ThrownItem, Vector2>("targetPosition");
-        private static readonly AccessTools.FieldRef<PoisonBomb, PoisonCircle> Cloud = AccessTools.FieldRefAccess<PoisonBomb, PoisonCircle>("poisonCircle");
 
 #if DEBUG
         /// <summary>For helpers: what was set down on this screen in the last seconds, oldest first; of each also where it began and how far a guest's was moved since.</summary>
@@ -95,30 +52,30 @@ namespace WolMultiplayer
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(SetDowns), name);
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileAttackState), "CreateProjectile"), postfix: Own(nameof(ShotMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseWardState), "CreateWard"), postfix: Own(nameof(WardMade))); // that of the Chaos Ward calls it
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.PoisonDash), "CreatePoisonBomb"), postfix: Own(nameof(BombMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.IceDashState), "CreateIceDecoy"), postfix: Own(nameof(DecoyMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameTrap), "CreateFlameTrap"), postfix: Own(nameof(TrapMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.FireMineDash), "OnEnter"), prefix: Own(nameof(MinesBegin)), finalizer: Own(nameof(MinesEnd)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "CreateProjectile"), postfix: Own(nameof(MineMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonShark), "ExecuteSkill"), postfix: Own(nameof(BaitMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosCluster), "ExecuteSkill"), postfix: Own(nameof(ClusterMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonBlizzardState), "CreateBlizzard"), postfix: Own(nameof(BlizzardMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseVoidShift), "CreateVoidShift"), postfix: Own(nameof(ShiftsMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseCircleBurner), "ExecuteSkill"), postfix: Own(nameof(BurnerMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), "CreateShockNova"), postfix: Own(nameof(NovaMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SlicingFieldDash), "OnEnter"), postfix: Own(nameof(FieldMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChessPiece), "ExecuteSkill"), prefix: Own(nameof(PiecesBegin)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChessPiece), "CreateChessPiece"), postfix: Own(nameof(PieceMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePlantBarrage), "CreatePlantBarrage"), postfix: Own(nameof(CactusMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseDragonBreath), "CreateDragonBreath"), postfix: Own(nameof(BreathMade)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(DragonBreath), "Start"), postfix: Own(nameof(BreathBegins)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.ProjectileAttackState), nameof(Player.ProjectileAttackState.CreateProjectile)), postfix: Own(nameof(ShotMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseWardState), nameof(Player.BaseWardState.CreateWard)), postfix: Own(nameof(WardMade))); // that of the Chaos Ward calls it
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.PoisonDash), nameof(Player.PoisonDash.CreatePoisonBomb)), postfix: Own(nameof(BombMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.IceDashState), nameof(Player.IceDashState.CreateIceDecoy)), postfix: Own(nameof(DecoyMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameTrap), nameof(Player.UseFlameTrap.CreateFlameTrap)), postfix: Own(nameof(TrapMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.FireMineDash), nameof(Player.FireMineDash.OnEnter)), prefix: Own(nameof(MinesBegin)), finalizer: Own(nameof(MinesEnd)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.CreateProjectile)), postfix: Own(nameof(MineMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonShark), nameof(Player.SummonShark.ExecuteSkill)), postfix: Own(nameof(BaitMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChaosCluster), nameof(Player.UseChaosCluster.ExecuteSkill)), postfix: Own(nameof(ClusterMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonBlizzardState), nameof(Player.SummonBlizzardState.CreateBlizzard)), postfix: Own(nameof(BlizzardMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseVoidShift), nameof(Player.UseVoidShift.CreateVoidShift)), postfix: Own(nameof(ShiftsMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseCircleBurner), nameof(Player.UseCircleBurner.ExecuteSkill)), postfix: Own(nameof(BurnerMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockNova), nameof(Player.UseShockNova.CreateShockNova)), postfix: Own(nameof(NovaMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SlicingFieldDash), nameof(Player.SlicingFieldDash.OnEnter)), postfix: Own(nameof(FieldMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChessPiece), nameof(Player.UseChessPiece.ExecuteSkill)), prefix: Own(nameof(PiecesBegin)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseChessPiece), nameof(Player.UseChessPiece.CreateChessPiece)), postfix: Own(nameof(PieceMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePlantBarrage), nameof(Player.UsePlantBarrage.CreatePlantBarrage)), postfix: Own(nameof(CactusMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseDragonBreath), nameof(Player.UseDragonBreath.CreateDragonBreath)), postfix: Own(nameof(BreathMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(DragonBreath), nameof(DragonBreath.Start)), postfix: Own(nameof(BreathBegins)));
             // These are kept in no field.
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThunderAnchor), "ExecuteSkill"), prefix: Own(nameof(AnchorBegins)), finalizer: Own(nameof(AnchorEnds)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ThunderAnchor), "ThrowToTargetVector"), postfix: Own(nameof(AnchorThrown)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(AirSlideTrap), "Initialize"), postfix: Own(nameof(AirTrapBegins)));
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.AirTrapDash), "OnExit"), prefix: Own(nameof(DashEnds)), postfix: Own(nameof(DashEnded)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThunderAnchor), nameof(Player.UseThunderAnchor.ExecuteSkill)), prefix: Own(nameof(AnchorBegins)), finalizer: Own(nameof(AnchorEnds)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(ThunderAnchor), nameof(ThunderAnchor.ThrowToTargetVector)), postfix: Own(nameof(AnchorThrown)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(AirSlideTrap), nameof(AirSlideTrap.Initialize)), postfix: Own(nameof(AirTrapBegins)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.AirTrapDash), nameof(Player.AirTrapDash.OnExit)), prefix: Own(nameof(DashEnds)), postfix: Own(nameof(DashEnded)));
         }
 
         private static void OnSceneLoaded(string scene) => Forget();
@@ -137,14 +94,14 @@ namespace WolMultiplayer
 
         private static void ShotMade(Player.ProjectileAttackState __instance)
         {
-            var shot = NewShot(__instance);
+            var shot = __instance.newProjectile;
             if (shot is BoltClaymore || shot is AirSentry) Made(__instance, shot);
         }
 
-        private static void WardMade(Player.BaseWardState __instance) => Made(__instance, NewWard(__instance));
-        private static void BombMade(Player.PoisonDash __instance) => Made(__instance, NewBomb(__instance));
-        private static void DecoyMade(Player.IceDashState __instance) => Made(__instance, NewDecoy(__instance));
-        private static void TrapMade(Player.UseFlameTrap __instance) => Made(__instance, NewTrap(__instance));
+        private static void WardMade(Player.BaseWardState __instance) => Made(__instance, __instance.currentWard);
+        private static void BombMade(Player.PoisonDash __instance) => Made(__instance, __instance.currentPB);
+        private static void DecoyMade(Player.IceDashState __instance) => Made(__instance, __instance.currentID);
+        private static void TrapMade(Player.UseFlameTrap __instance) => Made(__instance, __instance.currentFT);
 
         private static void MinesBegin(Player.FireMineDash __instance) => _mines = __instance;
         private static void MinesEnd() => _mines = null;
@@ -154,8 +111,8 @@ namespace WolMultiplayer
         }
 
         // These are thrown, and what lasts comes to be where they land: the shark, the clusters, the lightning. The word is here before that.
-        private static void BaitMade(Player.SummonShark __instance) => Made(__instance, NewBait(__instance));
-        private static void ClusterMade(Player.UseChaosCluster __instance) => Made(__instance, NewCluster(__instance));
+        private static void BaitMade(Player.SummonShark __instance) => Made(__instance, __instance.currentSB);
+        private static void ClusterMade(Player.UseChaosCluster __instance) => Made(__instance, __instance.currentCC);
         private static void AnchorBegins(Player.UseThunderAnchor __instance)
         {
             if (NetManager.IsConnected || NetManager.IsHost) _anchors = __instance;
@@ -167,14 +124,14 @@ namespace WolMultiplayer
             if (_anchors != null) Made(_anchors, __instance);
         }
 
-        private static void BlizzardMade(Player.SummonBlizzardState __instance) => Made(__instance, NewBlizzard(__instance));
+        private static void BlizzardMade(Player.SummonBlizzardState __instance) => Made(__instance, __instance.currentSB);
 
         // These strike again and again for 0.7 s and more.
-        private static void BurnerMade(Player.UseCircleBurner __instance) => Made(__instance, NewBurner(__instance));
+        private static void BurnerMade(Player.UseCircleBurner __instance) => Made(__instance, __instance.currentCB);
         private static void NovaMade(Player.UseShockNova __instance, ShockNova __result) => Made(__instance, __result);
         private static void FieldMade(Player.SlicingFieldDash __instance)
         {
-            var field = NewField(__instance);
+            var field = __instance.currentSF;
             if (!_things.Exists(one => ReferenceEquals(one.It, field))) Made(__instance, field); // a dash that makes none still has the last one's
         }
 
@@ -197,21 +154,21 @@ namespace WolMultiplayer
         {
             if (!NetManager.IsConnected && !NetManager.IsHost) return;
             int nth = _piece++;
-            var piece = NewPiece(__instance);
+            var piece = __instance.currentCP;
             if (!_things.Exists(one => ReferenceEquals(one.It, piece))) Made(__instance, piece, nth);
         }
 
         // It hops to and fro for two seconds and more. The small one of the greater cast circles it, wherever it is.
         private static void CactusMade(Player.UsePlantBarrage __instance, bool __2)
         {
-            if (!__2) Made(__instance, NewCactus(__instance));
+            if (!__2) Made(__instance, __instance.currentPB);
         }
 
         // The entrance hangs on its wizard, or on the exit of the one before. The exits are thrown and stay.
         private static void ShiftsMade(Player.UseVoidShift __instance)
         {
-            var shifts = Shifts(__instance);
-            for (int i = 0; shifts != null && i < ShiftCount(__instance) && i < shifts.Length; i++)
+            var shifts = __instance.vsArray;
+            for (int i = 0; shifts != null && i < __instance.vsIndexCount && i < shifts.Length; i++)
                 if (shifts[i] != null) Made(__instance, shifts[i].exitVS);
         }
 
@@ -318,17 +275,17 @@ namespace WolMultiplayer
         {
             switch (thing)
             {
-                case BoltClaymore claymore: return ClaymoreWentOff(claymore) || claymore.flagForReset;
+                case BoltClaymore claymore: return claymore.detonated || claymore.flagForReset;
                 case Projectile shot: return shot.flagForReset;
-                case AirSlideTrap trap: return AirTrapWentOff(trap);
-                case FlameTrap trap: return FlameTrapWentOff(trap);
-                case Ward ward: return WardIsOver(ward);
-                case PoisonBomb bomb: return PoisonIsOver(bomb);
-                case Blizzard blizzard: return BlizzardIsOver(blizzard);
-                case VoidShift shift: return ShiftOpened(shift);
-                case PlantBarrage cactus: return CactusIsOver(cactus);
+                case AirSlideTrap trap: return trap.detonated;
+                case FlameTrap trap: return trap.targetHit;
+                case Ward ward: return ward.destroyQueued;
+                case PoisonBomb bomb: return bomb.poisonComplete;
+                case Blizzard blizzard: return blizzard.queuedForDestroy;
+                case VoidShift shift: return shift.detonateQueued;
+                case PlantBarrage cactus: return cactus.destroyQueued;
                 case VortexOrbital orbital: return OrbitalFlights.IsOver(orbital);
-                case DragonBreath breath: return BreathWentOff(breath) || BreathIsOver(breath);
+                case DragonBreath breath: return breath.blastCompleted || breath.destroyQueued;
                 case IceDecoy decoy: return decoy.fsm?.currentStateName == "Dead";
                 default: return false;
             }
@@ -337,27 +294,27 @@ namespace WolMultiplayer
         private static void Move(Component thing, Vector2 by)
         {
             BodyMoves.By(thing.transform, thing.GetComponent<Rigidbody2D>(), by);
-            if (thing is Ward ward) WardPlace(ward) += by;
-            else if (thing is FlameTrap trap) TrapPlace(trap) += by;
+            if (thing is Ward ward) ward.spawnPosition += by;
+            else if (thing is FlameTrap trap) trap.currentPosition += by;
             else if (thing is ShockNova nova)
             {
-                NovaPlace(nova) += by;
+                nova.spawnPosition += by;
                 nova.centerStrikePosition += (Vector3)by;
-                var ring = NovaRing(nova);
+                var ring = nova.circlePositionList;
                 for (int i = 0; ring != null && i < ring.Count; i++) ring[i] += by;
-                if (NovaCircle(nova) is CastingCircle circle && circle != null) circle.transform.position += (Vector3)by; // the game takes it from its store
+                if (nova.castingCircle is CastingCircle circle && circle != null) circle.transform.position += (Vector3)by; // the game takes it from its store
             }
             else if (thing is PlantBarrage cactus)
             {
-                CactusFrom(cactus) += by;
-                CactusTo(cactus) += by; // as long a way as the host's (WallReach, whose word comes first)
+                cactus.startPosition += by;
+                cactus.endPosition += by; // as long a way as the host's (WallReach, whose word comes first)
             }
-            else if (thing is DragonBreath breath) BreathFrom(breath) += by; // it pulls towards there
+            else if (thing is DragonBreath breath) breath.startPosition += by; // it pulls towards there
             else if (thing is ChessPiece piece) piece.landingPosition += by;
             if (thing.GetComponent<ThrownItem>() is ThrownItem thrown && thrown != null)
             {
-                ThrownFrom(thrown) += by;
-                if (!ThrowLanding.IsTold(thrown)) ThrownTo(thrown) += by; // else that is the host's place already
+                thrown.startPosition += by;
+                if (!ThrowLanding.IsTold(thrown)) thrown.targetPosition += by; // else that is the host's place already
                 AxeLanding.CountsToTheEnd(thrown, bringsBody: false);
             }
             MoveCloud(thing, by);
@@ -366,7 +323,7 @@ namespace WolMultiplayer
         /// <summary>The cloud of a poison bomb lies beside it, from the game's store.</summary>
         internal static void MoveCloud(Component thing, Vector2 by)
         {
-            if (thing is PoisonBomb bomb && Cloud(bomb) is PoisonCircle cloud && cloud != null) cloud.transform.position += (Vector3)by;
+            if (thing is PoisonBomb bomb && bomb.poisonCircle is PoisonCircle cloud && cloud != null) cloud.transform.position += (Vector3)by;
         }
     }
 }

@@ -626,7 +626,7 @@ namespace WolMultiplayer.AutoTest
         internal static bool SayGoodbyeAsOnQuit()
         {
             MethodInfo goodbye = AccessTools.Method(typeof(QuitGoodbyePatch), "Prefix");
-            var patches = Harmony.GetPatchInfo(AccessTools.Method(typeof(GameController), "Quit"));
+            var patches = Harmony.GetPatchInfo(AccessTools.Method(typeof(GameController), nameof(GameController.Quit)));
             bool patched = false;
             if (patches != null)
                 foreach (Patch patch in patches.Prefixes) patched |= patch.PatchMethod == goodbye;
@@ -647,7 +647,7 @@ namespace WolMultiplayer.AutoTest
                 left = Mathf.Min(left, x);
                 right = Mathf.Max(right, x);
             }
-            var title = ((UnityEngine.UI.Image)AccessTools.Field(typeof(DeathSummaryUI), "statTopDivider").GetValue(GameUI.deathSummary)).rectTransform;
+            var title = (GameUI.deathSummary.statTopDivider).rectTransform;
             float margin = CanvasPlace.Pixel(line.canvas, title.TransformPoint(title.rect.min)).x;
             float letters = Screen.width * 0.01f; // a letter is not drawn exactly as wide as the text counts it
             Check("line-on-screen", line.text == RunOverWait.WaitingText && left >= 0f && right > left && margin > 0f
@@ -752,7 +752,7 @@ namespace WolMultiplayer.AutoTest
         {
             TimeScaleController.Pause(false);
             GameController.pauseTimer = false;
-            AccessTools.Method(typeof(LevelSummary), "Reset").Invoke(GameController.levelSummary, null);
+            GameController.levelSummary.Reset();
         }
 
         // ---- both ----

@@ -28,7 +28,7 @@ namespace WolMultiplayer.AutoTest
         internal static string[] Entries() => Texts().ConvertAll(text => text.text).ToArray();
 
         private static List<Text> Texts() =>
-            (List<Text>)AccessTools.Field(typeof(PauseMenuUI), "pauseMenuOptions").GetValue(GameUI.pauseMenu);
+            GameUI.pauseMenu.pauseMenuOptions;
 
         /// <summary>Call it every tick. True once the game asks for the confirmation.</summary>
         internal bool Asked(float now)
@@ -60,8 +60,8 @@ namespace WolMultiplayer.AutoTest
 
         internal static void Confirm()
         {
-            AccessTools.Method(typeof(ConfirmHandlerUI), "SetConfirmStatus").Invoke(null, new object[] { true });
-            AccessTools.Method(typeof(ConfirmHandlerUI), "ConfirmSelected").Invoke(null, null);
+            ConfirmHandlerUI.SetConfirmStatus(true);
+            ConfirmHandlerUI.ConfirmSelected();
         }
 
         /// <summary>Answers the question about leaving, once, as a player does. If the game goes on all the same, what the menu says of itself then is noted: twice an answer had no effect
@@ -75,11 +75,10 @@ namespace WolMultiplayer.AutoTest
 
         private static string HowItStands()
         {
-            var menu = Traverse.Create(GameUI.pauseMenu);
-            var question = Traverse.Create(typeof(ConfirmHandlerUI));
-            string Of(Traverse of, params string[] names) => string.Join(", ", Array.ConvertAll(names, name => $"{name} {of.Field(name).GetValue()}"));
-            return $"asks {ConfirmHandlerUI.RequestInProgress}, {Of(question, "confirmationStatus", "optionSelected", "inputReset")}; menu open {GameUI.pauseMenu.isActiveAndEnabled}, "
-                + Of(menu, "paused", "hasFocus", "currentIndex", "optionClicked", "confirmationRequested", "confirmationStatus");
+            var menu = GameUI.pauseMenu;
+            return $"asks {ConfirmHandlerUI.RequestInProgress}, confirmationStatus {ConfirmHandlerUI.confirmationStatus}, optionSelected {ConfirmHandlerUI.optionSelected}, inputReset {ConfirmHandlerUI.inputReset}; "
+                + $"menu open {menu.isActiveAndEnabled}, paused {menu.paused}, hasFocus {menu.hasFocus}, currentIndex {menu.currentIndex}, optionClicked {menu.optionClicked}, "
+                + $"confirmationRequested {menu.confirmationRequested}, confirmationStatus {menu.confirmationStatus}";
         }
 
         private sealed class Watch : MonoBehaviour

@@ -18,7 +18,7 @@ namespace WolMultiplayer
         internal static Projectile? AtWall { get; private set; }
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(ProjectileWallDetector), "OnTriggerEnter2D"),
+            h.Patch(AccessTools.Method(typeof(ProjectileWallDetector), nameof(ProjectileWallDetector.OnTriggerEnter2D)),
                 transpiler: new HarmonyMethod(typeof(WallContacts), nameof(OncePerStep)));
 
         // The wizard, or what it made, went with its floor, and nobody asks for it again. Named here it would stay in memory with all that hangs on it.
@@ -30,7 +30,7 @@ namespace WolMultiplayer
         // The call is replaced, not the method: what is no wall for this shot must not count as its contact.
         private static IEnumerable<CodeInstruction> OncePerStep(IEnumerable<CodeInstruction> instructions)
         {
-            var original = AccessTools.Method(typeof(Projectile), "HandleWallCollision");
+            var original = AccessTools.Method(typeof(Projectile), nameof(Projectile.HandleWallCollision));
             int found = 0;
             foreach (var instruction in instructions)
             {

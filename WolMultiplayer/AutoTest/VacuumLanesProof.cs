@@ -17,8 +17,6 @@ namespace WolMultiplayer.AutoTest
         private const float BeginSec = 1f, StartedSec = 0.2f, HostLaterSec = 0.8f, LookSec = 1.6f, FliesSec = 6f, Beside = 0.75f;
 
         private enum Step { Wait, Made, Held, Done }
-
-        private static readonly AccessTools.FieldRef<VacuumShot, List<Entity>> Holds = AccessTools.FieldRefAccess<VacuumShot, List<Entity>>("hitList");
         private Step _step;
         private float _from, _stepAt;
         private VacuumShot? _left, _right;
@@ -46,9 +44,9 @@ namespace WolMultiplayer.AutoTest
             return shot;
         }
 
-        private static void Touch(VacuumShot shot) => AccessTools.DeclaredMethod(typeof(VacuumShot), "GrabTargetOnContact").Invoke(shot, new object[] { Target });
+        private static void Touch(VacuumShot shot) => shot.GrabTargetOnContact(Target);
 
-        private static bool Has(VacuumShot? shot) => shot != null && Holds(shot).Contains(Target);
+        private static bool Has(VacuumShot? shot) => shot != null && shot.hitList.Contains(Target);
 
         private void Go(Step step, float now)
         {

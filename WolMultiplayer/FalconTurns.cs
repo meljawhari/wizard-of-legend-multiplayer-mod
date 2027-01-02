@@ -25,25 +25,19 @@ namespace WolMultiplayer
         }
 
         private static readonly List<Falcon> _falcons = new List<Falcon>();
-        private static readonly AccessTools.FieldRef<WindFalcon, int> Dives = AccessTools.FieldRefAccess<WindFalcon, int>("hitCount");
-        private static readonly AccessTools.FieldRef<WindFalcon, bool> GoesToTurn = AccessTools.FieldRefAccess<WindFalcon, bool>("repositioning");
-        private static readonly AccessTools.FieldRef<WindFalcon, Vector2> From = AccessTools.FieldRefAccess<WindFalcon, Vector2>("diveInitPos");
-        private static readonly AccessTools.FieldRef<WindFalcon, Vector2> To = AccessTools.FieldRefAccess<WindFalcon, Vector2>("diveTargetPos");
-        private static readonly AccessTools.FieldRef<WindFalcon, float> FarSquared = AccessTools.FieldRefAccess<WindFalcon, float>("diveReposDistSq");
-        private static readonly AccessTools.FieldRef<WindFalcon, float> NearSquared = AccessTools.FieldRefAccess<WindFalcon, float>("diveMinDistSq");
 
         private static void Patch(Harmony h)
         {
             GoneThings.Sweep(_falcons, falcon => falcon.It == null);
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(FalconTurns), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindFalcon), "Start"), postfix: Own(nameof(Started)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindFalcon), "Reposition"), prefix: Own(nameof(MayTurn)), postfix: Own(nameof(HasTurned)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindFalcon), nameof(WindFalcon.Start)), postfix: Own(nameof(Started)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindFalcon), nameof(WindFalcon.Reposition)), prefix: Own(nameof(MayTurn)), postfix: Own(nameof(HasTurned)));
         }
 
 #if DEBUG
         internal static int TurnedAlone, WaitedInSilenceMs; // for crate-shot: turns without the host's word, and how long nothing had come from the host at most as one waited
         internal static readonly Dictionary<int, Vector2> Turned = new Dictionary<int, Vector2>(); // for crate-shot, which empties it: where each turn was
-        internal static int DivesOf(WindFalcon it) => Dives(it);
+        internal static int DivesOf(WindFalcon it) => it.hitCount;
 #endif
 
         private static void OnSceneLoaded(string scene) => _falcons.Clear();
@@ -73,10 +67,10 @@ namespace WolMultiplayer
         {
             if (!NetManager.IsConnected || NetManager.IsHost || !(Of(__instance) is Falcon falcon)) return true;
             Vector2 at = __instance.transform.position;
-            bool due = falcon.Waits || (at - From(__instance)).sqrMagnitude > FarSquared(__instance) || (at - To(__instance)).sqrMagnitude < NearSquared(__instance);
+            bool due = falcon.Waits || (at - __instance.diveInitPos).sqrMagnitude > __instance.diveReposDistSq || (at - __instance.diveTargetPos).sqrMagnitude < __instance.diveMinDistSq;
             // The host's game stood still for 1.5 s, and the five falcons of both guests turned alone every 0.6 s: 4.2 units beside at last (moments-4 2026-12-31_22-17-01, 294.8 s).
             float patience = HeldTurn.Patience(NetManager.LastRttMs) + HostsWord.Longer(falcon.Turn.Waited(Time.time));
-            var step = falcon.Turn.Next(Dives(__instance), due, Time.time, patience, out var there);
+            var step = falcon.Turn.Next(__instance.hitCount, due, Time.time, patience, out var there);
 #if DEBUG
             if (step == HeldTurn.Step.Alone) TurnedAlone++;
             if (step == HeldTurn.Step.Wait) WaitedInSilenceMs = Mathf.Max(WaitedInSilenceMs, NetManager.HostQuietMs(out _, out _));
@@ -96,18 +90,18 @@ namespace WolMultiplayer
             var place = new Vector3(there.X, there.Y, __instance.transform.position.z);
             __instance.transform.position = place;
             if (__instance.rigidbody2D != null) __instance.rigidbody2D.position = place;
-            To(__instance) = place; // it is there, so the game turns it now
-            Dives(__instance) = there.Nth;
+            __instance.diveTargetPos = place; // it is there, so the game turns it now
+            __instance.hitCount = there.Nth;
             return true;
         }
 
         private static void HasTurned(WindFalcon __instance)
         {
 #if DEBUG
-            if (Dives(__instance) >= 1 && !GoesToTurn(__instance) && !Turned.ContainsKey(Dives(__instance))) Turned[Dives(__instance)] = __instance.transform.position;
+            if (__instance.hitCount >= 1 && !__instance.repositioning && !Turned.ContainsKey(__instance.hitCount)) Turned[__instance.hitCount] = __instance.transform.position;
 #endif
-            if (!NetManager.IsConnected || !NetManager.IsHost || GoesToTurn(__instance) || !(Of(__instance) is Falcon falcon)) return;
-            int nth = Dives(__instance);
+            if (!NetManager.IsConnected || !NetManager.IsHost || __instance.repositioning || !(Of(__instance) is Falcon falcon)) return;
+            int nth = __instance.hitCount;
             if (nth < 1 || nth > byte.MaxValue) return;
             Vector2 at = __instance.transform.position, way = __instance.moveVector;
             NetManager.SendMsg(MsgType.Rebound, ReboundWire.Write(new Rebound

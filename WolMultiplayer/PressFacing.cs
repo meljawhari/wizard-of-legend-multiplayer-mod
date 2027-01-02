@@ -27,10 +27,10 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(PressFacing), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "GetInputVector", new[] { typeof(bool), typeof(bool), typeof(bool) }), prefix: Own(nameof(LooksWhereItsPlayerDid)), postfix: Own(nameof(DidNotAim)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.MeleeAttackState), "MovementCheck"), postfix: Own(nameof(DidNotStep)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.GetInputVector), new[] { typeof(bool), typeof(bool), typeof(bool) }), prefix: Own(nameof(LooksWhereItsPlayerDid)), postfix: Own(nameof(DidNotAim)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.MeleeAttackState), nameof(Player.MeleeAttackState.MovementCheck)), postfix: Own(nameof(DidNotStep)));
             // These ask in every frame, only to show the aim. They turn nobody.
-            h.Patch(AccessTools.DeclaredMethod(typeof(PlayerMarker), "Update"), prefix: Own(nameof(BeginsToShow)), finalizer: Own(nameof(HasShown)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PlayerMarker), nameof(PlayerMarker.Update)), prefix: Own(nameof(BeginsToShow)), finalizer: Own(nameof(HasShown)));
             h.Patch(AccessTools.DeclaredMethod(AccessTools.Inner(typeof(LaserSightItem), "<FollowAimVector>c__Iterator0"), "MoveNext"), prefix: Own(nameof(BeginsToShow)), finalizer: Own(nameof(HasShown)));
         }
 

@@ -1,0 +1,198 @@
+# Every place of the mod that still reads, writes or calls something by reflection or by its name, and why the source does not simply name it. The game's private parts count as public for the
+# mod (Publicize in WolMultiplayer.csproj), so for a field or method of the game that is the rule. What is only handed to Harmony, to be patched or looked for, is not in here.
+# tools/PatchCheck/Reflected.cs looks through the finished mod, both builds: a place without a line is a fault, and so is a line without its place.
+# method of the mod (also for its lambdas and steps)	the parts, or "any"	class	why
+# Classes: runtime = the type or the field is known only as the mod runs; step = made by the compiler, without a name in C#; library = private in another library than the game's;
+# readonly = C# writes no such field; engine = the engine calls it by its name; patch = goes to Harmony in a way that the check does not follow; check = the other opinion of a check;
+# worse = possible, but worse than it is. Whoever finds a good way for one of those takes the line out.
+ArcanaMeets.Do	any	worse	the table of the kinds of arcana names up to four parts of each of its classes, which are read, written and called in a dozen places: a getter and a setter for each would be over 100 lambdas, and PatchCheck (MetOther.cs) reads the table
+ArcanaMeets.FollowCast	any	worse	the table of the kinds of arcana names up to four parts of each of its classes, which are read, written and called in a dozen places: a getter and a setter for each would be over 100 lambdas, and PatchCheck (MetOther.cs) reads the table
+ArcanaMeets.IsOn	any	worse	the table of the kinds of arcana names up to four parts of each of its classes, which are read, written and called in a dozen places: a getter and a setter for each would be over 100 lambdas, and PatchCheck (MetOther.cs) reads the table
+ArcanaMeets.Marked	any	worse	the table of the kinds of arcana names up to four parts of each of its classes, which are read, written and called in a dozen places: a getter and a setter for each would be over 100 lambdas, and PatchCheck (MetOther.cs) reads the table
+ArcanaMeets.Meets	any	worse	the table of the kinds of arcana names up to four parts of each of its classes, which are read, written and called in a dozen places: a getter and a setter for each would be over 100 lambdas, and PatchCheck (MetOther.cs) reads the table
+ArcanaMeets.TakeBack	any	worse	the table of the kinds of arcana names up to four parts of each of its classes, which are read, written and called in a dozen places: a getter and a setter for each would be over 100 lambdas, and PatchCheck (MetOther.cs) reads the table
+Asked`1..cctor	any	runtime	makes one delegate for each type of value of the game's generic GetValue
+AttackBeats.LayoutOf	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+AttackDice.IdleBegins	any	runtime	the class is whatever comes, and only some of them have such a field or state
+AttackDice.RollsOf	any	runtime	the class is whatever comes, and only some of them have such a field or state
+AttackMeetsProof..ctor	any	patch	Debug only: the methods are only handed to Harmony, from a list that holds more than they
+AttackMeetsProof.Is	any	worse	Debug only: one line for each step in a long table names the clock or mark of its attack: a lambda beside each name would say everything twice
+AttackMeetsProof.StandStill	any	worse	Debug only: one line for each step in a long table names the clock or mark of its attack: a lambda beside each name would say everything twice
+AttackMeetsProof.TryPart	any	worse	Debug only: one line for each step in a long table names the clock or mark of its attack: a lambda beside each name would say everything twice
+AttackMeetsProof.WindupIsOver	any	worse	Debug only: one line for each step in a long table names the clock or mark of its attack: a lambda beside each name would say everything twice
+AttackTouchSync.FsmOfPresent	any	runtime	the class is whatever comes, and only some of them have such a field or state
+AttackTouchSync.MayBeOfState	MulticastDelegate.prev?library	library	private in BepInEx, Harmony, MonoMod or the .NET of the game, which are not publicized
+BodySigns.Look	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+BossFightJoin.CutIntro	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+BossSpeechProof.GameStepsToo	any	step	Debug only: steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+CardShuffleSync.StepPostfix	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+CardShuffleSync.StepPrefix	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+CastMakers.Before	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+CastMakers.OwnerOf	any	runtime	the class is whatever comes, and only some of them have such a field or state
+CastThings.MadeBy	any	worse	a table of 48 makers and what each keeps its thing in, which is also read as names: 48 lambdas beside the names would say everything twice
+CastThings.SecondMadeBy	any	worse	a table of 48 makers and what each keeps its thing in, which is also read as names: 48 lambdas beside the names would say everything twice
+CastThings.StopHeldBy	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+CastThings.get_Kinds	any	worse	a table of 48 makers and what each keeps its thing in, which is also read as names: 48 lambdas beside the names would say everything twice
+CaughtProof.Flashes	any	step	Debug only: steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+CodeTokens..cctor	any	runtime	reads all instructions that .NET has, by going through OpCodes
+CrossingProof.Obey	any	runtime	Debug only: finds a class by the name that an order or the plan gives
+DashEndPlace..cctor	any	worse	the table names for each dash the field with what it leaves, and PatchCheck (Leaving.cs) reads the names
+DashEndPlace.HeldBy	any	worse	the table names for each dash the field with what it leaves, and PatchCheck (Leaving.cs) reads the names
+DashEndPlace.PatchParts	any	patch	the methods are only handed to Harmony, from a list that holds more than they
+Device.Build	ActionElementMap._elementIdentifierId?library	library	Debug only: private in the library for controllers, in BepInEx or in .NET, which are not publicized
+Device.Build	ActionElementMap._keyboardKeyCode?library	library	Debug only: private in the library for controllers, in BepInEx or in .NET, which are not publicized
+Device.Build	UserData.customControllers?library	library	Debug only: private in the library for controllers, in BepInEx or in .NET, which are not publicized
+Device.Tell	any	library	Debug only: private in the library for controllers, in BepInEx or in .NET, which are not publicized
+EndingSync.WakeUpPostfix	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+EndingSync.WakeUpPrefix	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+EnemyStateSync.LetSound	any	engine	the engine calls a sound of the picture by the name that the picture gives it, and so does this
+EnemyThrows.Begins	any	worse	the class is the one that declares the patched method: a switch over every thrower would be longer and would miss a new one
+F4HardDrop.TryAbortClientSocket	any	library	Debug only: private in the library for controllers, in BepInEx or in .NET, which are not publicized
+FaultPoints.CutsceneStep	any	step	Debug only: steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+FriendShots.EndsPlainly	any	runtime	only asks which class the method is from that runs for this shot
+GoneThings.IsGone	any	runtime	the class is whatever comes, and only some of them have such a field or state
+GuestGeneratePatch.Postfix	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+HeldCastsProof.ListensLate	any	step	Debug only: steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+HeldCastsProof.WatchHand	any	worse	Debug only: any of the shots that a hand can hold, five classes, as in TouchUndo
+HeldGraph.In	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldMemory.Begin	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldMemory.EachRoot	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldMemory.OldWizards	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldMemory.TellTexts	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldShots.LetGo	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+HeldThings.CountOf	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldThings.EachGone	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldThings.Gone	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldThings.Holds	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldThings.ListsOf	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldThings.Look	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldThings.Names	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldThings.Remember	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldThings.StillThere	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HeldWalk.In	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+HelpersProof.Step	any	runtime	Debug only: finds a class by the name that an order or the plan gives
+HelpersProof.Watch	any	runtime	Debug only: finds a class by the name that an order or the plan gives
+Hook`1.get_Call	any	runtime	the mod looks for its own features by their attribute and calls each by a delegate
+InputInjector.WaitBehindMenu	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+Invariants.FindQueues	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+LandingCutProof.HoldThem	any	patch	Debug only: the methods are only handed to Harmony, from a list that holds more than they
+LastGuard.StaysAsOnHost	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+LastGuardProof.Begun	any	step	Debug only: steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+LastWalls.ShowsOnlyTheSpark	any	runtime	only asks which class the method is from that runs for this shot
+LeapPlaces.Fields	any	worse	the places of each leap are read and written, a getter and a setter for each, and PatchCheck compares the names
+LeapPlaces.Glides	any	worse	the places of each leap are read and written, a getter and a setter for each, and PatchCheck compares the names
+LeapPlaces.GoalOf	any	worse	the places of each leap are read and written, a getter and a setter for each, and PatchCheck compares the names
+LeapPlaces.WayOf	any	worse	the places of each leap are read and written, a getter and a setter for each, and PatchCheck compares the names
+LogBehind.Take	DiskLogListener.LogWriter?library	library	Debug only: private in the library for controllers, in BepInEx or in .NET, which are not publicized
+LoopSounds.LetGo	any	worse	29 places of the game keep a source of sound, each in a field of its own that is read and emptied: 58 lambdas
+LostTimeSync.OfTheRest	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+MenuDevicesProof.RowDef	any	runtime	Debug only: reads a part of the mod itself, whose class is private
+MenuDriver.Get	any	runtime	Debug only: reads a part of the mod itself, whose class is private
+MenuDriver.Static	any	runtime	Debug only: reads a part of the mod itself, whose class is private
+MenuUse.PlaceMissing	any	worse	Debug only: goes through the keepers of the menus by their class
+ModFeatures.Bind	T.Invoke?library	runtime	the mod looks for its own features by their attribute and calls each by a delegate
+ModFeatures.Bind	any	runtime	the mod looks for its own features by their attribute and calls each by a delegate
+ModFeatures.DiscoverAndInit	any	runtime	the mod looks for its own features by their attribute and calls each by a delegate
+ModeWatch.Tick	any	runtime	Debug only: goes through all fields of a class of the game to compare every one of them
+MomentWatch.Numbers	any	runtime	Debug only: goes through all fields of a class of the game to compare every one of them
+OwnClocks.Set	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+OwnKicksProof.ClockOf	any	worse	Debug only: one line for each step in a long table names the clock or mark of its attack: a lambda beside each name would say everything twice
+Pair.FirstLasts	any	worse	four kinds of thing with three clocks or times each, which StandingThings reads as fields too
+PatchMemory..cctor	PatchManager.MethodPatchers?library	library	private in BepInEx, Harmony, MonoMod or the .NET of the game, which are not publicized
+PatchMemory..cctor	any	library	private in BepInEx, Harmony, MonoMod or the .NET of the game, which are not publicized
+PatchMemory.Kept	ManagedMethodPatcher.hookBody?library	library	Debug only: private in BepInEx, Harmony, MonoMod or the .NET of the game, which are not publicized
+PatchMemory.Release	ManagedMethodPatcher.hookBody?library	library	private in BepInEx, Harmony, MonoMod or the .NET of the game, which are not publicized
+PatchOnce..cctor	Detour._DetourMap?library	library	private in BepInEx, Harmony, MonoMod or the .NET of the game, which are not publicized
+PatchOnce..cctor	ILHook._Map?library	library	private in BepInEx, Harmony, MonoMod or the .NET of the game, which are not publicized
+PatchOnce.FindManipulate	HarmonyManipulator.Manipulate?library	library	private in BepInEx, Harmony, MonoMod or the .NET of the game, which are not publicized
+PickupSyncPatch.OwnerOf	any	runtime	the class is whatever comes, and only some of them have such a field or state
+PlatStoreProof.BeforeTakeBack	any	runtime	Debug only: reads a part of the mod itself, whose class is private
+PlayerNames.SteamName	any	worse	a copy of the game without Steam has no such class: named directly, the whole method would fail as it is compiled instead of finding nothing
+Plugin.Awake	GameController.maxPlayerCount	readonly	static readonly in the game: C# writes none of those, publicized or not
+PoolUses.ToSearch	any	runtime	Debug only: looks through the methods of many classes for those that call something
+PrivateAccessProof.Bare	any	runtime	Debug only: makes an object of the class that is asked for
+PrivateAccessProof.Call	AchievementManager.DefeatedIceBoss LightningBoss.LightningBossTeleStrikeState.GetPingPong	check	Debug only: private-access compares what the direct way says with what reflection says
+PrivateAccessProof.Value	FixedSizeQueue`1.index SoundManager.baseFormat	check	Debug only: private-access compares what the direct way says with what reflection says
+Recipe.ClockAt	any	runtime	works by a recipe that was made from all fields of whatever class of the game comes
+RecorderHooks.FlashBegins	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+RefusedAttacks.IsPooled	any	runtime	the class is whatever comes, and only some of them have such a field or state
+RefusedCasts.BuffGoesOn	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+RelicChanceProof.CheckBonus	CritAfterEvade.SetModStatus DamageOnStageLoad.SetModStatus FreeDashChargesOnKillChance.SetModStatus	worse	Debug only: goes through the relics of ShortBonuses: a new one is tested without a line here
+RelicChanceProof.CheckBonus	CritAfterEvade.staticID DamageOnStageLoad.staticID DefenseUpOnTakeDamage.staticID FreeDashChargesOnKillChance.staticID MoveSpeedUpPerCD.staticID	worse	Debug only: goes through the relics of ShortBonuses: a new one is tested without a line here
+RelicChanceProof.CheckBonus	any	worse	Debug only: goes through the relics of ShortBonuses: a new one is tested without a line here
+RoomNpcsProof.ThatRoom	any	worse	Debug only: the room has the name of the person that the order gives
+RoundBellProof.BeforeCountStep	any	step	Debug only: steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+SaveIsolationProof.CheckPresets	any	runtime	Debug only: makes an object of the class that is asked for
+SaveShape.Targets	GameDataManager.LoadChaosData GameDataManager.ResetAllData GameDataManager.Save	patch	the methods are only handed to Harmony, from a list that holds more than they
+ScenarioAttribute.Create	any	runtime	Debug only: makes an object of the class that is asked for
+SceneThings.PatchParts	any	runtime	Debug only: finds a class by the name that an order or the plan gives
+SecondPresses.HasListened	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+SecondPresses.IsSetOff	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+SecondPresses.Listens	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+SessionEndProof.LeaveTraces	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+SessionResidue.Memory	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+SessionResidue.Show	any	runtime	Debug only: goes through all static fields, or through all that a thing holds, to find what stays in memory
+ShopSoundsProof.OwnSource	any	worse	Debug only: asks the table of LoopSounds for the field, as the mod does
+ShotTargetSync.CloudGoesOn	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+ShotTargetSync.CloudOf	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+ShotTargetSync.CloudStep	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+SignatureSlowMo.FreezeSteps	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+SimulatedInput.Start	ReInput.UserData?library	library	Debug only: private in the library for controllers, in BepInEx or in .NET, which are not publicized
+SoundRecorder.AskEnds	any	worse	Debug only: asks the table of LoopSounds for the field, as the mod does
+StandingThings.CategoryOf	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+StandingThings.ClocksOf	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+StandingThings.Describe	any	runtime	works by a recipe that was made from all fields of whatever class of the game comes
+StandingThings.Dress	any	runtime	works by a recipe that was made from all fields of whatever class of the game comes
+StandingThings.GoOn	any	runtime	works by a recipe that was made from all fields of whatever class of the game comes
+StandingThings.HeldBy	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+StandingThings.Hold	any	runtime	works by a recipe that was made from all fields of whatever class of the game comes
+StandingThings.IdOf	any	runtime	works by a recipe that was made from all fields of whatever class of the game comes
+StandingThings.IsOver	any	runtime	works by a recipe that was made from all fields of whatever class of the game comes
+StandingThings.LastsFor	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+StandingThings.Make	any	runtime	works by a recipe that was made from all fields of whatever class of the game comes
+StandingThings.OwnHealth	any	runtime	works by a recipe that was made from all fields of whatever class of the game comes
+StandingThings.OwnerOf	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+StandingThings.PrefabOf	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+StandingThings.Read	any	runtime	works by a recipe that was made from all fields of whatever class of the game comes
+StandingThings.Set	any	runtime	works by a recipe that was made from all fields of whatever class of the game comes
+StandingThings.Take	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+StatReader.Numbers	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+SteamApi.TryCreate	any	worse	a copy of the game without Steam has no such class: named directly, the whole method would fail as it is compiled instead of finding nothing
+SteamAway.Fault	any	worse	Debug only: throws a clear word if one of the places is missing and the caller ends the game then: nothing may reach the real save or Steam
+SteamAway.Install	GameDataManager.steamIDStr InitialLoad.useSteamManager SteamManager	worse	Debug only: throws a clear word if one of the places is missing and the caller ends the game then: nothing may reach the real save or Steam
+StepShots.AllBlasts	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+StepShots.SetsUpNow	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+StepShots.StepOf	any	runtime	Debug only: looks through the methods of many classes for those that call something
+StepWays.TornadoCame	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+StepWays.TornadoMayCome	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+StepsCutProof.ShootsOff	SpeedUp	engine	Debug only: the engine has no other way to call a method later
+StormPace.MakesUp	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+StormTurns.StandsBack	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+SyncRecorder.ThrownBy	any	runtime	the class is whatever comes, and only some of them have such a field or state
+TargetGoneProof.Obey	any	runtime	Debug only: finds a class by the name that an order or the plan gives
+TitleTwice.HasBegun	ModFeatureAttribute.Init?library	runtime	Debug only: reads a part of the mod itself, whose class is private
+TouchUndo.Field	any	runtime	the class is whatever comes, and only some of them have such a field or state
+TouchUndo.GoOn	any	runtime	the class is whatever comes, and only some of them have such a field or state
+TouchUndo.Is	any	runtime	the class is whatever comes, and only some of them have such a field or state
+TouchUndo.Remember	any	runtime	the class is whatever comes, and only some of them have such a field or state
+TutorialSync.AdventurePrefix	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+TutorialSync.WakeUpPrefix	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+VersusRound.AfterCount	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+VersusRound.AfterStep	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+VersusRound.BeforeCount	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+VersusRound.BeforeStep	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+VersusRound.HangCutToken	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+WallPlaces.LookAtClouds	any	step	Debug only: steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+WallPlaces.MiddleMoved	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+WallPlaces.StormStep	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+WallReach.HeldBy	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+WallReach.Holder	any	runtime	the class is whatever comes, and only some of them have such a field or state
+WallReach.HoldsPlace	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+WallReach.Rewrite	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+WallReach.ToSearch	any	runtime	Debug only: looks through the methods of many classes for those that call something
+WavePieces.Of	any	runtime	goes through all fields of whatever class of the game comes, and picks them by their type
+WavesMeet.AttackOf	any	runtime	the class is whatever comes, and only some of them have such a field or state
+WavesMeet.BeginReturn	any	step	steps of a coroutine: its class and fields ($PC, $this and the like) are made by the compiler, and C# has no name for them
+WizardLook.Relic	any	runtime	Debug only: goes through all fields of a class of the game to compare every one of them
+WizardLook.StatsOf	any	runtime	Debug only: goes through all fields of a class of the game to compare every one of them
+WizardLook.Team	any	worse	Debug only: a table of flags that the whole group shares

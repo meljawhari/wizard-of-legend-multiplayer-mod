@@ -15,7 +15,7 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(FireArc), "Start"), postfix: new HarmonyMethod(typeof(ArcBursts), nameof(FliesAnew)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FireArc), nameof(FireArc.Start)), postfix: new HarmonyMethod(typeof(ArcBursts), nameof(FliesAnew)));
             GoneThings.Sweep(_burstAt, (arc, _) => arc == null);
         }
 

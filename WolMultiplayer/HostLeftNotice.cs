@@ -41,7 +41,7 @@ namespace WolMultiplayer
     }
 
     // The game quits by killing its own process, so nothing that runs at a normal exit does.
-    [HarmonyPatch(typeof(GameController), "Quit")]
+    [HarmonyPatch(typeof(GameController), nameof(GameController.Quit))]
     internal static class QuitGoodbyePatch
     {
         [HarmonyPrefix]
@@ -50,7 +50,7 @@ namespace WolMultiplayer
 
     // A guest who goes to the title screen leaves the session. The host's own way back to the title
     // is different: it takes everybody along, to the lobby.
-    [HarmonyPatch(typeof(GameController), "LoadLevel")]
+    [HarmonyPatch(typeof(GameController), nameof(GameController.LoadLevel))]
     internal static class GuestToTitlePatch
     {
         // Before the patches that ask whether we are connected.

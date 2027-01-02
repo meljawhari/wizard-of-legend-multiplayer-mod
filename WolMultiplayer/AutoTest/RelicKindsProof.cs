@@ -80,7 +80,7 @@ namespace WolMultiplayer.AutoTest
             InputCapture.SetScriptedProvider(Poll);
             GuestClaims.BelieveAll = true; // the guest gives itself the arcana of the step
             foreach (var type in new[] { typeof(OnBasicAirTwisterItem), typeof(OnBasicEarthDrillItem), typeof(OnBasicFireArcItem), typeof(OnBasicLightningStrikeItem), typeof(OnBasicWaterShotItem) })
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(type, "CreateItemEffect"), postfix: new HarmonyMethod(typeof(RelicKindsProof), nameof(RelicShoots)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(type, nameof(OnBasicWaterShotItem.CreateItemEffect)), postfix: new HarmonyMethod(typeof(RelicKindsProof), nameof(RelicShoots)));
             ShotsMeet.TakenByWord = PutOutByWord;
             NegateProjectiles.globalNegateEventHandlers += (by, touched, one, category) =>
             {
@@ -401,7 +401,7 @@ namespace WolMultiplayer.AutoTest
                     foreach (int slot in new[] { 0, Guest })
                         for (int again = 0; again < 5 && Wizard(slot).inventory.itemDict.Count > 0; again++) // a set or a group may leave a part behind
                             foreach (string id in Wizard(slot).inventory.itemDict.Keys.ToList()) Wizard(slot).inventory.RemoveItem(id, true, false);
-                    if (_resetChance is float had) ResetChance.SetValue(null, had);
+                    if (_resetChance is float had) ResetCDChance.resetChance = had;
                     _resetChance = null;
                 }
                 if (AllFree) Answer(order, "bare");
@@ -444,21 +444,16 @@ namespace WolMultiplayer.AutoTest
             PlayerConfigSync.Hurry();
         }
 
-        private static readonly AccessTools.FieldRef<MagicianHat, float> HatChance = AccessTools.FieldRefAccess<MagicianHat, float>("empowerChance");
-        private static readonly AccessTools.FieldRef<OnBasicUseItem, float> OnBasicChance = AccessTools.FieldRefAccess<OnBasicUseItem, float>("activationChance");
-        private static readonly AccessTools.FieldRef<EleArcanaUnlockCountItem, NumVarStatMod> WaterChance = AccessTools.FieldRefAccess<EleArcanaUnlockCountItem, NumVarStatMod>("chanceMod");
-        private static readonly System.Reflection.FieldInfo ResetChance = AccessTools.Field(typeof(ResetCDChance), "resetChance");
-
         private void RaiseChance(Player wizard)
         {
             if (!wizard.inventory.itemDict.TryGetValue(_row!.Relic, out var relic)) return;
-            if (relic is MagicianHat hat) HatChance(hat) = HalfChance; // the set is one too
-            else if (relic is OnBasicUseItem onBasic) OnBasicChance(onBasic) = BasicChance;
-            else if (relic is WaterArcanaCountItem water) WaterChance(water).modValue = HalfChance;
+            if (relic is MagicianHat hat) hat.empowerChance = HalfChance; // the set is one too
+            else if (relic is OnBasicUseItem onBasic) onBasic.activationChance = BasicChance;
+            else if (relic is WaterArcanaCountItem water) water.chanceMod.modValue = HalfChance;
             else if (relic is ResetCDChance && _resetChance == null)
             {
-                _resetChance = (float)ResetChance.GetValue(null);
-                ResetChance.SetValue(null, HalfChance);
+                _resetChance = ResetCDChance.resetChance;
+                ResetCDChance.resetChance = HalfChance;
             }
         }
 

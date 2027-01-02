@@ -19,7 +19,7 @@ namespace WolMultiplayer
         private static bool _own; // while the mod gives one that the own wizard has earned
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(BossRoomEventHandler), "CheckForPerfectFight"),
+            h.Patch(AccessTools.Method(typeof(BossRoomEventHandler), nameof(BossRoomEventHandler.CheckForPerfectFight)),
                 postfix: new HarmonyMethod(typeof(OwnAchievements), nameof(FightIsOver)));
 
         /// <summary>Asked before every one, by the save protection.</summary>

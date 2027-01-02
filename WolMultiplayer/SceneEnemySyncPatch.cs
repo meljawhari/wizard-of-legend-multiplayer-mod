@@ -68,9 +68,9 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(FSM), "ChangeState"),
+            h.Patch(AccessTools.Method(typeof(FSM), nameof(FSM.ChangeState)),
                 prefix: new HarmonyMethod(typeof(SceneEnemySync), "ChangeStatePrefix"));
-            h.Patch(AccessTools.Method(typeof(Enemy), "Start"),
+            h.Patch(AccessTools.Method(typeof(Enemy), nameof(Enemy.Start)),
                 postfix: new HarmonyMethod(typeof(SceneEnemySync), "EnemyStartPostfix"));
 
             // The host may have played on alone before the first guest came.
@@ -208,18 +208,16 @@ namespace WolMultiplayer
     {
         private static void Patch(Harmony h)
         {
-            Block(h, typeof(Enemy.SummonState), "SummonEnemy");
-            Block(h, typeof(SuperSummoner.SuperSummonerSummonState), "SummonOrbFamiliar");
-            h.Patch(AccessTools.Method(typeof(SuperRogue), "SummonClone"), prefix: new HarmonyMethod(typeof(GuestSummonBlock), nameof(ClonePrefix)),
+            Block(h, typeof(Enemy.SummonState), nameof(Enemy.SummonState.SummonEnemy));
+            Block(h, typeof(SuperSummoner.SuperSummonerSummonState), nameof(SuperSummoner.SuperSummonerSummonState.SummonOrbFamiliar));
+            h.Patch(AccessTools.Method(typeof(SuperRogue), nameof(SuperRogue.SummonClone)), prefix: new HarmonyMethod(typeof(GuestSummonBlock), nameof(ClonePrefix)),
                     postfix: new HarmonyMethod(typeof(GuestSummonBlock), nameof(CloneIsPut)));
-            Block(h, typeof(FinalBoss.FinalBossChaosSummonState), "SpawnLaserOrb");
-            Block(h, typeof(LightningBoss.LightningBossShockBlenderState), "SummonMetalOrb");
+            Block(h, typeof(FinalBoss.FinalBossChaosSummonState), nameof(FinalBoss.FinalBossChaosSummonState.SpawnLaserOrb));
+            Block(h, typeof(LightningBoss.LightningBossShockBlenderState), nameof(LightningBoss.LightningBossShockBlenderState.SummonMetalOrb));
         }
 
         private static void Block(Harmony h, Type type, string method) =>
             h.Patch(AccessTools.Method(type, method), prefix: new HarmonyMethod(typeof(GuestSummonBlock), "Prefix"));
-
-        private static readonly AccessTools.FieldRef<SuperRogue, List<Rogue>> Clones = AccessTools.FieldRefAccess<SuperRogue, List<Rogue>>("cloneList");
 
         internal static bool Prefix() => !NetManager.IsConnected || NetManager.IsHost;
 
@@ -230,7 +228,7 @@ namespace WolMultiplayer
             if (Prefix())
             {
                 // The one that it takes if it has as many as it may have.
-                foreach (var clone in Clones(__instance))
+                foreach (var clone in __instance.cloneList)
                 {
                     if (clone == null) continue;
                     __state = new KeyValuePair<Rogue, Vector2>(clone, clone.transform.position);

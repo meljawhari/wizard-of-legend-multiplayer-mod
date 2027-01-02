@@ -34,8 +34,6 @@ namespace WolMultiplayer.Diagnostics
         private const int FloorSquare = 16;       // tiles; about what is on the screen
         private const float PictureSteps = 65536; // finer than a pixel of any tile set
         private const uint HashStart = 2166136261;
-        private static readonly AccessTools.FieldRef<Enemy.LungeState, string> LungesWith =
-            AccessTools.FieldRefAccess<Enemy.LungeState, string>("attackSkillID");
         private const int RingMaxRecords = 100000;
         private const string DeadState = "Dead";
 
@@ -1124,7 +1122,7 @@ namespace WolMultiplayer.Diagnostics
         // the middle of its lunge does so elsewhere.
         private static bool IsPutBack(Attack attack, AttackInfo info) =>
             attack.entityScript is Enemy enemy && attack == enemy.attack && enemy.fsm != null && enemy.fsm.currentState is Enemy.LungeState lunge
-            && info.skillID == enemy.attackSkillID && info.skillID != LungesWith(lunge);
+            && info.skillID == enemy.attackSkillID && info.skillID != lunge.attackSkillID;
 
         // With the direction in which it flies, and the one that the archer's line showed until now.
         internal static void ArrowShot(Enemy archer, Projectile? arrow)
@@ -1213,7 +1211,7 @@ namespace WolMultiplayer.Diagnostics
 
         internal static void OrbBursts(OrbMetalFamiliar.BurstAttackState __instance) => Orb(__instance.parent as OrbMetalFamiliar, "burst");
 
-        internal static void OrbGone(OrbMetalFamiliar.MetalDeadState __instance) => Orb(__instance.parent as OrbMetalFamiliar, "gone");
+        internal static void OrbGone(OrbMetalFamiliar.MetalDeadState __instance) => Orb(__instance.parent, "gone");
 
         // By the number that both screens know it by; 0 where it has none yet.
         private static void Orb(OrbMetalFamiliar? orb, string what)
@@ -1303,12 +1301,10 @@ namespace WolMultiplayer.Diagnostics
             EndRecorder.Watch("w" + N(_warnings), shown);
         }
 
-        private static readonly HarmonyLib.AccessTools.FieldRef<OverdriveEffects, Transform> WearerOf = HarmonyLib.AccessTools.FieldRefAccess<OverdriveEffects, Transform>("parentTrans");
-
         // The glow of a full meter goes after its wearer only later in the frame.
         internal static string HangsOn(Component effect, out Vector2 at)
         {
-            var follows = effect is ParticleEffect particles ? particles.followTransform : effect is OverdriveEffects glow ? WearerOf(glow) : null;
+            var follows = effect is ParticleEffect particles ? particles.followTransform : effect is OverdriveEffects glow ? glow.parentTrans : null;
             var body = (follows != null ? follows : effect.transform).GetComponentInParent<Entity>();
             at = body != null ? (Vector2)body.transform.position : Vector2.zero;
             return body != null ? OwnerKey(body) : "";

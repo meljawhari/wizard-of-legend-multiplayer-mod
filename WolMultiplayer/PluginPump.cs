@@ -222,11 +222,8 @@ namespace WolMultiplayer
             try
             {
                 var ls = GameController.loadingScreen;
-                var board = ls != null
-                    ? Traverse.Create(ls).Field("gameProgressBoard").GetValue()
-                    : null;
-                if (board != null)
-                    Traverse.Create(board).Method("InitializeTierOrders").GetValue();
+                var board = ls != null ? ls.gameProgressBoard : null;
+                if (!ReferenceEquals(board, null)) board.InitializeTierOrders();
             }
             catch (Exception e)
             {
@@ -375,9 +372,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class PvpResetRelay
     {
-        private static readonly AccessTools.FieldRef<PvpController, bool> MatchInProgress =
-            AccessTools.FieldRefAccess<PvpController, bool>("matchInProgress");
-
         private static void Init(BepInEx.Configuration.ConfigFile cfg) =>
             NetManager.Handle(MsgType.PvpReset, OnReset);
 
@@ -391,15 +385,15 @@ namespace WolMultiplayer
             if (news.Kind != VersusNewsKind.Rematch) return;
             var ctrl = UnityEngine.Object.FindObjectOfType<PvpController>();
             if (ctrl == null) return;
-            if (MatchInProgress(ctrl))
+            if (ctrl.matchInProgress)
             {
                 Plugin.Log.LogInfo("[Pvp] own rematch question ended by the host's reset");
                 ctrl.StopAllCoroutines();
                 SoundManager.PlayBGM(string.Empty);
-                MatchInProgress(ctrl) = false;
+                ctrl.matchInProgress = false;
             }
             PvpMatchEnd.RelayDrivenReset = true;
-            try { AccessTools.Method(typeof(PvpController), "ResetStage").Invoke(ctrl, new object[] { true }); }
+            try { ctrl.ResetStage(true); }
             catch (Exception e) { Plugin.Log.LogError($"[Pvp] client ResetStage failed: {e.Message}"); }
             finally { PvpMatchEnd.RelayDrivenReset = false; }
             Plugin.Log.LogInfo("[Pvp] client ResetStage(full) applied from relay");

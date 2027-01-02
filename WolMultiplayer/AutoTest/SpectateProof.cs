@@ -235,7 +235,7 @@ namespace WolMultiplayer.AutoTest
             if (_noticed < 0 && _step >= Step.Ghost)
             {
                 _noticed = 0;
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(EmoteEmitter), "Emit"), postfix: new HarmonyMethod(typeof(SpectateProof), nameof(NoteSign)));
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(EmoteEmitter), nameof(EmoteEmitter.Emit)), postfix: new HarmonyMethod(typeof(SpectateProof), nameof(NoteSign)));
             }
             // Also before its step: a slow guest may get there only after the soul has been collected.
             if (!_sawSoul && _step >= Step.Ghost && _step <= Step.Soul) _sawSoul = AnySoul() && NoneCollected();
@@ -579,7 +579,7 @@ namespace WolMultiplayer.AutoTest
             if (!_hearsLost)
             {
                 _hearsLost = true;
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), prefix: new HarmonyMethod(typeof(SpectateProof), nameof(CountLost)));
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), prefix: new HarmonyMethod(typeof(SpectateProof), nameof(CountLost)));
                 if (!IsHost)
                 {
                     Diagnostics.SyncRecorder.StepApart("the word that the host's wizard is up again comes later on this screen");

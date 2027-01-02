@@ -13,16 +13,13 @@ namespace WolMultiplayer
     internal static class ClapPlace
     {
         private static readonly List<EarthClap> _struck = new List<EarthClap>();
-        private static System.Action<EarthClap> Impact = null!;
         private static bool _now;
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(655, "stone hand", Strike);
 
         private static void Patch(Harmony h)
         {
-            var impact = AccessTools.DeclaredMethod(typeof(EarthClap), "OnImpact");
-            h.Patch(impact, prefix: new HarmonyMethod(typeof(ClapPlace), nameof(AtTheEndOfTheFrame)));
-            Impact = (System.Action<EarthClap>)System.Delegate.CreateDelegate(typeof(System.Action<EarthClap>), impact);
+            h.Patch(AccessTools.DeclaredMethod(typeof(EarthClap), nameof(EarthClap.OnImpact)), prefix: new HarmonyMethod(typeof(ClapPlace), nameof(AtTheEndOfTheFrame)));
         }
 
         private static void OnSceneLoaded(string scene) => _struck.Clear();
@@ -41,7 +38,7 @@ namespace WolMultiplayer
             try
             {
                 for (int i = 0; i < _struck.Count; i++)
-                    if (_struck[i] != null) Impact(_struck[i]);
+                    if (_struck[i] != null) _struck[i].OnImpact();
             }
             finally
             {

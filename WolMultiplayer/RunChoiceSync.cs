@@ -26,16 +26,6 @@ namespace WolMultiplayer
             typeof(BossRushNpc), typeof(DifficultyNpc), typeof(RandomBuildNpc), typeof(EpicBeardWizardNpc), typeof(JewelerNpc), typeof(LoopNpc)
         };
 
-        private static readonly FieldInfo Harder = AccessTools.Field(typeof(DifficultyNpc), "difficultySet");
-        private static readonly FieldInfo RushPortal = AccessTools.Field(typeof(BossRushNpc), "bossRushTP");
-        private static readonly FieldInfo GoldReturn = AccessTools.Field(typeof(JewelerNpc), "goldReturn");
-        private static readonly FieldInfo JewelerEnd = AccessTools.Field(typeof(JewelerNpc), "endDialogIndex");
-        private static readonly FieldInfo LoopReady = AccessTools.Field(typeof(LoopNpc), "loopReady");
-        private static readonly FieldInfo LoopStarted = AccessTools.Field(typeof(LoopNpc), "loopStarted");
-        private static readonly FieldInfo ToTutorial = AccessTools.Field(typeof(MirrorNpc), "loadTutorial");
-        private static readonly MethodInfo OpenRushPortal = AccessTools.Method(typeof(BossRushNpc), "EnableTeleporter");
-        private static readonly MethodInfo InitiateLoop = AccessTools.Method(typeof(LoopNpc), "InitiateLoop");
-
         private static byte _taken; // guest: what the host said last
 
         // Guest: a yes that the host has not answered yet.
@@ -65,11 +55,11 @@ namespace WolMultiplayer
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(RunChoiceSync), name);
             foreach (Type seller in Sellers)
-                h.Patch(AccessTools.DeclaredMethod(seller, "HandleConditionalInteraction"),
+                h.Patch(AccessTools.DeclaredMethod(seller, nameof(LoopNpc.HandleConditionalInteraction)),
                     prefix: Own(nameof(StepPrefix)), postfix: Own(nameof(StepPostfix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(LoopNpc), "Exiting"), prefix: Own(nameof(LoopBeginsPrefix)));
-            h.Patch(AccessTools.Method(typeof(LoopNpc), "LoadLoop"), prefix: Own(nameof(HostLoadsPrefix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MirrorNpc), "Exiting"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(LoopNpc), nameof(LoopNpc.Exiting)), prefix: Own(nameof(LoopBeginsPrefix)));
+            h.Patch(AccessTools.Method(typeof(LoopNpc), nameof(LoopNpc.LoadLoop)), prefix: Own(nameof(HostLoadsPrefix)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MirrorNpc), nameof(MirrorNpc.Exiting)),
                 prefix: Own(nameof(MirrorPrefix)), postfix: Own(nameof(MirrorPostfix)));
         }
 
@@ -116,12 +106,22 @@ namespace WolMultiplayer
         {
             if (npc is RandomBuildNpc) return 3;
             if (npc is EpicBeardWizardNpc) return 8;
-            if (npc is JewelerNpc) return (int)JewelerEnd.GetValue(npc);
+            if (npc is JewelerNpc) return ((JewelerNpc)npc).endDialogIndex;
             return npc is LoopNpc ? 5 : 4;
         }
 
         internal static int CostOf(Npc npc) =>
-            (int)AccessTools.Field(npc.GetType(), npc is LoopNpc ? "platCost" : "cost").GetValue(npc);
+            npc switch
+            {
+                BossRushNpc rush => rush.cost,
+                DifficultyNpc harder => harder.cost,
+                RandomBuildNpc random => random.cost,
+                EpicBeardWizardNpc beard => beard.cost,
+                JewelerNpc jeweler => jeweler.cost,
+                LoopNpc loop => loop.platCost,
+                OutfitMerchantNpc merchant => merchant.cost,
+                _ => throw new ArgumentException($"{npc.GetType().Name} has no price")
+            };
 
         private static bool StepPrefix(Npc __instance, ref bool __result, out RunChoice __state)
         {
@@ -163,7 +163,7 @@ namespace WolMultiplayer
 
         private static void LoopBeginsPrefix(LoopNpc __instance)
         {
-            if (NetManager.HostsSession && (bool)LoopReady.GetValue(__instance)) TellDone(RunChoice.Loop, NetManager.OwnSlot);
+            if (NetManager.HostsSession && __instance.loopReady) TellDone(RunChoice.Loop, NetManager.OwnSlot);
         }
 
         private static bool HostLoadsPrefix() => !IsGuest;
@@ -171,14 +171,14 @@ namespace WolMultiplayer
         // The game loads the tutorial here, which a guest may not.
         private static void MirrorPrefix(MirrorNpc __instance, out bool __state)
         {
-            __state = (bool)ToTutorial.GetValue(__instance);
+            __state = __instance.loadTutorial;
             if (__state && NetManager.HostsSession) TellDone(RunChoice.Tutorial, NetManager.OwnSlot);
         }
 
         private static void MirrorPostfix(MirrorNpc __instance, bool __state)
         {
             if (!__state || !IsGuest) return;
-            ToTutorial.SetValue(__instance, false);
+            __instance.loadTutorial = false;
             NetManager.SendMsg(MsgType.HubChoice, RunChoiceWire.WriteYes(RunChoice.Tutorial));
         }
 
@@ -206,7 +206,7 @@ namespace WolMultiplayer
                 Add(RunChoice.Gold, JewelerNpc.goldTraded);
             }
             foreach (var npc in loops)
-                Add(RunChoice.Loop, (bool)LoopReady.GetValue(npc) || (bool)LoopStarted.GetValue(npc));
+                Add(RunChoice.Loop, npc.loopReady || npc.loopStarted);
             return taken;
         }
 
@@ -301,18 +301,18 @@ namespace WolMultiplayer
             {
                 case RunChoice.BossRush:
                     GameController.runModifier.AddMod(new RushRunMod());
-                    OpenRushPortal.Invoke(npc, null);
+                    ((BossRushNpc)npc).EnableTeleporter();
                     break;
                 case RunChoice.HardMode:
                     GameController.runModifier.AddMod(new HardRunMod());
-                    Harder.SetValue(null, true);
+                    DifficultyNpc.difficultySet = true;
                     break;
                 case RunChoice.RandomBuild:
                     GameController.runModifier.AddMod(new RandRunMod());
                     break;
                 case RunChoice.Gold:
                     JewelerNpc.goldTraded = true;
-                    Player.goldWallet.Deposit((int)GoldReturn.GetValue(npc)); // the guests' purse follows, see GoldBalance
+                    Player.goldWallet.Deposit(((JewelerNpc)npc).goldReturn); // the guests' purse follows, see GoldBalance
                     break;
                 case RunChoice.Loop:
                     StartLoop((LoopNpc)npc);
@@ -338,7 +338,7 @@ namespace WolMultiplayer
             switch (choice)
             {
                 case RunChoice.BossRush:
-                    Vector3 portal = ((GameObject)RushPortal.GetValue(npc)).transform.position;
+                    Vector3 portal = (((BossRushNpc)npc).bossRushTP).transform.position;
                     Sparkle(portal, 7);
                     Sparkle(portal + 2f * Vector3.up, 4);
                     Sparkle(portal + 1.5f * Vector3.left, 3);
@@ -381,14 +381,14 @@ namespace WolMultiplayer
         // As LoopNpc.Exiting, also while somebody else on this screen talks to it.
         private static void StartLoop(LoopNpc npc)
         {
-            if ((bool)LoopStarted.GetValue(npc)) return;
+            if (npc.loopStarted) return;
             if (IsOpen(npc)) CloseDialogue(npc);
             npc.player = null;
             npc.activationTrigger.enabled = false;
-            LoopReady.SetValue(npc, false);
-            LoopStarted.SetValue(npc, true);
+            npc.loopReady = false;
+            npc.loopStarted = true;
             GameController.PauseAllPlayers(true);
-            npc.StartCoroutine((System.Collections.IEnumerator)InitiateLoop.Invoke(npc, null));
+            npc.StartCoroutine(npc.InitiateLoop());
         }
 
         internal static bool IsOpen(Npc npc) =>
@@ -461,12 +461,12 @@ namespace WolMultiplayer
             if (RunChoices.Has(_taken, RunChoice.BossRush) && !mods.HasMod(Rush))
             {
                 mods.AddMod(new RushRunMod());
-                foreach (var npc in UnityEngine.Object.FindObjectsOfType<BossRushNpc>()) OpenRushPortal.Invoke(npc, null);
+                foreach (var npc in UnityEngine.Object.FindObjectsOfType<BossRushNpc>()) npc.EnableTeleporter();
             }
             if (RunChoices.Has(_taken, RunChoice.HardMode))
             {
                 if (!mods.HasMod(Hard)) mods.AddMod(new HardRunMod());
-                Harder.SetValue(null, true);
+                DifficultyNpc.difficultySet = true;
             }
             if (RunChoices.Has(_taken, RunChoice.RandomBuild) && !mods.HasMod(Random))
             {

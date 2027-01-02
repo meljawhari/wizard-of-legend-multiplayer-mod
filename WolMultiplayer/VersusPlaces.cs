@@ -17,14 +17,14 @@ namespace WolMultiplayer
         private const float WizardRadius = 0.5f;
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(PvpController), "ResetPlayers"),
+            h.Patch(AccessTools.Method(typeof(PvpController), nameof(PvpController.ResetPlayers)),
                 transpiler: new HarmonyMethod(typeof(VersusPlaces), nameof(OwnPlace)));
 
         // ResetPlayers: wizard.myOrigin = first player ? p1StartPos : p2StartPos. All that follows uses
         // myOrigin: the checkpoint, the move and the portal the wizard comes out of.
         private static IEnumerable<CodeInstruction> OwnPlace(IEnumerable<CodeInstruction> instructions)
         {
-            FieldInfo origin = AccessTools.Field(typeof(Entity), "myOrigin");
+            FieldInfo origin = AccessTools.Field(typeof(Entity), nameof(Entity.myOrigin));
             int changed = 0;
             foreach (CodeInstruction code in instructions)
             {
@@ -51,11 +51,8 @@ namespace WolMultiplayer
         internal static Vector2 Of(PvpController arena, int slot)
         {
             List<int> slots = Players();
-            return FairPlaces.Around(StartPos(arena, "p1StartPos"), StartPos(arena, "p2StartPos"), slots.Count, IsFree)[slots.IndexOf(slot)];
+            return FairPlaces.Around(arena.p1StartPos, arena.p2StartPos, slots.Count, IsFree)[slots.IndexOf(slot)];
         }
-
-        private static Vector2 StartPos(PvpController arena, string name) =>
-            (Vector3)AccessTools.Field(typeof(PvpController), name).GetValue(arena);
 
         // Everybody in the session, also those whose wizard this screen has not made yet.
         private static List<int> Players()

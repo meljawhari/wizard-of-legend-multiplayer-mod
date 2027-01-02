@@ -102,7 +102,7 @@ namespace WolMultiplayer
                         if (later.ReturnType == typeof(IEnumerator) && later.GetMethodBody() != null && later.GetParameters().Any(p => p.ParameterType == typeof(Vector2)))
                             h.Patch(later, postfix: handed);
             };
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonFireWall), "CreateFireWall"), postfix: new HarmonyMethod(typeof(WallReach), nameof(WallMade)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonFireWall), nameof(Player.SummonFireWall.CreateFireWall)), postfix: new HarmonyMethod(typeof(WallReach), nameof(WallMade)));
             yield return () =>
             {
                 if (asking.Count == 0) throw new InvalidOperationException("no arcana asks the walls");
@@ -314,7 +314,7 @@ namespace WolMultiplayer
             if (question.Who is Component self) Follow(self, question.From, old, right);
             // What stands right there, whether anybody holds it or not: a blizzard, a ward, a thunder wave that put itself there.
             var places = new List<Vector2> { old };
-            if (holder is Player.UseBoulderDrop drop) places.Add(old - InputOf(drop)); // its boulder begins that much short of the answer
+            if (holder is Player.UseBoulderDrop drop) places.Add(old - drop.inputVector); // its boulder begins that much short of the answer
             var standing = UnityEngine.Object.FindObjectsOfType<MonoBehaviour>()
                 .Where(one => places.Any(at => ((Vector2)one.transform.position - at).sqrMagnitude < Exactly) && one.GetComponentInParent<Entity>() == null
                     && !moved.Contains(one.transform) && !IsPieceOfAnother(one, question.Who))
@@ -409,8 +409,8 @@ namespace WolMultiplayer
         private static void FlamesGoOn(Transform thing, Vector2 place, Vector2 by)
         {
             var wave = thing.GetComponent<Wave>();
-            if (!(wave is FireWall || wave is FlameCrossWave) || LastPiece(wave) == Vector2.zero) return; // zero: it has not begun
-            if ((LastPiece(wave) - place).sqrMagnitude >= Exactly && (LastPiece(wave) - place - by).sqrMagnitude >= Exactly) LastPiece(wave) += by;
+            if (!(wave is FireWall || wave is FlameCrossWave) || wave.lastWavePosition == Vector2.zero) return; // zero: it has not begun
+            if ((wave.lastWavePosition - place).sqrMagnitude >= Exactly && (wave.lastWavePosition - place - by).sqrMagnitude >= Exactly) wave.lastWavePosition += by;
         }
 
         // What some have worked out from the answer by the time the word comes.
@@ -418,67 +418,45 @@ namespace WolMultiplayer
         {
             float before = (old - from).magnitude, after = (right - from).magnitude;
             // Where an air wave turns back: half a step short of the answer.
-            if (thing is AirWave wave && (WaveTurn(wave) + WaveStep(wave) * 0.5f - old).sqrMagnitude < Exactly) WaveTurn(wave) = right - WaveStep(wave) * 0.5f;
-            else if (thing is AirChannel channel && before > 0.01f && (ChannelEnd(channel) - right).sqrMagnitude < Exactly)
-                ChannelShare(channel) *= after / before; // how far of its full length the box reaches out
-            else if (thing is MortalCoil coil && (CoilEnd(coil) - right).sqrMagnitude < Exactly && CoilLength(coil) != 0f)
+            if (thing is AirWave wave && (wave.endPosition + wave.moveVector * 0.5f - old).sqrMagnitude < Exactly) wave.endPosition = right - wave.moveVector * 0.5f;
+            else if (thing is AirChannel channel && before > 0.01f && (channel.targetPosition - right).sqrMagnitude < Exactly)
+                channel.rangePercentage *= after / before; // how far of its full length the box reaches out
+            else if (thing is MortalCoil coil && (coil.lineEndPos - right).sqrMagnitude < Exactly && coil.lineLength != 0f)
             {
-                CoilLength(coil) = Vector2.Distance(CoilStart(coil), right);
-                var box = CoilBox(coil);
+                coil.lineLength = Vector2.Distance(coil.lineStartPos, right);
+                var box = coil.attackBox;
                 if (box != null && box.collider is BoxCollider2D line)
                 {
-                    box.transform.position = (CoilStart(coil) + right) * 0.5f;
-                    line.size = new Vector2(line.size.x, CoilLength(coil));
+                    box.transform.position = (coil.lineStartPos + right) * 0.5f;
+                    line.size = new Vector2(line.size.x, coil.lineLength);
                 }
             }
-            else if (thing is IonSpike spike && ((Vector2)SpikeEnd(spike) - right).sqrMagnitude < Exactly && SpikeLength(spike) != 0f)
+            else if (thing is IonSpike spike && ((Vector2)spike.attackEndPosition - right).sqrMagnitude < Exactly && spike.calcRange != 0f)
             {
-                Vector2 start = SpikeStart(spike), middle = (start + right) * 0.5f;
+                Vector2 start = spike.attackStartPosition, middle = (start + right) * 0.5f;
                 float length = Vector2.Distance(start, right);
-                SpikeMiddle(spike) = middle;
-                SpikeLength(spike) = length;
-                var box = SpikeBox(spike);
+                spike.attackPosition = middle;
+                spike.calcRange = length;
+                var box = spike.attackCollider;
                 box.size = new Vector2(box.size.x, length);
                 box.offset = new Vector2(0f, length * 0.5f);
-                SpikeSparks(spike).transform.position = middle;
+                spike.ionPartSys.transform.position = middle;
             }
             else if (thing is ShockLace lace)
             {
                 // The nodes that stand already hang on the lace and went with it. Their places for the streams between them did not.
-                var nodes = LaceNodes(lace);
+                var nodes = lace.vectorArr;
                 for (int i = 0; nodes != null && i < nodes.Length; i++)
                     if (nodes[i] != Vector2.zero) nodes[i] += right - old;
             }
         }
 
-        private static readonly AccessTools.FieldRef<AirWave, Vector2> WaveTurn = AccessTools.FieldRefAccess<AirWave, Vector2>("endPosition");
-        private static readonly AccessTools.FieldRef<Wave, Vector2> LastPiece = AccessTools.FieldRefAccess<Wave, Vector2>("lastWavePosition");
-        private static readonly AccessTools.FieldRef<Wave, Vector2> WaveStep = AccessTools.FieldRefAccess<Wave, Vector2>("moveVector");
-        private static readonly AccessTools.FieldRef<Player.SkillState, Vector2> InputOf = AccessTools.FieldRefAccess<Player.SkillState, Vector2>("inputVector");
-        private static readonly AccessTools.FieldRef<AirChannel, Vector2> ChannelEnd = AccessTools.FieldRefAccess<AirChannel, Vector2>("targetPosition");
-        private static readonly AccessTools.FieldRef<AirChannel, float> ChannelShare = AccessTools.FieldRefAccess<AirChannel, float>("rangePercentage");
-        private static readonly AccessTools.FieldRef<MortalCoil, Vector2> CoilStart = AccessTools.FieldRefAccess<MortalCoil, Vector2>("lineStartPos");
-        private static readonly AccessTools.FieldRef<MortalCoil, Vector2> CoilEnd = AccessTools.FieldRefAccess<MortalCoil, Vector2>("lineEndPos");
-        private static readonly AccessTools.FieldRef<MortalCoil, float> CoilLength = AccessTools.FieldRefAccess<MortalCoil, float>("lineLength");
-        private static readonly AccessTools.FieldRef<MortalCoil, Attack> CoilBox = AccessTools.FieldRefAccess<MortalCoil, Attack>("attackBox");
-        private static readonly AccessTools.FieldRef<IonSpike, Vector3> SpikeStart = AccessTools.FieldRefAccess<IonSpike, Vector3>("attackStartPosition");
-        private static readonly AccessTools.FieldRef<IonSpike, Vector3> SpikeEnd = AccessTools.FieldRefAccess<IonSpike, Vector3>("attackEndPosition");
-        private static readonly AccessTools.FieldRef<IonSpike, Vector2> SpikeMiddle = AccessTools.FieldRefAccess<IonSpike, Vector2>("attackPosition");
-        private static readonly AccessTools.FieldRef<IonSpike, float> SpikeLength = AccessTools.FieldRefAccess<IonSpike, float>("calcRange");
-        private static readonly AccessTools.FieldRef<IonSpike, BoxCollider2D> SpikeBox = AccessTools.FieldRefAccess<IonSpike, BoxCollider2D>("attackCollider");
-        private static readonly AccessTools.FieldRef<IonSpike, ParticleSystem> SpikeSparks = AccessTools.FieldRefAccess<IonSpike, ParticleSystem>("ionPartSys");
-        private static readonly AccessTools.FieldRef<ShatterStone, Vector2> StoneFrom = AccessTools.FieldRefAccess<ShatterStone, Vector2>("originPosition");
-        private static readonly AccessTools.FieldRef<ShatterStone, Vector2> StoneTo = AccessTools.FieldRefAccess<ShatterStone, Vector2>("risePosition");
-        private static readonly AccessTools.FieldRef<EarthShot, Vector2> RockFrom = AccessTools.FieldRefAccess<EarthShot, Vector2>("spawnPosition");
-        private static readonly AccessTools.FieldRef<EarthShot, Vector2> RockTo = AccessTools.FieldRefAccess<EarthShot, Vector2>("spawnOffset");
-        private static readonly AccessTools.FieldRef<ShockLace, Vector2[]> LaceNodes = AccessTools.FieldRefAccess<ShockLace, Vector2[]>("vectorArr");
-
         private static void Rewrite(object holder, Vector2 old, Vector2 right, List<KeyValuePair<object, FieldInfo>>? starts = null)
         {
             // These two rise from their place to another that they worked out from it as they began. With only the first put right they rose back to the old place.
             // Once it is right this no longer holds, so it is done once however often the word finds them.
-            if (holder is ShatterStone stone && (StoneFrom(stone) - old).sqrMagnitude < Exactly) StoneTo(stone) += right - old;
-            else if (holder is EarthShot rock && (RockFrom(rock) - old).sqrMagnitude < Exactly) RockTo(rock) += right - old;
+            if (holder is ShatterStone stone && (stone.originPosition - old).sqrMagnitude < Exactly) stone.risePosition += right - old;
+            else if (holder is EarthShot rock && (rock.spawnPosition - old).sqrMagnitude < Exactly) rock.spawnOffset += right - old;
             for (var type = holder.GetType(); type != null && type != typeof(object) && type != typeof(MonoBehaviour); type = type.BaseType)
                 foreach (var field in type.GetFields(Fields))
                     if (starts != null && starts.Exists(s => ReferenceEquals(s.Key, holder) && s.Value == field)) continue;

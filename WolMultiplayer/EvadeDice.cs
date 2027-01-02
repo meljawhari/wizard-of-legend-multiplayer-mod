@@ -26,8 +26,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class EvadeDice
     {
-        private static readonly AccessTools.FieldRef<Attack, Health> TargetOf = AccessTools.FieldRefAccess<Attack, Health>("targetHealth");
-        private static readonly AccessTools.FieldRef<Attack, AttackInfo> InfoOf = AccessTools.FieldRefAccess<Attack, AttackInfo>("onHitAtkInfo");
         private static readonly EvadeRolls _rolls = new EvadeRolls();
 
         // The strike that goes on right now and that the shared number let through. The game makes a new AttackInfo for each and hands the same one to Health.TakeDamage.
@@ -42,7 +40,7 @@ namespace WolMultiplayer
 #endif
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(Attack), "ExecuteAttack"), prefix: new HarmonyMethod(typeof(EvadeDice), nameof(StrikeBegins)),
+            h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.ExecuteAttack)), prefix: new HarmonyMethod(typeof(EvadeDice), nameof(StrikeBegins)),
                 finalizer: new HarmonyMethod(typeof(EvadeDice), nameof(StrikeEnds)), transpiler: new HarmonyMethod(typeof(EvadeDice), nameof(SharedNumbers)));
 
         // One strike can set off another within it: the burst of an orb.
@@ -85,19 +83,19 @@ namespace WolMultiplayer
         // The game's own number comes in, so its generator goes on as ever.
         private static float Number(float own, Attack attack)
         {
-            var target = TargetOf(attack);
+            var target = attack.targetHealth;
             if (target.evadeStat.CurrentValue <= 0f) return own;
 #if DEBUG
             if (OwnDice.HasValue) own = OwnDice.Value;
 #endif
             if (!NetManager.SessionActive || target.entityScript == null) return own;
-            int blow = BlowOf(attack, InfoOf(attack));
+            int blow = BlowOf(attack, attack.onHitAtkInfo);
             if (blow == 0)
             {
-                ThrottledLog.Info("evade-dice", $"[EvadeDice] {InfoOf(attack).skillID} has no number: own dice decide whether {target.name} evades");
+                ThrottledLog.Info("evade-dice", $"[EvadeDice] {attack.onHitAtkInfo.skillID} has no number: own dice decide whether {target.name} evades");
                 return own;
             }
-            _decided = InfoOf(attack);
+            _decided = attack.onHitAtkInfo;
             return _rolls.Next(blow, AttackDice.NumberOf(target.entityScript.gameObject));
         }
 

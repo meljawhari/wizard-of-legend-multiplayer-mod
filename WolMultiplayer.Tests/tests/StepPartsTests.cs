@@ -21,34 +21,49 @@ namespace WolMultiplayer.Tests
         // In the last two steps of a flight the game asks for the goal no more, so whoever changes the goal also says CountsToTheEnd. The others, each with its reason.
         private static readonly Dictionary<string, string> GoalsWithout = new Dictionary<string, string>
         {
-            ["AxeLanding.cs: Goal(__instance) = _goal.Value"] = "before the throw begins",
-            ["CaltropLanding.cs: Goal(__instance) = place"] = "before the throw begins",
-            ["CaltropLanding.cs: Goal(__instance) += Shift"] = "before the throw begins, test builds",
-            ["CaltropLanding.cs: Goal(caltrop) = place"] = "it lies already, and its body is moved there",
-            ["LeapStrike.cs: Goal(leap) = place"] = "the body of a copy goes by the host's places, not by the flight",
-            ["ThrowLanding.cs: Goal(item) = place"] = "before the throw begins",
-            ["ThrowLanding.cs: Goal(__instance) = from + (Goal(__instance) - from) * Lie"] = "as the throw begins, test builds",
-            ["ThrowLanding.cs: Goal(item) = goal"] = "it lies already, and its body is moved there",
+            ["AxeLanding.cs: __instance.targetPosition = _goal.Value"] = "before the throw begins",
+            ["CaltropLanding.cs: __instance.targetPosition = place"] = "before the throw begins",
+            ["CaltropLanding.cs: __instance.targetPosition += Shift"] = "before the throw begins, test builds",
+            ["CaltropLanding.cs: caltrop.targetPosition = place"] = "it lies already, and its body is moved there",
+            ["LeapStrike.cs: leap.targetPosition = place"] = "the body of a copy goes by the host's places, not by the flight",
+            ["ThrowLanding.cs: item.targetPosition = place"] = "before the throw begins",
+            ["ThrowLanding.cs: __instance.targetPosition = from + (__instance.targetPosition - from) * Lie"] = "as the throw begins, test builds",
+            ["ThrowLanding.cs: item.targetPosition = goal"] = "it lies already, and its body is moved there",
         };
+
+        // What else of the game has a field of this name. Where the field is written directly, only the variable tells one from the other.
+        private static readonly Dictionary<string, string> NothingThrown = new Dictionary<string, string>
+        {
+            ["ArcanaMeets.cs: state.targetPosition = target.hurtBoxTransform.position"] = "the place to which the wizard leaps along its vine",
+            ["EnemyStateSync.cs: teleport.targetPosition = target.position"] = "where an enemy that changes its place appears",
+            ["PhantomTargetSync.cs: lancer.targetPosition = new Vector2(word.X, word.Y)"] = "the phantom lancer's own, which its throw takes as it leaps",
+            ["PhantomTargetSync.cs: lancer.targetPosition = (Vector2)info.position + beside"] = "the same",
+        };
+
+        /// <summary>Each line that gives a thrown thing another goal, and the next line of code.</summary>
+        private static IEnumerable<(string Write, string Next)> GoalWrites(string code)
+        {
+            return Regex.Matches(code.Replace("\r\n", "\n"), @"(?<![\w.])([\w.]+(?:\([^()\n]*\))?\.targetPosition \+?= [^;\n]+);[^\n]*\n(?:[ \t]*//[^\n]*\n)*([^\n]*)").Select(m => (m.Groups[1].Value, m.Groups[2].Value));
+        }
 
         [Test]
         private static void AGoalChangedInFlightCountsToTheEnd()
         {
+            T.Equal("item.targetPosition = from + (item.targetPosition - from) | Next(item);", string.Join("; ",
+                GoalWrites("  item.targetPosition = from + (item.targetPosition - from);\n  // a word\n  Next(item);\n").Select(w => w.Write + " | " + w.Next.Trim())), "what is looked for");
+
             if (!(SuiteTests.Root() is string root)) { T.Skip("needs the repository"); return; }
             var found = new List<string>();
             int counted = 0;
             foreach (string file in Directory.GetFiles(Path.Combine(root, "WolMultiplayer"), "*.cs", SearchOption.AllDirectories).Where(f => !Regex.IsMatch(f, @"[\\/](obj|bin|AutoTest)[\\/]")))
             {
-                string code = File.ReadAllText(file).Replace("\r\n", "\n");
-                var name = Regex.Match(code, @"FieldRef<ThrownItem, Vector2> (\w+) = [^;]*""targetPosition""");
-                if (!name.Success) continue;
-                foreach (Match write in Regex.Matches(code, @"\b(" + name.Groups[1].Value + @"\((?:[^()\n]|\([^()\n]*\))*\) \+?= [^;\n]+);[^\n]*\n(?:[ \t]*//[^\n]*\n)*([^\n]*)"))
-                    if (write.Groups[2].Value.Contains("CountsToTheEnd(")) counted++;
-                    else found.Add(Path.GetFileName(file) + ": " + write.Groups[1].Value);
+                foreach (var (write, next) in GoalWrites(File.ReadAllText(file)))
+                    if (next.Contains("CountsToTheEnd(")) counted++;
+                    else found.Add(Path.GetFileName(file) + ": " + write);
             }
             T.Equal(5, counted, "goals changed in flight: a thrown thing, a coffin block, a phantom lancer's jump, something set down, a wizard's leap at nobody");
-            T.Equal("", string.Join("; ", found.Where(one => !GoalsWithout.ContainsKey(one)).ToArray()), "say AxeLanding.CountsToTheEnd in the next line, or here why not");
-            T.Equal("", string.Join("; ", GoalsWithout.Keys.Where(one => !found.Contains(one)).ToArray()), "no longer there");
+            T.Equal("", string.Join("; ", found.Where(one => !GoalsWithout.ContainsKey(one) && !NothingThrown.ContainsKey(one)).ToArray()), "say AxeLanding.CountsToTheEnd in the next line, or here why not");
+            T.Equal("", string.Join("; ", GoalsWithout.Keys.Concat(NothingThrown.Keys).Where(one => !found.Contains(one)).ToArray()), "no longer there");
         }
 
         // Cyclops-beam-killed-before goes by the clock of its laser. As a swing that goes by its picture was added, whoever had no clock of its own went by that too, and it tested nothing any more.

@@ -99,12 +99,12 @@ namespace WolMultiplayer.AutoTest
         // The summary of the run is on the screen as far as its "Confirm", the last thing it shows. Only then is it
         // decided whether it tells of a win: the object that holds its buttons is there all the time.
         protected static bool SummaryStands() =>
-            Traverse.Create(GameUI.deathSummary).Field("stats").GetValue<Dictionary<string, Text>>()["confirm"].transform.parent.gameObject.activeInHierarchy;
+            GameUI.deathSummary.stats["confirm"].transform.parent.gameObject.activeInHierarchy;
 
         // The time of the run and, after a boss rush, of each boss, as the summary shows them.
         protected static string TimesInSummary()
         {
-            var lines = Traverse.Create(GameUI.deathSummary).Field("stats").GetValue<Dictionary<string, Text>>();
+            var lines = GameUI.deathSummary.stats;
             string bosses = Level.isBossRushMode ? lines["breakValue"].text : "";
             return $"time {lines["time"].text} {bosses.Replace("\r", "").Replace('\n', ' ')}";
         }
@@ -115,7 +115,7 @@ namespace WolMultiplayer.AutoTest
 
         protected void CheckSummary()
         {
-            if (!Traverse.Create(GameUI.deathSummary).Field("gameWon").GetValue<bool>()) Wrong("the summary says that the run was lost");
+            if (!GameUI.deathSummary.gameWon) Wrong("the summary says that the run was lost");
             if (GameController.totalTime <= 0f) Wrong("the summary shows no time for the run");
         }
 
@@ -171,14 +171,13 @@ namespace WolMultiplayer.AutoTest
                 else if (Fields(SaveSandbox.ReloadFromDisk())["items"] != Fields(SaveSandbox.Fingerprint())["items"]) Wrong("the winner's relic is not in the save");
                 if (UnlocksInSave() <= _unlocksBefore) Wrong($"the ending gave no arcana to this save: {_unlocksBefore} before, {UnlocksInSave()} now");
             }
-            var running = Traverse.Create(credits);
-            if (!running.Field("transitionToNextScene").GetValue<bool>())
+            if (!credits.transitionToNextScene)
             {
                 ScriptedKeyboard.Active = true;
                 _tap = "Confirm";
                 return false;
             }
-            if (!Held(running.Field("transitionCalled").GetValue<bool>() && SummaryStands(), 3f, now)) return false;
+            if (!Held(credits.transitionCalled && SummaryStands(), 3f, now)) return false;
             if (!_ownDone)
             {
                 CheckSummary();
@@ -200,12 +199,12 @@ namespace WolMultiplayer.AutoTest
             var museum = SceneThings.All<Epilogue>().FirstOrDefault();
             if (museum == null) return false;
             if (DialogManager.dialogInProgress) _seen = true;
-            bool awake = Traverse.Create(museum).Field("wakeUpEventDone").GetValue<bool>();
+            bool awake = museum.wakeUpEventDone;
             if (!_ownDone && awake && !_seen) Wrong("no talk on this screen");
             string pictures = PicturesIn(museum);
             _report = MuseumLooks(museum);
             bool done = Held(Ready && awake && !DialogManager.dialogInProgress && AllWizards(p => !Paused(p)), 2f, now);
-            if (done && !_ownDone && Traverse.Create(museum).Field("winnerData").GetValue<PlayerRunData>() == null) Wrong("the museum knows no winner");
+            if (done && !_ownDone && museum.winnerData == null) Wrong("the museum knows no winner");
             if (done && !_ownDone)
                 foreach (string who in MuseumPictures)
                     if (who != "" && pictures.IndexOf(who, System.StringComparison.OrdinalIgnoreCase) < 0) Wrong($"no picture of {who}: {pictures}");
@@ -215,27 +214,25 @@ namespace WolMultiplayer.AutoTest
         /// <summary>All that the museum shows of the run, the same on every screen.</summary>
         protected static string MuseumLooks(Epilogue museum)
         {
-            var at = Traverse.Create(museum);
-            var winner = at.Field("winnerData").GetValue<PlayerRunData>();
-            string Outfit(string field, PlayerRunData? run) =>
-                at.Field(field).GetValue<Transform>().GetComponent<SpriteRenderer>().material.GetFloat("_PaletteIndex") + (run != null && run.outFitEnhanced ? "+" : "");
+            var winner = museum.winnerData;
+            string Outfit(Transform place, PlayerRunData? run) =>
+                place.GetComponent<SpriteRenderer>().material.GetFloat("_PaletteIndex") + (run != null && run.outFitEnhanced ? "+" : "");
             string Icon(Transform? place) =>
                 place == null ? "none" : !place.gameObject.activeInHierarchy ? "-" : place.GetComponent<SpriteRenderer>() is { } icon && icon.sprite != null ? icon.sprite.name : "empty";
-            string IconAt(string field) => Icon(at.Field(field).GetValue<Transform>());
 
             string looks = $"{NameWinner(winner)} pictures {PicturesIn(museum)}"
-                + $" outfit {Outfit("outfitSpriteTrans", winner)} relic {IconAt("relicSpriteTrans")} arcana {IconAt("startBasicSpriteTrans")},{IconAt("startDashSpriteTrans")},"
-                + $"{IconAt("startStandardSpriteTrans")},{IconAt("startSigntaureSpriteTrans")}"
-                + " found " + string.Join(",", at.Field("spellRoomIconSprites").GetValue<SpriteRenderer[]>().Select(icon => Icon(icon.transform)).ToArray())
-                + " relics " + string.Join(",", (at.Field("relicRoomTrans").GetValue<Transform[]>() ?? new Transform[0]).Select(Icon).ToArray());
-            looks += at.Field("otherDataTrans").GetValue<Transform>().gameObject.activeSelf
-                ? $" friend {Outfit("otherOutfitSpriteTrans", winner != null ? RunData.GetOtherData(winner.playerID) : null)},{IconAt("otherSignatureSpriteTrans")},{IconAt("otherRelicSpriteTrans")}" : " no friend";
+                + $" outfit {Outfit(museum.outfitSpriteTrans, winner)} relic {Icon(museum.relicSpriteTrans)} arcana {Icon(museum.startBasicSpriteTrans)},{Icon(museum.startDashSpriteTrans)},"
+                + $"{Icon(museum.startStandardSpriteTrans)},{Icon(museum.startSigntaureSpriteTrans)}"
+                + " found " + string.Join(",", museum.spellRoomIconSprites.Select(icon => Icon(icon.transform)).ToArray())
+                + " relics " + string.Join(",", (museum.relicRoomTrans ?? new Transform[0]).Select(Icon).ToArray());
+            looks += museum.otherDataTrans.gameObject.activeSelf
+                ? $" friend {Outfit(museum.otherOutfitSpriteTrans, winner != null ? RunData.GetOtherData(winner.playerID) : null)},{Icon(museum.otherSignatureSpriteTrans)},{Icon(museum.otherRelicSpriteTrans)}" : " no friend";
             var clock = museum.transform.Find("PlayerData/DigitalClock/Time");
             return looks + " time " + string.Join(":", new[] { "Hours", "Minutes", "Seconds" }.Select(part => clock.Find(part).GetComponent<Text>().text).ToArray());
         }
 
         protected static string PicturesIn(Epilogue museum) =>
-            string.Join(",", Traverse.Create(museum).Field("npcPaintingSprites").GetValue<SpriteRenderer[]>()
+            string.Join(",", museum.npcPaintingSprites
                 .Where(p => p != null && p.sprite != null).Select(p => p.sprite.name).ToArray());
 
         /// <summary>Whom the epilogue must show, on every screen: a part of the picture's name each.</summary>

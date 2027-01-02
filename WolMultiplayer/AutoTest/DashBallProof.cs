@@ -48,7 +48,7 @@ namespace WolMultiplayer.AutoTest
             _running = this;
             InputCapture.SetScriptedProvider(Poll);
             GuestClaims.BelieveAll = true;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterBallProjectile), "ResetProjectile"), prefix: new HarmonyMethod(typeof(DashBallProof), nameof(Ends)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WaterBallProjectile), nameof(WaterBallProjectile.ResetProjectile)), prefix: new HarmonyMethod(typeof(DashBallProof), nameof(Ends)));
             if (test.IsHostRole) return;
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(DashEndPlace), nameof(DashEndPlace.Cut)), prefix: new HarmonyMethod(typeof(DashBallProof), nameof(Hears)));
         }

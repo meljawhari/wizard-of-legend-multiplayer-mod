@@ -328,7 +328,7 @@ namespace WolMultiplayer.AutoTest
                     return;
                 }
                 // Start has put a random relic on it.
-                AccessTools.Field(typeof(ItemStoreItem), "itemID").SetValue(_shelf, _goods[_offer]);
+                _shelf.itemID = _goods[_offer];
                 _shelf.cursedOnly = _offer == CursedOffer;
                 if (_shelf.cursedOnly) ItemStoreItem.cursedItems.Add(_shelf); // so that it closes once one is sold
                 _shelf.isOnSale = false;
@@ -376,7 +376,7 @@ namespace WolMultiplayer.AutoTest
         {
             if (_shelf == null) return "no shelf";
             Player? buyer = Wizard(Buyers[_offer][0]);
-            var shoppers = (List<Player>)AccessTools.Field(typeof(StoreItem), "shoppers").GetValue(_shelf);
+            var shoppers = _shelf.shoppers;
             int near = Entity.GetAllTargetsInRange(GameController.enemies, _shelf.transform.position,
                 _shelf.disableRange, false, null, null, false, 0).Count;
             var prompt = _shelf.promptTrigger;
@@ -441,10 +441,10 @@ namespace WolMultiplayer.AutoTest
         // As strong as ArmorUpWithPlatCount.CalculateStatValue makes it with this much platinum.
         private void CheckPlatinumRelic(int slot, int platinum)
         {
-            Traverse relic = Traverse.Create(Wizard(slot)!.inventory.GetItem(ArmorUpWithPlatCount.staticID));
-            float armor = relic.Field("armorMod").Field("modValue").GetValue<float>();
-            float expected = relic.Field("armorIncBase").GetValue<float>() +
-                             relic.Field("armorIncPerPlat").GetValue<float>() * platinum;
+            var relic = (ArmorUpWithPlatCount)Wizard(slot)!.inventory.GetItem(ArmorUpWithPlatCount.staticID);
+            float armor = relic.armorMod.modValue;
+            float expected = relic.armorIncBase +
+                             relic.armorIncPerPlat * platinum;
             string detail = $"armor {armor:F4}, {expected:F4} with {platinum} platinum";
             if (Mathf.Abs(armor - expected) < 0.00005f) _host.Pass("platinum-relic-" + slot, detail);
             else _host.Fail("platinum-relic-" + slot, detail);

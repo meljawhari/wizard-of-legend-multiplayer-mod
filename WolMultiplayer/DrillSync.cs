@@ -32,11 +32,7 @@ namespace WolMultiplayer
         private static readonly EarlyNews<DrillNews> _waiting = new EarlyNews<DrillNews>(WaitSec, MostWaiting);
         private static readonly List<DrillNews> _frame = new List<DrillNews>(); // host: to be sent at the end of this frame
         private static bool _applying;
-
-        private static readonly AccessTools.FieldRef<EarthDrillProjectile, bool> Touched = AccessTools.FieldRefAccess<EarthDrillProjectile, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<EarthDrillProjectile, bool> Bored = AccessTools.FieldRefAccess<EarthDrillProjectile, bool>("atkCompleted");
-        private static readonly AccessTools.FieldRef<EarthDrillProjectile, Collider2D> Edge = AccessTools.FieldRefAccess<EarthDrillProjectile, Collider2D>("attackCollider");
-        private static readonly System.Reflection.MethodInfo Touch = AccessTools.DeclaredMethod(typeof(EarthDrillProjectile), "OnTargetHit");
+        private static readonly System.Reflection.MethodInfo Touch = AccessTools.DeclaredMethod(typeof(EarthDrillProjectile), nameof(EarthDrillProjectile.OnTargetHit));
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg)
         {
@@ -51,9 +47,9 @@ namespace WolMultiplayer
         {
             GoneThings.Sweep(_drills, drill => drill.It == null);
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(DrillSync), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(EarthDrillProjectile), "Start"), postfix: Own(nameof(Started)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(EarthDrillProjectile), nameof(EarthDrillProjectile.Start)), postfix: Own(nameof(Started)));
             h.Patch(Touch, prefix: Own(nameof(MayTouch)), postfix: Own(nameof(HasTouched)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(EarthDrillProjectile), "ResetProjectile"), prefix: Own(nameof(MayEnd)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(EarthDrillProjectile), nameof(EarthDrillProjectile.ResetProjectile)), prefix: Own(nameof(MayEnd)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -94,7 +90,7 @@ namespace WolMultiplayer
         }
 
         /// <summary>It has touched somebody and bores there: it is not over yet.</summary>
-        internal static bool Bores(Projectile shot) => shot is EarthDrillProjectile drill && Touched(drill) && !Bored(drill);
+        internal static bool Bores(Projectile shot) => shot is EarthDrillProjectile drill && drill.targetHit && !drill.atkCompleted;
 
         private static bool MayTouch(EarthDrillProjectile __instance) => _applying || !IsGuest || !(Of(__instance)?.Told ?? false);
 
@@ -107,13 +103,13 @@ namespace WolMultiplayer
         private static bool MayEnd(EarthDrillProjectile __instance)
         {
             // While it bores the game's own method does nothing.
-            if (!__instance.forcedReturn && Touched(__instance) && !Bored(__instance)) return true;
+            if (!__instance.forcedReturn && __instance.targetHit && !__instance.atkCompleted) return true;
             var drill = Of(__instance);
             if (drill == null) return true;
             if (IsGuest && !__instance.forcedReturn && HostsWord.IsAwaited(ref drill.WaitUntil))
             {
                 HostsWord.StandStill(__instance);
-                Edge(__instance).enabled = false;
+                __instance.attackCollider.enabled = false;
                 return false;
             }
             Tell(drill, true);
@@ -168,9 +164,9 @@ namespace WolMultiplayer
             drill.Told = true;
             drill.WaitUntil = 0f;
             it.updateVelocity = true;
-            Edge(it).enabled = true; // off while it stood still at its end (MayEnd)
+            it.attackCollider.enabled = true; // off while it stood still at its end (MayEnd)
             _applying = true;
-            try { Touch.Invoke(it, new object?[] { null }); }
+            try { it.OnTargetHit(null); }
             finally { _applying = false; }
         }
 

@@ -48,14 +48,14 @@ namespace WolMultiplayer.AutoTest
             _ticks = 0;
             _running = this;
             _dueSince = -1f;
-            if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(DoTEffect), "Update"), prefix: new HarmonyMethod(typeof(LastCastProof), nameof(TicksLate)));
+            if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(DoTEffect), nameof(DoTEffect.Update)), prefix: new HarmonyMethod(typeof(LastCastProof), nameof(TicksLate)));
             if (test.IsHostRole)
             {
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), "Update"), prefix: new HarmonyMethod(typeof(LastCastProof), nameof(DashStays)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "ConcludeSkill"), prefix: new HarmonyMethod(typeof(LastCastProof), nameof(CastStays)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MultiShotArrow), "SpeedUp"), prefix: new HarmonyMethod(typeof(LastCastProof), nameof(ArrowStays)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), nameof(Player.BaseDashState.Update)), prefix: new HarmonyMethod(typeof(LastCastProof), nameof(DashStays)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.ConcludeSkill)), prefix: new HarmonyMethod(typeof(LastCastProof), nameof(CastStays)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MultiShotArrow), nameof(MultiShotArrow.SpeedUp)), prefix: new HarmonyMethod(typeof(LastCastProof), nameof(ArrowStays)));
             }
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), prefix: new HarmonyMethod(typeof(LastCastProof), nameof(Heard)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), prefix: new HarmonyMethod(typeof(LastCastProof), nameof(Heard)));
             InputCapture.SetScriptedProvider(Poll);
         }
 
@@ -439,10 +439,8 @@ namespace WolMultiplayer.AutoTest
         // Arrows are shots (LateShots), what a dash leaves is not.
         private int BackOfIt => _cast is Player.MultiShotState ? LateShots.TakenBack[0] : RefusedThings.TakenBack[0];
 
-        private static readonly AccessTools.FieldRef<MultiShotArrow, bool> ShotOff = AccessTools.FieldRefAccess<MultiShotArrow, bool>("isReleased");
-
         private bool IsAhead(bool runs) =>
-            _cast is Player.MultiShotState ? SceneThings.All<MultiShotArrow>().Count(one => ShotOff(one)) >= Arrows
+            _cast is Player.MultiShotState ? SceneThings.All<MultiShotArrow>().Count(one => one.isReleased) >= Arrows
             : !runs && (_cast is Player.FireDashState ? RefusedThings.Made[0] - _madeOfIt > 1 /* the wall is the first */ : StillThere() > 0);
 
         private int StillThere() =>

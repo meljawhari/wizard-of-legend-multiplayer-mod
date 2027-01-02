@@ -22,9 +22,6 @@ namespace WolMultiplayer
             public int Left; // host: what the guests know; guest: what the host said
         }
 
-        private static readonly AccessTools.FieldRef<Ward, Health> HealthOf = AccessTools.FieldRefAccess<Ward, Health>("health");
-        private static readonly AccessTools.FieldRef<Ward, Attack> AttackOf = AccessTools.FieldRefAccess<Ward, Attack>("attack");
-
         private static readonly List<One> _here = new List<One>();
         private static readonly EarlyNews<WardLeft> _news = new EarlyNews<WardLeft>(); // it can be struck before the guest's stands there
         private static BoolVarStatMod _survive = null!;
@@ -45,7 +42,7 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             _survive = new BoolVarStatMod("WolMpHostBreaksWards", true, 0);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Ward), "Start"), postfix: new HarmonyMethod(typeof(WardHealth), nameof(Appeared))); // each kind calls it
+            h.Patch(AccessTools.DeclaredMethod(typeof(Ward), nameof(Ward.Start)), postfix: new HarmonyMethod(typeof(WardHealth), nameof(Appeared))); // each kind calls it
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -60,7 +57,7 @@ namespace WolMultiplayer
         private static void Appeared(Ward __instance)
         {
             if (!NetManager.SessionActive) return;
-            var health = HealthOf(__instance);
+            var health = __instance.health;
             if (health == null) return;
             _here.Add(new One { It = __instance, Health = health, Left = health.CurrentHealthValue, Hits = ThingHits.Watch(health) });
             if (IsGuest) health.deathProof.AddMod(_survive);
@@ -75,7 +72,7 @@ namespace WolMultiplayer
 
         private static int OwnerOf(Ward ward)
         {
-            var attack = AttackOf(ward);
+            var attack = ward.attack;
             string? category = attack != null && attack.atkInfo != null ? attack.atkInfo.skillCategory : null;
             foreach (var wizard in GameController.playerScripts)
                 if (wizard != null && category != null && wizard.skillCategory == category) return wizard.playerID;

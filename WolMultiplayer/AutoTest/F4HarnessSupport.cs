@@ -64,7 +64,7 @@ namespace WolMultiplayer.AutoTest
         internal static void Apply()
         {
             if (_applied) return;
-            var target = AccessTools.Method(typeof(GameUI), "BroadcastNoticeMessage");
+            var target = AccessTools.Method(typeof(GameUI), nameof(GameUI.BroadcastNoticeMessage));
             F4Patches.Harmony.Patch(target,
                 postfix: new HarmonyMethod(typeof(F4Notices), "BroadcastPostfix"));
             _applied = true;
@@ -468,7 +468,6 @@ namespace WolMultiplayer.AutoTest
                 return _status = Status.Started;
             }
 
-
             if (now - _setupT0 < P1SpawnDelaySec) return _status; // client clean-load window
             if (GameController.p1Joined || now < _nextSpawnRetry) return _status;
             _nextSpawnRetry = now + SpawnRetrySec;
@@ -524,7 +523,7 @@ namespace WolMultiplayer.AutoTest
             var dev = new ChaosInputDevice(rewired);
             if (Rewired.ReInput.controllers.Keyboard != null)
                 dev.SetPrimaryController(Rewired.ReInput.controllers.Keyboard);
-            AccessTools.Field(typeof(PlayerCharacterSelectUI), "playerInputDev").SetValue(ui, dev);
+            ui.playerInputDev = dev;
             ui.SpawnPlayer();
             ui.Disable(false);
             _host.Note("host-wizard-spawned", "P1 panel SpawnPlayer executed (real join path)");

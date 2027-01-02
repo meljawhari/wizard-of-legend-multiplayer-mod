@@ -63,9 +63,7 @@ namespace WolMultiplayer
         internal static bool WordIsHere => _waiting.Count > 0;
 #endif
         private static bool _applying;
-        private static readonly AccessTools.FieldRef<NegateProjectiles, Attack?> Blade = AccessTools.FieldRefAccess<NegateProjectiles, Attack?>("attack");
-        private static readonly AccessTools.FieldRef<NegateProjectiles, bool> HasBegun = AccessTools.FieldRefAccess<NegateProjectiles, bool>("initialized");
-        private static readonly MethodInfo Negates = AccessTools.DeclaredMethod(typeof(NegateProjectiles), "OnTriggerEnter2D");
+        private static readonly MethodInfo Negates = AccessTools.DeclaredMethod(typeof(NegateProjectiles), nameof(NegateProjectiles.OnTriggerEnter2D));
 
         private static bool IsGuest => NetManager.IsConnected && !NetManager.IsHost;
         private static bool Hosting => NetManager.IsConnected && NetManager.IsHost;
@@ -87,18 +85,16 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(ShotsMeet), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "HandleProjectileCollision"), prefix: Own(nameof(MayMeet)), postfix: Own(nameof(HaveMet)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.HandleProjectileCollision)), prefix: Own(nameof(MayMeet)), postfix: Own(nameof(HaveMet)));
             h.Patch(Negates, prefix: Own(nameof(MayNegate)), postfix: Own(nameof(HasNegated)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWeapon), "ResetProjectile"), prefix: Own(nameof(WeaponBursts)));
-            h.Patch(AccessTools.Method(typeof(Attack), "ExecuteAttack"), prefix: Own(nameof(MayStrike)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWeapon), nameof(ChaosWeapon.ResetProjectile)), prefix: Own(nameof(WeaponBursts)));
+            h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.ExecuteAttack)), prefix: Own(nameof(MayStrike)));
         }
-
-        private static readonly AccessTools.FieldRef<ChaosWeapon, bool> Released = AccessTools.FieldRefAccess<ChaosWeapon, bool>("relCompleted");
 
         // At a wall or at the end of its flight each screen's bursts at the same place by itself.
         private static void WeaponBursts(ChaosWeapon __instance)
         {
-            if (Hosting && Released(__instance) && __instance.flagForReset && AttackDice.SeedOf(__instance) != 0) Tell(ShotMetKind.Ends, __instance);
+            if (Hosting && __instance.relCompleted && __instance.flagForReset && AttackDice.SeedOf(__instance) != 0) Tell(ShotMetKind.Ends, __instance);
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -176,7 +172,7 @@ namespace WolMultiplayer
         private static bool IsOwn(GameObject? thing) => thing != null && IsOwn(thing.GetComponent<Entity>());
         private static bool IsOwn(Projectile shot) => IsOwn(shot.parentObject) || IsOwn(shot.parentEntity);
         private static bool IsOwn(NegateProjectiles by) =>
-            IsOwn(by.parentObject) || Blade(by) is Attack blade && blade != null && (IsOwn(blade.parentObject) || blade.atkInfo != null && IsOwn(blade.atkInfo.entity));
+            IsOwn(by.parentObject) || by.attack is Attack blade && blade != null && (IsOwn(blade.parentObject) || blade.atkInfo != null && IsOwn(blade.atkInfo.entity));
 
         /// <summary>Guest: a shot that this one threw back on the host is still to come here.</summary>
         internal static bool HasToThrowBack(Entity owner) => _waiting.Has(word => word.Met.Kind == ShotMetKind.Reflected && ReferenceEquals(OwnerOf(word.Met), owner));
@@ -213,7 +209,7 @@ namespace WolMultiplayer
                 Kind = kind, Flight = FlightOf(shot), X = at.x, Y = at.y,
                 Way = kind == ShotMetKind.Reflected ? Heading.Of(shot.moveVector.x, shot.moveVector.y) : (byte)0,
                 Wizard = wornBy, Step = kind <= ShotMetKind.Negated && IsInHand(shot) ? ShotMet.InHand
-                    : kind <= ShotMetKind.Negated && shot is LightningXStrike strike ? ShotMet.AtCorner(Corners(strike))
+                    : kind <= ShotMetKind.Negated && shot is LightningXStrike strike ? ShotMet.AtCorner(strike.bounceCounter)
                     : kind < ShotMetKind.Negated && shot.boomerang && !shot.boomerangReturning ? ShotMet.Outward : step
             };
             if (met.IsOver && shot is WindShuriken star) met.Step = ShotMet.AtCorner(WindShurikens.TurnsOf(star));
@@ -226,13 +222,7 @@ namespace WolMultiplayer
             NetManager.SendMsg(MsgType.ShotMet, ShotMetWire.Write(met));
         }
 
-        // A Blazing Combo is thrown 0.08 s after it was made, and only then its burst gets its attack. The host's was taken away in the hand and burst without one; a guest's had
-        // been thrown when the word came, and burst with it (moments-random-versus 2026-12-29_17-00-15, 159.8 s). No other shot of the game gets what it bursts with so late.
-        private static readonly AccessTools.FieldRef<BlazingComboProjectile, string> BurstOf = AccessTools.FieldRefAccess<BlazingComboProjectile, string>("burstID");
-
-        internal static readonly AccessTools.FieldRef<LightningXStrike, int> Corners = AccessTools.FieldRefAccess<LightningXStrike, int>("bounceCounter");
-
-        private static bool IsInHand(Projectile shot) => shot is BlazingComboProjectile combo && string.IsNullOrEmpty(BurstOf(combo));
+        private static bool IsInHand(Projectile shot) => shot is BlazingComboProjectile combo && string.IsNullOrEmpty(combo.burstID);
 
         // -- Two shots ---------------------------------------------------------------------------
 
@@ -269,10 +259,7 @@ namespace WolMultiplayer
             return true;
         }
 
-        private static readonly AccessTools.FieldRef<BallLightning, int> Charge = AccessTools.FieldRefAccess<BallLightning, int>("currentCharge");
-        private static readonly AccessTools.FieldRef<BallLightning, int> ForACharge = AccessTools.FieldRefAccess<BallLightning, int>("baseDamage");
-
-        private static int ChargeOf(Projectile? shot) => shot is BallLightning ball ? Charge(ball) : 0;
+        private static int ChargeOf(Projectile? shot) => shot is BallLightning ball ? ball.currentCharge : 0;
 
         private static void TellWeaker(Projectile? shot, int before)
         {
@@ -280,9 +267,6 @@ namespace WolMultiplayer
             int lost = before - ChargeOf(shot);
             if (lost > 0) Tell(ShotMetKind.Weaker, shot, null, 0, WireFit.Byte("charges a shot lost", lost));
         }
-
-        private static readonly AccessTools.FieldRef<Projectile, int> Damage = AccessTools.FieldRefAccess<Projectile, int>("calculatedDamage");
-        private static readonly AccessTools.FieldRef<Projectile, List<Projectile>> Collided = AccessTools.FieldRefAccess<Projectile, List<Projectile>>("collidedProjectiles");
         private static readonly List<Projectile> _sparked = new List<Projectile>(); // guest: met one here already, with a spark
 
         // As Projectile.HandleProjectileCollision asks.
@@ -290,7 +274,7 @@ namespace WolMultiplayer
         {
             var its = one.attackBox?.atkInfo;
             var others = other.attackBox?.atkInfo;
-            return !one.ignoreProjectileCollisions && !other.ignoreProjectileCollisions && !Collided(one).Contains(other) && !Collided(other).Contains(one)
+            return !one.ignoreProjectileCollisions && !other.ignoreProjectileCollisions && !one.collidedProjectiles.Contains(other) && !other.collidedProjectiles.Contains(one)
                 && its != null && others != null && its.skillCategory != others.skillCategory
                 && (GameController.pvpOn || !(one.parentEntity is Player) || !(other.parentEntity is Player));
         }
@@ -298,7 +282,7 @@ namespace WolMultiplayer
         // Both have a number: only the spark and the sound, which the player of one of them expects at once.
         private static void Clash(Projectile one, Projectile other, Collider2D touched)
         {
-            Collided(one).Add(other);
+            one.collidedProjectiles.Add(other);
             SoundManager.PlayWithDistAndSPR("ImpactNegate", one.transform.position, 1f);
             Spark(one, touched);
             _sparked.Add(one);
@@ -315,8 +299,8 @@ namespace WolMultiplayer
         // As Projectile.HandleProjectileCollision and OnProjectileCollision do it, but only for the one without a number.
         private static void MeetsAlone(Projectile one, Projectile numbered, Collider2D touched)
         {
-            Damage(one) = ShotMet.DamageLeft(Damage(one), one.alwaysWinCollision, Damage(numbered), numbered.alwaysWinCollision);
-            Collided(numbered).Add(one);
+            one.calculatedDamage = ShotMet.DamageLeft(one.calculatedDamage, one.alwaysWinCollision, numbered.calculatedDamage, numbered.alwaysWinCollision);
+            numbered.collidedProjectiles.Add(one);
             one.OnProjectileCollision(touched, numbered, false);
             Spark(one, touched);
             _sparked.Add(numbered);
@@ -369,7 +353,7 @@ namespace WolMultiplayer
         {
             var info = shot.attackBox?.atkInfo;
             return !shot.ignoreNegate && !shot.forcedReturn && info != null && (shot.parentObject == null || shot.parentObject != by.parentObject) && info.skillCategory != by.skillCategory
-                && ShotMet.BladeMinds(HasBegun(by), by.skillCategory ?? "", info.targetNames.Contains(Globals.allyHBStr) || info.targetNames.Contains(Globals.allyFCStr));
+                && ShotMet.BladeMinds(by.initialized, by.skillCategory ?? "", info.targetNames.Contains(Globals.allyHBStr) || info.targetNames.Contains(Globals.allyFCStr));
         }
 
         private static void HasNegated(NegateProjectiles __instance, Before __state)
@@ -390,13 +374,11 @@ namespace WolMultiplayer
             }
         }
 
-        private static readonly AccessTools.FieldRef<ProjectileNegateShield, Transform?> Follows = AccessTools.FieldRefAccess<ProjectileNegateShield, Transform?>("followTrans");
-
         // The shield of a relic that takes shots away.
         private static byte WornBy(NegateProjectiles by)
         {
             var shield = by.GetComponentInParent<ProjectileNegateShield>();
-            var body = shield != null ? Follows(shield) : null;
+            var body = shield != null ? shield.followTrans : null;
             var wizard = body != null ? body.GetComponentInParent<Player>() : null;
             return wizard != null ? (byte)wizard.playerID : ShotMet.Nobody;
         }
@@ -455,12 +437,6 @@ namespace WolMultiplayer
             GoesStraightHome(shot, taken.Value);
             return true;
         }
-
-        private static readonly AccessTools.FieldRef<EarthBoomerang, int> SpinClock = AccessTools.FieldRefAccess<EarthBoomerang, int>("hitStopwatchID");
-        private static readonly AccessTools.FieldRef<IceBoomerang, ChaosQuickStopwatch> StaysOut = AccessTools.FieldRefAccess<IceBoomerang, ChaosQuickStopwatch>("retStopwatch");
-
-        private static readonly AccessTools.FieldRef<ShockBoomerang, ChaosQuickStopwatch> Curves = AccessTools.FieldRefAccess<ShockBoomerang, ChaosQuickStopwatch>("retStopwatch");
-        private static readonly AccessTools.FieldRef<ShockBoomerang, Transform?> Partner = AccessTools.FieldRefAccess<ShockBoomerang, Transform?>("otherTrans");
         private const float ShocksTurn = 0.5f; // of its speed is left after its ordinary turn
 
         // As a shield does it. No blade or shield need be there on this screen.
@@ -475,15 +451,15 @@ namespace WolMultiplayer
                 shot.ForceProjectileToReturn();
             }
             // What an ordinary turn had begun.
-            if (shot is EarthBoomerang earth && SpinClock(earth) != 0)
+            if (shot is EarthBoomerang earth && earth.hitStopwatchID != 0)
             {
-                ChaosStopwatch.Stop(SpinClock(earth));
-                SpinClock(earth) = 0; // the game leaves the spin with its next step
+                ChaosStopwatch.Stop(earth.hitStopwatchID);
+                earth.hitStopwatchID = 0; // the game leaves the spin with its next step
             }
-            if (shot is IceBoomerang ice) StaysOut(ice).IsRunning = false;
+            if (shot is IceBoomerang ice) ice.retStopwatch.IsRunning = false;
             if (shot is ShockBoomerang shock && hadTurned)
             {
-                Curves(shock).IsRunning = false;
+                shock.retStopwatch.IsRunning = false;
                 shock.moveSpeed /= ShocksTurn;
                 EndSecond(shock);
             }
@@ -497,8 +473,8 @@ namespace WolMultiplayer
         // Only an ordinary turn makes a second Shock Boomerang.
         private static void EndSecond(ShockBoomerang shock)
         {
-            var second = Partner(shock) != null ? Partner(shock)!.GetComponent<Projectile>() : null;
-            Partner(shock) = null;
+            var second = shock.otherTrans != null ? shock.otherTrans!.GetComponent<Projectile>() : null;
+            shock.otherTrans = null;
             if (second != null && second.gameObject.activeInHierarchy) PropSync.EndShot(second, second.transform.position, EndedBy.Nothing);
         }
 
@@ -525,9 +501,9 @@ namespace WolMultiplayer
             {
                 if (shot is BallLightning ball && Flies(ball))
                 {
-                    Charge(ball) = System.Math.Max(1, Charge(ball) - met.Step);
-                    if (ball.released) Damage(ball) = Charge(ball) * ForACharge(ball);
-                    ThrottledLog.Info("shots-meet-weaker", $"[ShotsMeet] {ball.name} lost {met.Step} strikes as on the host, {Charge(ball)} left", burst: 5);
+                    ball.currentCharge = System.Math.Max(1, ball.currentCharge - met.Step);
+                    if (ball.released) ball.calculatedDamage = ball.currentCharge * ball.baseDamage;
+                    ThrottledLog.Info("shots-meet-weaker", $"[ShotsMeet] {ball.name} lost {met.Step} strikes as on the host, {ball.currentCharge} left", burst: 5);
                 }
                 return true;
             }
@@ -572,7 +548,7 @@ namespace WolMultiplayer
                 return false;
             }
             var zigzag = met.IsOver ? shot as LightningXStrike : null;
-            if (zigzag != null && ShotMet.IsBeforeCorner(met.Step, Corners(zigzag)))
+            if (zigzag != null && ShotMet.IsBeforeCorner(met.Step, zigzag.bounceCounter))
             {
                 _notYet.Add(met.Flight);
                 return false;
@@ -593,7 +569,7 @@ namespace WolMultiplayer
                 }
             }
             // One that circles its wizard is on another part of its round by now: it ends where it is.
-            bool circles = shot is AirSpinner spinner && !FliesAway(spinner);
+            bool circles = shot is AirSpinner spinner && !spinner.isFinal;
             if (!circles && !isPast && !word.Place.Reached(at.x, at.y) && !word.Place.IsBehind(at.x, at.y, way.x, way.y))
             {
                 _notYet.Add(met.Flight);
@@ -608,7 +584,7 @@ namespace WolMultiplayer
             if (met.IsOver && shot is WindShuriken over) WindShurikens.EndsNow(over);
             if (met.IsOver && met.Step == ShotMet.InHand && shot is BlazingComboProjectile thrown) thrown.SetBurstInfo("", "", 0);
             // A strike turns by its own clock: moved between the same two corners it would only turn beside the next one.
-            if (!circles && !(zigzag != null && ShotMet.IsAtCorner(met.Step, Corners(zigzag)))) shot.transform.position = new Vector3(met.X, met.Y, shot.transform.position.z);
+            if (!circles && !(zigzag != null && ShotMet.IsAtCorner(met.Step, zigzag.bounceCounter))) shot.transform.position = new Vector3(met.X, met.Y, shot.transform.position.z);
             if (met.Kind == ShotMetKind.Reflected)
             {
                 if (owner == null)
@@ -644,8 +620,6 @@ namespace WolMultiplayer
         private static Vector2 WayOf(Projectile shot) =>
             shot.moveVector == Vector2.zero && shot is WaterBallProjectile && shot.parentEntity is Player rider && rider.fsm.currentState is Player.WaterDash ? rider.movement.dashVector : shot.moveVector;
 
-        private static readonly AccessTools.FieldRef<AirSpinner, bool> FliesAway = AccessTools.FieldRefAccess<AirSpinner, bool>("isFinal");
-
         // It touched the blade or shield here too, so the game shows all that belongs to it. False: it did not, or that is gone.
         private static bool AsTouched(Projectile shot)
         {
@@ -662,7 +636,7 @@ namespace WolMultiplayer
             float chance = by.reflectChance;
             by.reflectChance = 1f; // the host has rolled
             _applying = true;
-            try { Negates.Invoke(by, new object[] { its }); }
+            try { by.OnTriggerEnter2D(its); }
             finally
             {
                 _applying = false;

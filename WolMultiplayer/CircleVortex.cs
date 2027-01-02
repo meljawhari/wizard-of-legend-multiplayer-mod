@@ -12,13 +12,11 @@ namespace WolMultiplayer
     {
         private static readonly AquaVortex?[] _of = new AquaVortex?[NetManager.MaxSlots]; // of the cast that began last
         private static AquaVortex? _made;
-        private static FieldInfo _complete = null!;
 
         private static void Patch(Harmony h)
         {
-            _complete = AccessTools.DeclaredField(typeof(AquaVortex), "hitComplete");
-            h.Patch(AccessTools.DeclaredMethod(typeof(AquaVortex), "Awake"), postfix: new HarmonyMethod(typeof(CircleVortex), nameof(Awoken)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.CircleStrikeState), "CreateAquaVortex"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(AquaVortex), nameof(AquaVortex.Awake)), postfix: new HarmonyMethod(typeof(CircleVortex), nameof(Awoken)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.CircleStrikeState), nameof(Player.CircleStrikeState.CreateAquaVortex)),
                 prefix: new HarmonyMethod(typeof(CircleVortex), nameof(Making)), postfix: new HarmonyMethod(typeof(CircleVortex), nameof(Made)));
         }
 
@@ -44,7 +42,7 @@ namespace WolMultiplayer
         internal static bool Running(int slot)
         {
             var vortex = _of[slot];
-            return vortex != null && !(bool)_complete.GetValue(vortex);
+            return vortex != null && !vortex.hitComplete;
         }
 
         internal static void End(int slot)

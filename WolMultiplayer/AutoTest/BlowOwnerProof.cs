@@ -51,7 +51,7 @@ namespace WolMultiplayer.AutoTest
         private const float SettleSec = 1f;
         private const float TakenBackSec = 2f;    // by itself a full meter lasts longer
 
-        private readonly string _growing = (string)AccessTools.Field(typeof(Outfit), "lvlStr").GetValue(null);
+        private readonly string _growing = Outfit.lvlStr;
         private readonly bool _zone;
         private readonly float[] _meter = new float[NetManager.MaxSlots]; // the most each had
         private bool _dressed;
@@ -258,7 +258,7 @@ namespace WolMultiplayer.AutoTest
             Decide("shared-relic", with > without && one == with && Now() == without, $"{without} without, {with} with two, {one} with one, then {Now()}");
 
             string friend = BuffWithFriendship.staticID;
-            int State() => (int)AccessTools.Field(typeof(BuffWithFriendship), "activeState").GetValue(Wizard(1).inventory.GetItem(friend));
+            int State() => ((BuffWithFriendship)Wizard(1).inventory.GetItem(friend)).activeState;
             for (int slot = 1; slot <= last; slot++) Wizard(slot).inventory.AddItem(friend, false, false);
             int all = State();
             Wizard(last).inventory.RemoveItem(friend, true, false);

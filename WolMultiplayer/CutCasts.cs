@@ -27,30 +27,28 @@ namespace WolMultiplayer
         private static Player.SkillState? _waited; // the own cast that the game has asked whether its picture is far enough
 
         // What each has made says whether it has struck: the game says skillExecuted of the last two only when the rock or the vine has done its part, and of a Flame Punch after its last blow.
-        private static readonly Dictionary<Type, FieldInfo> OwnUpdates = new Dictionary<Type, FieldInfo>
+        private static readonly Dictionary<Type, Func<Player.SkillState, bool>> OwnUpdates = new Dictionary<Type, Func<Player.SkillState, bool>>
         {
-            { typeof(Player.UseFlamePunch), Made(typeof(Player.UseFlamePunch), "hitCounter") },
-            { typeof(Player.UseEarthRebound), Made(typeof(Player.UseEarthRebound), "comboCounter") },
-            { typeof(Player.UseVineJump), Made(typeof(Player.UseVineJump), "atkStarted") },
+            { typeof(Player.UseFlamePunch), cast => ((Player.UseFlamePunch)cast).hitCounter > 0 },
+            { typeof(Player.UseEarthRebound), cast => ((Player.UseEarthRebound)cast).comboCounter > 0 },
+            { typeof(Player.UseVineJump), cast => ((Player.UseVineJump)cast).atkStarted },
         };
 
-        private static FieldInfo Made(Type state, string field) => AccessTools.Field(state, field) ?? throw new MissingFieldException(state.Name, field);
-
         private static bool HasActed(Player.SkillState cast) =>
-            SwingWays.HasActed(cast) || OwnUpdates.TryGetValue(cast.GetType(), out var made) && Convert.ToInt32(made.GetValue(cast)) > 0;
+            SwingWays.HasActed(cast) || OwnUpdates.TryGetValue(cast.GetType(), out var made) && made(cast);
 
         private static void Patch(Harmony h)
         {
             foreach (var kind in OwnUpdates.Keys)
-                h.Patch(AccessTools.DeclaredMethod(kind, "Update"), prefix: new HarmonyMethod(typeof(CutCasts), nameof(MayWait)), postfix: new HarmonyMethod(typeof(CutCasts), nameof(Waits)));
+                h.Patch(AccessTools.DeclaredMethod(kind, nameof(Player.UseVineJump.Update)), prefix: new HarmonyMethod(typeof(CutCasts), nameof(MayWait)), postfix: new HarmonyMethod(typeof(CutCasts), nameof(Waits)));
             // First: what the cast does here still counts as a step of it, which the press names (StepShots.Ends closes the count).
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "OnExit"), prefix: new HarmonyMethod(typeof(CutCasts), nameof(Ends)) { priority = Priority.First });
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.OnExit)), prefix: new HarmonyMethod(typeof(CutCasts), nameof(Ends)) { priority = Priority.First });
             foreach (var kind in new[] { typeof(Player.SkillState), typeof(Player.MeleeAttackState), typeof(Player.NegMeleeState) }) // a swing does not come through the first
-                h.Patch(AccessTools.DeclaredMethod(kind, "Update"), postfix: new HarmonyMethod(typeof(CutCasts), nameof(Waits)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "BaseOnEnter"), postfix: new HarmonyMethod(typeof(CutCasts), nameof(Begins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "Update"), prefix: new HarmonyMethod(typeof(CutCasts), nameof(MayWait)));
+                h.Patch(AccessTools.DeclaredMethod(kind, nameof(Player.NegMeleeState.Update)), postfix: new HarmonyMethod(typeof(CutCasts), nameof(Waits)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.BaseOnEnter)), postfix: new HarmonyMethod(typeof(CutCasts), nameof(Begins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.Update)), prefix: new HarmonyMethod(typeof(CutCasts), nameof(MayWait)));
             // 23 arcana ask in ExecuteSkill whether the player wants to dash out (SkillState.CancelToDash), and here the player does.
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "TransitionToSkill"), prefix: new HarmonyMethod(typeof(CutCasts), nameof(MayLeave)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.TransitionToSkill)), prefix: new HarmonyMethod(typeof(CutCasts), nameof(MayLeave)));
         }
 
         private static void OnSessionEnd()

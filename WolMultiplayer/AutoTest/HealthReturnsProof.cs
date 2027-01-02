@@ -24,8 +24,6 @@ namespace WolMultiplayer.AutoTest
         private const float WornLimitSec = 15f, HurtAfterSec = 1.5f, AgainAfterSec = 3f, LimitSec = 40f;
         private const int PointsForASound = 5; // the game's
         private const int Late = 3; // points: the guest's last ones may come a moment after its glow
-        private static readonly System.Reflection.FieldInfo Glow = AccessTools.Field(typeof(Player), "regenEffect");
-        private static readonly System.Reflection.MethodInfo Counts = AccessTools.Method(typeof(Player), "HandleHealthRegen");
 
         private readonly bool[] _hurt = new bool[Wizards], _glowed = new bool[Wizards], _done = new bool[Wizards];
         private readonly int[] _wentOutAt = new int[Wizards]; // the health with which the glow ended too early
@@ -44,7 +42,7 @@ namespace WolMultiplayer.AutoTest
         {
             _sounds = 0;
             _versus = versus == 1;
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), postfix: new HarmonyMethod(typeof(HealthReturnsProof), nameof(Heard)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), postfix: new HarmonyMethod(typeof(HealthReturnsProof), nameof(Heard)));
         }
 
         private static void Heard(string __0)
@@ -87,14 +85,14 @@ namespace WolMultiplayer.AutoTest
                 // Struck, its count begins, and it lies, all before a guest hears of it: in play a frame of the host's lies between the blow and the fall, and the fall may be heard of first.
                 _fell = true;
                 wizard.health.TakeDamage(new AttackInfo { skillID = "HealthReturnsTest", damage = SecondDamage });
-                Counts.Invoke(wizard, null);
+                wizard.HandleHealthRegen();
                 wizard.health.CurrentHealthValue = 0;
                 wizard.fsm.ChangeState("Dead", false);
             }
             bool lies = wizard.fsm.currentStateName == "Dead";
             if (lies && !_lay) { _lay = true; _layAt = Time.unscaledTime; }
             if (_lay && !lies && _upAt == 0f) _upAt = now;
-            _glowedAtOnce |= _upAt > 0f && Glow.GetValue(wizard) is ParticleEffect effect && effect != null;
+            _glowedAtOnce |= _upAt > 0f && wizard.regenEffect is ParticleEffect effect && effect != null;
             if (_glowedAtOnce || (_upAt > 0f && now - _upAt > AtOnceSec) || now - _secondAt > FallLimitSec)
             {
                 Check("lying-glows", _glowedAtOnce, !_lay ? "it never lay there" : _upAt == 0f ? "it never got up" : $"{now - _upAt:0.0} s after it got up, health {wizard.health.CurrentHealthValue}");
@@ -125,7 +123,7 @@ namespace WolMultiplayer.AutoTest
             for (int slot = 0; slot < Wizards; slot++)
             {
                 var health = party[slot].health;
-                bool full = health.HealthPercentage >= 1f, glows = Glow.GetValue(party[slot]) is ParticleEffect effect && effect != null;
+                bool full = health.HealthPercentage >= 1f, glows = party[slot].regenEffect is ParticleEffect effect && effect != null;
                 _hurt[slot] |= !full;
                 _least[slot] = Mathf.Min(_least[slot], health.CurrentHealthValue);
                 _glowed[slot] |= glows;

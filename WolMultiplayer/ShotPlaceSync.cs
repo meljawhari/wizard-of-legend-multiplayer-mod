@@ -60,13 +60,8 @@ namespace WolMultiplayer
         private static bool _applying;
         private static Shot? _leaves; // guest: the ball that a turret makes now, if the host's way is not here yet
         private static bool _touches; // guest: a lance has met somebody just now
-
-        private static readonly AccessTools.FieldRef<Player.UsePiercingShock, LightningStrike?[]> Flashes =
-            AccessTools.FieldRefAccess<Player.UsePiercingShock, LightningStrike?[]>("lightStrikesArr");
         private const string Shock = "ThunderLancerPiercingShock";
-        private static readonly FieldInfo Strike = AccessTools.Field(typeof(ThunderLancer.ThunderLancerPiercingShockState), "currentLStrike");
-        private static readonly MethodInfo Stream = AccessTools.DeclaredMethod(typeof(ThunderLancer.ThunderLancerPiercingShockState), "CreateLightStream");
-        private static readonly AccessTools.FieldRef<Enemy.SkillState, Vector2> Way = AccessTools.FieldRefAccess<Enemy.SkillState, Vector2>("targetVector");
+        private static readonly MethodInfo Stream = AccessTools.DeclaredMethod(typeof(ThunderLancer.ThunderLancerPiercingShockState), nameof(ThunderLancer.ThunderLancerPiercingShockState.CreateLightStream));
 
 #if DEBUG
         /// <summary>Where the clusters of swords fell and the orbs and lances burst on this screen, while it is not null.</summary>
@@ -91,13 +86,6 @@ namespace WolMultiplayer
             Places?.Add(at);
 #endif
         }
-
-        private static readonly AccessTools.FieldRef<ChaosSwordProjectile, bool> Sticks = AccessTools.FieldRefAccess<ChaosSwordProjectile, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<ChaosSwordProjectile, bool> Follows = AccessTools.FieldRefAccess<ChaosSwordProjectile, bool>("followTarget");
-        private static readonly AccessTools.FieldRef<ChaosSwordProjectile, bool> WentOff = AccessTools.FieldRefAccess<ChaosSwordProjectile, bool>("detonateCompleted");
-        private static readonly AccessTools.FieldRef<ChaosSwordProjectile, ChaosSwordSummon> Cluster = AccessTools.FieldRefAccess<ChaosSwordProjectile, ChaosSwordSummon>("currentCS");
-        private static readonly AccessTools.FieldRef<WaterBarrage, bool> Released = AccessTools.FieldRefAccess<WaterBarrage, bool>("released");
-        private static readonly AccessTools.FieldRef<Projectile, bool> Points = AccessTools.FieldRefAccess<Projectile, bool>("isPointedAtMoveVector");
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg)
         {
@@ -170,38 +158,38 @@ namespace WolMultiplayer
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(ShotPlaceSync), name);
             yield return () =>
             {
-                h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossSuperSpearState), "ExecuteSkill"), prefix: Own(nameof(SpearsBegin)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossSuperSpearState), "CreateChaosSword"), postfix: Own(nameof(SpearMade)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(ChaosSwordProjectile), "ResetProjectile"), prefix: Own(nameof(SwordMayEnd)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(ChaosSwordProjectile), "Detonate"), prefix: Own(nameof(SwordMayGoOff)), postfix: Own(nameof(SwordWentOff)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossWaterBarrageState), "OnEnter"), prefix: Own(nameof(OrbsBegin)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossSuperSpearState), nameof(FinalBoss.FinalBossSuperSpearState.ExecuteSkill)), prefix: Own(nameof(SpearsBegin)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossSuperSpearState), nameof(FinalBoss.FinalBossSuperSpearState.CreateChaosSword)), postfix: Own(nameof(SpearMade)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(ChaosSwordProjectile), nameof(ChaosSwordProjectile.ResetProjectile)), prefix: Own(nameof(SwordMayEnd)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(ChaosSwordProjectile), nameof(ChaosSwordProjectile.Detonate)), prefix: Own(nameof(SwordMayGoOff)), postfix: Own(nameof(SwordWentOff)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossWaterBarrageState), nameof(IceBoss.IceBossWaterBarrageState.OnEnter)), prefix: Own(nameof(OrbsBegin)));
             };
             yield return () =>
             {
-                h.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossWaterBarrageState), "CreateWaterBarrage"), postfix: Own(nameof(OrbMade)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(WaterBarrage), "Release"), prefix: Own(nameof(OrbAims)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(WaterBarrage), "ResetProjectile"), prefix: Own(nameof(OrbMayBurst)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "HandleCollision"), prefix: Own(nameof(OrbTouches)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(WindLancer.WindLancerWindLanceState), "CreateWindLance"), postfix: Own(nameof(LanceMade)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossWaterBarrageState), nameof(IceBoss.IceBossWaterBarrageState.CreateWaterBarrage)), postfix: Own(nameof(OrbMade)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(WaterBarrage), nameof(WaterBarrage.Release)), prefix: Own(nameof(OrbAims)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(WaterBarrage), nameof(WaterBarrage.ResetProjectile)), prefix: Own(nameof(OrbMayBurst)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.HandleCollision)), prefix: Own(nameof(OrbTouches)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(WindLancer.WindLancerWindLanceState), nameof(WindLancer.WindLancerWindLanceState.CreateWindLance)), postfix: Own(nameof(LanceMade)));
             };
             yield return () =>
             {
-                h.Patch(AccessTools.DeclaredMethod(typeof(WindLance), "GrabTargetOnContact"), prefix: Own(nameof(LanceMeets)), finalizer: Own(nameof(LanceMet)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(WindLance), "ResetProjectile"), prefix: Own(nameof(LanceMayBurst)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(ThunderLancer.ThunderLancerPiercingShockState), "OnTargetHit"), prefix: Own(nameof(ShockMeets)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(WindLance), nameof(WindLance.GrabTargetOnContact)), prefix: Own(nameof(LanceMeets)), finalizer: Own(nameof(LanceMet)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(WindLance), nameof(WindLance.ResetProjectile)), prefix: Own(nameof(LanceMayBurst)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(ThunderLancer.ThunderLancerPiercingShockState), nameof(ThunderLancer.ThunderLancerPiercingShockState.OnTargetHit)), prefix: Own(nameof(ShockMeets)));
                 h.Patch(Stream, postfix: Own(nameof(StreamMade)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePiercingShock), "CreateLightningStrike"), postfix: Own(nameof(FlashMade)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockDragon), "CreateDragon"), postfix: Own(nameof(DragonMade)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePiercingShock), nameof(Player.UsePiercingShock.CreateLightningStrike)), postfix: Own(nameof(FlashMade)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseShockDragon), nameof(Player.UseShockDragon.CreateDragon)), postfix: Own(nameof(DragonMade)));
             };
             yield return () =>
             {
-                h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseDragonGrade), "CreateCircuit"), prefix: Own(nameof(GradeBegins)), finalizer: Own(nameof(GradeEnds)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), "Init"), postfix: Own(nameof(DragonBegins)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), "HandleWallCollision"), prefix: Own(nameof(DragonMayMeetWall)), postfix: Own(nameof(DragonMetWall)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), "Update"), prefix: Own(nameof(DragonMayDrop)), postfix: Own(nameof(DragonDrops)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(EnemyTurret.TurretAttackState), "CreateProjectile"), prefix: Own(nameof(TurretShoots)), postfix: Own(nameof(BallMade)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseElectricAura), "CreateGroundShock"), prefix: Own(nameof(AuraStrikes)));
-                h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseElectricAura), "OnSkillUse"), prefix: Own(nameof(AuraLooks)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseDragonGrade), nameof(Player.UseDragonGrade.CreateCircuit)), prefix: Own(nameof(GradeBegins)), finalizer: Own(nameof(GradeEnds)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), nameof(ShockDragon.Init)), postfix: Own(nameof(DragonBegins)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), nameof(ShockDragon.HandleWallCollision)), prefix: Own(nameof(DragonMayMeetWall)), postfix: Own(nameof(DragonMetWall)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), nameof(ShockDragon.Update)), prefix: Own(nameof(DragonMayDrop)), postfix: Own(nameof(DragonDrops)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(EnemyTurret.TurretAttackState), nameof(EnemyTurret.TurretAttackState.CreateProjectile)), prefix: Own(nameof(TurretShoots)), postfix: Own(nameof(BallMade)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseElectricAura), nameof(Player.UseElectricAura.CreateGroundShock)), prefix: Own(nameof(AuraStrikes)));
+                h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseElectricAura), nameof(Player.UseElectricAura.OnSkillUse)), prefix: Own(nameof(AuraLooks)));
             };
         }
 
@@ -268,7 +256,7 @@ namespace WolMultiplayer
             by = ShotPlace.Boss;
             cast = 0;
             number = 0;
-            if (!Sticks(sword) || !Follows(sword) || WentOff(sword)) return false;
+            if (!sword.targetHit || !sword.followTarget || sword.detonateCompleted) return false;
             var shot = Of(sword);
             if (shot == null)
             {
@@ -312,8 +300,8 @@ namespace WolMultiplayer
 
         private static void SwordWentOff(ChaosSwordProjectile __instance, ShotPlace? __state)
         {
-            var cluster = Cluster(__instance);
-            if (__state == null || !WentOff(__instance) || cluster == null) return;
+            var cluster = __instance.currentCS;
+            if (__state == null || !__instance.detonateCompleted || cluster == null) return;
             if (NetManager.IsHost) Tell(ShotEvent.SwordGoesOff, __state.Value.By, __state.Value.Number, cluster.transform.position, __state.Value.Enemy);
             else if (StateOf(__instance).Place is Vector2 at) cluster.transform.position = new Vector3(at.x, at.y, cluster.transform.position.z);
             NotePlace(cluster.transform.position);
@@ -352,7 +340,7 @@ namespace WolMultiplayer
         internal static bool BarrageIsOver(IceBoss boss) =>
             !(boss.fsm.currentState is IceBoss.IceBossWaterBarrageState) && !EnemyTrack.Interrupts(boss.fsm.currentStateName);
 
-        internal static bool Circles(WaterBarrage orb) => !Released(orb);
+        internal static bool Circles(WaterBarrage orb) => !orb.released;
 
         // Guest: whoever comes back in the middle of a barrage begins it late, and it is over before the last orbs are let go.
         // They would circle around the boss until he needs them again, and never hurt anybody.
@@ -398,15 +386,15 @@ namespace WolMultiplayer
 
         /// <summary>Guest: an orb that is on its way does not end at what can be broken. If the host's did, its word comes.</summary>
         internal static bool FliesPast(Projectile shot, Collider2D wall) =>
-            shot is WaterBarrage orb && IsGuest && Released(orb) && Of(orb) != null && wall.GetComponentInParent<Destructible>() != null;
+            shot is WaterBarrage orb && IsGuest && orb.released && Of(orb) != null && wall.GetComponentInParent<Destructible>() != null;
 
         private static bool OrbTouches(Projectile __instance) =>
-            !(__instance is WaterBarrage orb) || !IsGuest || !Released(orb) || Of(orb) == null;
+            !(__instance is WaterBarrage orb) || !IsGuest || !orb.released || Of(orb) == null;
 
         /// <summary>Host: the game has just let this shot touch that wizard.</summary>
         internal static void NoteTouched(Projectile? it, int slot)
         {
-            if (it is WaterBarrage orb && orb.flagForReset && Released(orb) && Of(orb) is Shot shot) shot.Touched = ShotPlace.WithTouch(shot.Touched, slot);
+            if (it is WaterBarrage orb && orb.flagForReset && orb.released && Of(orb) is Shot shot) shot.Touched = ShotPlace.WithTouch(shot.Touched, slot);
         }
 
         // The orbs of the great barrage burst into twelve shards. Whom the orb has touched, none of them touches for a moment (Attack.attackHistory). The guest's orb
@@ -423,7 +411,7 @@ namespace WolMultiplayer
 
         private static bool OrbMayBurst(WaterBarrage __instance)
         {
-            var shot = NetManager.SessionActive && Released(__instance) ? Of(__instance) : null;
+            var shot = NetManager.SessionActive && __instance.released ? Of(__instance) : null;
             if (shot == null) return true;
             if (MustWait(shot)) return false;
             __instance.updateVelocity = true; // for its next use
@@ -443,7 +431,7 @@ namespace WolMultiplayer
         /// </summary>
         internal static bool WaitsAtWall(Projectile it)
         {
-            var shot = IsGuest && !_applying && (it is WindLance || it is WaterBarrage orb && Released(orb)) ? Of(it) : null;
+            var shot = IsGuest && !_applying && (it is WindLance || it is WaterBarrage orb && orb.released) ? Of(it) : null;
             if (shot == null || !MustWait(shot)) return false;
             shot.AtWall = true;
             return true;
@@ -470,7 +458,7 @@ namespace WolMultiplayer
         private static bool ShowOrb(ShotPlace news)
         {
             bool bursts = news.What == ShotEvent.OrbBursts;
-            var shot = _shots.FindLast(s => s.It != null && s.It is WaterBarrage one && s.Number == news.Number && (!bursts || Released(one)));
+            var shot = _shots.FindLast(s => s.It != null && s.It is WaterBarrage one && s.Number == news.Number && (!bursts || one.released));
             if (shot == null) return false;
             var orb = (WaterBarrage)shot.It;
 #if DEBUG
@@ -485,10 +473,10 @@ namespace WolMultiplayer
                 return true;
             }
 #if DEBUG
-            if (HearsLate && news.Number % 2 == 1 && (!Released(orb) || shot.LetGoIn >= Time.frameCount)) return false;
+            if (HearsLate && news.Number % 2 == 1 && (!orb.released || shot.LetGoIn >= Time.frameCount)) return false;
 #endif
             shot.LetGo = news;
-            if (!Released(orb) || shot.WaitUntil > 0f) return true;
+            if (!orb.released || shot.WaitUntil > 0f) return true;
             Vector2 at = orb.transform.position;
             if (!ShotPlaceWire.LetGo(news, shot.From.x, shot.From.y, ref at.x, ref at.y, out float wayX, out float wayY)) return true;
             shot.From = new Vector2(news.DirX, news.DirY);
@@ -510,15 +498,13 @@ namespace WolMultiplayer
         private static void SetOnItsWay(Projectile it, Vector2 at, Vector2 way)
         {
             it.moveVector = way;
-            Points(it) = false;
+            it.isPointedAtMoveVector = false;
             it.rigidbody2D.position = at;
             it.transform.position = new Vector3(at.x, at.y, it.transform.position.z);
             Diagnostics.TurnRecorder.TurnedByTheWord(it);
         }
 
         // ---- lances ----
-
-        private static readonly AccessTools.FieldRef<WindLance, Collider2D> Point = AccessTools.FieldRefAccess<WindLance, Collider2D>("attackCol");
 
         private static void LanceMade(WindLance ___currentWL, Enemy ___parent)
         {
@@ -548,7 +534,7 @@ namespace WolMultiplayer
         private static bool ShowLance(ShotPlace news)
         {
             // Before the lancer has thrust it is not dangerous yet.
-            var shot = _shots.Find(s => s.It is WindLance lance && lance != null && s.Enemy == news.Enemy && Point(lance) != null && Point(lance).enabled);
+            var shot = _shots.Find(s => s.It is WindLance lance && lance != null && s.Enemy == news.Enemy && lance.attackCol != null && lance.attackCol.enabled);
             if (shot == null) return false;
             shot.It.transform.position = new Vector3(news.X, news.Y, shot.It.transform.position.z);
             SparkAtWall(shot, news);
@@ -567,12 +553,12 @@ namespace WolMultiplayer
             NotePlace(__0);
             // Its sound hangs on the first picture of an animation that is changed in the same frame: now and then it was left out, and always when
             // the stream came with the host's word.
-            var strike = Strike.GetValue(__instance) as LightningStrike;
+            var strike = __instance.currentLStrike as LightningStrike;
             if (strike != null) strike.playAudio = false;
             SoundManager.PlayWithDistAndSPR("Shockwave", __0, 1f);
             var id = NetManager.IsHost ? EnemyStateSync.IdOf(__instance.fsm) : null;
             if (id == null || id.Id < 0) return;
-            Vector2 way = Way(__instance);
+            Vector2 way = __instance.targetVector;
             NetManager.SendMsg(MsgType.ShotPlace, ShotPlaceWire.Write(new ShotPlace
             {
                 What = ShotEvent.StreamGoesOn, By = ShotPlace.Boss, Enemy = (ushort)id.Id, X = __0.x, Y = __0.y, DirX = way.x, DirY = way.y
@@ -584,7 +570,7 @@ namespace WolMultiplayer
         private static void FlashMade(Player.UsePiercingShock __instance, int __0)
         {
             if (!NetManager.SessionActive) return;
-            var flash = Flashes(__instance)[__0];
+            var flash = __instance.lightStrikesArr[__0];
             if (flash != null) flash.playAudio = false;
         }
 
@@ -593,19 +579,13 @@ namespace WolMultiplayer
             var lancer = EnemyStateSync.EntityOrFallen(news.Enemy);
             if (lancer == null || lancer.fsm == null || !lancer.fsm.HasState(Shock)
                 || !(lancer.fsm.GetState(Shock) is ThunderLancer.ThunderLancerPiercingShockState state)) return false;
-            Vector2 own = Way(state);
-            Way(state) = new Vector2(news.DirX, news.DirY);
-            try { Stream.Invoke(state, new object[] { new Vector2(news.X, news.Y) }); }
-            finally { Way(state) = own; }
+            Vector2 own = state.targetVector;
+            state.targetVector = new Vector2(news.DirX, news.DirY);
+            try { state.CreateLightStream(new Vector2(news.X, news.Y)); }
+            finally { state.targetVector = own; }
             return true;
         }
-
-        // ---- dragons ----
-
-        private static readonly AccessTools.FieldRef<ShockDragon, bool> Rose = AccessTools.FieldRefAccess<ShockDragon, bool>("riseCompleted");
-        private static readonly AccessTools.FieldRef<ShockDragon, bool> HasArrived = AccessTools.FieldRefAccess<ShockDragon, bool>("arcCompleted");
-        private static readonly AccessTools.FieldRef<ShockDragon, bool> Rises = AccessTools.FieldRefAccess<ShockDragon, bool>("riseStarted");
-        private static readonly AccessTools.FieldRef<ShockDragon, int> Turn = AccessTools.FieldRefAccess<ShockDragon, int>("dropStopwatchID"); // a signature's: 0.15 s after the one before it
+         // a signature's: 0.15 s after the one before it
 
         private static Player.UseDragonGrade? _grade; // makes its two now
         private static int _ofGrade;
@@ -646,25 +626,21 @@ namespace WolMultiplayer
         // Guest: it waits at the end of its rise. Without the word it comes down where this screen would have it.
         private static bool DragonMayDrop(ShockDragon __instance, out Shot? __state)
         {
-            __state = NetManager.SessionActive && !Rose(__instance) ? Of(__instance) : null;
+            __state = NetManager.SessionActive && !__instance.riseCompleted ? Of(__instance) : null;
             // Those of a signature come down in turn. The host's has: no turn is left to wait for.
-            if (__state != null && IsGuest && __state.Place != null && Rises(__instance) && Turn(__instance) != 0) ChaosStopwatch.Stop(Turn(__instance));
-            if (__state == null || !IsGuest || __state.Place != null || !Rises(__instance)
-                || !ChaosStopwatch.Check(Turn(__instance)) || !Chaos.AnimatorExtensions.AnimationExtension.AnimPlayed(__instance.anim, 1f)) return true;
+            if (__state != null && IsGuest && __state.Place != null && __instance.riseStarted && __instance.dropStopwatchID != 0) ChaosStopwatch.Stop(__instance.dropStopwatchID);
+            if (__state == null || !IsGuest || __state.Place != null || !__instance.riseStarted
+                || !ChaosStopwatch.Check(__instance.dropStopwatchID) || !Chaos.AnimatorExtensions.AnimationExtension.AnimPlayed(__instance.anim, 1f)) return true;
             // One that touches a wall in its first turn rises there, any later one goes through the walls. Thrown a hand's breadth beside the host's, the own one
             // touched and the host's flew on: its word came long after the usual wait, and the own dragon struck 0.9 s before the host's, elsewhere (moments-random
             // 2026-12-28_23-41-47, 87.1 s). So such a one waits for as long as the whole flight takes.
-            float longer = MetAWall(__instance) ? Turns(__instance) * TurnLength(__instance) / Mathf.Max(1f, __instance.moveSpeed) : 0f;
+            float longer = __instance.useParentPosition ? __instance.arcMaxCount * __instance.arcRange / Mathf.Max(1f, __instance.moveSpeed) : 0f;
             return !AwaitWord.IsAwaited(ref __state.WaitUntil, Time.time, HostsWord.PatienceSec + longer, HostsWord.ReadAt) && Time.time >= __state.WaitUntil + HostsWord.Longer(Time.time - __state.WaitUntil + HostsWord.PatienceSec);
         }
 
-        private static readonly AccessTools.FieldRef<ShockDragon, bool> MetAWall = AccessTools.FieldRefAccess<ShockDragon, bool>("useParentPosition");
-        private static readonly AccessTools.FieldRef<ShockDragon, int> Turns = AccessTools.FieldRefAccess<ShockDragon, int>("arcMaxCount");
-        private static readonly AccessTools.FieldRef<ShockDragon, float> TurnLength = AccessTools.FieldRefAccess<ShockDragon, float>("arcRange");
-
         private static void DragonDrops(ShockDragon __instance, Shot? __state)
         {
-            if (__state == null || !Rose(__instance)) return;
+            if (__state == null || !__instance.riseCompleted) return;
             _shots.Remove(__state);
             Vector3 at = __instance.transform.position;
             if (NetManager.IsHost) Tell(ShotEvent.DragonDrops, __state.By, __state.Number, at, __state.Enemy);
@@ -676,7 +652,7 @@ namespace WolMultiplayer
         // first that it heard, and it struck 0.27 s after the host's, with a turn too many (swing-turn 2026-12-31_09-42-46, 41.7 s; six times in one run). So the wall is told as well.
         private static void DragonMetWall(ShockDragon __instance, bool __state)
         {
-            if (!NetManager.SessionActive || !NetManager.IsHost || __state || !HasArrived(__instance) || !(Of(__instance) is Shot shot)) return;
+            if (!NetManager.SessionActive || !NetManager.IsHost || __state || !__instance.arcCompleted || !(Of(__instance) is Shot shot)) return;
             Tell(ShotEvent.DragonAtWall, shot.By, shot.Number, __instance.transform.position, shot.Enemy);
         }
 
@@ -685,7 +661,7 @@ namespace WolMultiplayer
         // The own one is ahead of every word, and rises at once.
         private static bool DragonMayMeetWall(ShockDragon __instance, out bool __state)
         {
-            __state = HasArrived(__instance);
+            __state = __instance.arcCompleted;
             return __state || !IsGuest || !(Of(__instance) is Shot shot) || shot.By == NetManager.OwnSlot;
         }
 
@@ -694,13 +670,13 @@ namespace WolMultiplayer
         {
             if (!(_shots.Find(s => s.It is ShockDragon one && one != null && news.IsDragonOf(s.By, s.Enemy, s.Number))?.It is ShockDragon dragon)) return false;
             ThrottledLog.Info("dragon-wall", $"[Shots] The Shock Dragon of P{news.By} meets the host's wall {Vector2.Distance(dragon.transform.position, new Vector2(news.X, news.Y)):F1} units from there"
-                + (HasArrived(dragon) ? ", and rises already" : ""), burst: 5);
-            if (HasArrived(dragon)) return true;
+                + (dragon.arcCompleted ? ", and rises already" : ""), burst: 5);
+            if (dragon.arcCompleted) return true;
             dragon.transform.position = new Vector3(news.X, news.Y, dragon.transform.position.z);
             dragon.rigidbody2D.position = new Vector2(news.X, news.Y);
             dragon.rigidbody2D.velocity = Vector2.zero;
-            MetAWall(dragon) = true;
-            HasArrived(dragon) = true;
+            dragon.useParentPosition = true;
+            dragon.arcCompleted = true;
             return true;
         }
 
@@ -711,7 +687,7 @@ namespace WolMultiplayer
             shot.Place = new Vector2(news.X, news.Y);
             // The host's touched a wall in its first turn and has come down; this one missed that wall and flies its whole way. It rises now, or it would strike half a second
             // after the host's (moments-random 2026-12-29_14-07-22, 86.5 s).
-            HasArrived((ShockDragon)shot.It) = true;
+            ((ShockDragon)shot.It).arcCompleted = true;
             return true;
         }
 
@@ -723,8 +699,6 @@ namespace WolMultiplayer
         // So a guest never asks who is near: it strikes when the host's word is there, and only then, the own wizard too. The damage comes with the same word.
         private static readonly AuraBlows _blows = new AuraBlows();
         private static readonly EarlyNews<ShotPlace> _strikes = new EarlyNews<ShotPlace>(WaitSec, MostWaiting);
-        private static readonly Action<Player.UseElectricAura, Vector2, Vector2> StrikeAt = (Action<Player.UseElectricAura, Vector2, Vector2>)Delegate.CreateDelegate(
-            typeof(Action<Player.UseElectricAura, Vector2, Vector2>), AccessTools.DeclaredMethod(typeof(Player.UseElectricAura), "CreateGroundShock"));
 
         private static void AuraStrikes(Player.UseElectricAura __instance, Vector2 __0, Vector2 __1)
         {
@@ -763,7 +737,7 @@ namespace WolMultiplayer
         {
             var wizard = GameController.playerScripts[news.By];
             if (wizard == null || !(Arcana(wizard) is Player.UseElectricAura aura)) return;
-            StrikeAt(aura, from, from + new Vector2(news.X, news.Y));
+            aura.CreateGroundShock(from, from + new Vector2(news.X, news.Y));
 
             static Player.SkillState? Arcana(Player wizard) => wizard.skillsDict.TryGetValue(Player.UseElectricAura.staticID, out var arcana) ? arcana : null;
         }
@@ -771,8 +745,6 @@ namespace WolMultiplayer
         private const int BasicButton = 0;
 
         // ---- turrets ----
-
-        private static readonly AccessTools.FieldRef<EnemyTurret, float> EyeOffset = AccessTools.FieldRefAccess<EnemyTurret, float>("eyeOffsetMultipler");
 
         // It aims in the same update, and gives the ball its way right after this.
         private static void TurretShoots(EnemyTurret.TurretAttackState __instance, ref Vector2 ___shootVector)
@@ -799,7 +771,7 @@ namespace WolMultiplayer
             }
             ___shootVector = told.Value;
             var turret = __instance.parent;
-            turret.turretIris.localPosition = told.Value * EyeOffset(turret); // the ball comes out of it
+            turret.turretIris.localPosition = told.Value * turret.eyeOffsetMultipler; // the ball comes out of it
         }
 
         private static void BallMade(Projectile __result)
@@ -838,7 +810,7 @@ namespace WolMultiplayer
                 ThrottledLog.Info("shot-place", $"[Shots] {news.What} {news.Number} of {news.By}, enemy {news.Enemy}: no such shot here", burst: 5));
             if (!IsGuest) return;
 #if DEBUG
-            if (StopsOrb >= 0 && _shots.Find(s => s.Number == StopsOrb && s.WaitUntil == 0f && s.It is WaterBarrage one && one != null && Released(one)) is Shot stopped)
+            if (StopsOrb >= 0 && _shots.Find(s => s.Number == StopsOrb && s.WaitUntil == 0f && s.It is WaterBarrage one && one != null && one.released) is Shot stopped)
             {
                 stopped.It.ResetProjectile(); // what a wall does
                 Stopped++;
@@ -866,7 +838,7 @@ namespace WolMultiplayer
                     if (shot.AtWall) SparkOf(shot);
                     Burst(shot.It);
                 }
-                else if (shot.It is ChaosSwordProjectile sword && shot.It != null && !WentOff(sword)) sword.ResetProjectile();
+                else if (shot.It is ChaosSwordProjectile sword && shot.It != null && !sword.detonateCompleted) sword.ResetProjectile();
                 shots.Remove(shot);
             }
         }

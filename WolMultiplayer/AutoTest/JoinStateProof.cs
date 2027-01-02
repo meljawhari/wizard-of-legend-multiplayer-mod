@@ -156,7 +156,7 @@ namespace WolMultiplayer.AutoTest
                 _forms.Clear();
                 if (!Asks) return;
                 _builds = this;
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(LayoutGenerator), "GetAvailableRoom"),
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(LayoutGenerator), nameof(LayoutGenerator.GetAvailableRoom)),
                     postfix: new HarmonyMethod(typeof(JoinStateProof), nameof(AfterRoom)));
             }
             else InputCapture.SetScriptedProvider(GuestInput);
@@ -396,9 +396,8 @@ namespace WolMultiplayer.AutoTest
         {
             if (_builds == null || __2 || __result == null || _builds._phase != Phase.Floor) return;
             if (++_builds._asked % 2 == 0) return; // where it does not fit, the generator asks again
-            var rooms = Traverse.Create(typeof(LayoutGenerator));
-            if (rooms.Field("treasureRoomCreated").GetValue<bool>() || rooms.Field("createdRoomsList").GetValue<List<RoomStub>>().Exists(room => room.name == HardRoom)) return;
-            __result = rooms.Field("mainRoomDict").GetValue<Dictionary<MapDirections, List<RoomStub>>>()[__1].Find(room => room.name == HardRoom) ?? __result;
+            if (LayoutGenerator.treasureRoomCreated || LayoutGenerator.createdRoomsList.Exists(room => room.name == HardRoom)) return;
+            __result = LayoutGenerator.mainRoomDict[__1].Find(room => room.name == HardRoom) ?? __result;
         }
 
         // The waves of one room, in order; empty when this floor has no room with two real waves.
@@ -407,7 +406,7 @@ namespace WolMultiplayer.AutoTest
             var easy = new SurvivalRoom[0];
             foreach (var room in SceneThings.All<SurvivalRoom>())
             {
-                var waves = Traverse.Create(room).Field("survivalRooms").GetValue<SurvivalRoom[]>();
+                var waves = room.survivalRooms;
                 if (room.order != 0 || waves == null || waves.Length < 2) continue;
                 if (waves[0].roomCleared || waves[1].roomCleared) continue;
                 if (IsHard(waves[0])) return waves;
@@ -507,8 +506,6 @@ namespace WolMultiplayer.AutoTest
         // ---- shots that stand there as the guest is told (join-held) ----
 
         private const string Burst = "a shot of a fire minion bursts on the host as the guest is told what stands";
-        private static readonly AccessTools.FieldRef<FireMinionProjectile, bool> IsSpent = AccessTools.FieldRefAccess<FireMinionProjectile, bool>("destroyQueued");
-        private static readonly AccessTools.FieldRef<FireMinionProjectile, ParticleEffect> SmokeOf = AccessTools.FieldRefAccess<FireMinionProjectile, ParticleEffect>("smokeEmitter");
         private static JoinStateProof? _shots;
         private FireMinionProjectile? _bursts, _lies;
         private float _burstAt = -1f;
@@ -542,8 +539,8 @@ namespace WolMultiplayer.AutoTest
             WolMultiplayer.Diagnostics.SyncRecorder.StepApart(Burst, more: "snd/FireArcEnd,cos/FireExplosion");
             test._bursts.ResetProjectile();
             float left = ChaosStopwatch.GetRemainingTime(test._bursts.flyStopwatchID);
-            bool good = IsSpent(test._bursts) && left > 2f && !IsSpent(test._lies);
-            test._shotsTold = $"{(good ? "" : "not as it should be: ")}one {(IsSpent(test._bursts) ? "over" : "not over")}, its clock runs for {left:F0} s yet; one {(IsSpent(test._lies) ? "over" : "that lies")}";
+            bool good = test._bursts.destroyQueued && left > 2f && !test._lies.destroyQueued;
+            test._shotsTold = $"{(good ? "" : "not as it should be: ")}one {(test._bursts.destroyQueued ? "over" : "not over")}, its clock runs for {left:F0} s yet; one {(test._lies.destroyQueued ? "over" : "that lies")}";
             test._shotsGood = good;
             if (good) test._overOnHost.Write("1;end");
         }
@@ -560,17 +557,17 @@ namespace WolMultiplayer.AutoTest
         private void CheckShots()
         {
             var all = SceneThings.All<FireMinionProjectile>().Where(shot => shot != null).ToList();
-            int over = all.Count(shot => IsSpent(shot)), lie = all.Count - over;
+            int over = all.Count(shot => shot.destroyQueued), lie = all.Count - over;
             int onHost = _overOnHost.Read() == "1;end" ? 1 : 0;
             if (onHost == 0) _host.Fail("shot-that-is-over", "nothing was tested: none was over on the host as it told of what stands");
             else if (onHost > 0 && over == 0) _host.Pass("shot-that-is-over", $"no copy of the {onHost} that was over on the host");
-            else _host.Fail("shot-that-is-over", $"{over} that is over, its smoke {string.Join(", ", all.Where(shot => IsSpent(shot)).Select(SmokeIs).ToArray())}");
-            string detail = lie == 0 ? "none" : string.Join(", ", all.Where(shot => !IsSpent(shot)).Select(shot => $"its blow {(shot.attackBox.gameObject.activeInHierarchy ? "on" : "off")}, its smoke {SmokeIs(shot)}").ToArray());
+            else _host.Fail("shot-that-is-over", $"{over} that is over, its smoke {string.Join(", ", all.Where(shot => shot.destroyQueued).Select(SmokeIs).ToArray())}");
+            string detail = lie == 0 ? "none" : string.Join(", ", all.Where(shot => !shot.destroyQueued).Select(shot => $"its blow {(shot.attackBox.gameObject.activeInHierarchy ? "on" : "off")}, its smoke {SmokeIs(shot)}").ToArray());
             if (detail == "its blow on, its smoke on") _host.Pass("shot-that-lies", detail);
             else _host.Fail("shot-that-lies", $"{lie} there: {detail}");
         }
 
-        private static string SmokeIs(FireMinionProjectile shot) => SmokeOf(shot) != null && SmokeOf(shot).followTransform == shot.transform ? "on" : "off";
+        private static string SmokeIs(FireMinionProjectile shot) => shot.smokeEmitter != null && shot.smokeEmitter.followTransform == shot.transform ? "on" : "off";
 
         private const float SeesNobody = 0.01f; // units
 
@@ -682,8 +679,6 @@ namespace WolMultiplayer.AutoTest
         // ---- statuses that begin while the guest is away ----
 
         private const float StatusSec = 300f, StatusSlack = 6f; // the guest is back long before; its clock stands still while it loads
-        private static readonly AccessTools.FieldRef<DoTEffect, int> ClockOf = AccessTools.FieldRefAccess<DoTEffect, int>("damageStopwatchID");
-        private static readonly AccessTools.FieldRef<DoTEffect, float> IntervalOf = AccessTools.FieldRefAccess<DoTEffect, float>("damageInterval");
         private Enemy? _marked;
 
         // An enemy of the wave that has woken up, or -1.
@@ -702,10 +697,10 @@ namespace WolMultiplayer.AutoTest
             var me = GameController.playerScripts[0];
             var root = Put(_marked, new RootDotEffect("Player0", "RootStatus", 1, _marked, me, true, StatusSec));
             var fire = Put(_marked, new BurnDoTEffect("Player0", 1, _marked, me));
-            int hits = Mathf.Min(MostHits, Mathf.CeilToInt(StatusSec / IntervalOf(fire)));
-            ChaosStopwatch.RefreshIntervals(ClockOf(fire), hits);
+            int hits = Mathf.Min(MostHits, Mathf.CeilToInt(StatusSec / fire.damageInterval));
+            ChaosStopwatch.RefreshIntervals(fire.damageStopwatchID, hits);
             var slow = Put(me, new SlowDotEffect("Enemy", 1, me, _marked));
-            ChaosStopwatch.Refresh(ClockOf(slow), StatusSec);
+            ChaosStopwatch.Refresh(slow.damageStopwatchID, StatusSec);
             _host.Pass("statuses-put", $"enemy {id}: root and fire, {hits} hits; wizard 0: slow");
             _running.Write($"{id};{Ends(root)};{Ends(fire)};{Ends(slow)};end");
         }
@@ -716,10 +711,10 @@ namespace WolMultiplayer.AutoTest
         {
             if (_marked == null || EnemyStatusSync.HasTold || now < _nextFire) return;
             _nextFire = now + 1f;
-            var fire = EnemyStatusSync.RunningOn(_marked.dotManager).Values.FirstOrDefault(status => status is BurnDoTEffect);
+            var fire = _marked.dotManager.dotDict.Values.FirstOrDefault(status => status is BurnDoTEffect);
             string[] said = _running.Read().Split(';');
             if (fire == null || said.Length != 5) return;
-            ChaosStopwatch.RefreshIntervals(ClockOf(fire), Mathf.Min(MostHits, Mathf.CeilToInt(StatusSec / IntervalOf(fire))));
+            ChaosStopwatch.RefreshIntervals(fire.damageStopwatchID, Mathf.Min(MostHits, Mathf.CeilToInt(StatusSec / fire.damageInterval)));
             said[2] = Ends(fire).ToString();
             _running.Write(string.Join(";", said));
         }
@@ -742,22 +737,15 @@ namespace WolMultiplayer.AutoTest
 
         private const string Swords = "UseChaosWeapons";
         private const int SwordSlot = 4, SwordPlaces = 7; // the first place is empty, as after a swing
-        private static readonly AccessTools.FieldRef<Player.UseChaosWeapons, ChaosWeapon[]> SwordsOf =
-            AccessTools.FieldRefAccess<Player.UseChaosWeapons, ChaosWeapon[]>("cwArray");
-        private static readonly System.Reflection.MethodInfo MakeSword = AccessTools.DeclaredMethod(typeof(Player.UseChaosWeapons), "CreateChaosWeapon");
 
         private const int DashesMade = 2; // of three
-        private static readonly AccessTools.FieldRef<ChaosClone, int> CloneDashes = AccessTools.FieldRefAccess<ChaosClone, int>("dashCounter");
-        private static readonly AccessTools.FieldRef<ChaosClone, Player> CloneOf = AccessTools.FieldRefAccess<ChaosClone, Player>("parentPlayer");
-        private static readonly AccessTools.FieldRef<ChaosClone, FSM> StatesOf = AccessTools.FieldRefAccess<ChaosClone, FSM>("fsm");
-        private static readonly System.Reflection.FieldInfo CloneClock = AccessTools.Field(typeof(ChaosClone.CloneIdleState), "delayStopwatchID");
 
-        private static int WaitOf(ChaosClone clone) => (int)CloneClock.GetValue(StatesOf(clone).GetState("Idle"));
+        private static int WaitOf(ChaosClone clone) => ((ChaosClone.CloneIdleState)clone.fsm.GetState("Idle")).delayStopwatchID;
 
         // It slides and dashes first; then it waits for a second, and here until the guest is back.
         private static System.Collections.IEnumerator KeepWaiting(ChaosClone clone)
         {
-            while (StatesOf(clone) == null || StatesOf(clone).currentStateName != "Idle") yield return null;
+            while (clone.fsm == null || clone.fsm.currentStateName != "Idle") yield return null;
             ChaosStopwatch.Refresh(WaitOf(clone), StatusSec);
         }
 
@@ -768,14 +756,14 @@ namespace WolMultiplayer.AutoTest
             if (!RefusedCasts.GoOn(me, arcana, StatusSec)) _host.Fail("swords-put", "the buff did not begin");
             for (int i = 1; i < SwordPlaces; i++)
             {
-                var sword = (ChaosWeapon)MakeSword.Invoke(arcana, new object[] { (Vector2)me.attackOriginTrans.position, i });
+                var sword = arcana.CreateChaosWeapon((Vector2)me.attackOriginTrans.position, i);
                 sword.lifeTime = StatusSec; // the guest is away for longer than their ten seconds
-                SwordsOf(arcana)[i] = sword;
+                arcana.cwArray[i] = sword;
             }
             var clone = Globals.ChaosInst<ChaosClone>(ChaosClone.Prefab, null, me.transform.position);
             clone.Initialize(me, Player.ChaosCloneDash.staticID, Vector2.right, me.facingDirection);
-            CloneDashes(clone) = DashesMade - 1; // its first slide goes straight into a dash, before it waits for the first time
-            AccessTools.DeclaredMethod(typeof(ChaosClone), "SetEventHandlers").Invoke(clone, new object[] { false }); // a dash of the host's wizard would use it up
+            clone.dashCounter = DashesMade - 1; // its first slide goes straight into a dash, before it waits for the first time
+            clone.SetEventHandlers(false); // a dash of the host's wizard would use it up
             clone.StartCoroutine(KeepWaiting(clone));
             me.inventory.AddItem(StunShield.staticID, false, true);
             if (!TimedRelics.GoOn(me, new StandingThingsMessage.Relic { Id = StunShield.staticID, Left = StatusSec })) _host.Fail("relic-put", "the shield does not rest");
@@ -785,10 +773,10 @@ namespace WolMultiplayer.AutoTest
         private static void EndSwords()
         {
             foreach (var clone in SceneThings.All<ChaosClone>())
-                if (clone.GetType() == typeof(ChaosClone) && StatesOf(clone) != null) ChaosStopwatch.Stop(WaitOf(clone));
+                if (clone.GetType() == typeof(ChaosClone) && clone.fsm != null) ChaosStopwatch.Stop(WaitOf(clone));
             if (!(GameController.playerScripts[0].assignedSkills[SwordSlot] is Player.UseChaosWeapons arcana)) return;
             if (RefusedCasts.BuffClock(arcana) is int buff) ChaosStopwatch.Stop(buff);
-            foreach (var sword in SwordsOf(arcana))
+            foreach (var sword in arcana.cwArray)
                 if (sword != null) ChaosStopwatch.Stop(sword.flyStopwatchID);
         }
 
@@ -802,11 +790,11 @@ namespace WolMultiplayer.AutoTest
             else
             {
                 if (RefusedCasts.BuffLeft(arcana) <= 0f) wrong.Add("the buff does not run");
-                string places = string.Join("", SwordsOf(arcana).Select(s => s != null ? "x" : "-").ToArray());
+                string places = string.Join("", arcana.cwArray.Select(s => s != null ? "x" : "-").ToArray());
                 if (places != "-xxxxxx") wrong.Add("swords " + places);
                 int all = SceneThings.All<ChaosWeapon>().Count(s => s != null);
                 if (all != SwordPlaces - 1) wrong.Add(all + " swords in the scene");
-                foreach (var sword in SwordsOf(arcana))
+                foreach (var sword in arcana.cwArray)
                 {
                     if (sword == null) continue;
                     seen++;
@@ -821,10 +809,10 @@ namespace WolMultiplayer.AutoTest
             {
                 var clone = clones[0];
                 float waits = ChaosStopwatch.GetRemainingTime(WaitOf(clone));
-                if (CloneOf(clone) != wizard) wrong.Add("the clone is not the host's");
-                if (StatesOf(clone).currentStateName != "Idle") wrong.Add("the clone is in " + StatesOf(clone).currentStateName);
-                if (CloneDashes(clone) != DashesMade) wrong.Add($"the clone has dashed {CloneDashes(clone)} times");
-                if ((bool)AccessTools.Field(typeof(ChaosClone.CloneSlideState), "firstSlide").GetValue(StatesOf(clone).GetState("Slide"))) wrong.Add("the clone would dash twice without a wait");
+                if (clone.parentPlayer != wizard) wrong.Add("the clone is not the host's");
+                if (clone.fsm.currentStateName != "Idle") wrong.Add("the clone is in " + clone.fsm.currentStateName);
+                if (clone.dashCounter != DashesMade) wrong.Add($"the clone has dashed {clone.dashCounter} times");
+                if (((ChaosClone.CloneSlideState)clone.fsm.GetState("Slide")).firstSlide) wrong.Add("the clone would dash twice without a wait");
                 if (waits > StatusSec - 1f || waits < StatusSec / 3f) wrong.Add($"the clone waits for {waits:F1} s yet");
             }
             if (!TimedRelics.Of(wizard).Any(r => r.Id == StunShield.staticID)) wrong.Add("the shield is ready here and rests on the host");
@@ -876,7 +864,7 @@ namespace WolMultiplayer.AutoTest
         private static DoTEffect Put(Entity on, DoTEffect status)
         {
             on.dotManager.AddDot(status);
-            return EnemyStatusSync.RunningOn(on.dotManager)[status.ID];
+            return on.dotManager.dotDict[status.ID];
         }
 
         private const string Buff = "UseElectricAura"; // it washes off poison, not the slow
@@ -890,7 +878,7 @@ namespace WolMultiplayer.AutoTest
                 if (Alive(pair.Value) && !_placed.Contains(pair.Key) && pair.Value.health != null) pair.Value.health.invulnerable = safe;
         }
 
-        private static bool Has<T>(Entity? on) where T : DoTEffect => on != null && on.dotManager != null && EnemyStatusSync.RunningOn(on.dotManager).Values.Any(s => s is T);
+        private static bool Has<T>(Entity? on) where T : DoTEffect => on != null && on.dotManager != null && on.dotManager.dotDict.Values.Any(s => s is T);
 
         private static bool IsBuffed => RefusedCasts.BuffLeft(GameController.playerScripts[0].assignedSkills[BuffSlot]) > 0f;
 
@@ -919,16 +907,16 @@ namespace WolMultiplayer.AutoTest
             var buff = GameController.playerScripts[0].assignedSkills[BuffSlot];
             if (RefusedCasts.BuffClock(buff) is int clock) ChaosStopwatch.Stop(clock);
             EndSwords();
-            foreach (var status in EnemyStatusSync.RunningOn(GameController.playerScripts[0].dotManager).Values)
-                if (status is SlowDotEffect) ChaosStopwatch.Refresh(ClockOf(status), 0f);
+            foreach (var status in GameController.playerScripts[0].dotManager.dotDict.Values)
+                if (status is SlowDotEffect) ChaosStopwatch.Refresh(status.damageStopwatchID, 0f);
         }
 
         // By the clock of this PC, in seconds of today.
         private static int Ends(DoTEffect status)
         {
-            int clock = ClockOf(status);
+            int clock = status.damageStopwatchID;
             float left = Mathf.Max(0f, ChaosStopwatch.GetRemainingTime(clock));
-            if (!(status is SlowDotEffect || status is RootDotEffect)) left += (ChaosStopwatch.GetRemainingIntervals(clock) - 1) * IntervalOf(status);
+            if (!(status is SlowDotEffect || status is RootDotEffect)) left += (ChaosStopwatch.GetRemainingIntervals(clock) - 1) * status.damageInterval;
             return Mathf.RoundToInt((float)DateTime.UtcNow.TimeOfDay.TotalSeconds + left);
         }
 
@@ -949,7 +937,7 @@ namespace WolMultiplayer.AutoTest
         private static void Compare<T>(List<string> wrong, string name, Entity? on, string ends) where T : DoTEffect
         {
             if (on == null) { wrong.Add(name + ": nobody there"); return; }
-            foreach (var status in EnemyStatusSync.RunningOn(on.dotManager).Values)
+            foreach (var status in on.dotManager.dotDict.Values)
             {
                 if (!(status is T)) continue;
                 int off = Ends(status) - int.Parse(ends);

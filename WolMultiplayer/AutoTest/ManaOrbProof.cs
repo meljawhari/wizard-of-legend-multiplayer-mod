@@ -48,7 +48,7 @@ namespace WolMultiplayer.AutoTest
         {
             _from = now;
             _sounds = 0;
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), prefix: new HarmonyMethod(typeof(ManaOrbProof), nameof(Heard)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), prefix: new HarmonyMethod(typeof(ManaOrbProof), nameof(Heard)));
             var place = SceneThings.All<ItemRespawner>().FirstOrDefault();
             _hasPlace = place != null;
             if (place != null) _place = place.transform.position;

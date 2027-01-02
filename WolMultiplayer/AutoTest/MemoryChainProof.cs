@@ -47,10 +47,9 @@ namespace WolMultiplayer.AutoTest
         private int _hatRounds, _hatsOn;
         private const int MinionButton = 2;
         private readonly HashSet<int> _minions = new HashSet<int>(); // the numbers that the host gave them
-        private static readonly System.Reflection.FieldInfo Hat = HarmonyLib.AccessTools.Field(typeof(HeadgearItem), "curHeadgear");
 
         private static bool WearsAHat(Player? wizard) => wizard != null && wizard.inventory.itemDict.TryGetValue(GradCap.staticID, out var relic)
-            && Hat.GetValue(relic) is Headgear hat && hat != null && hat.gameObject.activeInHierarchy && hat.GetComponentInChildren<SpriteRenderer>() is SpriteRenderer picture && picture.enabled;
+            && ((HeadgearItem)relic).curHeadgear is Headgear hat && hat != null && hat.gameObject.activeInHierarchy && hat.GetComponentInChildren<SpriteRenderer>() is SpriteRenderer picture && picture.enabled;
 
         public MemoryChainProof(IScenarioHost test, int rounds) : base(test, test.ScenarioName == "memory-rounds")
         {
@@ -193,17 +192,14 @@ namespace WolMultiplayer.AutoTest
         internal const string Name = "tools GoneSample._one";
 
         /// <summary>A destroyed one in each field of the game that names the last of its kind.</summary>
-        internal static void NameGoneOnes()
+        internal static void NameGoneOnes() => GoneThings.NameGoneOnes(kind =>
         {
-            foreach (var last in GoneThings.LastOnes)
-            {
-                if (last == null) continue;
-                var here = new GameObject("LastOneSample");
-                here.SetActive(false); // it does not wake up
-                last.SetValue(null, here.AddComponent(last.FieldType));
-                UnityEngine.Object.DestroyImmediate(here);
-            }
-        }
+            var here = new GameObject("LastOneSample");
+            here.SetActive(false); // it does not wake up
+            var last = here.AddComponent(kind);
+            UnityEngine.Object.DestroyImmediate(here);
+            return last;
+        });
 
         internal static void Put()
         {

@@ -13,19 +13,17 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class FrostWings
     {
-        private static readonly AccessTools.FieldRef<FrostWingProjectile, FollowTransform> Hangs = AccessTools.FieldRefAccess<FrostWingProjectile, FollowTransform>("followTrans");
-
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(FrostWingProjectile), "Release"), prefix: new HarmonyMethod(typeof(FrostWings), nameof(FliesOff)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FrostWingProjectile), nameof(FrostWingProjectile.Release)), prefix: new HarmonyMethod(typeof(FrostWings), nameof(FliesOff)));
 
         /// <summary>It is not on its way yet: it goes along with its wizard and strikes nobody.</summary>
-        internal static bool HangsOn(FrostWingProjectile shard) => Hangs(shard) is FollowTransform hangs && hangs != null && hangs.followTransform != null;
+        internal static bool HangsOn(FrostWingProjectile shard) => shard.followTrans is FollowTransform hangs && hangs != null && hangs.followTransform != null;
 
         private static bool FliesOff(FrostWingProjectile __instance)
         {
             if (__instance == null) return false; // gone
             if (!NetManager.SessionActive) return true;
-            var hangs = Hangs(__instance);
+            var hangs = __instance.followTrans;
             if (hangs == null || hangs.followTransform == null) return true;
             Vector3 at = hangs.followTransform.position + hangs.followOffset; // as its LateUpdate
             __instance.transform.position = at;

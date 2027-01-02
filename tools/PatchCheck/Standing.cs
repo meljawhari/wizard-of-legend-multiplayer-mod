@@ -104,7 +104,7 @@ namespace WolMultiplayer.PatchCheck
                 foreach (var step in recipe.Body.Instructions) // the kinds that it names
                     if (step.OpCode == OpCodes.Ldtoken && step.Operand is TypeReference named && named.Name == "ChaosClone") special.Add(named.Name);
                 foreach (var step in table.Body.Instructions)
-                    if (step.OpCode == OpCodes.Ldstr && ((string)step.Operand).Split(' ').Length == 3) told.Add(((string)step.Operand).Split(' ')[0]);
+                    if (step.Operand is GenericInstanceMethod { Name: "Of" } row) told.Add(row.GenericArguments[0].Name); // Of<Relic>(...)
             }
 
             var faults = new List<string>();

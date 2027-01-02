@@ -53,7 +53,7 @@ namespace WolMultiplayer.AutoTest
 
         private static void FindsSomebody(Vector3 __1, float __2, ref TargetInfo? __result)
         {
-            if (_sees == null || (Vector2)__1 != (Vector2)_sees.transform.position || !(_sees.parentEntity is Player wizard) || !Mathf.Approximately(__2, Range(_sees))) return;
+            if (_sees == null || (Vector2)__1 != (Vector2)_sees.transform.position || !(_sees.parentEntity is Player wizard) || !Mathf.Approximately(__2, _sees.homingRadius)) return;
             __result = Entity.GetTargetInfoFromObject(Wizard(1 - wizard.playerID).gameObject, __2 - InReachBy);
             _found++;
         }
@@ -61,8 +61,6 @@ namespace WolMultiplayer.AutoTest
         // Both screens: that touch shows no burst. The test makes it on purpose at two places, in versus 2.5 to 3.6 units apart, as its wizards stand 10 units from one another there (in
         // co-op one), and the comparison would take the two bursts for a fault of the mod (missile-cloud-versus 2026-12-31_18-57-50, 5 laps, six rows). The burst at its end is compared.
         private static bool TouchBursts() => !_touchesByTheTest;
-
-        private static readonly AccessTools.FieldRef<HomingMissile, float> Range = AccessTools.FieldRefAccess<HomingMissile, float>("homingRadius");
 
         private IEnumerator PlayEnds(ICollection<string> wanted)
         {
@@ -124,16 +122,15 @@ namespace WolMultiplayer.AutoTest
             var arcana = Cloud(Wizard(caster))!;
             Vector2 at = arcana.parent.attackOriginTrans.position;
             Diagnostics.SyncRecorder.StepApart("a missile that the test makes");
-            AccessTools.DeclaredMethod(typeof(Player.SummonHomingMissilesState), "CreateHomingMissile")
-                .Invoke(arcana, new object[] { at, Globals.GetCirclePositionVector(CirclePlaces, 0), false });
-            _one = Made(arcana);
+            arcana.CreateHomingMissile(at, Globals.GetCirclePositionVector(CirclePlaces, 0), false);
+            _one = arcana.currentHM;
             AttackDice.Renumber(_one, id);
             if (!_endPatched)
             {
                 _endPatched = true;
                 F4Patches.Harmony.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.GetClosestTarget)), postfix: new HarmonyMethod(typeof(MissileCloudProof), nameof(FindsSomebody)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HomingMissile), "OnTargetHit"), prefix: new HarmonyMethod(typeof(MissileCloudProof), nameof(EndTouches)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireExplosion), "SpawnExplosion"), prefix: new HarmonyMethod(typeof(MissileCloudProof), nameof(TouchBursts)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HomingMissile), nameof(HomingMissile.OnTargetHit)), prefix: new HarmonyMethod(typeof(MissileCloudProof), nameof(EndTouches)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireExplosion), nameof(FireExplosion.SpawnExplosion)), prefix: new HarmonyMethod(typeof(MissileCloudProof), nameof(TouchBursts)));
             }
             _endKind = kind;
             _endId = id;
@@ -143,7 +140,7 @@ namespace WolMultiplayer.AutoTest
             _setOff = _cutShort = false;
             _found = _waited = _couldStrike = _touched = 0;
             _waits = null;
-            Range(_one) = 0.01f; // it finds nobody by itself
+            _one.homingRadius = 0.01f; // it finds nobody by itself
             _sees = kind == CirclesOn && !Test.IsHostRole ? _one : null;
             MissilesPast.Ended = (one, where) =>
             {
@@ -163,15 +160,15 @@ namespace WolMultiplayer.AutoTest
                 _waited++;
                 if (_one.attackBox.collider.enabled) _couldStrike++;
             }
-            if (_sees != null && Orbits(_one)) Range(_one) = Vector2.Distance(_one.transform.position, Wizard(1 - _endCaster).transform.position) + InReachBy;
+            if (_sees != null && _one.orbitMode) _one.homingRadius = Vector2.Distance(_one.transform.position, Wizard(1 - _endCaster).transform.position) + InReachBy;
             _setOff |= ShotTargetSync.HomesNow(_one);
             if (_endKind == CirclesOn) return;
             if (!_setOff)
             {
                 if (since < StrikeAfterSec) return;
-                Target(_one) = Entity.GetTargetInfoFromObject(Wizard(1 - _endCaster).gameObject, 0f);
-                Orbits(_one) = false;
-                AccessTools.DeclaredMethod(typeof(HomingMissile), "StartHoming").Invoke(_one, null); // its collider is still off, so it touches nobody
+                _one.closestTargetInfo = Entity.GetTargetInfoFromObject(Wizard(1 - _endCaster).gameObject, 0f);
+                _one.orbitMode = false;
+                _one.StartHoming(); // its collider is still off, so it touches nobody
                 return;
             }
             if (_endKind == Elsewhere)
@@ -180,7 +177,7 @@ namespace WolMultiplayer.AutoTest
                 _cutShort = true;
                 if (Test.IsHostRole) _one.transform.position += (Vector3)Aside;
                 _touchesByTheTest = true;
-                try { AccessTools.DeclaredMethod(typeof(HomingMissile), "OnTargetHit").Invoke(_one, new object?[] { null }); }
+                try { _one.OnTargetHit(null); }
                 finally { _touchesByTheTest = false; }
                 return;
             }

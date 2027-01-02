@@ -36,34 +36,25 @@ namespace WolMultiplayer
 #if DEBUG
         internal static int Turned, Waited; // for swing-turn
         internal static Action<int, Vector2>? OnStrike = null; // slot, direction
+
 #endif
-
-        private static readonly AccessTools.FieldRef<Player.EarthSpikeBasic, FacingDirection> SpikeDirection = AccessTools.FieldRefAccess<Player.EarthSpikeBasic, FacingDirection>("curFacingDir");
-        private static readonly AccessTools.FieldRef<Player.EarthSpikeBasic, SortSpriteLayer> SpikeSorter = AccessTools.FieldRefAccess<Player.EarthSpikeBasic, SortSpriteLayer>("spriteSorter");
-        private static readonly AccessTools.FieldRef<Player.UseIceChargeSwordBasic, IceChargeSword> FirstSword =
-            AccessTools.FieldRefAccess<Player.UseIceChargeSwordBasic, IceChargeSword>("firstSword");
-        private static readonly AccessTools.FieldRef<Player.UseIceChargeSwordBasic, IceChargeSword> SecondSword =
-            AccessTools.FieldRefAccess<Player.UseIceChargeSwordBasic, IceChargeSword>("secondSword");
-
-        private static readonly AccessTools.FieldRef<Player, bool> NextHand = AccessTools.FieldRefAccess<Player, bool>("playForehandAnim");
-        private static readonly AccessTools.FieldRef<Player, bool> LastHand = AccessTools.FieldRefAccess<Player, bool>("forehandAnimPlayed");
 
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
             foreach (var one in BeginThemselves)
-                yield return () => h.Patch(AccessTools.DeclaredMethod(one, "OnEnter"), prefix: new HarmonyMethod(typeof(SwingWays), nameof(CastBegins)), postfix: new HarmonyMethod(typeof(SwingWays), nameof(BegunByItself)));
+                yield return () => h.Patch(AccessTools.DeclaredMethod(one, nameof(Player.BaseJumpState.OnEnter)), prefix: new HarmonyMethod(typeof(SwingWays), nameof(CastBegins)), postfix: new HarmonyMethod(typeof(SwingWays), nameof(BegunByItself)));
         }
 
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(SwingWays), name);
             var swing = typeof(Player.MeleeAttackState);
-            h.Patch(AccessTools.DeclaredMethod(swing, "OnEnter"), prefix: Own(nameof(Begins)), postfix: Own(nameof(Begun)));
-            h.Patch(AccessTools.DeclaredMethod(swing, "HandleComboCount"), postfix: Own(nameof(Strikes)));
-            h.Patch(AccessTools.DeclaredMethod(swing, "Update"), prefix: Own(nameof(BeforeStrike)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.NegMeleeState), "Update"), prefix: Own(nameof(BeforeStrike)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "OnEnter"), prefix: Own(nameof(CastBegins)), postfix: Own(nameof(CastBegun)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), "OnEnter"), prefix: Own(nameof(CastBegins)), postfix: Own(nameof(CastBegun)));
+            h.Patch(AccessTools.DeclaredMethod(swing, nameof(Player.MeleeAttackState.OnEnter)), prefix: Own(nameof(Begins)), postfix: Own(nameof(Begun)));
+            h.Patch(AccessTools.DeclaredMethod(swing, nameof(Player.MeleeAttackState.HandleComboCount)), postfix: Own(nameof(Strikes)));
+            h.Patch(AccessTools.DeclaredMethod(swing, nameof(Player.MeleeAttackState.Update)), prefix: Own(nameof(BeforeStrike)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.NegMeleeState), nameof(Player.NegMeleeState.Update)), prefix: Own(nameof(BeforeStrike)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.OnEnter)), prefix: Own(nameof(CastBegins)), postfix: Own(nameof(CastBegun)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), nameof(Player.BaseDashState.OnEnter)), prefix: Own(nameof(CastBegins)), postfix: Own(nameof(CastBegun)));
         }
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(113, "ways of casts", SettleCasts); // after "remote input"
@@ -212,10 +203,9 @@ namespace WolMultiplayer
         }
 
         // As their OnEnter does it: without an aim a rolled way, and no unit of it.
-        private static readonly AccessTools.FieldRef<Player.BaseJumpState, float> JumpRange = AccessTools.FieldRefAccess<Player.BaseJumpState, float>("jumpRange");
 
         private static bool RolledItsWay(Player.SkillState cast) =>
-            (cast is Player.UseThunderDrop || cast is Player.UseChaosDrop) && JumpRange((Player.BaseJumpState)cast) == 0f;
+            (cast is Player.UseThunderDrop || cast is Player.UseChaosDrop) && ((Player.BaseJumpState)cast).jumpRange == 0f;
 
         // Own wizard: a press carries its aim itself. Told of such a cast as well, the others would no longer know the swing that the press cut short
         // for the newest one (CutCasts.Owes).
@@ -287,11 +277,9 @@ namespace WolMultiplayer
             return swing.attackExecuted || slot >= 0 && ReferenceEquals(_swings[slot].State, cast) && _swings[slot].Struck;
         }
 
-        private static readonly AccessTools.FieldRef<Player.UseTornadoKick, bool> WhirlIsMade = AccessTools.FieldRefAccess<Player.UseTornadoKick, bool>("tornadoCreated");
-
         /// <summary>What the host says of a cast that was cut: it had made what it makes. As HasActed, but a Tornado Kick says there that it is done as it begins, and makes its whirl in the
         /// next frame. The host's wizard died in between, and every guest had a whirl (moments-1 2026-12-31_02-48-05, leap.strike-1.death.guest).</summary>
-        internal static bool HasWorked(Player.SkillState cast) => cast is Player.UseTornadoKick kick ? WhirlIsMade(kick) : HasActed(cast);
+        internal static bool HasWorked(Player.SkillState cast) => cast is Player.UseTornadoKick kick ? kick.tornadoCreated : HasActed(cast);
 
         /// <summary>The player's own screen has not named a later swing than this one.</summary>
         internal static bool IsNewest(int slot, Player.MeleeAttackState swing) =>
@@ -408,7 +396,7 @@ namespace WolMultiplayer
             var wizard = swing.parent;
             float start = swing.animStartTime;
             if (shown > start && shown < swing.animExecTime) swing.animStartTime = shown;
-            NextHand(wizard) = LastHand(wizard);
+            wizard.playForehandAnim = wizard.forehandAnimPlayed;
             try { swing.PlayAnimation(swing.comboCounter); }
             finally { swing.animStartTime = start; }
         }
@@ -434,7 +422,7 @@ namespace WolMultiplayer
             {
                 Vector2 seen = way;
                 if (otherSide) seen.x = -seen.x;
-                foreach (var sword in new[] { FirstSword(swords), SecondSword(swords) })
+                foreach (var sword in new[] { swords.firstSword, swords.secondSword })
                 {
                     if (sword == null) continue;
                     sword.transform.rotation = Globals.GetRotationQuaternion(seen);
@@ -448,8 +436,8 @@ namespace WolMultiplayer
         private static void NewDirection(Player.EarthSpikeBasic spike, Vector2 way)
         {
             var direction = Globals.GetPrimaryDirection(way, false, false);
-            SpikeDirection(spike) = direction;
-            if (LastHand(spike.parent) && SpikeSorter(spike) is SortSpriteLayer sorter) sorter.yValueOffset = direction == FacingDirection.Up ? 0f : -1.5f; // as its OnEnter
+            spike.curFacingDir = direction;
+            if (spike.parent.forehandAnimPlayed && spike.spriteSorter is SortSpriteLayer sorter) sorter.yValueOffset = direction == FacingDirection.Up ? 0f : -1.5f; // as its OnEnter
         }
 
         private static void Aim(MeleeAttackObject held, Vector2 way)

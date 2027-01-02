@@ -31,10 +31,6 @@ namespace WolMultiplayer
         private static Ring? _bursts; // the one that throws its ring right now
         private static readonly List<Ring> _rings = new List<Ring>(); // guest: of these the host's word can still come
 
-        private static readonly AccessTools.FieldRef<ExplodingBoulder, ThrownCaltrop> Made = AccessTools.FieldRefAccess<ExplodingBoulder, ThrownCaltrop>("currentTC");
-        private static readonly AccessTools.FieldRef<ExplodingBoulder, Vector2> Middle = AccessTools.FieldRefAccess<ExplodingBoulder, Vector2>("currentPosition");
-        private static readonly AccessTools.FieldRef<ExplodingBoulder, AttackInfo> Hurts = AccessTools.FieldRefAccess<ExplodingBoulder, AttackInfo>("caltropInfo");
-
 #if DEBUG
         /// <summary>For the throws-land scenario: this screen finds a wall at that place of each ring. -1: nowhere.</summary>
         internal static int WallAt = -1;
@@ -46,12 +42,12 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(ExplodingBoulder), "CreateCaltropRing"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(ExplodingBoulder), nameof(ExplodingBoulder.CreateCaltropRing)),
                 prefix: new HarmonyMethod(typeof(BoulderRing), nameof(Begins)), postfix: new HarmonyMethod(typeof(BoulderRing), nameof(IsThrown)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ExplodingBoulder), "CreateCaltrop"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(ExplodingBoulder), nameof(ExplodingBoulder.CreateCaltrop)),
                 prefix: new HarmonyMethod(typeof(BoulderRing), nameof(Throws)), postfix: new HarmonyMethod(typeof(BoulderRing), nameof(HasThrown)));
 #if DEBUG
-            h.Patch(AccessTools.DeclaredMethod(typeof(ExplodingBoulder), "CreateCaltrop"), prefix: new HarmonyMethod(typeof(BoulderRing), nameof(MayThrow)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ExplodingBoulder), nameof(ExplodingBoulder.CreateCaltrop)), prefix: new HarmonyMethod(typeof(BoulderRing), nameof(MayThrow)));
 #endif
         }
 
@@ -71,7 +67,7 @@ namespace WolMultiplayer
             for (int i = 0; i < Places; i++) _bursts.Seeds[i] = AttackDice.NumberFrom(__instance, nameof(ThrownCaltrop), i);
         }
 
-        private static void Throws(ExplodingBoulder __instance, out ThrownCaltrop? __state) => __state = Made(__instance);
+        private static void Throws(ExplodingBoulder __instance, out ThrownCaltrop? __state) => __state = __instance.currentTC;
 
 #if DEBUG
         private static bool MayThrow() => _bursts == null || _bursts.Next != WallAt;
@@ -81,7 +77,7 @@ namespace WolMultiplayer
         {
             if (_bursts == null || _bursts.Next >= Places) return;
             int place = _bursts.Next++;
-            var made = Made(__instance);
+            var made = __instance.currentTC;
             if (made == null || ReferenceEquals(made, __state)) return;
             _bursts.Thrown[place] = made;
             AttackDice.Give(made, _bursts.Seeds[place]);
@@ -99,8 +95,8 @@ namespace WolMultiplayer
                         NetManager.SendMsg(MsgType.Rebound, ReboundWire.Write(new Rebound { Flight = ring.Seeds[i], Target = Rebound.Nobody, EnemyId = Rebound.NotThrown }));
                 return;
             }
-            ring.From = Middle(__instance);
-            ring.Info = Hurts(__instance);
+            ring.From = __instance.currentPosition;
+            ring.Info = __instance.caltropInfo;
             ring.At = Time.time;
             _rings.Add(ring);
             Settle(ring); // the word can be here already

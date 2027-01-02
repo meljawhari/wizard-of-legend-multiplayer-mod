@@ -21,7 +21,7 @@ namespace WolMultiplayer
 #endif
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(ShockSpear), "HandleEntityCollision"), prefix: new HarmonyMethod(typeof(BoltLines), nameof(MayStrike)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ShockSpear), nameof(ShockSpear.HandleEntityCollision)), prefix: new HarmonyMethod(typeof(BoltLines), nameof(MayStrike)));
 
         private static void OnSceneLoaded(string scene) => _touches.Clear();
         private static void OnSessionEnd() => _touches.Clear();
@@ -41,10 +41,6 @@ namespace WolMultiplayer
         /// <summary>Host: whether this bolt has struck that wizard. One who evades it by a relic is touched all the same, and has no lightning.</summary>
         internal static bool HasStruck(ShockSpear bolt, int slot) => NumberOf(bolt) is int id && (id == 0 || _touches.HasStruck(id, slot, Time.time));
 
-        private static readonly AccessTools.FieldRef<ShockSpear, bool> HasHit = AccessTools.FieldRefAccess<ShockSpear, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<ShockSpear, bool> HasGrown = AccessTools.FieldRefAccess<ShockSpear, bool>("ricochetCalled");
-        private static readonly AccessTools.FieldRef<ShockSpear, Entity> LastHit = AccessTools.FieldRefAccess<ShockSpear, Entity>("lastHitEntity");
-
         /// <summary>Guest: the host's bolt struck that wizard, and the copy is over. Its lines need only whom it struck last.</summary>
         internal static void StrikesAfterItsEnd(int shot, int slot)
         {
@@ -54,15 +50,15 @@ namespace WolMultiplayer
             var wizards = GameController.playerScripts;
             if (!(AttackDice.GoneShot(shot) is ShockSpear bolt) || bolt.parentEntity is Player || slot >= wizards.Length || wizards[slot] == null
                 || _touches.HasStruck(shot, slot, Time.time)) return;
-            if (HasHit(bolt))
+            if (bolt.targetHit)
             {
-                HasGrown(bolt) = true; // the game would make the attack of the bolt stronger, which is gone
+                bolt.ricochetCalled = true; // the game would make the attack of the bolt stronger, which is gone
                 bolt.HandleEntityCollision(wizards[slot]);
             }
             else if (_touches.Strikes(shot, slot, Time.time)) // it ended at nobody here: the lines begin at the first whom the host names
             {
-                HasHit(bolt) = true;
-                LastHit(bolt) = wizards[slot];
+                bolt.targetHit = true;
+                bolt.lastHitEntity = wizards[slot];
             }
             ThrottledLog.Info("bolt-lines", $"[Bolt] over here, the host's struck wizard {slot} too");
         }

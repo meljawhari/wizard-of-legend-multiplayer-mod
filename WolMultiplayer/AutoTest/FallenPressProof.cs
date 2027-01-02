@@ -106,12 +106,12 @@ namespace WolMultiplayer.AutoTest
             _lastMoment = false;
             _ofFriend = false;
             _away = null;
-            if (_pull) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), "OnEnter"), postfix: new HarmonyMethod(typeof(FallenPressProof), nameof(FliesThere)));
+            if (_pull) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), nameof(Player.PlayerTeleToLocState.OnEnter)), postfix: new HarmonyMethod(typeof(FallenPressProof), nameof(FliesThere)));
             _dust.Clear();
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.DeadState), "OnEnter"), prefix: new HarmonyMethod(typeof(FallenPressProof), nameof(FallBegins)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.DeadState), "Update"), postfix: new HarmonyMethod(typeof(FallenPressProof), nameof(DustRises)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.DeadState), nameof(Player.DeadState.OnEnter)), prefix: new HarmonyMethod(typeof(FallenPressProof), nameof(FallBegins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.DeadState), nameof(Player.DeadState.Update)), postfix: new HarmonyMethod(typeof(FallenPressProof), nameof(DustRises)));
             _sides.Clear();
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ShootFireArc), "FireFireArc"), prefix: new HarmonyMethod(typeof(FallenPressProof), nameof(ArcFlies)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.ShootFireArc), nameof(Player.ShootFireArc.FireFireArc)), prefix: new HarmonyMethod(typeof(FallenPressProof), nameof(ArcFlies)));
             if (_stuns && !test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VolleyShots), "FireOwed"), postfix: new HarmonyMethod(typeof(FallenPressProof), nameof(FiredOwed)));
             if (test.IsHostRole && (_pit || _stuns || test.ScenarioName == "fallen-press")) InputCapture.SetScriptedProvider(PollHost);
             if (!test.IsHostRole) InputCapture.SetScriptedProvider(Poll);
@@ -471,8 +471,8 @@ namespace WolMultiplayer.AutoTest
             if (!_lastIsPatched)
             {
                 _lastIsPatched = true;
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "Update"), prefix: new HarmonyMethod(typeof(FallenPressProof), nameof(MeetsThePress)) { priority = Priority.First });
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "TransitionToSkill"), prefix: new HarmonyMethod(typeof(FallenPressProof), nameof(CastsNothing)) { priority = Priority.First });
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.Update)), prefix: new HarmonyMethod(typeof(FallenPressProof), nameof(MeetsThePress)) { priority = Priority.First });
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.TransitionToSkill)), prefix: new HarmonyMethod(typeof(FallenPressProof), nameof(CastsNothing)) { priority = Priority.First });
             }
             Diagnostics.SyncRecorder.EndFile(); // the host's wizard is kept from casting, so this cast is on one screen only on purpose
             _metFor = _inputsBetween = 0;
@@ -895,9 +895,9 @@ namespace WolMultiplayer.AutoTest
             HarmonyMethod First(string name) => new HarmonyMethod(typeof(FallenPressProof), name) { priority = Priority.First };
             HarmonyMethod Last(string name) => new HarmonyMethod(typeof(FallenPressProof), name) { priority = Priority.Last };
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SurvivalRoomSync), "OnPull"), prefix: First(nameof(PullComes)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player), "RequestTeleportMoveToLocation"), prefix: First(nameof(WayBackBegins)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Entity.FrozenState), "OnEnter"), prefix: First(nameof(IceBegins)), postfix: Last(nameof(HasBegun)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), "OnEnter"), postfix: Last(nameof(FlightHasBegun)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player), nameof(Player.RequestTeleportMoveToLocation)), prefix: First(nameof(WayBackBegins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Entity.FrozenState), nameof(Entity.FrozenState.OnEnter)), prefix: First(nameof(IceBegins)), postfix: Last(nameof(HasBegun)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), nameof(Player.PlayerTeleToLocState.OnEnter)), postfix: Last(nameof(FlightHasBegun)));
         }
 
         private bool _watches;
@@ -977,7 +977,7 @@ namespace WolMultiplayer.AutoTest
                 case "runs-on":
                 case "runs-on-own":
                     if (!isNew) return;
-                    var enters = AccessTools.DeclaredMethod(typeof(Player.PlayerFallState), "OnEnter");
+                    var enters = AccessTools.DeclaredMethod(typeof(Player.PlayerFallState), nameof(Player.PlayerFallState.OnEnter));
                     if (order[1] == "runs-on") F4Patches.Harmony.Patch(enters, prefix: new HarmonyMethod(typeof(FallenPressProof), nameof(RunsOn)) { priority = Priority.First }, postfix: new HarmonyMethod(typeof(FallenPressProof), nameof(FellThere)));
                     _fellOff = -1f;
                     _runsOn = order[1] == "runs-on" ? 0 : Guest;

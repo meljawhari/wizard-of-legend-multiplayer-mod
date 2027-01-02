@@ -10,19 +10,10 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class DashToPlace
     {
-        private static readonly AccessTools.FieldRef<LightningBoss, LightningBoss.LightningBossDashState> Dash =
-            AccessTools.FieldRefAccess<LightningBoss, LightningBoss.LightningBossDashState>("dashState");
-        private static readonly AccessTools.FieldRef<LightningBoss.LightningBossDashState, Vector3?> Place =
-            AccessTools.FieldRefAccess<LightningBoss.LightningBossDashState, Vector3?>("targetPosOverride");
-        private static readonly AccessTools.FieldRef<LightningBoss.LightningBossDashState, string> Next =
-            AccessTools.FieldRefAccess<LightningBoss.LightningBossDashState, string>("queuedStateName");
-        private static readonly AccessTools.FieldRef<LightningBoss.LightningBossDashState, float> Takes =
-            AccessTools.FieldRefAccess<LightningBoss.LightningBossDashState, float>("dashTime");
-
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss), "DashToPosition"), prefix: new HarmonyMethod(typeof(DashToPlace), nameof(AsOnHost)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss.LightningBossDashState), "OnExit"), prefix: new HarmonyMethod(typeof(DashToPlace), nameof(Lands)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss), nameof(LightningBoss.DashToPosition)), prefix: new HarmonyMethod(typeof(DashToPlace), nameof(AsOnHost)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(LightningBoss.LightningBossDashState), nameof(LightningBoss.LightningBossDashState.OnExit)), prefix: new HarmonyMethod(typeof(DashToPlace), nameof(Lands)));
         }
 
         // He dashes as a statue, which breaks as he goes on to the attack. The host's word of that attack can come a frame before the copy is as far: it left
@@ -30,7 +21,7 @@ namespace WolMultiplayer
         private static void Lands(LightningBoss.LightningBossDashState __instance, LightningBoss ___parent, bool ___dashEndAnimDone, Vector3 ___targetPos)
         {
             if (___dashEndAnimDone || Network.EnemyStateSync.PuppetOf(___parent) == null) return;
-            string attack = Next(__instance);
+            string attack = __instance.queuedStateName;
             if (string.IsNullOrEmpty(attack) || ___parent.fsm.nextStateName != attack) return;
             LightningBoss.EmitStatueMetalBreak(___targetPos);
             Network.ThrottledLog.Info("dash-lands", $"[EnemySync] {___parent.name} goes on to {attack} before its copy's dash is over: the statue breaks now.");
@@ -43,10 +34,10 @@ namespace WolMultiplayer
             if (copy == null) return true;
             __result = Network.EnemyStateSync.LeftAtOnce(copy);
             if (!__result) return false;
-            var dash = Dash(__instance);
-            Next(dash) = __0;
-            Place(dash) = __1;
-            Takes(dash) = __2;
+            var dash = __instance.dashState;
+            dash.queuedStateName = __0;
+            dash.targetPosOverride = __1;
+            dash.dashTime = __2;
             return false;
         }
     }

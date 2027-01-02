@@ -657,7 +657,7 @@ namespace WolMultiplayer.AutoTest
         {
             TimeScaleController.Pause(false);
             GameController.PauseAllPlayers(false);
-            HarmonyLib.AccessTools.Method(typeof(LevelSummary), "Reset").Invoke(GameController.levelSummary, null);
+            GameController.levelSummary.Reset();
             GameController.levelSummary.gameObject.SetActive(false);
         }
     }

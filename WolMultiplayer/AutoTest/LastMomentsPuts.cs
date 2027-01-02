@@ -21,8 +21,6 @@ namespace WolMultiplayer.AutoTest
         // the guest was asked (2026-12-28_19-50-53: one hit something after 5.5 units, "7 1").
         private static readonly string[] Rushes = { "Attack", "QueuedAttack" };
 
-        private static readonly AccessTools.FieldRef<SuperSummoner, List<Entity>> CalledOrbs = AccessTools.FieldRefAccess<SuperSummoner, List<Entity>>("orbChList");
-
         // Guest: how often one came to stand elsewhere, and how often it took more than one picture for that.
         private sealed class Way
         {
@@ -140,7 +138,7 @@ namespace WolMultiplayer.AutoTest
         private static void WatchArmor()
         {
             _armorBroke = 0;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MiniBoss), "AllowHurtState"), prefix: new HarmonyMethod(typeof(LastMomentsProof), nameof(ArmorBreaks)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MiniBoss), nameof(MiniBoss.AllowHurtState)), prefix: new HarmonyMethod(typeof(LastMomentsProof), nameof(ArmorBreaks)));
         }
 
         private static void ArmorBreaks(MiniBoss __instance, bool __0, bool __1)
@@ -155,7 +153,7 @@ namespace WolMultiplayer.AutoTest
             HarmlessEnemy.Make(summoner);
             yield return Until("armored-summoner-is-known", LimitSec, () => EnemyStateSync.HasId(summoner) && summoner.fsm != null && summoner.fsm.currentState != null);
             yield return Wait(StandSec);
-            Entity[] Orbs() => CalledOrbs(summoner).Where(o => o is OrbChargeFamiliar && o.health.CurrentHealthValue > 0 && EnemyStateSync.HasId(o)).ToArray();
+            Entity[] Orbs() => summoner.orbChList.Where(o => o is OrbChargeFamiliar && o.health.CurrentHealthValue > 0 && EnemyStateSync.HasId(o)).ToArray();
             if (summoner.UpdateTargetInfo(SeesAll, false) != null) summoner.fsm.ChangeState(CallsOrbs, true);
             yield return Within(OrbSec, () =>
             {
@@ -193,7 +191,7 @@ namespace WolMultiplayer.AutoTest
             HarmlessEnemy.Make(summoner);
             yield return Until("summoner-is-known", LimitSec, () => EnemyStateSync.HasId(summoner) && summoner.fsm != null && summoner.fsm.currentState != null);
             yield return Wait(StandSec);
-            Entity[] Orbs() => CalledOrbs(summoner).Where(o => o is OrbChargeFamiliar && o.health.CurrentHealthValue > 0 && EnemyStateSync.HasId(o)).ToArray();
+            Entity[] Orbs() => summoner.orbChList.Where(o => o is OrbChargeFamiliar && o.health.CurrentHealthValue > 0 && EnemyStateSync.HasId(o)).ToArray();
             if (summoner.UpdateTargetInfo(SeesAll, false) != null) summoner.fsm.ChangeState(CallsOrbs, true);
             yield return Within(OrbSec, () =>
             {

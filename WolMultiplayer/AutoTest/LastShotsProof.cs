@@ -334,19 +334,6 @@ namespace WolMultiplayer.AutoTest
             new HeardCase { Case = "Archer-bow-sound", Enemy = Bowman },
             new HeardCase { Case = "Archer-bow-sound-killed", Enemy = Bowman, Kill = true }
         };
-
-        private static readonly AccessTools.FieldRef<SuperRogue, Enemy.SkillState> TeleportOf = AccessTools.FieldRefAccess<SuperRogue, Enemy.SkillState>("teleportState");
-        private static readonly AccessTools.FieldRef<Enemy.SkillState, int> TeleportsAt = AccessTools.FieldRefAccess<Enemy.SkillState, int>("requiredDifficultyLevel");
-        private static readonly AccessTools.FieldRef<Enemy.SkillState, float> TeleportsFrom = AccessTools.FieldRefAccess<Enemy.SkillState, float>("minActivationRadius");
-        private static readonly AccessTools.FieldRef<OrbChargeFamiliar.OrbChargeAttackState, bool> Rushes =
-            AccessTools.FieldRefAccess<OrbChargeFamiliar.OrbChargeAttackState, bool>("attackStarted");
-        private static readonly AccessTools.FieldRef<OrbChargeFamiliar.OrbChargeAttackState, ChaosQuickStopwatch> RushWaits =
-            AccessTools.FieldRefAccess<OrbChargeFamiliar.OrbChargeAttackState, ChaosQuickStopwatch>("chargeStopwatch");
-        private static readonly AccessTools.FieldRef<ChaosQuickStopwatch, float> Lasts = AccessTools.FieldRefAccess<ChaosQuickStopwatch, float>("cswDelay");
-        private static readonly AccessTools.FieldRef<FrostLancer.FrostLancerIceBeamState, bool> BeamStarted =
-            AccessTools.FieldRefAccess<FrostLancer.FrostLancerIceBeamState, bool>("beamStarted");
-        private static readonly AccessTools.FieldRef<BlobRoller.BlobRollState, AudioSource> Hum =
-            AccessTools.FieldRefAccess<BlobRoller.BlobRollState, AudioSource>("spinAudio");
         private static int _heard; // times that an orb rushed off, an attack set off, a bow was drawn, a blob began to hum, a wind knight's slash flew or a super rogue came out of hiding
         private static int _parts; // strikes and shots of the attacks that have several (AttackBeats.InParts)
         private static float _partAt; // the last of them
@@ -414,10 +401,6 @@ namespace WolMultiplayer.AutoTest
         private readonly HashSet<string> _wrongMoves = new HashSet<string>();
         private static int _came; // teleports that came out of their portal, since the last order to arm on a guest
         private static Vector2? _went; // where the last teleport or dash goes
-        private static readonly AccessTools.FieldRef<Enemy.DashState, Vector2> DashGoal =
-            AccessTools.FieldRefAccess<Enemy.DashState, Vector2>("destinationPosition");
-        private static readonly AccessTools.FieldRef<Enemy.RandomTeleportState, Vector2> TeleportGoal =
-            AccessTools.FieldRefAccess<Enemy.RandomTeleportState, Vector2>("teleportLocation");
 
         private readonly Dictionary<string, List<string>> _counts = new Dictionary<string, List<string>>();
         private readonly HashSet<string> _wrong = new HashSet<string>();
@@ -437,8 +420,6 @@ namespace WolMultiplayer.AutoTest
         private const float BeforeNext = 0.12f; // after the first arrow; the frost archer's second flies 0.2 s after it
         private const string WindCaster = "WindMage";
         private const float WindShootsAfter = 0.875f; // by its own clock, which begins a frame after the attack. Shorter in a harder run, so it is asked
-        private static readonly AccessTools.FieldRef<global::Mage.BaseSpreadShotState, float> CastTime =
-            AccessTools.FieldRefAccess<global::Mage.BaseSpreadShotState, float>("castTime");
         private const float OrbShootsAfter = 0.49f; // and a copy goes on for 0.05 s after the host's length
         private const float BeforeSend = 0.03f; // so that the guest knows of the other skill before an arrow is due there
         private const float CopyLateSec = 0.2f; // more than an ordinary next state is held for (0.1 s), less than for a shot
@@ -557,98 +538,98 @@ namespace WolMultiplayer.AutoTest
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShotTakeBack), "GoOut"), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(TakenBack)));
             Projectile.projectileSpawnEvent += shot => { if (IsHeld(shot)) _held++; };
             Projectile.projectileSpawnEvent += shot => { if (EnemyShots.MakerOf(shot) is Entity maker) _named.Add(maker.GetType().Name); };
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(global::Mage.BaseSpreadShotState), "FireProjectile"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(global::Mage.BaseSpreadShotState), nameof(global::Mage.BaseSpreadShotState.FireProjectile)),
                 postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Flies)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(global::Mage.BaseSpreadShotState), "ExecuteSkill"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(global::Mage.BaseSpreadShotState), nameof(global::Mage.BaseSpreadShotState.ExecuteSkill)),
                 prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(ShootsLater)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(PowerUpEffect), "Activate"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Glows)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), "Emit"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Appears)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(StunEffect), "Play"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(HasStars)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDotEffect), "Init"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(IsShocked)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrozenOverlay), "Freeze"), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(IceIsMade)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrozenOverlay), "LetItGo"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(PowerUpEffect), nameof(PowerUpEffect.Activate)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Glows)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), nameof(ParticleEffect.Emit)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Appears)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(StunEffect), nameof(StunEffect.Play)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(HasStars)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDotEffect), nameof(ShockDotEffect.Init)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(IsShocked)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrozenOverlay), nameof(FrozenOverlay.Freeze)), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(IceIsMade)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrozenOverlay), nameof(FrozenOverlay.LetItGo)),
                 prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(Thaws)) { priority = Priority.Last });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HitSparkEmitter), "EmitSingle"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Sparks)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HitSparkEmitter), nameof(HitSparkEmitter.EmitSingle)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Sparks)));
             var zone = typeof(WindZoneEnemy.WindZoneAttackState);
             foreach (var shooting in new[] { typeof(global::Mage.BaseSpreadShotState), zone })
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(shooting, "OnEnter"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Begins)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ZoneEnemy.ZoneRepositionState), "OnEnter"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(IsThereAlready)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(zone, "ExecuteAttack"), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(ShootsLater)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(zone, "ShootArrows"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(GoesOn)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindLancer.WindLancerWindSlamState), "OnLanding"),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(shooting, nameof(global::Mage.BaseSpreadShotState.OnEnter)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Begins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ZoneEnemy.ZoneRepositionState), nameof(ZoneEnemy.ZoneRepositionState.OnEnter)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(IsThereAlready)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(zone, nameof(WindZoneEnemy.WindZoneAttackState.ExecuteAttack)), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(ShootsLater)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(zone, nameof(WindZoneEnemy.WindZoneAttackState.ShootArrows)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(GoesOn)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindLancer.WindLancerWindSlamState), nameof(WindLancer.WindLancerWindSlamState.OnLanding)),
                 postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Lands)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), "Update"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(HoldsArrow)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), "ReleaseProjectile"), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(LetsArrowGo)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), nameof(Archer.ArcherAttackSkillState.Update)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(HoldsArrow)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), nameof(Archer.ArcherAttackSkillState.ReleaseProjectile)), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(LetsArrowGo)));
             var rock = typeof(EarthMage.EarthMageShootRockState);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(rock, "WindupUpdate"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(HoldsRock)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(rock, "ThrowBoulder"), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(LetsRockGo)),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(rock, nameof(EarthMage.EarthMageShootRockState.WindupUpdate)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(HoldsRock)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(rock, nameof(EarthMage.EarthMageShootRockState.ThrowBoulder)), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(LetsRockGo)),
                 postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(ArrowFlies)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy), "ApplyGlobalStats"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy), nameof(Enemy.ApplyGlobalStats)),
                 postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Starts)) { priority = Priority.Last });
             foreach (var bow in new[] { typeof(Archer.ArcherAttackSkillState), typeof(FrostArcher.FrostArcherAttackState) })
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(bow, "ReleaseProjectile"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(ArrowFlies)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderLancer.ThunderLancerPiercingShockState), "OnTargetHit"),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(bow, nameof(FrostArcher.FrostArcherAttackState.ReleaseProjectile)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(ArrowFlies)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderLancer.ThunderLancerPiercingShockState), nameof(ThunderLancer.ThunderLancerPiercingShockState.OnTargetHit)),
                 prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(Meets)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderLancer.ThunderLancerThunderJavelinState), "OnLanding"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderLancer.ThunderLancerThunderJavelinState), nameof(ThunderLancer.ThunderLancerThunderJavelinState.OnLanding)),
                 postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Lands)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderLancer.ThunderLancerThunderJavelinState), "CreateLanceStrike"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderLancer.ThunderLancerThunderJavelinState), nameof(ThunderLancer.ThunderLancerThunderJavelinState.CreateLanceStrike)),
                 postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Throws)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Lancer.LancerAttackStateRotational), "OnEnter"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(LancerSwings)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthLancer.EarthLancerSpearSpikeState), "CreateSpearSpike"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Lancer.LancerAttackStateRotational), nameof(Lancer.LancerAttackStateRotational.OnEnter)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(LancerSwings)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthLancer.EarthLancerSpearSpikeState), nameof(EarthLancer.EarthLancerSpearSpikeState.CreateSpearSpike)),
                 postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(SpikeComes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.AttackState), "OnEnter"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(SwingBegins)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.AttackState), "PlayAttackAudio"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.AttackState), nameof(Enemy.AttackState.OnEnter)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(SwingBegins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.AttackState), nameof(Enemy.AttackState.PlayAttackAudio)),
                 prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(MaySound)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(HasSounded)));
             // A rogue's has both of its own.
             foreach (var its in new[] { typeof(Rogue.RogueAttackState), typeof(MimicEnemy.MimicAttackState) })
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(its, "OnEnter"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(SwingBegins)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(its, nameof(MimicEnemy.MimicAttackState.OnEnter)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(SwingBegins)));
             _noClonePortal = false;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy), "SpawnEnemyPortal"), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(NoPortalByTheTest)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MimicEnemy), "PlayChompEffect"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Bites)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MecanimEvents), "PlayAudioWithDistance"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Winds)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy), nameof(Enemy.SpawnEnemyPortal)), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(NoPortalByTheTest)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MimicEnemy), nameof(MimicEnemy.PlayChompEffect)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Bites)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(MecanimEvents), nameof(MecanimEvents.PlayAudioWithDistance)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Winds)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyStateSync), "AttackComesFirst"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(WaitsForTheEdge)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Rogue.RogueAttackState), "Update"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Rogue.RogueAttackState), nameof(Rogue.RogueAttackState.Update)),
                 prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(MaySound)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(HasSounded)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Lancer.LancerLeapAttackState), "OnEnter"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Leaps)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.DashState), "OnEnter"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Dashes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.RandomTeleportState), "OnEnter"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Teleports)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.RandomTeleportState), "ExecuteSkill"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(ComesOut)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueThunderDropState), "OnMoveEnd"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Drops)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Lancer.LancerLeapAttackState), nameof(Lancer.LancerLeapAttackState.OnEnter)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Leaps)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.DashState), nameof(Enemy.DashState.OnEnter)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Dashes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.RandomTeleportState), nameof(Enemy.RandomTeleportState.OnEnter)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Teleports)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.RandomTeleportState), nameof(Enemy.RandomTeleportState.ExecuteSkill)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(ComesOut)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueThunderDropState), nameof(ThunderRogue.ThunderRogueThunderDropState.OnMoveEnd)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Drops)));
             foreach (var heard in new[] { typeof(OrbChargeFamiliar.OrbChargeAttackState), typeof(Archer.ArcherAttackSkillState), typeof(FrostLancer.FrostLancerIceBeamState) })
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(heard, "Update"),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(heard, nameof(FrostLancer.FrostLancerIceBeamState.Update)),
                     prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(HeardBefore)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(HeardAfter)));
             foreach (var setsOff in SetOffs.Concat(SetOffsInUpdate))
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(setsOff, SetOffs.Contains(setsOff) ? "ExecuteSkill" : "Update"),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(setsOff, SetOffs.Contains(setsOff) ? nameof(ThunderLancer.ThunderLancerPiercingShockState.ExecuteSkill) : nameof(ThunderLancer.ThunderLancerPiercingShockState.Update)),
                     prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(HeardBefore)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(HeardAfter)));
             foreach (var part in new[]
             {
-                AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), "AttackTarget"), AccessTools.DeclaredMethod(typeof(WindLancer.WindLancerWindFlurryState), "CreateWindFlurry"),
-                AccessTools.DeclaredMethod(typeof(WindRogue.WindRogueWindShurikenState), "CreateWindShuriken"), AccessTools.DeclaredMethod(typeof(WindRogue.WindRogueSlicingBarrageState), "CreateSlice"),
-                AccessTools.DeclaredMethod(typeof(ThunderArcher.ThunderArcherThunderSpreadState), "CreateShockArrow"),
+                AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), nameof(ThunderRogue.ThunderRogueTeleStrikeState.AttackTarget)), AccessTools.DeclaredMethod(typeof(WindLancer.WindLancerWindFlurryState), nameof(WindLancer.WindLancerWindFlurryState.CreateWindFlurry)),
+                AccessTools.DeclaredMethod(typeof(WindRogue.WindRogueWindShurikenState), nameof(WindRogue.WindRogueWindShurikenState.CreateWindShuriken)), AccessTools.DeclaredMethod(typeof(WindRogue.WindRogueSlicingBarrageState), nameof(WindRogue.WindRogueSlicingBarrageState.CreateSlice)),
+                AccessTools.DeclaredMethod(typeof(ThunderArcher.ThunderArcherThunderSpreadState), nameof(ThunderArcher.ThunderArcherThunderSpreadState.CreateShockArrow)),
             })
                 F4Patches.Harmony.Patch(part, postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(OnePart)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(OrbChargeFamiliar.OrbChargeAttackState), "FixedUpdate"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(OrbChargeFamiliar.OrbChargeAttackState), nameof(OrbChargeFamiliar.OrbChargeAttackState.FixedUpdate)),
                 prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(OverBefore)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(OverAfter)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BlobRoller.BlobRollState), "FixedUpdate"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BlobRoller.BlobRollState), nameof(BlobRoller.BlobRollState.FixedUpdate)),
                 prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(HeardBefore)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(HeardAfter)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BlobRoller.BlobRollState), "FixedUpdate"), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(StepsNow)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BlobRoller.BlobRollState), nameof(BlobRoller.BlobRollState.FixedUpdate)), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(StepsNow)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyStateSync), nameof(EnemyStateSync.SoundOfTheRoll)),
                 prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(HumsAlone)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(HummedAlone)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindKnight.WindKnightWindSlashState), "ExecuteSkill"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Slashes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMage.EarthMageShootRockState), "ExecuteSkill"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Slashes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WindKnight.WindKnightWindSlashState), nameof(WindKnight.WindKnightWindSlashState.ExecuteSkill)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Slashes)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMage.EarthMageShootRockState), nameof(EarthMage.EarthMageShootRockState.ExecuteSkill)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Slashes)));
             F4Patches.Harmony.Patch(RollsAPlace, postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(FindsAPlace)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SuperRogue.SuperRogueStealthState), "ToggleStealth"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Hides)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SuperRogue.SuperRogueStealthState), nameof(SuperRogue.SuperRogueStealthState.ToggleStealth)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Hides)));
             PatchMore();
             PatchMimic(); // LastShotsMimic.cs
             PatchEnds(); // LastShotsEnds.cs
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy), "HandleExtraSkills"), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(NoOtherSkill)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrostArcher.FrostArcherAttackState), "Update"), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(Turns)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), "Update"), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(DrawsWhenTold)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), "OnEnter"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(BowBegins)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(DrawSounds)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy), nameof(Enemy.HandleExtraSkills)), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(NoOtherSkill)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrostArcher.FrostArcherAttackState), nameof(FrostArcher.FrostArcherAttackState.Update)), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(Turns)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), nameof(Archer.ArcherAttackSkillState.Update)), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(DrawsWhenTold)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), nameof(Archer.ArcherAttackSkillState.OnEnter)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(BowBegins)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(DrawSounds)));
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(ShotHolds), nameof(ShotHolds.Add)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(WasHeld)));
             // How long the last shard was there, if the attack ended with it still on the bow.
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrostArcher.FrostArcherAttackState), "OnExit"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Ends)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrostArcher.FrostArcherAttackState), nameof(FrostArcher.FrostArcherAttackState.OnExit)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(Ends)));
             Projectile.projectileSpawnEvent += shot =>
             {
                 if (!(shot.parentEntity is Archer)) return;
@@ -759,10 +740,10 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
-        private static void Dashes(Enemy.DashState __instance) => _went = DashGoal(__instance);
+        private static void Dashes(Enemy.DashState __instance) => _went = __instance.destinationPosition;
         private static void Teleports(Enemy.RandomTeleportState __instance)
         {
-            _went = TeleportGoal(__instance);
+            _went = __instance.teleportLocation;
             if (_portalLate) ChaosStopwatch.Refresh(__instance.windupStopwatchID, PortalLateSec);
         }
 
@@ -781,17 +762,17 @@ namespace WolMultiplayer.AutoTest
             typeof(Enemy.DiagonalDashState), typeof(SuperLancer.SuperLancerRainLanceState), typeof(SuperArcher.SuperArcherSpreadShotState),
         };
 
-        private static bool WasHeard(IState state) => state is OrbChargeFamiliar.OrbChargeAttackState rush ? Rushes(rush)
-            : state is BlobRoller.BlobRollState roll ? Hum(roll) != null
+        private static bool WasHeard(IState state) => state is OrbChargeFamiliar.OrbChargeAttackState rush ? rush.attackStarted
+            : state is BlobRoller.BlobRollState roll ? roll.spinAudio != null
             : SetOffs.Contains(state.GetType()) || SetOffsInUpdate.Contains(state.GetType()) || state is Enemy.LungeState ? EnemyStateSync.HasSetOff(state)
-            : state is FrostLancer.FrostLancerIceBeamState beam ? BeamStarted(beam) : ArcherVolley.Sounded(state);
+            : state is FrostLancer.FrostLancerIceBeamState beam ? beam.beamStarted : ArcherVolley.Sounded(state);
 
         // The game rolls three places around the wizard for the teleport and stays if a wall or a pit is at all of them. Here that was so in 14 of 20 blows
         // (last-shots 2026-12-29_03-38-56, _04-05-04, _04-27-19). The test lets this one rogue roll on: the places are the game's own all the same.
         private const int MostRolls = 100;
         private static Enemy.SkillState? _findsPlace;
         private static bool _rolls;
-        private static readonly System.Reflection.MethodInfo RollsAPlace = AccessTools.Method(typeof(Enemy.RandomTeleportState), "LocationIsReady");
+        private static readonly System.Reflection.MethodInfo RollsAPlace = AccessTools.Method(typeof(Enemy.RandomTeleportState), nameof(Enemy.RandomTeleportState.LocationIsReady));
 
         private static void FindsAPlace(Enemy.RandomTeleportState __instance, ref bool __result)
         {
@@ -799,7 +780,7 @@ namespace WolMultiplayer.AutoTest
             _rolls = true;
             try
             {
-                for (int i = 0; i < MostRolls && !__result; i++) __result = (bool)RollsAPlace.Invoke(__instance, null);
+                for (int i = 0; i < MostRolls && !__result; i++) __result = __instance.LocationIsReady();
             }
             finally { _rolls = false; }
         }
@@ -827,34 +808,29 @@ namespace WolMultiplayer.AutoTest
             _partAt = Time.time;
         }
 
-        private static readonly AccessTools.FieldRef<OrbChargeFamiliar.OrbChargeAttackState, bool> RushIsOver =
-            AccessTools.FieldRefAccess<OrbChargeFamiliar.OrbChargeAttackState, bool>("attackComplete");
-        private static readonly AccessTools.FieldRef<Movement, float> DashLeft = AccessTools.FieldRefAccess<Movement, float>("dashTimer");
-
-        private static void OverBefore(OrbChargeFamiliar.OrbChargeAttackState __instance, out bool __state) => __state = RushIsOver(__instance);
+        private static void OverBefore(OrbChargeFamiliar.OrbChargeAttackState __instance, out bool __state) => __state = __instance.attackComplete;
 
         private static void OverAfter(OrbChargeFamiliar.OrbChargeAttackState __instance, bool __state)
         {
-            if (!__state && RushIsOver(__instance)) _parts++;
+            if (!__state && __instance.attackComplete) _parts++;
         }
 
         // Of 50 steps a second and 60 pictures one picture in six has none: here none has.
         private static bool _stepLate;
         private static bool _goalGone;
-        private static readonly AccessTools.FieldRef<BlobRoller.BlobRollState, Transform?> RollsAt = AccessTools.FieldRefAccess<BlobRoller.BlobRollState, Transform?>("targetTrans");
 
         private static bool StepsNow(BlobRoller.BlobRollState __instance)
         {
-            if (_goalGone && EnemyStateSync.ComingOff) RollsAt(__instance) = null;
+            if (_goalGone && EnemyStateSync.ComingOff) __instance.targetTrans = null;
             return !_stepLate || EnemyStateSync.ComingOff;
         }
 
         // The hum that a copy makes up without that step.
-        private static void HumsAlone(BlobRoller.BlobRollState __0, out bool __state) => __state = Hum(__0) == null;
+        private static void HumsAlone(BlobRoller.BlobRollState __0, out bool __state) => __state = __0.spinAudio == null;
 
         private static void HummedAlone(BlobRoller.BlobRollState __0, bool __state)
         {
-            if (__state && Hum(__0) != null && _goalGone) _heard++;
+            if (__state && __0.spinAudio != null && _goalGone) _heard++;
         }
 
         private static void HeardBefore(IState __instance, out bool __state) => __state = WasHeard(__instance);
@@ -1600,7 +1576,7 @@ namespace WolMultiplayer.AutoTest
             yield return Wait(AwakeSec);
             // What it did by itself does not count, on either screen. An orb is still in its first rush then, and that one was taken for the one
             // that the test means (last-shots 2026-12-28_15-28-25, 370 s).
-            yield return Within(LimitSec, () => !Lives(enemy) || !(enemy.fsm.currentState is OrbChargeFamiliar.OrbChargeAttackState first) || !Rushes(first));
+            yield return Within(LimitSec, () => !Lives(enemy) || !(enemy.fsm.currentState is OrbChargeFamiliar.OrbChargeAttackState first) || !first.attackStarted);
             Order(FromNowOn);
             yield return Until("guest-counts-anew", LimitSec, () => GuestSays() == "ready");
             bool begun = Lives(enemy) && enemy.fsm.HasState(one.State) && enemy.UpdateTargetInfo(-1f, false) != null, shows = false;
@@ -1635,13 +1611,13 @@ namespace WolMultiplayer.AutoTest
                     if (one.Found)
                     {
                         if (!Lives(enemy)) return true;
-                        if (!(enemy is SuperRogue rogue) || !EnemyStateSync.IsHidden(EnemyStateSync.HidingOf(rogue))) return false;
+                        if (!(enemy is SuperRogue rogue) || !rogue.stealthState.isStealthed) return false;
                         hidAt = Math.Min(hidAt, Time.time);
                         if (Time.time - hidAt < HidesFor) return false;
-                        TeleportsAt(TeleportOf(rogue)) = 0; // in the hub nothing is difficult enough for that
+                        rogue.teleportState.requiredDifficultyLevel = 0; // in the hub nothing is difficult enough for that
                         enemy.cooldownManager.ResetCooldowns(); // it had rested long enough only in some tries
-                        TeleportsFrom(TeleportOf(rogue)) = 0f; // it walks up to the wizard as soon as it has hidden, and does not teleport from close by
-                        _findsPlace = TeleportOf(rogue);
+                        rogue.teleportState.minActivationRadius = 0f; // it walks up to the wizard as soon as it has hidden, and does not teleport from close by
+                        _findsPlace = rogue.teleportState;
                         enemy.fsm.ChangeState(Stun, true);
                         _findsPlace = null;
                         shows = enemy.fsm.currentState is SuperRogue.SuperRogueTeleportState;
@@ -1655,13 +1631,13 @@ namespace WolMultiplayer.AutoTest
                         enemy.fsm.ChangeState(one.Then, false);
                         return true;
                     }
-                    if (one.Before && one.End ? !(enemy.fsm.currentState is OrbChargeFamiliar.OrbChargeAttackState last) || !Rushes(last) || DashLeft(enemy.movement) > JustBefore + Time.deltaTime
+                    if (one.Before && one.End ? !(enemy.fsm.currentState is OrbChargeFamiliar.OrbChargeAttackState last) || !last.attackStarted || enemy.movement.dashTimer > JustBefore + Time.deltaTime
                         : one.Before && enemy.fsm.currentState is EarthMage.EarthMageShootRockState rock
-                        ? !EnemyStateSync.BoulderMade(rock) || ChaosStopwatch.GetRemainingTime(rock.windupStopwatchID) > JustBefore + Time.deltaTime
+                        ? !rock.isSummoned || ChaosStopwatch.GetRemainingTime(rock.windupStopwatchID) > JustBefore + Time.deltaTime
                         : one.WordLate && enemy.fsm.currentState is WindRogue.WindRogueWindShurikenState winds
                         ? _heard == 0 && (Time.time - beganAt < 0.2f || EnemyStateSync.TellsNow || ChaosStopwatch.GetRemainingTime(winds.windupStopwatchID) > BeforeLate) // its clock runs from its first frame on. Not when the state would go out at once: the guest had it with the number
                         : one.Before
-                        ? !(enemy.fsm.currentState is OrbChargeFamiliar.OrbChargeAttackState rush) || (1f - RushWaits(rush).TimePercentage) * Lasts(RushWaits(rush)) > JustBefore + Time.deltaTime // the blow counts a frame later
+                        ? !(enemy.fsm.currentState is OrbChargeFamiliar.OrbChargeAttackState rush) || (1f - rush.chargeStopwatch.TimePercentage) * rush.chargeStopwatch.cswDelay > JustBefore + Time.deltaTime // the blow counts a frame later
                         : one.Strikes == 0 ? _heard == 0 : _parts < one.Strikes || one.Every > 0f && Time.time - _partAt < one.Every - JustBefore - Time.deltaTime) return false;
                     shows = IsTold(enemy) && (one.Strikes == 0 && !one.End || _parts == one.Strikes);
                     if (one.Kill) Blow(enemy);
@@ -1882,8 +1858,8 @@ namespace WolMultiplayer.AutoTest
                         if (EnemyStateSync.IdOf(enemy.fsm) is EnemyNetId its && its.Shots.Now > 0) return false;
                         place = (Vector2)enemy.transform.position + MoveBy * _up;
                         var next = enemy.fsm.GetState(state);
-                        if (next is Enemy.DashState dash) DashGoal(dash) = place;
-                        else if (next is Enemy.RandomTeleportState teleport) TeleportGoal(teleport) = place;
+                        if (next is Enemy.DashState dash) dash.destinationPosition = place;
+                        else if (next is Enemy.RandomTeleportState teleport) teleport.teleportLocation = place;
                         enemy.fsm.ChangeState(state, true);
                         if (end == "attacks") ChaosStopwatch.Stop(((Enemy.SkillState)next).windupStopwatchID);
                         begun = true;
@@ -2000,12 +1976,12 @@ namespace WolMultiplayer.AutoTest
             {
                 enemy.hitStunDurationModifier = StarsFrom;
                 enemy.fsm.ChangeState(Stun, true);
-                float began = Time.time, lasts = EnemyStateSync.LengthOfStun(stun);
+                float began = Time.time, lasts = stun.hurtAnimDuration;
                 yield return Within(LimitSec, () => !Lives(enemy) || enemy.fsm.currentStateName != Stun || Time.time - began >= lasts - StarsLeft);
                 had = Lives(enemy) && enemy.fsm.currentStateName == Stun && EnemyStateSync.HasStars(enemy, stun) && IsTold(enemy);
                 if (had)
                 {
-                    EnemyStateSync.StarsOf(stun).Stop(false);
+                    stun.stunEffect.Stop(false);
                     enemy.hitStunDurationModifier = 1f;
                     enemy.fsm.ChangeState(Stun, true);
                     over = !EnemyStateSync.HasStars(enemy, stun);
@@ -2035,9 +2011,9 @@ namespace WolMultiplayer.AutoTest
             foreach (var e in SceneThings.All<Enemy>())
             {
                 if (e.fsm == null || !e.fsm.HasState(Stun) || !(e.fsm.GetState(Stun) is Entity.HurtState hurt) || !EnemyStateSync.HasStars(e, hurt)) continue;
-                _shortened = EnemyStateSync.StarsOf(hurt);
+                _shortened = hurt.stunEffect;
                 _shortStars = false;
-                _shortened.Readjust(EnemyStateSync.LengthOfStun(hurt) - StarsLastLook - StarsShorter, -1);
+                _shortened.Readjust(hurt.hurtAnimDuration - StarsLastLook - StarsShorter, -1);
                 return;
             }
         }
@@ -2056,7 +2032,7 @@ namespace WolMultiplayer.AutoTest
             {
                 enemy.hitStunDurationModifier = StarsFrom;
                 enemy.fsm.ChangeState(Stun, true);
-                float began = Time.time, lasts = EnemyStateSync.LengthOfStun(stun);
+                float began = Time.time, lasts = stun.hurtAnimDuration;
                 yield return Within(LimitSec, () => !Lives(enemy) || enemy.fsm.currentStateName != Stun || Time.time - began >= lasts - StarsLastLook);
                 had = Lives(enemy) && enemy.fsm.currentStateName == Stun && EnemyStateSync.HasStars(enemy, stun) && IsTold(enemy);
                 if (had)
@@ -2092,12 +2068,12 @@ namespace WolMultiplayer.AutoTest
             {
                 enemy.hitStunDurationModifier = StarsFrom;
                 enemy.fsm.ChangeState(Stun, true);
-                float began = Time.time, lasts = EnemyStateSync.LengthOfStun(stun);
+                float began = Time.time, lasts = stun.hurtAnimDuration;
                 yield return Within(LimitSec, () => !Lives(enemy) || enemy.fsm.currentStateName != Stun || Time.time - began >= lasts - StarsLeft);
                 had = Lives(enemy) && enemy.fsm.currentStateName == Stun && EnemyStateSync.HasStars(enemy, stun) && IsTold(enemy);
                 if (had)
                 {
-                    EnemyStateSync.StarsOf(stun).Stop(false);
+                    stun.stunEffect.Stop(false);
                     enemy.hitStunDurationModifier = StarsFrom;
                     enemy.fsm.ChangeState(Stun, true);
                     had = !EnemyStateSync.HasStars(enemy, stun);
@@ -2169,7 +2145,7 @@ namespace WolMultiplayer.AutoTest
                 elementType = ElementType.Lightning, shockChance = 1e6f, shockLevel = 1, freezeChance = 1e6f, freezeDuration = FreezeSec
             }, by, true);
             // The game's own note, the last effect that began: the first tick of the shock breaks the ice at once.
-            bool froze = Traverse.Create(wizard.health).Field("statusElementType").GetValue<ElementType>() == ElementType.Water;
+            bool froze = wizard.health.statusElementType == ElementType.Water;
             yield return Wait(FreezeSec + ShownSec);
             Order("shocks");
             yield return Until("guest-counted", LimitSec, () => GuestSays() != "");
@@ -2477,7 +2453,7 @@ namespace WolMultiplayer.AutoTest
                 if (one.Turn != null) return _turn == null;
                 if (one.Early > 0f)
                 {
-                    float early = enemy.fsm.currentState is WindMage.WindMageSpreadShotState volley ? CastTime(volley) : one.Early;
+                    float early = enemy.fsm.currentState is WindMage.WindMageSpreadShotState volley ? ((global::Mage.BaseSpreadShotState)volley).castTime : one.Early;
                     if (Time.time - beganAt < early && Lives(enemy) && enemy.fsm.currentStateName == one.State) return false;
                     left = Done() == had && Lives(enemy) && enemy.fsm.currentStateName == one.State && IsTold(enemy);
                     if (one.Kill) Blow(enemy);

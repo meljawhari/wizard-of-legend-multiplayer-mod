@@ -32,13 +32,13 @@ namespace WolMultiplayer.AutoTest
         public BossLastBlowProof(IScenarioHost test) : base(test, false)
         {
             _titles = 0;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(StageTitleUI), "AnnounceVictory"), postfix: new HarmonyMethod(typeof(BossLastBlowProof), nameof(TitleShown)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(StageTitleUI), nameof(StageTitleUI.AnnounceVictory)), postfix: new HarmonyMethod(typeof(BossLastBlowProof), nameof(TitleShown)));
         }
 
         private static void TitleShown() => _titles++;
 
-        private bool Flag(string name) => _room != null && (bool)AccessTools.Field(typeof(BossRoomEventHandler), name).GetValue(_room);
-        private Boss? TheBoss => _room == null ? null : AccessTools.Field(typeof(BossRoomEventHandler), "boss").GetValue(_room) as Boss;
+        private bool Flag(Func<BossRoomEventHandler, bool> which) => _room != null && which(_room);
+        private Boss? TheBoss => _room == null ? null : _room.boss as Boss;
         private static bool AllLie => new[] { 0, Guest }.All(slot => Wizard(slot) != null && Wizard(slot).IsDead);
 
         // -- Host ------------------------------------------------------------------------------
@@ -56,7 +56,7 @@ namespace WolMultiplayer.AutoTest
             yield return Within(LimitSec, () => GuestSays() != "");
             Check("crossed-while-loading", GuestSays() == "crossed, waits", $"the guest says \"{GuestSays()}\"");
             HostPlaces.PutQuietly(Wizard(0), _room.GetComponent<Collider2D>().bounds.center);
-            yield return Until("boss-fights", LimitSec, () => Flag("bossSpawned"));
+            yield return Until("boss-fights", LimitSec, () => Flag(room => room.bossSpawned));
             Order("arm", Watch);
             yield return Until("guest-watches", LimitSec, () => GuestSays() == Ready);
 
@@ -64,7 +64,7 @@ namespace WolMultiplayer.AutoTest
             float next = 0f;
             yield return Until("boss-beaten", LimitSec, () =>
             {
-                if (Flag("bossDefeated")) return true;
+                if (Flag(room => room.bossDefeated)) return true;
                 Strike(boss, ref next);
                 return false;
             });
@@ -89,7 +89,7 @@ namespace WolMultiplayer.AutoTest
             Check("won-there", said.EndsWith(" 1 title") && _titles == 1, $"the guest says \"{said}\", titles on the host: {_titles}");
             Order("go", Exit);
             yield return Within(ExitSec + 1f, () => GuestSays() != "");
-            Check("exit-there", GuestSays() == Exit && Flag("exitSpawned"), $"the guest says \"{GuestSays()}\", on the host: {Flag("exitSpawned")}");
+            Check("exit-there", GuestSays() == Exit && Flag(room => room.exitSpawned), $"the guest says \"{GuestSays()}\", on the host: {Flag(room => room.exitSpawned)}");
         }
 
         private static void Strike(Entity target, ref float next)
@@ -126,7 +126,7 @@ namespace WolMultiplayer.AutoTest
                 _room = SceneThings.One<BossRoomEventHandler>();
                 if (_room == null) return;
                 _crosses = false;
-                Answer(order, $"{(_crossed ? "crossed" : "nothing was tested, never crossed")}, {(Flag("bossSpawned") || !Strip(_room).enabled ? "began" : "waits")}");
+                Answer(order, $"{(_crossed ? "crossed" : "nothing was tested, never crossed")}, {(Flag(room => room.bossSpawned) || !Strip(_room).enabled ? "began" : "waits")}");
                 return;
             }
             if (order[1] == "arm")
@@ -138,7 +138,7 @@ namespace WolMultiplayer.AutoTest
                     _room = SceneThings.One<BossRoomEventHandler>();
                     EnemyStateSync.DeathLate = DeathLate;
                 }
-                if (!Flag("bossSpawned") || !(TheBoss is Boss his) || !(EnemyStateSync.IdOf(his.fsm) is EnemyNetId known)) return;
+                if (!Flag(room => room.bossSpawned) || !(TheBoss is Boss his) || !(EnemyStateSync.IdOf(his.fsm) is EnemyNetId known)) return;
                 if (_heldId == 0)
                 {
                     _heldId = known.Id;
@@ -151,11 +151,11 @@ namespace WolMultiplayer.AutoTest
             {
                 if (_titles > 0 || now - _askedAt > WonSec) Answer(order, $"{(_wizardsFirst ? "wizards" : "boss")} first, {_titles} title");
             }
-            else if (Flag("exitSpawned")) Answer(order, Exit);
-            else if (now - _askedAt > ExitSec) Answer(order, $"no exit; beaten {Flag("bossDefeated")}, gone {Flag("bossDespawned")}");
+            else if (Flag(room => room.exitSpawned)) Answer(order, Exit);
+            else if (now - _askedAt > ExitSec) Answer(order, $"no exit; beaten {Flag(room => room.bossDefeated)}, gone {Flag(room => room.bossDespawned)}");
         }
 
-        private static Collider2D Strip(BossRoomEventHandler room) => (Collider2D)AccessTools.Field(typeof(BossRoomEventHandler), "triggerCollider").GetValue(room);
+        private static Collider2D Strip(BossRoomEventHandler room) => room.triggerCollider;
 
         // Guest: the engine names the wizard whose body still stands where it was in the level before.
         private void CrossWhileItLoads()
@@ -166,7 +166,7 @@ namespace WolMultiplayer.AutoTest
             if (room == null || feet == null || Strip(room) == null || !Strip(room).enabled) return;
             _crossed = true;
             Diagnostics.SyncRecorder.StepApart("the strip of the boss room is crossed on this screen only, while the floor still loads");
-            AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), "OnTriggerEnter2D").Invoke(room, new object[] { feet });
+            room.OnTriggerEnter2D(feet);
         }
 
         public new void Tick(float now)
@@ -181,7 +181,7 @@ namespace WolMultiplayer.AutoTest
             }
             if (Test.IsHostRole || _room == null || _wizardsFirst || !AllLie) return;
             Boss? boss = TheBoss;
-            _wizardsFirst = boss != null && boss.fsm != null && boss.fsm.currentStateName != "Dead" && !Flag("bossDefeated");
+            _wizardsFirst = boss != null && boss.fsm != null && boss.fsm.currentStateName != "Dead" && !Flag(room => room.bossDefeated);
         }
     }
 }

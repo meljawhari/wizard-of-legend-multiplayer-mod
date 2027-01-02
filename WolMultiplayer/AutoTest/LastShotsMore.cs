@@ -55,25 +55,14 @@ namespace WolMultiplayer.AutoTest
         private float _lungeOff, _armFar;
         private int _lunges, _armLooks;
 
-        private static readonly AccessTools.FieldRef<ZoneEnemy.ZoneRepositionState, Vector2> WalkTo =
-            AccessTools.FieldRefAccess<ZoneEnemy.ZoneRepositionState, Vector2>("targetLocation");
-        private static readonly AccessTools.FieldRef<Mage.BaseSpreadShotState, bool> Hanging =
-            AccessTools.FieldRefAccess<Mage.BaseSpreadShotState, bool>("projectilesCreated");
-        private static readonly AccessTools.FieldRef<Mage.BaseSpreadShotState, bool> Flew =
-            AccessTools.FieldRefAccess<Mage.BaseSpreadShotState, bool>("projectilesFired");
-        private static readonly AccessTools.FieldRef<Mage.BaseSpreadShotState, bool> Begun =
-            AccessTools.FieldRefAccess<Mage.BaseSpreadShotState, bool>("attackInitalized");
-        private static readonly AccessTools.FieldRef<Enemy.SkillState, string> CastPicture =
-            AccessTools.FieldRefAccess<Enemy.SkillState, string>("castingAnimName");
-
         private void PatchMore()
         {
             _walkHere = _walkAway = _rockLags = false;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMage.EarthMageShootRockState), "SummonBoulder"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMage.EarthMageShootRockState), nameof(EarthMage.EarthMageShootRockState.SummonBoulder)),
                 postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(RockIsThere)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ZoneEnemy.ZoneRepositionState), "OnEnter"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ZoneEnemy.ZoneRepositionState), nameof(ZoneEnemy.ZoneRepositionState.OnEnter)),
                 postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(WalkBegins)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)),
                 prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(WalkSounds)));
             PatchNobody(); // LastShotsNobody.cs
             PatchDying(); // LastShotsDying.cs
@@ -83,7 +72,7 @@ namespace WolMultiplayer.AutoTest
         {
             if (!_walkHere && !_walkAway) return;
             Vector2 stands = __instance.parent.transform.position;
-            WalkTo(__instance) = _walkHere ? stands : stands - WalkOff * _walkWay;
+            __instance.targetLocation = _walkHere ? stands : stands - WalkOff * _walkWay;
         }
 
         // The clock of its wind-up begins right after this call, so it is made longer in the next WindupUpdate (HoldsRock).
@@ -186,9 +175,9 @@ namespace WolMultiplayer.AutoTest
             {
                 if (!enemy.name.StartsWith("SkeletonMage") || !(enemy.fsm?.currentState is Mage.BaseSpreadShotState volley)) continue;
                 // OnEnter clears only attackInitalized. In the "late" tries this test holds back the copy's first step, and its arm falls: that is no hanging fireball.
-                if (!Begun(volley) || !Hanging(volley) || Flew(volley)) continue;
+                if (!volley.attackInitalized || !volley.projectilesCreated || volley.projectilesFired) continue;
                 var picture = enemy.anim.GetCurrentAnimatorStateInfo(0);
-                if (!picture.IsName(CastPicture(volley))) continue;
+                if (!picture.IsName(volley.castingAnimName)) continue;
                 _armLooks++;
                 _armFar = Mathf.Max(_armFar, picture.normalizedTime);
             }
@@ -347,7 +336,7 @@ namespace WolMultiplayer.AutoTest
             Order(Deaf);
             yield return Until("guest-hears-nothing", LimitSec, () => HostSays("ready") && GuestSays() == "ready");
             _noClonePortal = true;
-            if (Lives(rogue)) AccessTools.Method(typeof(SuperRogue), "SummonClone").Invoke(rogue, new object[] { _home + 2.5f * _up, "" });
+            if (Lives(rogue)) rogue.SummonClone(_home + 2.5f * _up, "");
             yield return Wait(ShownSec);
             _noClonePortal = false;
             string here = ClonesBegin();
@@ -373,14 +362,13 @@ namespace WolMultiplayer.AutoTest
             var rogue = (SuperRogue)Wake("SuperRogue", LeapFrom);
             HarmlessEnemy.Make(rogue);
             yield return Wait(AwakeSec);
-            var clones = (List<Rogue>)AccessTools.Field(typeof(SuperRogue), "cloneList").GetValue(rogue);
-            int most = (int)AccessTools.Field(typeof(SuperRogue), "maxCloneCount").GetValue(rogue);
-            var summon = AccessTools.Method(typeof(SuperRogue), "SummonClone");
+            var clones = rogue.cloneList;
+            int most = rogue.maxCloneCount;
             Vector2 far = _home + 6f * _up, close = _home + 2.5f * _up;
             _noClonePortal = true;
             for (int i = 0; i < most; i++)
             {
-                summon.Invoke(rogue, new object[] { far, "" });
+                rogue.SummonClone(far, "");
                 yield return Wait(0.2f);
             }
             foreach (var clone in clones.Where(c => c != null)) HarmlessEnemy.Make(clone);
@@ -397,7 +385,7 @@ namespace WolMultiplayer.AutoTest
                 yield return Within(LimitSec, () => EnemyStateSync.TellsNow == between
                     && clones.FirstOrDefault(c => c != null) is Rogue first && Vector2.Distance(first.transform.position, to) > LeapsFar);
                 if (!Lives(rogue) || most == 0 || EnemyStateSync.TellsNow != between) break;
-                summon.Invoke(rogue, new object[] { to, CloneState });
+                rogue.SummonClone(to, CloneState);
                 moved++;
                 yield return Wait(WalkSec);
             }

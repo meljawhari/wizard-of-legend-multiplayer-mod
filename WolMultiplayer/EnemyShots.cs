@@ -33,7 +33,7 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony harmony)
         {
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "Awake"), postfix: new HarmonyMethod(typeof(EnemyShots), nameof(Made)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.Awake)), postfix: new HarmonyMethod(typeof(EnemyShots), nameof(Made)));
             Projectile.projectileSpawnEvent += Announced;
             foreach (var one in Nameless)
                 harmony.Patch(AccessTools.DeclaredMethod(one.Key, one.Value), prefix: new HarmonyMethod(typeof(EnemyShots), nameof(MakesOne)),

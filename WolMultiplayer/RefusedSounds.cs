@@ -65,7 +65,7 @@ namespace WolMultiplayer
 
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
-            yield return () => h.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), postfix: new HarmonyMethod(typeof(RefusedSounds), nameof(Played)));
+            yield return () => h.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), postfix: new HarmonyMethod(typeof(RefusedSounds), nameof(Played)));
             foreach (var start in Starts())
             {
                 var one = start;
@@ -112,7 +112,7 @@ namespace WolMultiplayer
             foreach (var kind in RefusedThings.Kinds.Concat(CastThings.Kinds).Concat(typeof(Projectile).Assembly.GetTypes().Where(t => typeof(Projectile).IsAssignableFrom(t))))
                 for (Type? type = kind; type != null && type != typeof(MonoBehaviour) && typeof(MonoBehaviour).IsAssignableFrom(type); type = type.BaseType)
                 {
-                    var start = type.GetMethod("Start", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
+                    var start = type.GetMethod(nameof(ChaosCircle.Start), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
                     if (start != null && !start.IsAbstract && !type.ContainsGenericParameters) starts.Add(start);
                 }
             return starts;

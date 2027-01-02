@@ -16,7 +16,7 @@ namespace WolMultiplayer
     //      ResetStage(fullReset: true); the client fabricates a Confirm press.
 
     // Client: never roll skill drops locally.
-    [HarmonyPatch(typeof(PvpController), "HandleSkillSpawn")]
+    [HarmonyPatch(typeof(PvpController), nameof(PvpController.HandleSkillSpawn))]
     internal static class PvpSkillSpawnSuppressPatch
     {
         [HarmonyPrefix]
@@ -142,7 +142,7 @@ namespace WolMultiplayer
         internal static void SetCtrl(PvpController c)
         {
             Controller = c;
-            _buttonPrompts = Traverse.Create(c).Field("buttonPrompts").GetValue() as GameObject;
+            _buttonPrompts = c.buttonPrompts;
         }
 
         internal static bool PromptActive()
@@ -165,7 +165,7 @@ namespace WolMultiplayer
     }
 
     // Host: relay the authoritative ResetStage(full) so the client mirrors it.
-    [HarmonyPatch(typeof(PvpController), "ResetStage")]
+    [HarmonyPatch(typeof(PvpController), nameof(PvpController.ResetStage))]
     internal static class PvpResetPatch
     {
         [HarmonyPrefix]
@@ -203,7 +203,7 @@ namespace WolMultiplayer
     // GameController.LoadLevel EXCEPT relay-driven ones and TitleScreen (exit/disconnect).
     // This is what stops the client's MatchOver LoadLevel("PvP") from black-screening
     // the client; it covers every caller, not only NextLevelLoader.
-    [HarmonyPatch(typeof(GameController), "LoadLevel")]
+    [HarmonyPatch(typeof(GameController), nameof(GameController.LoadLevel))]
     internal static class ClientLoadGatePatch
     {
         [HarmonyPrefix]
@@ -225,22 +225,20 @@ namespace WolMultiplayer
     }
 
     // Cache the PvpController so PromptActive() is reliable.
-    [HarmonyPatch(typeof(PvpController), "Awake")]
+    [HarmonyPatch(typeof(PvpController), nameof(PvpController.Awake))]
     internal static class PvpControllerCachePatch
     {
         [HarmonyPostfix]
         static void Postfix(PvpController __instance) => PvpMatchEnd.SetCtrl(__instance);
     }
 
-    [HarmonyPatch(typeof(StageTitleUI), "Announce")]
+    [HarmonyPatch(typeof(StageTitleUI), nameof(StageTitleUI.Announce))]
     internal static class PvpWinnerTextPatch
     {
-        private static readonly AccessTools.FieldRef<StageTitleUI, UnityEngine.UI.Text> Line = AccessTools.FieldRefAccess<StageTitleUI, UnityEngine.UI.Text>("stageTitleText");
-
         // A name of 32 wide letters is several times as wide as the screen in these large ones: smaller letters, then fewer.
         private static string Shorter(StageTitleUI title, string name, string won, ref int fontSize)
         {
-            var line = Line(title);
+            var line = title.stageTitleText;
             if (line == null || LineWidth.CanvasOf(line) == null) return name;
             string shown = NameFit.Fit(name, fontSize, fontSize / 2, LineWidth.OfScreen(line),
                 (text, size) => LineWidth.Of(line, text + won, TextManager.GetAdjustedFontSize(size)), out int fitted);
@@ -269,7 +267,7 @@ namespace WolMultiplayer
     // warmup via BothPlayersAlive (activePlayers.Length == numberOfPlayers) — never
     // true at 3-4 players (the warmup deadlock). Setting the real count BEFORE
     // vanilla Start() allocates makes ALL duo loops/widens work unchanged.
-    [HarmonyPatch(typeof(PvpController), "Start")]
+    [HarmonyPatch(typeof(PvpController), nameof(PvpController.Start))]
     internal static class PvpNPlayerStartPatch
     {
         [HarmonyPrefix]
@@ -279,14 +277,13 @@ namespace WolMultiplayer
             int n = GameController.activePlayers?.Length ?? 0;
             if (n < 2) n = NetManager.PeerSlotCount + 1; // boot-race fallback
             int target = Mathf.Clamp(n, 2, NetManager.MaxSlots);
-            AccessTools.Field(typeof(PvpController), "numberOfPlayers")
-                       .SetValue(__instance, target);
+            __instance.numberOfPlayers = target;
             Plugin.Log.LogInfo($"[Pvp] numberOfPlayers -> {target} (active={n})");
         }
     }
 
     // Before the first bell the game leaves slots 2+ where they were created.
-    [HarmonyPatch(typeof(PvpController), "SetStageLayout")]
+    [HarmonyPatch(typeof(PvpController), nameof(PvpController.SetStageLayout))]
     internal static class PvpExtraSpawnPlacementPatch
     {
         [HarmonyPostfix]
@@ -312,15 +309,9 @@ namespace WolMultiplayer
     // reinterpret BothPlayersAlive as "more than one wizard standing"; warmup
     // and duo runs keep exact vanilla behavior (at 2 players both formulas are
     // identical, so this is provably duo-neutral).
-    [HarmonyPatch(typeof(PvpController), "BothPlayersAlive", MethodType.Getter)]
+    [HarmonyPatch(typeof(PvpController), nameof(PvpController.BothPlayersAlive), MethodType.Getter)]
     internal static class PvpFfaAliveGatePatch
     {
-        // Cached: PvpController.Update asks this every frame.
-        private static readonly FieldInfo PlayersReadyField =
-            AccessTools.Field(typeof(PvpController), "playersReady");
-        private static readonly FieldInfo MatchOverField =
-            AccessTools.Field(typeof(PvpController), "matchOver");
-
         [HarmonyPostfix]
         static void Postfix(PvpController __instance, ref bool __result)
         {
@@ -332,8 +323,8 @@ namespace WolMultiplayer
             // Duo is provably untouched: after the single death alive==1 ->
             // stays false, exactly vanilla.
             if (!NetManager.IsConnected) return;
-            bool ready = (bool)PlayersReadyField.GetValue(__instance);
-            bool over = (bool)MatchOverField.GetValue(__instance);
+            bool ready = __instance.playersReady;
+            bool over = __instance.matchOver;
             if (!ready || over) return;
             if (!NetManager.IsHost)
             {
@@ -354,22 +345,19 @@ namespace WolMultiplayer
 
     // Win-token widening: slots 2+ get a row of their own. In a session every token is hung up here, as the game's
     // own way knows two slots only. Where a row stands on the screen, and each token in it: VersusScore.cs.
-    [HarmonyPatch(typeof(PvpController), "AddWinToken")]
+    [HarmonyPatch(typeof(PvpController), nameof(PvpController.AddWinToken))]
     internal static class PvpWinTokenWidenPatch
     {
         internal static readonly Transform[] ExtraContainers =
             new Transform[NetManager.MaxSlots];
 
-        private static readonly AccessTools.FieldRef<PvpController, Transform[]> GameRows =
-            AccessTools.FieldRefAccess<PvpController, Transform[]>("winCountTransform");
-
         /// <summary>The row of this slot: the game's own for the first two.</summary>
         internal static Transform RowFor(PvpController ctrl, int slot)
         {
-            if (slot < 2) return GameRows(ctrl)[slot];
+            if (slot < 2) return ctrl.winCountTransform[slot];
             if (ExtraContainers[slot] != null) return ExtraContainers[slot];
             var row = new GameObject("P" + (slot + 1) + "WinCount", typeof(RectTransform)).transform;
-            row.gameObject.layer = GameRows(ctrl)[1].gameObject.layer;
+            row.gameObject.layer = ctrl.winCountTransform[1].gameObject.layer;
             row.SetParent(ctrl.transform.Find("PvPUI"), false);
             return ExtraContainers[slot] = row;
         }
@@ -379,12 +367,12 @@ namespace WolMultiplayer
         {
             Player[] wizards = GameController.playerScripts;
             Color cape = slot < wizards.Length && wizards[slot] != null ? wizards[slot].capeColor : Color.gray;
-            AccessTools.Method(typeof(PvpController), "AddWinToken").Invoke(ctrl, new object[] { slot, cape });
+            ctrl.AddWinToken(slot, cape);
         }
 
         internal static void TakeOff(PvpController ctrl, int slot)
         {
-            Transform row = slot > 1 ? ExtraContainers[slot] : ((Transform[])AccessTools.Field(typeof(PvpController), "winCountTransform").GetValue(ctrl))[slot];
+            Transform row = slot > 1 ? ExtraContainers[slot] : (ctrl.winCountTransform)[slot];
             for (int i = row != null ? row.childCount - 1 : -1; i >= 0; i--)
                 if (row!.GetChild(i).Find("CapeColor") != null) Object.DestroyImmediate(row.GetChild(i).gameObject);
         }
@@ -406,8 +394,7 @@ namespace WolMultiplayer
             try
             {
                 var row = RowFor(__instance, playerID);
-                var prefab = (GameObject)AccessTools.Field(typeof(PvpController),
-                    "winCountTokenPrefab").GetValue(__instance);
+                var prefab = __instance.winCountTokenPrefab;
                 var go = Object.Instantiate(prefab);
                 go.transform.SetParent(row, false); // VersusScore gives it its place before the picture is drawn
                 go.transform.Find("CapeColor").GetComponent<Image>().color =
@@ -436,7 +423,7 @@ namespace WolMultiplayer
     // mechanism: everyone is "in position" when every wizard is alive and
     // stationary (warmup has no movement input; during live rounds wizards
     // move, so vanilla behavior is untouched there).
-    [HarmonyPatch(typeof(PvpController), "BothPlayersReady", MethodType.Getter)]
+    [HarmonyPatch(typeof(PvpController), nameof(PvpController.BothPlayersReady), MethodType.Getter)]
     internal static class PvpNPlayerReadyPatch
     {
         private const float StationarySpeed = 0.1f;
@@ -467,19 +454,9 @@ namespace WolMultiplayer
     // whose IDs exceed the arrays -> IndexOutOfRangeException every tick ->
     // PvpController.Update dies -> bell never rings -> round frozen. Grow the arrays defensively whenever a
     // higher ID appears; vanilla logic otherwise untouched.
-    [HarmonyPatch(typeof(PvpController), "Update")]
+    [HarmonyPatch(typeof(PvpController), nameof(PvpController.Update))]
     internal static class PvpRosterArrayGuardPatch
     {
-        // Cached: this runs on every PvpController.Update.
-        private static readonly FieldInfo NumberOfPlayersField =
-            AccessTools.Field(typeof(PvpController), "numberOfPlayers");
-        private static readonly FieldInfo ReadyCheckField =
-            AccessTools.Field(typeof(PvpController), "playerReadyCheck");
-        private static readonly FieldInfo FallCheckField =
-            AccessTools.Field(typeof(PvpController), "playerFallCheck");
-        private static readonly FieldInfo WinCountsField =
-            AccessTools.Field(typeof(PvpController), "playerWinCounts");
-
         [HarmonyPrefix]
         static void Prefix(PvpController __instance)
         {
@@ -496,10 +473,10 @@ namespace WolMultiplayer
             if (NetManager.IsConnected && NetManager.IsHost)
                 roster = Mathf.Max(roster, NetManager.PeerSlotCount + 1);
             int expected = Mathf.Clamp(roster, 2, NetManager.MaxSlots);
-            int current = (int)NumberOfPlayersField.GetValue(__instance);
+            int current = __instance.numberOfPlayers;
             if (current != expected)
             {
-                NumberOfPlayersField.SetValue(__instance, expected);
+                __instance.numberOfPlayers = expected;
                 Plugin.Log.LogInfo($"[Pvp] numberOfPlayers {current} -> {expected} (live roster)");
             }
 
@@ -507,26 +484,25 @@ namespace WolMultiplayer
             foreach (var p in players)
                 if (p != null && p.playerID + 1 > needed) needed = p.playerID + 1;
             if (needed == 0) return;
-            Grow<bool>(ReadyCheckField, __instance, needed);
-            Grow<bool>(FallCheckField, __instance, needed);
+            Grow(ref __instance.playerReadyCheck, nameof(PvpController.playerReadyCheck), needed);
+            Grow(ref __instance.playerFallCheck, nameof(PvpController.playerFallCheck), needed);
             // MatchOver also reads win counts for every i < numberOfPlayers.
-            Grow<int>(WinCountsField, __instance, Mathf.Max(needed, expected));
+            Grow(ref __instance.playerWinCounts, nameof(PvpController.playerWinCounts), Mathf.Max(needed, expected));
         }
 
-        private static void Grow<T>(FieldInfo field, PvpController instance, int needed)
+        private static void Grow<T>(ref T[] arr, string name, int needed)
         {
-            var arr = field.GetValue(instance) as T[];
             if (arr == null || arr.Length >= needed) return;
             var grown = new T[needed];
             arr.CopyTo(grown, 0);
-            field.SetValue(instance, grown);
-            Plugin.Log.LogInfo($"[Pvp] grew {field.Name} -> {needed} (stray join guard)");
+            arr = grown;
+            Plugin.Log.LogInfo($"[Pvp] grew {name} -> {needed} (stray join guard)");
         }
     }
 
     // Prompt input: relay the local human's press to the peer AND inject the peer's
     // relayed choice. Symmetric on both instances; the host executes, client suppressed.
-    [HarmonyPatch(typeof(InputController), "GetAnyDeviceButtonDown")]
+    [HarmonyPatch(typeof(InputController), nameof(InputController.GetAnyDeviceButtonDown))]
     internal static class PvpPromptConfirmPatch
     {
         [HarmonyPrefix]
@@ -556,7 +532,7 @@ namespace WolMultiplayer
         }
     }
 
-    [HarmonyPatch(typeof(InputController), "GetAnyDeviceButtonUp")]
+    [HarmonyPatch(typeof(InputController), nameof(InputController.GetAnyDeviceButtonUp))]
     internal static class PvpPromptCancelPatch
     {
         [HarmonyPrefix]
@@ -597,7 +573,7 @@ namespace WolMultiplayer
     // Block the pause menu from opening AND from handling Confirm while the
     // prompt is up; that both removes the steal vector and matches vanilla intent
     // (the winner shouldn't pause through their own prompt either).
-    [HarmonyPatch(typeof(PauseMenuUI), "TogglePause")]
+    [HarmonyPatch(typeof(PauseMenuUI), nameof(PauseMenuUI.TogglePause))]
     internal static class PvpPromptPauseBlockPatch
     {
         [HarmonyPrefix]
@@ -609,7 +585,7 @@ namespace WolMultiplayer
         }
     }
 
-    [HarmonyPatch(typeof(PauseMenuUI), "HandleConfirmInput")]
+    [HarmonyPatch(typeof(PauseMenuUI), nameof(PauseMenuUI.HandleConfirmInput))]
     internal static class PvpPromptPauseConfirmGuardPatch
     {
         [HarmonyPrefix]

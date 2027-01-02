@@ -14,8 +14,6 @@ namespace WolMultiplayer
     internal static class NoticePlace
     {
         private const float Gap = 0.004f;         // of the screen's height
-
-        private static readonly AccessTools.FieldRef<GameUI, Text> Line = AccessTools.FieldRefAccess<GameUI, Text>("notice");
         private static readonly System.Collections.Generic.List<Image> _bars = new System.Collections.Generic.List<Image>();
         private static readonly System.Collections.Generic.List<ScreenBox> _things = new System.Collections.Generic.List<ScreenBox>();
         private static RectTransform? _box;
@@ -34,8 +32,8 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(GameUI), "Update"), postfix: new HarmonyMethod(typeof(NoticePlace), nameof(AfterUpdate)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(EnemyHealthBar), "Awake"), postfix: new HarmonyMethod(typeof(NoticePlace), nameof(IsMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(GameUI), nameof(GameUI.Update)), postfix: new HarmonyMethod(typeof(NoticePlace), nameof(AfterUpdate)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(EnemyHealthBar), nameof(EnemyHealthBar.Awake)), postfix: new HarmonyMethod(typeof(NoticePlace), nameof(IsMade)));
         }
 
         // Noted as each is made. Before, the whole scene was searched for them four times a second, for as long as a friend was out of sight or a notice was up:
@@ -46,7 +44,7 @@ namespace WolMultiplayer
 
         private static void AfterUpdate(GameUI __instance)
         {
-            var line = Line(__instance);
+            var line = __instance.notice;
             if (line == null) return;
             if (!NetManager.SessionActive || !line.gameObject.activeInHierarchy || line.canvas == null)
             {

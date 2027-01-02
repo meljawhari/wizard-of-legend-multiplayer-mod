@@ -218,13 +218,13 @@ namespace WolMultiplayer.AutoTest
             _held = null;
             if (test.IsHostRole)
             {
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy), "UpdateTargetInfo"), postfix: new HarmonyMethod(typeof(TargetGoneProof), nameof(HoldsGoal)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy), nameof(Enemy.UpdateTargetInfo)), postfix: new HarmonyMethod(typeof(TargetGoneProof), nameof(HoldsGoal)));
                 return;
             }
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyTarget), "Refresh"), prefix: new HarmonyMethod(typeof(TargetGoneProof), nameof(HadAWizard)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FSM), "ChangeState"), postfix: new HarmonyMethod(typeof(TargetGoneProof), nameof(BeganAt)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FSM), nameof(FSM.ChangeState)), postfix: new HarmonyMethod(typeof(TargetGoneProof), nameof(BeganAt)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyTarget), "Refresh"), prefix: new HarmonyMethod(typeof(TargetGoneProof), nameof(Lost)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FSM), "ChangeState"), finalizer: new HarmonyMethod(typeof(TargetGoneProof), nameof(Began)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FSM), nameof(FSM.ChangeState)), finalizer: new HarmonyMethod(typeof(TargetGoneProof), nameof(Began)));
         }
 
         private static void Lost(EnemyNetId puppet)

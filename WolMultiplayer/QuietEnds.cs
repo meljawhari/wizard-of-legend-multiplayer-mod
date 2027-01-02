@@ -26,8 +26,6 @@ namespace WolMultiplayer
         {
             { typeof(EarthSpike), "EndAttack" }, { typeof(EarthAxeBasic), "EndAttack" }, { typeof(IceSword), "EndSwing" }, { typeof(TornadoKickBase), "StopTornado" },
         };
-        private static readonly AccessTools.FieldRef<BoltRush, Dictionary<int, GameObject>> Marks =
-            AccessTools.FieldRefAccess<BoltRush, Dictionary<int, GameObject>>("markDict");
 
         private static readonly HashSet<int> _taken = new HashSet<int>(); // Unity's numbers of those that go at the end of this frame
 #if DEBUG
@@ -36,7 +34,7 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            foreach (var type in Loud) h.Patch(AccessTools.DeclaredMethod(type, "OnDestroy"), prefix: new HarmonyMethod(typeof(QuietEnds), nameof(GoesQuietly)));
+            foreach (var type in Loud) h.Patch(AccessTools.DeclaredMethod(type, nameof(ShockBox.OnDestroy)), prefix: new HarmonyMethod(typeof(QuietEnds), nameof(GoesQuietly)));
             foreach (var one in EndedByTheirCast) h.Patch(AccessTools.DeclaredMethod(one.Key, one.Value), prefix: new HarmonyMethod(typeof(QuietEnds), nameof(HasGone)));
         }
 
@@ -53,8 +51,8 @@ namespace WolMultiplayer
             Count++;
 #endif
             // The marks over those that it ran through go with it.
-            if (__instance is BoltRush rush && Marks(rush) != null)
-                foreach (var mark in Marks(rush).Values)
+            if (__instance is BoltRush rush && rush.markDict != null)
+                foreach (var mark in rush.markDict.Values)
                     if (mark != null) UnityEngine.Object.Destroy(mark);
             return false;
         }

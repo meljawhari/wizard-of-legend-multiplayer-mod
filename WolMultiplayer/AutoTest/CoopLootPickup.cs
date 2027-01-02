@@ -904,7 +904,7 @@ namespace WolMultiplayer.AutoTest
                 _host.Fail("store-stocked", "the store item removed itself in Start");
                 return false;
             }
-            AccessTools.Field(typeof(ItemStoreItem), "itemID").SetValue(_store, StoreItemId);
+            _store.itemID = StoreItemId;
             _store.costStat.Initialize(LootManager.GetPrice(StoreItemId), true);
             _store.isOnSale = false;
             _store.itemSpriteRenderer.sprite = IconManager.GetItemIcon(StoreItemId);
@@ -930,7 +930,7 @@ namespace WolMultiplayer.AutoTest
             Entity.GetAllTargetsInRange(GameController.enemies, at, range, false, null, null, false, 0);
 
         private List<Player>? Shoppers() => _store != null
-            ? AccessTools.Field(typeof(StoreItem), "shoppers").GetValue(_store) as List<Player> : null;
+            ? _store.shoppers as List<Player> : null;
 
         private void LogStoreDiag(float now)
         {
@@ -1075,7 +1075,7 @@ namespace WolMultiplayer.AutoTest
             internal static int Calls, Completed, LastSlot = -1;
 
             internal static void Install() => F4Patches.Harmony.Patch(
-                AccessTools.Method(typeof(ItemStoreItem), "Buy"),
+                AccessTools.Method(typeof(ItemStoreItem), nameof(ItemStoreItem.Buy)),
                 postfix: new HarmonyMethod(typeof(BuyWatch), nameof(After)));
 
             private static void After(Player __0, bool __result)
@@ -1263,7 +1263,7 @@ namespace WolMultiplayer.AutoTest
                 var dev = new ChaosInputDevice(rewired);
                 if (ReInput.controllers.Keyboard != null)
                     dev.SetPrimaryController(ReInput.controllers.Keyboard);
-                AccessTools.Field(typeof(PlayerCharacterSelectUI), "playerInputDev").SetValue(ui, dev);
+                ui.playerInputDev = dev;
                 ui.SpawnPlayer();
                 ui.Disable(false);
                 _host.Note("host-wizard-spawned", "P1 panel SpawnPlayer executed (real join path)");

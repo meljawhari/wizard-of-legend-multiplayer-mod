@@ -27,22 +27,8 @@ namespace WolMultiplayer
         private const float RetrySec = 0.25f; // it is not there yet: a chest waits for the host's answer (ChestSyncPatch)
         private const float GiveUpSec = 10f;
         private const float OwnLeavesSec = 2f; // so long the host's word about a blow of the own wizard may take
-
-        private static readonly AccessTools.FieldRef<TreasureChestElemental, int> Solved =
-            AccessTools.FieldRefAccess<TreasureChestElemental, int>("currentReqIndex");
-        private static readonly AccessTools.FieldRef<TreasureChestElemental, int> Length =
-            AccessTools.FieldRefAccess<TreasureChestElemental, int>("currentMaxIndex");
-        private static readonly AccessTools.FieldRef<TreasureChestElemental, SpriteRenderer[]> Icons =
-            AccessTools.FieldRefAccess<TreasureChestElemental, SpriteRenderer[]>("eleReqSpriteArray");
-        private static readonly AccessTools.FieldRef<Candle, bool> IsOut = AccessTools.FieldRefAccess<Candle, bool>("off");
-        private static readonly MethodInfo Advance = AccessTools.Method(typeof(TreasureChestElemental), "AdvanceElementSequence");
-        private static readonly MethodInfo StartOver = AccessTools.Method(typeof(TreasureChestElemental), "ResetElementSequence");
-        private static readonly MethodInfo BlowOut = AccessTools.Method(typeof(Candle), "BlowOut");
-        private static readonly MethodInfo Light = AccessTools.Method(typeof(Candle), "Light");
-
-        private static readonly AccessTools.FieldRef<Tree, bool> NoLeaves = AccessTools.FieldRefAccess<Tree, bool>("skipLeafEmit");
-        private static readonly AccessTools.FieldRef<Tree, bool> IsSmall = AccessTools.FieldRefAccess<Tree, bool>("smallTree");
-        private static readonly AccessTools.FieldRef<Tree, LeafEmitter.LeafColor> ColorOf = AccessTools.FieldRefAccess<Tree, LeafEmitter.LeafColor>("leafColor");
+        private static readonly MethodInfo Advance = AccessTools.Method(typeof(TreasureChestElemental), nameof(TreasureChestElemental.AdvanceElementSequence));
+        private static readonly MethodInfo StartOver = AccessTools.Method(typeof(TreasureChestElemental), nameof(TreasureChestElemental.ResetElementSequence));
         // As in Tree.TakeDamageEvent.
         private static readonly Vector3 LeavesFrom = new Vector3(0f, 3.5f, -3.5f), LeavesOfASmallOneFrom = new Vector3(0f, 2.5f, -3.5f);
 
@@ -80,12 +66,12 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(StruckSync), name);
-            h.Patch(AccessTools.Method(typeof(TreasureChestElemental), "OnDamageTaken"), prefix: Own(nameof(BlowCounts)));
+            h.Patch(AccessTools.Method(typeof(TreasureChestElemental), nameof(TreasureChestElemental.OnDamageTaken)), prefix: Own(nameof(BlowCounts)));
             h.Patch(Advance, postfix: Own(nameof(HasAdvanced)));
             h.Patch(StartOver, postfix: Own(nameof(HasStartedOver)));
-            h.Patch(AccessTools.Method(typeof(Candle), "TakeDamageEventHandler"),
+            h.Patch(AccessTools.Method(typeof(Candle), nameof(Candle.TakeDamageEventHandler)),
                 prefix: Own(nameof(CandlePrefix)), postfix: Own(nameof(CandlePostfix)));
-            h.Patch(AccessTools.Method(typeof(Tree), "TakeDamageEvent"), prefix: Own(nameof(LeavesFall)));
+            h.Patch(AccessTools.Method(typeof(Tree), nameof(Tree.TakeDamageEvent)), prefix: Own(nameof(LeavesFall)));
         }
 
         private static void OnSceneLoaded(string scene)
@@ -133,20 +119,20 @@ namespace WolMultiplayer
 
         private static bool CandlePrefix(Candle __instance, out bool __state)
         {
-            __state = IsOut(__instance);
+            __state = __instance.off;
             return !IsGuest;
         }
 
         private static void CandlePostfix(Candle __instance, bool __state)
         {
-            if (Hosting && IsOut(__instance) != __state) Tell(Describe(__instance));
+            if (Hosting && __instance.off != __state) Tell(Describe(__instance));
         }
 
         private static bool LeavesFall(Tree __instance, AttackInfo __0, Entity __1)
         {
-            if (NoLeaves(__instance)) return true; // the game shows none then
+            if (__instance.skipLeafEmit) return true; // the game shows none then
             var wizard = (__1 != null ? __1 : __0 != null ? __0.entity : null) as Player;
-            if (Hosting) _toSend.Add(At(__instance, StruckKind.Leaves, StruckWire.Leaves((int)ColorOf(__instance), IsSmall(__instance), wizard != null ? wizard.playerID : -1)));
+            if (Hosting) _toSend.Add(At(__instance, StruckKind.Leaves, StruckWire.Leaves((int)__instance.leafColor, __instance.smallTree, wizard != null ? wizard.playerID : -1)));
             if (!IsGuest) return true;
             if (wizard == null || wizard.playerID != NetManager.OwnSlot) return false;
             Remember(_ownLeaves, __instance.transform.position);
@@ -237,8 +223,8 @@ namespace WolMultiplayer
 #endif
         }
 
-        private static Struck Describe(TreasureChestElemental chest) => At(chest, StruckKind.Chest, (byte)Solved(chest));
-        private static Struck Describe(Candle candle) => At(candle, StruckKind.Candle, (byte)(IsOut(candle) ? 1 : 0));
+        private static Struck Describe(TreasureChestElemental chest) => At(chest, StruckKind.Chest, (byte)chest.currentReqIndex);
+        private static Struck Describe(Candle candle) => At(candle, StruckKind.Candle, (byte)(candle.off ? 1 : 0));
 
         private static Struck At(Component thing, StruckKind kind, byte state)
         {
@@ -278,9 +264,9 @@ namespace WolMultiplayer
         {
             var all = new List<Struck>();
             foreach (var chest in SceneLook.All<TreasureChestElemental>())
-                if (Solved(chest) > 0) all.Add(Describe(chest));
+                if (chest.currentReqIndex > 0) all.Add(Describe(chest));
             foreach (var candle in SceneLook.All<Candle>())
-                if (IsOut(candle)) all.Add(Describe(candle));
+                if (candle.off) all.Add(Describe(candle));
             Send(all, true, true, message => NetManager.SendToSlot(slot, MsgType.StruckThings, message));
         }
 
@@ -333,7 +319,7 @@ namespace WolMultiplayer
             if (news.Kind == StruckKind.Chest)
             {
                 var chest = Nearest(chests, news);
-                if (chest == null || Length(chest) < Math.Max((int)news.State, 1)) return false; // its Start sets the length
+                if (chest == null || chest.currentMaxIndex < Math.Max((int)news.State, 1)) return false; // its Start sets the length
                 if (quiet) PropSync.Quietly(() => Show(chest, news.State, true));
                 else Show(chest, news.State, false);
                 return true;
@@ -341,11 +327,11 @@ namespace WolMultiplayer
             var candle = Nearest(candles, news);
             if (candle == null) return false;
             bool isOut = news.State == 1;
-            if (IsOut(candle) == isOut) return true;
-            IsOut(candle) = isOut;
-            var change = isOut ? BlowOut : Light;
-            if (quiet) PropSync.Quietly(() => change.Invoke(candle, null));
-            else change.Invoke(candle, null);
+            if (candle.off == isOut) return true;
+            candle.off = isOut;
+            Action change = isOut ? candle.BlowOut : (Action)candle.Light;
+            if (quiet) PropSync.Quietly(change);
+            else change();
             return true;
         }
 
@@ -353,13 +339,13 @@ namespace WolMultiplayer
         {
             if (chest.destroyed) // by PropSync's news: only the elements over it are left
             {
-                for (int i = 0; i < solved; i++) Icons(chest)[i].enabled = false;
-                Solved(chest) = solved;
+                for (int i = 0; i < solved; i++) chest.eleReqSpriteArray[i].enabled = false;
+                chest.currentReqIndex = solved;
                 return;
             }
-            int steps = StruckWire.Steps(Solved(chest), solved, out bool startsOver);
-            if (startsOver) StartOver.Invoke(chest, new object[] { quiet });
-            for (int i = 0; i < steps; i++) Advance.Invoke(chest, null); // the last one opens it
+            int steps = StruckWire.Steps(chest.currentReqIndex, solved, out bool startsOver);
+            if (startsOver) chest.ResetElementSequence(quiet);
+            for (int i = 0; i < steps; i++) chest.AdvanceElementSequence(); // the last one opens it
         }
 
         private static T? Nearest<T>(T[] things, Struck news) where T : Component
@@ -379,8 +365,8 @@ namespace WolMultiplayer
 
 #if DEBUG
         internal static int StatChanges; // on this floor: told by the host, or shown here
-        internal static int SolvedOf(TreasureChestElemental chest) => Solved(chest);
-        internal static bool Out(Candle candle) => IsOut(candle);
+        internal static int SolvedOf(TreasureChestElemental chest) => chest.currentReqIndex;
+        internal static bool Out(Candle candle) => candle.off;
 #endif
     }
 }

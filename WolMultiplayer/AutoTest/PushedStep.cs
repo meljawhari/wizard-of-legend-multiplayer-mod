@@ -36,35 +36,32 @@ namespace WolMultiplayer.AutoTest
             if (_patched || !on) return;
             _patched = true;
             var harmony = new Harmony("wol.autotest.pushed");
-            void Before(Type state, string prefix) => harmony.Patch(AccessTools.DeclaredMethod(state, "Update"),
+            void Before(Type state, string prefix) => harmony.Patch(AccessTools.DeclaredMethod(state, nameof(FireMinion.FireMinionAttackState.Update)),
                 prefix: new HarmonyMethod(typeof(PushedStep), prefix) { priority = Priority.First });
             void After(Type state, string method, string postfix) => harmony.Patch(AccessTools.DeclaredMethod(state, method),
                 postfix: new HarmonyMethod(typeof(PushedStep), postfix) { priority = Priority.Last });
             Before(typeof(LightningMinion.LightningMinionAttackState), nameof(BoltIsCarried));
             Before(typeof(WaterMinion.WaterMinionAttackState), nameof(WaterIsCarried));
             Before(typeof(FireMinion.FireMinionAttackState), nameof(FireIsCarried));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindMinion.WindMinionAttackState), "FixedUpdate"),
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindMinion.WindMinionAttackState), nameof(WindMinion.WindMinionAttackState.FixedUpdate)),
                 prefix: new HarmonyMethod(typeof(PushedStep), nameof(SpinIsCarried)) { priority = Priority.First }, postfix: new HarmonyMethod(typeof(PushedStep), nameof(SpinBegins)));
-            After(typeof(LightningMinion.LightningMinionAttackState), "FireLightningStream", nameof(BoltBegins));
-            After(typeof(WaterMinion.WaterMinionAttackState), "ShootProjectiles", nameof(WaterBegins));
-            After(typeof(FireMinion.FireMinionAttackState), "FireProjectile", nameof(FireBegins));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningMinion.LightningMinionAttackState), "FixedUpdate"),
+            After(typeof(LightningMinion.LightningMinionAttackState), nameof(LightningMinion.LightningMinionAttackState.FireLightningStream), nameof(BoltBegins));
+            After(typeof(WaterMinion.WaterMinionAttackState), nameof(WaterMinion.WaterMinionAttackState.ShootProjectiles), nameof(WaterBegins));
+            After(typeof(FireMinion.FireMinionAttackState), nameof(FireMinion.FireMinionAttackState.FireProjectile), nameof(FireBegins));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningMinion.LightningMinionAttackState), nameof(LightningMinion.LightningMinionAttackState.FixedUpdate)),
                 prefix: new HarmonyMethod(typeof(PushedStep), nameof(BoltHasCome)), postfix: new HarmonyMethod(typeof(PushedStep), nameof(BoltIsAhead)));
-            After(typeof(WaterMinion.WaterMinionAttackState), "OnEnter", nameof(WaterIsAhead));
+            After(typeof(WaterMinion.WaterMinionAttackState), nameof(WaterMinion.WaterMinionAttackState.OnEnter), nameof(WaterIsAhead));
         }
-
-        private static readonly AccessTools.FieldRef<LightningMinion, float> BoltWindsUp = AccessTools.FieldRefAccess<LightningMinion, float>("atkWindTime");
-        private static readonly AccessTools.FieldRef<WaterMinion, float> WaterWindsUp = AccessTools.FieldRefAccess<WaterMinion, float>("atkWindTime");
 
         // It winds up as soon as it has walked up to its target.
         private static void BoltHasCome(bool ___moveCompleted, out bool __state) => __state = ___moveCompleted;
 
         private static void BoltIsAhead(LightningMinion ___parent, bool ___moveCompleted, bool __state, ref int ___delayStopwatchID)
         {
-            if (___moveCompleted && !__state) IsAhead(___parent, BoltWindsUp(___parent), ref ___delayStopwatchID);
+            if (___moveCompleted && !__state) IsAhead(___parent, ___parent.atkWindTime, ref ___delayStopwatchID);
         }
 
-        private static void WaterIsAhead(WaterMinion ___parent, ref int ___delayStopwatchID) => IsAhead(___parent, WaterWindsUp(___parent), ref ___delayStopwatchID);
+        private static void WaterIsAhead(WaterMinion ___parent, ref int ___delayStopwatchID) => IsAhead(___parent, ___parent.atkWindTime, ref ___delayStopwatchID);
 
         private static void IsAhead(BasicMinion minion, float windsUpSec, ref int clock)
         {

@@ -382,13 +382,13 @@ namespace WolMultiplayer.Network
 
         private static void Patch(HarmonyLib.Harmony h)
         {
-            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(ChaosStopwatch), "ReduceTimeRemaining"),
+            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(ChaosStopwatch), nameof(ChaosStopwatch.ReduceTimeRemaining)),
                 prefix: new HarmonyLib.HarmonyMethod(typeof(PlayerStateSync), nameof(ClockShortened)));
-            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player), "Update"),
+            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player), nameof(Player.Update)),
                 prefix: new HarmonyLib.HarmonyMethod(typeof(PlayerStateSync), nameof(MeetInput)));
-            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Entity.HurtState), "ExitTransition"),
+            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Entity.HurtState), nameof(Entity.HurtState.ExitTransition)),
                 prefix: new HarmonyLib.HarmonyMethod(typeof(PlayerStateSync), nameof(StunEnds)));
-            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.PlayerFrozenState), "Update"),
+            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player.PlayerFrozenState), nameof(Player.PlayerFrozenState.Update)),
                 prefix: new HarmonyLib.HarmonyMethod(typeof(PlayerStateSync), nameof(IceEnds)));
         }
 
@@ -1223,7 +1223,7 @@ namespace WolMultiplayer.Network
                     {
                         WolMultiplayer.WizardCopies.Hear(p, row);
                         // After a fall the game flies it to a place that this screen chose for itself.
-                        if (p.fsm != null && p.fsm.currentStateName == "TeleToLoc") SurvivalRoomSync.PulledTo.SetValue(p, hostPos);
+                        if (p.fsm != null && p.fsm.currentStateName == "TeleToLoc") p.reqTeleLocation = hostPos;
                         EndCastWithHost(p, row.Free, met, gapless, _wasBusy[id]);
                         GiveBackWithHost(p, casting, met); // before the next cast needs it
                         CastWithHost(p, casting, met);
@@ -1318,4 +1318,3 @@ namespace WolMultiplayer.Network
         }
     }
 }
-

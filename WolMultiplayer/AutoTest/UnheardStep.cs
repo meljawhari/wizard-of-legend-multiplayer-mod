@@ -38,8 +38,8 @@ namespace WolMultiplayer.AutoTest
             if (_patched || !on) return;
             _patched = true;
             var harmony = new Harmony("wol.autotest.unheard");
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindMinion.WindMinionAttackState), "OnEnter"), postfix: new HarmonyMethod(typeof(UnheardStep), nameof(SpinBegins)));
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosMinion.ChaosMinionAttackState), "OnEnter"), postfix: new HarmonyMethod(typeof(UnheardStep), nameof(ChargeBegins)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(WindMinion.WindMinionAttackState), nameof(WindMinion.WindMinionAttackState.OnEnter)), postfix: new HarmonyMethod(typeof(UnheardStep), nameof(SpinBegins)));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosMinion.ChaosMinionAttackState), nameof(ChaosMinion.ChaosMinionAttackState.OnEnter)), postfix: new HarmonyMethod(typeof(UnheardStep), nameof(ChargeBegins)));
         }
 
         private static void SpinBegins(WindMinion ___parent) => Note(___parent);

@@ -26,14 +26,11 @@ namespace WolMultiplayer
         private static Player.PhantomMageDash? _now; // the dash that begins right now
         private static byte _index;
 
-        private static readonly AccessTools.FieldRef<PhantomMage, Vector2> Way = AccessTools.FieldRefAccess<PhantomMage, Vector2>("atkVec");
-        private static readonly AccessTools.FieldRef<PhantomMage, bool> Shot = AccessTools.FieldRefAccess<PhantomMage, bool>("atkStarted");
-
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(PhantomMages), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PhantomMageDash), "OnEnter"), prefix: Own(nameof(Begins)), finalizer: Own(nameof(HasBegun)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomMage), "Create"), postfix: Own(nameof(Made)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PhantomMageDash), nameof(Player.PhantomMageDash.OnEnter)), prefix: Own(nameof(Begins)), finalizer: Own(nameof(HasBegun)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomMage), nameof(PhantomMage.Create)), postfix: Own(nameof(Made)));
         }
 
         // A match in versus makes its wizards anew for each round and loads no scene (GoneThings).
@@ -69,7 +66,7 @@ namespace WolMultiplayer
             AttackDice.GiveFrom(_now, __result, mage.Index); // the host's fireballs end by their number (PropSync)
             if (NetManager.IsHost)
             {
-                Vector2 at = __result.transform.position, way = Way(__result);
+                Vector2 at = __result.transform.position, way = __result.atkVec;
                 NetManager.SendMsg(MsgType.ShotTarget, ShotTargetWire.Write(new ShotTarget
                     { Caster = mage.Caster, Kind = ShotTarget.Mage, Index = mage.Index, Cast = mage.Cast, Target = mage.Caster, X = at.x, Y = at.y, Way = SharedRun.Way(way.x, way.y) }));
                 return;
@@ -88,14 +85,14 @@ namespace WolMultiplayer
         private static void Put(Mage mage, ShotTarget word)
         {
             var it = mage.It;
-            if (Shot(it)) return;
+            if (it.atkStarted) return;
             it.transform.position = new Vector3(word.X, word.Y, it.transform.position.z);
             if (it.rigidbody2D != null) it.rigidbody2D.position = new Vector2(word.X, word.Y);
             // The way is the player's own aim, the same everywhere but for its rounding here: only a way that is really another one is taken.
-            Vector2 way = Way(it);
+            Vector2 way = it.atkVec;
             float angle = word.Way * Mathf.PI / 128f;
             var hosts = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-            if (Vector2.Angle(way, hosts) > 2f) Way(it) = hosts;
+            if (Vector2.Angle(way, hosts) > 2f) it.atkVec = hosts;
         }
     }
 }

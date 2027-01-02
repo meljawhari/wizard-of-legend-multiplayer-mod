@@ -18,11 +18,11 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWard), "FixedUpdate"), prefix: new HarmonyMethod(typeof(WardShots), nameof(Hold)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWard), nameof(ChaosWard.FixedUpdate)), prefix: new HarmonyMethod(typeof(WardShots), nameof(Hold)));
             h.Patch(Throw, postfix: new HarmonyMethod(typeof(WardShots), nameof(Thrown)));
         }
 
-        private static int OwnerOf(ChaosWard ward) => WizardCategory.SlotOf(Category(ward), NetManager.MaxSlots);
+        private static int OwnerOf(ChaosWard ward) => WizardCategory.SlotOf(ward.skillCat, NetManager.MaxSlots);
 
         // Guest: the pause between two throws never ends. (To refuse the throw itself would use up its dice, see AttackDice.)
         private static void Hold(ChaosQuickStopwatch ___atkStopwatch)
@@ -39,9 +39,7 @@ namespace WolMultiplayer
                 Owner = (byte)owner, X = __0.x, Y = __0.y, TargetX = __1.x, TargetY = __1.y
             }));
         }
-
-        private static readonly AccessTools.FieldRef<ChaosWard, string> Category = AccessTools.FieldRefAccess<ChaosWard, string>("skillCat");
-        private static readonly System.Reflection.MethodInfo Throw = AccessTools.DeclaredMethod(typeof(ChaosWard), "CreateChaosCluster");
+        private static readonly System.Reflection.MethodInfo Throw = AccessTools.DeclaredMethod(typeof(ChaosWard), nameof(ChaosWard.CreateChaosCluster));
 
         private static void Show(WardShot shot)
         {
@@ -49,7 +47,7 @@ namespace WolMultiplayer
             var ward = Object.FindObjectsOfType<ChaosWard>().Where(w => OwnerOf(w) == shot.Owner)
                 .OrderBy(w => Vector2.Distance(w.transform.position, at)).FirstOrDefault();
             // Whoever joined after the cast has no ward.
-            if (ward != null) Throw.Invoke(ward, new object[] { (Vector2)ward.transform.position, new Vector2(shot.TargetX, shot.TargetY) });
+            if (ward != null) ward.CreateChaosCluster((Vector2)ward.transform.position, new Vector2(shot.TargetX, shot.TargetY));
             else ThrottledLog.Info("ward-shot", $"[Ward] P{shot.Owner} has none here");
         }
     }

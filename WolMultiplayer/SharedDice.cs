@@ -22,34 +22,34 @@ namespace WolMultiplayer
             var parts = new List<Action>();
             var prefix = new HarmonyMethod(typeof(SharedDice), nameof(Begin));
             var finalizer = new HarmonyMethod(typeof(SharedDice), nameof(End));
-            parts.Add(() => h.Patch(AccessTools.Method(typeof(MeshGenerator), "GenerateMeshes"),
+            parts.Add(() => h.Patch(AccessTools.Method(typeof(MeshGenerator), nameof(MeshGenerator.GenerateMeshes)),
                 prefix: new HarmonyMethod(typeof(SharedDice), nameof(BeginMeshes)), finalizer: finalizer));
             void Share(Type script, string method) =>
                 parts.Add(() => h.Patch(AccessTools.Method(script, method), prefix: prefix, finalizer: finalizer));
 
-            Share(typeof(RandomizeXY), "Awake"); // rolls in one of the two
-            Share(typeof(RandomizeXY), "Start");
-            Share(typeof(Archway), "Start");
-            Share(typeof(SpawnRandomPrefab), "Start"); // the torch on a pillar
-            Share(typeof(SpriteRandomizer), "Awake");
-            Share(typeof(Tree), "Awake");
-            Share(typeof(EarthSprout), "Awake");
-            Share(typeof(TallGrass), "Awake");
-            Share(typeof(OutfitDestructible), "Awake");
-            Share(typeof(Statue), "Start"); // which figure, base and floor
-            Share(typeof(SpriteColorRandomizer), "Awake");
-            Share(typeof(RandomRotation), "Start");
-            Share(typeof(Railing), "Start"); // to the left or to the right
-            Share(typeof(BarricadedDoor), "Awake"); // how its two boards hang
-            Share(typeof(Candle), "Awake"); // which of two flames
-            Share(typeof(EarthBossCube), "Start"); // how high it rises and how fast: they burst 1.6 units apart (playthrough-hard 2026-12-28_18-30-35, 317.2 s)
-            Share(typeof(NpcRandomizer), "Start"); // head and clothes of the people who stand around
+            Share(typeof(RandomizeXY), nameof(RandomizeXY.Awake)); // rolls in one of the two
+            Share(typeof(RandomizeXY), nameof(RandomizeXY.Start));
+            Share(typeof(Archway), nameof(Archway.Start));
+            Share(typeof(SpawnRandomPrefab), nameof(SpawnRandomPrefab.Start)); // the torch on a pillar
+            Share(typeof(SpriteRandomizer), nameof(SpriteRandomizer.Awake));
+            Share(typeof(Tree), nameof(Tree.Awake));
+            Share(typeof(EarthSprout), nameof(EarthSprout.Awake));
+            Share(typeof(TallGrass), nameof(TallGrass.Awake));
+            Share(typeof(OutfitDestructible), nameof(OutfitDestructible.Awake));
+            Share(typeof(Statue), nameof(Statue.Start)); // which figure, base and floor
+            Share(typeof(SpriteColorRandomizer), nameof(SpriteColorRandomizer.Awake));
+            Share(typeof(RandomRotation), nameof(RandomRotation.Start));
+            Share(typeof(Railing), nameof(Railing.Start)); // to the left or to the right
+            Share(typeof(BarricadedDoor), nameof(BarricadedDoor.Awake)); // how its two boards hang
+            Share(typeof(Candle), nameof(Candle.Awake)); // which of two flames
+            Share(typeof(EarthBossCube), nameof(EarthBossCube.Start)); // how high it rises and how fast: they burst 1.6 units apart (playthrough-hard 2026-12-28_18-30-35, 317.2 s)
+            Share(typeof(NpcRandomizer), nameof(NpcRandomizer.Start)); // head and clothes of the people who stand around
 
             var hat = new HarmonyMethod(typeof(SharedDice), nameof(BeginHat));
             foreach (var each in new[] { typeof(HeadgearItem), typeof(PotionPack) })
             {
                 var worn = each;
-                parts.Add(() => h.Patch(AccessTools.Method(worn, "Activate"), prefix: hat, finalizer: finalizer));
+                parts.Add(() => h.Patch(AccessTools.Method(worn, nameof(PotionPack.Activate)), prefix: hat, finalizer: finalizer));
             }
             return parts;
         }

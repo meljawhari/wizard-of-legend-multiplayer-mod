@@ -14,7 +14,7 @@ namespace WolMultiplayer
         private const float Sec = 0.2f, Pace = 0.01f; // SuperCritChance.OnCritEvent
         private static bool _stopped; // host: in this frame
 
-        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(SuperCritChance), "OnCritEvent"),
+        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(SuperCritChance), nameof(SuperCritChance.OnCritEvent)),
             prefix: new HarmonyMethod(typeof(CritStops), nameof(MayRoll)), postfix: new HarmonyMethod(typeof(CritStops), nameof(Rolled)));
 
         private static bool MayRoll(AttackInfo __0, out int __state)

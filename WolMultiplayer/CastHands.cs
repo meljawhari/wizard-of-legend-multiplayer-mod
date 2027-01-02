@@ -24,11 +24,6 @@ namespace WolMultiplayer
         private static readonly Cast[] _now = new Cast[NetManager.MaxSlots];
         private static readonly CastCount[,] _counts = new CastCount[NetManager.MaxSlots, InputState.Skills];
 
-        private static readonly AccessTools.FieldRef<Player, bool> NextHand = AccessTools.FieldRefAccess<Player, bool>("playForehandAnim");
-        private static readonly AccessTools.FieldRef<Player, bool> LastHand = AccessTools.FieldRefAccess<Player, bool>("forehandAnimPlayed");
-
-        private static readonly System.Reflection.MethodInfo LastStroke = AccessTools.PropertyGetter(typeof(Player), "LastHandAnimStr");
-
         /// <summary>The last cast of the own wizard, for the other screens. 0 = none yet.</summary>
         internal static ulong OwnWord { get; private set; }
 
@@ -53,21 +48,21 @@ namespace WolMultiplayer
         // A stroke that this screen has not seen.
         internal static void Spoil(Player wizard)
         {
-            NextHand(wizard) = !NextHand(wizard);
-            LastHand(wizard) = !NextHand(wizard);
+            wizard.playForehandAnim = !wizard.playForehandAnim;
+            wizard.forehandAnimPlayed = !wizard.playForehandAnim;
         }
 
         // For cast-hands: the next inputs say this, as if it were the last cast of the own wizard.
         internal static void SayInstead(ulong word) => OwnWord = word;
 
         private static void Shown(int slot, Player.SkillState cast) =>
-            OnShown?.Invoke(slot, cast, AttackDice.LastCast(slot, Array.IndexOf(cast.parent.assignedSkills, cast)).Number, NextHand(cast.parent));
+            OnShown?.Invoke(slot, cast, AttackDice.LastCast(slot, Array.IndexOf(cast.parent.assignedSkills, cast)).Number, cast.parent.playForehandAnim);
 #endif
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(112, "hands of casts", SettleAll); // after "remote input"
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(FSM), "ChangeState"), postfix: new HarmonyMethod(typeof(CastHands), nameof(Entered)));
+            h.Patch(AccessTools.Method(typeof(FSM), nameof(FSM.ChangeState)), postfix: new HarmonyMethod(typeof(CastHands), nameof(Entered)));
 
         private static void OnSessionEnd()
         {
@@ -92,9 +87,9 @@ namespace WolMultiplayer
         /// </summary>
         internal static void NeverWas(Player.SkillState cast, int slot)
         {
-            if (slot < 0 || slot >= _now.Length || !ReferenceEquals(_now[slot].State, cast) || NextHand(cast.parent) == _now[slot].Before) return;
-            NextHand(cast.parent) = _now[slot].Before;
-            LastHand(cast.parent) = !_now[slot].Before;
+            if (slot < 0 || slot >= _now.Length || !ReferenceEquals(_now[slot].State, cast) || cast.parent.playForehandAnim == _now[slot].Before) return;
+            cast.parent.playForehandAnim = _now[slot].Before;
+            cast.parent.forehandAnimPlayed = !_now[slot].Before;
         }
 
         /// <summary>This cast begins in this frame, and Begins was called for it.</summary>
@@ -162,8 +157,8 @@ namespace WolMultiplayer
                 if (number > 0) _counts[slot, skill].GoOnAt(press, blow, number);
             }
             ulong name = _counts[slot, skill].Next(skill, press, blow);
-            if (slot != NetManager.OwnSlot && NetManager.HandTold(slot, name, press, out bool before, out _) && NextHand(wizard) != before) TurnRound(wizard, cast);
-            _now[slot] = new Cast { State = cast, Name = name, Press = press, Before = NextHand(wizard), Frame = Time.frameCount };
+            if (slot != NetManager.OwnSlot && NetManager.HandTold(slot, name, press, out bool before, out _) && wizard.playForehandAnim != before) TurnRound(wizard, cast);
+            _now[slot] = new Cast { State = cast, Name = name, Press = press, Before = wizard.playForehandAnim, Frame = Time.frameCount };
             LateShots.Begins(slot, skill);
         }
 
@@ -173,7 +168,7 @@ namespace WolMultiplayer
             int slot = cast.parent.playerID;
             if (slot < 0 || slot >= _now.Length || !ReferenceEquals(_now[slot].State, cast) || _now[slot].Entered) return;
             _now[slot].Entered = true;
-            _now[slot].After = NextHand(cast.parent);
+            _now[slot].After = cast.parent.playForehandAnim;
 #if DEBUG
             Shown(slot, cast);
 #endif
@@ -222,8 +217,8 @@ namespace WolMultiplayer
 
         private static void TurnRound(Player wizard, Player.SkillState cast)
         {
-            NextHand(wizard) = !NextHand(wizard);
-            LastHand(wizard) = !NextHand(wizard);
+            wizard.playForehandAnim = !wizard.playForehandAnim;
+            wizard.forehandAnimPlayed = !wizard.playForehandAnim;
             ThrottledLog.Info("cast-hand", $"[Sync] P{wizard.playerID}'s {cast.skillID} has the other hand on its player's own screen; here too now.");
         }
 
@@ -251,7 +246,7 @@ namespace WolMultiplayer
                 at = Mathf.Max(at, anim.GetCurrentAnimatorStateInfo(0).normalizedTime);
             }
             if (cast is Player.MeleeAttackState swing) SwingWays.PlayAgain(swing, at);
-            else Chaos.AnimatorExtensions.AnimationExtension.PlayDirectional(anim, (string)LastStroke.Invoke(wizard, null), -1, at);
+            else Chaos.AnimatorExtensions.AnimationExtension.PlayDirectional(anim, wizard.LastHandAnimStr, -1, at);
         }
     }
 }

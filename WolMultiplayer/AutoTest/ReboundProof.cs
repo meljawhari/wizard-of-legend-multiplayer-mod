@@ -174,26 +174,26 @@ namespace WolMultiplayer.AutoTest
             GuestClaims.BelieveAll = true;
             _running = this;
             ReboundSync.TouchedByWord = SeesAgain;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxe), "ThrowToTargetVector"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxe), nameof(EarthAxe.ThrowToTargetVector)),
                 prefix: new HarmonyMethod(typeof(ReboundProof), nameof(Blocks)) { priority = Priority.First });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxe), "OnLanding"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxe), nameof(EarthAxe.OnLanding)),
                 prefix: new HarmonyMethod(typeof(ReboundProof), nameof(Lands)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxe), "ThrowToTargetVector"), postfix: new HarmonyMethod(typeof(ReboundProof), nameof(LeapsNow)) { priority = Priority.Last });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxe), "FixedUpdate"), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(MayLand)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxe), nameof(EarthAxe.ThrowToTargetVector)), postfix: new HarmonyMethod(typeof(ReboundProof), nameof(LeapsNow)) { priority = Priority.Last });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthAxe), nameof(EarthAxe.FixedUpdate)), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(MayLand)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AxeLanding), "Hear"), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(MayHear)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ProjectileExplosionOnWall), "OnWallHit"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ProjectileExplosionOnWall), nameof(ProjectileExplosionOnWall.OnWallHit)),
                 prefix: new HarmonyMethod(typeof(ReboundProof), nameof(Explodes)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ProjectileWallDetector), "OnTriggerEnter2D"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ProjectileWallDetector), nameof(ProjectileWallDetector.OnTriggerEnter2D)),
                 prefix: new HarmonyMethod(typeof(ReboundProof), nameof(TouchesWall)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDart), "HandleCollision"), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(DartComes)),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShockDart), nameof(ShockDart.HandleCollision)), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(DartComes)),
                 postfix: new HarmonyMethod(typeof(ReboundProof), nameof(DartSpringsAside)) { priority = Priority.First }); // before ReboundSync notes the way
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderOrbProjectile), "CreateBurst"), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(OrbBursts)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderOrbProjectile), nameof(ThunderOrbProjectile.CreateBurst)), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(OrbBursts)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ReboundSync), "SparkWaits"), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(PutAside)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HitSparkEmitter), "EmitSingle"), postfix: new HarmonyMethod(typeof(ReboundProof), nameof(SparkAt)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(SoundAt)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "HandleWallCollision"), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(BoulderAtWall)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBasic), "Shrink"), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(ComesToAStand)) { priority = Priority.First });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBasic), "FixedUpdate"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(HitSparkEmitter), nameof(HitSparkEmitter.EmitSingle)), postfix: new HarmonyMethod(typeof(ReboundProof), nameof(SparkAt)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(SoundAt)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.HandleWallCollision)), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(BoulderAtWall)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBasic), nameof(ChaosBasic.Shrink)), prefix: new HarmonyMethod(typeof(ReboundProof), nameof(ComesToAStand)) { priority = Priority.First });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBasic), nameof(ChaosBasic.FixedUpdate)),
                 prefix: new HarmonyMethod(typeof(ReboundProof), nameof(StandsStill)), postfix: new HarmonyMethod(typeof(ReboundProof), nameof(StoodLongEnough)));
         }
 
@@ -225,7 +225,6 @@ namespace WolMultiplayer.AutoTest
 
         private const string Axe = "UseEarthAxe", AtOnce = ReboundPlan.AxeWordAtOnce, GuestBlocked = ReboundPlan.GuestBlocked, HostBlocked = ReboundPlan.HostBlocked, GuestThrow = ReboundPlan.GuestThrow, HostThrow = ReboundPlan.HostThrow, AxeReady = "axe-ready", AxeGoes = "axe-goes";
         private const float InTheWay = 0.9f, BodyRadius = 0.3f, SameLanding = 0.2f, BesideItsWay = 1f, KeepsLyingSec = 2f, Short = 1.5f, InPlace = 0.1f;
-        private static readonly AccessTools.FieldRef<EarthAxe, bool> FirstDrop = AccessTools.FieldRefAccess<EarthAxe, bool>("isFirstDrop");
         private static ReboundProof? _running;
         private bool _blocks;                    // on this screen, in this step
         private GameObject? _obstacle;
@@ -236,7 +235,6 @@ namespace WolMultiplayer.AutoTest
         private float _landsBy;
         private readonly List<Vector2> _leapPlaces = new List<Vector2>(); // of its leap
         private int _leapsTurned; // guest: by that word, seen by the goal of the axe itself
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> GoalOf = AccessTools.FieldRefAccess<ThrownItem, Vector2>("targetPosition");
         private int _waitedBefore, _thrownBefore; // AxeLanding.StatWaited and StatThrown at the beginning of this step
         private readonly List<Vector2> _blows = new List<Vector2>(); // of the axe of this step: the first and the big one
 
@@ -339,7 +337,7 @@ namespace WolMultiplayer.AutoTest
         {
             if (_running is not { _wordAtOnce: true } test) return true;
             if (test._blows.Count == 1) test._leapPlaces.Add(__instance.transform.position);
-            if (!FirstDrop(__instance) || test._keptWord != null || !AxeLanding.IsAboutToLand(__instance)) return true;
+            if (!__instance.isFirstDrop || test._keptWord != null || !AxeLanding.IsAboutToLand(__instance)) return true;
             if (test._landsBy == 0f) test._landsBy = Time.time + KeepsLyingSec;
             return Time.time > test._landsBy;
         }
@@ -347,14 +345,14 @@ namespace WolMultiplayer.AutoTest
         // The guest's axe has just set off on its leap, and no step of the physics has moved it yet.
         private static void LeapsNow(EarthAxe __instance)
         {
-            if (_running is not { _wordAtOnce: true } test || FirstDrop(__instance) || !(test._keptWord is Rebound word)) return;
-            Vector2 before = GoalOf(__instance);
+            if (_running is not { _wordAtOnce: true } test || __instance.isFirstDrop || !(test._keptWord is Rebound word)) return;
+            Vector2 before = __instance.targetPosition;
             test._wordAtOnce = false;
             AxeLanding.Hear(word);
             AccessTools.DeclaredMethod(typeof(AxeLanding), "Tick").Invoke(null, null);
             test._wordAtOnce = true;
             test._keptWord = null;
-            if (Vector2.Distance(GoalOf(__instance), before) > SameLanding) test._leapsTurned++;
+            if (Vector2.Distance(__instance.targetPosition, before) > SameLanding) test._leapsTurned++;
         }
 
         private static void Lands(EarthAxe __instance)
@@ -365,7 +363,7 @@ namespace WolMultiplayer.AutoTest
         // Before the axe looks for what stands in its way.
         private static void Blocks(EarthAxe __instance, Vector2 __0)
         {
-            if (_running is not { _blocks: true } || FirstDrop(__instance) != _running._blocksThrow) return;
+            if (_running is not { _blocks: true } || __instance.isFirstDrop != _running._blocksThrow) return;
             _running._blocks = false;
             var icicle = _running._plain ? null : SceneThings.One<Icicle>();
             if (icicle == null && !_running._plain) { _running.Test.Fail("axe-obstacle", "no icicle in this room"); return; }
@@ -525,7 +523,6 @@ namespace WolMultiplayer.AutoTest
         private const string GuestWall = ReboundPlan.GuestWall, HostWall = ReboundPlan.HostWall, RoomReady = "room-ready", RoomGoes = "room-goes";
         private const float WallSize = 0.2f;
         private static readonly RunArcana Chaos = new RunArcana { Id = "UseChaosBasic" };
-        private static readonly AccessTools.FieldRef<ChaosBasic, bool> HasStopped = AccessTools.FieldRefAccess<ChaosBasic, bool>("moveStopped"), HasShrunk = AccessTools.FieldRefAccess<ChaosBasic, bool>("shrinkCompleted");
         private readonly Dictionary<ChaosBasic, GameObject> _wallsPut = new Dictionary<ChaosBasic, GameObject>();
         private int _stood, _stoodOut, _struck, _walled; // shots of this step on this screen
         private bool _asksRoom, _putsWall;               // this step is on; a wall is put on this screen
@@ -602,11 +599,11 @@ namespace WolMultiplayer.AutoTest
             test._walled++;
         }
 
-        private static void StandsStill(ChaosBasic __instance, out bool __state) => __state = HasStopped(__instance) && !HasShrunk(__instance);
+        private static void StandsStill(ChaosBasic __instance, out bool __state) => __state = __instance.moveStopped && !__instance.shrinkCompleted;
 
         private static void StoodLongEnough(ChaosBasic __instance, bool __state)
         {
-            if (_running is not { _asksRoom: true } test || !__state || !HasShrunk(__instance)) return;
+            if (_running is not { _asksRoom: true } test || !__state || !__instance.shrinkCompleted) return;
             test._stoodOut++;
             if (__instance.moveSpeed > 1f) test._struck++;
             if (!test._wallsPut.TryGetValue(__instance, out var wall)) return;
@@ -653,7 +650,7 @@ namespace WolMultiplayer.AutoTest
             foreach (Projectile flying in SceneThings.All(typeof(WaterBounceProjectile)))
             {
                 flying.ricochetAmount = FewWalls;
-                if (Test.IsHostRole || _atWalls == ReboundPlan.OverEarly || Bounced(flying) != (EndsAside ? FewWalls - 1 : 0) || _putAhead.Contains(flying)) continue;
+                if (Test.IsHostRole || _atWalls == ReboundPlan.OverEarly || flying.ricochetCounter != (EndsAside ? FewWalls - 1 : 0) || _putAhead.Contains(flying)) continue;
                 var way = flying.rigidbody2D.velocity.normalized;
                 if (way == Vector2.zero) continue;
                 var wall = Physics2D.Raycast(flying.transform.position, way, AheadBy + Clear + Near2ndWall, ChaosCollisions.layerAllWallAndObst);
@@ -705,7 +702,7 @@ namespace WolMultiplayer.AutoTest
         {
             if (_running == null || NetManager.IsHost || !(__0 is WaterBounceProjectile)) return;
             bool first = _running._atWalls == ReboundPlan.BouncesBeside;
-            if (!first && !_running.EndsAside || Bounced(__0) != (first ? 0 : __0.ricochetAmount - 1)) return;
+            if (!first && !_running.EndsAside || __0.ricochetCounter != (first ? 0 : __0.ricochetAmount - 1)) return;
             var way = __0.rigidbody2D.velocity;
             var middle = (Vector2)_running._room!.transform.Find("BossSpawnPosition").position - (Vector2)__0.transform.position;
             // Along the wall: it stands across the greater part of the way there. Towards the middle of the room, where no corner is.
@@ -716,8 +713,6 @@ namespace WolMultiplayer.AutoTest
             __0.transform.position += (Vector3)((first ? BesideBy : Aside) * aside);
             _running._ownWallMet++;
         }
-
-        private static readonly AccessTools.FieldRef<Projectile, int> Bounced = AccessTools.FieldRefAccess<Projectile, int>("ricochetCounter");
 
         private IEnumerator BlastStep(Attempt attempt, string who, bool versus)
         {
@@ -1058,8 +1053,6 @@ namespace WolMultiplayer.AutoTest
 
         // -- Both copies -------------------------------------------------------------------------
 
-        private static readonly AccessTools.FieldRef<ParticleEffect, bool> Plays = AccessTools.FieldRefAccess<ParticleEffect, bool>("playing");
-
         // The way of the spears goes past the room's icicles. A touch taken back leaves the guest's spear free to meet one by itself, and that puts its glow out: without the repair the steps passed
         // (rebound-3 2026-12-31_05-28-45). In a whole run the steps before had broken them. On both screens.
         private static void FreeTheWay()
@@ -1071,7 +1064,7 @@ namespace WolMultiplayer.AutoTest
 
         // Of the kind that the spear has: on, and what it followed is gone.
         private static int LoneGlows() => UnityEngine.Object.FindObjectsOfType<ParticleEffect>()
-            .Count(e => Plays(e) && e.followTransform == null && e.name.StartsWith("LightningAuraEffect", StringComparison.Ordinal));
+            .Count(e => e.playing && e.followTransform == null && e.name.StartsWith("LightningAuraEffect", StringComparison.Ordinal));
 
         private static bool SameBursts(string host, string guest)
         {
@@ -1303,12 +1296,10 @@ namespace WolMultiplayer.AutoTest
         private readonly Dictionary<Projectile, Vector2> _passing = new Dictionary<Projectile, Vector2>(); // where the host's word put them
         private bool _wordFirst, _wordPassed; // on this screen, in this step
 
-        private static readonly AccessTools.FieldRef<Projectile, int> Counted = AccessTools.FieldRefAccess<Projectile, int>("ricochetCounter");
-
         private static void HasOneLeft(Arcana arcana)
         {
             foreach (Projectile flying in SceneThings.All(arcana.Type))
-                if (Counted(flying) < flying.ricochetAmount - 1) Counted(flying) = flying.ricochetAmount - 1;
+                if (flying.ricochetCounter < flying.ricochetAmount - 1) flying.ricochetCounter = flying.ricochetAmount - 1;
         }
 
         // The dart that left first, once: it has one contact left and is put where its target stands, with a thing. The guest's goes at once and meets the thing only. The host's goes through its target and
@@ -1326,7 +1317,7 @@ namespace WolMultiplayer.AutoTest
                 if (flying != first) MissOne(flying);
             if (first == null || _delayed.Contains(first)) return;
             Diagnostics.SyncRecorder.StepApart("a dart meets two at once");
-            Counted(first) = first.ricochetAmount - 1;
+            first.ricochetCounter = first.ricochetAmount - 1;
             var target = GameController.pvpOn ? Wizard(1 - caster)
                 : (Entity?)SceneThings.All<Enemy>().Where(e => e.GetComponent<EnemyNetId>() != null).OrderBy(e => Vector2.Distance(e.transform.position, from)).FirstOrDefault();
             if (target == null) return;
@@ -1395,7 +1386,7 @@ namespace WolMultiplayer.AutoTest
         {
             Diagnostics.SyncRecorder.StepApart("a dart has less time");
             foreach (Projectile flying in SceneThings.All(arcana.Type))
-                if (Counted(flying) == 0 && _delayed.Add(flying)) ChaosStopwatch.AddToRemaingTime(flying.flyStopwatchID, -LessSec);
+                if (flying.ricochetCounter == 0 && _delayed.Add(flying)) ChaosStopwatch.AddToRemaingTime(flying.flyStopwatchID, -LessSec);
         }
 
         // As the fourth dart has just left: it, the one before and the one after it touch, end and are told of within one frame.
@@ -1417,7 +1408,7 @@ namespace WolMultiplayer.AutoTest
         {
             Diagnostics.SyncRecorder.StepApart("a dart is over early");
             foreach (Projectile flying in SceneThings.All(arcana.Type))
-                if (Counted(flying) == 0 && _delayed.Add(flying)) ChaosStopwatch.Refresh(flying.flyStopwatchID, SoonSec);
+                if (flying.ricochetCounter == 0 && _delayed.Add(flying)) ChaosStopwatch.Refresh(flying.flyStopwatchID, SoonSec);
         }
 
         // Touches nobody by itself and still flies when the word comes: that ends it, see ReboundSync.TimeIsUpFirst.

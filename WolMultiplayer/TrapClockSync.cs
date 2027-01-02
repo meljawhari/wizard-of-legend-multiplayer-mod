@@ -24,7 +24,7 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(Hazard), "HandleGlobalTime"),
+            h.Patch(AccessTools.Method(typeof(Hazard), nameof(Hazard.HandleGlobalTime)),
                 prefix: new HarmonyMethod(typeof(TrapClockSync), nameof(CountPrefix)),
                 postfix: new HarmonyMethod(typeof(TrapClockSync), nameof(CountPostfix)));
         }
@@ -49,10 +49,8 @@ namespace WolMultiplayer
         /// <summary>Guest: what the host said about the clocks counts from now on, not from the next step of the physics.</summary>
         internal static void ShowNow()
         {
-            if (_received != null) Count.Invoke(null, null);
+            if (_received != null) Hazard.HandleGlobalTime();
         }
-
-        private static readonly System.Reflection.MethodInfo Count = AccessTools.Method(typeof(Hazard), "HandleGlobalTime");
 
         private static void CountPostfix(
             Hazard.ActivationState ___globalState,
@@ -87,21 +85,8 @@ namespace WolMultiplayer
             NetManager.SendToSlot(slot, MsgType.TrapClock, Phases());
         }
 
-        private static readonly System.Reflection.FieldInfo[] Clocks = System.Array.ConvertAll(new[] { "globalState", "globalAltPri", "globalAltSec", "gRapidAltPri", "gRapidAltSec" },
-            name => AccessTools.Field(typeof(Hazard), name)); // in the order of the message
-
-        /// <summary>What each clock says on this screen.</summary>
-        internal static byte[] Phases() => System.Array.ConvertAll(Clocks, clock => (byte)(Hazard.ActivationState)clock.GetValue(null));
-
-#if DEBUG
-        /// <summary>pause-alone: a phase that none of them ever has, so that only the host's word can put it right.</summary>
-        internal static void Forget()
-        {
-            foreach (var clock in Clocks) clock.SetValue(null, (Hazard.ActivationState)Unknown);
-        }
-
-        private const int Unknown = 9;
-#endif
+        /// <summary>What each clock says on this screen, in the order of the message.</summary>
+        internal static byte[] Phases() => new[] { (byte)Hazard.globalState, (byte)Hazard.globalAltPri, (byte)Hazard.globalAltSec, (byte)Hazard.gRapidAltPri, (byte)Hazard.gRapidAltSec };
 
         private static void OnSessionEnd() => _sent = _received = null;
     }

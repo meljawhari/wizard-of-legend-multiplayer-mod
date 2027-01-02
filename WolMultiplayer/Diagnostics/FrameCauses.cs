@@ -16,6 +16,9 @@ namespace WolMultiplayer.Diagnostics
     //   hitchWaitMs   the same for waiting: for a lock, a file, a sleep; then the stage and Windows' number of the reason
     //   hitchSendMs   how long the main thread was in sending (transport), if over 5 ms; then who made the longest send, a stage or "no stage" for a patch, and its time
     //   hitchLogMs    the same for writing lines of the log (SendAndLogTimes). Both lie in hitchModMs as far as a stage did it
+    //   hitchSaveMs   the same for writing the game's save
+    //   hitchBesideMs only if a stage lasted over 60 ms: how long the busiest other program ran meanwhile; then the three busiest (WhoRan)
+    //   hitchThreadsMs  the same for the other threads of this game; then how many pages came from the disk and how much more memory it had in use at the end
     //   hitchCpuMs    how long the game's main thread ran (steps of 16 ms). Much less than the frame: it waited,
     //                 for the processor, the disk or the graphics card
     //   hitchBusyPct  how busy the whole computer was, up to 0.1 s before and after (ComputerLoad); then how much of its memory was in use (%)
@@ -39,8 +42,9 @@ namespace WolMultiplayer.Diagnostics
             public uint Faults;
             public string Stage, CollectedIn;
             public double CollectedMs;
-            public CallTimes Send, Log;
+            public CallTimes Send, Log, Save;
             public StageStands.Sums Stands;
+            public WhoRan.Sums Ran;
         }
 
         private const double GarbageSec = 10;
@@ -72,6 +76,7 @@ namespace WolMultiplayer.Diagnostics
                 _last = _now = new Sample(); // the next recording begins without what came before it
                 SendAndLogTimes.TakeSend();
                 SendAndLogTimes.TakeLog();
+                SendAndLogTimes.TakeSave();
                 Pump.Garbage = Pump.Times = null;
                 Pump.CpuMs = null;
                 PatchCost.Take();
@@ -113,7 +118,9 @@ namespace WolMultiplayer.Diagnostics
                 CollectedMs = Pump.CollectedMs,
                 Send = SendAndLogTimes.TakeSend(),
                 Log = SendAndLogTimes.TakeLog(),
+                Save = SendAndLogTimes.TakeSave(),
                 Stands = _watch!.Take(),
+                Ran = _watch.TakeRan(),
             };
         }
 
@@ -135,6 +142,12 @@ namespace WolMultiplayer.Diagnostics
             if (to.Stands.WaitedMs > 0) SyncRecorder.Feel("hitchWaitMs", (float)to.Stands.WaitedMs, to.Stands.WaitedIn, to.Stands.Reason);
             Tell("hitchSendMs", to.Send);
             Tell("hitchLogMs", to.Log);
+            Tell("hitchSaveMs", to.Save);
+            if (to.Ran.ForMs > 0)
+            {
+                SyncRecorder.Feel("hitchBesideMs", (float)to.Ran.MostMs, to.Ran.Most);
+                SyncRecorder.Feel("hitchThreadsMs", (float)to.Ran.OwnThreadsMs, $"{to.Ran.HardFaults} pages from the disk, {to.Ran.MoreMb} MB more in use");
+            }
             SyncRecorder.Feel("hitchCpuMs", (float)(to.Cpu - from.Cpu));
             SyncRecorder.Feel("hitchBusyPct", _load?.Busy(from.At, to.At) ?? 0f, RecordWriter.Int((int)status.Load));
             SyncRecorder.Feel("hitchFaults", unchecked(to.Faults - from.Faults));

@@ -105,21 +105,21 @@ namespace WolMultiplayer
         private static void ApplyPatches()
         {
             var h = new Harmony(HarmonyId);
-            Guard(h, typeof(GameData), "SavePlayerData", nameof(SavePrefix), nameof(SaveFinalizer));
-            Guard(h, typeof(Player), "Start", nameof(StartPrefix), nameof(StartFinalizer));
-            Guard(h, typeof(Player), "EquipOutfit", nameof(EquipPrefix), nameof(EquipFinalizer));
-            Guard(h, typeof(Outfit), "OutfitIsAvailable", nameof(OutfitAvailablePrefix));
-            Guard(h, typeof(Outfit), "OutfitIsInUse", nameof(OutfitInUsePrefix));
-            Guard(h, typeof(GameVars), "GetLoadouts", nameof(GetLoadoutsPrefix));
-            Guard(h, typeof(GameVars), "SetLoadoutEntry", nameof(SetLoadoutEntryPrefix));
-            Guard(h, typeof(Player), "PickUpSkill", nameof(PickUpPrefix), nameof(PickUpFinalizer));
-            Guard(h, typeof(Player), "HandleSkillUnlock", nameof(UnlockPrefix), null, typeof(Player.SkillState), typeof(bool));
-            foreach (string state in new[] { "DeadState", "PlayerFallState" })
+            Guard(h, typeof(GameData), nameof(GameData.SavePlayerData), nameof(SavePrefix), nameof(SaveFinalizer));
+            Guard(h, typeof(Player), nameof(Player.Start), nameof(StartPrefix), nameof(StartFinalizer));
+            Guard(h, typeof(Player), nameof(Player.EquipOutfit), nameof(EquipPrefix), nameof(EquipFinalizer));
+            Guard(h, typeof(Outfit), nameof(Outfit.OutfitIsAvailable), nameof(OutfitAvailablePrefix));
+            Guard(h, typeof(Outfit), nameof(Outfit.OutfitIsInUse), nameof(OutfitInUsePrefix));
+            Guard(h, typeof(GameVars), nameof(GameVars.GetLoadouts), nameof(GetLoadoutsPrefix));
+            Guard(h, typeof(GameVars), nameof(GameVars.SetLoadoutEntry), nameof(SetLoadoutEntryPrefix));
+            Guard(h, typeof(Player), nameof(Player.PickUpSkill), nameof(PickUpPrefix), nameof(PickUpFinalizer));
+            Guard(h, typeof(Player), nameof(Player.HandleSkillUnlock), nameof(UnlockPrefix), null, typeof(Player.SkillState), typeof(bool));
+            foreach (string state in new[] { nameof(Player.DeadState), nameof(Player.PlayerFallState) })
                 Guard(h, AccessTools.Inner(typeof(Player), state), "OnEnter", nameof(MishapPrefix), nameof(MishapFinalizer));
-            Guard(h, typeof(GameData.GameStats), "UpdateIntStatValue", nameof(StatPrefix));
-            Guard(h, typeof(RunHistoryEntry), "Save", nameof(OnlyOwnPrefix), nameof(OnlyOwnFinalizer));
-            Guard(h, typeof(AchievementManager), "HoldingFourCursed", nameof(OnlyOwnPrefix), nameof(OnlyOwnFinalizer));
-            Guard(h, typeof(AchievementManager), "UnlockAchievement", nameof(AchievementPrefix));
+            Guard(h, typeof(GameData.GameStats), nameof(GameData.GameStats.UpdateIntStatValue), nameof(StatPrefix));
+            Guard(h, typeof(RunHistoryEntry), nameof(RunHistoryEntry.Save), nameof(OnlyOwnPrefix), nameof(OnlyOwnFinalizer));
+            Guard(h, typeof(AchievementManager), nameof(AchievementManager.HoldingFourCursed), nameof(OnlyOwnPrefix), nameof(OnlyOwnFinalizer));
+            Guard(h, typeof(AchievementManager), nameof(AchievementManager.UnlockAchievement), nameof(AchievementPrefix));
         }
 
         // Throws unless the patch is really in place.
@@ -267,7 +267,7 @@ namespace WolMultiplayer
         private static void MishapPrefix(object __instance, out bool __state)
         {
             __state = _uncounted;
-            bool others = IsOthers((Player)AccessTools.Field(__instance.GetType(), "parent").GetValue(__instance));
+            bool others = IsOthers(__instance is Player.PlayerFallState falls ? falls.parent : ((Player.DeadState)__instance).parent);
             bool ownDeath = !others && __instance.GetType().Name == "DeadState" && NetManager.IsConnected && !NetManager.IsHost;
             _uncounted = others || (ownDeath && !OwnDeath.IsNew());
         }

@@ -153,10 +153,10 @@ namespace WolMultiplayer.AutoTest
             if (_hooked) return;
             _hooked = true;
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(MomentWatch), name);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerHurtState), "OnEnter"), postfix: Own(nameof(Stunned)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerHurtState), "OnExit"), postfix: Own(nameof(StunOver)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerHurtState), nameof(Player.PlayerHurtState.OnEnter)), postfix: Own(nameof(Stunned)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerHurtState), nameof(Player.PlayerHurtState.OnExit)), postfix: Own(nameof(StunOver)));
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(SyncRecorder), nameof(SyncRecorder.NumberShown)), postfix: Own(nameof(Shown)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), "TakeDamage"), prefix: Own(nameof(BeforeBlow)), postfix: Own(nameof(Struck)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)), prefix: Own(nameof(BeforeBlow)), postfix: Own(nameof(Struck)));
             Application.logMessageReceived += (text, trace, type) =>
             {
                 if (_on && type == LogType.Exception) _exceptions.Add(text);
@@ -233,14 +233,12 @@ namespace WolMultiplayer.AutoTest
             return counts && !IsKept(one);
         }
 
-        private static readonly AccessTools.FieldRef<FrostWing, Animator> Spreads = AccessTools.FieldRefAccess<FrostWing, Animator>("anim");
-
         /// <summary>The one pair of wings that a wizard keeps after its first Frost Wing Dash, while they are not spread: nobody sees it. It lay there for the rest of a
         /// sweep and counted as left over (refused-sweep-water 2026-12-29_07-12-00).</summary>
         internal static bool IsKept(Component one)
         {
             if (!(one is FrostWing wings)) return false;
-            var picture = Spreads(wings).GetCurrentAnimatorStateInfo(0);
+            var picture = wings.anim.GetCurrentAnimatorStateInfo(0);
             return !picture.IsName("Spread") || picture.normalizedTime >= 1f;
         }
 

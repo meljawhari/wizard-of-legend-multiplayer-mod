@@ -23,9 +23,6 @@ namespace WolMultiplayer
         private static readonly Dictionary<StunEffect, Vector3> _above = new Dictionary<StunEffect, Vector3>(); // how far over it
 
         private static readonly Dictionary<StunEffect, float> _upSince = new Dictionary<StunEffect, float>(); // guest: their time is up
-
-        private static readonly AccessTools.FieldRef<Entity.FrozenState, FrozenOverlay> OwnIce =
-            AccessTools.FieldRefAccess<Entity.FrozenState, FrozenOverlay>("currentFO");
         private static bool _breaks; // guest: the host's ice breaks, here too
 
         private struct ShortIce { public FrozenOverlay Ice; public Entity Around; public float Until; public int Frame; }
@@ -66,11 +63,11 @@ namespace WolMultiplayer
             GoneThings.Sweep(_over, (stars, entity) => stars == null || entity == null);
             GoneThings.Sweep(_above, (stars, _) => stars == null);
             GoneThings.Sweep(_upSince, (stars, _) => stars == null);
-            h.Patch(AccessTools.DeclaredMethod(typeof(StunEffect), "Play"), prefix: new HarmonyMethod(typeof(EnemyRecovers), nameof(MayAppear)), postfix: new HarmonyMethod(typeof(EnemyRecovers), nameof(StarsAppear)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(StunEffect), "Update"), prefix: new HarmonyMethod(typeof(EnemyRecovers), nameof(TimeIsUp)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(StunEffect), "Stop"), prefix: new HarmonyMethod(typeof(EnemyRecovers), nameof(StarsGo)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FrozenOverlay), "Freeze"), postfix: new HarmonyMethod(typeof(EnemyRecovers), nameof(IceComes)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FrozenOverlay), "LetItGo"), prefix: new HarmonyMethod(typeof(EnemyRecovers), nameof(IceGoes)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(StunEffect), nameof(StunEffect.Play)), prefix: new HarmonyMethod(typeof(EnemyRecovers), nameof(MayAppear)), postfix: new HarmonyMethod(typeof(EnemyRecovers), nameof(StarsAppear)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(StunEffect), nameof(StunEffect.Update)), prefix: new HarmonyMethod(typeof(EnemyRecovers), nameof(TimeIsUp)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(StunEffect), nameof(StunEffect.Stop)), prefix: new HarmonyMethod(typeof(EnemyRecovers), nameof(StarsGo)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FrozenOverlay), nameof(FrozenOverlay.Freeze)), postfix: new HarmonyMethod(typeof(EnemyRecovers), nameof(IceComes)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FrozenOverlay), nameof(FrozenOverlay.LetItGo)), prefix: new HarmonyMethod(typeof(EnemyRecovers), nameof(IceGoes)));
         }
 
         private static void OnSceneLoaded(string scene) => Forget(); // the stars go with the level
@@ -101,7 +98,7 @@ namespace WolMultiplayer
             }
             if (!_over.TryGetValue(__instance, out var entity) || entity == null) return true;
             var stun = entity.fsm?.currentState as Entity.HurtState;
-            if (StunShows.GoWithTheStun(entity is Player, stun != null, stun != null && ReferenceEquals(EnemyStateSync.StarsOf(stun), __instance))) return false; // OnExit takes them away
+            if (StunShows.GoWithTheStun(entity is Player, stun != null, stun != null && ReferenceEquals(stun.stunEffect, __instance))) return false; // OnExit takes them away
             if (NetManager.IsHost) return true;
             if (BossStars.Stay(entity, __instance)) return false;
             if (!EnemyStateSync.StunIsTheHosts(entity, __instance)) return true;
@@ -196,9 +193,9 @@ namespace WolMultiplayer
                     StandInIce(enemy, stands);
                     return;
                 }
-                var ice = frozen != null ? OwnIce(frozen) : null;
+                var ice = frozen != null ? frozen.currentFO : null;
                 if (ice == null) ice = PoolManager.GetPoolItem<FrozenOverlay>();
-                else OwnIce(frozen!) = null!;
+                else frozen!.currentFO = null!;
                 Break(ice, enemy);
                 return;
             }

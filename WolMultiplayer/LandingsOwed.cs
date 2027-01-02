@@ -17,8 +17,8 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "OnExit"), prefix: new HarmonyMethod(typeof(LandingsOwed), nameof(Ends)) { priority = Priority.First });
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "BaseOnEnter"), postfix: new HarmonyMethod(typeof(LandingsOwed), nameof(Begins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.OnExit)), prefix: new HarmonyMethod(typeof(LandingsOwed), nameof(Ends)) { priority = Priority.First });
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.BaseOnEnter)), postfix: new HarmonyMethod(typeof(LandingsOwed), nameof(Begins)));
         }
 
         private static void OnSessionEnd()

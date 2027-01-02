@@ -68,41 +68,26 @@ namespace WolMultiplayer
         private static readonly Cast?[,] _casts = new Cast?[NetManager.MaxSlots, 4];
         private static readonly ReachWords _words = new ReachWords();
         private static Cast? _vines; // makes a vine right now
+        private static readonly MethodInfo MakeRock = Method(typeof(Player.UseGraspingEarth), nameof(Player.UseGraspingEarth.CreateGraspingWave));
+        private static readonly MethodInfo SetWave = Method(typeof(Player.SummonIceWaveState), nameof(Player.SummonIceWaveState.SetUltVars)),
+            MakeVine = Method(typeof(Player.VinePullDash), nameof(Player.VinePullDash.CreateVine));
 
-        private static readonly AccessTools.FieldRef<Player.SummonIceWaveState, IceWaveBase> NewWave = AccessTools.FieldRefAccess<Player.SummonIceWaveState, IceWaveBase>("currentIW");
-        private static readonly AccessTools.FieldRef<Wave, Transform?> Hunts = AccessTools.FieldRefAccess<Wave, Transform?>("targetTrans");
-        private static readonly AccessTools.FieldRef<Player.SkillState, Vector2> Aim = AccessTools.FieldRefAccess<Player.SkillState, Vector2>("inputVector");
-        private static readonly AccessTools.FieldRef<Player.UseGraspingEarth, GraspingEarthWave> NewRock = AccessTools.FieldRefAccess<Player.UseGraspingEarth, GraspingEarthWave>("currentWave");
-        private static readonly MethodInfo MakeRock = Method(typeof(Player.UseGraspingEarth), "CreateGraspingWave");
-        private static readonly MethodInfo MakeWave = Method(typeof(Player.SummonIceWaveState), "CreateIceWave"), SetWave = Method(typeof(Player.SummonIceWaveState), "SetUltVars"),
-            MakeVine = Method(typeof(Player.VinePullDash), "CreateVine"), VineStrikes = Method(typeof(VinePull), "CreateAttack"), VineGoes = Method(typeof(VinePull), "Reset");
-        private static readonly AccessTools.FieldRef<VinePull, Transform?> VineHolds = AccessTools.FieldRefAccess<VinePull, Transform?>("targetTrans");
-        private static readonly AccessTools.FieldRef<VinePull, Vector3> VineEnd = AccessTools.FieldRefAccess<VinePull, Vector3>("targetPos");
-        private static readonly AccessTools.FieldRef<VinePull, bool> VineIsLost = AccessTools.FieldRefAccess<VinePull, bool>("lostTarget"), VineIsSmall = AccessTools.FieldRefAccess<VinePull, bool>("isSmallVer"),
-            VinePulls = AccessTools.FieldRefAccess<VinePull, bool>("pullAnimStarted"), VineIsOut = AccessTools.FieldRefAccess<VinePull, bool>("initialized");
-        private static readonly AccessTools.FieldRef<VinePull, Animator> VinePicture = AccessTools.FieldRefAccess<VinePull, Animator>("anim");
-
-        private static readonly Type Row = AccessTools.Inner(typeof(Player.TeleStrikeState), "TSHVars") ?? throw new MissingMemberException("TeleStrikeState", "TSHVars");
-        private static readonly FieldInfo Rows = Field(typeof(Player.TeleStrikeState), "tshList"), RowBody = Field(Row, "atkObj"), RowClock = Field(Row, "stopwatchID"),
-            RowFrom = Field(Row, "lastPos"), RowTo = Field(Row, "nextPos");
-        private static readonly AccessTools.FieldRef<Player.TeleStrikeState, bool> HasHit = AccessTools.FieldRefAccess<Player.TeleStrikeState, bool>("targetHit"),
-            HasStruck = AccessTools.FieldRefAccess<Player.TeleStrikeState, bool>("atkCompleted");
+        private static readonly Type Row = typeof(Player.TeleStrikeState.TSHVars);
 
         private static MethodInfo Method(Type type, string name) => AccessTools.DeclaredMethod(type, name) ?? throw new MissingMethodException(type.Name, name);
-        private static FieldInfo Field(Type type, string name) => AccessTools.Field(type, name) ?? throw new MissingFieldException(type.Name, name);
 
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(InReach), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), "OnEnter"), prefix: Own(nameof(StrikesBegin)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), "Update"), prefix: Own(nameof(StrikesGoOn)), finalizer: Own(nameof(HasAsked)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), "Update"), transpiler: Own(nameof(AsksEachClock)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), "SpawnNewTeleStrike"), postfix: Own(nameof(StrikeMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), "OnExit"), prefix: Own(nameof(StrikesEnd)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), nameof(Player.TeleStrikeState.OnEnter)), prefix: Own(nameof(StrikesBegin)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), nameof(Player.TeleStrikeState.Update)), prefix: Own(nameof(StrikesGoOn)), finalizer: Own(nameof(HasAsked)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), nameof(Player.TeleStrikeState.Update)), transpiler: Own(nameof(AsksEachClock)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), nameof(Player.TeleStrikeState.SpawnNewTeleStrike)), postfix: Own(nameof(StrikeMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), nameof(Player.TeleStrikeState.OnExit)), prefix: Own(nameof(StrikesEnd)));
             h.Patch(SetWave, postfix: Own(nameof(IceWaveMade)));
             h.Patch(MakeRock, postfix: Own(nameof(RockMade)));
             h.Patch(MakeVine, prefix: Own(nameof(VineBegins)), finalizer: Own(nameof(VineEnds)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(VinePull), "Initialize"), postfix: Own(nameof(VineMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(VinePull), nameof(VinePull.Initialize)), postfix: Own(nameof(VineMade)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -176,7 +161,7 @@ namespace WolMultiplayer
             cast.LastLook = look;
             cast.WaitsFor = -1;
             cast.From = kind == ShotTarget.Wave || kind == ShotTarget.Rock ? arcana.parent.transform.position : arcana.parent.attackOriginTrans.position;
-            cast.Way = Aim(arcana);
+            cast.Way = arcana.inputVector;
             cast.InReach = IsGuest ? new List<GameObject>(targets) : cast.InReach;
             if (IsGuest && _words.Take(kind, cast.Slot, cast.Number, look, Time.time) is List<ShotTarget> told) TakeTheHosts(cast, told, targets);
             else
@@ -254,7 +239,7 @@ namespace WolMultiplayer
             cast.Struck = false;
             cast.Things.Add(new Made
             {
-                Look = cast.LastLook, Key = cast.Keys.Count > 0 ? cast.Keys[0] : ReachWords.Unnumbered, Row = __0, Body = (GameObject)RowBody.GetValue(__0), At = __1, Since = Time.unscaledTime
+                Look = cast.LastLook, Key = cast.Keys.Count > 0 ? cast.Keys[0] : ReachWords.Unnumbered, Row = __0, Body = ((Player.TeleStrikeState.TSHVars)__0).atkObj, At = __1, Since = Time.unscaledTime
             });
         }
 
@@ -265,13 +250,13 @@ namespace WolMultiplayer
             var rows = RowsOf(__instance);
             if (rows == null) return;
             for (int i = rows.Count - 1; i >= 0; i--)
-                if ((Vector2)RowTo.GetValue(rows[i]) == Vector2.zero) rows.RemoveAt(i);
+                if (((Player.TeleStrikeState.TSHVars)rows[i]).nextPos == Vector2.zero) rows.RemoveAt(i);
         }
 
         // Guest. False: it is about to look, would find nobody and be over, but the host's may have found somebody.
         private static bool StrikesGoOn(Player.TeleStrikeState __instance)
         {
-            if (!IsGuest || !HasHit(__instance) || HasStruck(__instance) || !(Of(__instance, ShotTarget.Strike) is Cast cast) || cast.IsOver) return true;
+            if (!IsGuest || !__instance.targetHit || __instance.atkCompleted || !(Of(__instance, ShotTarget.Strike) is Cast cast) || cast.IsOver) return true;
             int row = DueRow(__instance);
             if (row < 0) return true;
             int next = StrikeRows.LookOf(row, LooksOf(cast, row), Mathf.Max(1, RowsOf(__instance).Count));
@@ -293,7 +278,7 @@ namespace WolMultiplayer
             rows.CopyTo(cast.Rows, 0);
         }
 
-        private static IList RowsOf(Player.TeleStrikeState strikes) => (IList)Rows.GetValue(strikes);
+        private static IList RowsOf(Player.TeleStrikeState strikes) => (IList)strikes.tshList;
 
         private static int LooksOf(Cast cast, int row) => row < cast.Looks.Count ? cast.Looks[row] : 0;
 
@@ -302,7 +287,7 @@ namespace WolMultiplayer
         {
             var rows = RowsOf(strikes);
             for (int i = 0; i < rows.Count; i++)
-                if (ChaosStopwatch.entries.TryGetValue((int)RowClock.GetValue(rows[i]), out var clock) && clock.charges > 0) return i;
+                if (ChaosStopwatch.entries.TryGetValue(((Player.TeleStrikeState.TSHVars)rows[i]).stopwatchID, out var clock) && clock.charges > 0) return i;
             return -1;
         }
 
@@ -317,7 +302,7 @@ namespace WolMultiplayer
 
         private static IEnumerable<CodeInstruction> AsksEachClock(IEnumerable<CodeInstruction> code)
         {
-            var asks = AccessTools.Method(typeof(ChaosStopwatch), "CheckInterval", new[] { typeof(int), typeof(bool) });
+            var asks = AccessTools.Method(typeof(ChaosStopwatch), nameof(ChaosStopwatch.CheckInterval), new[] { typeof(int), typeof(bool) });
             int found = 0;
             foreach (var one in code)
             {
@@ -339,7 +324,7 @@ namespace WolMultiplayer
             if (_clock < 0) return -1;
             var rows = RowsOf(strikes);
             for (int i = 0; i < rows.Count; i++)
-                if ((int)RowClock.GetValue(rows[i]) == _clock) return i;
+                if (((Player.TeleStrikeState.TSHVars)rows[i]).stopwatchID == _clock) return i;
             return -1;
         }
 
@@ -364,11 +349,11 @@ namespace WolMultiplayer
         private static void EndStrikes(Cast cast)
         {
             cast.IsOver = true;
-            foreach (object row in RowsOf((Player.TeleStrikeState)cast.Arcana)) ChaosStopwatch.Stop((int)RowClock.GetValue(row));
+            foreach (object row in RowsOf((Player.TeleStrikeState)cast.Arcana)) ChaosStopwatch.Stop(((Player.TeleStrikeState.TSHVars)row).stopwatchID);
         }
 
         private static bool HasEndedHere(Cast cast) =>
-            cast.Kind == ShotTarget.Strike && !cast.IsOver && cast.Looks.Exists(n => n > 0) && cast.Arcana is Player.TeleStrikeState strikes && HasHit(strikes) && HasStruck(strikes);
+            cast.Kind == ShotTarget.Strike && !cast.IsOver && cast.Looks.Exists(n => n > 0) && cast.Arcana is Player.TeleStrikeState strikes && strikes.targetHit && strikes.atkCompleted;
 
         /// <summary>Guest: the host's has found nobody more to strike in this cast.</summary>
         internal static bool AreStrikesOver(Player.TeleStrikeState strikes) => IsGuest && Of(strikes, ShotTarget.Strike)?.IsOver == true;
@@ -411,8 +396,9 @@ namespace WolMultiplayer
             one.At += aside;
             if (one.Body != null) one.Body.transform.position += (Vector3)aside;
             // The line of the next strike begins where this one was, if there has been none since.
-            if (!cast.Things.Exists(later => later.Look > look && ReferenceEquals(later.Row, one.Row))) RowTo.SetValue(one.Row, (Vector2)RowTo.GetValue(one.Row) + aside);
-            else RowFrom.SetValue(one.Row, (Vector2)RowFrom.GetValue(one.Row) + aside);
+            if (one.Row is not Player.TeleStrikeState.TSHVars line) return;
+            if (!cast.Things.Exists(later => later.Look > look && ReferenceEquals(later.Row, line))) line.nextPos += aside;
+            else line.lastPos += aside;
             Note(cast, $"strike {look + 1} goes {aside.magnitude:0.0} units further");
         }
 
@@ -425,11 +411,11 @@ namespace WolMultiplayer
 
         // ---- Ice Wave and Grasping Earth ----
 
-        private static void IceWaveMade(Player.SummonIceWaveState __instance, Transform? __0) => WaveMade(__instance, ShotTarget.Wave, NewWave(__instance), __0);
+        private static void IceWaveMade(Player.SummonIceWaveState __instance, Transform? __0) => WaveMade(__instance, ShotTarget.Wave, __instance.currentIW, __0);
 
         private static void RockMade(Player.UseGraspingEarth __instance, Entity? __0)
         {
-            if (__0 != null) WaveMade(__instance, ShotTarget.Rock, NewRock(__instance), __0.transform);
+            if (__0 != null) WaveMade(__instance, ShotTarget.Rock, __instance.currentWave, __0.transform);
         }
 
         private static void WaveMade(Player.SkillState arcana, byte kind, Wave wave, Transform? target)
@@ -465,7 +451,7 @@ namespace WolMultiplayer
                 one.Look = i;
                 if (one.It == null) continue;
                 WavesMeet.Renumber((Wave)one.It, cast.Arcana, i);
-                if ((one.Key != keys[i] || keys[i] == ReachWords.Unnumbered) && targets[i] is GameObject target && target != null) Hunts((Wave)one.It) = target.transform;
+                if ((one.Key != keys[i] || keys[i] == ReachWords.Unnumbered) && targets[i] is GameObject target && target != null) ((Wave)one.It).targetTrans = target.transform;
                 one.Key = keys[i];
             }
             foreach (var one in here)
@@ -492,15 +478,15 @@ namespace WolMultiplayer
             {
                 var entity = target.GetComponent<Entity>();
                 if (entity == null) return;
-                MakeRock.Invoke(earth, new object[] { entity });
-                wave = NewRock(earth);
+                earth.CreateGraspingWave(entity);
+                wave = earth.currentWave;
                 wave.transform.position = new Vector3(at.x, at.y, wave.transform.position.z); // its wizard may have gone on
             }
             else
             {
-                MakeWave.Invoke(cast.Arcana, new object[] { at, way });
-                SetWave.Invoke(cast.Arcana, new object[] { target.transform });
-                wave = NewWave((Player.SummonIceWaveState)cast.Arcana);
+                ((Player.SummonIceWaveState)cast.Arcana).CreateIceWave(at, way);
+                ((Player.SummonIceWaveState)cast.Arcana).SetUltVars(target.transform);
+                wave = ((Player.SummonIceWaveState)cast.Arcana).currentIW;
             }
             cast.Things[cast.Things.Count - 1].Look = nth;
             WavesMeet.Renumber(wave, cast.Arcana, nth);
@@ -513,7 +499,7 @@ namespace WolMultiplayer
             var arcana = cast.Arcana;
             bool signature = arcana.isUltimate;
             int level = arcana.currentLevel;
-            Vector2 aim = Aim(arcana);
+            Vector2 aim = arcana.inputVector;
             var dice = Random.state;
             bool waves = cast.Kind == ShotTarget.Wave;
             if (waves)
@@ -521,13 +507,13 @@ namespace WolMultiplayer
                 arcana.isUltimate = true;
                 arcana.SetSkillLevel(2);
             }
-            Aim(arcana) = cast.Way;
+            arcana.inputVector = cast.Way;
             Random.state = cast.Dice;
             try { what(); }
             finally
             {
                 Random.state = dice;
-                Aim(arcana) = aim;
+                arcana.inputVector = aim;
                 if (waves)
                 {
                     arcana.SetSkillLevel(level);
@@ -561,7 +547,7 @@ namespace WolMultiplayer
             foreach (var cast in _casts) cast?.Things.RemoveAll(one => ReferenceEquals(one.It, __instance));
             if (_vines == null) return;
             int nth = _vines.Things.Count;
-            _vines.Things.Add(new Made { Look = nth, Key = VineHolds(__instance) is Transform held && held != null ? KeyOf(held.gameObject) : ReachWords.Unnumbered, It = __instance, Since = Time.unscaledTime });
+            _vines.Things.Add(new Made { Look = nth, Key = __instance.targetTrans is Transform held && held != null ? KeyOf(held.gameObject) : ReachWords.Unnumbered, It = __instance, Since = Time.unscaledTime });
         }
 
         private static void SetVines(Cast cast, List<ShotTarget> told)
@@ -574,7 +560,7 @@ namespace WolMultiplayer
             foreach (var surplus in cast.Things.FindAll(one => one.Look >= all))
             {
                 cast.Things.Remove(surplus);
-                if (surplus.It != null && VineIsOut((VinePull)surplus.It)) VineGoes.Invoke(surplus.It, null);
+                if (surplus.It != null && ((VinePull)surplus.It).initialized) ((VinePull)surplus.It).Reset();
             }
             InItsForm(cast, () =>
             {
@@ -587,7 +573,7 @@ namespace WolMultiplayer
                     Vector2 end = holds != null ? (Vector2)holds.position : VinePull.GetRandVineTargetPos(cast.From, cast.Way);
                     var one = cast.Things.Find(vine => vine.Look == i);
                     if (one != null) TurnVine(one, key, holds, end);
-                    else if (i >= cast.Things.Count) MakeVine.Invoke(cast.Arcana, new object?[] { cast.Arcana.parent.attackOriginTrans, holds, holds != null ? Vector2.zero : end });
+                    else if (i >= cast.Things.Count) ((Player.VinePullDash)cast.Arcana).CreateVine(cast.Arcana.parent.attackOriginTrans, holds, holds != null ? Vector2.zero : end);
                 }
             });
         }
@@ -596,20 +582,20 @@ namespace WolMultiplayer
         private static void TurnVine(Made one, int key, Transform? holds, Vector2 end)
         {
             var vine = one.It as VinePull;
-            if (vine == null || !VineIsOut(vine)) return; // it is back in the pool
-            if (holds == null && VineIsLost(vine))
+            if (vine == null || !vine.initialized) return; // it is back in the pool
+            if (holds == null && vine.lostTarget)
             {
-                VineEnd(vine) = end;
+                vine.targetPos = end;
                 return;
             }
             if (holds != null && one.Key == key) return;
             one.Key = key;
-            VineHolds(vine) = holds;
-            VineIsLost(vine) = VineIsSmall(vine) = holds == null;
-            VineEnd(vine) = end;
-            VinePulls(vine) = false;
-            VinePicture(vine).Play(holds == null ? "SpawnSmall" : "Spawn", -1, 0f);
-            if (holds != null) VineStrikes.Invoke(vine, null);
+            vine.targetTrans = holds;
+            vine.lostTarget = vine.isSmallVer = holds == null;
+            vine.targetPos = end;
+            vine.pullAnimStarted = false;
+            vine.anim.Play(holds == null ? "SpawnSmall" : "Spawn", -1, 0f);
+            if (holds != null) vine.CreateAttack();
         }
     }
 }

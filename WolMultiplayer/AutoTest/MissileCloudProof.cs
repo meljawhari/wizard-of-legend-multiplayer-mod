@@ -44,31 +44,18 @@ namespace WolMultiplayer.AutoTest
         private const float RefusedAfterSec = 0.25f; // in play the news takes a round trip; the comparison excuses no long sight of what the host never had
         private const float LeaveAfterSec = 1f;
         private const int More = 3, MoreOnGuest = 6, Leave = 2, CirclePlaces = 6;
-
-        private static readonly AccessTools.FieldRef<Player.SummonHomingMissilesState, int> Seed =
-            AccessTools.FieldRefAccess<Player.SummonHomingMissilesState, int>("seedValue");
-
-        private static readonly AccessTools.FieldRef<Player.SummonHomingMissilesState, List<HomingMissile>> Circling =
-            AccessTools.FieldRefAccess<Player.SummonHomingMissilesState, List<HomingMissile>>("hmList");
-
-        private static readonly AccessTools.FieldRef<Player.SummonHomingMissilesState, HomingMissile> Made =
-            AccessTools.FieldRefAccess<Player.SummonHomingMissilesState, HomingMissile>("currentHM");
-        private static readonly AccessTools.FieldRef<HomingMissile, TargetInfo?> Target = AccessTools.FieldRefAccess<HomingMissile, TargetInfo?>("closestTargetInfo");
-        private static readonly AccessTools.FieldRef<HomingMissile, bool> Orbits = AccessTools.FieldRefAccess<HomingMissile, bool>("orbitMode");
         private const float StrikeAfterSec = 0.03f, WatchSec = 0.7f; // it flies for 0.5 s
 
         private const int OneOfTheTest = 88200;
         private const float LookAfterSec = 0.1f, SameLine = 0.3f;
         private static readonly Vector2 Aside = new Vector2(0.5f, 1.5f); // so far from the guest's the host's struck
         private Vector2? _aside;
-        private static readonly System.Reflection.MethodInfo Negates = AccessTools.DeclaredMethod(typeof(NegateProjectiles), "OnTriggerEnter2D");
         private const float KeepBackSec = 0.6f, CircleAtSec = 4.3f, MostApart = 40f; // degrees; a missile goes round with 150 a second, and the measured clock may be off a little
         private readonly List<KeyValuePair<float, ShotTarget>> _keptBack = new List<KeyValuePair<float, ShotTarget>>();
         private float? _circle; // of the cloud's last missile, see ShotTargetSync.CircleOf
         private bool _circled;
 
         private HomingMissile? _one;
-        private static readonly AccessTools.FieldRef<HomingMissile, ChaosQuickStopwatch> Clock = AccessTools.FieldRefAccess<HomingMissile, ChaosQuickStopwatch>("homingStopwatch");
         private bool _hasWord, _homesAgain, _struck, _calledEarly, _canTouch;
         private float _oneAt;
 
@@ -175,9 +162,8 @@ namespace WolMultiplayer.AutoTest
             var arcana = Cloud(Wizard(Guest))!;
             Vector2 at = arcana.parent.attackOriginTrans.position;
             Diagnostics.SyncRecorder.StepApart(alone ? "a missile of this screen only" : "a missile that the test makes");
-            AccessTools.DeclaredMethod(typeof(Player.SummonHomingMissilesState), "CreateHomingMissile")
-                .Invoke(arcana, new object[] { at, Globals.GetCirclePositionVector(CirclePlaces, 0), false });
-            _one = Made(arcana);
+            arcana.CreateHomingMissile(at, Globals.GetCirclePositionVector(CirclePlaces, 0), false);
+            _one = arcana.currentHM;
             if (alone) Diagnostics.SyncRecorder.MadeHere(_one, "a missile of this screen only");
             _hasWord = _homesAgain = false;
         }
@@ -185,14 +171,14 @@ namespace WolMultiplayer.AutoTest
         private void Strike()
         {
             GoesFor();
-            AccessTools.DeclaredMethod(typeof(HomingMissile), "OnTargetHit").Invoke(_one, new object[] { Wizard(0) });
+            _one!.OnTargetHit(Wizard(0));
         }
 
         private void GoesFor()
         {
-            Target(_one!) = Entity.GetTargetInfoFromObject(Wizard(0).gameObject, 0f);
-            Orbits(_one!) = false;
-            AccessTools.DeclaredMethod(typeof(HomingMissile), "StartHoming").Invoke(_one, null); // the host's tells of it here
+            _one!.closestTargetInfo = Entity.GetTargetInfoFromObject(Wizard(0).gameObject, 0f);
+            _one!.orbitMode = false;
+            _one.StartHoming(); // the host's tells of it here
         }
 
         private IEnumerator Round(string name, bool moreHere, string there = "more")
@@ -234,7 +220,7 @@ namespace WolMultiplayer.AutoTest
             if (onBoth) AttackDice.Give(arcana, OneOfTheTest - ++_clouds);
             bool before = arcana.isUltimate;
             arcana.isUltimate = true;
-            try { AccessTools.Method(typeof(Player.SummonHomingMissilesState), "ExecuteSkill").Invoke(arcana, null); }
+            try { ((Player.SummonHomingMissilesState)arcana).ExecuteSkill(); }
             finally { arcana.isUltimate = before; }
             _began = Time.time;
             _more = more;
@@ -265,12 +251,12 @@ namespace WolMultiplayer.AutoTest
             if (arcana != null && !_circled && Time.time - _began >= CircleAtSec)
             {
                 _circled = true;
-                _circle = ShotTargetSync.CircleOf(Made(arcana));
+                _circle = ShotTargetSync.CircleOf(arcana.currentHM);
             }
             if (arcana != null && _leave && Time.time - _began >= LeaveAfterSec)
             {
                 _leave = false;
-                var circling = Circling(arcana);
+                var circling = arcana.hmList;
                 circling.RemoveRange(0, Math.Min(Leave, circling.Count)); // they fly on, but the game counts them no more
             }
             if (arcana == null || !_more || Time.time - _began < MoreAfterSec) return;
@@ -280,12 +266,11 @@ namespace WolMultiplayer.AutoTest
             // 26.2 s). So they wait until the guest knows how many the host's had, and has them.
             if (!Test.IsHostRole && !ShotTargetSync.HasAllOfTheHosts(Guest)) return;
             _more = false;
-            var make = AccessTools.DeclaredMethod(typeof(Player.SummonHomingMissilesState), "CreateHomingMissile");
             for (int i = 0; i < (Test.IsHostRole ? More : MoreOnGuest); i++)
             {
                 _extra++;
                 Vector2 at = arcana.parent.attackOriginTrans.position;
-                make.Invoke(arcana, new object[] { at, Globals.GetCirclePositionVector(CirclePlaces, ++Seed(arcana)), true });
+                arcana.CreateHomingMissile(at, Globals.GetCirclePositionVector(CirclePlaces, ++arcana.seedValue), true);
             }
         }
 
@@ -372,7 +357,7 @@ namespace WolMultiplayer.AutoTest
                     var stone = UnityEngine.Object.Instantiate(BoulderShield.Prefab.transform.Find("NegateProjectiles").gameObject, _one!.transform.position, Quaternion.identity);
                     var blade = stone.GetComponent<NegateProjectiles>();
                     bool off = !blade.enabled;
-                    Negates.Invoke(blade, new object[] { _one.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == _one.transform, "the missile's own collider") });
+                    blade.OnTriggerEnter2D(_one.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == _one.transform, "the missile's own collider"));
                     UnityEngine.Object.Destroy(stone);
                     Answer(order, !off ? "then its blade is on, so this shows nothing" : ShotsMeet.IsHeldBack(_one) ? "then it waits for the host" : "then it strikes");
                     break;
@@ -392,7 +377,7 @@ namespace WolMultiplayer.AutoTest
                         GoesFor();
                         Vector2 there = (Vector2)_one!.transform.position + Aside;
                         bool about = MissilesPast.Show(new Rebound { Flight = OneOfTheTest + int.Parse(order[0]), Nth = 1, Target = Rebound.Nobody, X = there.x, Y = there.y, Way = Heading.Of(1f, 0f) });
-                        Target(_one) = null;
+                        _one.closestTargetInfo = null;
                         _aside = about ? there : (Vector2?)null;
                         _oneAt = Time.time;
                         break;
@@ -416,7 +401,7 @@ namespace WolMultiplayer.AutoTest
                     {
                         _calledEarly = ShotTargetSync.HomesNow(_one);
                         if (_calledEarly) _canTouch = _one.attackBox.collider.enabled;
-                        else Clock(_one).IsRunning = true; // begins again in each frame, so that the word is sooner
+                        else _one.homingStopwatch.IsRunning = true; // begins again in each frame, so that the word is sooner
                     }
                     if (Time.time - _oneAt > WatchSec) Answer(order, !_calledEarly ? "then no word came before its own clock" : _canTouch ? "then it can touch" : "then it touches nobody");
                     break;

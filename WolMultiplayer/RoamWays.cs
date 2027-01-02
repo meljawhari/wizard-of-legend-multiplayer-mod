@@ -13,7 +13,7 @@ namespace WolMultiplayer
     internal static class RoamWays
     {
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(Enemy.RoamState), "OnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Enemy.RoamState), nameof(Enemy.RoamState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(RoamWays), nameof(MayLook)), postfix: new HarmonyMethod(typeof(RoamWays), nameof(HasLooked)));
 
         private static EnemyNetId? CopyOf(Enemy enemy) => NetManager.IsConnected && !NetManager.IsHost ? EnemyStateSync.PuppetOf(enemy) : null;

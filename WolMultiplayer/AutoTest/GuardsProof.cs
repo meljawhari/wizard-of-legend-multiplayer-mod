@@ -163,14 +163,13 @@ namespace WolMultiplayer.AutoTest
         {
             var panel = CharacterSelectUI.P2CharacterSelectUI;
             if (panel == null) { Check("nobody-joins-on-the-couch", false, "nothing was tested: there is no join panel"); return; }
-            FieldInfo pressed = AccessTools.Field(typeof(PlayerCharacterSelectUI), "currentController");
-            object before = pressed.GetValue(panel);
+            object before = ((object)panel.currentController);
             object keyboard = Rewired.ReInput.controllers.Keyboard;
-            pressed.SetValue(panel, keyboard);
-            bool joined = (bool)AccessTools.Method(typeof(PlayerCharacterSelectUI), "ClaimInputDevice").Invoke(panel, null);
+            panel.currentController = (Rewired.Controller)keyboard;
+            bool joined = panel.ClaimInputDevice();
             // The game refuses a keyboard that somebody has already, and forgets it then. The mod says no before the game asks.
-            bool byTheMod = keyboard != null && ReferenceEquals(pressed.GetValue(panel), keyboard);
-            pressed.SetValue(panel, before);
+            bool byTheMod = keyboard != null && ReferenceEquals(panel.currentController, keyboard);
+            panel.currentController = (Rewired.Controller)before;
             Check("nobody-joins-on-the-couch", !joined && byTheMod, $"Confirm on the second join panel: joined={joined}, refused by the mod={byTheMod}");
         }
 
@@ -215,7 +214,6 @@ namespace WolMultiplayer.AutoTest
 
         private const string Notes = "MusicNoteEmitter";
         private const float HiddenSec = 0.5f, BroomSec = 1f;
-        private static readonly FieldInfo PoolsOf = AccessTools.Field(typeof(GenericDictionary), "_dict");
         private readonly System.Collections.Generic.Dictionary<string, object> _hidden = new System.Collections.Generic.Dictionary<string, object>();
         private float _hiddenAt = -1f;
         private int _broomFaults, _shownBefore;
@@ -225,7 +223,7 @@ namespace WolMultiplayer.AutoTest
         private void HideNotes(float now)
         {
             if (!BroomSync.AnyBroom(out int broom, out Vector2 at)) { Check("broom-waits-for-its-notes", false, "there is no broom"); return; }
-            var pools = (System.Collections.IDictionary)PoolsOf.GetValue(PoolManager.pools);
+            var pools = (System.Collections.IDictionary)PoolManager.pools._dict;
             foreach (string name in new[] { Notes, Notes + "Pool" })
                 if (pools.Contains(name)) { _hidden[name] = pools[name]; pools.Remove(name); }
             _broomFaults = NetManager.HandlerFaults;
@@ -241,7 +239,7 @@ namespace WolMultiplayer.AutoTest
             {
                 _setOffEarly |= BroomSync.Shown != _shownBefore;
                 if (now - _hiddenAt < HiddenSec) return;
-                var pools = (System.Collections.IDictionary)PoolsOf.GetValue(PoolManager.pools);
+                var pools = (System.Collections.IDictionary)PoolManager.pools._dict;
                 foreach (var pair in _hidden) pools[pair.Key] = pair.Value;
                 _hidden.Clear();
                 return;
@@ -287,8 +285,7 @@ namespace WolMultiplayer.AutoTest
             detector.parentProjectile = shot;
             detector.collisionLayermask = ~0;
             var wall = parts[1].AddComponent<BoxCollider2D>();
-            var touch = AccessTools.Method(typeof(ProjectileWallDetector), "OnTriggerEnter2D");
-            for (int i = 0; i < 2; i++) touch.Invoke(detector, new object[] { wall });
+            for (int i = 0; i < 2; i++) detector.OnTriggerEnter2D(wall);
             Check("shot-ends-once", shot.Ended == 1, $"it touched two walls and ended {shot.Ended} times");
             foreach (var part in parts) Object.Destroy(part);
         }
@@ -326,7 +323,7 @@ namespace WolMultiplayer.AutoTest
 
         private void FallOverPit()
         {
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player), "RequestTeleportMoveToLocation"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Player), nameof(Player.RequestTeleportMoveToLocation)),
                 postfix: new HarmonyMethod(typeof(GuardsProof), nameof(SentTo)));
             Player me = Wizard(0);
             Vector2 over = (Vector2)me.transform.position + 6f * Vector2.up;
@@ -371,9 +368,9 @@ namespace WolMultiplayer.AutoTest
             place.SetActive(false);
             var banker = place.AddComponent<BankerNpc>();
             banker.player = Wizard(0);
-            AccessTools.Field(typeof(Npc), "myDialogID").SetValue(banker, dialog);
+            banker.myDialogID = dialog;
             int line = DialogManager.dialogDict[dialog].CurrentIndex, owned = Player.platWallet.balance, gold = Player.goldWallet.balance;
-            AccessTools.Method(typeof(BankerNpc), "TradeGold").Invoke(banker, new object[] { false });
+            banker.TradeGold(false);
             DialogManager.dialogDict[dialog].CurrentIndex = line;
             Object.Destroy(place);
             Check("banker-trade", gold > 0 && Player.goldWallet.balance == 0 && Player.platWallet.balance == owned,

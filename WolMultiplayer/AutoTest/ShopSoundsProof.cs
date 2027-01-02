@@ -25,13 +25,10 @@ namespace WolMultiplayer.AutoTest
         private const float Near = 2f, Further = 14f, Far = 60f;
         private const string OtherTrack = "Boss";
 
-        private static readonly System.Reflection.FieldInfo Chance = AccessTools.Field(typeof(FreePurchaseChance), "activateChance");
-        private static readonly System.Reflection.MethodInfo Emote = AccessTools.Method(typeof(Player), "ShowEmote");
-
         private static bool _listens, _played;
         private static float _volume;
 
-        private readonly float _chance = (float)Chance.GetValue(null);
+        private readonly float _chance = FreePurchaseChance.activateChance;
         private string _wanted = "";
         private string _track = "";
         private string? _clip; // what the game played before, looked up at the game's own source of the music
@@ -39,7 +36,7 @@ namespace WolMultiplayer.AutoTest
 
         public ShopSoundsProof(IScenarioHost host) : base(host, "shop-sounds", players: 2, totalLimitSec: 540f)
         {
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), postfix: new HarmonyMethod(typeof(ShopSoundsProof), nameof(Hear)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), postfix: new HarmonyMethod(typeof(ShopSoundsProof), nameof(Hear)));
             Steps = new[]
             {
                 new Step("join", 100f, Join),
@@ -63,7 +60,7 @@ namespace WolMultiplayer.AutoTest
             _clip = null;
         }
 
-        protected override void CleanUp() => Chance.SetValue(null, _chance);
+        protected override void CleanUp() => FreePurchaseChance.activateChance = _chance;
 
         private static void Hear(float __4, bool __runOriginal)
         {
@@ -73,7 +70,7 @@ namespace WolMultiplayer.AutoTest
         }
 
         // The volume that the game is asked for: 1 = as it is, 0 = not played at all.
-        private static float Volume(Player wizard, float away) => Volume(wizard, away, () => Emote.Invoke(wizard, new object[] { 0 }));
+        private static float Volume(Player wizard, float away) => Volume(wizard, away, () => wizard.ShowEmote(0));
 
         private static float Volume(Player wizard, float away, System.Action sounds)
         {
@@ -208,7 +205,7 @@ namespace WolMultiplayer.AutoTest
             {
                 Player.goldWallet.balance = Gold;
                 Wizard(Buyer)!.inventory.AddItem(FreePurchaseChance.staticID, false, true);
-                Chance.SetValue(null, 2f);
+                FreePurchaseChance.activateChance = 2f;
             }
             return Wizard(Buyer)!.inventory.ContainsItem(FreePurchaseChance.staticID) && Steady("gold " + Player.goldWallet.balance, now);
         }

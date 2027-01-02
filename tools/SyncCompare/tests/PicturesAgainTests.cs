@@ -139,6 +139,33 @@ namespace SyncCompare.Tests
             }
         }
 
+        // last-shots-3 2027-01-02_13-07-46, 67.9 s: 67.591 s of the recording is 50.000 here. The archer begins its attack anew at once, and the piece lies nearer to the host's next draw than the next one here.
+        [Test]
+        private static void ADrawInTwoPiecesIsPutTogetherBeforeTheNextOne()
+        {
+            foreach (var (what, prefab, frame, from, clean) in new[]
+            {
+                ("as recorded", "FrostArcher", 73.57, "0.40", true), ("no long frame", "FrostArcher", 0.0, "0.40", false), ("another archer", "ThunderArcher", 73.57, "0.40", false),
+                ("to no part of five", "FrostArcher", 73.57, "0.50", false),
+            })
+                foreach (bool onHost in new[] { false, true })
+                {
+                    var s = new Session();
+                    var (whole, pieces) = onHost ? (s.Guest, s.Host) : (s.Host, s.Guest);
+                    // The other way round the numbers are made up: the two screens are then nearly together.
+                    double back = onHost ? -0.100 : 0;
+                    Enemy(whole, prefab, (49.998, "Attack"), (50.482, "Attack"), (50.590, "Hurt"));
+                    Enemy(pieces, prefab, (50.108 + back, "Attack"), (50.599 + back, "Attack"), (50.701 + back, "Hurt"));
+                    whole.Add(Pic(50.500, "e900", "AttackWindUp", "0.00", "1.36", 483, 500, "0.00", 183));
+                    whole.Add(Pic(50.604, "e900", "AttackWindUp", "0.00", "0.20", 89, 104, "0.00", 183));
+                    pieces.Add(Pic(50.381 + back, "e900", "AttackWindUp", "0.00", "0.80", 239, 256, "0.00", 183));
+                    pieces.Add(Pic(50.633 + back, "e900", "AttackWindUp", from, "1.45", 233, 252, "0.00", 183));
+                    pieces.Add(Pic(50.715 + back, "e900", "AttackWindUp", "0.00", "0.20", 67, 82, "0.00", 183));
+                    if (frame > 0) pieces.Add(New(50.364 + back, "feel", "-", "hitchMs", Session.N(frame)));
+                    if (!onHost || clean) Check($"{what}, in two on the {(onHost ? "host" : "guest")}", clean, s, clean ? "SetToItsArrowsAfterALongFrame" : "");
+                }
+        }
+
         // The same run, 203.4 s: what slot 2 saw, which had begun the attack 60 ms after the host, with a slow motion 3 ms after the host's.
         [Test]
         private static void AnArcherBehindTheHostShootsLateInASlowMotion()

@@ -34,14 +34,14 @@ namespace WolMultiplayer.AutoTest
             _refuse = refuse;
             // The game's own switch for a start without Steam. Its first value comes from the static constructor, which must not run after this.
             RuntimeHelpers.RunClassConstructor(typeof(InitialLoad).TypeHandle);
-            FieldInfo use = Need(AccessTools.Field(typeof(InitialLoad), "useSteamManager"), "InitialLoad.useSteamManager");
+            FieldInfo use = Need(AccessTools.Field(typeof(InitialLoad), nameof(InitialLoad.useSteamManager)), "InitialLoad.useSteamManager");
             use.SetValue(null, false);
-            Need(AccessTools.Field(typeof(GameDataManager), "steamIDStr"), "GameDataManager.steamIDStr").SetValue(null, Folder);
+            Need(AccessTools.Field(typeof(GameDataManager), nameof(GameDataManager.steamIDStr)), "GameDataManager.steamIDStr").SetValue(null, Folder);
 
             // Both ask SteamManager.Initialized, and the question alone creates a SteamManager. No call to Steam stays in them or in UnlockAchievement.
-            harmony.Patch(AccessTools.Method(typeof(GameController), "Start"), transpiler: new HarmonyMethod(typeof(SteamAway), nameof(EndAtTheQuestion)));
+            harmony.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.Start)), transpiler: new HarmonyMethod(typeof(SteamAway), nameof(EndAtTheQuestion)));
             harmony.Patch(AccessTools.Method(AccessTools.Inner(typeof(AchievementManager), "<Init>c__Iterator0"), "MoveNext"), transpiler: new HarmonyMethod(typeof(SteamAway), nameof(WithoutSteam)));
-            harmony.Patch(AccessTools.Method(typeof(AchievementManager), "UnlockAchievement"), transpiler: new HarmonyMethod(typeof(SteamAway), nameof(WithoutSteam)));
+            harmony.Patch(AccessTools.Method(typeof(AchievementManager), nameof(AchievementManager.UnlockAchievement)), transpiler: new HarmonyMethod(typeof(SteamAway), nameof(WithoutSteam)));
             // Whatever else would sign in ends the game.
             harmony.Patch(AccessTools.Method(AccessTools.TypeByName("SteamManager"), "Awake"), prefix: new HarmonyMethod(typeof(SteamAway), nameof(Stop)));
         }

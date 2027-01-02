@@ -65,14 +65,14 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(EveryoneSummary), name);
-            h.Patch(AccessTools.Method(typeof(LevelSummary), "SetValues"),
+            h.Patch(AccessTools.Method(typeof(LevelSummary), nameof(LevelSummary.SetValues)),
                 prefix: Own(nameof(AddColumns)), transpiler: Own(nameof(ValuesPerSlot)));
-            h.Patch(AccessTools.Method(typeof(LevelSummary), "DetermineWinner"), prefix: Own(nameof(WinnerPrefix)));
-            h.Patch(AccessTools.Method(typeof(LevelSummary), "Activate"), postfix: Own(nameof(ArrangeColumns)));
+            h.Patch(AccessTools.Method(typeof(LevelSummary), nameof(LevelSummary.DetermineWinner)), prefix: Own(nameof(WinnerPrefix)));
+            h.Patch(AccessTools.Method(typeof(LevelSummary), nameof(LevelSummary.Activate)), postfix: Own(nameof(ArrangeColumns)));
 
-            h.Patch(AccessTools.Method(typeof(DeathSummaryUI), "Activate"), prefix: Own(nameof(ArrangeRows)));
-            h.Patch(AccessTools.Method(Row, "LoadPlayer"), postfix: Own(nameof(LoadOtherRows)));
-            h.Patch(AccessTools.Method(typeof(DeathSummaryUI), "Deactivate"), postfix: Own(nameof(HideRowNames)));
+            h.Patch(AccessTools.Method(typeof(DeathSummaryUI), nameof(DeathSummaryUI.Activate)), prefix: Own(nameof(ArrangeRows)));
+            h.Patch(AccessTools.Method(typeof(DeathSummaryUI.PlayerBuildRefs), nameof(DeathSummaryUI.PlayerBuildRefs.LoadPlayer)), postfix: Own(nameof(LoadOtherRows)));
+            h.Patch(AccessTools.Method(typeof(DeathSummaryUI), nameof(DeathSummaryUI.Deactivate)), postfix: Own(nameof(HideRowNames)));
         }
 
         private static List<int> Present()
@@ -119,9 +119,7 @@ namespace WolMultiplayer
         // Of the summary that has all columns; no panel: it could not be extended.
         private static RectTransform? _panel;
 
-        private static readonly FieldInfo Columns = AccessTools.Field(typeof(LevelSummary), "playerStatRefs");
-
-        private static Column[] ColumnsOf(LevelSummary summary) => (Column[])Columns.GetValue(summary);
+        private static Column[] ColumnsOf(LevelSummary summary) => summary.playerStatRefs;
 
         private static void AddColumns(LevelSummary __instance, GameObject ___p2StatsObj)
         {
@@ -148,7 +146,7 @@ namespace WolMultiplayer
                 _panel = Need<RectTransform>(__instance.transform, "Backdrop");
             });
             for (int slot = GameSlots; !all && slot < columns.Length; slot++) columns[slot] = Unseen(__instance);
-            Columns.SetValue(__instance, columns);
+            __instance.playerStatRefs = columns;
         }
 
         // The game writes a column for everybody present, so there must be one.
@@ -554,7 +552,7 @@ namespace WolMultiplayer
         {
             if (_levelOpen == null || !_levelOpen.gameObject.activeInHierarchy) return null;
             var wrong = new List<string>();
-            int amount = (int)AccessTools.Field(typeof(LevelSummary), "pvpPointAmount").GetValue(_levelOpen);
+            int amount = _levelOpen.pvpPointAmount;
             foreach (int slot in Present())
             {
                 var column = ColumnsOf(_levelOpen)[slot];
@@ -631,15 +629,7 @@ namespace WolMultiplayer
 
         private const string RowName = "Name";
 
-        // DeathSummaryUI.PlayerBuildRefs is private.
-        private static readonly Type Row = AccessTools.Inner(typeof(DeathSummaryUI), "PlayerBuildRefs");
-        private static readonly FieldInfo Rows = AccessTools.Field(typeof(DeathSummaryUI), "playerRefs");
-        private static readonly FieldInfo Images = AccessTools.Field(typeof(DeathSummaryUI), "allImages");
-        private static readonly FieldInfo ImageCount = AccessTools.Field(typeof(DeathSummaryUI), "imageCount");
-
         private static Text? _rowNameModel; // found together with everything for the rows
-
-        private static Transform PlaceOf(object row) => (Transform)AccessTools.Field(Row, "objTrans").GetValue(row);
 
         private static float _rowScale = 1f; // of each row, before it is shrunk to the screen
 
@@ -647,11 +637,11 @@ namespace WolMultiplayer
         {
             _resultsOpen = __instance;
             _rowScale = 1f;
-            if (((Array)Rows.GetValue(__instance)).Length < NetManager.MaxSlots && BeyondGame()) AddRows(__instance);
-            var rows = (Array)Rows.GetValue(__instance);
+            if (__instance.playerRefs.Length < NetManager.MaxSlots && BeyondGame()) AddRows(__instance);
+            var rows = __instance.playerRefs;
             if (rows.Length <= GameSlots)
             {
-                foreach (object two in rows) Fit((RectTransform)PlaceOf(two), 1f);
+                foreach (var two in rows) Fit((RectTransform)two.objTrans, 1f);
                 return;
             }
             var present = Present();
@@ -662,7 +652,7 @@ namespace WolMultiplayer
             for (int place = 0; place < present.Count; place++)
             {
                 // The row keeps its size, which places the pictures in it, and shrinks as a whole.
-                var row = (RectTransform)PlaceOf(rows.GetValue(present[place]));
+                var row = (RectTransform)rows[present[place]].objTrans;
                 float middle = 1f - (place + 0.5f) / count;
                 row.anchorMin = new Vector2(0f, middle - 0.5f / GameSlots);
                 row.anchorMax = new Vector2(1f, middle + 0.5f / GameSlots);
@@ -711,45 +701,44 @@ namespace WolMultiplayer
 
         private static void AddRows(DeathSummaryUI summary)
         {
-            var old = (Array)Rows.GetValue(summary);
-            var rows = Array.CreateInstance(Row, NetManager.MaxSlots);
+            var old = summary.playerRefs;
+            var rows = new DeathSummaryUI.PlayerBuildRefs[NetManager.MaxSlots];
             old.CopyTo(rows, 0);
-            var images = new List<Image>((Image[])Images.GetValue(summary)); // what the summary hides when it closes
-            var model = PlaceOf(old.GetValue(GameSlots - 1)).gameObject;
+            var images = new List<Image>(summary.allImages); // what the summary hides when it closes
+            var model = old[GameSlots - 1].objTrans.gameObject;
             bool all = Extend("list of results", copies =>
             {
                 _rowNameModel = Need<Text>(summary.transform, "RunStats/Stage/Title");
-                foreach (object row in old) Need<Transform>(PlaceOf(row), "Skills");
+                foreach (var row in old) Need<Transform>(row.objTrans, "Skills");
                 for (int slot = GameSlots; slot < rows.Length; slot++)
                 {
                     var copy = CopyOf(model, "Player" + slot);
                     copies.Add(copy);
-                    rows.SetValue(RowOf(copy), slot);
+                    rows[slot] = RowOf(copy);
                     images.AddRange(copy.GetComponentsInChildren<Image>());
                 }
             });
             if (!all) return;
-            Rows.SetValue(summary, rows);
-            Images.SetValue(summary, images.ToArray());
-            ImageCount.SetValue(summary, images.Count);
+            summary.playerRefs = rows;
+            summary.allImages = images.ToArray();
+            summary.imageCount = images.Count;
         }
 
-        private static object RowOf(Transform copy)
+        private static DeathSummaryUI.PlayerBuildRefs RowOf(Transform copy)
         {
-            object row = Activator.CreateInstance(Row, true);
-            AccessTools.Field(Row, "objTrans").SetValue(row, copy);
-            AccessTools.Field(Row, "outfitImage").SetValue(row, WithOwnMaterial(Need<Image>(copy, "Outfit/OutfitImage")));
-            AccessTools.Field(Row, "outfitSparkle").SetValue(row, Need<Image>(copy, "Outfit/OutfitEnhanced"));
-            Fill(row, "skillIcons", i => Need<Image>(copy, $"Skills/Skill{i}/SkillIcon"));
-            Fill(row, "skillBGs", i => Need<Image>(copy, $"Skills/Skill{i}/SkillBG"));
-            Fill(row, "itemIcons", i => Need<Image>(copy, $"Items/Item{i}/ItemIcon"));
-            Fill(row, "itemBGs", i => WithOwnMaterial(Need<Image>(copy, $"Items/Item{i}/ItemBG")));
+            var row = new DeathSummaryUI.PlayerBuildRefs();
+            row.objTrans = copy;
+            row.outfitImage = WithOwnMaterial(Need<Image>(copy, "Outfit/OutfitImage"));
+            row.outfitSparkle = Need<Image>(copy, "Outfit/OutfitEnhanced");
+            Fill(row.skillIcons, i => Need<Image>(copy, $"Skills/Skill{i}/SkillIcon"));
+            Fill(row.skillBGs, i => Need<Image>(copy, $"Skills/Skill{i}/SkillBG"));
+            Fill(row.itemIcons, i => Need<Image>(copy, $"Items/Item{i}/ItemIcon"));
+            Fill(row.itemBGs, i => WithOwnMaterial(Need<Image>(copy, $"Items/Item{i}/ItemBG")));
             return row;
         }
 
-        private static void Fill(object row, string field, Func<int, Image> at)
+        private static void Fill(Image[] images, Func<int, Image> at)
         {
-            var images = (Image[])AccessTools.Field(Row, field).GetValue(row);
             for (int i = 0; i < images.Length; i++) images[i] = at(i);
         }
 
@@ -761,11 +750,11 @@ namespace WolMultiplayer
         }
 
         // The name appears together with the row, above its arcana.
-        private static void ShowRowName(object row, int slot)
+        private static void ShowRowName(DeathSummaryUI.PlayerBuildRefs row, int slot)
         {
             var present = Present();
             if (present.Count <= GameSlots || !present.Contains(slot)) return;
-            var cards = PlaceOf(row).Find("Skills");
+            var cards = row.objTrans.Find("Skills");
             var model = _rowNameModel!;
             var old = cards.Find(RowName);
             var name = (old != null ? old : CopyOf(model.gameObject, RowName)).GetComponent<Text>();
@@ -777,10 +766,10 @@ namespace WolMultiplayer
             PlaceRowName(row, name, slot);
         }
 
-        private static void PlaceRowName(object row, Text name, int slot)
+        private static void PlaceRowName(DeathSummaryUI.PlayerBuildRefs row, Text name, int slot)
         {
             // The letters keep their size while the row shrinks.
-            float scale = PlaceOf(row).localScale.x;
+            float scale = row.objTrans.localScale.x;
             var place = name.rectTransform;
             place.anchorMin = place.anchorMax = place.pivot = Vector2.zero;
             place.anchoredPosition = new Vector2(0f, CardsTop);
@@ -792,12 +781,12 @@ namespace WolMultiplayer
 
         private static void RefitRows(DeathSummaryUI summary)
         {
-            var rows = (Array)Rows.GetValue(summary);
+            var rows = summary.playerRefs;
             for (int slot = 0; slot < rows.Length; slot++)
             {
-                object row = rows.GetValue(slot);
-                Fit((RectTransform)PlaceOf(row), _rowScale);
-                var name = PlaceOf(row).Find("Skills/" + RowName);
+                var row = rows[slot];
+                Fit((RectTransform)row.objTrans, _rowScale);
+                var name = row.objTrans.Find("Skills/" + RowName);
                 if (name != null && name.gameObject.activeSelf) PlaceRowName(row, name.GetComponent<Text>(), slot);
             }
         }
@@ -806,22 +795,22 @@ namespace WolMultiplayer
         private static void HideRowNames(DeathSummaryUI __instance)
         {
             _resultsOpen = null;
-            foreach (object row in (Array)Rows.GetValue(__instance))
+            foreach (var row in __instance.playerRefs)
             {
-                var name = PlaceOf(row).Find("Skills/" + RowName);
+                var name = row.objTrans.Find("Skills/" + RowName);
                 if (name != null) name.gameObject.SetActive(false);
             }
         }
 
         // The game loads the first two, one after the other.
-        private static void LoadOtherRows(object __instance, bool win)
+        private static void LoadOtherRows(DeathSummaryUI.PlayerBuildRefs __instance, bool win)
         {
-            var rows = (Array)Rows.GetValue(GameUI.deathSummary);
+            var rows = GameUI.deathSummary.playerRefs;
             if (rows.Length <= GameSlots) return;
             ShowRowName(__instance, Array.IndexOf(rows, __instance));
-            if (__instance != rows.GetValue(GameSlots - 1)) return;
+            if (__instance != rows[GameSlots - 1]) return;
             for (int slot = GameSlots; slot < rows.Length; slot++)
-                AccessTools.Method(Row, "LoadPlayer").Invoke(rows.GetValue(slot), new object[] { GameController.playerScripts[slot], win });
+                rows[slot].LoadPlayer(GameController.playerScripts[slot], win);
         }
     }
 }

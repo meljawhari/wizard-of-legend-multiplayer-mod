@@ -44,13 +44,6 @@ namespace WolMultiplayer
         private static readonly List<Going> _all = new List<Going>();
         private static readonly TrailPlaces _trails = new TrailPlaces();
         private static readonly EarlyNews<WavePlace> _early = new EarlyNews<WavePlace>(EarlySec, 64); // of waves that are not here yet
-        private static readonly AccessTools.FieldRef<Wave, int> Pieces = AccessTools.FieldRefAccess<Wave, int>("wavesElapsed");
-        private static readonly AccessTools.FieldRef<Wave, Vector2> Last = AccessTools.FieldRefAccess<Wave, Vector2>("lastWavePosition");
-        private static readonly AccessTools.FieldRef<Wave, Vector2> Heads = AccessTools.FieldRefAccess<Wave, Vector2>("homingVector");
-        private static readonly AccessTools.FieldRef<Wave, bool> Steering = AccessTools.FieldRefAccess<Wave, bool>("homing");
-        private static readonly AccessTools.FieldRef<Wave, Vector2> Moves = AccessTools.FieldRefAccess<Wave, Vector2>("moveVector");
-        private static readonly AccessTools.FieldRef<Wave, float> StepLength = AccessTools.FieldRefAccess<Wave, float>("calculatedSpacing");
-        private static readonly AccessTools.FieldRef<Wave, Transform?> GoesWith = AccessTools.FieldRefAccess<Wave, Transform?>("spawnTransform");
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => NetManager.Handle(MsgType.WaveWay, (from, data) => Hear(WaveWayWire.Read(data)));
 
@@ -58,7 +51,7 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             GoneThings.Sweep(_all, wave => wave.It == null);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Wave), "ActivateWave"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Wave), nameof(Wave.ActivateWave)),
                 prefix: new HarmonyMethod(typeof(WaveWays), nameof(ComesUp)), postfix: new HarmonyMethod(typeof(WaveWays), nameof(HasComeUp)));
         }
 
@@ -71,25 +64,25 @@ namespace WolMultiplayer
             _early.Clear();
         }
 
-        private static bool IsLed(Wave wave) => !(wave is GraspingEarthWave) && GoesWith(wave) == null && (Steering(wave) || WavesMeet.IsWizards(wave));
+        private static bool IsLed(Wave wave) => !(wave is GraspingEarthWave) && wave.spawnTransform == null && (wave.homing || WavesMeet.IsWizards(wave));
 
         // A straight wave goes by the way itself: the other is only reckoned for one that hunts. It is compared as it comes over the wire, or the rounding would turn it.
         private static Vector2 HeadingOf(Wave wave)
         {
-            if (Steering(wave)) return Heads(wave);
-            Vector2 way = Moves(wave);
+            if (wave.homing) return wave.homingVector;
+            Vector2 way = wave.moveVector;
             float turn = SharedRun.Way(way.x, way.y) * Mathf.PI / 128f;
             return WaveWayWire.LengthOf(WaveWayWire.PaceOf(way.magnitude)) * new Vector2(Mathf.Cos(turn), Mathf.Sin(turn));
         }
 
         private static void Head(Wave wave, Vector2 way)
         {
-            if (Steering(wave)) Heads(wave) = way;
-            else Moves(wave) = way;
+            if (wave.homing) wave.homingVector = way;
+            else wave.moveVector = way;
         }
 
         /// <summary>It comes up where the body of this enemy is.</summary>
-        internal static Enemy? LaidBy(Wave wave) => GoesWith(wave) is Transform body && body != null ? body.GetComponent<Enemy>() : null;
+        internal static Enemy? LaidBy(Wave wave) => wave.spawnTransform is Transform body && body != null ? body.GetComponent<Enemy>() : null;
 
         // Without a body to go with, a wave comes up one step from its last place. So that is put one step before the host's, in the way that the pieces go: a blow of them pushes that way.
         // The first piece keeps the way that its maker gave it.
@@ -97,12 +90,12 @@ namespace WolMultiplayer
         {
             if (LaidBy(wave) == null) return null;
             int number = WavesMeet.Number(wave);
-            if (number == 0 || !_trails.Place(number, Pieces(wave) + 1, out float x, out float y)) return null;
-            var body = GoesWith(wave);
+            if (number == 0 || !_trails.Place(number, wave.wavesElapsed + 1, out float x, out float y)) return null;
+            var body = wave.spawnTransform;
             var place = new Vector2(x, y);
-            if (Pieces(wave) > 0) Moves(wave) = (place - Last(wave)).normalized;
-            Last(wave) = place - Moves(wave) * StepLength(wave);
-            GoesWith(wave) = null;
+            if (wave.wavesElapsed > 0) wave.moveVector = (place - wave.lastWavePosition).normalized;
+            wave.lastWavePosition = place - wave.moveVector * wave.calculatedSpacing;
+            wave.spawnTransform = null;
             return body;
         }
 
@@ -113,14 +106,14 @@ namespace WolMultiplayer
             if (!NetManager.IsConnected || NetManager.IsHost) return;
             __state = PutWhereTheHostsCameUp(__instance);
             if (__state != null || !IsLed(__instance) || !(Of(__instance) is Going one)) return;
-            Vector2 at = Last(__instance), way = HeadingOf(__instance);
+            Vector2 at = __instance.lastWavePosition, way = HeadingOf(__instance);
             float heads = Mathf.Atan2(way.y, way.x);
-            one.Way.Is(Pieces(__instance) * StepMs / 1000f, at.x, at.y, heads, way.magnitude);
+            one.Way.Is(__instance.wavesElapsed * StepMs / 1000f, at.x, at.y, heads, way.magnitude);
             one.Way.Step(out float x, out float y, out float turn, out float longer);
-            Last(__instance) = at + new Vector2(x, y);
+            __instance.lastWavePosition = at + new Vector2(x, y);
             if (Mathf.Abs(turn) > Same || Mathf.Abs(longer) > Same) Head(__instance, Mathf.Max(0f, way.magnitude + longer) * new Vector2(Mathf.Cos(heads + turn), Mathf.Sin(heads + turn)));
             if (x * x + y * y > WorthTelling * WorthTelling)
-                ThrottledLog.Info("wave-way", $"[Sync] Piece {Pieces(__instance)} of wave {one.Number} is moved {Mathf.Sqrt(x * x + y * y):0.0} units towards the host's way.");
+                ThrottledLog.Info("wave-way", $"[Sync] Piece {__instance.wavesElapsed} of wave {one.Number} is moved {Mathf.Sqrt(x * x + y * y):0.0} units towards the host's way.");
         }
 
         private static Going? Of(Wave wave)
@@ -138,21 +131,21 @@ namespace WolMultiplayer
 
         private static void HasComeUp(Wave __instance, Transform? __state)
         {
-            if (__state is Transform body) GoesWith(__instance) = body;
+            if (__state is Transform body) __instance.spawnTransform = body;
             if (!NetManager.IsConnected || !NetManager.IsHost) return;
             if (LaidBy(__instance) != null)
             {
                 int number = WavesMeet.Number(__instance);
-                Vector2 up = Last(__instance);
-                if (number != 0) NetManager.SendMsg(MsgType.WaveWay, WaveWayWire.Write(new WavePlace { Number = number, Step = (ushort)Pieces(__instance), X = up.x, Y = up.y }));
+                Vector2 up = __instance.lastWavePosition;
+                if (number != 0) NetManager.SendMsg(MsgType.WaveWay, WaveWayWire.Write(new WavePlace { Number = number, Step = (ushort)__instance.wavesElapsed, X = up.x, Y = up.y }));
                 return;
             }
             if (!IsLed(__instance) || !(Of(__instance) is Going one) || Time.time - one.ToldAt < EverySec) return;
             one.ToldAt = Time.time;
-            Vector2 at = Last(__instance), way = HeadingOf(__instance);
+            Vector2 at = __instance.lastWavePosition, way = HeadingOf(__instance);
             NetManager.SendMsg(MsgType.WaveWay, WaveWayWire.Write(new WavePlace
             {
-                Number = one.Number, Step = (ushort)Pieces(__instance), X = at.x, Y = at.y, Way = SharedRun.Way(way.x, way.y), Pace = WaveWayWire.PaceOf(way.magnitude)
+                Number = one.Number, Step = (ushort)__instance.wavesElapsed, X = at.x, Y = at.y, Way = SharedRun.Way(way.x, way.y), Pace = WaveWayWire.PaceOf(way.magnitude)
             }));
         }
 

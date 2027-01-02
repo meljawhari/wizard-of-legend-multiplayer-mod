@@ -11,14 +11,12 @@ Anchor.Beats	word	how often an anchor of a thunder archer has sent lightning, ag
 Aimed._count	word	which aim of a state of an ordinary enemy; ShotPlace names enemy, state and aim (AimWait)	before=kept in AimWait until that aim, for KeepSec; after=the state has another number
 AtOne.Struck	word	the how manieth time this shot strikes this one; BlowBurst.Nth names it, with the shot (BurstBook)	before=a word about a strike that this screen has not made yet is shown by the word, and the own one then shows nothing more; after=a strike of an earlier count has been shown already, and another shot has another number
 ClearView.DrawnOf	here	Debug only: how many edges of each kind were drawn in this frame, for clear-view
-ClearView.WizardOf	here	no count: it reads whose clone it is out of the game's own field
 EnemyStatus.Ticks	here	how many hits of a status are left: told once to who joins, as the number that the clock there begins with, and counted down here only for the time that a status was washed off (WashedOff.After)
 ClearView.LeftOut	here	Debug only: the bodies and hats of this drawing that found no picture, for the tests of the outlines
 ClearView._made	here	the pictures for edges made in this drawing, at most EdgeRules.MostAtOnce, begun anew in each; how many a screen has made is its own matter
 ClearView._used	here	the pictures laid over bodies in this frame: where the next one stands in the list, begun anew in each frame
 EvadeRolls._struck	name	strikes of one blow at one target that may evade; with the blow (shot, cast, or the enemy's state) and the target it is what the dice of the evade hang on. Begins at 0 with every blow, on every screen alike. Of an attack that strikes several times, a strike that one screen misses puts the later ones off there, as all were before
 FleeingTarget._count	here	places of its target that this screen has kept: where the next one goes in the ring
-PropSync.BallCharge	here	the game's own count of the strikes that a ball of lightning still makes (BallLightning.currentCharge); CatchAt takes off the one of its touch, as the game does, and no word carries it
 FewAtATime._left	here	how many attacks of this screen are still to be gone through for names of what is destroyed
 ArrivalGate.Load	word	number of a load; Ready and Go carry it	before=a Ready of a load to come is not counted for this one; after=an old number is left out
 ArrivalGate._missed	word	loads in a row that a guest missed; its answer with the number of the load ends the row	before=only for the load that waits; after=an old number is left out
@@ -35,16 +33,13 @@ EnemyNetId.Picks	word	which aim of a state; the words name enemy, state and aim 
 EnemyNetId.VolleySteps	word	steps of a mage's or archer's volley, against HostSteps of the entry that follows the number of the running state (EnemyStateSync.HostsSteps)	before=found only with the state before it, so not before the copy is in that; after=the entry after another state is another entry; the count begins anew as the state does
 FanCount.Here	word	bolts of a Thunder Fan ball; the word names the caster and the cast (FanCount.Meant)	before=kept for 1 s until the ball is made (FanShots._early); after=the ball of that cast is looked for, for 4 s after its end; no other takes it
 FanLightning._next	name	which bolt of a cast of Thunder Fan is made: 0 to 7 of the first fan, 8 on of the second. It begins anew with each fan (FanCount.FirstOf); the word carries it with the caster and the cast
-FanShots.Index	word	the game's number of the ball's last bolt, goes on as bolts are made up for: see FanCount.Here	before=as FanCount.Here; after=as FanCount.Here
 FlightLog.WentBack	here	whether this copy has left the way of the host's; asked once the host's has met a wall
 GoneSweep._next	here	which list is looked through next; it says only when a destroyed thing leaves memory on this screen
-GroundAims.CaltropsOut	word	the game's number of the caltrops thrown, as Rest.Out	before=as Rest.Out; after=begins anew with each attack
 HealStoreItem.healBuyCount	word	potions bought; the host's total is taken over as it is (RunNumbersSync)	before=a total stands by itself; after=a total stands by itself, and a new run begins with the host's 0
 LashBook.Made	word	the lashes of one cast of a Shock Whip; the word about whom it met says how many the host's had made by then, and has the cast too	before=waits until that cast begins here (ArcanaMeets.FollowCast); after=not for this cast any more, and dropped after WaitSec
 Level.enemiesDefeatedCount	word	the enemy counter of the floor; the host's total is taken over as it is (RunNumbersSync)	before=a total stands by itself; after=only on a floor, with its number of enemies
 OwnTrade._number	word	the trade with the banker; the answer carries the number (BankerTrade)	before=cannot: it is an answer; after=an answer with another number is left out
 Phantom.Picks	word	which pick of a phantom; the word names caster, cast, phantom and pick	before=kept until that pick (ShotTargetWire.Due above 0); after=below 0: too old, left out
-ReboundSync.Count	word	the game's bounces of a shot; the word names the flight by its seed and the turn by its number (FlightLog)	before=kept in the book of its flight until that turn; after=a flight that is over takes no turn
 ReflectShield.availableReflectCount	word	the game's count of what a shield throws back; a guest's never runs out, and the host says that it breaks (by its owner)	before=kept for 1.5 s until the shield is there; no new one rises within that time; after=the shield is broken or over by then: nobody takes it
 Rest.Out	word	caltrops that a rogue has thrown of an attack that is over; the word names rogue, state and which one	before=kept in CaltropLanding until it is thrown; after=the rest has the number of its own state
 Ring.Next	name	which of the thirteen places of a boulder's ring; the number of its caltrop is made of it (BoulderRing). It goes up for a place left empty as well, alike on every screen
@@ -186,8 +181,11 @@ PictureOnce._made	here	how many of a sound or look the mod has made for a copy i
 StageParts._kinds	here	kinds of things that a look at the scene met for the first time; only for the log
 NewsAfterCall._calls	here	how many calls that make enemies stand in one another, on the host; back to 0 as the last one ends, also after an error and when the last guest drops out in between
 ToldDances._owes	here	looks of this screen's ghost that a dance just begun is still to be there for; no word carries it, and every beginning sets it anew
-WaveGaps.Up	name	which piece of the wave; with the number of the wave it names the word about that piece. The game counts it up for a piece that is left out as well, alike on every screen
 CodeSearch.Looked	here	for the log and the harness of this screen only: how many of the game's methods were read or taken apart while the patches went in. Nothing is sent or matched by it
 CodeSearch.Opened	here	for the log and the harness of this screen only: how many of the game's methods were read or taken apart while the patches went in. Nothing is sent or matched by it
 CodeSearch.Unread	here	for the log and the harness of this screen only: how many of the game's methods were read or taken apart while the patches went in. Nothing is sent or matched by it
 Plugin._sinceGuest	here	pictures of the host's own screen since a guest came into the lobby; it only says when the next patches go in. Nothing is sent or matched by it
+BallLightning.currentCharge	here	the game's own count of the strikes that a ball of lightning still makes (BallLightning.currentCharge); CatchAt takes off the one of its touch, as the game does, and no word carries it
+ThunderFanBall.shootIndex	word	the game's number of the ball's last bolt, goes on as bolts are made up for: see FanCount.Here	before=as FanCount.Here; after=as FanCount.Here
+Projectile.ricochetCounter	word	the game's bounces of a shot; the word names the flight by its seed and the turn by its number (FlightLog)	before=kept in the book of its flight until that turn; after=a flight that is over takes no turn
+PvpController.roundCounter	word	the number of the round in versus, which the game counts at the end of a match; the host's word names the round by it (VersusNews.Round)	before=the word of the beginning is kept until the arena is there (VersusRound._begun); after=every beginning sets the guest's to the host's number

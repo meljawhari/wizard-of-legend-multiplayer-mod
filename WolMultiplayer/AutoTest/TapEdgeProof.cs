@@ -81,7 +81,6 @@ namespace WolMultiplayer.AutoTest
         private const string RootName = "TapEdgeRoot";
         private const string Orbitals = "UseVortexOrbital";
         private const int FewCasts = 3;                 // refused: they circle for 3 s, and the cooldown begins after that
-        private static readonly AccessTools.FieldRef<Player.UseVortexOrbital, bool> OrbitalsGone = AccessTools.FieldRefAccess<Player.UseVortexOrbital, bool>("skillReady");
         private const int StallMs = 900;         // the engine counts 333 of it
         private const int LongStallMs = 2600;    // more than NetManager.OldMs
         private const float IntoStallSec = 0.4f;
@@ -146,11 +145,11 @@ namespace WolMultiplayer.AutoTest
         public TapEdgeProof(IScenarioHost test) : base(test, test.ScenarioName.Contains("-versus"))
         {
             _withFriend = test.ScenarioName.EndsWith("-3p", StringComparison.Ordinal);
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), prefix: new HarmonyMethod(typeof(TapEdgeProof), nameof(CountHeals)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), prefix: new HarmonyMethod(typeof(TapEdgeProof), nameof(CountHeals)));
             if (test.IsHostRole)
                 F4Patches.Harmony.Patch(AccessTools.Method(typeof(PressQueue), nameof(PressQueue.WaitsForCast)),
                     postfix: new HarmonyMethod(typeof(TapEdgeProof), nameof(CountWaits)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), "Update"), prefix: new HarmonyMethod(typeof(TapEdgeProof), nameof(MeetsTheTap)) { priority = Priority.First });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.Update)), prefix: new HarmonyMethod(typeof(TapEdgeProof), nameof(MeetsTheTap)) { priority = Priority.First });
             _this = this;
             InputCapture.SetScriptedProvider(Poll);
         }
@@ -350,9 +349,6 @@ namespace WolMultiplayer.AutoTest
         private static float Rests() => Wizard(Guest) is Player wizard && wizard != null && wizard.assignedSkills[Other]?.cooldownRef is Cooldown cooldown
             ? ChaosStopwatch.GetRemainingTime(cooldown.remainingTimeStopwatchID) : 0f;
 
-        private static readonly AccessTools.FieldRef<Dictionary<int, ChaosTimeValues>> Clocks =
-            AccessTools.StaticFieldRefAccess<Dictionary<int, ChaosTimeValues>>(AccessTools.Field(typeof(ChaosStopwatch), "entries"));
-
         // Host. The guest's game stood still with the button down, as the computer had no time for it. The host's copy goes on as if the button were held, which is right, and swings
         // once more: nobody can know better (tap-edge-versus 2026-12-31_18-32-39, 105.2 s: 553 ms). Such a swing is not what is tested.
         private void LeaveOutSwingsWhileItStood(float now)
@@ -382,7 +378,7 @@ namespace WolMultiplayer.AutoTest
             // As one that began so long. A clock with more left than its whole time there is not in the game: LostTimeSync takes the difference for how long it has run, and set
             // it back by nothing after the standstill (tap-edge 2026-12-31_18-28-32, 3.66 s and 3.07 s).
             int clock = wizard.assignedSkills[Other].cooldownRef.remainingTimeStopwatchID;
-            Clocks()[clock].timeVal += LongerSec - rest;
+            ChaosStopwatch.entries[clock].timeVal += LongerSec - rest;
             ChaosStopwatch.ReduceTimeRemaining(clock, rest - LongerSec);
             return _lengthened = true;
         }
@@ -806,7 +802,7 @@ namespace WolMultiplayer.AutoTest
             bool orbits = Own!.assignedSkills[Other] is Player.UseVortexOrbital;
             const string Blow = "snd/ImpactAir";
             Diagnostics.SyncRecorder.StepApart(RefusedHere, orbits ? Blow : "", orbits ? Blow : "");
-            if (Own.assignedSkills[Other] is Player.UseVortexOrbital orbitals) OrbitalsGone(orbitals) = !on;
+            if (Own.assignedSkills[Other] is Player.UseVortexOrbital orbitals) orbitals.skillReady = !on;
             else RootDotEffect.ToggleMovementMods(Own, on, true, false, RootName);
         }
 

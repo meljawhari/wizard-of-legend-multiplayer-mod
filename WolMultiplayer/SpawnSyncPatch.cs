@@ -8,7 +8,7 @@ namespace WolMultiplayer
 {
     // ── Host: gate Enemy.Spawn recording to generation-time spawns ────────────
 
-    [HarmonyPatch(typeof(EnemyDecorator), "DecorateTupleList")]
+    [HarmonyPatch(typeof(EnemyDecorator), nameof(EnemyDecorator.DecorateTupleList))]
     internal static class DecorateTupleListPatch
     {
         [HarmonyPrefix]
@@ -35,7 +35,7 @@ namespace WolMultiplayer
 
     // ── Host: record every generation-time enemy spawn ────────────────────────
 
-    [HarmonyPatch(typeof(Enemy), "Spawn",
+    [HarmonyPatch(typeof(Enemy), nameof(Enemy.Spawn),
         typeof(string), typeof(Vector3), typeof(Transform), typeof(bool),
         typeof(bool), typeof(bool), typeof(bool), typeof(bool))]
     internal static class EnemySpawnRecordPatch
@@ -77,7 +77,7 @@ namespace WolMultiplayer
 
     // ── Host: record survival room + factory configs after they are built ─────
 
-    [HarmonyPatch(typeof(EnemyDecorator), "SpawnSurvivalRoom")]
+    [HarmonyPatch(typeof(EnemyDecorator), nameof(EnemyDecorator.SpawnSurvivalRoom))]
     internal static class SurvivalRoomRecordPatch
     {
         private static readonly HashSet<int> _seen = new HashSet<int>();
@@ -131,7 +131,7 @@ namespace WolMultiplayer
 
     // ── Both sides: Decoration.SpawnPrefab — record on host, suppress on client ─
 
-    [HarmonyPatch(typeof(Decoration), "SpawnPrefab")]
+    [HarmonyPatch(typeof(Decoration), nameof(Decoration.SpawnPrefab))]
     internal static class DecorationSpawnPrefabPatch
     {
         [HarmonyPrefix]

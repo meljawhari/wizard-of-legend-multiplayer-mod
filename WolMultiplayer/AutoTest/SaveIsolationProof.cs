@@ -205,7 +205,7 @@ namespace WolMultiplayer.AutoTest
                 return;
             }
             var room = SceneThings.One<PlayerRoom>();
-            _gift = Traverse.Create(room).Field("oneTimePlatinumGift").GetValue<int>();
+            _gift = room.oneTimePlatinumGift;
             GameDataManager.Save(true, true);
             _hub = SaveSandbox.ReloadFromDisk();
             Log("hub", _hub);
@@ -341,7 +341,7 @@ namespace WolMultiplayer.AutoTest
         {
             var bag = GameController.playerScripts[slot].inventory.itemDict;
             for (int i = 0; i < cursed.Count; i++) bag["AutoTestCursed" + i] = cursed[i];
-            try { return (bool)AccessTools.Method(typeof(AchievementManager), "HoldingFourCursed").Invoke(null, null); }
+            try { return AchievementManager.HoldingFourCursed(); }
             finally { for (int i = 0; i < cursed.Count; i++) bag.Remove("AutoTestCursed" + i); }
         }
 
@@ -351,8 +351,8 @@ namespace WolMultiplayer.AutoTest
             const int Place = 5;
             var saved = GameDataManager.gameVars;
             LoadoutEntry[] read = saved.GetLoadouts(Own);
-            var solo = (LoadoutEntry[])AccessTools.Field(typeof(GameVars), "p1Loadouts").GetValue(saved);
-            var partner = (LoadoutEntry[])AccessTools.Field(typeof(GameVars), "p2Loadouts").GetValue(saved);
+            var solo = saved.p1Loadouts;
+            var partner = saved.p2Loadouts;
             LoadoutEntry soloBefore = solo[Place], partnerBefore = partner[Place];
             var entry = (LoadoutEntry)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(LoadoutEntry));
             saved.SetLoadoutEntry(entry, Place, Own);

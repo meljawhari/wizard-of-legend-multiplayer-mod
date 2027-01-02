@@ -34,17 +34,14 @@ namespace WolMultiplayer
         private static MimicNpc? _chest;
 
         private static long HostMs => PauseSync.WorldMs; // stands with the pictures, so a pause changes nothing in when the book has breathed
-
-        private static readonly AccessTools.FieldRef<SpellBookNpc, bool> BookRests = AccessTools.FieldRefAccess<SpellBookNpc, bool>("returnAnimPlayed");
-        private static readonly AccessTools.FieldRef<WardrobeNpc, bool> WardrobeRests = AccessTools.FieldRefAccess<WardrobeNpc, bool>("closeAnimPlayed");
         private static int _book, _wardrobe; // Unity's numbers of those that this screen has seen
 
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(IdlePoses), name);
             foreach (var kind in new[] { typeof(SpellBookNpc), typeof(WardrobeNpc) })
-                h.Patch(AccessTools.DeclaredMethod(kind, "HandleIdleAnim"), prefix: Own(nameof(PosePrefix)), finalizer: Own(nameof(PoseFinalizer)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MimicNpc), "Update"), prefix: Own(nameof(ChestPrefix)), finalizer: Own(nameof(ChestFinalizer)));
+                h.Patch(AccessTools.DeclaredMethod(kind, nameof(WardrobeNpc.HandleIdleAnim)), prefix: Own(nameof(PosePrefix)), finalizer: Own(nameof(PoseFinalizer)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MimicNpc), nameof(MimicNpc.Update)), prefix: Own(nameof(ChestPrefix)), finalizer: Own(nameof(ChestFinalizer)));
         }
 
         // The wizard, or what it made, went with its floor, and nobody asks for it again. Named here it would stay in memory with all that hangs on it.
@@ -70,7 +67,7 @@ namespace WolMultiplayer
         private static bool IsNew(Npc npc)
         {
             bool isBook = npc is SpellBookNpc;
-            if (!(isBook ? BookRests((SpellBookNpc)npc) : WardrobeRests((WardrobeNpc)npc))) return false;
+            if (!(isBook ? ((SpellBookNpc)npc).returnAnimPlayed : ((WardrobeNpc)npc).closeAnimPlayed)) return false;
             ref int seen = ref _wardrobe;
             if (isBook) seen = ref _book;
             if (seen == npc.GetInstanceID()) return false;

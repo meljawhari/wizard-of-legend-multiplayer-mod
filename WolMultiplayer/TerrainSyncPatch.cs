@@ -14,13 +14,11 @@ namespace WolMultiplayer
     // too late: the vertices would belong to the old tiles, and the floor would be invisible.
     //
     // Tiles that nothing decorated get their variant while the meshes are built (SharedDice).
-    [HarmonyPatch(typeof(TileGrid), "InitLayerVertices")]
+    [HarmonyPatch(typeof(TileGrid), nameof(TileGrid.InitLayerVertices))]
     internal static class TerrainSyncPatch
     {
         // A layer's own tile set name is mostly empty, which stands for the floor's. The property never says so,
         // and a layer with a name counts as touched for good, on one side only if the name was filled in.
-        private static readonly AccessTools.FieldRef<TileLayerData, string?> OwnTileSet =
-            AccessTools.FieldRefAccess<TileLayerData, string?>("_tileSetName");
 
         [HarmonyPrefix]
         static void Prefix(TileGrid __instance)
@@ -73,7 +71,7 @@ namespace WolMultiplayer
                 look.Layers.Add(new LayerLook
                 {
                     Layer = (byte)Array.IndexOf(Tile.tileLayerNames, kv.Key),
-                    TileSet = OwnTileSet(layer) ?? "",
+                    TileSet = layer._tileSetName ?? "",
                     Picture = layer.tileSetID,
                     Flags = (byte)((layer.flipX ? LayerLook.FlipX : 0) | (layer.flipY ? LayerLook.FlipY : 0)
                                    | (layer.hasDoodad ? LayerLook.HasDoodad : 0))

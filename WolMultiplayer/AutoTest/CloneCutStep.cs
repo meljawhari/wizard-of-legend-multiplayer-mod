@@ -22,8 +22,6 @@ namespace WolMultiplayer.AutoTest
         private const float DashSpeed = 50f, Beyond = 0.1f; // its dash ends by the clock, so a step of the game sooner or later (CloneCornerProof)
         private const float FewestDegrees = 15f;            // between the way along with the wizard and the host's: with less the step would show nothing
         private const string OnlyHere = "the guest's second dash is one that the host's wizard never does";
-        private static readonly AccessTools.FieldRef<ChaosClone, bool> ToItsWizard = AccessTools.FieldRefAccess<ChaosClone, bool>("dashToParent");
-        private static readonly AccessTools.FieldRef<ChaosClone, FSM> States = AccessTools.FieldRefAccess<ChaosClone, FSM>("fsm");
 
         private sealed class Seen2
         {
@@ -41,21 +39,21 @@ namespace WolMultiplayer.AutoTest
         private void WatchCut()
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(CloneLateProof), name) { priority = Priority.Last };
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneDashState), "OnEnter"), postfix: Own(nameof(SecondBegins)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneSlideState), "OnEnter"), postfix: Own(nameof(SecondIsOver)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneDashState), nameof(ChaosClone.CloneDashState.OnEnter)), postfix: Own(nameof(SecondBegins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosClone.CloneSlideState), nameof(ChaosClone.CloneSlideState.OnEnter)), postfix: Own(nameof(SecondIsOver)));
             if (Test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.Method(typeof(NetManager), nameof(NetManager.FlushRemoteInput)), prefix: new HarmonyMethod(typeof(CloneLateProof), nameof(MeetsNoPress)));
         }
 
         private static bool MeetsNoPress() => !_holdsPress;
 
-        private static Seen2? InSecond(ChaosClone clone) => _running == null || !_running._cuts || Dashes(clone) != SecondDash ? null : _running._cut.Find(one => ReferenceEquals(one.It, clone));
+        private static Seen2? InSecond(ChaosClone clone) => _running == null || !_running._cuts || clone.dashCounter != SecondDash ? null : _running._cut.Find(one => ReferenceEquals(one.It, clone));
 
         private static void SecondBegins(ChaosClone.CloneDashState __instance)
         {
             var clone = __instance.parent;
             if (!(InSecond(clone) is Seen2 seen)) return;
-            var way = Way(clone);
-            if (ToItsWizard(clone)) seen.Dashes++;
+            var way = clone.moveVector;
+            if (clone.dashToParent) seen.Dashes++;
             else
             {
                 seen.Alongs++;
@@ -70,7 +68,7 @@ namespace WolMultiplayer.AutoTest
             if (InSecond(__instance.parent) is Seen2 seen) seen.Faded = __instance.parent.transform.position;
         }
 
-        private bool AllRest => _cut.Count == Clones && _cut.All(one => one.It != null && Dashes(one.It) == SecondDash - 1 && States(one.It)?.currentStateName == "Idle");
+        private bool AllRest => _cut.Count == Clones && _cut.All(one => one.It != null && one.It.dashCounter == SecondDash - 1 && one.It.fsm?.currentStateName == "Idle");
 
         private IEnumerator CutStep(Attempt attempt, Vector2? found)
         {

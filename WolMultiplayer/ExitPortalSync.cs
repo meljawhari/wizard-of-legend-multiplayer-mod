@@ -14,8 +14,6 @@ namespace WolMultiplayer
     internal static class ExitPortalSync
     {
         private const float SamePlace = 1f;
-        private static readonly AccessTools.FieldRef<NextLevelLoader, bool> PortalEntered =
-            AccessTools.FieldRefAccess<NextLevelLoader, bool>("portalEntered");
 
         // Guest: the portal the host's wizards went into, until it is found here.
         private static Vector2 _taken;
@@ -43,9 +41,9 @@ namespace WolMultiplayer
         {
             // The altar at the end of the ending has a Close of its own, which never calls the portal's.
             foreach (var exit in new[] { typeof(ExitPortal), typeof(EndingAltar) })
-                h.Patch(AccessTools.DeclaredMethod(exit, "Close"),
+                h.Patch(AccessTools.DeclaredMethod(exit, nameof(EndingAltar.Close)),
                     postfix: new HarmonyMethod(typeof(ExitPortalSync), "ClosePostfix"));
-            h.Patch(AccessTools.Method(typeof(Portal), "OnTriggerEnter2D"),
+            h.Patch(AccessTools.Method(typeof(Portal), nameof(Portal.OnTriggerEnter2D)),
                 prefix: new HarmonyMethod(typeof(ExitPortalSync), "TouchPrefix"),
                 postfix: new HarmonyMethod(typeof(ExitPortalSync), "TouchPostfix"));
         }
@@ -116,7 +114,7 @@ namespace WolMultiplayer
                 if (loader != null)
                 {
                     loader.CurrentOverheadPrompt = null;
-                    PortalEntered(loader) = true;
+                    loader.portalEntered = true;
                 }
                 portal.Deactivate();
                 portal.Close();
@@ -125,7 +123,7 @@ namespace WolMultiplayer
             foreach (var portal in UnityEngine.Object.FindObjectsOfType<Portal>())
             {
                 if (Vector2.Distance(portal.transform.position, at) > SamePlace) continue;
-                portal.StartCoroutine("TeleportPlayer");
+                portal.StartCoroutine(portal.TeleportPlayer());
                 return Moving; // not while a wizard is still busy
             }
             return false;

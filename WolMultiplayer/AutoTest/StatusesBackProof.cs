@@ -71,10 +71,10 @@ namespace WolMultiplayer.AutoTest
         {
             _from = now;
             _running = this;
-            if (IsStriker) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), "OnEnter"), prefix: new HarmonyMethod(typeof(StatusesBackProof), nameof(HurtsNow)) { priority = Priority.First });
+            if (IsStriker) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), nameof(Player.BaseDashState.OnEnter)), prefix: new HarmonyMethod(typeof(StatusesBackProof), nameof(HurtsNow)) { priority = Priority.First });
             if (!IsHost) return;
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(NetManager), nameof(NetManager.FlushRemoteInput)), prefix: new HarmonyMethod(typeof(StatusesBackProof), nameof(MeetsNoPress)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), "OnEnter"), prefix: new HarmonyMethod(typeof(StatusesBackProof), nameof(RestsAtThePress)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), nameof(Player.BaseDashState.OnEnter)), prefix: new HarmonyMethod(typeof(StatusesBackProof), nameof(RestsAtThePress)));
         }
 
         // Host: the press waits until the blow has come.
@@ -88,8 +88,6 @@ namespace WolMultiplayer.AutoTest
             if (round.Way == Way.Plain && ReferenceEquals(__instance, Wizard.assignedSkills[Dash]) && round.Plain++ == 0) RefusedColdProof.Rest(__instance, RestsFor);
         }
 
-        private static readonly AccessTools.FieldRef<float> ClockTime = AccessTools.StaticFieldRefAccess<float>(AccessTools.Field(typeof(ChaosStopwatch), "currentTime"));
-
         // The dash was pressed a few frames before the next hit: now that hit is due, by as little too early.
         private static void HurtsNow(Player.BaseDashState __instance)
         {
@@ -98,13 +96,13 @@ namespace WolMultiplayer.AutoTest
             if (!round.OnAHit || round.Due || !(NextHit() is EnemyStatus next) || next.Sec > AlmostDue) return;
             int clock = EnemyStatusSync.ClocksOn(Wizard.dotManager)[0];
             ChaosStopwatch.Refresh(clock, -next.RootSec); // the game adds an interval
-            ChaosStopwatch.Update(ClockTime());
+            ChaosStopwatch.Update(ChaosStopwatch.currentTime);
             round.Due = ChaosStopwatch.GetRemainingCharges(clock) > 0;
         }
 
         private static EnemyStatus? NextHit()
         {
-            foreach (var running in EnemyStatusSync.RunningOn(Wizard.dotManager).Values) return EnemyStatusSync.LeftOf(running, Striker);
+            foreach (var running in Wizard.dotManager.dotDict.Values) return EnemyStatusSync.LeftOf(running, Striker);
             return null;
         }
 
@@ -137,7 +135,7 @@ namespace WolMultiplayer.AutoTest
         // When the last of it comes, by the clock of the game; 0 = it does not run.
         private static float End(StatusKind kind)
         {
-            foreach (var running in EnemyStatusSync.RunningOn(Wizard.dotManager).Values)
+            foreach (var running in Wizard.dotManager.dotDict.Values)
                 if (EnemyStatusSync.LeftOf(running, Striker) is EnemyStatus left && left.Kind == kind)
                     return Time.time + left.Sec + Mathf.Max(0, left.Ticks - 1) * left.RootSec;
             return 0f;

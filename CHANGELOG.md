@@ -5,6 +5,21 @@ Every player in a session needs the same version of the mod.
 
 ## [Unreleased]
 
+## [1.9.4] - 2027-01-02
+
+### Changed
+- The mod uses the game's code directly now, where it used to look up most of the game's private parts by name while it ran. A wrong name there now stops the build instead of
+  failing in a game. What is still looked up by name stands in coverage/reflected.tsv, each place with its reason.
+- Everybody in a session needs this version: it does not play together with 1.9.3.
+
+### Fixed
+- "Set Up Steam Invites" no longer stands under Online as if it were still to do once you have copied the line for Steam. It is then called "Steam Invites Help": there you can
+  copy the line again if you have not pasted it yet. If you change the profile or move the mod manager's folder, the menu asks you to set it up again.
+- When further blows kept an enemy slowed, a guest heard the sound of it only at the first. It is now heard at each blow, as by the host. This came with 1.9.3.
+- When a friend was hit as their Water Slam rose and dashed right after it, a guest's screen showed them dash away and slide back. They now stay where they are, as on the host's.
+- When the host refused a guest's Fire Arc or Air Twister and a relic added the same shots to the guest's next strike, those shots vanished on the guest's own screen, though they hit. They now fly on there too.
+- When a wizard at full run turned and stopped at once, it could slide on the old way on the other players' screens and come to rest up to a unit aside. It now slides the way it does on its own player's screen.
+
 ## [1.9.3] - 2027-01-02
 
 ### Fixed

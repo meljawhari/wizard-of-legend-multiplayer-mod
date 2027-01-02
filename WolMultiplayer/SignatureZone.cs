@@ -18,8 +18,8 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(SignatureZone), name);
-            h.Patch(AccessTools.Method(typeof(OverdriveRegenZone), "OnTriggerEnter2D"), prefix: Own(nameof(Enters)), postfix: Own(nameof(HasEntered)));
-            h.Patch(AccessTools.Method(typeof(OverdriveRegenZone), "OnTriggerStay2D"), prefix: Own(nameof(HostCharges)));
+            h.Patch(AccessTools.Method(typeof(OverdriveRegenZone), nameof(OverdriveRegenZone.OnTriggerEnter2D)), prefix: Own(nameof(Enters)), postfix: Own(nameof(HasEntered)));
+            h.Patch(AccessTools.Method(typeof(OverdriveRegenZone), nameof(OverdriveRegenZone.OnTriggerStay2D)), prefix: Own(nameof(HostCharges)));
         }
 
         // __state: who had chimed before, for the host to see whether this one does. The game leaves it out within a second, and for a wizard whose signature is ready.
@@ -40,12 +40,10 @@ namespace WolMultiplayer
                 if (___cswArr[slot] != __state[slot]) PickupSyncPatch.SendEvent(PickupSyncPatch.KindZone, (byte)slot, _ => { });
         }
 
-        private static readonly AccessTools.FieldRef<GameObject> Glow = AccessTools.StaticFieldRefAccess<GameObject>(AccessTools.Field(typeof(ManaPowerup), "effectPrefab"));
-
         // As ManaPowerup.Awake: the game has it only once an orb of that kind has been there.
         private static void LoadGlow()
         {
-            if (Glow() == null) Glow() = ChaosBundle.Get("Assets/Prefabs/Effects/ManaEffect.prefab");
+            if (ManaPowerup.effectPrefab == null) ManaPowerup.effectPrefab = ChaosBundle.Get("Assets/Prefabs/Effects/ManaEffect.prefab");
         }
 
         /// <summary>Guest: the host's wizard has come into the zone.</summary>
@@ -60,7 +58,7 @@ namespace WolMultiplayer
         internal static GameObject ManaGlow(Player wizard)
         {
             LoadGlow();
-            return (GameObject)UnityEngine.Object.Instantiate((UnityEngine.Object)Glow(), wizard.transform.position, Quaternion.identity, wizard.transform);
+            return (GameObject)UnityEngine.Object.Instantiate((UnityEngine.Object)ManaPowerup.effectPrefab, wizard.transform.position, Quaternion.identity, wizard.transform);
         }
 
         private static bool HostCharges() => !NetManager.IsConnected || NetManager.IsHost;

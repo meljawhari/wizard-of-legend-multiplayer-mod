@@ -105,7 +105,7 @@ namespace WolMultiplayer.AutoTest
         private static void MakeThirdForm(FinalBoss his)
         {
             his.superModeAvailable = true;
-            AccessTools.Field(typeof(FinalBossRoomEventHandler), "superModeAvailable").SetValue(SceneThings.One<BossRoomEventHandler>(), true);
+            ((FinalBossRoomEventHandler)SceneThings.One<BossRoomEventHandler>()).superModeAvailable = true;
         }
 
         private IEnumerator TryGlow(string name)

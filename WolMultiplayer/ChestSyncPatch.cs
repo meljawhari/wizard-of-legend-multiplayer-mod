@@ -29,19 +29,7 @@ namespace WolMultiplayer
     {
         private const float SamePlaceRange = 0.5f;
         private const float AnswerTimeoutSec = 5f; // from when the guest's floor is ready
-
-        private static readonly FieldInfo CompassField = AccessTools.Field(typeof(TreasureChest), "compassTrigger");
-        private static readonly FieldInfo OrderField = AccessTools.Field(typeof(TreasureChestElemental), "eleReqArray");
-        private static readonly FieldInfo OrderLengthField = AccessTools.Field(typeof(TreasureChestElemental), "currentMaxIndex");
-        private static readonly FieldInfo OrderSpritesField = AccessTools.Field(typeof(TreasureChestElemental), "eleReqSpriteArray");
-        private static readonly FieldInfo ElementSpritesField = AccessTools.Field(typeof(TreasureChestElemental), "spriteArray");
-        // Compared with Random.value, 0 to 1.
-        private static readonly FieldInfo PartyChance = AccessTools.Field(typeof(TreasureChest), "partyChance");
-        private static readonly FieldInfo ElementalChance = AccessTools.Field(typeof(TreasureChest), "elementalChance");
-        private static readonly FieldInfo MimicChance = AccessTools.Field(typeof(TreasureChest), "mimicChance");
-        private static readonly MethodInfo ResetOrder = AccessTools.Method(typeof(TreasureChestElemental), "ResetElementSequence");
-        private static readonly MethodInfo SetType = AccessTools.Method(typeof(TreasureChest), "SetChestType");
-        private static readonly MethodInfo StartMethod = AccessTools.Method(typeof(TreasureChest), "Start");
+        private static readonly MethodInfo StartMethod = AccessTools.Method(typeof(TreasureChest), nameof(TreasureChest.Start));
 
         // Which of the elemental chest's sprites shows an ElementType (fire, water, air, lightning, earth).
         private static readonly int[] SpriteOfElement = { 0, 4, 1, 3, 2 };
@@ -79,7 +67,7 @@ namespace WolMultiplayer
         // Any side: since when a chest is there (Time.time), until it has shown its sparkle.
         private static readonly Dictionary<int, float> _appearing = new Dictionary<int, float>();
         private const float AppearsSec = 1f;
-        private static readonly MethodInfo Sparkle = AccessTools.Method(typeof(TreasureChest), "PlaySpawnEffect");
+        private static readonly MethodInfo Sparkle = AccessTools.Method(typeof(TreasureChest), nameof(TreasureChest.PlaySpawnEffect));
 
 #if DEBUG
         internal static int SparklesShown; // for last-moments
@@ -105,17 +93,17 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Destructible), "Awake"), postfix: new HarmonyMethod(typeof(ChestSyncPatch), nameof(StandsStill)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Destructible), nameof(Destructible.Awake)), postfix: new HarmonyMethod(typeof(ChestSyncPatch), nameof(StandsStill)));
             h.Patch(StartMethod,
                 prefix: new HarmonyMethod(typeof(ChestSyncPatch), nameof(StartPrefix)),
                 postfix: new HarmonyMethod(typeof(ChestSyncPatch), nameof(StartPostfix)),
                 finalizer: new HarmonyMethod(typeof(ChestSyncPatch), nameof(StartFinalizer)));
-            h.Patch(AccessTools.Method(typeof(TreasureChestElemental), "Start"),
+            h.Patch(AccessTools.Method(typeof(TreasureChestElemental), nameof(TreasureChestElemental.Start)),
                 postfix: new HarmonyMethod(typeof(ChestSyncPatch), nameof(ElementalStartPostfix)));
             foreach (var type in new[] { typeof(TreasureChest), typeof(TreasureChestElemental), typeof(TreasureChestParty) })
             {
-                h.Patch(AccessTools.DeclaredMethod(type, "Start"), postfix: new HarmonyMethod(typeof(ChestSyncPatch), nameof(Appears)));
-                h.Patch(AccessTools.DeclaredMethod(type, "Break"), prefix: new HarmonyMethod(typeof(ChestSyncPatch), nameof(Opens)));
+                h.Patch(AccessTools.DeclaredMethod(type, nameof(TreasureChestParty.Start)), postfix: new HarmonyMethod(typeof(ChestSyncPatch), nameof(Appears)));
+                h.Patch(AccessTools.DeclaredMethod(type, nameof(TreasureChestParty.Break)), prefix: new HarmonyMethod(typeof(ChestSyncPatch), nameof(Opens)));
             }
             h.Patch(Sparkle, postfix: new HarmonyMethod(typeof(ChestSyncPatch), nameof(HasSparkled)));
 
@@ -185,7 +173,7 @@ namespace WolMultiplayer
         private static void Opens(TreasureChest __instance)
         {
             if (__instance.destroyed || !_appearing.TryGetValue(__instance.GetInstanceID(), out float since)) return;
-            if (Time.time - since < AppearsSec) Sparkle.Invoke(__instance, null);
+            if (Time.time - since < AppearsSec) __instance.PlaySpawnEffect();
             _appearing.Remove(__instance.GetInstanceID());
         }
 
@@ -236,11 +224,11 @@ namespace WolMultiplayer
         {
             var before = new[]
             {
-                (float)PartyChance.GetValue(null), (float)ElementalChance.GetValue(null), (float)MimicChance.GetValue(null)
+                TreasureChest.partyChance, TreasureChest.elementalChance, TreasureChest.mimicChance
             };
-            PartyChance.SetValue(null, party);
-            ElementalChance.SetValue(null, elemental);
-            MimicChance.SetValue(null, mimic);
+            TreasureChest.partyChance = party;
+            TreasureChest.elementalChance = elemental;
+            TreasureChest.mimicChance = mimic;
             return before;
         }
 
@@ -287,7 +275,7 @@ namespace WolMultiplayer
         private static bool CanRoll(TreasureChest chest)
         {
             if (chest.GetType() != typeof(TreasureChest) || chest.opened) return false;
-            SetType.Invoke(chest, null);
+            chest.SetChestType();
             int type = (int)chest.chestType; // 0 normal, 1 small
             return type == 0 && !(chest.preventElemental && chest.preventMimic) ||
                    type == 1 && !chest.preventMimic;
@@ -307,7 +295,7 @@ namespace WolMultiplayer
         private static ChestKind Result(TreasureChest chest, out bool ownMimic)
         {
             ownMimic = false;
-            if ((Object)CompassField.GetValue(chest) != null) return ChestKind.Plain;
+            if (chest.compassTrigger != null) return ChestKind.Plain;
             foreach (var other in Object.FindObjectsOfType<TreasureChest>())
             {
                 if (other == chest || !SamePlace(other, chest)) continue;
@@ -432,31 +420,31 @@ namespace WolMultiplayer
                     Plugin.Log.LogWarning($"[Chest] The host sent nothing for the chest at {held.Chest.transform.position}; it stays plain.");
                 _unanswered = answered ? null : held.Chest;
                 held.Chest.gameObject.SetActive(true);
-                try { StartMethod.Invoke(held.Chest, null); } // Unity calls Start only once
+                try { ((TreasureChest)held.Chest).Start(); } // Unity calls Start only once
                 finally { _unanswered = null; }
             }
         }
 
         private static void SetElements(TreasureChestElemental chest, byte[] elements)
         {
-            var order = (ElementType[])OrderField.GetValue(chest);
-            var icons = (SpriteRenderer[])OrderSpritesField.GetValue(chest);
-            var sprites = (Sprite[])ElementSpritesField.GetValue(chest);
+            var order = chest.eleReqArray;
+            var icons = chest.eleReqSpriteArray;
+            var sprites = chest.spriteArray;
             for (int i = 0; i < elements.Length; i++)
             {
                 order[i] = (ElementType)elements[i];
                 icons[i].sprite = sprites[SpriteOfElement[elements[i]]];
             }
-            OrderLengthField.SetValue(chest, elements.Length);
-            ResetOrder.Invoke(chest, new object[] { true });
+            chest.currentMaxIndex = elements.Length;
+            chest.ResetElementSequence(true);
         }
 
         // ---- shared ----
 
         internal static byte[] ElementsOf(TreasureChestElemental chest)
         {
-            var order = (ElementType[])OrderField.GetValue(chest);
-            var elements = new byte[(int)OrderLengthField.GetValue(chest)];
+            var order = chest.eleReqArray;
+            var elements = new byte[chest.currentMaxIndex];
             for (int i = 0; i < elements.Length; i++) elements[i] = (byte)order[i];
             return elements;
         }

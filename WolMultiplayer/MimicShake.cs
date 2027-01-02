@@ -11,8 +11,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class MimicShake
     {
-        private static readonly AccessTools.FieldRef<MimicEnemy, int> Clock = AccessTools.FieldRefAccess<MimicEnemy, int>("shakeStopwatchID");
-
         // A mimic that has struck and sees nobody any more shuts and shakes in one frame. Its shake is told at once, its state goes with the stream, some 50 ms later: the copy still struck when it
         // was told, and then lay still for up to 3 s (memory-floors 2026-12-29_23-53-19, 155.0 and 158.5 s). So the word waits for the copy to shut.
         private const float WaitsSec = 1f;
@@ -74,9 +72,9 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(MimicEnemy.MimicIdleState), "HandleTargetAcquisition"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(MimicEnemy.MimicIdleState), nameof(MimicEnemy.MimicIdleState.HandleTargetAcquisition)),
                 prefix: new HarmonyMethod(typeof(MimicShake), nameof(Looks)), postfix: new HarmonyMethod(typeof(MimicShake), nameof(Looked)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MimicEnemy.MimicIdleState), "OnEnter"), postfix: new HarmonyMethod(typeof(MimicShake), nameof(Shuts)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MimicEnemy.MimicIdleState), nameof(MimicEnemy.MimicIdleState.OnEnter)), postfix: new HarmonyMethod(typeof(MimicShake), nameof(Shuts)));
         }
 
         private static void OnSessionEnd()
@@ -101,7 +99,7 @@ namespace WolMultiplayer
         // A guest's mimic finds nobody by itself: what it does about a wizard is the host's too.
         private static bool Looks(MimicEnemy ___parent, ref bool __result, out int __state)
         {
-            __state = Clock(___parent);
+            __state = ___parent.shakeStopwatchID;
             if (EnemyStateSync.PuppetOf(___parent) == null) return true;
             __result = false;
             return false;
@@ -110,9 +108,9 @@ namespace WolMultiplayer
         private static void Looked(MimicEnemy ___parent, int __state)
         {
 #if DEBUG
-            if (Clock(___parent) != __state && EnemyStateSync.PuppetOf(___parent) != null) ByItself++;
+            if (___parent.shakeStopwatchID != __state && EnemyStateSync.PuppetOf(___parent) != null) ByItself++;
 #endif
-            if (!NetManager.IsHost || Clock(___parent) == __state) return;
+            if (!NetManager.IsHost || ___parent.shakeStopwatchID == __state) return;
             if (EnemyStateSync.IdOf(___parent.fsm) is EnemyNetId { Id: >= 0 } id) Tell(id.Id, 0f);
             else _untold.Add(___parent);
         }

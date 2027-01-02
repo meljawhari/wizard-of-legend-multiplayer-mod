@@ -13,7 +13,7 @@ namespace WolMultiplayer.AutoTest
         internal static void Apply()
         {
             Texts.Clear();
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(StageTitleUI), "Announce"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(StageTitleUI), nameof(StageTitleUI.Announce)),
                 postfix: new HarmonyMethod(typeof(Announced), nameof(Postfix)) { priority = Priority.Last });
         }
 

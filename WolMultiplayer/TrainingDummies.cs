@@ -22,17 +22,11 @@ namespace WolMultiplayer
         private const string SolidLayer = "EnemyFloorContact";
         private const string PassableLayer = "IgnoreAllyEnemyFloorContact"; // walls still stop it
 
-        // The game puts this layer back after each hit.
-        private static readonly System.Reflection.FieldInfo RestoredLayer =
-            AccessTools.Field(typeof(Enemy), "originalFloorContactLayermask");
-
-        private static readonly AccessTools.FieldRef<TrainingDummy, bool> IsHome = AccessTools.FieldRefAccess<TrainingDummy, bool>("hasReset");
-
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(Enemy), "Start"),
+            h.Patch(AccessTools.Method(typeof(Enemy), nameof(Enemy.Start)),
                 postfix: new HarmonyMethod(typeof(TrainingDummies), nameof(StartPostfix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(TrainingDummy), "Reset"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(TrainingDummy), nameof(TrainingDummy.Reset)),
                 prefix: new HarmonyMethod(typeof(TrainingDummies), nameof(GoesHome)), finalizer: new HarmonyMethod(typeof(TrainingDummies), nameof(IsBack)));
         }
 
@@ -79,7 +73,7 @@ namespace WolMultiplayer
             try { dummy.Reset(true); }
             finally { _showing = false; }
             body.position = shown; // the stream moves it, at once (IsPutHome), and may be a moment behind
-            IsHome(dummy) = true;
+            dummy.hasReset = true;
             _wentHome = news.Enemy;
             // A message of the stream that comes in the same frame is read before this word: about every third time at 60 fps, whatever the ping, as places go out every 50 ms.
             Vector2 home = dummy.myOrigin;
@@ -131,7 +125,7 @@ namespace WolMultiplayer
         private static void SetSolid(TrainingDummy dummy, bool solid)
         {
             if (dummy.floorContact == null) return;
-            RestoredLayer.SetValue(dummy, LayerMask.NameToLayer(solid ? SolidLayer : PassableLayer));
+            dummy.originalFloorContactLayermask = LayerMask.NameToLayer(solid ? SolidLayer : PassableLayer);
             dummy.ToggleFloorContact(true);
         }
     }

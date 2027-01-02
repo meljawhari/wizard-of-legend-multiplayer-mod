@@ -78,6 +78,9 @@ RoomKeepers.cs	_uses	hook	OnPeerLeft: the keeper is free again.
 RunOuts.cs	_ranAt _way	moment	Counts for the next picture only.
 RunRestore.cs	_hosts _keptBack _owed _putOn _relics _relicsSent _replaced _returning _sent _waitUntil	hook	OnPeerJoined, and OnPlaceFreed on every screen (O382): the last list of relics is that of the one before.
 RunSlide.cs	_since	moment	Set as each run begins.
+RunSlide.cs	_turnedIn	moment	The run (_since) in which a copy turned before its stop: the next run is another.
+RunSlide.cs	_turnsAt	moment	The picture in which that was; only good for that one.
+RunSlide.cs	_ways	moment	Emptied as each run begins.
 SecondPresses.cs	_told	moment	Counts for a second after the press (ToldPress.LongestSec).
 ShotTargetSync.cs	_clouds _next _refused	number	By the name of the cast; the counts only name things apart, and go on.
 SignatureBonusSync.cs	_counts	moment	The host tells its number every second, and one older than 2.5 s counts for nothing (SignatureBonus.FreshSec).

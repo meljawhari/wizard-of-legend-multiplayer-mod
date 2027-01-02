@@ -33,9 +33,9 @@ namespace WolMultiplayer.AutoTest
         private static void NoteStops()
         {
             NoteStop(false);
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SpawnPortal), "Spawn"), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(PortalOpens)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SpawnPortal), nameof(SpawnPortal.Spawn)), postfix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(PortalOpens)));
             foreach (var state in new[] { typeof(Boss.BossHurtState), typeof(Boss.BossDeadState) })
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(state, "OnEnter"), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(IsStopped)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(state, nameof(Boss.BossDeadState.OnEnter)), prefix: new HarmonyMethod(typeof(AttackMeetsProof), nameof(IsStopped)));
         }
 
         private static void NoteStop(bool on)

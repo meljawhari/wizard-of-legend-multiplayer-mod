@@ -95,7 +95,8 @@ namespace HarmonyLib
     }
 }
 
-public sealed class LoadingScreen { public static bool loading; }
+public sealed class LoadingScreen { public static bool loading; public GameProgressBoard? gameProgressBoard; }
+public sealed class GameProgressBoard { public void InitializeTierOrders() { } }
 public static class LayoutGenerator { public static bool isGenerating; }
 public static class NextLevelLoader { public static bool InTierScene(string scene) => scene.StartsWith("Tier"); }
 public static class SoundManager
@@ -131,6 +132,7 @@ public sealed class GameController
 {
     public static GameController? Instance = new GameController();
     public static string? queuedLevelName = "";
+    public static void Quit() { }
     public static object? cameraController = new object();
     public static LoadingScreen? loadingScreen = new LoadingScreen();
     public static List<string> levelNameList = new List<string>();
@@ -152,8 +154,8 @@ public sealed class GameController
 public class Hazard
 {
     public enum ActivationState { Deactivated, Windup, Activated }
-    private static ActivationState globalState, globalAltPri, globalAltSec, gRapidAltPri, gRapidAltSec;
-    private static void HandleGlobalTime() { }
+    public static ActivationState globalState, globalAltPri, globalAltSec, gRapidAltPri, gRapidAltSec;
+    public static void HandleGlobalTime() { }
 }
 
 public sealed class PvpController
@@ -161,18 +163,18 @@ public sealed class PvpController
     public bool playersReady, matchInProgress, matchOver;
     public int[] playerWinCounts = new int[0];
     public int maxRoundCount = 5, numberOfPlayers = 2, roundCounter = 1;
-    private Player? playerCheck = null;
+    public Player? playerCheck = null;
 
     public readonly List<string> Did = new List<string>();
     public void StopAllCoroutines() => Did.Add("stop");
-    private void ResetStage(bool fullReset) => Did.Add(fullReset ? "reset all" : "reset");
+    public void ResetStage(bool fullReset) => Did.Add(fullReset ? "reset all" : "reset");
 
     public bool applyAirRoomBuffs, applyEarthRoomBuffs, applyFireRoomBuffs;
-    private void ApplyAirBuffs() => Did.Add("air buffs");
-    private void ApplyEarthBuffs() => Did.Add("earth buffs");
-    private void ApplyFireBuffs() => Did.Add("fire buffs");
-    private void TogglePlayerInvulnerable(bool status) => Did.Add("invulnerable " + status);
-    private System.Collections.IEnumerator StartBattle() { yield break; }
+    public void ApplyAirBuffs() => Did.Add("air buffs");
+    public void ApplyEarthBuffs() => Did.Add("earth buffs");
+    public void ApplyFireBuffs() => Did.Add("fire buffs");
+    public void TogglePlayerInvulnerable(bool status) => Did.Add("invulnerable " + status);
+    public System.Collections.IEnumerator StartBattle() { yield break; }
     public void StartCoroutine(System.Collections.IEnumerator steps) => Did.Add("countdown");
 }
 
@@ -224,6 +226,7 @@ namespace WolMultiplayer
     }
     internal static class ColdDashes { internal static bool OwnWasPlain(int skill, ushort press) => false; }
     internal static class RunOuts { internal static UnityEngine.Vector2 Stick(int slot, UnityEngine.Vector2 arrived, Network.RunOut told) => arrived; }
+    internal static class RunSlide { internal static UnityEngine.Vector2 Stick(int slot, UnityEngine.Vector2 arrived) => arrived; }
     internal static class OwnActionPrediction
     {
         internal static bool UsedSignature(int slot, int skill) => false;

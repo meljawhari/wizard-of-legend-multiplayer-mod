@@ -37,8 +37,8 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(FireArc), "OnTargetHit"), prefix: new HarmonyMethod(typeof(BlowBursts), nameof(ArcStrikes)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FlameReturner), "OnTargetHit"), prefix: new HarmonyMethod(typeof(BlowBursts), nameof(OrbStrikes)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FireArc), nameof(FireArc.OnTargetHit)), prefix: new HarmonyMethod(typeof(BlowBursts), nameof(ArcStrikes)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FlameReturner), nameof(FlameReturner.OnTargetHit)), prefix: new HarmonyMethod(typeof(BlowBursts), nameof(OrbStrikes)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();

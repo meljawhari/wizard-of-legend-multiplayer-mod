@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests for SameProgram: dotnet run, with this folder as the project. Three small mods, made of one file, against a small "game". -->
+  <Import Project="$(MSBuildThisFileDirectory)..\..\..\local.props" Condition="Exists('$(MSBuildThisFileDirectory)..\..\..\local.props')" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <UseAppHost>false</UseAppHost>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="TestRunner.cs" />
+    <Compile Include="..\Reader.cs;..\Value.cs;..\Starts.cs;..\Program.cs" LinkBase="tool" />
+    <Reference Include="Mono.Cecil"><HintPath>$(GameDir)\BepInEx\core\Mono.Cecil.dll</HintPath></Reference>
+    <ProjectReference Include="Game\Game.csproj;Before\Before.csproj;After\After.csproj;Wrong\Wrong.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <PropertyGroup>
+    <StartupObject>WolMultiplayer.SameProgram.TestRunner</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="Samples" Value="$(MSBuildThisFileDirectory)" />
+    <AssemblyMetadata Include="Built" Value="$(Configuration)\net$(BundledNETCoreAppTargetFrameworkVersion)" />
+  </ItemGroup>
+</Project>

@@ -100,7 +100,7 @@ namespace WolMultiplayer.AutoTest
 
         public GrabProof(IScenarioHost host, int guests) : base(host, guests)
         {
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VacuumShot), "FixedUpdate"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(VacuumShot), nameof(global::VacuumShot.FixedUpdate)),
                 prefix: new HarmonyMethod(typeof(GrabProof), nameof(BeforePull)) { priority = Priority.First },
                 postfix: new HarmonyMethod(typeof(GrabProof), nameof(AfterPull)));
             float at = 0.5f;
@@ -298,11 +298,10 @@ namespace WolMultiplayer.AutoTest
             var breath = Breath(at);
             breath.attack.SetAttackInfo(Wizard(0).skillCategory, "UseDragonBreath", 1, false);
             // As its Start does, and SetVacuumStatus for the part that pulls.
-            var fields = Traverse.Create(breath);
-            fields.Field("startPosition").SetValue(at);
-            fields.Field("onHitInfo").SetValue(breath.attack.atkInfo);
-            fields.Field("reverseKBMod").SetValue(true);
-            AccessTools.Method(typeof(DragonBreath), "OnTargetHit").Invoke(breath, new object[] { Wizard(Guest) });
+            breath.startPosition = at;
+            breath.onHitInfo = breath.attack.atkInfo;
+            breath.reverseKBMod = true;
+            breath.OnTargetHit(Wizard(Guest));
         }
 
         // As that of AirBossVortex, for one pull. The step calls that pull itself, as Pull does with the breath: left to the engine's own physics
@@ -314,8 +313,8 @@ namespace WolMultiplayer.AutoTest
             field.AddComponent<CircleCollider2D>().isTrigger = true;
             var effector = field.AddComponent<GravityEffector>();
             effector.pullForce = FieldPull;
-            AccessTools.FieldRefAccess<GravityEffector, List<Rigidbody2D>>("rbList")(effector).Add(Wizard(Guest).rigidbody2D);
-            AccessTools.Method(typeof(GravityEffector), "FixedUpdate").Invoke(effector, null);
+            effector.rbList.Add(Wizard(Guest).rigidbody2D);
+            effector.FixedUpdate();
             effector.pullForce = 0f; // it holds the wizard until it goes, but pulls no more
             float speed = Wizard(Guest).rigidbody2D.velocity.magnitude;
             Check("pull-ends-pulled", speed > FieldPull / 2f, $"P2 has {speed:F1} units a second after the pull");
@@ -340,8 +339,7 @@ namespace WolMultiplayer.AutoTest
             attack.SetAttackInfo(Enemy.globalEnemySkillCategory, "FrostLancerIceLance", 1, false);
             var evade = new NumVarStatMod("AutoTestEvade", 2f, 10, VarStatModType.Additive, false);
             if (!IsHost) target.health.evadeStat.AddMod(evade);
-            AccessTools.Method(typeof(Attack), "ExecuteAttack").Invoke(attack,
-                new object[] { target.hurtBoxTransform.GetComponent<Collider2D>() });
+            attack.ExecuteAttack(target.hurtBoxTransform.GetComponent<Collider2D>());
             if (!IsHost) target.health.evadeStat.RemoveMod(evade);
         }
 

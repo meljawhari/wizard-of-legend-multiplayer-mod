@@ -31,7 +31,7 @@ namespace WolMultiplayer
             var light = __instance.playerLight; if (light != null) light.enabled = false;
             if (__instance.playerMarker != null) __instance.playerMarker.Disable();
             if (__instance.overdriveEffects != null) __instance.overdriveEffects.ToggleAura(enable: false);
-            var trail = AccessTools.Field(typeof(Player), "spriteTrail").GetValue(__instance) as SpriteTrail;
+            var trail = __instance.spriteTrail as SpriteTrail;
             if (trail != null) trail.Toggle(enableTrails: false);
             Player.playerHideEventHandlers?.Invoke(__instance); // relics that show something around their wizard
             Plugin.Log.LogInfo($"[HudShape] safe Hide for slot {__instance.playerID} (no lowerHUD)");
@@ -63,7 +63,7 @@ namespace WolMultiplayer
         {
             if (!Network.NetManager.IsConnected || __instance.overdriveEffects == null || !OwnActionPrediction.HasSignature(__instance)) return;
             __instance.overdriveEffects.ToggleAura();
-            var trail = AccessTools.Field(typeof(Player), "spriteTrail").GetValue(__instance) as SpriteTrail;
+            var trail = __instance.spriteTrail as SpriteTrail;
             if (trail != null) trail.Toggle();
         }
     }

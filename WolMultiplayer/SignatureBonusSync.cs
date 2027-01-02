@@ -16,13 +16,6 @@ namespace WolMultiplayer
     {
         private const float SendSec = 1f, LookEverySec = 0.1f;
 
-        private static readonly MethodInfo Bonus = AccessTools.PropertyGetter(typeof(ODIncreaseOnUse), "DamageModValue");
-        private static readonly MethodInfo SetBonus = AccessTools.PropertySetter(typeof(ODIncreaseOnUse), "DamageModValue");
-        private static readonly MethodInfo Add = AccessTools.Method(typeof(ODIncreaseOnUse), "ApplyDamageMod");
-        private static readonly FieldInfo Signature = AccessTools.Field(typeof(ODIncreaseOnUse), "signatureSkill");
-        private static readonly AccessTools.FieldRef<DamageUpWithDash, NumVarStatMod> DashBonus =
-            AccessTools.FieldRefAccess<DamageUpWithDash, NumVarStatMod>("damageMod");
-
         // One for each relic of each wizard; times are unscaled.
         private struct Count
         {
@@ -43,8 +36,8 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(ODIncreaseOnUse), "OnSkillUse"), postfix: new HarmonyMethod(typeof(SignatureBonusSync), nameof(UsePostfix)));
-            h.Patch(AccessTools.Method(typeof(DamageUpWithDash), "OnSkillExit"), postfix: new HarmonyMethod(typeof(SignatureBonusSync), nameof(CastPostfix)));
+            h.Patch(AccessTools.Method(typeof(ODIncreaseOnUse), nameof(ODIncreaseOnUse.OnSkillUse)), postfix: new HarmonyMethod(typeof(SignatureBonusSync), nameof(UsePostfix)));
+            h.Patch(AccessTools.Method(typeof(DamageUpWithDash), nameof(DamageUpWithDash.OnSkillExit)), postfix: new HarmonyMethod(typeof(SignatureBonusSync), nameof(CastPostfix)));
         }
 
         private static void OnSessionEnd() => Forget();
@@ -114,20 +107,20 @@ namespace WolMultiplayer
             }
             if (!SignatureBonus.HostCounts(here, count.Told, now - count.CastAt, now - count.ToldAt)) return;
             if (signature != null) Take(signature, here, count.Told);
-            else DashBonus(dashes!).modValue = count.Told;
+            else dashes!.damageMod.modValue = count.Told;
             Plugin.Log.LogInfo($"[Relic] {item.ID} of P{slot}: {here:F2} here, {count.Told:F2} on the host, which counts");
         }
 
         private static void Take(ODIncreaseOnUse relic, float here, float host)
         {
-            object signature = Signature.GetValue(relic);
+            object signature = ((object)relic.signatureSkill);
             // The game takes the old bonus off the arcana and puts the new one on. Before the first use there is none to change.
-            if (signature != null) Add.Invoke(relic, new[] { true, signature, host - here });
-            else SetBonus.Invoke(relic, new object[] { host });
+            if (signature != null) relic.ApplyDamageMod(true, (Player.SkillState)signature, host - here);
+            else relic.DamageModValue = host;
         }
 
-        internal static float BonusOf(ODIncreaseOnUse relic) => (float)Bonus.Invoke(relic, null);
-        internal static float BonusOf(DamageUpWithDash relic) => DashBonus(relic).modValue;
+        internal static float BonusOf(ODIncreaseOnUse relic) => relic.DamageModValue;
+        internal static float BonusOf(DamageUpWithDash relic) => relic.damageMod.modValue;
 
 #if DEBUG
         /// <summary>The relic itself, also as a part of a group relic.</summary>

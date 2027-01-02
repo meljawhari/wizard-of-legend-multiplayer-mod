@@ -20,20 +20,12 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class WeaponsGo
     {
-        private static readonly AccessTools.FieldRef<ChaosWeapon, bool> LetGo = AccessTools.FieldRefAccess<ChaosWeapon, bool>("releaseQueued");
-        private static readonly AccessTools.FieldRef<ChaosWeapon, bool> Flies = AccessTools.FieldRefAccess<ChaosWeapon, bool>("relCompleted");
-        private static readonly AccessTools.FieldRef<ChaosWeapon, Vector2> From = AccessTools.FieldRefAccess<ChaosWeapon, Vector2>("relPos");
-        private static readonly AccessTools.FieldRef<ChaosWeapon, Vector2> Way = AccessTools.FieldRefAccess<ChaosWeapon, Vector2>("relVec");
-        private static readonly AccessTools.FieldRef<ChaosWeapon, Vector3> TurnsFrom = AccessTools.FieldRefAccess<ChaosWeapon, Vector3>("startRoteVec");
-        private static readonly AccessTools.FieldRef<ChaosWeapon, Vector3> TurnsTo = AccessTools.FieldRefAccess<ChaosWeapon, Vector3>("endRoteVec");
-        private static readonly System.Reflection.MethodInfo LookLeft = AccessTools.DeclaredMethod(typeof(ChaosWeapon), "SetDirection", new[] { typeof(bool) });
-
         private static readonly KeptWays _words = new KeptWays(); // guest: the host's went first
 
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(WeaponsGo), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWeapon), "FireWeapon"), postfix: Own(nameof(IsLetGo)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosWeapon), nameof(ChaosWeapon.FireWeapon)), postfix: Own(nameof(IsLetGo)));
         }
 
         private static void OnSceneLoaded(string scene) => _words.Clear();
@@ -42,7 +34,7 @@ namespace WolMultiplayer
         private static void Tell(ChaosWeapon weapon)
         {
             int flight = AttackDice.SeedOf(weapon);
-            Vector2 at = From(weapon), way = Way(weapon);
+            Vector2 at = weapon.relPos, way = weapon.relVec;
             if (flight != 0 && way != Vector2.zero) NetManager.SendMsg(MsgType.Rebound, ReboundWire.Write(KeptWays.Goes(flight, at.x, at.y, way.x, way.y)));
         }
 
@@ -57,25 +49,25 @@ namespace WolMultiplayer
         internal static bool Show(Rebound word)
         {
             if (!AttackDice.TryFindShot(word.Flight, out var shot) || !(shot is ChaosWeapon weapon)) return false;
-            if (LetGo(weapon)) GoesAsTheHosts(weapon, word);
+            if (weapon.releaseQueued) GoesAsTheHosts(weapon, word);
             else _words.Keep(word, Time.time); // its time is up in a moment, or the cast that lets it go comes
             return true;
         }
 
         private static void GoesAsTheHosts(ChaosWeapon weapon, Rebound word)
         {
-            if (Flies(weapon))
+            if (weapon.relCompleted)
             {
                 ThrottledLog.Info("weapons-go-late", $"[Weapons] one of the host's went from ({word.X:F1}, {word.Y:F1}); here it flies already", burst: 5);
                 return;
             }
             KeptWays.ReadWay(word, out float x, out float y);
-            From(weapon) = new Vector2(word.X, word.Y);
-            Way(weapon) = new Vector2(x, y);
+            weapon.relPos = new Vector2(word.X, word.Y);
+            weapon.relVec = new Vector2(x, y);
             var turn = Globals.GetRotationVector(new Vector3(x, y, 0f));
-            turn.z = KeptWays.TurnsTo(TurnsFrom(weapon).z, turn.z);
-            TurnsTo(weapon) = turn;
-            LookLeft.Invoke(weapon, new object[] { x < 0f });
+            turn.z = KeptWays.TurnsTo(weapon.startRoteVec.z, turn.z);
+            weapon.endRoteVec = turn;
+            weapon.SetDirection(x < 0f);
         }
     }
 }

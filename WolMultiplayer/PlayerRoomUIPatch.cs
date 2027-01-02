@@ -49,18 +49,11 @@ namespace WolMultiplayer
         // prefix-parameter name surface; called from Awake, L131-134).
         public static void InitializePrefix(PlayerRoomUI __instance)
         {
-            const string FieldName = "playerCount";
-            var f = AccessTools.Field(typeof(PlayerRoomUI), FieldName);
-            if (f == null)
-            {
-                Plugin.Log.LogError("[DuoArray] PlayerRoomUI.playerCount field not found — heal not applied.");
-                return;
-            }
-            int was = (int)f.GetValue(__instance);
+            int was = __instance.playerCount;
             int want = Network.NetManager.MaxSlots;
             if (was >= want) return;
 
-            f.SetValue(__instance, want);
+            __instance.playerCount = want;
             if (_healLogged) return;
             _healLogged = true;
             Plugin.Log.LogInfo(

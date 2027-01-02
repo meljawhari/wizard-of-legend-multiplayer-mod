@@ -19,9 +19,9 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "TeleportToArea"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.TeleportToArea)),
                 postfix: new HarmonyMethod(typeof(WizardMoves), nameof(Moved)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "TeleportToNearestFloor"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.TeleportToNearestFloor)),
                 prefix: new HarmonyMethod(typeof(WizardMoves), nameof(HostFreesIt)));
         }
 

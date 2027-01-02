@@ -93,10 +93,10 @@ namespace WolMultiplayer.AutoTest
             _running = this;
             GuestClaims.BelieveAll = true; // the guest gives itself other arcana
             InputCapture.SetScriptedProvider(Poll);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "BaseOnEnter"), postfix: new HarmonyMethod(typeof(SwapPressProof), nameof(Begins)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWindSlam), "CreateWindSlam"), postfix: new HarmonyMethod(typeof(SwapPressProof), nameof(Slams)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrozenOverlay), "Freeze"), postfix: new HarmonyMethod(typeof(SwapPressProof), nameof(Freezes)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(OverheadNumberPool), "DisplayOverheadNumber"), postfix: new HarmonyMethod(typeof(SwapPressProof), nameof(NumberShown)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.BaseOnEnter)), postfix: new HarmonyMethod(typeof(SwapPressProof), nameof(Begins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseWindSlam), nameof(Player.UseWindSlam.CreateWindSlam)), postfix: new HarmonyMethod(typeof(SwapPressProof), nameof(Slams)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FrozenOverlay), nameof(FrozenOverlay.Freeze)), postfix: new HarmonyMethod(typeof(SwapPressProof), nameof(Freezes)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(OverheadNumberPool), nameof(OverheadNumberPool.DisplayOverheadNumber)), postfix: new HarmonyMethod(typeof(SwapPressProof), nameof(NumberShown)));
             F4Patches.Harmony.Patch(AccessTools.Method(typeof(PlayerConfigSync), nameof(PlayerConfigSync.OnReceived)), prefix: new HarmonyMethod(typeof(SwapPressProof), nameof(HoldBack)));
         }
 
@@ -419,10 +419,10 @@ namespace WolMultiplayer.AutoTest
             float before = by.OverdriveProgress;
             if (dummy == null || by.overdriveReady || before > 100f - Damage) return "";
             // Not a blow: a guest's dummy takes none by the guest's word. Things of a room do, and this is what the game asks then.
-            AccessTools.Method(typeof(Health), "HandleOverdriveProgress").Invoke(dummy.health, new object[] { new AttackInfo
+            dummy.health.HandleOverdriveProgress(new AttackInfo
             {
                 entity = by, skillCategory = by.skillCategory, skillID = Meter, attackInfoKey = Meter, damage = Damage, attackerPosition = by.transform.position, time = Time.time,
-            } });
+            });
             return Mathf.RoundToInt(by.OverdriveProgress - before).ToString(CultureInfo.InvariantCulture);
         }
 
@@ -437,19 +437,19 @@ namespace WolMultiplayer.AutoTest
             float before = by.OverdriveProgress;
             string[] changes =
             {
-                Change<HealOverdriveItem>(by, "OnHealEvent", (int)Heal, 0), Change<OverdriveOnTakeDamage>(by, "OnTakeDamageActual", blow, null),
-                Change<OverdriveUpEmptyOnHurt>(by, "OnTakeDamageActual", blow, null), Change<ParrySidestep>(by, "OnParry", blow, Vector2.zero),
-                Change<BuffOnProjectileNegate>(by, "AddSignatureCharge", 0),
+                Change<HealOverdriveItem>(by, relic => relic.OnHealEvent((int)Heal, 0)), Change<OverdriveOnTakeDamage>(by, relic => relic.OnTakeDamageActual(blow, null)),
+                Change<OverdriveUpEmptyOnHurt>(by, relic => relic.OnTakeDamageActual(blow, null)), Change<ParrySidestep>(by, relic => relic.OnParry(blow, Vector2.zero)),
+                Change<BuffOnProjectileNegate>(by, relic => relic.AddSignatureCharge(0)),
             };
             by.OverdriveProgress = before;
             return string.Join(" ", changes);
         }
 
         // The wizard never wears the relic: only its answer is called.
-        private static string Change<T>(Player by, string answer, params object?[] what) where T : Item, new()
+        private static string Change<T>(Player by, Action<T> answer) where T : Item, new()
         {
             by.OverdriveProgress = Half;
-            AccessTools.DeclaredMethod(typeof(T), answer).Invoke(new T { parentEntity = by, parentPlayer = by }, what);
+            answer(new T { parentEntity = by, parentPlayer = by });
             return Mathf.RoundToInt(by.OverdriveProgress - Half).ToString(CultureInfo.InvariantCulture);
         }
 
@@ -503,7 +503,7 @@ namespace WolMultiplayer.AutoTest
             }
             if (order[1] == Arrive)
             {
-                if (isNew && Test.IsHostRole) Change<HealOverdriveItem>(Wizard(Guest), "OnHealEvent", (int)Heal, 0);
+                if (isNew && Test.IsHostRole) Change<HealOverdriveItem>(Wizard(Guest), relic => relic.OnHealEvent((int)Heal, 0));
                 Answer(order, Own.OverdriveProgress.ToString("F1", CultureInfo.InvariantCulture));
                 return;
             }

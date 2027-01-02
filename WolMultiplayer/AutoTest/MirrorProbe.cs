@@ -18,9 +18,9 @@ namespace WolMultiplayer.AutoTest
                 var player = GameController.playerScripts[slot];
                 var marker = player != null ? player.playerMarker : null;
                 if (marker == null) { host.Fail("marker-" + slot, "no marker"); continue; }
-                var ring = (SpriteRenderer)AccessTools.Field(typeof(PlayerMarker), "spriteRenderer").GetValue(marker);
-                var outline = (SpriteRenderer)AccessTools.Field(typeof(PlayerMarker), "outlineRenderer").GetValue(marker);
-                var glow = (Sprite)AccessTools.Field(typeof(PlayerMarker), "glowSprite").GetValue(marker);
+                var ring = marker.spriteRenderer;
+                var outline = marker.outlineRenderer;
+                var glow = marker.glowSprite;
                 Report(host, "marker-" + slot, outline.sprite == glow,
                     $"style={(outline.sprite == glow ? "co-op" : "single-player")} color={ring.color}");
             }
@@ -166,8 +166,8 @@ namespace WolMultiplayer.AutoTest
             if (_panelSeenAt < 0f) { _panelSeenAt = now; return; }
             if (now - _panelSeenAt < 1f) return;
             _joinedEarly = true;
-            AccessTools.Field(typeof(PlayerCharacterSelectUI), "currentController").SetValue(ui, ReInput.controllers.Keyboard);
-            object claimed = AccessTools.Method(typeof(PlayerCharacterSelectUI), "ClaimInputDevice").Invoke(ui, null);
+            ui.currentController = ReInput.controllers.Keyboard;
+            object claimed = ((object)ui.ClaimInputDevice());
             Plugin.Log.LogInfo($"[AUTOTEST] guest confirmed its own character-select panel (claimed={claimed})");
         }
 

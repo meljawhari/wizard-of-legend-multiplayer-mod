@@ -23,17 +23,25 @@ namespace WolMultiplayer
         {
             internal readonly Type State;
             internal readonly MethodInfo Step;
-            internal readonly FieldInfo[] Clocks; // the numbers of its clocks; none: each call is a step
-            internal FieldInfo? Counter;          // the steps make nothing, and this field counts them
+            internal readonly Action<Player.SkillState> Make; // calls it
+            internal readonly Func<Player.SkillState, int>[] Clocks; // the numbers of its clocks; none: each call is a step
+            internal Func<Player.SkillState, int>? Counter; // the steps make nothing, and this field counts them
             internal bool Begins;                 // ExecuteSkill starts the clock, and says after the last step that the work is done
             internal Action<Player.SkillState>? Ready; // what else the next step waits for
             internal bool ByPicture;              // its first step also waits until the picture has come to animExecTime
 
-            internal Row(Type state, string step, params string[] clocks)
+            internal Row(Type state, string step, params Func<Player.SkillState, int>[] clocks)
             {
                 State = state;
                 Step = AccessTools.DeclaredMethod(state, step) ?? throw new MissingMethodException(state.Name, step);
-                Clocks = clocks.Select(name => FieldOf(state, name)).ToArray();
+                Clocks = clocks;
+                Make = step switch
+                {
+                    "ExecuteSkill" => cast => cast.ExecuteSkill(),
+                    "FixedUpdate" => cast => cast.FixedUpdate(),
+                    "Update" => cast => cast.Update(),
+                    _ => throw new ArgumentException(step)
+                };
             }
         }
 
@@ -41,39 +49,39 @@ namespace WolMultiplayer
 
         private static readonly Row[] Rows =
         {
-            new Row(typeof(Player.MultiShotState), "ExecuteSkill", "ultStopwatchID"),
-            new Row(typeof(Player.SwordThrowState), "ExecuteSkill", "ultStopwatchID"),
-            new Row(typeof(Player.ThrowIceLance), "ExecuteSkill", "ultStopwatchID"),
-            new Row(typeof(Player.UseAeroRipple), "ExecuteSkill", "ultStopwatchID"),
-            new Row(typeof(Player.UseAquaBlitz), "ExecuteSkill", "atkStopwatchID"),
-            new Row(typeof(Player.UseEarthAxe), "ExecuteSkill", "ultStopwatchID"),
-            new Row(typeof(Player.UseEarthCascade), "ExecuteSkill", "ultStopwatchID"),
-            new Row(typeof(Player.UseEarthDrill), "ExecuteSkill", "ultStopwatchID"),
-            new Row(typeof(Player.UseFireBeam), "ExecuteSkill", "ultStopwatchID"),
-            new Row(typeof(Player.UseFireBombard), "ExecuteSkill", "atkStopwatchID"),
-            new Row(typeof(Player.UseFlameReturner), "ExecuteSkill", "shotStopwatchID"),
-            new Row(typeof(Player.UseFlameSlash), "ExecuteSkill", "ultStopwatchID"),
-            new Row(typeof(Player.UseSlicingBarrage), "ExecuteSkill", "atkStopwatchID"),
-            new Row(typeof(Player.UseSonicBoom), "ExecuteSkill", "atkStopwatchID"),
-            new Row(typeof(Player.UseSpikeRing), "ExecuteSkill", "ultStopwatchID"),
+            new Row(typeof(Player.MultiShotState), nameof(Player.MultiShotState.ExecuteSkill), cast => ((Player.MultiShotState)cast).ultStopwatchID),
+            new Row(typeof(Player.SwordThrowState), nameof(Player.SwordThrowState.ExecuteSkill), cast => ((Player.SwordThrowState)cast).ultStopwatchID),
+            new Row(typeof(Player.ThrowIceLance), nameof(Player.ThrowIceLance.ExecuteSkill), cast => ((Player.ThrowIceLance)cast).ultStopwatchID),
+            new Row(typeof(Player.UseAeroRipple), nameof(Player.UseAeroRipple.ExecuteSkill), cast => ((Player.UseAeroRipple)cast).ultStopwatchID),
+            new Row(typeof(Player.UseAquaBlitz), nameof(Player.UseAquaBlitz.ExecuteSkill), cast => ((Player.UseAquaBlitz)cast).atkStopwatchID),
+            new Row(typeof(Player.UseEarthAxe), nameof(Player.UseEarthAxe.ExecuteSkill), cast => ((Player.UseEarthAxe)cast).ultStopwatchID),
+            new Row(typeof(Player.UseEarthCascade), nameof(Player.UseEarthCascade.ExecuteSkill), cast => ((Player.UseEarthCascade)cast).ultStopwatchID),
+            new Row(typeof(Player.UseEarthDrill), nameof(Player.UseEarthDrill.ExecuteSkill), cast => ((Player.UseEarthDrill)cast).ultStopwatchID),
+            new Row(typeof(Player.UseFireBeam), nameof(Player.UseFireBeam.ExecuteSkill), cast => ((Player.UseFireBeam)cast).ultStopwatchID),
+            new Row(typeof(Player.UseFireBombard), nameof(Player.UseFireBombard.ExecuteSkill), cast => ((Player.UseFireBombard)cast).atkStopwatchID),
+            new Row(typeof(Player.UseFlameReturner), nameof(Player.UseFlameReturner.ExecuteSkill), cast => ((Player.UseFlameReturner)cast).shotStopwatchID),
+            new Row(typeof(Player.UseFlameSlash), nameof(Player.UseFlameSlash.ExecuteSkill), cast => ((Player.UseFlameSlash)cast).ultStopwatchID),
+            new Row(typeof(Player.UseSlicingBarrage), nameof(Player.UseSlicingBarrage.ExecuteSkill), cast => ((Player.UseSlicingBarrage)cast).atkStopwatchID),
+            new Row(typeof(Player.UseSonicBoom), nameof(Player.UseSonicBoom.ExecuteSkill), cast => ((Player.UseSonicBoom)cast).atkStopwatchID),
+            new Row(typeof(Player.UseSpikeRing), nameof(Player.UseSpikeRing.ExecuteSkill), cast => ((Player.UseSpikeRing)cast).ultStopwatchID),
             // All its blasts are there from the start, and go off in three waves.
-            new Row(typeof(Player.UseWaterBlast), "ExecuteSkill", "waveStopwatchID") { Counter = FieldOf(typeof(Player.UseWaterBlast), "waveCounter"), ByPicture = true, Ready = AllBlasts },
+            new Row(typeof(Player.UseWaterBlast), nameof(Player.UseWaterBlast.ExecuteSkill), cast => ((Player.UseWaterBlast)cast).waveStopwatchID) { Counter = cast => ((Player.UseWaterBlast)cast).waveCounter, ByPicture = true, Ready = AllBlasts },
             // Three punches, and with the third it leaps off. Its clock runs once and is begun anew by each of them, so for long nobody saw that it works in steps: a friend who was frozen
             // as it punched for the third time never did so on a guest's screen, and never took off (moments-4 2027-01-01_04-56-32, 45.2 s).
-            new Row(typeof(Player.UseFlamePunch), "ExecuteSkill", "hitStopwatchID") { Counter = FieldOf(typeof(Player.UseFlamePunch), "hitCounter") },
-            new Row(typeof(Player.UseAirStreakBasic), "FixedUpdate", "atkStopwatchID"),
-            new Row(typeof(Player.UseDrillFan), "FixedUpdate", "atkStopwatchID") { Begins = true },
-            new Row(typeof(Player.UseFrostFan), "FixedUpdate", "shotStopwatchID") { Begins = true },
-            new Row(typeof(Player.UseFrostSwing), "FixedUpdate", "swingStopwatchID") { Begins = true },
-            new Row(typeof(Player.UseShockWhip), "FixedUpdate", "hitTimerID") { Begins = true },
-            new Row(typeof(Player.AirChannelDash), "FixedUpdate", "hitStopwatchID"),
-            new Row(typeof(Player.BubbleDash), "FixedUpdate", "atkStopwatchID"),
-            new Row(typeof(Player.UsePentaVortex), "Update", "phaseOneTimerID", "hitCDStopwatchID"),
+            new Row(typeof(Player.UseFlamePunch), nameof(Player.UseFlamePunch.ExecuteSkill), cast => ((Player.UseFlamePunch)cast).hitStopwatchID) { Counter = cast => ((Player.UseFlamePunch)cast).hitCounter },
+            new Row(typeof(Player.UseAirStreakBasic), nameof(Player.UseAirStreakBasic.FixedUpdate), cast => ((Player.UseAirStreakBasic)cast).atkStopwatchID),
+            new Row(typeof(Player.UseDrillFan), nameof(Player.UseDrillFan.FixedUpdate), cast => ((Player.UseDrillFan)cast).atkStopwatchID) { Begins = true },
+            new Row(typeof(Player.UseFrostFan), nameof(Player.UseFrostFan.FixedUpdate), cast => ((Player.UseFrostFan)cast).shotStopwatchID) { Begins = true },
+            new Row(typeof(Player.UseFrostSwing), nameof(Player.UseFrostSwing.FixedUpdate), cast => ((Player.UseFrostSwing)cast).swingStopwatchID) { Begins = true },
+            new Row(typeof(Player.UseShockWhip), nameof(Player.UseShockWhip.FixedUpdate), cast => ((Player.UseShockWhip)cast).hitTimerID) { Begins = true },
+            new Row(typeof(Player.AirChannelDash), nameof(Player.AirChannelDash.FixedUpdate), cast => ((Player.AirChannelDash)cast).hitStopwatchID),
+            new Row(typeof(Player.BubbleDash), nameof(Player.BubbleDash.FixedUpdate), cast => ((Player.BubbleDash)cast).atkStopwatchID),
+            new Row(typeof(Player.UsePentaVortex), nameof(Player.UsePentaVortex.Update), cast => ((Player.UsePentaVortex)cast).phaseOneTimerID, cast => ((Player.UsePentaVortex)cast).hitCDStopwatchID),
             // These go by their pictures.
-            new Row(typeof(Player.UseDragonBreath), "ExecuteSkill") { Ready = DragonBreaths.MakeReady }, // its second step: the blast is certain
-            new Row(typeof(Player.UseDragonGrade), "ExecuteSkill"),
-            new Row(typeof(Player.UseWhirlingAxe), "ExecuteSkill"),
-            new Row(typeof(Player.UseThunderFan), "ExecuteSkill") { Ready = SecondFan },
+            new Row(typeof(Player.UseDragonBreath), nameof(Player.UseDragonBreath.ExecuteSkill)) { Ready = DragonBreaths.MakeReady }, // its second step: the blast is certain
+            new Row(typeof(Player.UseDragonGrade), nameof(Player.UseDragonGrade.ExecuteSkill)),
+            new Row(typeof(Player.UseWhirlingAxe), nameof(Player.UseWhirlingAxe.ExecuteSkill)),
+            new Row(typeof(Player.UseThunderFan), nameof(Player.UseThunderFan.ExecuteSkill)) { Ready = SecondFan },
         };
 
         // What these make is known to RefusedThings by its cast, and the arrows and bubbles of a dash to RefusedAttacks: here they get a number. Those of CutBefore.InSteps are counted there.
@@ -102,9 +110,6 @@ namespace WolMultiplayer
         private const int MostSteps = 40, MostIdle = 2, MostIdleByPicture = 6;
 
         private static readonly Dictionary<Type, Row> _rows = Rows.ToDictionary(row => row.State);
-        private static readonly AccessTools.FieldRef<Player.UseThunderFan, bool> FirstFan = AccessTools.FieldRefAccess<Player.UseThunderFan, bool>("isFirstFan");
-        private static readonly AccessTools.FieldRef<Player.UseThunderFan, bool> FanThrown = AccessTools.FieldRefAccess<Player.UseThunderFan, bool>("throwCompleted");
-        private static readonly FieldInfo Entries = AccessTools.Field(typeof(ChaosStopwatch), "entries");
 
         private static VolleyCount[] _counts = NewCounts();
         private static CastId[] _casts = new CastId[NetManager.MaxSlots];
@@ -126,14 +131,14 @@ namespace WolMultiplayer
                     prefix: new HarmonyMethod(typeof(LateShots), nameof(LateShots.CountBegins)), postfix: new HarmonyMethod(typeof(LateShots), nameof(LateShots.CountOne)),
                     finalizer: new HarmonyMethod(typeof(LateShots), nameof(LateShots.CountEnds)));
             }
-            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "OnExit"), prefix: Own(nameof(Ends)));
+            yield return () => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.OnExit)), prefix: Own(nameof(Ends)));
             foreach (var each in MakeAsTheyEnd)
             {
                 var one = each;
-                yield return () => h.Patch(AccessTools.DeclaredMethod(one, "OnExit"), prefix: new HarmonyMethod(typeof(LateShots), nameof(LateShots.EndBegins)),
+                yield return () => h.Patch(AccessTools.DeclaredMethod(one, nameof(Player.BubbleDash.OnExit)), prefix: new HarmonyMethod(typeof(LateShots), nameof(LateShots.EndBegins)),
                     finalizer: new HarmonyMethod(typeof(LateShots), nameof(LateShots.EndIsOver)));
             }
-            yield return () => h.Patch(AccessTools.Method(typeof(FSM), "ChangeState"), prefix: Own(nameof(MakesWay)));
+            yield return () => h.Patch(AccessTools.Method(typeof(FSM), nameof(FSM.ChangeState)), prefix: Own(nameof(MakesWay)));
             yield return () => h.Patch(AccessTools.DeclaredMethod(SetsUp, "MoveNext"), prefix: Own(nameof(SetsUpNow)));
         }
 
@@ -231,10 +236,10 @@ namespace WolMultiplayer
         // For this one call nothing is due, and the clock is not at its end either: the game goes on to look for the dash. Those that go by their pictures have no clock to hold.
         private static void Holds(Player.SkillState cast)
         {
-            var entries = (Dictionary<int, ChaosTimeValues>)Entries.GetValue(null);
+            var entries = ChaosStopwatch.entries;
             foreach (var clock in _rows[cast.GetType()].Clocks)
             {
-                if (!entries.TryGetValue((int)clock.GetValue(cast), out var time) || !time.useInterval) continue;
+                if (!entries.TryGetValue(clock(cast), out var time) || !time.useInterval) continue;
                 _heldClocks.Add(new HeldClock { Clock = time, Charges = time.charges, Left = time.intervalsRemaining });
                 time.charges = 0;
                 time.intervalsRemaining = Math.Max(1, time.intervalsRemaining);
@@ -291,10 +296,10 @@ namespace WolMultiplayer
         // For steps-cut: the next step is due now, or not for another interval.
         internal static void Due(Player.SkillState cast, bool now)
         {
-            var entries = (Dictionary<int, ChaosTimeValues>)Entries.GetValue(null);
+            var entries = ChaosStopwatch.entries;
             foreach (var clock in _rows[cast.GetType()].Clocks)
             {
-                if (!entries.TryGetValue((int)clock.GetValue(cast), out var time) || !time.useInterval) continue;
+                if (!entries.TryGetValue(clock(cast), out var time) || !time.useInterval) continue;
                 if (!now)
                 {
                     time.intervalsRemaining += time.charges;
@@ -308,12 +313,12 @@ namespace WolMultiplayer
         // For steps-cut: a clock that runs once is over so soon.
         internal static void EndsIn(int clock, float sec)
         {
-            if (((Dictionary<int, ChaosTimeValues>)Entries.GetValue(null)).TryGetValue(clock, out var time)) time.endTime = Time.time + sec;
+            if ((ChaosStopwatch.entries).TryGetValue(clock, out var time)) time.endTime = Time.time + sec;
         }
 
         /// <summary>For landing-cut: this clock has no step left.</summary>
         internal static bool IsAtItsEnd(int clock) =>
-            !((Dictionary<int, ChaosTimeValues>)Entries.GetValue(null)).TryGetValue(clock, out var time) || time.charges <= 0 && time.intervalsRemaining <= 0;
+            !(ChaosStopwatch.entries).TryGetValue(clock, out var time) || time.charges <= 0 && time.intervalsRemaining <= 0;
 
         internal static int StepsOf(int slot) => RunningOf(slot) is Player.SkillState cast ? MadeHere(slot, cast) : 0;
 
@@ -334,7 +339,7 @@ namespace WolMultiplayer
         }
 
         private static int Progress(Player.SkillState cast) =>
-            _rows.TryGetValue(cast.GetType(), out var row) && row.Counter != null ? (int)row.Counter.GetValue(cast) : LateShots.SentBy(cast);
+            _rows.TryGetValue(cast.GetType(), out var row) && row.Counter != null ? row.Counter(cast) : LateShots.SentBy(cast);
 
         private static bool Runs(Player.SkillState cast) =>
             cast.parent != null && cast.parent.fsm != null && ReferenceEquals(cast.parent.fsm.currentState, cast);
@@ -342,14 +347,13 @@ namespace WolMultiplayer
         private static void SecondFan(Player.SkillState cast)
         {
             var fan = (Player.UseThunderFan)cast;
-            if (FanThrown(fan)) FirstFan(fan) = false; // else it waits for the picture of the first
+            if (fan.throwCompleted) fan.isFirstFan = false; // else it waits for the picture of the first
         }
 
         // The plain Water Blast sets up one blast after another, out of a coroutine, and goes off when all of them stand. The game goes on asking a coroutine that has come
         // to its end here, and is told that it is over.
         private static readonly Type SetsUp = AccessTools.Inner(typeof(Player.UseWaterBlast), "<SummonWaterBlasts>c__Iterator0") ?? throw new MissingMethodException("UseWaterBlast", "SummonWaterBlasts");
         private static readonly FieldInfo SetsUpFor = FieldOf(SetsUp, "$this");
-        private static readonly FieldInfo AllStand = FieldOf(typeof(Player.UseWaterBlast), "summonComplete");
         private static readonly System.Collections.IEnumerator?[] _settingUp = new System.Collections.IEnumerator?[NetManager.MaxSlots];
         private const int MostBlasts = 16;
 
@@ -364,7 +368,7 @@ namespace WolMultiplayer
         {
             int slot = cast.parent.playerID;
             if (slot < 0 || slot >= _settingUp.Length || !(_settingUp[slot] is System.Collections.IEnumerator rest) || !ReferenceEquals(SetsUpFor.GetValue(rest), cast)) return;
-            for (int i = 0; i < MostBlasts && !(bool)AllStand.GetValue(cast); i++)
+            for (int i = 0; i < MostBlasts && !((Player.UseWaterBlast)cast).summonComplete; i++)
                 if (!rest.MoveNext()) break;
         }
 
@@ -391,16 +395,16 @@ namespace WolMultiplayer
         private static void MakeStep(Player.SkillState cast, Row row)
         {
             if (row.Begins) cast.ExecuteSkill();
-            foreach (var clock in row.Clocks) IsDueNow((int)clock.GetValue(cast));
+            foreach (var clock in row.Clocks) IsDueNow(clock(cast));
             row.Ready?.Invoke(cast);
             if (row.ByPicture) cast.animExecTime = 0f;
-            row.Step.Invoke(cast, null);
+            row.Make(cast);
         }
 
         /// <summary>The next step of this clock is due at once, and one less is to come.</summary>
         internal static void IsDueNow(int clock)
         {
-            if (!((Dictionary<int, ChaosTimeValues>)Entries.GetValue(null)).TryGetValue(clock, out var time)) return;
+            if (!(ChaosStopwatch.entries).TryGetValue(clock, out var time)) return;
             if (!time.useInterval) ChaosStopwatch.Stop(clock); // the pause before the last one, as that of the big lance
             else if (VolleyCount.TakeEarly(ref time.charges, time.intervalsRemaining, ref time.endTime, time.intervalTime)) time.intervalsRemaining--;
         }

@@ -69,10 +69,10 @@ namespace WolMultiplayer.AutoTest
             EvadeDice.OwnDice = test.IsHostRole ? 0f : 0.9999f;
             _running = this;
             var h = F4Patches.Harmony;
-            h.Patch(AccessTools.Method(typeof(Attack), "EvadeAttack"), prefix: new HarmonyMethod(typeof(EvadeDiceProof), nameof(IsEvaded)) { priority = Priority.First });
-            h.Patch(AccessTools.Method(typeof(Attack), "AnnounceCollisionEvent"), prefix: new HarmonyMethod(typeof(EvadeDiceProof), nameof(Touches)) { priority = Priority.First });
-            h.Patch(AccessTools.Method(typeof(Health), "TakeDamage"), postfix: new HarmonyMethod(typeof(EvadeDiceProof), nameof(Lands)) { priority = Priority.Last });
-            h.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), prefix: new HarmonyMethod(typeof(EvadeDiceProof), nameof(Sounds)) { priority = Priority.First });
+            h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.EvadeAttack)), prefix: new HarmonyMethod(typeof(EvadeDiceProof), nameof(IsEvaded)) { priority = Priority.First });
+            h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.AnnounceCollisionEvent)), prefix: new HarmonyMethod(typeof(EvadeDiceProof), nameof(Touches)) { priority = Priority.First });
+            h.Patch(AccessTools.Method(typeof(Health), nameof(Health.TakeDamage)), postfix: new HarmonyMethod(typeof(EvadeDiceProof), nameof(Lands)) { priority = Priority.Last });
+            h.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), prefix: new HarmonyMethod(typeof(EvadeDiceProof), nameof(Sounds)) { priority = Priority.First });
             InputCapture.SetScriptedProvider(Poll);
         }
 
@@ -93,16 +93,12 @@ namespace WolMultiplayer.AutoTest
             if (step.ByWhatIsShown && (__0 == EvadeSound || Vector2.Distance(at.Value, step._stood) <= AtTarget)) step._strikes.Add(__0 == EvadeSound ? Evades : Hit);
         }
 
-        private static readonly AccessTools.FieldRef<Attack, Health> TargetOf = AccessTools.FieldRefAccess<Attack, Health>("targetHealth");
-
         private static void IsEvaded(Attack __instance) => _running?.Note(__instance, Evades);
         private static void Touches(Attack __instance)
         {
             var step = _running;
-            if (step != null && step.Note(__instance, Hit)) step._hit = InfoOf(__instance);
+            if (step != null && step.Note(__instance, Hit)) step._hit = __instance.onHitAtkInfo;
         }
-
-        private static readonly AccessTools.FieldRef<Attack, AttackInfo> InfoOf = AccessTools.FieldRefAccess<Attack, AttackInfo>("onHitAtkInfo");
 
         // The game's call does not run for a hit that waits for the host's word.
         private static void Lands(AttackInfo givenAttackInfo, bool __runOriginal)
@@ -117,7 +113,7 @@ namespace WolMultiplayer.AutoTest
         private bool Note(Attack attack, string how)
         {
             if (!_go || _caster < 0 || ByWhatIsShown || attack.atkInfo == null || !ReferenceEquals(attack.atkInfo.entity, Wizard(_caster))) return false;
-            var target = TargetOf(attack);
+            var target = attack.targetHealth;
             if (target == null || !ReferenceEquals(target.entityScript, Target())) return false;
             if (_kind.IsShot && attack.GetComponentInParent<Projectile>() == null) return false;
             _strikes.Add(how);

@@ -38,29 +38,18 @@ namespace WolMultiplayer
         private const float WaitSec = 1f; // the host's ball can be over before the guest's exists: it met a wall at once
         private static readonly List<Fan> _fans = new List<Fan>(); // oldest first
         private static readonly EarlyNews<ShotTarget> _early = new EarlyNews<ShotTarget>(WaitSec);
-
-        private static readonly AccessTools.FieldRef<ThunderFanBall, int> Index = AccessTools.FieldRefAccess<ThunderFanBall, int>("shootIndex");
-        private static readonly AccessTools.FieldRef<ThunderFanBall, int> Places = AccessTools.FieldRefAccess<ThunderFanBall, int>("shootPositions");
-        private static readonly AccessTools.FieldRef<ThunderFanBall, ThunderFanProjectile> Bolt = AccessTools.FieldRefAccess<ThunderFanBall, ThunderFanProjectile>("currentFP");
-        private static readonly AccessTools.FieldRef<ThunderFanBall, ChaosQuickStopwatch> Clock = AccessTools.FieldRefAccess<ThunderFanBall, ChaosQuickStopwatch>("shootStopwatch");
-        private static readonly AccessTools.FieldRef<ThunderFanBall, AttackInfo> Info = AccessTools.FieldRefAccess<ThunderFanBall, AttackInfo>("shootAtkInfo");
-        private static readonly AccessTools.FieldRef<ThunderFanProjectile, LightningStream?> Stream = AccessTools.FieldRefAccess<ThunderFanProjectile, LightningStream?>("currentLS");
-        private static readonly AccessTools.FieldRef<ThunderFanProjectile, Transform> Back = AccessTools.FieldRefAccess<ThunderFanProjectile, Transform>("empTrans");
-        private static readonly AccessTools.FieldRef<ThunderFanProjectile, Vector2> EndedAt = AccessTools.FieldRefAccess<ThunderFanProjectile, Vector2>("currentPosition");
         private const float StaysSec = 3f; // longer than any bolt flies on
         private const int StreamLevel = 2; // ThunderFanProjectile.ResetProjectile
-
-        private static readonly System.Reflection.MethodInfo ShootOne = AccessTools.DeclaredMethod(typeof(ThunderFanBall), "ShootThunderFan");
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(652, "balls of Thunder Fan", Tick);
 
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(FanShots), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanBall), "Start"), postfix: Own(nameof(Started)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanBall), "FixedUpdate"), prefix: Own(nameof(Before)), postfix: Own(nameof(After)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanBall), "ResetProjectile"), prefix: Own(nameof(Ends)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanProjectile), "ResetProjectile"), prefix: Own(nameof(BoltEnds)), postfix: Own(nameof(BoltHasEnded)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanBall), nameof(ThunderFanBall.Start)), postfix: Own(nameof(Started)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanBall), nameof(ThunderFanBall.FixedUpdate)), prefix: Own(nameof(Before)), postfix: Own(nameof(After)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanBall), nameof(ThunderFanBall.ResetProjectile)), prefix: Own(nameof(Ends)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderFanProjectile), nameof(ThunderFanProjectile.ResetProjectile)), prefix: Own(nameof(BoltEnds)), postfix: Own(nameof(BoltHasEnded)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -86,26 +75,26 @@ namespace WolMultiplayer
 
         private static Fan? Of(ThunderFanBall ball) => _fans.Find(f => ReferenceEquals(f.Ball, ball));
 
-        private static void Before(ThunderFanBall __instance, out int __state) => __state = Index(__instance);
+        private static void Before(ThunderFanBall __instance, out int __state) => __state = __instance.shootIndex;
 
         private static void After(ThunderFanBall __instance, int __state)
         {
             // The last of all ends the ball in this same call, and Ends has counted it.
-            if (Index(__instance) == __state || !(Of(__instance) is Fan fan) || fan.Count.Over) return;
+            if (__instance.shootIndex == __state || !(Of(__instance) is Fan fan) || fan.Count.Over) return;
             Note(fan);
         }
 
         private static void BoltEnds(ThunderFanProjectile __instance, out KeyValuePair<Fan, int>? __state)
         {
             __state = null;
-            if (_fans.Count == 0 || Back(__instance) == null) return;
-            var fan = _fans.Find(f => f.Ball != null && ReferenceEquals(Back(__instance), f.Ball.transform));
+            if (_fans.Count == 0 || __instance.empTrans == null) return;
+            var fan = _fans.Find(f => f.Ball != null && ReferenceEquals(__instance.empTrans, f.Ball.transform));
             int bolt = fan == null ? -1 : fan.Bolts.IndexOf(__instance);
             if (bolt < 0) return;
             bool told = !NetManager.IsHost && fan!.Count.HostStreamed(bolt);
             if (!told && !IsInDoubt(__instance.transform.position, fan!.Ball)) return;
             if (NetManager.IsHost || told) __state = new KeyValuePair<Fan, int>(fan!, bolt);
-            else Back(__instance) = null!; // as if there were no ball any more
+            else __instance.empTrans = null!; // as if there were no ball any more
         }
 
         private static void BoltHasEnded(ThunderFanProjectile __instance, KeyValuePair<Fan, int>? __state)
@@ -151,7 +140,7 @@ namespace WolMultiplayer
         private static void Note(Fan fan)
         {
             fan.Count.Shoots();
-            fan.Bolts.Add(Bolt(fan.Ball));
+            fan.Bolts.Add(fan.Ball.currentFP);
             fan.LastAt = Time.time;
         }
 
@@ -159,23 +148,23 @@ namespace WolMultiplayer
         {
             if (LoadingScreen.loading || !(Of(__instance) is Fan fan) || fan.Count.Over) return;
             fan.Count.Ends(Time.time);
-            if (Index(__instance) > fan.Count.Here) Note(fan);
+            if (__instance.shootIndex > fan.Count.Here) Note(fan);
             if (fan.Count.OneMore(Time.time - fan.LastAt, !NetManager.IsHost))
             {
                 // As in ThunderFanBall.FixedUpdate.
-                int index = ++Index(__instance);
-                ShootOne.Invoke(__instance, new object[] { Globals.GetRotatedCircleVector(Places(__instance), index, -__instance.moveVector) });
+                int index = ++__instance.shootIndex;
+                __instance.ShootThunderFan(Globals.GetRotatedCircleVector(__instance.shootPositions, index, -__instance.moveVector));
                 Note(fan);
             }
             fan.Place = __instance.transform.position;
             fan.Way = -__instance.moveVector;
-            fan.Index = Index(__instance);
-            fan.Places = Places(__instance);
+            fan.Index = __instance.shootIndex;
+            fan.Places = __instance.shootPositions;
             fan.Wizard = __instance.parentEntity;
             fan.Object = __instance.parentObject;
-            fan.Info = Info(__instance);
+            fan.Info = __instance.shootAtkInfo;
             // The flight can end at the beginning of FixedUpdate, which would then shoot one more.
-            Clock(__instance).IsRunning = true;
+            __instance.shootStopwatch.IsRunning = true;
             fan.OverIn = Time.frameCount;
             if (!NetManager.IsHost && fan.Count.IsTold) Settle(fan);
         }
@@ -198,7 +187,7 @@ namespace WolMultiplayer
         }
 
         // Also of one that is gone by now.
-        internal static bool HasStreamed(Projectile bolt) => bolt is ThunderFanProjectile one && !ReferenceEquals(Stream(one), null);
+        internal static bool HasStreamed(Projectile bolt) => bolt is ThunderFanProjectile one && !ReferenceEquals(one.currentLS, null);
 
         /// <summary>Guest: the host's ball has ended.</summary>
         internal static void HostsBallOver(ShotTarget word)
@@ -252,7 +241,7 @@ namespace WolMultiplayer
                     there.position = fan.Place;
                     Object.Destroy(there.gameObject, StaysSec);
                 }
-                Back(bolt) = there;
+                bolt.empTrans = there;
             }
         }
 
@@ -261,9 +250,9 @@ namespace WolMultiplayer
         {
             var info = bolt.attackBox.atkInfo;
             if (info == null) return;
-            var stream = LightningStream.Create(EndedAt(bolt), to, info.skillCategory, info.skillID, StreamLevel, null, 1);
+            var stream = LightningStream.Create(bolt.currentPosition, to, info.skillCategory, info.skillID, StreamLevel, null, 1);
             stream.attack.SetAttackInfo(info.skillCategory, info.skillID, StreamLevel, info.isUltimate);
-            Stream(bolt) = stream;
+            bolt.currentLS = stream;
         }
 
         // As ThunderFanBall.ShootThunderFan does it, but the ball is gone.

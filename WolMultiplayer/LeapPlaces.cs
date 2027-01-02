@@ -28,9 +28,6 @@ namespace WolMultiplayer
             public bool Begun;
             public readonly LeapGlide Glide = new LeapGlide();
         }
-
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> From = AccessTools.FieldRefAccess<ThrownItem, Vector2>("startPosition");
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> To = AccessTools.FieldRefAccess<ThrownItem, Vector2>("targetPosition");
         private static readonly Waiting?[] _waiting = new Waiting?[NetManager.MaxSlots]; // null: nothing to do
 
         private const float WaitSec = 1f; // a friend's cast may come here after the word
@@ -38,24 +35,21 @@ namespace WolMultiplayer
         // Places that these keep in the cast for a later throw, and by which they go down. The first is where the cast comes down, the same all through it; all are moved with the flight.
         private static readonly Dictionary<System.Type, FieldInfo[]> Kept = new Dictionary<System.Type, FieldInfo[]>
         {
-            { typeof(Player.UseWindSlam), Fields(typeof(Player.UseWindSlam), "ultStartPos", "ultEndPos") }, // the signature; the ordinary one goes by startPosition (GoalOf)
-            { typeof(Player.UseThunderDrop), Fields(typeof(Player.UseThunderDrop), "dropPosition") },
-            { typeof(Player.UseWaterSlam), Fields(typeof(Player.UseWaterSlam), "targetPosition") },
+            { typeof(Player.UseWindSlam), Fields(typeof(Player.UseWindSlam), nameof(Player.UseWindSlam.ultStartPos), nameof(Player.UseWindSlam.ultEndPos)) }, // the signature; the ordinary one goes by startPosition (GoalOf)
+            { typeof(Player.UseThunderDrop), Fields(typeof(Player.UseThunderDrop), nameof(Player.UseThunderDrop.dropPosition)) },
+            { typeof(Player.UseWaterSlam), Fields(typeof(Player.UseWaterSlam), nameof(Player.UseWaterSlam.targetPosition)) },
         };
         // These fly by a clock of their own, in 0.125 s, and are no ThrownItem. The host tells of them too, for where they begin; in so short a flight nothing is led over.
         private static readonly Dictionary<System.Type, FieldInfo> ByOwnClock = new Dictionary<System.Type, FieldInfo>
         {
-            { typeof(Player.UseChaosDrop), Fields(typeof(Player.UseChaosDrop), "dropPos")[0] },
-            { typeof(Player.TeleStrikeState), Fields(typeof(Player.TeleStrikeState), "endPosition")[0] },
+            { typeof(Player.UseChaosDrop), Fields(typeof(Player.UseChaosDrop), nameof(Player.UseChaosDrop.dropPos))[0] },
+            { typeof(Player.TeleStrikeState), Fields(typeof(Player.TeleStrikeState), nameof(Player.TeleStrikeState.endPosition))[0] },
         };
         // A vine leaps to whom it touched, which has words of its own; Whirlpool is steered all the way.
         private static readonly HashSet<System.Type> Otherwise = new HashSet<System.Type> { typeof(Player.UseVineJump), typeof(Player.UseWhirlpool) };
-        private static readonly FieldInfo Start = AccessTools.DeclaredField(typeof(Player.BaseJumpState), "startPosition");
-        private static readonly FieldInfo Field = AccessTools.DeclaredField(typeof(Player.UseThunderDrop), "lightningField") ?? throw new System.MissingFieldException("UseThunderDrop", "lightningField");
         private static readonly Vector2[] _began = new Vector2[NetManager.MaxSlots]; // host: where the last cast of each wizard began
         private static readonly KeyValuePair<CastId, Vector2>?[] _hostBegan = new KeyValuePair<CastId, Vector2>?[NetManager.MaxSlots]; // guest: the same, by the last word
         private static readonly KeyValuePair<CastId, Vector2>?[] _hostLands = new KeyValuePair<CastId, Vector2>?[NetManager.MaxSlots]; // guest: where the last leap of each came down there, or will
-        private static readonly AccessTools.FieldRef<Player.BaseJumpState, bool> HasLanded = AccessTools.FieldRefAccess<Player.BaseJumpState, bool>("hasLanded");
         private static readonly CastId[] _flew = new CastId[NetManager.MaxSlots]; // guest: the last cast of each wizard that carried it off here
         private static readonly CastId[] _told = new CastId[NetManager.MaxSlots]; // host: the last leap of each wizard that the guests were told of
 
@@ -73,7 +67,7 @@ namespace WolMultiplayer
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(652, "leaps go where the host's do", Tick); // the word is done at 651
 
         // Every cast calls it before it asks where its wizard is. After AttackDice, which gives the cast its number.
-        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "BaseOnEnter"),
+        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.BaseOnEnter)),
             postfix: new HarmonyMethod(typeof(LeapPlaces), nameof(Begins)) { priority = Priority.Last });
 
         private static void Begins(Player.SkillState __instance)
@@ -107,15 +101,15 @@ namespace WolMultiplayer
 
         /// <summary>Host: where the leap of this wizard comes down. (0, 0), which no leap hits by chance: it is on none.</summary>
         internal static Vector2 LandsAt(Player? wizard) =>
-            RefusedCasts.FlightOf(wizard?.fsm?.currentState as Player.SkillState) is ThrownItem flight ? To(flight) : Vector2.zero;
+            RefusedCasts.FlightOf(wizard?.fsm?.currentState as Player.SkillState) is ThrownItem flight ? flight.targetPosition : Vector2.zero;
 
         // Where this cast comes down on this screen; null: that is not settled yet, or it does not leap.
         private static Vector2? GoalOf(Player.SkillState? cast)
         {
             if (cast == null || Otherwise.Contains(cast.GetType())) return null;
-            if (cast is Player.UseWindSlam && !cast.isUltimate) return (Vector2)Start.GetValue(cast);
+            if (cast is Player.UseWindSlam && !cast.isUltimate) return ((Player.BaseJumpState)cast).startPosition;
             if (Kept.TryGetValue(cast.GetType(), out var kept)) return (Vector2)kept[0].GetValue(cast);
-            return RefusedCasts.FlightOf(cast) is ThrownItem flight ? To(flight) : (Vector2?)null;
+            return RefusedCasts.FlightOf(cast) is ThrownItem flight ? flight.targetPosition : (Vector2?)null;
         }
 
         // The same, also for those by their own clock.
@@ -126,7 +120,7 @@ namespace WolMultiplayer
         internal static Vector2 HeadsFor(Player wizard)
         {
             var now = wizard.fsm?.currentState as Player.SkillState;
-            return now is Player.UseThunderDrop && Field.GetValue(now) is ParticleEffect field && field != null ? (Vector2)field.transform.position : WayOf(now) ?? Vector2.zero;
+            return now is Player.UseThunderDrop && ((Player.UseThunderDrop)now).lightningField is ParticleEffect field && field != null ? (Vector2)field.transform.position : WayOf(now) ?? Vector2.zero;
         }
 #endif
 
@@ -161,7 +155,7 @@ namespace WolMultiplayer
             Vector2 at = wizard.transform.position;
             if (_hostLands[slot] is KeyValuePair<CastId, Vector2> lands && lands.Key.Equals(CastOf(wizard, slot, now)))
                 return LeapGlide.FallsBeforeTheNews(true, Vector2.Distance(at, lands.Value), PitReturn.IsPitAt(lands.Value), false);
-            return Otherwise.Contains(now.GetType()) && HasLanded((Player.BaseJumpState)now)
+            return Otherwise.Contains(now.GetType()) && ((Player.BaseJumpState)now).hasLanded
                 && LeapGlide.FallsBeforeTheNews(false, 0f, false, Around.All(by => PitReturn.IsPitAt(at + LeapGlide.Least * by)));
         }
 
@@ -185,7 +179,7 @@ namespace WolMultiplayer
                 var wizard = wizards[slot];
                 var now = wizard == null ? null : wizard.fsm?.currentState as Player.SkillState;
 #if DEBUG
-                if (RefusedCasts.FlightOf(now) is ThrownItem any) Lands[slot] = To(any);
+                if (RefusedCasts.FlightOf(now) is ThrownItem any) Lands[slot] = any.targetPosition;
 #endif
                 if (NetManager.IsHost) Tell(slot, wizard, now);
                 else
@@ -220,14 +214,14 @@ namespace WolMultiplayer
             Vector2 by = one.Glide.Step(Time.deltaTime);
             if (RefusedCasts.FlightOf(now) is ThrownItem flight)
             {
-                From(flight) += by;
-                To(flight) += by;
+                flight.startPosition += by;
+                flight.targetPosition += by;
                 AxeLanding.CountsToTheEnd(flight);
             }
-            if (now is Player.BaseJumpState) Start.SetValue(now, (Vector2)Start.GetValue(now) + by);
+            if (now is Player.BaseJumpState) ((Player.BaseJumpState)now).startPosition = ((Player.BaseJumpState)now).startPosition + by;
             if (Kept.TryGetValue(now.GetType(), out var kept))
                 foreach (var place in kept) place.SetValue(now, (Vector2)place.GetValue(now) + by);
-            if (now is Player.UseThunderDrop && Field.GetValue(now) is ParticleEffect field && field != null) field.transform.position += (Vector3)by; // it lies where the drop will strike
+            if (now is Player.UseThunderDrop && ((Player.UseThunderDrop)now).lightningField is ParticleEffect field && field != null) field.transform.position += (Vector3)by; // it lies where the drop will strike
             if (one.Glide.Active || Time.deltaTime <= 0f) return true;
             ThrottledLog.Info("leap-glides", $"[Meets] P{slot}'s leap went elsewhere on this screen: it lands at the host's place {one.HostLands}", burst: 5);
             return false;

@@ -45,24 +45,20 @@ namespace WolMultiplayer.Diagnostics
         private static bool _claims;        // a bar gets its wizard
         private const float ClocksDiffer = 0.3f;
         private static float _clocksApart; // unscaledTime minus the real time, as the last frame had it
-
-        private static readonly AccessTools.FieldRef<LowerHUD, EquipMenu> EquipmentOf = AccessTools.FieldRefAccess<LowerHUD, EquipMenu>("equipMenu");
-        private static AccessTools.FieldRef<AudioSource[]>? _sources;
-        private static AccessTools.FieldRef<SoundManager.AudioWithDistVar[]>? _places;
+        private static bool _added;
 
         // The methods are static: no __instance.
         internal static void AddTo(Harmony harmony)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(SoundRecorder), name);
-            harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"),
+            harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)),
                 prefix: Own(nameof(PlaceBegins)), postfix: Own(nameof(PlayedAt)), finalizer: Own(nameof(PlaceEnds)));
-            harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), postfix: Own(nameof(Played)));
-            harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayIfNotPlaying"), prefix: Own(nameof(LoopBegins)), finalizer: Own(nameof(LoopEnds)));
-            harmony.Patch(AccessTools.Method(typeof(LowerHUD), "Claim"), prefix: Own(nameof(ClaimBegins)), finalizer: Own(nameof(ClaimEnds)));
-            harmony.Patch(AccessTools.Method(typeof(EquipMenu), "LoadEquipMenu"), prefix: Own(nameof(PanelLoads)), finalizer: Own(nameof(PanelLoaded)));
-            harmony.Patch(AccessTools.Method(typeof(LowerHUD), "SetEquipMenuStatus"), prefix: Own(nameof(PanelTurns)), finalizer: Own(nameof(PanelTurned)));
-            _sources = AccessTools.StaticFieldRefAccess<AudioSource[]>(AccessTools.Field(typeof(SoundManager), "audioSources"));
-            _places = AccessTools.StaticFieldRefAccess<SoundManager.AudioWithDistVar[]>(AccessTools.Field(typeof(SoundManager), "audioWithDistVars"));
+            harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), postfix: Own(nameof(Played)));
+            harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayIfNotPlaying)), prefix: Own(nameof(LoopBegins)), finalizer: Own(nameof(LoopEnds)));
+            harmony.Patch(AccessTools.Method(typeof(LowerHUD), nameof(LowerHUD.Claim)), prefix: Own(nameof(ClaimBegins)), finalizer: Own(nameof(ClaimEnds)));
+            harmony.Patch(AccessTools.Method(typeof(EquipMenu), nameof(EquipMenu.LoadEquipMenu)), prefix: Own(nameof(PanelLoads)), finalizer: Own(nameof(PanelLoaded)));
+            harmony.Patch(AccessTools.Method(typeof(LowerHUD), nameof(LowerHUD.SetEquipMenuStatus)), prefix: Own(nameof(PanelTurns)), finalizer: Own(nameof(PanelTurned)));
+            _added = true;
         }
 
         /// <summary>Whoever asks for a sound that goes on. A part for each method: together they would stop the picture.</summary>
@@ -116,7 +112,7 @@ namespace WolMultiplayer.Diagnostics
         private static void PanelLoads(EquipMenu __instance, out bool __state)
         {
             __state = _byOwnPanel;
-            _byOwnPanel |= _ownPanel != null && EquipmentOf(_ownPanel) == __instance;
+            _byOwnPanel |= _ownPanel != null && _ownPanel.equipMenu == __instance;
         }
 
         private static void PanelLoaded(bool __state) => _byOwnPanel = __state;
@@ -205,11 +201,11 @@ namespace WolMultiplayer.Diagnostics
         {
             _clocksApart = Time.unscaledTime - Time.realtimeSinceStartup;
             if (!ReferenceEquals(_track, MusicSync.Asked) && _track != MusicSync.Asked) SyncRecorder.MusicAsked(_track = MusicSync.Asked);
-            if (now < _nextLook || _sources == null || LoadingScreen.loading) return;
+            if (now < _nextLook || !_added || LoadingScreen.loading) return;
             _nextLook = now + LookInterval;
             _staying.Clear();
-            var sources = _sources();
-            var places = _places!();
+            var sources = SoundManager.audioSources;
+            var places = SoundManager.audioWithDistVars;
             for (int i = 0; sources != null && places != null && i < sources.Length; i++)
             {
                 var source = sources[i];

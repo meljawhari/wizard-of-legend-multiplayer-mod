@@ -25,7 +25,7 @@ namespace WolMultiplayer.AutoTest
             _armed = true;
             if (_patched) return;
             _patched = true;
-            F4Patches.Harmony.Patch(AccessTools.PropertyGetter(typeof(LayoutGenerator), "ConnectionsExist"), postfix: new HarmonyMethod(typeof(LayoutThrownAway), nameof(DoNotExist)));
+            F4Patches.Harmony.Patch(AccessTools.PropertyGetter(typeof(LayoutGenerator), nameof(LayoutGenerator.ConnectionsExist)), postfix: new HarmonyMethod(typeof(LayoutThrownAway), nameof(DoNotExist)));
         }
 
         // The game asks in each frame while it builds the rooms.

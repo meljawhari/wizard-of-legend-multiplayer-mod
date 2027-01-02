@@ -13,24 +13,19 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class LastBossPuppet
     {
-        private static readonly AccessTools.FieldRef<FinalBoss, Dictionary<string, ElementType>> Elements =
-            AccessTools.FieldRefAccess<FinalBoss, Dictionary<string, ElementType>>("skillEleDict");
-        private static readonly MethodInfo EmitElement = AccessTools.Method(typeof(FinalBoss), "EmitElement");
-
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss), "TransitionToNextState"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss), nameof(FinalBoss.TransitionToNextState)),
                 prefix: new HarmonyMethod(typeof(LastBossPuppet), nameof(NextStatePrefix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossHurtState), "ExitTransition"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossHurtState), nameof(FinalBoss.FinalBossHurtState.ExitTransition)),
                 prefix: new HarmonyMethod(typeof(LastBossPuppet), nameof(EvadePrefix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossReadyState), "OnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossReadyState), nameof(FinalBoss.FinalBossReadyState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(LastBossPuppet), nameof(TakesHisStance)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossDeadState), "OnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossDeadState), nameof(FinalBoss.FinalBossDeadState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(LastBossPuppet), nameof(HostsFalls)));
         }
 
         private const string Outline = "_OutlineColor", OutlineInside = "_OutlineColor2";
-        private static readonly AccessTools.FieldRef<Enemy, Coroutine> FadesIn = AccessTools.FieldRefAccess<Enemy, Coroutine>("armorFlashInCoroutine");
         private static bool _glowedBefore; // there is only one of him
 
         private static void OnSessionEnd() => _glowedBefore = false;
@@ -51,7 +46,7 @@ namespace WolMultiplayer
         {
             bool formsFollow = boss.chaosMode || boss.superModeAvailable && !boss.superMode;
             if (boss.spriteRenderer == null || !(BossForms.GlowsOn(formsFollow, before, _glowedBefore, stoodMs) is bool glows)) return;
-            ref var fadesIn = ref FadesIn(boss);
+            ref var fadesIn = ref boss.armorFlashInCoroutine;
             if (fadesIn != null) boss.StopCoroutine(fadesIn);
             fadesIn = null!;
             var look = boss.spriteRenderer.material;
@@ -78,13 +73,7 @@ namespace WolMultiplayer
             return false;
         }
 
-        private static readonly AccessTools.FieldRef<FinalBoss, ChaosBarrier> Barrier = AccessTools.FieldRefAccess<FinalBoss, ChaosBarrier>("chaosBarrier");
-        private static readonly AccessTools.FieldRef<FinalBoss.FinalBossChaosShieldState, NumVarStatMod> ShieldMod =
-            AccessTools.FieldRefAccess<FinalBoss.FinalBossChaosShieldState, NumVarStatMod>("shieldMod");
-
-        private static readonly MethodInfo ShowAfterDash = AccessTools.Method(typeof(FinalBoss.FinalBossDashState), "ToggleColliders");
-
-        internal static bool HasBarrier(FinalBoss boss) => Barrier(boss) != null;
+        internal static bool HasBarrier(FinalBoss boss) => boss.chaosBarrier != null;
 
         // Before the host's state starts: he takes the armor off or on before he changes state.
         /// <param name="shield">What is left of his shield now, which can be less than when the state began.</param>
@@ -92,7 +81,7 @@ namespace WolMultiplayer
         internal static void Prepare(FinalBoss boss, EnemyStateEntry entry, int shield, bool first)
         {
             // A dash that is over at once never runs here, and its end is what shows him and makes him airborne.
-            if (BossForms.AfterADash(boss.superMode, entry.State)) ShowAfterDash.Invoke(boss.fsm.GetState("Dash"), new object[] { true });
+            if (BossForms.AfterADash(boss.superMode, entry.State)) ((FinalBoss.FinalBossDashState)boss.fsm.GetState("Dash")).ToggleColliders(true);
             if (EnemyArmor.IsOff(boss) != entry.ArmorOff) SetArmor(boss, entry.ArmorOff, first);
             // It is off since his last great attack, but the game shows it breaking after each (attack-meets-4 2026-12-30_15-44-35, 436.4 s).
             else if (!first && entry.ArmorOff && BossForms.BreaksAgain(boss.chaosMode, boss.fsm.currentState is Boss.BossUltimateState, entry.State)) SetArmor(boss, true, false);
@@ -135,12 +124,12 @@ namespace WolMultiplayer
             Plugin.Log.LogInfo($"[EnemySync] The last boss has a shield of {shield} on the host and none here; put right");
             boss.AllowKnockback(false);
             var stat = boss.health.shieldStat;
-            stat.AddMod(ShieldMod((FinalBoss.FinalBossChaosShieldState)boss.fsm.GetState(BossForms.Shielding)));
+            stat.AddMod(((FinalBoss.FinalBossChaosShieldState)boss.fsm.GetState(BossForms.Shielding)).shieldMod);
             stat.CurrentValue = shield; // could not be more than its maximum until now
             // Among his things, as in the game: his fall ends it with them. Elsewhere it went on around him in his next form, with a body of its own that no dash
             // takes away, and pushed the guest's own wizard two units along the wall (boss-sync-last1 2026-12-28_21-07-31, 20.5 s).
             var barrier = Globals.ChaosInst<ChaosBarrier>(ChaosBarrier.Prefab, boss.bossObjects, boss.transform.position);
-            Barrier(boss) = barrier;
+            boss.chaosBarrier = barrier;
             barrier.Initialize(boss.transform, boss.health, boss);
             boss.ToggleShieldHurtBox(true); // the large one
         }
@@ -148,7 +137,7 @@ namespace WolMultiplayer
         /// <summary>The solid body that the last boss's barrier has while it is up. Null: none is.</summary>
         internal static Collider2D? BodyOfBarrier(Entity enemy)
         {
-            var barrier = enemy is FinalBoss boss ? Barrier(boss) : null;
+            var barrier = enemy is FinalBoss boss ? boss.chaosBarrier : null;
             var body = barrier != null ? barrier.GetComponentInChildren<CapsuleCollider2D>() : null;
             return body != null ? body : null;
         }
@@ -165,8 +154,8 @@ namespace WolMultiplayer
         // The colours of the element, which the game shows as such an attack starts.
         internal static void ShowElement(FinalBoss boss, string state)
         {
-            if (!boss.chaosMode && !boss.superMode && Elements(boss).TryGetValue(state, out var element))
-                EmitElement.Invoke(boss, new object[] { element });
+            if (!boss.chaosMode && !boss.superMode && boss.skillEleDict.TryGetValue(state, out var element))
+                boss.EmitElement(element);
         }
     }
 }

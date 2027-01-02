@@ -59,9 +59,9 @@ namespace WolMultiplayer.AutoTest
         {
             GuestClaims.BelieveAll = true;
             _running = this;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WhirlingAxe), "ThrowAxe"), prefix: new HarmonyMethod(typeof(ThrowsLandProof), nameof(AxeThrown)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), "OnLanding"), prefix: new HarmonyMethod(typeof(ThrowsLandProof), nameof(Lands)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderAnchor), "ShootLightningStream"), postfix: new HarmonyMethod(typeof(ThrowsLandProof), nameof(Bolt)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(WhirlingAxe), nameof(WhirlingAxe.ThrowAxe)), prefix: new HarmonyMethod(typeof(ThrowsLandProof), nameof(AxeThrown)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), nameof(ThrownItem.OnLanding)), prefix: new HarmonyMethod(typeof(ThrowsLandProof), nameof(Lands)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderAnchor), nameof(ThunderAnchor.ShootLightningStream)), postfix: new HarmonyMethod(typeof(ThrowsLandProof), nameof(Bolt)));
             ThrowLanding.Corrected = ThrowLanding.InTheLastMoment = 0;
             ThrowLanding.AtTheLastMoment = false;
             ThrowLanding.Lie = test.IsHostRole ? 1f : HalfOf;
@@ -128,13 +128,12 @@ namespace WolMultiplayer.AutoTest
 
         private const string Rises = "anchor-rises", GoRises = "rises";
         private const float BoltsSec = 6.5f; // from the cast until the last bolt is long over
-        private static readonly AccessTools.FieldRef<ThunderAnchor, LightningStream> StreamOf = AccessTools.FieldRefAccess<ThunderAnchor, LightningStream>("currentLS");
         private int _bolts;
         private bool _rises, _fell, _rose;
 
         private static void Bolt(ThunderAnchor __instance)
         {
-            if (_running != null && _running._rises && !_running._before.Contains(__instance.GetInstanceID()) && StreamOf(__instance) != null) _running._bolts++;
+            if (_running != null && _running._rises && !_running._before.Contains(__instance.GetInstanceID()) && __instance.currentLS != null) _running._bolts++;
         }
 
         private IEnumerator GetsUp()

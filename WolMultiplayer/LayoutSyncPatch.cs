@@ -11,7 +11,7 @@ namespace WolMultiplayer
 {
     // ── PlaceTileGrid: record on host, override roomConnOffset on client ──────
 
-    [HarmonyPatch(typeof(LayoutGenerator), "PlaceTileGrid")]
+    [HarmonyPatch(typeof(LayoutGenerator), nameof(LayoutGenerator.PlaceTileGrid))]
     internal static class PlaceTileGridSyncPatch
     {
         // Host: record the final placement after PlaceTileGrid succeeds.
@@ -21,7 +21,7 @@ namespace WolMultiplayer
             if (!__result) return;
             if (!NetManager.IsHost) return;
 
-            var offset = (IntVec2)AccessTools.Field(typeof(LayoutGenerator), "roomConnOffset").GetValue(null);
+            var offset = LayoutGenerator.roomConnOffset;
             LayoutReplay.RecordPlacement(givenStub.name, offset.x, offset.y, (int)givenDirection, isRoom);
         }
 
@@ -55,7 +55,7 @@ namespace WolMultiplayer
 
     // ── StartGenerator: begin recording on host, replace with replay on client ─
 
-    [HarmonyPatch(typeof(LayoutGenerator), "StartGenerator")]
+    [HarmonyPatch(typeof(LayoutGenerator), nameof(LayoutGenerator.StartGenerator))]
     internal static class StartGeneratorSyncPatch
     {
         private static int _attempts; // host: at the floor that is being built
@@ -96,12 +96,12 @@ namespace WolMultiplayer
             SpawnSync.ClientGenActive = true;
             SpawnSync.ClientLevelReady = false;
             Func<bool> current = GuestFloor.StartGenerating();
-            AccessTools.Field(typeof(LayoutGenerator), "currentMonobehaviour").SetValue(null, givenMono);
-            AccessTools.Field(typeof(LayoutGenerator), "currentTileGrid").SetValue(null, tileGrid);
+            LayoutGenerator.currentMonobehaviour = givenMono;
+            LayoutGenerator.currentTileGrid = tileGrid;
             LayoutGenerator.isGenerating = true;
 
             // SetGenerationVars sets up roomContainer/hallContainer and clears lists.
-            AccessTools.Method(typeof(LayoutGenerator), "SetGenerationVars").Invoke(null, null);
+            LayoutGenerator.SetGenerationVars();
 
             // LoadRoomData is idempotent; start it so stubs are available.
             givenMono.StartCoroutine(LayoutGenerator.LoadRoomData(givenMono));
@@ -115,10 +115,8 @@ namespace WolMultiplayer
 
         static IEnumerator ReplayCoroutine()
         {
-            var roomDataLoadedField = AccessTools.Field(typeof(LayoutGenerator), "roomDataLoaded");
-
             // Wait for room stub data and layout message from host.
-            while (!(bool)roomDataLoadedField.GetValue(null) || !GuestFloor.HasLayout)
+            while (!LayoutGenerator.roomDataLoaded || !GuestFloor.HasLayout)
                 yield return null;
 
             var records    = LayoutSerializer.Deserialize(GuestFloor.Layout);
@@ -129,22 +127,13 @@ namespace WolMultiplayer
             {
                 Level.resetUsedRooms = false;
                 LayoutGenerator.ClearLists();
-                var createdList = (List<RoomStub>)AccessTools.Field(typeof(LayoutGenerator), "createdRoomsList").GetValue(null);
+                var createdList = LayoutGenerator.createdRoomsList;
                 createdList.Clear();
-                var mainMisc = (List<RoomStub>)AccessTools.Field(typeof(LayoutGenerator), "mainMiscList").GetValue(null);
-                AccessTools.Field(typeof(LayoutGenerator), "availableMiscList").SetValue(null, new List<RoomStub>(mainMisc));
+                var mainMisc = LayoutGenerator.mainMiscList;
+                LayoutGenerator.availableMiscList = new List<RoomStub>(mainMisc);
             }
             var mapStart = LayoutGenerator.mapStart;
             Level.startPosition = new Vector2(mapStart.y, -mapStart.x) + new Vector2(12f, -14f);
-
-            // Cache reflected methods used in the loop.
-            var placeRoomMethod = AccessTools.Method(typeof(LayoutGenerator), "PlaceRoom",
-                new[] { typeof(IntVec2), typeof(MapDirections), typeof(RoomStub), typeof(bool) });
-            var placeHallMethod = AccessTools.Method(typeof(LayoutGenerator), "PlaceHallway",
-                new[] { typeof(IntVec2), typeof(MapDirections), typeof(RoomStub) });
-            var getOppMethod    = AccessTools.Method(typeof(LayoutGenerator), "GetOppositeDirection");
-            var fillMethod      = AccessTools.Method(typeof(LayoutGenerator), "FillMissedConnections");
-            var removeMethod    = AccessTools.Method(typeof(LayoutGenerator), "RemoveExtraConnectionsFromSectionList");
 
             // A dummy startPosition — roomConnOffset is always overridden by our transpiler
             // so the value passed as startPosition does not affect tile placement.
@@ -166,15 +155,15 @@ namespace WolMultiplayer
                 // PlaceRoom computes: incomingPlaceRoomDir = GetOppositeDirection(givenDirection).
                 // So to reproduce the same incomingPlaceRoomDir we must pass its opposite back.
                 var recordedDir = (MapDirections)rec.Direction;
-                var callDir     = (MapDirections)getOppMethod.Invoke(null, new object[] { recordedDir });
+                var callDir     = LayoutGenerator.GetOppositeDirection(recordedDir);
 
                 LayoutReplay.SetPendingOffset(new IntVec2(rec.RowOffset, rec.ColOffset));
 
                 bool ok;
                 if (rec.IsRoom)
-                    ok = (bool)placeRoomMethod.Invoke(null, new object[] { fakeStart, callDir, stub, false });
+                    ok = LayoutGenerator.PlaceRoom(fakeStart, callDir, stub, false);
                 else
-                    ok = (bool)placeHallMethod.Invoke(null, new object[] { fakeStart, callDir, stub });
+                    ok = LayoutGenerator.PlaceHallway(fakeStart, callDir, stub);
 
                 if (!ok)
                 {
@@ -189,10 +178,10 @@ namespace WolMultiplayer
             }
 
             // Deterministic post-processing (same as end of GenerateLayout).
-            fillMethod.Invoke(null, null);
-            removeMethod.Invoke(null, new object[] { Level.GridRoomTupleList, new IntVec2(4, 2) });
+            LayoutGenerator.FillMissedConnections();
+            LayoutGenerator.RemoveExtraConnectionsFromSectionList(Level.GridRoomTupleList, new IntVec2(4, 2));
 
-            Level.tileGrid                = (TileGrid)AccessTools.Field(typeof(LayoutGenerator), "currentTileGrid").GetValue(null);
+            Level.tileGrid                = LayoutGenerator.currentTileGrid;
             LayoutGenerator.isGenerating  = false;
             Plugin.Log.LogInfo($"[LayoutSync] Layout replay complete. failed={failCount}/{records.Count} " +
                 $"rooms={Level.GridRoomTupleList.Count} halls={Level.GridHallTupleList.Count}");
@@ -201,21 +190,22 @@ namespace WolMultiplayer
         // Search all LayoutGenerator collections for a stub by name.
         static RoomStub? FindStub(string name)
         {
-            foreach (string fn in _singletonFields)
+            foreach (var s in new[]
             {
-                var s = AccessTools.Field(typeof(LayoutGenerator), fn).GetValue(null) as RoomStub;
+                LayoutGenerator.startRoom, LayoutGenerator.exitRoom, LayoutGenerator.itemStoreRoom, LayoutGenerator.skillStoreRoom,
+                LayoutGenerator.cursedStoreRoom, LayoutGenerator.shufflerRoom, LayoutGenerator.doctorRoom, LayoutGenerator.collectorRoom,
+                LayoutGenerator.tailorRoom, LayoutGenerator.bankerRoom, LayoutGenerator.pinataRoom, LayoutGenerator.partyRoom,
+                LayoutGenerator.nsHallway, LayoutGenerator.ewHallway
+            })
                 if (s != null && s.name == name) return s;
-            }
-            foreach (string fn in _dictFields)
+            foreach (var dict in new[] { LayoutGenerator.mainRoomDict, LayoutGenerator.mainHallwayDict, LayoutGenerator.mainFloorPlanDict, LayoutGenerator.mainEndRoomDict })
             {
-                var dict = AccessTools.Field(typeof(LayoutGenerator), fn).GetValue(null)
-                    as Dictionary<MapDirections, List<RoomStub>>;
                 if (dict == null) continue;
                 foreach (var list in dict.Values)
                     foreach (var s in list)
                         if (s != null && s.name == name) return s;
             }
-            var misc = AccessTools.Field(typeof(LayoutGenerator), "mainMiscList").GetValue(null)
+            var misc = LayoutGenerator.mainMiscList
                 as List<RoomStub>;
             if (misc != null)
                 foreach (var s in misc)
@@ -223,23 +213,11 @@ namespace WolMultiplayer
             return null;
         }
 
-        static readonly string[] _singletonFields =
-        {
-            "startRoom", "exitRoom", "itemStoreRoom", "skillStoreRoom",
-            "cursedStoreRoom", "shufflerRoom", "doctorRoom", "collectorRoom",
-            "tailorRoom", "bankerRoom", "pinataRoom", "partyRoom",
-            "nsHallway", "ewHallway"
-        };
-
-        static readonly string[] _dictFields =
-        {
-            "mainRoomDict", "mainHallwayDict", "mainFloorPlanDict", "mainEndRoomDict"
-        };
     }
 
     // Host: the layout is final here, and the slow part of the generation is still to come. The
     // guests get it now and decorate at the same time. An attempt that the game gives up never gets here.
-    [HarmonyPatch(typeof(TileGrid), "FinalizeTerrain")]
+    [HarmonyPatch(typeof(TileGrid), nameof(TileGrid.FinalizeTerrain))]
     internal static class LayoutSendPatch
     {
         [HarmonyPrefix]
@@ -261,7 +239,7 @@ namespace WolMultiplayer
     // share a scene name, so the game's own check for that does not notice.
     // It also waits for the host's final terrain, which the host has only after its decorations:
     // right before InitLayerVertices, where TerrainSyncPatch applies it.
-    [HarmonyPatch(typeof(LevelGenerator), "Generate")]
+    [HarmonyPatch(typeof(LevelGenerator), nameof(LevelGenerator.Generate))]
     internal static class GuestGeneratePatch
     {
         // The coroutine's own counter: which part of LevelGenerator.Generate runs next.

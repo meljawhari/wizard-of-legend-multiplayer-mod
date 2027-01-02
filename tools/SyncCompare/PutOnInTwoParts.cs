@@ -17,6 +17,15 @@ namespace SyncCompare
             for (int i = 1; i < all.Count; i++)
             {
                 Shown first = all[i - 1], second = all[i];
+                // Before anything is paired: the archer of last-shots-3 2027-01-02_13-07-46 (67.9 s) began its attack anew at once, and the piece from 0.40 on lay nearer to the host's next draw (119 ms)
+                // than the guest's own next one did (133), so the two were held against each other: 0.40 against 0.00.
+                if (first.R.F[0] == second.R.F[0] && SetToItsArrowsAfterALongFrame(key, first, second, others, game, out double uncounted))
+                {
+                    all[i - 1] = Together(first, second, uncounted);
+                    all.RemoveAt(i--);
+                    By(second.R, true, "SetToItsArrowsAfterALongFrame");
+                    continue;
+                }
                 if (!SetOnAfterAGlimpse(first, second) || StateIn(game, key, first) is not { } state || StateIn(game, key, second) != state) continue;
                 if (!others.Exists(whole => Math.Abs(whole.Began - first.Began) <= within && StateIn(otherGame, key, whole)?.F[0] == state.F[0] && WasSetOnAlike(whole, first, second))) continue;
                 all[i - 1] = Together(first, second);
@@ -46,11 +55,12 @@ namespace SyncCompare
 
         private static double RoundedMs(Shown one) => 0.01 * one.WholeMs; // how far it was is written with two digits
 
-        private static Shown Together(Shown first, Shown second)
+        // uncountedMs: what the recorder counted for neither of them.
+        private static Shown Together(Shown first, Shown second, double uncountedMs = 0)
         {
             static string Text(double value) => value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
             var f = (string[])second.R.F.Clone();
-            double ms = first.GameMs + second.GameMs;
+            double ms = first.GameMs + second.GameMs + uncountedMs;
             f[1] = first.R.F[1];
             f[3] = Text(ms);
             f[4] = Text(second.R.T - first.Began);

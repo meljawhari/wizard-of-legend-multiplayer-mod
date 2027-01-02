@@ -69,15 +69,15 @@ namespace WolMultiplayer.AutoTest
             _nobodyLeft = _nobodyNow = _nobodyForMage = false;
             var volley = typeof(Mage.BaseSpreadShotState);
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(LastShotsProof), name);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(volley, "OnEnter"), prefix: Own(nameof(VolleyBegins)), finalizer: Own(nameof(HasAsked)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(volley, "ExecuteSkill"), prefix: Own(nameof(VolleyGoesOn)), finalizer: Own(nameof(HasAsked)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(volley, "FireAllProjectiles"), postfix: Own(nameof(VolleyFlies)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy), "HandleExtraSkills"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(volley, nameof(global::Mage.BaseSpreadShotState.OnEnter)), prefix: Own(nameof(VolleyBegins)), finalizer: Own(nameof(HasAsked)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(volley, nameof(global::Mage.BaseSpreadShotState.ExecuteSkill)), prefix: Own(nameof(VolleyGoesOn)), finalizer: Own(nameof(HasAsked)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(volley, nameof(global::Mage.BaseSpreadShotState.FireAllProjectiles)), postfix: Own(nameof(VolleyFlies)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy), nameof(Enemy.HandleExtraSkills)),
                 prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(AsksForSkills)) { priority = Priority.First }, finalizer: new HarmonyMethod(typeof(LastShotsProof), nameof(HasAsked)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(GameController), "AllPlayersDead"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(AllDead)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.AllPlayersDead)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(AllDead)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyTarget), nameof(EnemyTarget.NobodyStands)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(AllDead)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Entity), "GetClosestTarget"), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(NobodyThere)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), "ReleaseProjectile"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Entity), nameof(Entity.GetClosestTarget)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(NobodyThere)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Archer.ArcherAttackSkillState), nameof(Archer.ArcherAttackSkillState.ReleaseProjectile)),
                 prefix: new HarmonyMethod(typeof(LastShotsProof), nameof(BowBefore)), postfix: new HarmonyMethod(typeof(LastShotsProof), nameof(BowAfter)));
         }
 

@@ -146,12 +146,8 @@ namespace WolMultiplayer.AutoTest
         // Where the poison bombs and caltrops of this step land here or the blasts of the burrow came up. Apart, as the ice boss is always there: its swords.
         private static readonly List<Vector2> _bombs = new List<Vector2>(), _swords = new List<Vector2>();
         private static readonly HashSet<EarthExplosion> _blasts = new HashSet<EarthExplosion>(); // those that are counted already
-        private static readonly AccessTools.FieldRef<IceBoss.IceBossIceSwordState, IceSword> SwordOf =
-            AccessTools.FieldRefAccess<IceBoss.IceBossIceSwordState, IceSword>("currentIS");
         // The picture in which the enemy of this step was first seen to throw here: which one, and how far it is.
         private static string _throwing = None;
-        private static readonly AccessTools.FieldRef<IceBoss.IceBossIceLanceState, Transform> LancesAt = AccessTools.FieldRefAccess<IceBoss.IceBossIceLanceState, Transform>("spawnTransform");
-        private static readonly AccessTools.FieldRef<Enemy.RoamState, int> Tries = AccessTools.FieldRefAccess<Enemy.RoamState, int>("maxRetries");
         private const float Push = 0.6f, OrbSec = 1f;
         private static readonly string[] SeenToThrow = { "EarthArcherPoisonBomb", "EarthRogueEarthCaltrop" };
         private const float SamePart = 0.05f;
@@ -159,7 +155,6 @@ namespace WolMultiplayer.AutoTest
         private bool _stands, _wasHurt, _atOnce;
         private string _drawn = ""; // guest: the side to which its wizard is drawn in the frame of the blow
         private string _stars = "";
-        private static readonly AccessTools.FieldRef<Entity.HurtState, float> StunLength = AccessTools.FieldRefAccess<Entity.HurtState, float>("animLength");
         private int _standing; // guest: the animation of its wizard before the blow
         private float _stun;
         private bool _iceAsked; // guest: it has not yet said how the ice ended
@@ -170,28 +165,28 @@ namespace WolMultiplayer.AutoTest
             _running = this;
             if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(PlayerStateSync), "EndStun"), prefix: new HarmonyMethod(typeof(GroundAimsProof), nameof(BeforeTheStunEnds)));
             _bombs.Clear();
-            if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireArc), "OnTargetHit"), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(TouchesTwice)) { priority = Priority.Last });
-            if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireExplosion), "SpawnExplosion"), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(ArcBurst)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), "InitThrow"), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(Thrown)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueBurrowAttackState), "CreateExplosion"), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(Blasts)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownCaltrop), "OnLanding"), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(CaltropLies)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossIceSwordState), "CreateIceSword"), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(SwordMade)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossIceLanceState), "SpawnLances"), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(LancesMade)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.RoamState), "OnEnter"),
+            if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireArc), nameof(FireArc.OnTargetHit)), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(TouchesTwice)) { priority = Priority.Last });
+            if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FireExplosion), nameof(FireExplosion.SpawnExplosion)), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(ArcBurst)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), nameof(ThrownItem.InitThrow)), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(Thrown)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthRogue.EarthRogueBurrowAttackState), nameof(EarthRogue.EarthRogueBurrowAttackState.CreateExplosion)), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(Blasts)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownCaltrop), nameof(ThrownCaltrop.OnLanding)), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(CaltropLies)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossIceSwordState), nameof(IceBoss.IceBossIceSwordState.CreateIceSword)), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(SwordMade)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossIceLanceState), nameof(IceBoss.IceBossIceLanceState.SpawnLances)), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(LancesMade)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Enemy.RoamState), nameof(Enemy.RoamState.OnEnter)),
                 postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(HasLookedForAWay)) { priority = Priority.Last });
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossWaterBarrageState), "CreateUltBurst"), prefix: new HarmonyMethod(typeof(GroundAimsProof), nameof(RingBegins)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceBoss.IceBossWaterBarrageState), nameof(IceBoss.IceBossWaterBarrageState.CreateUltBurst)), prefix: new HarmonyMethod(typeof(GroundAimsProof), nameof(RingBegins)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ShotPlaceSync), "NoteTouched"), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(OrbTouched)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "HandleCollision"), prefix: new HarmonyMethod(typeof(GroundAimsProof), nameof(ShardEnds)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "HandleCollision"), prefix: new HarmonyMethod(typeof(GroundAimsProof), nameof(ShardMayTouch)) { priority = Priority.First });
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.HandleCollision)), prefix: new HarmonyMethod(typeof(GroundAimsProof), nameof(ShardEnds)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.HandleCollision)), prefix: new HarmonyMethod(typeof(GroundAimsProof), nameof(ShardMayTouch)) { priority = Priority.First });
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(PropSync), nameof(PropSync.EndShot)), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(WordEnds)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceShard), "ReleaseIceShard"), prefix: new HarmonyMethod(typeof(GroundAimsProof), nameof(ShardFlies)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(IceShard), nameof(IceShard.ReleaseIceShard)), prefix: new HarmonyMethod(typeof(GroundAimsProof), nameof(ShardFlies)));
             ClearRings();
             ArmAgain(false);
             _walker = null;
             _throwing = None;
             if (test.IsHostRole)
                 foreach (var state in new[] { typeof(EarthArcher.EarthArcherPoisonBombState), typeof(EarthRogue.EarthRogueEarthCaltropState) })
-                    F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(state, "ExecuteSkill"), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(HostThrows)));
+                    F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(state, nameof(EarthRogue.EarthRogueEarthCaltropState.ExecuteSkill)), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(HostThrows)));
             else
                 F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(GroundAims), "PassOver"), postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(CopyPassesOver)));
             _awaitsStrip = false;
@@ -202,7 +197,7 @@ namespace WolMultiplayer.AutoTest
             if (!test.IsHostRole) Pump.Add(996, "drawn enemy", LookAtTheStruck);
             if (!test.IsHostRole) Pump.Add(996, "drawn turn", LookAtTheTurned);
             if (!test.IsHostRole)
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), "OnTriggerEnter2D"),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(BossRoomEventHandler), nameof(BossRoomEventHandler.OnTriggerEnter2D)),
                     prefix: new HarmonyMethod(typeof(GroundAimsProof), nameof(BeforeTheStrip)) { priority = Priority.First },
                     postfix: new HarmonyMethod(typeof(GroundAimsProof), nameof(BehindTheStrip)) { priority = Priority.Last });
             if (!test.IsHostRole)
@@ -242,9 +237,9 @@ namespace WolMultiplayer.AutoTest
                 if (_blasts.Add(blast)) _bombs.Add(blast.transform.position);
         }
 
-        private static void SwordMade(IceBoss.IceBossIceSwordState __instance) => _swords.Add(SwordOf(__instance).transform.position);
+        private static void SwordMade(IceBoss.IceBossIceSwordState __instance) => _swords.Add(__instance.currentIS.transform.position);
 
-        private static void LancesMade(IceBoss.IceBossIceLanceState __instance) => _swords.Add(LancesAt(__instance).position);
+        private static void LancesMade(IceBoss.IceBossIceLanceState __instance) => _swords.Add(__instance.spawnTransform.position);
 
         private static string Text(List<Vector2> places) => places.Count == 0 ? None : string.Join("/",
             places.Select(p => p.x.ToString("F2", CultureInfo.InvariantCulture) + "," + p.y.ToString("F2", CultureInfo.InvariantCulture)).ToArray());
@@ -399,8 +394,6 @@ namespace WolMultiplayer.AutoTest
         private const string OtherRoom = "AirBossLevel";
         private const string FliesOn = "the guest's copy flies on until its own wizard has crossed the strip";
         private const float FliesOnSec = 0.1f;
-        private static readonly AccessTools.FieldRef<Player.PlayerTeleToLocState, ChaosQuickStopwatch> FlightClock =
-            AccessTools.FieldRefAccess<Player.PlayerTeleToLocState, ChaosQuickStopwatch>("moveStopwatch");
         private static bool _awaitsStrip;    // guest: the copy flies on until its own wizard has crossed
         private static string _cameDown = ""; // guest: where the copy's flight ended
         private static int _putsBefore;
@@ -434,7 +427,7 @@ namespace WolMultiplayer.AutoTest
             if (!_awaitsStrip) return;
             if (!(Wizard(0)?.fsm?.currentState is Player.PlayerTeleToLocState flight)) return;
             Diagnostics.SyncRecorder.StepApart(FliesOn);
-            int clock = FlightClock(flight).ID;
+            int clock = flight.moveStopwatch.ID;
             float left = ChaosStopwatch.GetRemainingTime(clock);
             if (left < FliesOnSec) ChaosStopwatch.ReduceTimeRemaining(clock, left - FliesOnSec);
         }
@@ -452,7 +445,7 @@ namespace WolMultiplayer.AutoTest
             else
             {
                 Diagnostics.SyncRecorder.StepApart(FliesOn);
-                ChaosStopwatch.ReduceTimeRemaining(FlightClock(flight).ID, LimitSec);
+                ChaosStopwatch.ReduceTimeRemaining(flight.moveStopwatch.ID, LimitSec);
                 flight.FixedUpdate();
                 _cameDown = Text(new List<Vector2> { copy.transform.position });
             }
@@ -618,7 +611,7 @@ namespace WolMultiplayer.AutoTest
                 PutWizard(Guest, boss + 3f * way);
                 PutWizard(0, boss + 7f * way);
                 iceBoss.UpdateTargetInfo(-1f, false);
-                AccessTools.Field(typeof(Boss.BossUltimateState), "queueUltimate").SetValue(great, true);
+                great.queueUltimate = true;
                 iceBoss.fsm.ChangeState(Barrage, true);
                 barrages++;
                 yield return Until("barrage-is-over", LimitSec, () => iceBoss.fsm.currentStateName != Barrage);
@@ -663,7 +656,7 @@ namespace WolMultiplayer.AutoTest
             iceBoss.UpdateTargetInfo(-1f, false);
             if (great != null)
             {
-                AccessTools.Field(typeof(Boss.BossUltimateState), "queueUltimate").SetValue(great, true);
+                great.queueUltimate = true;
                 iceBoss.fsm.ChangeState(Barrage, true);
             }
             yield return Within(LimitSec, () => iceBoss.fsm.currentStateName != Barrage);
@@ -688,12 +681,12 @@ namespace WolMultiplayer.AutoTest
             yield return Within(LimitSec, () => EnemyStateSync.HasId(orb) && orb.fsm != null && orb.fsm.currentState != null);
             yield return Wait(OrbSec); // the guest has it too
             var roams = orb.fsm!.GetState("Idle") as Enemy.RoamState;
-            int tries = roams == null ? 0 : Tries(roams);
+            int tries = roams == null ? 0 : roams.maxRetries;
             foreach (bool finds in new[] { false, true })
             {
                 Order("arm", Way, finds ? "0" : "");
                 yield return Until("guest-listens", LimitSec, () => GuestSays() == Ready);
-                if (roams != null) Tries(roams) = finds ? tries : 0;
+                if (roams != null) roams.maxRetries = finds ? tries : 0;
                 bool attacked = finds;
                 if (!finds)
                 {
@@ -739,7 +732,7 @@ namespace WolMultiplayer.AutoTest
             yield return Within(LimitSec, () => EnemyStateSync.HasId(enemy) && enemy.fsm != null && enemy.fsm.currentState != null);
             yield return Wait(OrbSec); // the guest has it too
             var roams = enemy.fsm!.GetState(state) as Enemy.RoamState;
-            int tries = roams == null ? 0 : Tries(roams);
+            int tries = roams == null ? 0 : roams.maxRetries;
             // Its own attack goes on beside this, which PreventSkills does not stop. Sent off in the frame in which its wind-up ended, a summoner's copy showed that picture two frames longer
             // (2026-12-29_15-01-54, 321.3 s). As in the game it goes only once an attack is over. After its attack it changes its place by itself, with a way.
             bool Rests() => !EnemyKept.Attacks(enemy.fsm.currentState) && enemy.fsm.currentStateName != state;
@@ -749,7 +742,7 @@ namespace WolMultiplayer.AutoTest
                 _walker = kind + "." + state;
                 Order("arm", Walk, finds ? "0" : "", kind, state);
                 yield return Until("guest-listens", LimitSec, () => GuestSays() == Ready);
-                if (roams != null) Tries(roams) = finds ? tries : 0;
+                if (roams != null) roams.maxRetries = finds ? tries : 0;
                 // Only what comes after this state counts. The copy is some frames behind, and may still have to begin the way that the host's found by itself before
                 // (2026-12-29_19-10-39: the host's at 343.7 s, the copy's 67 ms later, when both listened).
                 EnemyStateSync.StateNumber(enemy.fsm, out _, out byte from);
@@ -803,7 +796,8 @@ namespace WolMultiplayer.AutoTest
             _walked.Clear();
             _walker = order[4] + "." + order[5];
             var enemy = SceneThings.All<Enemy>().FirstOrDefault(e => e.GetType().Name == order[4] && EnemyStateSync.HasId(e) && e.fsm.currentStateName != "Dead");
-            if (enemy != null && order[3] != "" && enemy.fsm.GetState(order[5]) is Enemy.RoamState roams) Tries(roams) = int.Parse(order[3], CultureInfo.InvariantCulture);
+            if (order[3] != "") Diagnostics.SyncRecorder.StepApart("the enemy looks for its way more or less often");
+            if (enemy != null && order[3] != "" && enemy.fsm.GetState(order[5]) is Enemy.RoamState roams) roams.maxRetries = int.Parse(order[3], CultureInfo.InvariantCulture);
             Answer(order, enemy == null ? "no " + order[4] : Ready);
         }
 
@@ -824,7 +818,7 @@ namespace WolMultiplayer.AutoTest
                 return;
             }
             if (order[3] != "") Diagnostics.SyncRecorder.StepApart("the orb looks for its way more or less often");
-            if (orb != null && order[3] != "" && orb.fsm.GetState("Idle") is Enemy.RoamState roams) Tries(roams) = int.Parse(order[3], CultureInfo.InvariantCulture);
+            if (orb != null && order[3] != "" && orb.fsm.GetState("Idle") is Enemy.RoamState roams) roams.maxRetries = int.Parse(order[3], CultureInfo.InvariantCulture);
             Answer(order, orb == null ? "no orb" : Ready);
         }
 
@@ -838,7 +832,6 @@ namespace WolMultiplayer.AutoTest
         }
 
         private const string ArcsStep = "arcs-burst-once", Arcs = "arcs";
-        private static readonly System.Reflection.MethodInfo ArcTouches = AccessTools.DeclaredMethod(typeof(FireArc), "OnTargetHit");
         private static bool _touchesTwice, _again;
         private static int _arcTouches, _firstBursts, _moreBursts;
 
@@ -881,7 +874,7 @@ namespace WolMultiplayer.AutoTest
             if (!_touchesTwice || _again || !(__0 is Player)) return;
             _arcTouches++;
             _again = true;
-            try { ArcTouches.Invoke(__instance, new object[] { __0 }); }
+            try { __instance.OnTargetHit(__0); }
             finally { _again = false; }
         }
 
@@ -1071,7 +1064,7 @@ namespace WolMultiplayer.AutoTest
                 if (!frozen) return;
                 Diagnostics.SyncRecorder.StepApart("the ice of the copy ends sooner");
                 _cut = true;
-                ChaosStopwatch.ReduceTimeRemaining((int)AccessTools.Field(typeof(Entity.FrozenState), "freezeStopwatchID").GetValue(copy.fsm.currentState), SoonerSec);
+                ChaosStopwatch.ReduceTimeRemaining(((Entity.FrozenState)copy.fsm.currentState).freezeStopwatchID, SoonerSec);
                 return;
             }
             if (frozen) return;
@@ -1621,7 +1614,7 @@ namespace WolMultiplayer.AutoTest
 
         private static OverdriveRegenZone ZoneHere()
         {
-            if (!_hearsChimes) F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), prefix: new HarmonyMethod(typeof(GroundAimsProof), nameof(Heard)));
+            if (!_hearsChimes) F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), prefix: new HarmonyMethod(typeof(GroundAimsProof), nameof(Heard)));
             _hearsChimes = true;
             var zone = new GameObject("zone of the test");
             zone.AddComponent<BoxCollider2D>().enabled = false; // the recorder asks how large it is; the test says who touches it
@@ -1631,7 +1624,7 @@ namespace WolMultiplayer.AutoTest
         private static void Touches(OverdriveRegenZone zone, Player wizard)
         {
             var body = wizard.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == wizard.transform && ((1 << c.gameObject.layer) & ChaosCollisions.layerPlayer) != 0, "body of the wizard that touches the zone");
-            AccessTools.Method(typeof(OverdriveRegenZone), "OnTriggerEnter2D").Invoke(zone, new object[] { body });
+            zone.OnTriggerEnter2D(body);
         }
 
         private IEnumerator ZoneAsTheHostSays()
@@ -1747,7 +1740,7 @@ namespace WolMultiplayer.AutoTest
         }
 
         // As a wizard that no blow has turned anywhere yet.
-        private static void ForgetBlows(Player wizard) => StunLength((Entity.HurtState)wizard.fsm.GetState("Hurt")) = 0f;
+        private static void ForgetBlows(Player wizard) => ((Entity.HurtState)wizard.fsm.GetState("Hurt")).animLength = 0f;
 
         private static string StarsOver(Player wizard) => wizard.facingDirection + ":" + ((Entity.HurtState)wizard.fsm.GetState("Hurt")).IsStunned;
 

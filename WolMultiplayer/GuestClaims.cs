@@ -29,8 +29,8 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(Player), "Start"), prefix: new HarmonyMethod(typeof(GuestClaims), nameof(StartPrefix)));
-            h.Patch(AccessTools.Method(typeof(Player), "PickUpSkill"), postfix: new HarmonyMethod(typeof(GuestClaims), nameof(PickUpPostfix)));
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.Start)), prefix: new HarmonyMethod(typeof(GuestClaims), nameof(StartPrefix)));
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.PickUpSkill)), postfix: new HarmonyMethod(typeof(GuestClaims), nameof(PickUpPostfix)));
         }
 
         private static bool InRun
@@ -113,6 +113,6 @@ namespace WolMultiplayer
         }
 
         internal static bool IsFromDoctor(string id) =>
-            ((List<string>)AccessTools.Field(typeof(DoctorNpc), "itemList").GetValue(null)).Contains(id);
+            (DoctorNpc.itemList).Contains(id);
     }
 }

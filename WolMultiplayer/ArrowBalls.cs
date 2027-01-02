@@ -22,18 +22,14 @@ namespace WolMultiplayer
 
         private static readonly RecentWords<bool> _words = new RecentWords<bool>(); // balls that burst on the host
         private static readonly List<Touch> _touches = new List<Touch>();     // guest: met their arrow here, and no word has come yet
-        private static readonly AccessTools.FieldRef<WindArrowBall, bool> Stopped = AccessTools.FieldRefAccess<WindArrowBall, bool>("isStopped");
-        private static readonly AccessTools.FieldRef<WindArrowBall, bool> Bursts = AccessTools.FieldRefAccess<WindArrowBall, bool>("queueDetonate");
-        private static readonly AccessTools.FieldRef<Projectile, int> Life = AccessTools.FieldRefAccess<Projectile, int>("lifeStopwatchID");
-        private static readonly AccessTools.FieldRef<Projectile, List<Projectile>> Collided = AccessTools.FieldRefAccess<Projectile, List<Projectile>>("collidedProjectiles");
 
         private static bool IsGuest => NetManager.IsConnected && !NetManager.IsHost;
 
         private static void Patch(Harmony h)
         {
             GoneThings.Sweep(_touches, touch => touch.Ball == null);
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindArrowBall), "HandleProjectileCollision"), prefix: new HarmonyMethod(typeof(ArrowBalls), nameof(MayMeet)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindArrowBall), "ResetProjectile"), prefix: new HarmonyMethod(typeof(ArrowBalls), nameof(Ends)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindArrowBall), nameof(WindArrowBall.HandleProjectileCollision)), prefix: new HarmonyMethod(typeof(ArrowBalls), nameof(MayMeet)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindArrowBall), nameof(WindArrowBall.ResetProjectile)), prefix: new HarmonyMethod(typeof(ArrowBalls), nameof(Ends)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -47,7 +43,7 @@ namespace WolMultiplayer
 
         private static bool MayMeet(WindArrowBall __instance, Collider2D __0)
         {
-            if (!IsGuest || __0 == null || !Stopped(__instance)) return true;
+            if (!IsGuest || __0 == null || !__instance.isStopped) return true;
             int seed = AttackDice.SeedOf(__instance);
             if (seed == 0 || _words.Has(seed, Time.time)) return true;
             var arrow = __0.GetComponentInParent<Projectile>();
@@ -60,7 +56,7 @@ namespace WolMultiplayer
         // As the game asks.
         private static bool IsItsArrow(WindArrowBall ball, Projectile arrow)
         {
-            if (ball.ignoreProjectileCollisions || arrow.ignoreProjectileCollisions || Collided(ball).Contains(arrow)) return false;
+            if (ball.ignoreProjectileCollisions || arrow.ignoreProjectileCollisions || ball.collidedProjectiles.Contains(arrow)) return false;
             AttackInfo? its = ball.attackBox?.atkInfo, other = arrow.attackBox?.atkInfo;
             return its != null && other != null && its.skillID == other.skillID && its.skillCategory == other.skillCategory;
         }
@@ -71,8 +67,8 @@ namespace WolMultiplayer
             if (!NetManager.IsConnected) return;
             int seed = AttackDice.SeedOf(__instance);
             if (seed == 0) return;
-            if (!NetManager.IsHost) Bursts(__instance) |= ChaosStopwatch.Check(Life(__instance)) && _words.Has(seed, Time.time);
-            else if (Bursts(__instance)) ShotsMeet.Tell(ShotMetKind.Bursts, __instance);
+            if (!NetManager.IsHost) __instance.queueDetonate |= ChaosStopwatch.Check(__instance.lifeStopwatchID) && _words.Has(seed, Time.time);
+            else if (__instance.queueDetonate) ShotsMeet.Tell(ShotMetKind.Bursts, __instance);
         }
 
         internal static void Hear(ShotMet met)
@@ -86,7 +82,7 @@ namespace WolMultiplayer
             var touch = _touches[nth];
             _touches.RemoveAt(nth);
             touch.Ball.transform.position = new Vector3(met.X, met.Y, touch.Ball.transform.position.z);
-            Bursts(touch.Ball) = true;
+            touch.Ball.queueDetonate = true;
             touch.Ball.ResetProjectile();
             if (touch.Arrow != null && touch.Arrow.gameObject.activeInHierarchy && IsItsArrow(touch.Ball, touch.Arrow)) touch.Arrow.ResetProjectile();
         }

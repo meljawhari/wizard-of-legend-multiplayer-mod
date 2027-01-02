@@ -27,7 +27,7 @@ namespace WolMultiplayer.Tests
             foreach (string file in Directory.GetFiles(Path.Combine(root, "WolMultiplayer"), "*.cs"))
             {
                 string text = File.ReadAllText(file).Replace("\r", "");
-                foreach (Match hook in Regex.Matches(text, @"""ResetProjectile""\),\s*prefix: [^;]*?nameof\((\w+)\)"))
+                foreach (Match hook in Regex.Matches(text, NameInSource.Said("ResetProjectile") + @"\),\s*prefix: [^;]*?nameof\((\w+)\)"))
                 {
                     var method = Regex.Match(text, $@"\n        private static bool {hook.Groups[1].Value}\((?s:.*?)(\n        }}|;\n\n)");
                     if (!method.Success) continue; // it returns nothing and holds nothing back

@@ -649,7 +649,7 @@ namespace WolMultiplayer.AutoTest
             yield return PauseIs(true);
             yield return LookSec;
             int at = Array.IndexOf(PauseMenuChoice.Entries(), "Multiplayer");
-            yield return To(way, "Multiplayer", () => MenuDriver.Get<int>(GameUI.pauseMenu, "currentIndex") == at);
+            yield return To(way, "Multiplayer", () => GameUI.pauseMenu.currentIndex == at);
             yield return Tap(way, "confirm");
             yield return LookSec;
             bool shown = SettingsMenu.IsShown;

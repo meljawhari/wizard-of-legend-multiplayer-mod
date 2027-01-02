@@ -17,16 +17,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class FarBursts
     {
-        private static readonly AccessTools.FieldRef<FireBounce, bool> FireGoesOn = AccessTools.FieldRefAccess<FireBounce, bool>("isEmpowered");
-        private static readonly AccessTools.FieldRef<FlakFieldProjectile, bool> FlakUpgraded = AccessTools.FieldRefAccess<FlakFieldProjectile, bool>("isEmpowered");
-        private static readonly AccessTools.FieldRef<WaterArcProjectile, bool> WaterUpgraded = AccessTools.FieldRefAccess<WaterArcProjectile, bool>("isEmpowered");
-        private static readonly AccessTools.FieldRef<WaterArcProjectile, Vector2> WaterWay = AccessTools.FieldRefAccess<WaterArcProjectile, Vector2>("initMoveVector");
-        private static readonly AccessTools.FieldRef<EarthHammer, int> HammerLevel = AccessTools.FieldRefAccess<EarthHammer, int>("burstAtkLevel");
-        private static readonly AccessTools.FieldRef<BlazingComboProjectile, string> ComboCategory = AccessTools.FieldRefAccess<BlazingComboProjectile, string>("burstCategory");
-        private static readonly AccessTools.FieldRef<BlazingComboProjectile, string> ComboId = AccessTools.FieldRefAccess<BlazingComboProjectile, string>("burstID");
-        private static readonly AccessTools.FieldRef<BlazingComboProjectile, int> ComboLevel = AccessTools.FieldRefAccess<BlazingComboProjectile, int>("burstLevel");
-        private static readonly AccessTools.FieldRef<BlazingComboProjectile, bool> ComboLast = AccessTools.FieldRefAccess<BlazingComboProjectile, bool>("isFinal");
-        private static readonly AccessTools.FieldRef<WaterArcProjectile, bool> WaterIsOver = AccessTools.FieldRefAccess<WaterArcProjectile, bool>("markForDestroy");
         private const float FireAboveGround = 0.35f; // how high the ball of a Fire Bounce is as it lands
         private const float Hears = 24f;             // as in the game
 
@@ -52,7 +42,7 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             foreach (var kind in Kinds) h.Patch(AccessTools.DeclaredMethod(kind.Key, kind.Value), prefix: new HarmonyMethod(typeof(FarBursts), nameof(Ends)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FireBounce), "OnTargetHit"), prefix: new HarmonyMethod(typeof(FarBursts), nameof(Touches)), finalizer: new HarmonyMethod(typeof(FarBursts), nameof(HasTouched)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FireBounce), nameof(FireBounce.OnTargetHit)), prefix: new HarmonyMethod(typeof(FarBursts), nameof(Touches)), finalizer: new HarmonyMethod(typeof(FarBursts), nameof(HasTouched)));
             GoneThings.Sweep(_bursts, (id, _) =>
             {
                 _ends.Forget(Time.time);
@@ -73,10 +63,10 @@ namespace WolMultiplayer
         }
 
         /// <summary>A Water Arc stays for a moment after its burst.</summary>
-        internal static bool HasBurst(Projectile shot) => shot is WaterArcProjectile water && WaterIsOver(water);
+        internal static bool HasBurst(Projectile shot) => shot is WaterArcProjectile water && water.markForDestroy;
 
         // The upgraded one only leaves fire at whom it touches.
-        private static void Touches(FireBounce __instance) => _touching = FireGoesOn(__instance) ? null : __instance;
+        private static void Touches(FireBounce __instance) => _touching = __instance.isEmpowered ? null : __instance;
 
         private static void HasTouched() => _touching = null;
 
@@ -138,7 +128,7 @@ namespace WolMultiplayer
             {
                 case FlakFieldProjectile flak:
                     var info = flak.attackBox.atkInfo;
-                    bool upgraded = FlakUpgraded(flak);
+                    bool upgraded = flak.isEmpowered;
                     int dice = AttackDice.SeedOfWhatItMakes(flak, "CreateFlakField"); // its blasts lie as the host's
                     return at =>
                     {
@@ -148,9 +138,9 @@ namespace WolMultiplayer
                         field.isEmpowered = upgraded;
                         if (dice != 0) AttackDice.Give(field, dice);
                     };
-                case WaterArcProjectile water when WaterUpgraded(water):
+                case WaterArcProjectile water when water.isEmpowered:
                     var ice = water.attackBox.GetAtkInfoAtLevel(2);
-                    Vector2 push = WaterWay(water);
+                    Vector2 push = water.initMoveVector;
                     return at =>
                     {
                         IceBurst.CreateBurst(at, ice, 1.5f).attack.knockbackOverwriteVector = push;
@@ -165,16 +155,16 @@ namespace WolMultiplayer
                         Play("WaterExplode", at, SoundManager.StandardPitchRange);
                     };
                 case BlazingComboProjectile combo:
-                    string category = ComboCategory(combo), skill = ComboId(combo);
-                    int level = ComboLevel(combo);
-                    float size = ComboLast(combo) ? 2f : 1.25f;
+                    string category = combo.burstCategory, skill = combo.burstID;
+                    int level = combo.burstLevel;
+                    float size = combo.isFinal ? 2f : 1.25f;
                     return at =>
                     {
                         FlameBurst.CreateBurst(at, category, skill, level, size, true).attack.knockbackOverwriteVector = way;
                         SoundManager.PlayWithDistAndSPR("BlazingBlitzEnd", at, 1f);
                     };
                 case EarthHammer hammer:
-                    var blow = hammer.attackBox.GetAtkInfoAtLevel(HammerLevel(hammer));
+                    var blow = hammer.attackBox.GetAtkInfoAtLevel(hammer.burstAtkLevel);
                     return at =>
                     {
                         EarthBurst.CreateBurst(at + way, blow, 2.5f);

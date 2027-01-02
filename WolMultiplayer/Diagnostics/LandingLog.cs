@@ -21,9 +21,9 @@ namespace WolMultiplayer.Diagnostics
         private static void Patch(HarmonyLib.Harmony h)
         {
             var landed = new HarmonyMethod(typeof(LandingLog), nameof(Landed));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseJumpState), "OnLanding"), postfix: landed);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseHeroicLeap), "OnLanding"), postfix: landed);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "FixedUpdate"), postfix: new HarmonyMethod(typeof(LandingLog), nameof(Stepped)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseJumpState), nameof(Player.BaseJumpState.OnLanding)), postfix: landed);
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseHeroicLeap), nameof(Player.UseHeroicLeap.OnLanding)), postfix: landed);
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.FixedUpdate)), postfix: new HarmonyMethod(typeof(LandingLog), nameof(Stepped)));
         }
 
         private static void OnSessionEnd() => System.Array.Clear(_until, 0, _until.Length);

@@ -19,18 +19,6 @@ namespace WolMultiplayer
     {
         private const float TornadoSec = 0.25f;
 
-        private static readonly AccessTools.FieldRef<Hazard, bool> HasBegun = AccessTools.FieldRefAccess<Hazard, bool>("stateCleared");
-        private static readonly AccessTools.FieldRef<Hazard, Hazard.ActivationState> StateOf = AccessTools.FieldRefAccess<Hazard, Hazard.ActivationState>("currentState");
-        private static readonly AccessTools.FieldRef<HazardIce, float> StormSec = AccessTools.FieldRefAccess<HazardIce, float>("duration");
-        private static readonly AccessTools.FieldRef<HazardIce, int> StormHits = AccessTools.FieldRefAccess<HazardIce, int>("maxHitCount");
-        private static readonly AccessTools.FieldRef<HazardIce, Blizzard> StormOf = AccessTools.FieldRefAccess<HazardIce, Blizzard>("currentBL");
-        private static readonly AccessTools.FieldRef<HazardIce, CastingCircle> CircleOf = AccessTools.FieldRefAccess<HazardIce, CastingCircle>("currentCC");
-        private static readonly AccessTools.FieldRef<HazardIce, float> CircleSec = AccessTools.FieldRefAccess<HazardIce, float>("ccDrawTime");
-        private static readonly AccessTools.FieldRef<CastingCircle, Animator> PictureOf = AccessTools.FieldRefAccess<CastingCircle, Animator>("anim");
-        private static readonly AccessTools.FieldRef<HazardAir, ParticleSystem> Calm = AccessTools.FieldRefAccess<HazardAir, ParticleSystem>("deactivatedEmitter");
-        private static readonly AccessTools.FieldRef<HazardAir, ParticleSystem> Warning = AccessTools.FieldRefAccess<HazardAir, ParticleSystem>("windupEmitter");
-        private static readonly System.Reflection.MethodInfo Strike = AccessTools.Method(typeof(Hazard), "OnActivated");
-
         // Both roles: since when each clock is in its phase, in the time of the game.
         private static readonly byte[] _phases = new byte[TrapClock.Phases];
         private static readonly float[] _turnedAt = new float[TrapClock.Phases];
@@ -55,10 +43,10 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(TrapsUnderWay), name);
-            h.Patch(AccessTools.Method(typeof(Hazard), "HandleGlobalTime"), postfix: Own(nameof(Counted)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Hazard), "Initialize"), postfix: Own(nameof(IsBuilt)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(HazardIce), "OnActivated"), prefix: Own(nameof(StrikesNow)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(HazardAir), "OnActivated"), prefix: Own(nameof(StrikesNow)));
+            h.Patch(AccessTools.Method(typeof(Hazard), nameof(Hazard.HandleGlobalTime)), postfix: Own(nameof(Counted)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Hazard), nameof(Hazard.Initialize)), postfix: Own(nameof(IsBuilt)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(HazardIce), nameof(HazardIce.OnActivated)), prefix: Own(nameof(StrikesNow)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(HazardAir), nameof(HazardAir.OnActivated)), prefix: Own(nameof(StrikesNow)));
         }
 
         private static void Counted(
@@ -92,7 +80,7 @@ namespace WolMultiplayer
             {
                 began[i] = (int)PauseSync.WorldMs - Mathf.RoundToInt((Time.time - _turnedAt[i]) * 1000f);
                 // Those of a level that the host has only just entered wait for their first round there too.
-                if (traps.Where(trap => HazardRoomSync.ClockOf(trap) == i).All(trap => HasBegun(trap))) running |= (byte)(1 << i);
+                if (traps.Where(trap => HazardRoomSync.ClockOf(trap) == i).All(trap => trap.stateCleared)) running |= (byte)(1 << i);
             }
             return TrapClock.ForJoiner(began, running);
         }
@@ -132,7 +120,7 @@ namespace WolMultiplayer
             }
             int clock = HazardRoomSync.ClockOf(__instance);
             if (clock < 0 || (_running & 1 << clock) == 0) return;
-            HasBegun(__instance) = true;
+            __instance.stateCleared = true;
             _built.Add(__instance);
         }
 
@@ -149,12 +137,12 @@ namespace WolMultiplayer
             var began = _beganMs;
             var waiting = _waiting.ToArray();
             int all = _built.Count;
-            var warning = _built.Where(trap => trap is HazardIce && StateOf(trap) == Hazard.ActivationState.Windup).Cast<HazardIce>().ToArray();
+            var warning = _built.Where(trap => trap is HazardIce && trap.currentState == Hazard.ActivationState.Windup).Cast<HazardIce>().ToArray();
             Over(); // from now on the game does it
             string seen = "";
             foreach (var trap in waiting)
             {
-                if (trap == null || StateOf(trap) != Hazard.ActivationState.Activated || !(HazardRoomSync.ClockOf(trap) is int clock) || clock < 0) continue;
+                if (trap == null || trap.currentState != Hazard.ActivationState.Activated || !(HazardRoomSync.ClockOf(trap) is int clock) || clock < 0) continue;
                 float ago = Mathf.Max(0f, (int)((int)PauseSync.WorldMs - began[clock]) / 1000f);
                 seen += $" {trap.name} after {ago:F2} s";
                 if (trap is HazardIce ice) GoOn(ice, ago);
@@ -168,12 +156,12 @@ namespace WolMultiplayer
         // In both directions: while the host's world stands, a circle runs on behind the loading screen.
         private static bool DrawnUpTo(HazardIce trap, float ago)
         {
-            var circle = CircleOf(trap);
-            if (circle == null || !circle.gameObject.activeInHierarchy || CircleSec(trap) <= 0f) return false;
-            var picture = PictureOf(circle);
+            var circle = trap.currentCC;
+            if (circle == null || !circle.gameObject.activeInHierarchy || trap.ccDrawTime <= 0f) return false;
+            var picture = circle.anim;
             var state = picture.GetCurrentAnimatorStateInfo(0);
             if (!state.IsName(Drawing)) return false;
-            picture.Play(state.fullPathHash, 0, Mathf.Clamp01(ago / CircleSec(trap))); // the game plays it that much faster or slower
+            picture.Play(state.fullPathHash, 0, Mathf.Clamp01(ago / trap.ccDrawTime)); // the game plays it that much faster or slower
             picture.Update(0f); // its clock may stand
             return true;
         }
@@ -189,49 +177,49 @@ namespace WolMultiplayer
             _turnedAt[clock] = Time.time - sec;
             foreach (var trap in traps)
             {
-                if (HazardRoomSync.ClockOf(trap) != clock || !HasBegun(trap) || StateOf(trap) == phase) continue;
-                StateOf(trap) = phase;
-                AccessTools.Method(trap.GetType(), "HandleStateChange").Invoke(trap, new object[] { phase });
+                if (HazardRoomSync.ClockOf(trap) != clock || !trap.stateCleared || trap.currentState == phase) continue;
+                trap.currentState = phase;
+                trap.HandleStateChange(phase);
             }
         }
 
-        internal static void Begins(Hazard trap) => HasBegun(trap) = true;
+        internal static void Begins(Hazard trap) => trap.stateCleared = true;
 
         // How much of the warning is drawn, -1: there is none.
         internal static float Drawn(HazardIce trap)
         {
-            var circle = CircleOf(trap);
+            var circle = trap.currentCC;
             if (circle == null || !circle.gameObject.activeInHierarchy) return -1f;
-            var state = PictureOf(circle).GetCurrentAnimatorStateInfo(0);
+            var state = circle.anim.GetCurrentAnimatorStateInfo(0);
             return state.IsName(Drawing) ? state.normalizedTime : -1f;
         }
 #endif
 
         private static void GoOn(HazardIce trap, float ago)
         {
-            float whole = StormSec(trap), left = whole - ago;
-            int hits = StormHits(trap);
+            float whole = trap.duration, left = whole - ago;
+            int hits = trap.maxHitCount;
             if (left <= 0f) return;
-            StormSec(trap) = left;
-            StormHits(trap) = TrapClock.HitsLeft(hits, whole, left);
-            try { Strike.Invoke(trap, null); }
+            trap.duration = left;
+            trap.maxHitCount = TrapClock.HitsLeft(hits, whole, left);
+            try { trap.OnActivated(); }
             finally
             {
-                StormSec(trap) = whole;
-                StormHits(trap) = hits;
+                trap.duration = whole;
+                trap.maxHitCount = hits;
             }
-            if (StormOf(trap) != null) StormOf(trap).playSound = false; // that of its beginning, before its own Start
+            if (trap.currentBL != null) trap.currentBL.playSound = false; // that of its beginning, before its own Start
         }
 
         private static void GoOn(HazardAir trap, float ago)
         {
             if (ago < TornadoSec)
             {
-                Strike.Invoke(trap, null);
+                trap.OnActivated();
                 return;
             }
-            Calm(trap).Stop();
-            Warning(trap).Stop();
+            trap.deactivatedEmitter.Stop();
+            trap.windupEmitter.Stop();
         }
 
         private static void OnSessionEnd()

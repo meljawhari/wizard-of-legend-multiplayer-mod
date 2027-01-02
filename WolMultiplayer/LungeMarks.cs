@@ -16,7 +16,7 @@ namespace WolMultiplayer
     internal static class LungeMarks
     {
         private const string BossLunge = "FinalBossSuperLunge", WizardLunge = "UseChaosLunge";
-        private static readonly System.Type Marks = AccessTools.Inner(typeof(ChaosLunge), "ChaosLungeDotEffect");
+        private static readonly System.Type Marks = typeof(ChaosLunge.ChaosLungeDotEffect);
 
         private static UnseenLunge[] _news = NewNews(); // by wizard, in unscaled time
         private static readonly ChaosDotEffect?[] _made = new ChaosDotEffect?[NetManager.MaxSlots];
@@ -25,7 +25,7 @@ namespace WolMultiplayer
 
         private static void Patch(HarmonyLib.Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosLunge), "SetVars"), postfix: new HarmonyMethod(typeof(LungeMarks), nameof(Thrown)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosLunge), nameof(ChaosLunge.SetVars)), postfix: new HarmonyMethod(typeof(LungeMarks), nameof(Thrown)));
         }
 
         private static void Thrown(ChaosLunge __instance) => _marked.Thrown(__instance);
@@ -33,10 +33,8 @@ namespace WolMultiplayer
         /// <summary>Guest: this lunge touches this one now, and has marked it before.</summary>
         internal static bool HasMarked(ChaosLunge lunge, Entity target) => target is Enemy && !_marked.First(lunge, target);
 
-        private static readonly System.Reflection.FieldInfo LastNumber = AccessTools.Field(Marks, "seedValue");
-
         /// <summary>The number of the marks made last. The game calls them by it.</summary>
-        internal static int Last => (int)LastNumber.GetValue(null);
+        internal static int Last => ChaosLunge.ChaosLungeDotEffect.seedValue;
 
         /// <summary>Takes them away again. False: they are over.</summary>
         internal static bool TakeBack(Entity target, int number)
@@ -117,11 +115,10 @@ namespace WolMultiplayer
         internal static int Made; // marks begun for a lunge that was not seen here
 #endif
 
-        // As ChaosLunge.OnTargetEntHit does it; the class is not public.
+        // As ChaosLunge.OnTargetEntHit does it.
         internal static ChaosDotEffect Begin(Entity whom, string category, string skill, int level, Entity? by)
         {
-            var marks = (ChaosDotEffect)AccessTools.Constructor(Marks,
-                new[] { typeof(string), typeof(string), typeof(int), typeof(Entity), typeof(Entity) }).Invoke(new object?[] { category, skill, level, whom, by });
+            var marks = new ChaosLunge.ChaosLungeDotEffect(category, skill, level, whom, by);
             whom.dotManager.AddDot(marks);
             return marks;
         }

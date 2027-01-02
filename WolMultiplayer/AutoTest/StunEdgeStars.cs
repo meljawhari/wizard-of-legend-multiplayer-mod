@@ -68,7 +68,7 @@ namespace WolMultiplayer.AutoTest
             bool shown = stun != null && EnemyStateSync.HasStars(wizard, stun);
             if (shown && !_starsCut)
             {
-                EnemyStateSync.StarsOf(stun!).Readjust(StarsSec, -1);
+                stun!.stunEffect.Readjust(StarsSec, -1);
                 _starsCut = true;
             }
             _starsSeen |= shown;

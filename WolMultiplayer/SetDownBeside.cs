@@ -14,7 +14,7 @@ namespace WolMultiplayer
     internal static class SetDownBeside
     {
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "TeleportToPartner"), prefix: new HarmonyMethod(typeof(SetDownBeside), nameof(Beside)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.TeleportToPartner)), prefix: new HarmonyMethod(typeof(SetDownBeside), nameof(Beside)));
 
         // __0: beside whom, -1 for anybody. __1: with a portal.
         private static bool Beside(Player __instance, int __0, bool __1, ref bool __result)
@@ -36,7 +36,7 @@ namespace WolMultiplayer
             if (!(FairPlaces.Furthest(free, wizards) is Vector2 place)) return true;
             if (__1) Player.SpawnAllyPortal(place, 1f, true);
             __instance.transform.position = place;
-            SurvivalRoomSync.PulledTo.SetValue(__instance, place); // as TeleportToArea
+            __instance.reqTeleLocation = place; // as TeleportToArea
             WizardMoves.Moved(__instance, true); // TeleportToArea did not run: the host counts the move all the same, and a guest waits for its news
             __result = true;
             return false;

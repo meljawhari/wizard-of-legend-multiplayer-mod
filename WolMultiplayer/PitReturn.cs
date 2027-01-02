@@ -36,14 +36,10 @@ namespace WolMultiplayer
     internal static class PitReturn
     {
         private const float LookEverySec = 0.2f;
-
-        private static readonly FieldInfo Feet = AccessTools.Field(typeof(Fall), "fallCol");
         private static readonly Vector2?[] _stood = new Vector2?[NetManager.MaxSlots];
         private static Vector2 _toFeet; // from a wizard's place; the fall itself shrinks the wizard
         private static float _nextLook;
         private static Player? _returning; // its fall is being handled right now
-
-        private static readonly AccessTools.FieldRef<PvpController, bool[]> Fallen = AccessTools.FieldRefAccess<PvpController, bool[]>("playerFallCheck");
         private static bool _arena; // its controller picks the places
         private static readonly HostsPlace[] _hosts = NewPlaces();
         private static readonly HostsPlace[] _returns = NewPlaces(); // guest: where the host's wizard came back, as FallPlace says with Number = ComesBack
@@ -87,20 +83,20 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerFallState), "OnEnter"), prefix: new HarmonyMethod(typeof(PitReturn), nameof(FallsThere)));
-            h.Patch(AccessTools.Method(typeof(Player), "RequestTeleportMoveToLocation"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerFallState), nameof(Player.PlayerFallState.OnEnter)), prefix: new HarmonyMethod(typeof(PitReturn), nameof(FallsThere)));
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.RequestTeleportMoveToLocation)),
                 prefix: new HarmonyMethod(typeof(PitReturn), nameof(ReturnPrefix)));
-            h.Patch(AccessTools.Method(typeof(Player.PlayerFallState), "Update"),
+            h.Patch(AccessTools.Method(typeof(Player.PlayerFallState), nameof(Player.PlayerFallState.Update)),
                 prefix: new HarmonyMethod(typeof(PitReturn), nameof(FallPrefix)), finalizer: new HarmonyMethod(typeof(PitReturn), nameof(FallFinalizer)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerFallState), "OnEnter"), postfix: new HarmonyMethod(typeof(PitReturn), nameof(FallBegins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.DeadState), "OnEnter"), prefix: new HarmonyMethod(typeof(PitReturn), nameof(DeathBegins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerFallState), "TakeFallDamage"), postfix: new HarmonyMethod(typeof(PitReturn), nameof(FallHurts)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), "OnEnter"), postfix: new HarmonyMethod(typeof(PitReturn), nameof(FlightBegins)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), "Update"), prefix: new HarmonyMethod(typeof(PitReturn), nameof(FlightEnds)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Fall), "TransitionToFall"), prefix: new HarmonyMethod(typeof(PitReturn), nameof(FallsAsOnHost)));
-            h.Patch(AccessTools.Method(typeof(Entity), "GetAvailableNearbyLocation"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerFallState), nameof(Player.PlayerFallState.OnEnter)), postfix: new HarmonyMethod(typeof(PitReturn), nameof(FallBegins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.DeadState), nameof(Player.DeadState.OnEnter)), prefix: new HarmonyMethod(typeof(PitReturn), nameof(DeathBegins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerFallState), nameof(Player.PlayerFallState.TakeFallDamage)), postfix: new HarmonyMethod(typeof(PitReturn), nameof(FallHurts)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), nameof(Player.PlayerTeleToLocState.OnEnter)), postfix: new HarmonyMethod(typeof(PitReturn), nameof(FlightBegins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.PlayerTeleToLocState), nameof(Player.PlayerTeleToLocState.Update)), prefix: new HarmonyMethod(typeof(PitReturn), nameof(FlightEnds)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Fall), nameof(Fall.TransitionToFall)), prefix: new HarmonyMethod(typeof(PitReturn), nameof(FallsAsOnHost)));
+            h.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.GetAvailableNearbyLocation)),
                 prefix: new HarmonyMethod(typeof(PitReturn), nameof(TilePrefix)), finalizer: new HarmonyMethod(typeof(PitReturn), nameof(TileFinalizer)));
-            h.Patch(AccessTools.Method(typeof(PvpController), "Update"),
+            h.Patch(AccessTools.Method(typeof(PvpController), nameof(PvpController.Update)),
                 prefix: new HarmonyMethod(typeof(PitReturn), nameof(BeforeFalls)), postfix: new HarmonyMethod(typeof(PitReturn), nameof(AfterFalls)));
         }
 
@@ -139,7 +135,7 @@ namespace WolMultiplayer
         /// <summary>Guest: a blow that stops this wizard is about to be shown.</summary>
         internal static void LandBefore(Player wizard)
         {
-            if (wizard.fsm.currentStateName == "TeleToLoc") Lands(wizard, (Vector2)SurvivalRoomSync.PulledTo.GetValue(wizard));
+            if (wizard.fsm.currentStateName == "TeleToLoc") Lands(wizard, wizard.reqTeleLocation);
         }
 
         // Guest: with the host's word its portal opens at once, else as soon as that comes.
@@ -245,7 +241,7 @@ namespace WolMultiplayer
                 return;
             }
             _ownWay[slot] = false;
-            if (_returns[slot].Take(Time.unscaledTime, out float x, out float y)) SurvivalRoomSync.PulledTo.SetValue(wizard, new Vector2(x, y));
+            if (wizard != null && _returns[slot].Take(Time.unscaledTime, out float x, out float y)) wizard.reqTeleLocation = new Vector2(x, y);
         }
 
         private static bool FallPrefix(Player ___parent, bool ___damageTaken)
@@ -277,14 +273,14 @@ namespace WolMultiplayer
         {
             __state = 0;
             _arena = true;
-            var fallen = Fallen(__instance);
+            var fallen = __instance.playerFallCheck;
             for (int slot = 0; fallen != null && slot < fallen.Length; slot++)
                 if (fallen[slot]) __state |= 1 << slot;
         }
 
         private static void AfterFalls(PvpController __instance, int __state)
         {
-            var fallen = Fallen(__instance);
+            var fallen = __instance.playerFallCheck;
             if (!NetManager.SessionActive || fallen == null) return;
             foreach (var wizard in GameController.activePlayers)
             {
@@ -310,14 +306,14 @@ namespace WolMultiplayer
             foreach (var wizard in GameController.activePlayers)
             {
                 if (!StandsSafely(wizard)) continue;
-                _toFeet = (Vector2)((Collider2D)Feet.GetValue(wizard.fall)).bounds.center - (Vector2)wizard.transform.position;
+                _toFeet = (Vector2)(wizard.fall.fallCol).bounds.center - (Vector2)wizard.transform.position;
                 _stood[wizard.playerID] = wizard.transform.position;
             }
         }
 
         private static bool StandsSafely(Player wizard)
         {
-            if (wizard == null || wizard.fsm == null || wizard.fall == null || !(Feet.GetValue(wizard.fall) is Collider2D feet) || feet == null) return false;
+            if (wizard == null || wizard.fsm == null || wizard.fall == null || !(wizard.fall.fallCol is Collider2D feet) || feet == null) return false;
             string state = wizard.fsm.currentStateName;
             return (state == "Idle" || state == "Run") && !IsPit(feet.bounds.center);
         }
@@ -333,7 +329,7 @@ namespace WolMultiplayer
 
         internal static bool IsPitBetween(Player wizard, Vector2 from, Vector2 to)
         {
-            if (wizard.fall == null || !(Feet.GetValue(wizard.fall) is Collider2D feet) || feet == null) return false;
+            if (wizard.fall == null || !(wizard.fall.fallCol is Collider2D feet) || feet == null) return false;
             Vector2 toFeet = (Vector2)feet.bounds.center - (Vector2)wizard.transform.position;
             return Physics2D.Linecast(from + toFeet, to + toFeet, ChaosCollisions.layerPit).collider != null;
         }

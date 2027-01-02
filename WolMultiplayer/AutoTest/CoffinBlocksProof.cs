@@ -41,16 +41,15 @@ namespace WolMultiplayer.AutoTest
         private static readonly List<KeyValuePair<int, KeyValuePair<Vector3, Vector2>>> _stood = new List<KeyValuePair<int, KeyValuePair<Vector3, Vector2>>>(); // slot, its place here and the host's last word
         private readonly Dictionary<int, Vector2> _setOutFor = new Dictionary<int, Vector2>(); // the goal of each block's flight, as it began
         private float _setOutBy;        // how far at most that was from where it came down, from a block's second landing on
-        private static readonly AccessTools.FieldRef<ThrownItem, Vector2> GoalOf = AccessTools.FieldRefAccess<ThrownItem, Vector2>("targetPosition");
         private int _wentOn, _ended, _otherWay; // guest: CoffinBlocks' counts as the step began
 
         public CoffinBlocksProof(IScenarioHost test) : base(test, false)
         {
             _running = this;
             // Inside the block's own landing, so not for one that still waits for the host's word.
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), "OnLanding"), prefix: new HarmonyMethod(typeof(CoffinBlocksProof), nameof(Landed)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), "InitThrow"), postfix: new HarmonyMethod(typeof(CoffinBlocksProof), nameof(HopsOnFrom)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SuperCoffin.SuperCoffinBlockBounceState), "ExecuteSkill"),
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), nameof(ThrownItem.OnLanding)), prefix: new HarmonyMethod(typeof(CoffinBlocksProof), nameof(Landed)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ThrownItem), nameof(ThrownItem.InitThrow)), postfix: new HarmonyMethod(typeof(CoffinBlocksProof), nameof(HopsOnFrom)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SuperCoffin.SuperCoffinBlockBounceState), nameof(SuperCoffin.SuperCoffinBlockBounceState.ExecuteSkill)),
                 prefix: new HarmonyMethod(typeof(CoffinBlocksProof), nameof(Mirror)), finalizer: new HarmonyMethod(typeof(CoffinBlocksProof), nameof(PutBack)));
         }
 
@@ -83,7 +82,7 @@ namespace WolMultiplayer.AutoTest
         private static void HopsOnFrom(ThrownItem __instance)
         {
             if (_running == null || !(__instance is ThrownCoffinBlock block) || !_running._landed.TryGetValue(AttackDice.SeedOf(block), out var places)) return;
-            _running._setOutFor[AttackDice.SeedOf(block)] = GoalOf(block);
+            _running._setOutFor[AttackDice.SeedOf(block)] = block.targetPosition;
             Vector2 at = block.transform.position, by = at - places[places.Count - 1];
             if (by.magnitude <= Pushed) return;
             string who = string.Join(" ", Enumerable.Range(0, Guest + 1).Select(slot => $"P{slot} {(Vector2)Wizard(slot).transform.position}").ToArray());

@@ -24,11 +24,11 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Chaos.AnimatorExtensions.AnimationExtension), "PlayDirectional"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Chaos.AnimatorExtensions.AnimationExtension), nameof(Chaos.AnimatorExtensions.AnimationExtension.PlayDirectional)),
                     prefix: new HarmonyMethod(typeof(EnemyPictures), nameof(Puts)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), "AttackTarget"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(ThunderRogue.ThunderRogueTeleStrikeState), nameof(ThunderRogue.ThunderRogueTeleStrikeState.AttackTarget)),
                     prefix: new HarmonyMethod(typeof(EnemyPictures), nameof(Stabs)), finalizer: new HarmonyMethod(typeof(EnemyPictures), nameof(HasStabbed)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossDragonLineState), "PlayAnim"), prefix: new HarmonyMethod(typeof(EnemyPictures), nameof(Slides)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FireBoss.FireBossDragonLineState), nameof(FireBoss.FireBossDragonLineState.PlayAnim)), prefix: new HarmonyMethod(typeof(EnemyPictures), nameof(Slides)));
         }
 
         // The fire boss and the last boss end their line of fire with one picture for both sides ("Slide", "SlideRight"), which the game does not put up by PlayDirectional. To which side he turns for it goes by a wizard's place to the

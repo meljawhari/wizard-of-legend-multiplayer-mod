@@ -55,7 +55,7 @@ namespace WolMultiplayer
         }
     }
 
-    [HarmonyPatch(typeof(GameController), "GetPlayerPositionAverage")]
+    [HarmonyPatch(typeof(GameController), nameof(GameController.GetPlayerPositionAverage))]
     internal static class CameraFocusPatch
     {
         [HarmonyPostfix]
@@ -87,7 +87,7 @@ namespace WolMultiplayer
     // The camera controller survives scene loads, so the vanilla limits are put back
     // for versus and once the session is over (local couch co-op needs its tether). Not as soon as nobody is
     // connected: the wizard of a friend who may come back stands still, and would hold the host in its place.
-    [HarmonyPatch(typeof(CameraController), "Update")]
+    [HarmonyPatch(typeof(CameraController), nameof(CameraController.Update))]
     internal static class CameraUntetherPatch
     {
         private static bool _saved;

@@ -53,7 +53,7 @@ namespace WolMultiplayer
         }
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(LoadingScreen), "FadeOut"),
+            h.Patch(AccessTools.Method(typeof(LoadingScreen), nameof(LoadingScreen.FadeOut)),
                 prefix: new HarmonyMethod(typeof(ArriveTogether), nameof(FadeOutPrefix)));
 
         // Before the scene is relayed, so that a guest knows it when its load begins.

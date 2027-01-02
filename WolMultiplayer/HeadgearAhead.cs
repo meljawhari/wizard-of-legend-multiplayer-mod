@@ -16,10 +16,8 @@ namespace WolMultiplayer
     {
         internal const string Folder = "assets/prefabs/headgear/";
 
-        private static AccessTools.FieldRef<AssetBundle>? _bundle;
-
         internal static readonly ReadAhead<AssetBundleRequest, GameObject> Reader = new ReadAhead<AssetBundleRequest, GameObject>(
-            name => _bundle!().LoadAssetAsync(name, typeof(GameObject)), job => job.isDone, job => job.asset as GameObject);
+            name => ChaosBundle.coreBundle.LoadAssetAsync(name, typeof(GameObject)), job => job.isDone, job => job.asset as GameObject);
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(995, "headgear ahead", Tick);
 
@@ -30,10 +28,9 @@ namespace WolMultiplayer
             if (Reader.Asked == 0)
             {
                 if (!nobodyPlays) return;
-                _bundle ??= AccessTools.StaticFieldRefAccess<AssetBundle>(AccessTools.Field(typeof(ChaosBundle), "coreBundle"));
-                if (_bundle() == null) return;
+                if (ChaosBundle.coreBundle == null) return;
                 var names = new List<string>();
-                foreach (string name in _bundle().GetAllAssetNames())
+                foreach (string name in ChaosBundle.coreBundle.GetAllAssetNames())
                     if (name.StartsWith(Folder, StringComparison.OrdinalIgnoreCase) && name.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)) names.Add(name);
                 Reader.Ask(names);
             }

@@ -10,11 +10,8 @@ namespace WolMultiplayer
     {
         private const string Calling = "FrostKnightIceShield";
         private const float FormSec = 0.02f; // it is there already
-        private static readonly AccessTools.FieldRef<FrostKnight, IceBarrier> Held = AccessTools.FieldRefAccess<FrostKnight, IceBarrier>("iceBarrier");
-        private static readonly AccessTools.FieldRef<FrostKnight.FrostKnightIceShieldState, IceBarrier> Called =
-            AccessTools.FieldRefAccess<FrostKnight.FrostKnightIceShieldState, IceBarrier>("currentIB");
 
-        internal static bool Has(FrostKnight knight) => Held(knight) != null;
+        internal static bool Has(FrostKnight knight) => knight.iceBarrier != null;
 
         // Guest. Not while the copy calls it up itself: it is just growing then.
         internal static void Raise(FrostKnight knight)
@@ -23,8 +20,8 @@ namespace WolMultiplayer
             var barrier = Globals.ChaosInst<IceBarrier>(IceBarrier.Prefab, null, knight.leftHandTrans.position);
             barrier.followTrans = knight.leftHandTrans;
             barrier.formTime = FormSec;
-            Held(knight) = barrier;
-            if (knight.fsm.GetState(Calling) is FrostKnight.FrostKnightIceShieldState state) Called(state) = barrier; // it calls up no second one
+            knight.iceBarrier = barrier;
+            if (knight.fsm.GetState(Calling) is FrostKnight.FrostKnightIceShieldState state) state.currentIB = barrier; // it calls up no second one
             Plugin.Log.LogInfo("[EnemySync] A frost knight has its ice on the host and none here; put right");
         }
     }

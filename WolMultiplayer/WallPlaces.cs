@@ -58,13 +58,7 @@ namespace WolMultiplayer
         private static readonly Type Storm = typeof(Player.SummonMeteorStrikeState).GetNestedTypes(AccessTools.all).First(t => t.Name.StartsWith("<CreateMeteorStorm>"));
         private static FieldInfo Of(string name) => AccessTools.Field(Storm, name) ?? throw new MissingFieldException(Storm.Name, name);
         private static readonly FieldInfo Stage = Of("$PC"), WayNow = Of("<i>__1"), Middle = Of("givenPosition"), Ahead = Of("givenVector"), Places = Of("<locList>__0"), Its = Of("$this");
-        private static readonly MethodInfo MakeCloud = AccessTools.DeclaredMethod(typeof(Player.SummonMeteorStrikeState), "CreateMeteorCloud");
-        private static readonly AccessTools.FieldRef<Player.SummonMeteorStrikeState, MeteorRainCloud> NewCloud =
-            AccessTools.FieldRefAccess<Player.SummonMeteorStrikeState, MeteorRainCloud>("curMeteorCloud");
-        private static readonly AccessTools.FieldRef<Player.UseFlameTrap, FlameTrap> NewTrap = AccessTools.FieldRefAccess<Player.UseFlameTrap, FlameTrap>("currentFT");
-        private static readonly AccessTools.FieldRef<FlameTrap, Vector2> TrapPlace = AccessTools.FieldRefAccess<FlameTrap, Vector2>("currentPosition");
-        private static readonly AccessTools.FieldRef<Player.UseThrowBoulder, Vector2> RisesFrom = AccessTools.FieldRefAccess<Player.UseThrowBoulder, Vector2>("spawnPosition");
-        private static readonly AccessTools.FieldRef<Player.UseThrowBoulder, Vector2> RisesTo = AccessTools.FieldRefAccess<Player.UseThrowBoulder, Vector2>("throwPosition");
+        private static readonly MethodInfo MakeCloud = AccessTools.DeclaredMethod(typeof(Player.SummonMeteorStrikeState), nameof(Player.SummonMeteorStrikeState.CreateMeteorCloud));
 
         private static void Patch(Harmony h)
         {
@@ -73,16 +67,14 @@ namespace WolMultiplayer
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(WallPlaces), name) { priority = Priority.Last };
             h.Patch(AccessTools.DeclaredMethod(Storm, "MoveNext"), prefix: Own(nameof(StormStep)), transpiler: Own(nameof(AskHere)), finalizer: Own(nameof(Done)), ilmanipulator: null);
             h.Patch(MakeCloud, postfix: Own(nameof(CloudMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MeteorRainCloud), "CreateMeteorRain"), postfix: Own(nameof(MeteorMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameTrap), "ExecuteSkill"), prefix: Own(nameof(Begins)), postfix: Own(nameof(Tell)), transpiler: Own(nameof(AskHere)), finalizer: Own(nameof(Done)), ilmanipulator: null);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameTrap), "CreateFlameTrap"), postfix: Own(nameof(TrapMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThrowBoulder), "OnEnter"), prefix: Own(nameof(Begins)), postfix: Own(nameof(Tell)), transpiler: Own(nameof(AskHere)), finalizer: Own(nameof(Done)), ilmanipulator: null);
+            h.Patch(AccessTools.DeclaredMethod(typeof(MeteorRainCloud), nameof(MeteorRainCloud.CreateMeteorRain)), postfix: Own(nameof(MeteorMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameTrap), nameof(Player.UseFlameTrap.ExecuteSkill)), prefix: Own(nameof(Begins)), postfix: Own(nameof(Tell)), transpiler: Own(nameof(AskHere)), finalizer: Own(nameof(Done)), ilmanipulator: null);
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFlameTrap), nameof(Player.UseFlameTrap.CreateFlameTrap)), postfix: Own(nameof(TrapMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UseThrowBoulder), nameof(Player.UseThrowBoulder.OnEnter)), prefix: Own(nameof(Begins)), postfix: Own(nameof(Tell)), transpiler: Own(nameof(AskHere)), finalizer: Own(nameof(Done)), ilmanipulator: null);
         }
 
         // The meteors that each cloud has let go of: if the cloud moves or goes, so do those that have not struck yet.
         private static readonly Dictionary<MeteorRainCloud, List<MeteorRain>> _meteors = new Dictionary<MeteorRainCloud, List<MeteorRain>>();
-        private static readonly AccessTools.FieldRef<MeteorRainCloud, MeteorRain> NewMeteor = AccessTools.FieldRefAccess<MeteorRainCloud, MeteorRain>("curMeteorRain");
-        private static readonly AccessTools.FieldRef<MeteorRain, bool> HasStruck = AccessTools.FieldRefAccess<MeteorRain, bool>("destroyQueued");
 
         private static void MeteorMade(MeteorRainCloud __instance)
         {
@@ -92,11 +84,11 @@ namespace WolMultiplayer
                 foreach (var gone in _meteors.Keys.Where(cloud => cloud == null).ToList()) _meteors.Remove(gone);
                 _meteors[__instance] = all = new List<MeteorRain>();
             }
-            all.Add(NewMeteor(__instance));
+            all.Add(__instance.curMeteorRain);
         }
 
         internal static List<MeteorRain> InTheAir(MeteorRainCloud cloud) =>
-            _meteors.TryGetValue(cloud, out var all) ? all.FindAll(meteor => meteor != null && !HasStruck(meteor)) : new List<MeteorRain>();
+            _meteors.TryGetValue(cloud, out var all) ? all.FindAll(meteor => meteor != null && !meteor.destroyQueued) : new List<MeteorRain>();
 
         private static void OnSceneLoaded(string scene) => Forget();
         // A match in versus makes its wizards anew for each round and loads no scene (GoneThings).
@@ -236,13 +228,13 @@ namespace WolMultiplayer
                 Vector2 at = cast.IsFree(nth) ? cast.Far[nth] : cast.From[nth];
                 if (cast.Arcana is Player.UseThrowBoulder boulder)
                 {
-                    RisesFrom(boulder) = at; // it is moved between the two in every step until it is thrown
-                    RisesTo(boulder) = at + Vector2.up;
+                    boulder.spawnPosition = at; // it is moved between the two in every step until it is thrown
+                    boulder.throwPosition = at + Vector2.up;
                 }
                 else if (nth < cast.Traps.Count && cast.Traps[nth] is FlameTrap trap && trap != null)
                 {
                     trap.transform.position = at;
-                    TrapPlace(trap) = at;
+                    trap.currentPosition = at;
                 }
                 Note(cast, nth);
             }
@@ -265,7 +257,7 @@ namespace WolMultiplayer
         {
             if (_now == null || _now.Asked == 0) return; // an upgraded one has one more, under its wizard
             while (_now.Traps.Count < _now.Asked - 1) _now.Traps.Add(null);
-            _now.Traps.Add(NewTrap(__instance));
+            _now.Traps.Add(__instance.currentFT);
         }
 
         // ---- the great meteor storm ----
@@ -333,7 +325,7 @@ namespace WolMultiplayer
                 int now = cast.Way;
                 cast.Way = way;
                 cast.FarOne = true;
-                AttackDice.Aside(() => MakeCloud.Invoke(cast.Arcana, new object[] { cast.Far[way], MeteorsOfACloud, true, true }));
+                AttackDice.Aside(() => ((Player.SummonMeteorStrikeState)cast.Arcana).CreateMeteorCloud(cast.Far[way], MeteorsOfACloud, true, true));
                 cast.Way = now;
                 cast.FarOne = false;
                 cast.Left.RemoveAt(cast.Left.Count - 1); // CloudMade put it at the end
@@ -349,7 +341,7 @@ namespace WolMultiplayer
             var cast = _now;
             if (cast?.Steps == null) return;
             int number = StormOrder.NumberOf(cast.Way, cast.FarOne);
-            var cloud = NewCloud(__instance);
+            var cloud = __instance.curMeteorCloud;
             cast.Clouds[number] = cloud;
             cast.Left.Add(number);
             AttackDice.Give(cloud, AttackRolls.OfThing(cast.Seed, number).Seed); // it rolls first in Start
@@ -400,7 +392,6 @@ namespace WolMultiplayer
         }
 
 #if DEBUG
-        private static readonly AccessTools.FieldRef<MeteorRainCloud, Vector2> RainsAt = AccessTools.FieldRefAccess<MeteorRainCloud, Vector2>("currentPosition");
 
         /// <summary>For wall-places, in every frame, for a cloud is gone half a second after its last meteor. Those of every other way stand five units from the middle, wall or not, those far off
         /// where their way ends: one that stayed with an old middle does not. And a cloud's meteors fall round the place that it noted, not round where it stands.</summary>
@@ -415,7 +406,7 @@ namespace WolMultiplayer
                 Vector2 at = one.Value.transform.position;
                 int far = StormOrder.FarWayOf(one.Key);
                 if (far >= 0 ? Vector2.Distance(at, cast.Far[far]) > 0.3f : one.Key % 2 == 0 && Mathf.Abs((at - middle).magnitude - 5f) > 0.3f) cast.Astray.Add(" astray" + one.Key);
-                if (RainsAt(one.Value) != Vector2.zero && Vector2.Distance(RainsAt(one.Value), at) > 0.3f) cast.Astray.Add(" rains-beside" + one.Key);
+                if (one.Value.currentPosition != Vector2.zero && Vector2.Distance(one.Value.currentPosition, at) > 0.3f) cast.Astray.Add(" rains-beside" + one.Key);
             }
         }
 
@@ -431,7 +422,7 @@ namespace WolMultiplayer
             }
             var far = Enumerable.Range(0, cast.From.Count).Select(nth =>
             {
-                Vector2 at = cast.Arcana is Player.UseThrowBoulder boulder ? RisesFrom(boulder) : cast.Traps[nth] is FlameTrap trap && trap != null ? (Vector2)trap.transform.position : cast.From[nth];
+                Vector2 at = cast.Arcana is Player.UseThrowBoulder boulder ? boulder.spawnPosition : cast.Traps[nth] is FlameTrap trap && trap != null ? (Vector2)trap.transform.position : cast.From[nth];
                 return (at - cast.From[nth]).magnitude > 0.05f ? "far" : "near";
             });
             return cast.Arcana.skillID + " " + string.Join(" ", far.ToArray());

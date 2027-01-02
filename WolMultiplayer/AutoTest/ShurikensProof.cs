@@ -33,9 +33,6 @@ namespace WolMultiplayer.AutoTest
         private const float Near = 1.6f, LaterSec = 0.5f; // of the host's end; the word waits up to a second for a copy that does not come there
         private const float TurnsAtLeast = 4f, TurnsAtMost = 1.5f; // degrees: of the host's in the time of a wait, and of the guest's while it stands
         private const float StoodSec = 0.06f;
-        private static readonly MethodInfo Negates = AccessTools.DeclaredMethod(typeof(NegateProjectiles), "OnTriggerEnter2D");
-        private static readonly MethodInfo Execute = AccessTools.Method(typeof(Attack), "ExecuteAttack");
-        private static readonly AccessTools.FieldRef<NegateProjectiles, bool> IsOn = AccessTools.FieldRefAccess<NegateProjectiles, bool>("initialized");
 
         private readonly BoolVarStatMod _survive = new BoolVarStatMod("ShurikensApart", true, 0);
         private BossRoomEventHandler? _room;
@@ -202,11 +199,11 @@ namespace WolMultiplayer.AutoTest
             Diagnostics.SyncRecorder.StepApart(Apart);
             var stone = UnityEngine.Object.Instantiate(BoulderShield.Prefab.transform.Find("NegateProjectiles").gameObject, shot.transform.position, Quaternion.identity);
             var blade = stone.GetComponent<NegateProjectiles>();
-            IsOn(blade) = true;
+            blade.initialized = true;
             blade.reflect = false;
             blade.skillCategory = "ShurikensApart";
             blade.parentObject = Own.gameObject;
-            Negates.Invoke(blade, new object[] { shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the shuriken's own collider") });
+            blade.OnTriggerEnter2D(shot.GetComponentsInChildren<Collider2D>(true).First(c => c.transform.parent == shot.transform, "the shuriken's own collider"));
             UnityEngine.Object.Destroy(stone);
             // On the host it is taken away. On the guest it is out of sight until the host's word could be here.
             _met = Test.IsHostRole ? shot.forcedReturn : !shot.rigidbody2D.simulated;
@@ -223,7 +220,7 @@ namespace WolMultiplayer.AutoTest
                 _way = shot.moveVector;
                 if (Test.IsHostRole) return;
                 Diagnostics.SyncRecorder.StepApart(Apart);
-                Execute.Invoke(shot.attackBox, new object[] { Wizard(0).hurtBoxTransform.GetComponent<Collider2D>() });
+                shot.attackBox.ExecuteAttack(Wizard(0).hurtBoxTransform.GetComponent<Collider2D>());
                 return;
             }
             if (_wentOn) return;

@@ -50,32 +50,12 @@ namespace WolMultiplayer
 
         private static int _knightsOf = -1; // the slot whose cast makes knights right now
         private static ushort _knightsCast;
-
-        private static readonly AccessTools.FieldRef<PhantomKnight, Entity?> KnightTarget = AccessTools.FieldRefAccess<PhantomKnight, Entity?>("targetEntity");
-        private static readonly AccessTools.FieldRef<PhantomKnight, bool> Arrived = AccessTools.FieldRefAccess<PhantomKnight, bool>("moveDone");
-        private static readonly AccessTools.FieldRef<HomingMissile, TargetInfo?> MissileTarget = AccessTools.FieldRefAccess<HomingMissile, TargetInfo?>("closestTargetInfo");
-        private static readonly AccessTools.FieldRef<HomingMissile, bool> Homes = AccessTools.FieldRefAccess<HomingMissile, bool>("isHoming");
-        private static readonly AccessTools.FieldRef<HomingMissile, bool> Orbits = AccessTools.FieldRefAccess<HomingMissile, bool>("orbitMode");
-
-        private static readonly AccessTools.FieldRef<HomingMissile, Movement> Moves = AccessTools.FieldRefAccess<HomingMissile, Movement>("movement");
-        private static readonly AccessTools.FieldRef<Movement, bool> Clockwise = AccessTools.FieldRefAccess<Movement, bool>("orbitClockwise");
         private const float LeastFlightSec = 0.05f;
 
         // It has touched somebody and flies straight on (HomingMissile.OnTargetHit). The game has a field "targetHit" too and never sets it. Asked for that, a
         // guest's missile that struck before the host's word was sent at its target once more, touched it no second time and hung in it until its time was up:
         // ten burst in one place, and the host's in a ring 9 units wide (moments-random 2026-12-29_01-12-12, 117.4 s).
-        private static bool HasStruck(HomingMissile missile) => !Homes(missile) && !Orbits(missile);
-
-        private static readonly AccessTools.FieldRef<Player.SummonHomingMissilesState, HomingMissile> Made =
-            AccessTools.FieldRefAccess<Player.SummonHomingMissilesState, HomingMissile>("currentHM");
-
-        private static readonly AccessTools.FieldRef<Player.SummonHomingMissilesState, ChaosQuickStopwatch> CloudClock =
-            AccessTools.FieldRefAccess<Player.SummonHomingMissilesState, ChaosQuickStopwatch>("durationStopwatch");
-        private static readonly AccessTools.FieldRef<Player.SummonHomingMissilesState, int> Seed =
-            AccessTools.FieldRefAccess<Player.SummonHomingMissilesState, int>("seedValue");
-        private static readonly AccessTools.FieldRef<Player.SummonHomingMissilesState, int> Most =
-            AccessTools.FieldRefAccess<Player.SummonHomingMissilesState, int>("spawnCount");
-        private static readonly MethodInfo MakeMissile = AccessTools.DeclaredMethod(typeof(Player.SummonHomingMissilesState), "CreateHomingMissile");
+        private static bool HasStruck(HomingMissile missile) => !missile.isHoming && !missile.orbitMode;
         private const int CirclePlaces = 6; // as the game spreads them
         private const int GoesOnStep = 3;   // of the cloud's coroutine: the first circle is there, one after another follows
         private const int BeginsStep = 1;   // a new cloud, or a circle more and more time for the one that is there
@@ -87,21 +67,20 @@ namespace WolMultiplayer
 
 #if DEBUG
         internal static readonly int[] Removed = new int[NetManager.MaxSlots]; // for missile-cloud
-        internal static bool HomesNow(HomingMissile missile) => Homes(missile);
+        internal static bool HomesNow(HomingMissile missile) => missile.isHoming;
 
         /// <summary>Where on its circle this one was, in radians, when the host's clock stood at 0; the same on every screen at any time. Null: it circles no more.</summary>
         internal static float? CircleOf(HomingMissile missile)
         {
-            if (missile == null || !Orbits(missile)) return null;
-            var moves = Moves(missile);
-            double way = moves.orbitAngle - (Clockwise(moves) ? 1.0 : -1.0) * moves.orbitSpeed * (HostNowMs / 1000.0), round = 2 * System.Math.PI;
+            if (missile == null || !missile.orbitMode) return null;
+            var moves = missile.movement;
+            double way = moves.orbitAngle - (moves.orbitClockwise ? 1.0 : -1.0) * moves.orbitSpeed * (HostNowMs / 1000.0), round = 2 * System.Math.PI;
             return (float)(way - round * System.Math.Floor(way / round));
         }
 
         internal static int MissilesOf(int slot) => _next[Counter(ShotTarget.CloudMissile, slot)];
-#endif
 
-        private static readonly MethodInfo StartHoming = AccessTools.DeclaredMethod(typeof(HomingMissile), "StartHoming");
+#endif
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) =>
             NetManager.Handle(MsgType.ShotTarget, (from, data) =>
@@ -126,17 +105,17 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(ShotTargetSync), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePhantomKnights), "ExecuteSkill"), prefix: Own(nameof(KnightsBegin)), finalizer: Own(nameof(KnightsMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), "Awake"), postfix: Own(nameof(Knight)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), "AquireTarget"), prefix: Own(nameof(KnightAsks)), postfix: Own(nameof(KnightChose)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonHomingMissilesState), "OnEnter"), prefix: Own(nameof(MissilesBegin)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonHomingMissilesState), "CreateHomingMissile"), postfix: Own(nameof(Missile)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonHomingMissilesState), "ResetList"), postfix: Own(nameof(CloudBegins)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.UsePhantomKnights), nameof(Player.UsePhantomKnights.ExecuteSkill)), prefix: Own(nameof(KnightsBegin)), finalizer: Own(nameof(KnightsMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), nameof(PhantomKnight.Awake)), postfix: Own(nameof(Knight)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(PhantomKnight), nameof(PhantomKnight.AquireTarget)), prefix: Own(nameof(KnightAsks)), postfix: Own(nameof(KnightChose)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonHomingMissilesState), nameof(Player.SummonHomingMissilesState.OnEnter)), prefix: Own(nameof(MissilesBegin)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonHomingMissilesState), nameof(Player.SummonHomingMissilesState.CreateHomingMissile)), postfix: Own(nameof(Missile)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonHomingMissilesState), nameof(Player.SummonHomingMissilesState.ResetList)), postfix: Own(nameof(CloudBegins)));
             var cloud = TutorialSync.MoveNextOf(typeof(Player.SummonHomingMissilesState), "<CreateHomingCloud>");
             _cloudOf = AccessTools.Field(cloud.DeclaringType, "$this");
             _cloudStep = AccessTools.Field(cloud.DeclaringType, "$PC") ?? throw new System.MissingFieldException(cloud.DeclaringType.Name, "$PC");
             h.Patch(cloud, prefix: Own(nameof(CloudGoesOn)), postfix: Own(nameof(CloudStep)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(HomingMissile), "StartHoming"), prefix: Own(nameof(MissileStarts)), postfix: Own(nameof(MissileChose)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(HomingMissile), nameof(HomingMissile.StartHoming)), prefix: Own(nameof(MissileStarts)), postfix: Own(nameof(MissileChose)));
         }
 
         private static void OnSessionEnd()
@@ -181,7 +160,7 @@ namespace WolMultiplayer
             shot.FoundNone = it is HomingMissile && told.Target == ShotTarget.Nobody;
             shot.ToldFor = told.Round;
             // A knight keeps a target that it has; a missile takes the host's when it starts.
-            if (it is PhantomKnight knight && shot.Told != null) KnightTarget(knight) = shot.Told;
+            if (it is PhantomKnight knight && shot.Told != null) knight.targetEntity = shot.Told;
         }
 
         private static void KnightsBegin(Player.UsePhantomKnights __instance)
@@ -200,20 +179,20 @@ namespace WolMultiplayer
 
         private static void KnightAsks(PhantomKnight __instance, out bool __state)
         {
-            __state = KnightTarget(__instance) == null;
-            if (__state && IsGuest && Of(__instance)?.Told is Entity told && told != null) KnightTarget(__instance) = told;
+            __state = __instance.targetEntity == null;
+            if (__state && IsGuest && Of(__instance)?.Told is Entity told && told != null) __instance.targetEntity = told;
         }
 
         /// <summary>Guest: a run of this knight is over. The host's choice for the next ones, if it came before that.</summary>
         internal static void TurnsNow(PhantomKnight knight)
         {
             var shot = Of(knight);
-            if (shot?.Told != null && !SharedRun.ChoosesLater(KnightRuns.ToCome(knight), shot.ToldFor)) KnightTarget(knight) = shot.Told;
+            if (shot?.Told != null && !SharedRun.ChoosesLater(KnightRuns.ToCome(knight), shot.ToldFor)) knight.targetEntity = shot.Told;
         }
 
         private static void KnightChose(PhantomKnight __instance, bool __state)
         {
-            var target = KnightTarget(__instance);
+            var target = __instance.targetEntity;
             if (__state && target != null && NetManager.IsHost) Tell(__instance, target);
         }
 
@@ -221,7 +200,7 @@ namespace WolMultiplayer
         /// <summary>Host, for shots-apart: as when its target is gone and it looks for another.</summary>
         internal static void ChooseAnew(PhantomKnight knight, Entity target)
         {
-            KnightTarget(knight) = target;
+            knight.targetEntity = target;
             Tell(knight, target);
         }
 #endif
@@ -236,10 +215,10 @@ namespace WolMultiplayer
         private static void Missile(Player.SummonHomingMissilesState __instance, bool __2)
         {
             int caster = __instance.parent.playerID;
-            Add(Made(__instance), __2 ? ShotTarget.CloudMissile : ShotTarget.Missile, caster, __2 ? CloudOf(caster)?.Count.First ?? 0 : AttackDice.CastNumber(__instance));
+            Add(__instance.currentHM, __2 ? ShotTarget.CloudMissile : ShotTarget.Missile, caster, __2 ? CloudOf(caster)?.Count.First ?? 0 : AttackDice.CastNumber(__instance));
             if (__2 && IsGuest && CloudOf(caster) is Cloud cloud && cloud.Host.IsKnown && !_adding) Settle(caster, cloud);
             if (__2 && _steps && NetManager.IsConnected && NetManager.IsHost && CloudOf(caster) is Cloud mine) NetManager.SendMsg(MsgType.ShotTarget, ShotTargetWire.Write(new ShotTarget
-                { Caster = (byte)caster, Kind = ShotTarget.CloudMade, Cast = mine.Count.First, EnemyId = mine.Count.Last, AtLast = mine.Count.AtLast, Index = _next[Counter(ShotTarget.CloudMissile, caster)], Round = (byte)(Seed(__instance) % CirclePlaces), Target = (byte)caster, HostMs = (int)HostNowMs }));
+                { Caster = (byte)caster, Kind = ShotTarget.CloudMade, Cast = mine.Count.First, EnemyId = mine.Count.Last, AtLast = mine.Count.AtLast, Index = _next[Counter(ShotTarget.CloudMissile, caster)], Round = (byte)(__instance.seedValue % CirclePlaces), Target = (byte)caster, HostMs = (int)HostNowMs }));
         }
 
         // ---- the cloud ----
@@ -253,7 +232,7 @@ namespace WolMultiplayer
             CloudOf(slot) is Cloud cloud && cloud.Over && cloud.Host.IsKnown && cloud.Host.Missing(_next[Counter(ShotTarget.CloudMissile, slot)]) == 0;
 
         /// <summary>This arcana makes missiles that go on after a blow.</summary>
-        internal static bool IsCloud(Player.SkillState arcana) => arcana is Player.SummonHomingMissilesState missiles && CloudClock(missiles).IsRunning;
+        internal static bool IsCloud(Player.SkillState arcana) => arcana is Player.SummonHomingMissilesState missiles && missiles.durationStopwatch.IsRunning;
 
         /// <summary>This cast has begun a cloud here.</summary>
         internal static bool HasCloud(int slot, CastId cast) =>
@@ -282,7 +261,7 @@ namespace WolMultiplayer
             if (!cloud.Ended)
             {
                 int step = (int)_cloudStep.GetValue(__instance);
-                if (step == BeginsStep && CloudClock(cloud.Arcana).IsRunning)
+                if (step == BeginsStep && cloud.Arcana.durationStopwatch.IsRunning)
                 {
                     int caster = cloud.Arcana.parent.playerID;
                     cloud.Count.GoesOnBy(AttackDice.CastNumber(cloud.Arcana), _next[Counter(ShotTarget.CloudMissile, caster)]);
@@ -290,8 +269,8 @@ namespace WolMultiplayer
                 }
                 _steps = step == GoesOnStep;
                 if (!_steps || !IsGuest) return true;
-                __state = Most(cloud.Arcana);
-                Most(cloud.Arcana) = 0;
+                __state = cloud.Arcana.spawnCount;
+                cloud.Arcana.spawnCount = 0;
                 return true;
             }
             // The first step of a later cast. What the refused one had is over, and must not end this one: its own begins a step later
@@ -316,9 +295,9 @@ namespace WolMultiplayer
         private static void CloudStep(object __instance, bool __result, int __state)
         {
             _steps = false;
-            if (__state >= 0) Most((Player.SummonHomingMissilesState)_cloudOf.GetValue(__instance)) = __state;
+            if (__state >= 0) ((Player.SummonHomingMissilesState)_cloudOf.GetValue(__instance)).spawnCount = __state;
             // A second ultimate only makes the first one's cloud last longer, and its own steps end at once.
-            if (__result || !NetManager.IsConnected || !(CloudOf(__instance) is Cloud cloud) || cloud.Ended || cloud.Over || CloudClock(cloud.Arcana).IsRunning) return;
+            if (__result || !NetManager.IsConnected || !(CloudOf(__instance) is Cloud cloud) || cloud.Ended || cloud.Over || cloud.Arcana.durationStopwatch.IsRunning) return;
             cloud.Over = true;
             int caster = cloud.Arcana.parent.playerID;
             if (IsGuest) Settle(caster, cloud);
@@ -367,7 +346,7 @@ namespace WolMultiplayer
             int here = _next[Counter(ShotTarget.CloudMissile, caster)];
             if (cloud.Host.TooMany(here) > 0) GoOut(caster, cloud, cloud.Host.Total, "the host's cloud had fewer");
             int missing = cloud.Host.Missing(here);
-            if (!cloud.Over || missing == 0 || !Make(caster, cloud, missing, Seed(cloud.Arcana) + missing)) return;
+            if (!cloud.Over || missing == 0 || !Make(caster, cloud, missing, cloud.Arcana.seedValue + missing)) return;
             Plugin.Log.LogInfo($"[Shots] P{caster}: the host's cloud had {cloud.Host.Total} missiles, the missing ones are made here now");
         }
 
@@ -388,8 +367,8 @@ namespace WolMultiplayer
                     Vector2 at = wizard.attackOriginTrans.position;
                     var own = ShotTargetWire.AboutMissile(_madeThere, (byte)caster, cloud.Count, _next[Counter(ShotTarget.CloudMissile, caster)] + 1);
                     float since = own is ShotTarget word ? ShotTargetWire.BehindSec(word.HostMs, HostNowMs) : behind;
-                    MakeMissile.Invoke(cloud.Arcana, new object[] { at, Globals.GetCirclePositionVector(CirclePlaces, own?.Round ?? place - missing + 1), true });
-                    if (since > 0f && Made(cloud.Arcana) is HomingMissile late && late != null) CatchUp(late, since);
+                    cloud.Arcana.CreateHomingMissile(at, Globals.GetCirclePositionVector(CirclePlaces, own?.Round ?? place - missing + 1), true);
+                    if (since > 0f && cloud.Arcana.currentHM is HomingMissile late && late != null) CatchUp(late, since);
                 }
             }
             finally { _adding = false; }
@@ -399,8 +378,8 @@ namespace WolMultiplayer
         // Guest: as far round its wizard as one that has flown for so long, and it goes out as much sooner. Its flight begins with its first picture.
         private static void CatchUp(HomingMissile missile, float behind)
         {
-            var moves = Moves(missile);
-            moves.InitOrbitAngle(moves.orbitAngle + (Clockwise(moves) ? behind : -behind) * moves.orbitSpeed, Clockwise(moves));
+            var moves = missile.movement;
+            moves.InitOrbitAngle(moves.orbitAngle + (moves.orbitClockwise ? behind : -behind) * moves.orbitSpeed, moves.orbitClockwise);
             missile.flyTime = Mathf.Max(LeastFlightSec, missile.flyTime - behind);
         }
 
@@ -416,7 +395,7 @@ namespace WolMultiplayer
             _refused[caster] = cast;
             if (!(CloudOf(caster) is Cloud cloud) || cloud.Ended || !cloud.Cast.Equals(cast)) return;
             cloud.Ended = true;
-            CloudClock(cloud.Arcana).IsRunning = false;
+            cloud.Arcana.durationStopwatch.IsRunning = false;
             var hud = cloud.Arcana.parent.hud;
             if (hud != null && hud.castBar != null) hud.castBar.EndCast();
             GoOut(caster, cloud, 0, "the host's wizard was hit before its cloud began");
@@ -438,17 +417,17 @@ namespace WolMultiplayer
         private static void MissileStarts(HomingMissile __instance)
         {
             var told = IsGuest ? Of(__instance)?.Told : null;
-            if (told != null) MissileTarget(__instance) = Entity.GetTargetInfoFromObject(told.gameObject, 0f);
+            if (told != null) __instance.closestTargetInfo = Entity.GetTargetInfoFromObject(told.gameObject, 0f);
         }
 
         private static void MissileChose(HomingMissile __instance)
         {
             var shot = Of(__instance);
             if (shot == null) return;
-            var target = MissileTarget(__instance)?.entity;
+            var target = __instance.closestTargetInfo?.entity;
             if (!NetManager.IsHost)
             {
-                if (shot.FoundNone) MissileTarget(__instance) = null;
+                if (shot.FoundNone) __instance.closestTargetInfo = null;
             }
             else if (target != null) Tell(__instance, target);
             else TellNobody(shot.Caster, shot.Kind, shot.Index, 0, shot.Cast);
@@ -481,17 +460,17 @@ namespace WolMultiplayer
             NetManager.SendMsg(MsgType.ShotTarget, ShotTargetWire.Write(new ShotTarget
                 { Caster = caster, Kind = kind, Index = index, Cast = cast, Round = round, Target = ShotTarget.Nobody, X = place.X, Y = place.Y, Way = place.Way }));
 
-        internal static Entity? TargetOf(PhantomKnight knight) => KnightTarget(knight);
+        internal static Entity? TargetOf(PhantomKnight knight) => knight.targetEntity;
 
         /// <summary>Guest: this one goes for nobody any more.</summary>
         internal static void GoesForNobody(PhantomKnight knight)
         {
             if (Of(knight) is Shot shot) shot.Told = null;
-            KnightTarget(knight) = null;
+            knight.targetEntity = null;
         }
 
         /// <summary>Guest: whom the host's goes for, as far as it has said so.</summary>
-        internal static Entity? HostsTargetOf(PhantomKnight knight) => Of(knight)?.Told is Entity told && told != null ? told : KnightTarget(knight);
+        internal static Entity? HostsTargetOf(PhantomKnight knight) => Of(knight)?.Told is Entity told && told != null ? told : knight.targetEntity;
 
         /// <summary>Host: a run of this knight has ended here, seen from its target, and which way it runs on.</summary>
         internal static void TellRunEnd(PhantomKnight knight, byte strikesLeft, ushort place, byte way)
@@ -510,7 +489,7 @@ namespace WolMultiplayer
         {
             var shot = Of(knight);
             if (shot != null) NetManager.SendMsg(MsgType.ShotTarget, ShotTargetWire.Write(new ShotTarget { Caster = shot.Caster, Kind = ShotTarget.KnightOver, Index = shot.Index, Cast = shot.Cast, Round = progress,
-                Target = KnightTarget(knight) == null ? ShotTarget.Nobody : shot.Caster }));
+                Target = knight.targetEntity == null ? ShotTarget.Nobody : shot.Caster }));
         }
 
         /// <summary>Host: this knight strikes to that side and runs on that way (SharedRun.Way).</summary>
@@ -533,7 +512,7 @@ namespace WolMultiplayer
                 if (!(shot.It is HomingMissile none)) return;
                 shot.FoundNone = true;
                 shot.Told = null;
-                if (!HasStruck(none)) MissileTarget(none) = null; // it flies straight on, as the host's does
+                if (!HasStruck(none)) none.closestTargetInfo = null; // it flies straight on, as the host's does
                 return;
             }
             // A missile that sets off a little later than the host's, for one that has just fallen: it sets off that way too, and flies on as the host's (MissilesPast).
@@ -548,26 +527,26 @@ namespace WolMultiplayer
                 // The host's knight looks for another target whenever its own is gone, also when it has just struck, and also after its
                 // last strike. One here that had struck as often struck once more then, in the air (spells-chaos of 2026-12-27, 81.1 s).
                 int toCome = KnightRuns.ToCome(knight);
-                if (KnightTarget(knight) == target || KnightTarget(knight) != null && SharedRun.ChoosesLater(toCome, word.Round)) return;
-                KnightTarget(knight) = target;
-                if (SharedRun.StrikesAgain(toCome, word.Round)) Arrived(knight) = false; // it stood at the wrong one already
+                if (knight.targetEntity == target || knight.targetEntity != null && SharedRun.ChoosesLater(toCome, word.Round)) return;
+                knight.targetEntity = target;
+                if (SharedRun.StrikesAgain(toCome, word.Round)) knight.moveDone = false; // it stood at the wrong one already
             }
             else if (shot.It is HomingMissile missile && !HasStruck(missile))
             {
-                if (Homes(missile))
+                if (missile.isHoming)
                 {
-                    if (MissileTarget(missile)?.entity != target) MissileTarget(missile) = Entity.GetTargetInfoFromObject(target.gameObject, 0f);
+                    if (missile.closestTargetInfo?.entity != target) missile.closestTargetInfo = Entity.GetTargetInfoFromObject(target.gameObject, 0f);
                 }
                 else
                 {
                     var way = Entity.GetTargetInfoFromObject(target.gameObject, 0f);
                     if (way == null || way.hurtBoxTransform == null) return; // fallen, and gone by now
-                    Orbits(missile) = false;
+                    missile.orbitMode = false;
                     // The game switches this on right before it, when the missile's own clock is up. One that the word called sooner sat on its knight and
                     // touched nobody, and burst where the knight was half a second later (moments-random 2026-12-29_03-12-18, 118.4 s: all ten of a cloud).
                     missile.attackBox.collider.enabled = true;
-                    MissileTarget(missile) = way;
-                    StartHoming.Invoke(missile, null);
+                    missile.closestTargetInfo = way;
+                    missile.StartHoming();
                 }
             }
         }

@@ -54,7 +54,7 @@ namespace WolMultiplayer.Tests
             }.Serialize(Handshake.Protocol), d => HelloMsg.Deserialize(d).Serialize(HelloMsg.ReadProtocol(d)));
 
             var input = new InputState { Slot = 2, Seq = 777, MoveVector = new UnityEngine.Vector2(0.5f, -0.25f), AimVector = new UnityEngine.Vector2(-0.75f, 0.125f),
-                Options = (AimOptions)3, MouseDistance = 1.5f, Casts = 2, Beside = 0xA1, Pulls = 5, Faces = 2, Blow = 0x4567, Shot = 3, ShotMore = 0x52, ShotWay = new UnityEngine.Vector2(0f, -1f), Hand = 0xC5A3, Cut = 0x45, Looks = 4 };
+                Options = (AimOptions)3, MouseDistance = 1.5f, Casts = 2, Beside = 0xA1, Pulls = 5, Faces = 2, Blow = 0x4567, Shot = 3, ShotMore = 0x52, ShotWay = new UnityEngine.Vector2(0f, -1f), Hand = 0xC5A3, Cut = 0x45, Looks = 4, StopWay = new UnityEngine.Vector2(0f, -1f) };
             input.HeldButtons = InputState.ToSet(0x05);
             input.PressedButtons = InputState.ToSet(0x04);
             input.ReleasedButtons = InputState.ToSet(0x02);
@@ -478,6 +478,7 @@ namespace WolMultiplayer.Tests
             { 8, WireFormats.Protocol8 },
             { 9, WireFormats.Protocol9 },
             { 10, WireFormats.Protocol10 },
+            { 11, WireFormats.Protocol11 },
         };
 
         private static string FormatsNow()

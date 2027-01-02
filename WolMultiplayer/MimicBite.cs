@@ -11,9 +11,9 @@ namespace WolMultiplayer
     {
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(MimicEnemy.MimicAttackState), "OnEnter"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(MimicEnemy.MimicAttackState), nameof(MimicEnemy.MimicAttackState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(MimicBite), nameof(Leaps)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MimicEnemy), "PlayChompEffect"),
+            h.Patch(AccessTools.DeclaredMethod(typeof(MimicEnemy), nameof(MimicEnemy.PlayChompEffect)),
                 postfix: new HarmonyMethod(typeof(MimicBite), nameof(HasBitten)));
         }
 

@@ -26,12 +26,12 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(LevelSummary), "Activate"),
+            h.Patch(AccessTools.Method(typeof(LevelSummary), nameof(LevelSummary.Activate)),
                 prefix: new HarmonyMethod(typeof(LevelSummarySync), "ActivatePrefix"),
                 postfix: new HarmonyMethod(typeof(LevelSummarySync), "ActivatePostfix"));
-            h.Patch(AccessTools.Method(typeof(LevelSummary), "Deactivate"),
+            h.Patch(AccessTools.Method(typeof(LevelSummary), nameof(LevelSummary.Deactivate)),
                 prefix: new HarmonyMethod(typeof(LevelSummarySync), "DeactivatePrefix"));
-            h.Patch(AccessTools.Method(typeof(GameController), "LoadLevel"),
+            h.Patch(AccessTools.Method(typeof(GameController), nameof(GameController.LoadLevel)),
                 prefix: new HarmonyMethod(typeof(LevelSummarySync), "GuestClose"));
         }
 
@@ -100,7 +100,7 @@ namespace WolMultiplayer
             label.text = _continueText;
             _continueText = null;
             label.transform.parent.Find("Icon").gameObject.SetActive(true);
-            AccessTools.Method(typeof(LevelSummary), "Reset").Invoke(GameController.levelSummary, null);
+            GameController.levelSummary.Reset();
         }
 
         private static void OnSessionEnd() => GuestClose();

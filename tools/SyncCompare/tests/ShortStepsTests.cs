@@ -203,6 +203,26 @@ namespace SyncCompare.Tests
             }
         }
 
+        // versus-match-air 2027-01-02_13-26-46, 314.7 s: the host's picture after that came 18 ms later, and the word with it.
+        [Test]
+        private static void TheWordLeftWithTheHostsNextPicture()
+        {
+            foreach (var (what, next, state, blow, clean) in new[]
+            {
+                ("as recorded", 18, "Idle", -3, true), ("the next picture 17 ms later", 17, "Idle", -3, false), ("no picture recorded there", 0, "Idle", -3, false), ("too close to the blow", 27, "Idle", -3, false),
+                ("the next blow came later", 18, "Idle", -1, false), ("it cast", 18, "ShockTouchBasic", -3, false),
+            })
+            {
+                var s = new Session();
+                foreach (var side in new[] { s.Host, s.Guest }) side.RemoveAll(e => e.T > Session.T0 + 50200 && e.T < Session.T0 + 50260 || e.Kind == "feel" && e.F[0] == "frameMs" && e.T > Session.T0 + 49000 && e.T < Session.T0 + 52000);
+                for (double t = 49.05; t < 52; t += 0.1) foreach (var side in new[] { s.Host, s.Guest }) if (Math.Abs(t - 50.25) > 0.02) side.Add(New(t, "feel", "-", "frameMs", "17.20"));
+                if (next > 0) s.Host.Add(New(50.215 + next / 1000.0, "stick", "3", "0.52", "0.86", "17899"));
+                Steps(s.Host, "0", (50, "Hurt"), (50.215, state), (50.247, "Hurt"), (50.6, "Idle"));
+                Steps(s.Guest, "0", (49.994, "Hurt"), (50.247 + blow / 1000.0, "Hurt"), (50.61, "Idle"));
+                Check(what, clean, s, "FreeForOnePictureAfterTheSending", "wst");
+            }
+        }
+
         // versus-match-chaos 2027-01-01_07-46-41, 58.9 s
         [Test]
         private static void TheSignOfAStunThatWasOverAsTheNextBlowCame()

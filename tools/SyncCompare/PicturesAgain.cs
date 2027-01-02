@@ -184,19 +184,19 @@ namespace SyncCompare
         // Or the picture is set back in the long frame itself, and then the recorder counts that frame for neither piece: 133 and 581 ms on the guest, 878 on the host, with a frame of 123 ms between
         // (2026-12-31_20-08-52, 288.3 s). What the clock says beyond the first piece is that frame, and no more than it.
         // Only to such a part, no further back than that frame and a usual one, and only if the other screen has the whole draw in one piece that is as long.
-        private bool SetToItsArrowsAfterALongFrame(string key, Shown one, List<Shown> its, List<Shown> others, Recording game)
+        private bool SetToItsArrowsAfterALongFrame(string key, Shown before, Shown one, List<Shown> others, Recording game, out double uncounted)
         {
+            uncounted = 0;
             const int Arrows = 5, LeastFrameMs = 50;
             const double Rounded = 0.005;
             double part = one.From * Arrows;
             if (key[0] != 'e' || one.Clip != "AttackWind" || one.WholeMs <= 0 || part < 1 - Rounded * Arrows || part > Arrows - 1 + Rounded * Arrows || Math.Abs(part - Math.Round(part)) > Rounded * Arrows) return false;
             if (PrefabOf(key[1..], one.Began) != "FrostArcher" || StateIn(_host, key, one)?.F[0] != "Attack" || StateIn(_guest, key, one)?.F[0] != "Attack") return false;
-            var before = its.Find(o => o != one && o.Clip == one.Clip && o.From == 0 && Math.Abs(o.R.T - one.Began) <= ClipJoinMs && o.Began < one.Began);
-            if (before == null) return false;
+            if (before.Clip != one.Clip || before.From != 0 || Math.Abs(before.R.T - one.Began) > ClipJoinMs) return false;
             double back = (before.R.Num(2) - one.From) * one.WholeMs, frame = game.LongestFrame(one.Began - ClipJoinMs, one.Began);
-            double uncounted = Math.Min(Math.Max(0, before.R.T - before.Began - before.GameMs), frame + UsualFrameMs);
+            double missing = uncounted = Math.Min(Math.Max(0, before.R.T - before.Began - before.GameMs), frame + UsualFrameMs);
             return frame >= LeastFrameMs && back > 0 && back <= frame + UsualFrameMs
-                && others.Exists(o => o.Clip == one.Clip && o.From == 0 && Math.Abs(o.Began - before.Began) <= MostBehindMs && Math.Abs(o.GameMs - before.GameMs - uncounted - one.GameMs) <= SameLongMs);
+                && others.Exists(o => o.Clip == one.Clip && o.From == 0 && Math.Abs(o.Began - before.Began) <= MostBehindMs && Math.Abs(o.GameMs - before.GameMs - missing - one.GameMs) <= SameLongMs);
         }
 
         // A held Chaos Ball stands at 0.20 of its picture. The first drawing runs on to 0.23 and the next frame puts it back, on every screen, and the recorder sees a picture begin again there. The host's first

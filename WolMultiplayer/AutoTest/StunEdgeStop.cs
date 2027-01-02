@@ -30,9 +30,6 @@ namespace WolMultiplayer.AutoTest
         private const float KeptSec = 0.8f;    // the guest forgets a press without an answer after a second
         private const float FreeLimitSec = 0.3f;
 
-        private static readonly AccessTools.FieldRef<Player.UseAquaBlitz, List<AquaBlitzBall>> BallsOf =
-            AccessTools.FieldRefAccess<Player.UseAquaBlitz, List<AquaBlitzBall>>("abList");
-
         private static readonly System.Reflection.FieldInfo HostMayUse = AccessTools.Field(typeof(OwnActionPrediction), "_hostMayUse");
         private string _keeps = "";               // host: the arcana whose press it keeps back
         private float _pressCameAt;
@@ -151,7 +148,7 @@ namespace WolMultiplayer.AutoTest
                     if (!Test.IsHostRole && _handBursts < 0)
                     {
                         _handBursts = 0; // not sooner: the game's types are ready now
-                        F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AquaBlitzBall), "Reset"),
+                        F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AquaBlitzBall), nameof(AquaBlitzBall.Reset)),
                             prefix: new HarmonyMethod(typeof(StunEdgeProof), nameof(CountHandBurst)));
                     }
                     if (!IsFree(wizard) || !PlayerConfigSync.Is(wizard.assignedSkills[CutSlot], StopArcana(id)) || wizard.overdriveReady != (id == Tornado)) break;
@@ -174,7 +171,7 @@ namespace WolMultiplayer.AutoTest
                     }
                     if (casts && arcana is Player.UseAquaBlitz blitz)
                     {
-                        _ballsHeld = Mathf.Max(_ballsHeld, BallsOf(blitz).Count(ball => ball != null && !ball.activated));
+                        _ballsHeld = Mathf.Max(_ballsHeld, blitz.abList.Count(ball => ball != null && !ball.activated));
                         if (mine && _ballsHeld > 0) Answer(order, "has it");
                     }
                     else if (mine && casts && !_stopped && CastMakers.IsUnderWay(arcana!))

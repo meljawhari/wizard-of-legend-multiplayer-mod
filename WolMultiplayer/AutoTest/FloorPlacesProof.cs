@@ -47,8 +47,6 @@ namespace WolMultiplayer.AutoTest
 
         private const string CursedToken = "TokenCursed", PinataToken = "TokenPinata";
 
-        private static readonly System.Reflection.FieldInfo LoanAmount = AccessTools.Field(typeof(BankLoan), "loanAmount");
-
         private string _wanted = "";
         private int _left; // shelves before a purchase
         private int _price;
@@ -59,7 +57,7 @@ namespace WolMultiplayer.AutoTest
 
         public FloorPlacesProof(IScenarioHost host) : base(host, "floor-places", players: 3, totalLimitSec: 1110f)
         {
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SpawnPortal), "Spawn"), postfix: new HarmonyMethod(typeof(FloorPlacesProof), nameof(PortalShown)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SpawnPortal), nameof(SpawnPortal.Spawn)), postfix: new HarmonyMethod(typeof(FloorPlacesProof), nameof(PortalShown)));
             Steps = new[]
             {
                 new Step("join", 100f, Join),
@@ -256,7 +254,7 @@ namespace WolMultiplayer.AutoTest
             _cursed = _wanted;
             // The loan relic throws its gold down at once.
             Item bought = Wizard(Buyer)!.inventory.GetItem(_wanted);
-            int balance = Gold - _price + (bought is BankLoan ? (int)LoanAmount.GetValue(bought) : 0);
+            int balance = Gold - _price + (bought is BankLoan ? ((BankLoan)bought).loanAmount : 0);
             if (bought is BankLoan && Player.goldWallet.balance < balance) return false;
             if (!Steady($"{Relics(Wizard(Buyer)!)} gold {Player.goldWallet.balance}", now)) return false;
             if (!_ownDone && Player.goldWallet.balance != balance) Wrong($"{Player.goldWallet.balance} gold left instead of {balance}, the price was {_price}");

@@ -196,6 +196,25 @@ namespace WolMultiplayer.Tests
             T.Equal("", Goes(ledger, 50, 10.1f), "the host can have cast with the same press");
         }
 
+        // fault-dropout-on-purchase 2027-01-02_12-12-21, 83.7 s: Fire Arc was refused, and the arcs of a relic went with it.
+        [Test]
+        private static void WhatARelicMakesUnderTheNameOfARefusedArcanaStays()
+        {
+            var ledger = New();
+            ledger.Note("arc", 1, "2/a", 3523, 1, 10f);
+            T.Check(Goes(ledger, 3523, 10.1f) == "arc", "the refused cast's own goes");
+            T.Check(ledger.Note("its late one", 1, "2/a", 3523, 1, 11.5f, true), "and what it still makes");
+            ledger.NoteLent("relic's", 1, 11.5f);
+            T.Check(!ledger.TryGet("relic's", out _, out _, out _) && !ledger.TryCast("relic's", out _, out _, out _, out _), "the relic's is of no cast");
+            T.Check(!ledger.Note("relic's", 1, "2/a", 3523, 1, 11.6f, true), "also when it is given its name once more");
+            ledger.MakerRead("what it makes", "relic's", 11.7f);
+            T.Check(!ledger.NoteBy("burst", "what it makes", 11.8f), "nor is what it makes in turn");
+            T.Check(Goes(ledger, 3523, 11.9f).IndexOf("relic", System.StringComparison.Ordinal) < 0, "a second word of the refusal leaves it too");
+            ledger.NoteLent("relic's second", 1, 14f);
+            ledger.Note("next", 1, "2/a", 3600, 1, 14.1f);
+            T.Check(Goes(ledger, 3600, 14.2f) == "next", "and it keeps no other cast's thing here");
+        }
+
         [Test]
         private static void AnotherArcanaThatWasThereBeforeIsNothingToIt()
         {

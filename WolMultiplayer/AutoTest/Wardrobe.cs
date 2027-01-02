@@ -65,7 +65,7 @@ namespace WolMultiplayer.AutoTest
         private static bool _silent;
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(Inventory), "AddItem", new[] { typeof(Item), typeof(bool), typeof(bool) }), prefix: new HarmonyMethod(typeof(Wardrobe), nameof(WithoutAWord)));
+            h.Patch(AccessTools.Method(typeof(Inventory), nameof(Inventory.AddItem), new[] { typeof(Item), typeof(bool), typeof(bool) }), prefix: new HarmonyMethod(typeof(Wardrobe), nameof(WithoutAWord)));
 
         private static void WithoutAWord(ref bool __1)
         {
@@ -160,9 +160,8 @@ namespace WolMultiplayer.AutoTest
         /// </summary>
         internal static void KeepAll(bool keep)
         {
-            var chance = AccessTools.Field(typeof(LoseArcanaRelicOnHurtChance), "stealChance");
-            if (_thiefsChance < 0f) _thiefsChance = (float)chance.GetValue(null);
-            chance.SetValue(null, keep ? -1f : _thiefsChance);
+            if (_thiefsChance < 0f) _thiefsChance = LoseArcanaRelicOnHurtChance.stealChance;
+            LoseArcanaRelicOnHurtChance.stealChance = keep ? -1f : _thiefsChance;
         }
 
         internal static int Seed => Plugin.AutoTestScenario.ConfigFile.Bind("AutoTest", "Seed", 1, "").Value;

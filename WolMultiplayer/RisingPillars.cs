@@ -33,8 +33,8 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             GoneThings.Sweep(_pillars, pillar => pillar.It == null);
-            h.Patch(AccessTools.DeclaredMethod(typeof(EarthPillar), "Update"), postfix: new HarmonyMethod(typeof(RisingPillars), nameof(IsThere)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player), "FixedUpdate"), prefix: new HarmonyMethod(typeof(RisingPillars), nameof(BeforeStep)),
+            h.Patch(AccessTools.DeclaredMethod(typeof(EarthPillar), nameof(EarthPillar.Update)), postfix: new HarmonyMethod(typeof(RisingPillars), nameof(IsThere)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player), nameof(Player.FixedUpdate)), prefix: new HarmonyMethod(typeof(RisingPillars), nameof(BeforeStep)),
                 postfix: new HarmonyMethod(typeof(RisingPillars), nameof(WalksAgainst)));
         }
 

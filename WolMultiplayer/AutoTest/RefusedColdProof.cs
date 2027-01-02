@@ -100,7 +100,6 @@ namespace WolMultiplayer.AutoTest
         private float _releaseAt;
 
         private const string Relic = "MagicianSet";
-        private static readonly AccessTools.FieldRef<MagicianHat, float> Chance = AccessTools.FieldRefAccess<MagicianHat, float>("empowerChance");
         private static readonly List<Dove> _doves = new List<Dove>(); // every one since the relic came
         private int _dovesBefore;
 
@@ -118,11 +117,11 @@ namespace WolMultiplayer.AutoTest
             {
                 _doves.Clear();
                 GuestClaims.BelieveAll = true; // each screen gives the guest's wizard the relic itself
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Dove), "Awake"), postfix: new HarmonyMethod(typeof(RefusedColdProof), nameof(Hatched)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.AirChannelDash), "SpawnArrow"), postfix: new HarmonyMethod(typeof(RefusedColdProof), nameof(ArrowMade)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), "Emit"), prefix: new HarmonyMethod(typeof(RefusedColdProof), nameof(FireLit)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Dove), nameof(Dove.Awake)), postfix: new HarmonyMethod(typeof(RefusedColdProof), nameof(Hatched)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.AirChannelDash), nameof(Player.AirChannelDash.SpawnArrow)), postfix: new HarmonyMethod(typeof(RefusedColdProof), nameof(ArrowMade)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), nameof(ParticleEffect.Emit)), prefix: new HarmonyMethod(typeof(RefusedColdProof), nameof(FireLit)));
             }
-            if (test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), "OnEnter"),
+            if (test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.BaseDashState), nameof(Player.BaseDashState.OnEnter)),
                 prefix: new HarmonyMethod(typeof(RefusedColdProof), nameof(RestAtThePress)) { priority = Priority.First });
             if (!test.IsHostRole)
             {
@@ -131,9 +130,9 @@ namespace WolMultiplayer.AutoTest
                 F4Patches.Harmony.Patch(AccessTools.Method(typeof(RefusedSounds), nameof(RefusedSounds.TakeBack)), prefix: new HarmonyMethod(typeof(RefusedColdProof), nameof(BeforeTheWord)),
                     postfix: new HarmonyMethod(typeof(RefusedColdProof), nameof(AfterTheWord)));
                 F4Patches.Harmony.Patch(AccessTools.Method(typeof(LateShots), nameof(LateShots.TakePlain)), prefix: new HarmonyMethod(typeof(RefusedColdProof), nameof(BeforeAnythingGoes)));
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudio"), postfix: new HarmonyMethod(typeof(RefusedColdProof), nameof(HearAll)));
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AnimEffect), "Play"), postfix: new HarmonyMethod(typeof(RefusedColdProof), nameof(PortalOpens)));
-                F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), postfix: new HarmonyMethod(typeof(RefusedColdProof), nameof(HearTeleport)));
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudio)), postfix: new HarmonyMethod(typeof(RefusedColdProof), nameof(HearAll)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AnimEffect), nameof(AnimEffect.Play)), postfix: new HarmonyMethod(typeof(RefusedColdProof), nameof(PortalOpens)));
+                F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), postfix: new HarmonyMethod(typeof(RefusedColdProof), nameof(HearTeleport)));
             }
             else F4Patches.Harmony.Patch(AccessTools.Method(typeof(NetManager), nameof(NetManager.FlushRemoteInput)), prefix: new HarmonyMethod(typeof(RefusedColdProof), nameof(MeetsNoPress)));
         }
@@ -254,11 +253,10 @@ namespace WolMultiplayer.AutoTest
         // arrow on either screen, though three had flown (refused-cold 2026-12-30_13-16-54).
         private static int _arrows;
         private static readonly List<Attack> _ofArrows = new List<Attack>();
-        private static readonly AccessTools.FieldRef<Player.AirChannelDash, WindArcherChargedArrow> CurArrow = AccessTools.FieldRefAccess<Player.AirChannelDash, WindArcherChargedArrow>("curArrow");
 
         private static void ArrowMade(Player.AirChannelDash __instance)
         {
-            var arrow = CurArrow(__instance);
+            var arrow = __instance.curArrow;
             if (arrow == null || __instance.parent != Wizard(Guest)) return;
             _arrows++;
             foreach (var attack in arrow.GetComponentsInChildren<Attack>(true))
@@ -324,7 +322,6 @@ namespace WolMultiplayer.AutoTest
 
         private const string PlainPortals = "cold-dash-portals", Swoosh = "cold-dash-swoosh", PortalsHeard = "dashportalsheard", SwooshHeard = "dashswooshheard",
             Slash = "cold-dash-slash", SlashHeard = "dashslashheard", SlashThere = "the-slash", ClonesThere = "the-clones";
-        private static readonly AccessTools.FieldRef<Player.ChaosCloneDash, ChaosDashAttack> SlashOf = AccessTools.FieldRefAccess<Player.ChaosCloneDash, ChaosDashAttack>("currentDA");
 
         private static bool IsHeardOrder(string order) => order == PortalsHeard || order == SwooshHeard || order == SlashHeard;
 
@@ -332,7 +329,7 @@ namespace WolMultiplayer.AutoTest
         private static IEnumerable<string> Seen()
         {
             if (!(Wizard(Guest)?.assignedSkills[Dash] is Player.ChaosCloneDash dash)) yield break;
-            var slash = SlashOf(dash);
+            var slash = dash.currentDA;
             if (slash != null && slash.gameObject.activeInHierarchy) yield return SlashThere;
             if (SceneThings.All<ChaosClone>().Any(clone => clone.gameObject.activeInHierarchy)) yield return ClonesThere;
         }
@@ -424,7 +421,7 @@ namespace WolMultiplayer.AutoTest
             _running._opened = false;
             AccessTools.Method(typeof(RefusedAttacks), "OwnBegins").Invoke(null, new object[] { wizard });
             wizard.fsm.currentState = dash;
-            AccessTools.Method(typeof(Player.ChaosDashState), "DashFinished").Invoke(dash, null);
+            ((Player.ChaosDashState)dash).DashFinished();
             wizard.fsm.currentState = now;
             AccessTools.Method(typeof(RefusedAttacks), "OwnEnds").Invoke(null, null);
             _running._ended = _running._opened;
@@ -795,7 +792,7 @@ namespace WolMultiplayer.AutoTest
                     // It brings two doves as it comes, too.
                     if (ofDoves && !wizard.inventory.itemDict.ContainsKey(Relic)) wizard.inventory.AddItem(Relic, false, true);
                 }
-                if (ofDoves && wizard.inventory.itemDict.TryGetValue(Relic, out var relic) && relic is MagicianHat hat) Chance(hat) = 1f;
+                if (ofDoves && wizard.inventory.itemDict.TryGetValue(Relic, out var relic) && relic is MagicianHat hat) hat.empowerChance = 1f;
                 else if (ofDoves) return;
                 if (wears != "" && arcana.skillID != wears) return;
                 if (IsFree(wizard) && arcana.IsReady() && Nameless == 0) Answer(order, "ready");

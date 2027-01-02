@@ -28,7 +28,7 @@ namespace WolMultiplayer
         }
 
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), "ApplyStopElement"), prefix: new HarmonyMethod(typeof(StatusesBack), nameof(Washes)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SkillState), nameof(Player.SkillState.ApplyStopElement)), prefix: new HarmonyMethod(typeof(StatusesBack), nameof(Washes)));
 
         private static void OnSceneLoaded(string scene) => Forget();
 
@@ -53,10 +53,10 @@ namespace WolMultiplayer
             var wizard = __instance.parent;
             if (wizard == null || wizard.dotManager == null || wizard.playerID < 0 || wizard.playerID >= _off.Length) return;
             var off = _off[wizard.playerID];
-            if (off.IsEmpty && EnemyStatusSync.RunningOn(wizard.dotManager).Count == 0) return;
+            if (off.IsEmpty && wizard.dotManager.dotDict.Count == 0) return;
             _runs.Clear();
             int element = (int)__instance.element;
-            foreach (var running in EnemyStatusSync.RunningOn(wizard.dotManager).Values)
+            foreach (var running in wizard.dotManager.dotDict.Values)
                 if (EnemyStatusSync.LeftOf(running, wizard.playerID) is EnemyStatus status && WashedOff.Ends(element, status.Kind)) _runs.Add(status);
             off.Ends(LateShots.CastOf(__instance), element, _runs, Time.time);
             _runs.Clear();

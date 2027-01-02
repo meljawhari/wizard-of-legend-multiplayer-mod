@@ -17,26 +17,13 @@ namespace WolMultiplayer
     internal static class ShotStops
     {
         private static readonly LastSteps _steps = new LastSteps();
-
-        private static readonly AccessTools.FieldRef<SwordThrowProjectile, bool> Stops = AccessTools.FieldRefAccess<SwordThrowProjectile, bool>("isEmpowered");
-        private static readonly AccessTools.FieldRef<SwordThrowProjectile, bool> SwordStands = AccessTools.FieldRefAccess<SwordThrowProjectile, bool>("empoweredEffectStarted");
-        private static readonly AccessTools.FieldRef<MortalCoilProjectile, bool> TipStands = AccessTools.FieldRefAccess<MortalCoilProjectile, bool>("delayStarted");
-        private static readonly AccessTools.FieldRef<ShockDragon, bool> HasArrived = AccessTools.FieldRefAccess<ShockDragon, bool>("arcCompleted");
-        private static readonly AccessTools.FieldRef<ShockDragon, bool> Rises = AccessTools.FieldRefAccess<ShockDragon, bool>("riseStarted");
-
-        private static readonly AccessTools.FieldRef<WindBall, bool> WindIsLetGo = AccessTools.FieldRefAccess<WindBall, bool>("released");
-        private static readonly AccessTools.FieldRef<WindBall, bool> WindHasSpeed = AccessTools.FieldRefAccess<WindBall, bool>("releaseVarsSet");
-        private static readonly AccessTools.FieldRef<VacuumFlame, bool> FlameIsLetGo = AccessTools.FieldRefAccess<VacuumFlame, bool>("released");
-        private static readonly AccessTools.FieldRef<VacuumFlame, bool> FlameHasSpeed = AccessTools.FieldRefAccess<VacuumFlame, bool>("releaseVarsSet");
-        private static readonly AccessTools.FieldRef<BallLightning, bool> BallIsLetGo = AccessTools.FieldRefAccess<BallLightning, bool>("released");
-        private static readonly AccessTools.FieldRef<BallLightning, bool> BallHasSpeed = AccessTools.FieldRefAccess<BallLightning, bool>("releaseVarsSet");
-        private static readonly AccessTools.FieldRef<BallLightning, bool> BallIsSmall = AccessTools.FieldRefAccess<BallLightning, bool>("isSecondary"); // has its speed from the start
+         // has its speed from the start
 
         private static void Patch(Harmony h)
         {
             // Every other kind of shot calls this one from its own (PatchCheck).
-            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "FixedUpdate"), postfix: new HarmonyMethod(typeof(ShotStops), nameof(Moved)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), "FixedUpdate"), postfix: new HarmonyMethod(typeof(ShotStops), nameof(DragonMoved)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.FixedUpdate)), postfix: new HarmonyMethod(typeof(ShotStops), nameof(Moved)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ShockDragon), nameof(ShockDragon.FixedUpdate)), postfix: new HarmonyMethod(typeof(ShotStops), nameof(DragonMoved)));
         }
 
         private static void OnSceneLoaded(string scene) => _steps.Clear();
@@ -50,7 +37,7 @@ namespace WolMultiplayer
 
         private static void DragonMoved(ShockDragon __instance)
         {
-            if (NetManager.SessionActive) Hold(__instance, HasArrived(__instance) && !Rises(__instance) ? LastSteps.Waits.ForItsNextStage : LastSteps.Waits.ForNothing);
+            if (NetManager.SessionActive) Hold(__instance, __instance.arcCompleted && !__instance.riseStarted ? LastSteps.Waits.ForItsNextStage : LastSteps.Waits.ForNothing);
         }
 
         private static void Hold(Projectile shot, LastSteps.Waits waits, float goesOnAt = 0f)
@@ -80,11 +67,11 @@ namespace WolMultiplayer
 
         private static bool NextStage(Projectile shot) => shot switch
         {
-            SwordThrowProjectile sword => sword.boomerangReturning && Stops(sword) && !SwordStands(sword),
-            MortalCoilProjectile tip => tip.boomerangReturning && !TipStands(tip),
-            WindBall wind => WindIsLetGo(wind) && !WindHasSpeed(wind),
-            VacuumFlame flame => FlameIsLetGo(flame) && !FlameHasSpeed(flame),
-            BallLightning ball => BallIsLetGo(ball) && !BallHasSpeed(ball) && !BallIsSmall(ball),
+            SwordThrowProjectile sword => sword.boomerangReturning && sword.isEmpowered && !sword.empoweredEffectStarted,
+            MortalCoilProjectile tip => tip.boomerangReturning && !tip.delayStarted,
+            WindBall wind => wind.released && !wind.releaseVarsSet,
+            VacuumFlame flame => flame.released && !flame.releaseVarsSet,
+            BallLightning ball => ball.released && !ball.releaseVarsSet && !ball.isSecondary,
             _ => false
         };
     }

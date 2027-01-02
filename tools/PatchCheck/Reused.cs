@@ -10,7 +10,7 @@ namespace WolMultiplayer.PatchCheck
     // The game takes some things from a store and uses them again and again. A setting that the mod changes on one of them stays for every later use, also in a game alone, unless somebody sets it anew:
     // an orb of the lightning boss that was once told where to come down never stopped at a wall again (attack-meets-4 2026-12-30_19-00-21, 45.9 s). So each setting that the mod changes on
     // such a thing, or on a part of it, has a row in coverage/reused.tsv: which method of the game or of the mod puts it right, or why it does no harm. That method has to write it.
-    // Found: fields (written as they are, through a FieldRef, or by a patch's "ref ___field"), and what a method that has such a thing in its hands sets on the engine's parts (enabled, colour, scale, speed, layer ...).
+    // Found: fields (written as they are, by their address, through a FieldRef, or by a patch's "ref ___field"), and what a method that has such a thing in its hands sets on the engine's parts (enabled, colour, scale, speed, layer ...).
     // Scale, layer and parent count on whatever the mod sets them. Not found: places, turns and SetActive on what is only known as a GameObject or a Transform; those were read by hand (head of the list).
     internal static class Reused
     {
@@ -134,7 +134,7 @@ namespace WolMultiplayer.PatchCheck
             var taken = new HashSet<int>();
             for (int i = 0; i < code.Count; i++)
             {
-                if (code[i].OpCode == OpCodes.Stfld && code[i].Operand is FieldReference field && method.Name != Constructor && (kinds == null || kinds.Contains(field.DeclaringType.FullName)))
+                if ((code[i].OpCode == OpCodes.Stfld || code[i].OpCode == OpCodes.Ldflda) && ByAddress.IsWritten(code[i]) && code[i].Operand is FieldReference field && method.Name != Constructor && (kinds == null || kinds.Contains(field.DeclaringType.FullName)))
                     yield return field.DeclaringType.Name + "." + field.Name;
                 if (!(code[i].Operand is MethodReference called) || called.Name != "Invoke" || !IsRef(called.DeclaringType)) continue;
                 // The last one that nobody has used yet: F(thing) = G(other).

@@ -10,7 +10,7 @@ namespace WolMultiplayer
     internal static class BlowOwner
     {
         private static void Patch(Harmony h) =>
-            h.Patch(AccessTools.Method(typeof(Attack), "GenerateAttackInfo"),
+            h.Patch(AccessTools.Method(typeof(Attack), nameof(Attack.GenerateAttackInfo)),
                 prefix: new HarmonyMethod(typeof(BlowOwner), nameof(NameOwner)));
 
         // The game fills the field for its own two slots and leaves it alone for the others.

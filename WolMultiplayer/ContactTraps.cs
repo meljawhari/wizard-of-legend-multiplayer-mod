@@ -18,16 +18,6 @@ namespace WolMultiplayer
     {
         private const float SamePlace = 0.5f, SameThrow = 1f; // an ice trap was thrown
 
-        private static readonly AccessTools.FieldRef<Hazard, bool> Triggered = AccessTools.FieldRefAccess<Hazard, bool>("hazardTriggered");
-        private static readonly AccessTools.FieldRef<Hazard, bool> Changes = AccessTools.FieldRefAccess<Hazard, bool>("queueStateChange");
-        private static readonly AccessTools.FieldRef<Hazard, Hazard.ActivationState> State = AccessTools.FieldRefAccess<Hazard, Hazard.ActivationState>("currentState");
-        private static readonly AccessTools.FieldRef<Hazard, Collider2D> Plate = AccessTools.FieldRefAccess<Hazard, Collider2D>("activationCollider");
-        private static readonly AccessTools.FieldRef<FloorSpike, FloorSpike.FloorSpikeState> SpikeState = AccessTools.FieldRefAccess<FloorSpike, FloorSpike.FloorSpikeState>("currentState");
-        private static readonly AccessTools.FieldRef<IceTrap, bool> Burst = AccessTools.FieldRefAccess<IceTrap, bool>("explodeCompleted");
-        private static readonly AccessTools.FieldRef<IceTrap, bool> AtWizards = AccessTools.FieldRefAccess<IceTrap, bool>("attackAllies");
-        private static readonly MethodInfo Prime = AccessTools.Method(typeof(FloorSpike), "Prime"), ComeOut = AccessTools.Method(typeof(FloorSpike), "Activate"),
-                                           Explode = AccessTools.Method(typeof(IceTrap), "Explode");
-
         private sealed class News
         {
             public Sprung Trap;
@@ -51,9 +41,9 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(ContactTraps), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Hazard), "OnTriggerEnter2D"), prefix: Own(nameof(TrapPrefix)), postfix: Own(nameof(TrapPostfix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FloorSpike), "OnTriggerEnter2D"), prefix: Own(nameof(SpikesPrefix)), postfix: Own(nameof(SpikesPostfix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(IceTrap), "OnTriggerEnter2D"), prefix: Own(nameof(IceTrapPrefix)), postfix: Own(nameof(IceTrapPostfix)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Hazard), nameof(Hazard.OnTriggerEnter2D)), prefix: Own(nameof(TrapPrefix)), postfix: Own(nameof(TrapPostfix)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FloorSpike), nameof(FloorSpike.OnTriggerEnter2D)), prefix: Own(nameof(SpikesPrefix)), postfix: Own(nameof(SpikesPostfix)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(IceTrap), nameof(IceTrap.OnTriggerEnter2D)), prefix: Own(nameof(IceTrapPrefix)), postfix: Own(nameof(IceTrapPostfix)));
         }
 
         private static void OnSceneLoaded(string scene)
@@ -81,13 +71,13 @@ namespace WolMultiplayer
 
         private static bool TrapPrefix(Hazard __instance, out bool __state)
         {
-            __state = Triggered(__instance);
+            __state = __instance.hazardTriggered;
             return !IsGuest;
         }
 
         private static void TrapPostfix(Hazard __instance, bool __state)
         {
-            if (Hosting && !__state && Triggered(__instance)) Tell(SprungKind.Trap, __instance);
+            if (Hosting && !__state && __instance.hazardTriggered) Tell(SprungKind.Trap, __instance);
         }
 
         private static bool SpikesPrefix(FloorSpike __instance, out bool __state)
@@ -103,16 +93,16 @@ namespace WolMultiplayer
 
         private static bool IceTrapPrefix(IceTrap __instance, out bool __state)
         {
-            __state = Burst(__instance);
-            return !IsGuest || !AtWizards(__instance);
+            __state = __instance.explodeCompleted;
+            return !IsGuest || !__instance.attackAllies;
         }
 
         private static void IceTrapPostfix(IceTrap __instance, bool __state)
         {
-            if (Hosting && !__state && AtWizards(__instance) && Burst(__instance)) Tell(SprungKind.IceTrap, __instance);
+            if (Hosting && !__state && __instance.attackAllies && __instance.explodeCompleted) Tell(SprungKind.IceTrap, __instance);
         }
 
-        private static bool AreIn(FloorSpike spikes) => SpikeState(spikes) == FloorSpike.FloorSpikeState.Disabled;
+        private static bool AreIn(FloorSpike spikes) => spikes.currentState == FloorSpike.FloorSpikeState.Disabled;
 
         private static bool SetOffBySteps(FloorSpike spikes) => spikes.mode == FloorSpike.FloorSpikeMode.Trigger;
 
@@ -185,8 +175,8 @@ namespace WolMultiplayer
                 var kind = news.Trap.Kind;
                 Component? trap = kind == SprungKind.Trap ? Nearest(_hazards.Look(now), news.Trap, SamePlace, h => h.activationType == Hazard.ActivationType.Trigger)
                     : kind == SprungKind.Spikes ? (Component?)Nearest(_spikes.Look(now), news.Trap, SamePlace, SetOffBySteps)
-                    : Nearest(_iceTraps.Look(now), news.Trap, SameThrow, t => AtWizards(t) && !Burst(t));
-                bool busy = trap is Hazard hazard ? Triggered(hazard) : trap is FloorSpike spikes && !AreIn(spikes);
+                    : Nearest(_iceTraps.Look(now), news.Trap, SameThrow, t => t.attackAllies && !t.explodeCompleted);
+                bool busy = trap is Hazard hazard ? hazard.hazardTriggered : trap is FloorSpike spikes && !AreIn(spikes);
                 var step = SprungTrap.Next(kind, trap != null, busy, Time.unscaledTime - news.Received);
                 if (step == SprungTrap.Step.Wait) continue;
                 // A thrown one bursts where the host's did.
@@ -201,14 +191,17 @@ namespace WolMultiplayer
         {
             if (trap is Hazard hazard) // as in Hazard.OnTriggerEnter2D
             {
-                Triggered(hazard) = true;
-                Changes(hazard) = true;
-                State(hazard) = Hazard.ActivationState.Windup;
-                if (Plate(hazard) != null) Plate(hazard).enabled = false;
+                hazard.hazardTriggered = true;
+                hazard.queueStateChange = true;
+                hazard.currentState = Hazard.ActivationState.Windup;
+                if (hazard.activationCollider != null) hazard.activationCollider.enabled = false;
             }
-            else if (trap is IceTrap) Explode.Invoke(trap, null);
-            else if (earlier) PropSync.Quietly(() => ComeOut.Invoke(trap, null));
-            else Prime.Invoke(trap, null);
+            else if (trap is IceTrap ice) ice.Explode();
+            else if (trap is FloorSpike spikes)
+            {
+                if (earlier) PropSync.Quietly(spikes.Activate);
+                else spikes.Prime();
+            }
         }
 
         private static T? Nearest<T>(T[] traps, Sprung news, float within, System.Predicate<T> fits) where T : Component

@@ -61,7 +61,7 @@ namespace WolMultiplayer.Tests
             T.Check(CutsShort.IsMatch("_boss.fsm.ChangeState(Balls, true);") && !CutsShort.IsMatch("boss.fsm.ChangeState(attack, true);"), "what is looked for");
             if (!(SuiteTests.Root() is string root)) { T.Skip("needs the repository"); return; }
             string proof = File.ReadAllText(Path.Combine(root, "WolMultiplayer", "AutoTest", "BossSyncProof.cs"));
-            T.Check(!CutsShort.IsMatch(proof) && proof.Contains("\"TransitionToNextState\"), prefix"), "BossSyncProof sends the last boss off with SendOffNext, where one of his attacks is over");
+            T.Check(!CutsShort.IsMatch(proof) && Regex.IsMatch(proof, NameInSource.Said("TransitionToNextState") + @"\), prefix"), "BossSyncProof sends the last boss off with SendOffNext, where one of his attacks is over");
         }
 
         // Trial of REPOSITION, 2026-12-29: a boss comes only when a wizard goes in. rush-IceBoss played alone looked for him before, and fell over nothing.

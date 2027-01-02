@@ -16,8 +16,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class LoopSounds
     {
-        private static AccessTools.FieldRef<Dictionary<string, SoundManager.SoundClip>>? _clips;
-
         internal struct Keeper
         {
             public string Of, Method, Sound;
@@ -62,8 +60,7 @@ namespace WolMultiplayer
 
         private static IEnumerable<Action> PatchParts(Harmony h)
         {
-            _clips = AccessTools.StaticFieldRefAccess<Dictionary<string, SoundManager.SoundClip>>(AccessTools.Field(typeof(SoundManager), "soundClipDict"));
-            yield return () => h.Patch(AccessTools.Method(typeof(SoundManager), "PlayIfNotPlaying"), prefix: new HarmonyMethod(typeof(LoopSounds), nameof(OnlyItsOwn)));
+            yield return () => h.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayIfNotPlaying)), prefix: new HarmonyMethod(typeof(LoopSounds), nameof(OnlyItsOwn)));
             foreach (var keeper in FindKeepers())
             {
                 var method = keeper.Key;
@@ -98,13 +95,13 @@ namespace WolMultiplayer
         {
             if (!Network.NetManager.SessionActive || !Keepers.TryGetValue(asks, out var keeper)) return;
             var source = keeper.Source.GetValue(instance) as AudioSource;
-            if (source != null && _clips!().TryGetValue(keeper.Sound, out var its) && source.clip != its.audioClip) keeper.Source.SetValue(instance, null);
+            if (source != null && SoundManager.soundClipDict.TryGetValue(keeper.Sound, out var its) && source.clip != its.audioClip) keeper.Source.SetValue(instance, null);
         }
 
         // Without a source the game takes a free one.
         private static void OnlyItsOwn(string audioID, ref AudioSource? givenAudio)
         {
-            if (Network.NetManager.SessionActive && givenAudio != null && _clips!().TryGetValue(audioID, out var its) && givenAudio.clip != its.audioClip) givenAudio = null;
+            if (Network.NetManager.SessionActive && givenAudio != null && SoundManager.soundClipDict.TryGetValue(audioID, out var its) && givenAudio.clip != its.audioClip) givenAudio = null;
         }
     }
 }

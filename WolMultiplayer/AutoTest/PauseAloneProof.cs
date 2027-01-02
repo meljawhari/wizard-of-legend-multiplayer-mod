@@ -53,7 +53,6 @@ namespace WolMultiplayer.AutoTest
         private const int MenuHeldFrames = 5;
         private const string Floor = "Ice", BossRoom = "IceBossLevel";
         private const float OpenSec = 60f, TrapSec = 10f, StrikesSec = 0.4f, CallSec = 25f, WaveSec = 20f, BlowEverySec = 0.5f, GuardReach = 16f;
-        private static readonly HarmonyLib.AccessTools.FieldRef<LoadingScreen, Canvas> Curtain = HarmonyLib.AccessTools.FieldRefAccess<LoadingScreen, Canvas>("canvas");
 
         private readonly IScenarioHost _host;
         private readonly bool _isHost, _onFloor;
@@ -150,7 +149,7 @@ namespace WolMultiplayer.AutoTest
         private void LookAtTheCurtain()
         {
             var screen = LoadingScreen.Instance;
-            bool covered = Scene != _place || screen == null || Curtain(screen).enabled;
+            bool covered = Scene != _place || screen == null || screen.canvas.enabled;
             if (_covered && !covered) _shownAt = Time.time;
             _covered = covered;
         }
@@ -187,7 +186,7 @@ namespace WolMultiplayer.AutoTest
             _warns = ((GameObject)UnityEngine.Object.Instantiate(ChaosBundle.Get("Assets/Prefabs/Environment/Hazard/HazardIce.prefab"), new Vector3(0f, 630f, 0f), Quaternion.identity)).GetComponent<HazardIce>();
             _warns.activationType = Hazard.ActivationType.Timer; // before its Start
             _warns.timerType = Hazard.TimerType.GlobalAlt;
-            HarmonyLib.AccessTools.Field(typeof(Hazard), "isGlobalAltPrimary").SetValue(_warns, true);
+            _warns.isGlobalAltPrimary = true;
         }
 
         private void TakeWarningTrap()
@@ -199,10 +198,10 @@ namespace WolMultiplayer.AutoTest
         // Host, while its world stands.
         private void ClockWarns()
         {
-            HarmonyLib.AccessTools.Field(typeof(Hazard), "globalAltPri").SetValue(null, Hazard.ActivationState.Windup);
-            HarmonyLib.AccessTools.Field(typeof(Hazard), "globalAltSec").SetValue(null, Hazard.ActivationState.Deactivated);
-            HarmonyLib.AccessTools.Field(typeof(Hazard), "globalAltCounter").SetValue(null, 1); // striking is next
-            HarmonyLib.AccessTools.Field(typeof(Hazard), "globalAltStopwatchID").SetValue(null, ChaosStopwatch.Begin(WarnSec - WarnsForSec, false, 0f, 0, 0));
+            Hazard.globalAltPri = Hazard.ActivationState.Windup;
+            Hazard.globalAltSec = Hazard.ActivationState.Deactivated;
+            Hazard.globalAltCounter = 1; // striking is next
+            Hazard.globalAltStopwatchID = ChaosStopwatch.Begin(WarnSec - WarnsForSec, false, 0f, 0, 0);
             TrapsUnderWay.Begins(_warns!);
             var traps = SceneThings.All<Hazard>();
             TrapsUnderWay.StandsAt(WarnClock, Hazard.ActivationState.Windup, WarnsForSec, traps);
@@ -222,10 +221,6 @@ namespace WolMultiplayer.AutoTest
             }
         }
 
-        private static readonly System.Reflection.FieldInfo StormOf = HarmonyLib.AccessTools.Field(typeof(HazardIce), "currentBL"), HitsOf = HarmonyLib.AccessTools.Field(typeof(Blizzard), "hitCDStopwatchID"),
-            TornadoOf = HarmonyLib.AccessTools.Field(typeof(HazardAir), "currentTO"), FireOf = HarmonyLib.AccessTools.Field(typeof(HazardFire), "activatedEmitter"),
-            GasOf = HarmonyLib.AccessTools.Field(typeof(HazardEarth), "poisonCircle");
-
         // What each does, seen at the thing itself: the blows left of the storm, whether there is a tornado, fire, gas.
         private string[] Striking()
         {
@@ -236,12 +231,12 @@ namespace WolMultiplayer.AutoTest
                 if (trap == null) seen[i] = "no trap";
                 else if (trap is HazardIce)
                 {
-                    var storm = (Blizzard?)StormOf.GetValue(trap);
-                    seen[i] = storm == null ? "-1" : ChaosStopwatch.GetRemainingIntervals((int)HitsOf.GetValue(storm)).ToString();
+                    var storm = ((HazardIce)trap).currentBL;
+                    seen[i] = storm == null ? "-1" : ChaosStopwatch.GetRemainingIntervals(storm.hitCDStopwatchID).ToString();
                 }
-                else if (trap is HazardAir) seen[i] = (Tornado?)TornadoOf.GetValue(trap) != null ? "tornado" : "none";
-                else if (trap is HazardFire) seen[i] = ((ParticleSystem)FireOf.GetValue(trap)).isPlaying ? "burns" : "none";
-                else seen[i] = (PoisonCircle?)GasOf.GetValue(trap) is { } gas && gas != null && gas.gameObject.activeInHierarchy ? "gas" : "none";
+                else if (trap is HazardAir) seen[i] = ((HazardAir)trap).currentTO != null ? "tornado" : "none";
+                else if (trap is HazardFire) seen[i] = (((HazardFire)trap).activatedEmitter).isPlaying ? "burns" : "none";
+                else seen[i] = ((HazardEarth)trap).poisonCircle is { } gas && gas != null && gas.gameObject.activeInHierarchy ? "gas" : "none";
             }
             return seen;
         }
@@ -253,10 +248,10 @@ namespace WolMultiplayer.AutoTest
 
         private static void Regenerate(Player wizard, bool on)
         {
-            HarmonyLib.AccessTools.Field(typeof(Player), "regenDelay").SetValue(wizard, RegenDelaySec);
-            HarmonyLib.AccessTools.Field(typeof(Player), "regenCompleted").SetValue(wizard, false);
+            wizard.regenDelay = RegenDelaySec;
+            wizard.regenCompleted = false;
             wizard.health.healthStat.CurrentValue = wizard.health.healthStat.ModifiedValue * (on ? LeftOfHealth : 1f);
-            if (on) HarmonyLib.AccessTools.Field(typeof(Player), "regenEnabled").SetValue(wizard, true);
+            if (on) wizard.regenEnabled = true;
         }
 
         // By number, how much of its shake is over; -1: it does not shake.
@@ -349,7 +344,7 @@ namespace WolMultiplayer.AutoTest
             var circle = MiniBossActivationCircle.currentMiniBossActivationCircle;
             if (circle == null) return "no circle";
             string text = $"circle at {(Vector2)circle.transform.position} called={SurvivalRoomSync.Called(circle)}";
-            var inIt = (Player)HarmonyLib.AccessTools.Field(typeof(MiniBossActivationCircle), "player").GetValue(circle);
+            var inIt = circle.player;
             text += $" in it={(inIt == null ? "nobody" : inIt.playerID.ToString())}";
             for (int slot = 0; slot < 2; slot++)
             {
@@ -357,7 +352,7 @@ namespace WolMultiplayer.AutoTest
                 text += wizard == null ? $" s{slot}=none" : $" s{slot}=({wizard.fsm?.currentStateName}, {(Vector2)wizard.transform.position}, feet {Feet(wizard)})";
             }
             var handler = SceneThings.One<ExitRoomEventHandler>();
-            var room = handler == null ? null : (SurvivalRoom)HarmonyLib.AccessTools.Field(typeof(ExitRoomEventHandler), "currentSRoom").GetValue(handler);
+            var room = handler == null ? null : handler.currentSRoom;
             if (room == null) return text + (handler == null ? " no handler" : " no room made");
             var box = room.GetComponent<BoxCollider2D>();
             text += $" room active={room.gameObject.activeInHierarchy} triggered={room.triggered} cleared={room.roomCleared} box={(box == null ? "none" : $"on={box.enabled} {(Vector2)box.bounds.min} to {(Vector2)box.bounds.max}")}";
@@ -439,8 +434,7 @@ namespace WolMultiplayer.AutoTest
             yield return StepScript.Must(LimitSec, "the guest gone", () => NetManager.PeerSlotCount == 0);
             var room = SceneThings.One<BossRoomEventHandler>();
             if (room == null) throw new StepScript.Failed("the boss room's own script");
-            foreach (string flag in new[] { "bossSpawned", "bossDefeated", "bossDespawned" })
-                HarmonyLib.AccessTools.Field(typeof(BossRoomEventHandler), flag).SetValue(room, true);
+            room.bossSpawned = room.bossDefeated = room.bossDespawned = true;
             yield return StepScript.Must(OpenSec, "the exit of the boss room", () => HasExit);
             Check("boss-exit-opens", true, "on the host, alone");
             yield return SettleSec;
@@ -575,7 +569,7 @@ namespace WolMultiplayer.AutoTest
                 {
                     Regenerate(Wizard(0)!, false);
                     yield return SettleSec;
-                    HarmonyLib.AccessTools.Field(typeof(Player), "regenEnabled").SetValue(Wizard(0), false);
+                    Wizard(0)!.regenEnabled = false;
                     yield return Order("glow-" + mode);
                 }
             }
@@ -614,7 +608,8 @@ namespace WolMultiplayer.AutoTest
                     _covered = true;
                     if (_place == Floor)
                     {
-                        TrapClockSync.Forget();
+                        // a phase that none of them ever has, so that only the host's word can put it right
+                        Hazard.globalState = Hazard.globalAltPri = Hazard.globalAltSec = Hazard.gRapidAltPri = Hazard.gRapidAltSec = (Hazard.ActivationState)9;
                         _makesTraps = true;
                         _makesWarning = paused;
                     }

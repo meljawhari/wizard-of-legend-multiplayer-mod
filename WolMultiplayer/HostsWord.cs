@@ -40,11 +40,11 @@ namespace WolMultiplayer
         {
             GoneThings.Sweep(_stood, (_, one) => one.Shot == null);
             GoneThings.Sweep(_off, (_, blow) => blow == null);
-            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "OnEnable"), prefix: new HarmonyMethod(typeof(HostsWord), nameof(ComesUp)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), "Start"), postfix: new HarmonyMethod(typeof(HostsWord), nameof(ClocksStart)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.OnEnable)), prefix: new HarmonyMethod(typeof(HostsWord), nameof(ComesUp)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Projectile), nameof(Projectile.Start)), postfix: new HarmonyMethod(typeof(HostsWord), nameof(ClocksStart)));
             // These set speed or steering there, all others only their clocks.
             foreach (var type in new[] { typeof(BubbleProjectile), typeof(WaterBounceProjectile), typeof(WindArrowBall) })
-                h.Patch(AccessTools.DeclaredMethod(type, "Start"), postfix: new HarmonyMethod(typeof(HostsWord), nameof(FlightStarts)));
+                h.Patch(AccessTools.DeclaredMethod(type, nameof(WindArrowBall.Start)), postfix: new HarmonyMethod(typeof(HostsWord), nameof(FlightStarts)));
         }
 
         // One that lies in a pool comes up again after the session too. Those in the air belong to whoever holds them.
@@ -75,7 +75,7 @@ namespace WolMultiplayer
             float sec = _early.Take(__instance.GetInstanceID(), Time.frameCount);
             if (NetManager.SessionActive && __instance.gameObject.activeInHierarchy && (EarlyTime.IsOver(sec) || __instance.forcedReturn))
             {
-                ChaosStopwatch.Stop(FlightClock(__instance));
+                ChaosStopwatch.Stop(__instance.flyStopwatchID);
                 return;
             }
             if (sec != 0f && !EarlyTime.IsOver(sec) && __instance.gameObject.activeInHierarchy) AddTime(__instance, sec);
@@ -163,11 +163,10 @@ namespace WolMultiplayer
         }
 
         // A bubble takes standing still for its slowest speed, and slows down no more from then on.
-        private static readonly AccessTools.FieldRef<BubbleProjectile, bool> IsSlowest = AccessTools.FieldRefAccess<BubbleProjectile, bool>("isMinVelocity");
 
         internal static Flight FlightOf(Projectile shot) => new Flight
         {
-            Steered = shot.updateVelocity, Velocity = shot.rigidbody2D.velocity, Drag = shot.rigidbody2D.drag, Slows = shot is BubbleProjectile bubble && !IsSlowest(bubble)
+            Steered = shot.updateVelocity, Velocity = shot.rigidbody2D.velocity, Drag = shot.rigidbody2D.drag, Slows = shot is BubbleProjectile bubble && !bubble.isMinVelocity
         };
 
         internal static void GoOn(Projectile shot, Flight flight)
@@ -187,7 +186,7 @@ namespace WolMultiplayer
             if (flight.Steered) return;
             shot.rigidbody2D.velocity = flight.Velocity;
             shot.rigidbody2D.drag = flight.Drag;
-            if (flight.Slows && shot is BubbleProjectile bubble) IsSlowest(bubble) = false;
+            if (flight.Slows && shot is BubbleProjectile bubble) bubble.isMinVelocity = false;
         }
 
         /// <summary>The same for no longer than that. Its flight lasts as much longer, or one that then goes on is over too soon: a fireball that had stood still for 0.12 s
@@ -209,21 +208,21 @@ namespace WolMultiplayer
         internal static void EndFlight(Projectile shot)
         {
             _early.Add(shot.GetInstanceID(), EarlyTime.Over, Time.frameCount);
-            ChaosStopwatch.Stop(FlightClock(shot));
+            ChaosStopwatch.Stop(shot.flyStopwatchID);
         }
 
         private static void AddTime(Projectile shot, float sec)
         {
-            ChaosStopwatch.AddToRemaingTime(FlightClock(shot), sec, true);
-            ChaosStopwatch.AddToRemaingTime(LifeClock(shot), sec, true);
+            ChaosStopwatch.AddToRemaingTime(shot.flyStopwatchID, sec, true);
+            ChaosStopwatch.AddToRemaingTime(shot.lifeStopwatchID, sec, true);
         }
 
         /// <summary>So long it still flies if nothing stops it, in seconds.</summary>
         internal static float FlightLeft(Projectile shot) =>
-            Mathf.Max(0f, Mathf.Min(ChaosStopwatch.GetRemainingTime(FlightClock(shot)), ChaosStopwatch.GetRemainingTime(LifeClock(shot))));
+            Mathf.Max(0f, Mathf.Min(ChaosStopwatch.GetRemainingTime(shot.flyStopwatchID), ChaosStopwatch.GetRemainingTime(shot.lifeStopwatchID)));
 
         /// <summary>So long it has been there, in seconds.</summary>
-        internal static float Flown(Projectile shot) => ChaosStopwatch.entries.TryGetValue(FlightClock(shot), out var clock) ? LastingThings.Ran(clock) ?? 0f : 0f;
+        internal static float Flown(Projectile shot) => ChaosStopwatch.entries.TryGetValue(shot.flyStopwatchID, out var clock) ? LastingThings.Ran(clock) ?? 0f : 0f;
 
         /// <summary>It stood still for a given time and goes on now: its flight is longer by as much as it stood, not by as much as was thought. It goes on sooner by a word, and later by up
         /// to a whole frame: one of 56 ms took a third of the flight of a shard of 0.15 s, on both screens (ground-aims-versus 2026-12-30_21-43-00).</summary>
@@ -236,9 +235,6 @@ namespace WolMultiplayer
             GoOn(shot, flight);
             GoesOnNow(shot, until);
         }
-
-        private static readonly AccessTools.FieldRef<Projectile, int> FlightClock = AccessTools.FieldRefAccess<Projectile, int>("flyStopwatchID"),
-            LifeClock = AccessTools.FieldRefAccess<Projectile, int>("lifeStopwatchID");
 
         /// <summary>The host's cast had fewer. It goes without the blast of its end: a missile too many blew up with light and sound on the guest's screen only (missile-cloud 2026-12-28_10-40-27, 22.6 s). False: it was over already.</summary>
         internal static bool GoOut(Projectile? shot, int caster, float shownFor)

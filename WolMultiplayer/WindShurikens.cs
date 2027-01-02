@@ -35,17 +35,16 @@ namespace WolMultiplayer
         }
 
         private static readonly List<Flight> _flights = new List<Flight>();
-        private static readonly System.Reflection.MethodInfo Announce = AccessTools.Method(typeof(Attack), "AnnounceCollisionEvent");
+        private static readonly System.Reflection.MethodInfo Announce = AccessTools.Method(typeof(Attack), nameof(Attack.AnnounceCollisionEvent));
         private static bool _applying;
-        private static readonly AccessTools.FieldRef<WindShuriken, bool> HasTurned = AccessTools.FieldRefAccess<WindShuriken, bool>("reTargetCompleted");
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(652, "wind shurikens", Tick); // after the host's word, 651
 
         private static void Patch(Harmony h)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(WindShurikens), name);
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindShuriken), "Start"), postfix: Own(nameof(Started)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(WindShuriken), "HandleSpeedUp"), prefix: Own(nameof(MayTurn)), postfix: Own(nameof(Turned)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindShuriken), nameof(WindShuriken.Start)), postfix: Own(nameof(Started)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(WindShuriken), nameof(WindShuriken.HandleSpeedUp)), prefix: Own(nameof(MayTurn)), postfix: Own(nameof(Turned)));
             h.Patch(Announce, prefix: Own(nameof(Touches)));
         }
 
@@ -63,12 +62,10 @@ namespace WolMultiplayer
         }
 
         /// <summary>How often it has turned: 0 or 1. For ShotsMeet, which tells where a blade, a shield or another shot ended it.</summary>
-        internal static int TurnsOf(WindShuriken it) => HasTurned(it) ? 1 : 0;
+        internal static int TurnsOf(WindShuriken it) => it.reTargetCompleted ? 1 : 0;
 
         /// <summary>The host's is over: this one ends too, also while it slows down for its turn. There the game lets one go on that has hit nobody (WindShuriken.ResetProjectile).</summary>
-        internal static void EndsNow(WindShuriken it) => HasHit(it) = true;
-
-        private static readonly AccessTools.FieldRef<WindShuriken, bool> HasHit = AccessTools.FieldRefAccess<WindShuriken, bool>("targetHit");
+        internal static void EndsNow(WindShuriken it) => it.targetHit = true;
 
         private static Flight? Of(WindShuriken it) => _flights.Find(f => ReferenceEquals(f.It, it));
 
@@ -87,7 +84,7 @@ namespace WolMultiplayer
             if (_applying || _flights.Count == 0 || !NetManager.IsConnected || !(__1 is Player wizard)) return true;
             var flight = Of(__instance);
             if (flight == null) return true;
-            if (NetManager.IsHost) Tell(flight, HadGust(flight.It) ? TouchAfterGust : (byte)1, (byte)wizard.playerID);
+            if (NetManager.IsHost) Tell(flight, flight.It.reTargetEffectPlayed ? TouchAfterGust : (byte)1, (byte)wizard.playerID);
             return NetManager.IsHost;
         }
 
@@ -100,14 +97,14 @@ namespace WolMultiplayer
             }));
         }
 
-        private static void MayTurn(WindShuriken __instance, out bool __state) => __state = !HasTurned(__instance);
+        private static void MayTurn(WindShuriken __instance, out bool __state) => __state = !__instance.reTargetCompleted;
 
         private static void Turned(WindShuriken __instance, bool __state)
         {
 #if DEBUG
-            if (Gusts != null && HadGust(__instance)) Gusts.Add(AttackDice.SeedOf(__instance));
+            if (Gusts != null && __instance.reTargetEffectPlayed) Gusts.Add(AttackDice.SeedOf(__instance));
 #endif
-            if (!__state || !HasTurned(__instance)) return;
+            if (!__state || !__instance.reTargetCompleted) return;
             var flight = Of(__instance);
             if (flight == null || !NetManager.IsConnected) return;
             if (NetManager.IsHost) Tell(flight, 0, Rebound.Nobody);
@@ -166,7 +163,7 @@ namespace WolMultiplayer
                 flight.IsThere |= flight.TurnsAt == null && flight.End.Reached(at.x, at.y);
                 // "At the place" is 0.1 units wide, and the step of the physics before the gust ends 0.08 units short of it. Ended there, it went out in the next picture: at 60 a step of
                 // the physics, and the gust with it, always came before that, at 120 not (attack-meets-3 2026-12-31_19-48-17, 395.5 s).
-                if (Time.time < flight.EndsBy && (!flight.IsThere || flight.AfterGust && !HadGust(flight.It))) continue;
+                if (Time.time < flight.EndsBy && (!flight.IsThere || flight.AfterGust && !flight.It.reTargetEffectPlayed)) continue;
                 flight.End = null;
                 TouchHere(flight);
             }
@@ -179,10 +176,10 @@ namespace WolMultiplayer
             var wizard = wizards != null && flight.Whom < wizards.Length ? wizards[flight.Whom] : null;
             if (wizard == null || wizard.hurtBoxTransform == null) return;
 #if DEBUG
-            if (flight.AfterGust && !HadGust(flight.It)) Early?.Add(flight.Id);
+            if (flight.AfterGust && !flight.It.reTargetEffectPlayed) Early?.Add(flight.Id);
 #endif
             _applying = true;
-            try { Announce.Invoke(flight.It.attackBox, new object[] { wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard }); }
+            try { flight.It.attackBox.AnnounceCollisionEvent(wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard); }
             finally { _applying = false; }
         }
 
@@ -191,7 +188,7 @@ namespace WolMultiplayer
         internal static List<WindShuriken>? Made;
         internal static Dictionary<int, Vector2>? Turns;
         internal static HashSet<int>? Gusts, Early; // Early: guest, ended here before its gust, though the host's had it
+
 #endif
-        private static readonly AccessTools.FieldRef<WindShuriken, bool> HadGust = AccessTools.FieldRefAccess<WindShuriken, bool>("reTargetEffectPlayed");
     }
 }

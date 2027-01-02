@@ -74,7 +74,7 @@ namespace WolMultiplayer.PatchCheck
             var ofCounts = new HashSet<Instruction>();
             foreach (var step in code)
                 if ((step.OpCode == OpCodes.Add || step.OpCode == OpCodes.Sub) && step.Previous != null && step.Previous.OpCode == OpCodes.Ldc_I4_1 && Stored(step) is string name && name[0] != '<' // of a coroutine or a function in a method: gone with it
-                    && Loaded(step.Previous.Previous, name) is Instruction load)
+                    && !IsOfAnother(step, name) && Loaded(step.Previous.Previous, name) is Instruction load)
                 {
                     counted[name] = method.Name;
                     if (!IsUsedAfter(step)) ofCounts.Add(load);
@@ -97,6 +97,18 @@ namespace WolMultiplayer.PatchCheck
             if (name.StartsWith("get_") || name.StartsWith("set_")) name = name.Substring(4);
             else if (name.StartsWith("<") && name.IndexOf('>') is int end && end > 0) name = name.Substring(1, end - 1);
             return member.DeclaringType.Name.Split('`')[0] + "." + name;
+        }
+
+        // thing.count = other.number + 1 sets it and does not count: what the 1 is added to is a field of another name. The same line through a FieldRef was taken for a count.
+        private static bool IsOfAnother(Instruction add, string name)
+        {
+            for (var step = add.Next; step != null; step = step.Next)
+                if (!IsStep(step))
+                {
+                    if (step.OpCode != OpCodes.Stfld && step.OpCode != OpCodes.Stsfld) return false;
+                    break;
+                }
+            return add.Previous.Previous is { Operand: FieldReference from } && NameOf(from) != name;
         }
 
         private static bool IsStep(Instruction step) =>
@@ -155,7 +167,7 @@ namespace WolMultiplayer.PatchCheck
             private readonly int[] Each = new int[4];
             private readonly Dictionary<int, int> At = new Dictionary<int, int>();
             private readonly Dictionary<int, One> _all = new Dictionary<int, One>();
-            private int _own, _stat;
+            private int _own, _stat, _last;
             private byte Named { get; set; }
 
             internal int Use(int slot)
@@ -168,7 +180,8 @@ namespace WolMultiplayer.PatchCheck
                 one.Made++;
                 _all[slot] = one;
                 byte name = Named++;
-                return _own + Each[slot] + At[slot] + _all[slot].Made + name;
+                if (_last < _own) _last = _own + 1; // set after another number, not counted
+                return _last + _own + Each[slot] + At[slot] + _all[slot].Made + name;
             }
         }
     }

@@ -32,19 +32,14 @@ namespace WolMultiplayer
         }
         private static readonly List<Swing> _swung = new List<Swing>(); // guest: the rails whose last blow has begun here
 
-        private static readonly AccessTools.FieldRef<Player.MeleeAttackState, MeleeAttackObject> Rail =
-            AccessTools.FieldRefAccess<Player.MeleeAttackState, MeleeAttackObject>("currentAttackObject");
-
-        internal static readonly System.Reflection.FieldInfo BurstId = AccessTools.Field(typeof(Player.BoltRailBasic), "burstSkillID"); // static
-
         private static bool IsGuest => NetManager.IsConnected && !NetManager.IsHost;
 
         private static void Init(BepInEx.Configuration.ConfigFile cfg) => Pump.Add(652, "rail bursts", Tick); // the news is delivered at 650
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.BoltRailBasic), "HandleComboCount"), postfix: new HarmonyMethod(typeof(RailBursts), nameof(Swings)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(BoltRail), "CheckCollision"), prefix: new HarmonyMethod(typeof(RailBursts), nameof(Touches)),
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.BoltRailBasic), nameof(Player.BoltRailBasic.HandleComboCount)), postfix: new HarmonyMethod(typeof(RailBursts), nameof(Swings)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(BoltRail), nameof(BoltRail.CheckCollision)), prefix: new HarmonyMethod(typeof(RailBursts), nameof(Touches)),
                 postfix: new HarmonyMethod(typeof(RailBursts), nameof(Touched)));
         }
 
@@ -63,7 +58,7 @@ namespace WolMultiplayer
         // The game has marked the rail of the last blow. Each blow is a cast of its own, so this is the only rail with its number.
         private static void Swings(Player.BoltRailBasic __instance)
         {
-            if (!(Rail(__instance) is BoltRail rail) || rail == null || !rail.addLightningBurst || !NetManager.SessionActive && !IsGuest) return;
+            if (!(__instance.currentAttackObject is BoltRail rail) || rail == null || !rail.addLightningBurst || !NetManager.SessionActive && !IsGuest) return;
             AttackDice.GiveFrom(__instance, rail, 0);
             if (!IsGuest) return;
             if (_swung.Count >= Remembered) _swung.RemoveAt(0);
@@ -121,7 +116,7 @@ namespace WolMultiplayer
             if (wizard == null) return;
             Vector2 at = new Vector2(word.X, word.Y);
             if (slot != NetManager.OwnSlot) CameraController.ShakeCamera(RailWord.Shake, false);
-            var id = (string)BurstId.GetValue(null);
+            var id = Player.BoltRailBasic.burstSkillID;
             if (RailWord.IsEnhanced(word))
             {
                 var circle = Globals.ChaosInst<Attack>(Attack.CirclePrefab, rail != null ? rail.transform : null, at, null);

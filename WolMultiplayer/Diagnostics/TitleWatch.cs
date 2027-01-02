@@ -9,8 +9,6 @@ namespace WolMultiplayer.Diagnostics
     /// </summary>
     internal static class TitleWatch
     {
-        private static readonly AccessTools.FieldRef<StageTitleUI, bool> Stands = AccessTools.FieldRefAccess<StageTitleUI, bool>("announcementInProgress");
-
         private static readonly TitleTurns _turns = new TitleTurns();
         private static StageTitleUI? _title;
 
@@ -25,13 +23,13 @@ namespace WolMultiplayer.Diagnostics
         {
             if (!ReferenceEquals(_title, title)) Clear();
             _title = title;
-            Over(_turns.Asked(number, Stands(title), waits));
+            Over(_turns.Asked(number, title.announcementInProgress, waits));
         }
 
         /// <summary>Once per frame, after the game.</summary>
         internal static void Tick()
         {
-            if (!(_title is null)) Over(_turns.Look(_title != null && Stands(_title)));
+            if (!(_title is null)) Over(_turns.Look(_title != null && _title.announcementInProgress));
         }
 
         private static void Over(string number)

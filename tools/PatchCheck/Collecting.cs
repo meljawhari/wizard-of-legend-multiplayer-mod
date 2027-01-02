@@ -27,7 +27,7 @@ namespace WolMultiplayer.PatchCheck
             var game = Opened.Of(Path.Combine(managed, "Assembly-CSharp.dll"));
             {
                 var remembered = (mod.GetType("WolMultiplayer.RelicMemory")?.Methods.FirstOrDefault(m => m.Name == ".cctor") ?? throw new MissingMethodException("RelicMemory", ".cctor"))
-                    .Body.Instructions.Where(step => step.OpCode == OpCodes.Ldstr).Select(step => (string)step.Operand).ToList();
+                    .Body.Instructions.Where(step => step.OpCode == OpCodes.Ldtoken).Select(step => step.Operand).OfType<TypeReference>().Select(type => type.Name).ToList();
                 // By the class in which it changes: a row for that one answers for all relics made from it.
                 var changing = Relics.OfTheGame(game).SelectMany(relic => remembered.Contains(relic.Name) ? new[] { relic.Name } : Changes(relic)).Distinct().ToList();
                 if (changing.Count < 40 || !changing.Contains("PaperDefense") || !changing.Contains("HalfGlass") || !changing.Contains("DamageUpWithKills"))

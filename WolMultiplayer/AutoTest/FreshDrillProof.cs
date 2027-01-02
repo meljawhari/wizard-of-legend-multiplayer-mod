@@ -51,7 +51,7 @@ namespace WolMultiplayer.AutoTest
         public FreshDrillProof(IScenarioHost test) : base(test, false)
         {
             _running = this;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Attack), "ExecuteAttack"), prefix: new HarmonyMethod(typeof(FreshDrillProof), nameof(Touches)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Attack), nameof(Attack.ExecuteAttack)), prefix: new HarmonyMethod(typeof(FreshDrillProof), nameof(Touches)));
         }
 
         private static void Touches(Attack __instance, Collider2D col)

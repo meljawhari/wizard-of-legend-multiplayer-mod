@@ -86,30 +86,40 @@ namespace WolMultiplayer.AutoTest
             _running = this;
             if (!test.IsHostRole) return;
             _floorFile.Clear();
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(LayoutGenerator), "SetGenerationVars"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(LayoutGenerator), nameof(LayoutGenerator.SetGenerationVars)),
                 postfix: new HarmonyMethod(typeof(RoomSweepProof), nameof(FloorBegins)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(LayoutGenerator), "GetAvailableRoom"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(LayoutGenerator), nameof(LayoutGenerator.GetAvailableRoom)),
                 prefix: new HarmonyMethod(typeof(RoomSweepProof), nameof(BeforeRoom)),
                 postfix: new HarmonyMethod(typeof(RoomSweepProof), nameof(AfterRoom)));
         }
 
         // -- Host: what the generator may choose from ---------------------------------------------
 
-        private static T Get<T>(string field) => (T)AccessTools.Field(typeof(LayoutGenerator), field).GetValue(null);
-        private static void Set(string field, object value) => AccessTools.Field(typeof(LayoutGenerator), field).SetValue(null, value);
-
         private static bool IsAlone(RoomStub stub) => stub.type == RoomType.Misc || stub.type == RoomType.Party; // at most one on a floor
 
         private void ReadLists()
         {
-            foreach (string field in new[] { "mainRoomDict", "mainFloorPlanDict", "mainHallwayDict", "mainEndRoomDict" })
+            foreach (string field in new[] { nameof(LayoutGenerator.mainRoomDict), nameof(LayoutGenerator.mainFloorPlanDict), nameof(LayoutGenerator.mainHallwayDict), nameof(LayoutGenerator.mainEndRoomDict) })
             {
-                _lists[field] = Get<Dictionary<MapDirections, List<RoomStub>>>(field);
+                _lists[field] = DictOf(field);
                 foreach (var stub in _lists[field].Values.SelectMany(list => list)) _stubs[stub.name] = stub;
             }
-            foreach (var stub in Get<List<RoomStub>>("mainMiscList")) _stubs[stub.name] = stub;
-            foreach (string field in new[] { "startRoom", "exitRoom", "itemStoreRoom", "skillStoreRoom", "cursedStoreRoom", "partyRoom" })
-                _stubs[Get<RoomStub>(field).name] = Get<RoomStub>(field);
+            foreach (var stub in LayoutGenerator.mainMiscList) _stubs[stub.name] = stub;
+            foreach (var stub in new[] { LayoutGenerator.startRoom, LayoutGenerator.exitRoom, LayoutGenerator.itemStoreRoom, LayoutGenerator.skillStoreRoom, LayoutGenerator.cursedStoreRoom, LayoutGenerator.partyRoom })
+                _stubs[stub.name] = stub;
+        }
+
+        // The four lists of the generator by name.
+        private static ref Dictionary<MapDirections, List<RoomStub>> DictOf(string field)
+        {
+            switch (field)
+            {
+                case nameof(LayoutGenerator.mainRoomDict): return ref LayoutGenerator.mainRoomDict;
+                case nameof(LayoutGenerator.mainFloorPlanDict): return ref LayoutGenerator.mainFloorPlanDict;
+                case nameof(LayoutGenerator.mainHallwayDict): return ref LayoutGenerator.mainHallwayDict;
+                case nameof(LayoutGenerator.mainEndRoomDict): return ref LayoutGenerator.mainEndRoomDict;
+                default: throw new ArgumentException(field);
+            }
         }
 
         // Also when the game gives an attempt up and begins again.
@@ -123,24 +133,24 @@ namespace WolMultiplayer.AutoTest
         {
             _offered = false;
             Level.resetUsedRooms = false; // it would undo this
-            Get<List<RoomStub>>("createdRoomsList").Clear();
+            LayoutGenerator.createdRoomsList.Clear();
             var coming = RoomSweepPlan.Offer(_wanted, ++_attempt).Select(name => _stubs[name]).ToList();
             if (_attempt > 1) Test.Note("floor-again", $"attempt {_attempt}, {coming.Count} of {_wanted.Count} rooms offered");
             if (coming.Count == 0)
             {
-                foreach (var list in _lists) Set(list.Key, list.Value);
-                Set("availableMiscList", new List<RoomStub>(Get<List<RoomStub>>("mainMiscList")));
+                foreach (var list in _lists) DictOf(list.Key) = list.Value;
+                LayoutGenerator.availableMiscList = new List<RoomStub>(LayoutGenerator.mainMiscList);
                 _offered = true;
                 return;
             }
             // Each of these at most once. When none is left for a door, AfterRoom takes a floor plan.
-            Set("mainRoomDict", Lists("mainRoomDict", (door, all) =>
-                coming.Where(s => !IsAlone(s) && s.type != RoomType.Hallway && ((s.optionalConnections | s.requiredConnections) & door) != 0).ToList()));
-            Set("mainHallwayDict", Lists("mainHallwayDict", (door, all) => OrAll(all.Where(coming.Contains).ToList(), all)));
-            foreach (string field in new[] { "mainFloorPlanDict", "mainEndRoomDict" })
-                Set(field, Lists(field, (door, all) => OrAll(all.Where(s => !coming.Contains(s)).ToList(), all)));
-            Set("availableMiscList", Get<List<RoomStub>>("mainMiscList").Where(s => !coming.Contains(s)).ToList());
-            Set("cursedRoomChance", 0f);
+            LayoutGenerator.mainRoomDict = Lists(nameof(LayoutGenerator.mainRoomDict), (door, all) =>
+                coming.Where(s => !IsAlone(s) && s.type != RoomType.Hallway && ((s.optionalConnections | s.requiredConnections) & door) != 0).ToList());
+            LayoutGenerator.mainHallwayDict = Lists(nameof(LayoutGenerator.mainHallwayDict), (door, all) => OrAll(all.Where(coming.Contains).ToList(), all));
+            foreach (string field in new[] { nameof(LayoutGenerator.mainFloorPlanDict), nameof(LayoutGenerator.mainEndRoomDict) })
+                DictOf(field) = Lists(field, (door, all) => OrAll(all.Where(s => !coming.Contains(s)).ToList(), all));
+            LayoutGenerator.availableMiscList = LayoutGenerator.mainMiscList.Where(s => !coming.Contains(s)).ToList();
+            LayoutGenerator.cursedRoomChance = 0f;
         }
 
         private static List<RoomStub> OrAll(List<RoomStub> some, List<RoomStub> all) => some.Count > 0 ? some : all;
@@ -151,18 +161,18 @@ namespace WolMultiplayer.AutoTest
         private static void BeforeRoom()
         {
             if (_running == null || !_running._building) return;
-            Set("treasureRoomCreated", false);
-            if (_running._offered || Get<int>("roomsRemaining") > LateRoom) return;
+            LayoutGenerator.treasureRoomCreated = false;
+            if (_running._offered || LayoutGenerator.roomsRemaining > LateRoom) return;
             var alone = _running._wanted.OrderBy(name => name, StringComparer.Ordinal).Select(name => _running._stubs[name]).FirstOrDefault(IsAlone);
             if (alone == null) return;
             _running._offered = true;
-            Get<List<RoomStub>>("priorityRoomGenList").Add(alone);
+            LayoutGenerator.priorityRoomGenList.Add(alone);
         }
 
         private static void AfterRoom(IntVec2 __0, MapDirections __1, bool __2, ref RoomStub? __result)
         {
             if (__result != null || __2 || _running == null || !_running._building) return;
-            __result = (RoomStub?)AccessTools.Method(typeof(LayoutGenerator), "GetAvailableRoom").Invoke(null, new object[] { __0, __1, true });
+            __result = LayoutGenerator.GetAvailableRoom(__0, __1, true);
         }
 
         // -- Host: the script ----------------------------------------------------------------------
@@ -175,7 +185,7 @@ namespace WolMultiplayer.AutoTest
         {
             Say.Settled = true;
             Wizard(0).StartCoroutine(LayoutGenerator.LoadRoomData(Wizard(0)));
-            yield return Until("room-data", RoomDataSec, () => Get<bool>("roomDataLoaded"));
+            yield return Until("room-data", RoomDataSec, () => LayoutGenerator.roomDataLoaded);
             ReadLists();
             var all = RoomStub.LoadAll().Select(stub => stub.name).ToList();
             foreach (string name in RoomSweepPlan.Part(all, _part))
@@ -604,7 +614,6 @@ namespace WolMultiplayer.AutoTest
             private const float PropsEverySec = 0.4f;
             private const float CardsAway = 3f;        // as store-stock stands before them
             private const float SmallestPlace = 0.2f;  // of the place before a shelf, usually 0.5 x 2
-            private static readonly System.Reflection.FieldInfo ShoppersOf = AccessTools.Field(typeof(StoreItem), "shoppers");
 
             private readonly Room _room;
             private readonly Hazard[] _traps;
@@ -699,7 +708,7 @@ namespace WolMultiplayer.AutoTest
                 return $"{(icon != null ? icon.name : "nothing")} for {(shelf.priceMarker != null ? shelf.priceMarker.GetText() : "no price")}";
             }
 
-            internal string Shoppers() => string.Join(",", Shelves().SelectMany(shelf => (List<Player>)ShoppersOf.GetValue(shelf))
+            internal string Shoppers() => string.Join(",", Shelves().SelectMany(shelf => shelf.shoppers)
                 .Where(wizard => wizard != null).Select(wizard => wizard.playerID).Distinct().OrderBy(slot => slot).Select(slot => slot.ToString()).ToArray());
 
             internal string Gates() =>

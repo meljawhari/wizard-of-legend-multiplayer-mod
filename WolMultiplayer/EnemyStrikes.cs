@@ -59,36 +59,36 @@ namespace WolMultiplayer
         {
             yield return () =>
             {
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthZoneEnemy.EarthZoneAttackState), "CreateEarthWave"), postfix: Own(nameof(WaveMade)));
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderZoneEnemy.ThunderZoneAttackState), "ExecuteAttack"),
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthZoneEnemy.EarthZoneAttackState), nameof(EarthZoneEnemy.EarthZoneAttackState.CreateEarthWave)), postfix: Own(nameof(WaveMade)));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(ThunderZoneEnemy.ThunderZoneAttackState), nameof(ThunderZoneEnemy.ThunderZoneAttackState.ExecuteAttack)),
                     prefix: Own(nameof(ThunderBegins)), postfix: Own(nameof(BombMade)), finalizer: Own(nameof(ThunderEnds)));
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningStrike), "Awake"), postfix: Own(nameof(FlashMade)));
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMinion.EarthMinionAttackState), "HandleLanding"),
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(LightningStrike), nameof(LightningStrike.Awake)), postfix: Own(nameof(FlashMade)));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthMinion.EarthMinionAttackState), nameof(EarthMinion.EarthMinionAttackState.HandleLanding)),
                     prefix: Own(nameof(Lands)), postfix: Own(nameof(Landed)), finalizer: Own(nameof(LandingEnds)));
             };
             yield return () =>
             {
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(Coffin), "Land"),
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(Coffin), nameof(Coffin.Land)),
                     prefix: Own(nameof(ComesDown)), postfix: Own(nameof(CameDown)), finalizer: Own(nameof(LandingEnds)));
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(MecanimEvents), "PlayAudioWithDistance"),
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(MecanimEvents), nameof(MecanimEvents.PlayAudioWithDistance)),
                     prefix: Own(nameof(PictureSounds)), postfix: Own(nameof(PictureSounded)), finalizer: Own(nameof(SoundEnds)));
             };
             yield return () =>
             {
                 foreach (var blasts in new[] { typeof(ThunderMage.ThunderMageThunderBlastState), typeof(ThunderKnight.ThunderKnightThunderShieldState) })
-                    harmony.Patch(AccessTools.DeclaredMethod(blasts, "CreateThunderBlast"), postfix: Own(nameof(BlastMade)));
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(VortexTrap), "Start"),
+                    harmony.Patch(AccessTools.DeclaredMethod(blasts, nameof(ThunderKnight.ThunderKnightThunderShieldState.CreateThunderBlast)), postfix: Own(nameof(BlastMade)));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(VortexTrap), nameof(VortexTrap.Start)),
                     prefix: Own(nameof(TrapBegins)), postfix: Own(nameof(TrapBegun)), finalizer: Own(nameof(LandingEnds)));
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), "Emit"), postfix: Own(nameof(Burst)));
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(SectionedTrailEmitter), "Emit"), postfix: Own(nameof(Shown)));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(ParticleEffect), nameof(ParticleEffect.Emit)), postfix: Own(nameof(Burst)));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(SectionedTrailEmitter), nameof(SectionedTrailEmitter.Emit)), postfix: Own(nameof(Shown)));
             };
             yield return () =>
             {
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(DustEmitter), "EmitCircle"), postfix: Own(nameof(Shown)));
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(DustEmitter), "EmitDirBurst"), postfix: Own(nameof(Shown)));
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(LeafEmitter), "EmitSingle"), postfix: Own(nameof(Shown)));
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(CastingCirclePool), "Spawn"), postfix: Own(nameof(Drawn)));
-                harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), postfix: Own(nameof(Heard)));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(DustEmitter), nameof(DustEmitter.EmitCircle)), postfix: Own(nameof(Shown)));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(DustEmitter), nameof(DustEmitter.EmitDirBurst)), postfix: Own(nameof(Shown)));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(LeafEmitter), nameof(LeafEmitter.EmitSingle)), postfix: Own(nameof(Shown)));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(CastingCirclePool), nameof(CastingCirclePool.Spawn)), postfix: Own(nameof(Drawn)));
+                harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), postfix: Own(nameof(Heard)));
             };
         }
 
@@ -283,9 +283,6 @@ namespace WolMultiplayer
 
         internal const string ShieldState = "FlameKnightFlameShield"; // its slowing goes by that name too
 
-        private static readonly AccessTools.FieldRef<ThunderKnight.ThunderKnightThunderShieldState, ChaosQuickStopwatch> ShieldTime =
-            AccessTools.FieldRefAccess<ThunderKnight.ThunderKnightThunderShieldState, ChaosQuickStopwatch>("shieldStopwatch");
-
         /// <summary>
         /// Guest: the host's enemy never raised its shield, and what the copy's does by itself afterwards must not come. A flame knight walks slower for 3.5 s, whether the
         /// shield is still there or not: the host's was struck 250 ms into the attack, the copy's shield came in the one long frame (119 ms) before it heard of that, and the
@@ -295,7 +292,7 @@ namespace WolMultiplayer
         internal static void EndShield(Entity knight, Enemy.SkillState attack)
         {
             if (attack is FlameKnight.FlameKnightFlameShieldState) knight.movement.moveSpeedStat.RemoveMod(ShieldState);
-            else if (attack is ThunderKnight.ThunderKnightThunderShieldState thunder && ShieldTime(thunder) is ChaosQuickStopwatch time) time.IsRunning = false; // its routine looks at this first
+            else if (attack is ThunderKnight.ThunderKnightThunderShieldState thunder && thunder.shieldStopwatch is ChaosQuickStopwatch time) time.IsRunning = false; // its routine looks at this first
         }
 
         /// <summary>Guest: what came with it goes too. All of it is of pools, so only what is as old as the strike.</summary>

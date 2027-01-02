@@ -39,9 +39,6 @@ namespace WolMultiplayer.AutoTest
         private const float TapSec = 0.1f, RetrySec = 1f;
 
         private static readonly string[] Wards = { "UseFireWard", "UseWindWard", "UseEarthWard", "UseLightningWard", "UseWaterWard", "UseChaosWard" };
-        private static readonly AccessTools.FieldRef<Ward, bool> IsOver = AccessTools.FieldRefAccess<Ward, bool>("destroyQueued");
-        private static readonly AccessTools.FieldRef<Ward, Health> HealthOf = AccessTools.FieldRefAccess<Ward, Health>("health");
-        private static readonly AccessTools.FieldRef<Ward, GameObject> GroundOf = AccessTools.FieldRefAccess<Ward, GameObject>("floorContactObj");
 
         private bool _cast, _held, _hit, _met, _ground;
         private int _whole, _numbers, _sparks;
@@ -51,11 +48,11 @@ namespace WolMultiplayer.AutoTest
         public WardBlowsProof(IScenarioHost test) : base(test, test.ScenarioName.EndsWith("-versus", StringComparison.Ordinal))
         {
             InputCapture.SetScriptedProvider(Poll);
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosWard), "CreateChaosCluster"), postfix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Throws)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(FireExplosion), "SpawnExplosion"), prefix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Burns)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayWithDistAndSPR"), postfix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Heard)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(HitSparkEmitter), "EmitSingle"), postfix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Sparks)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), "AnnounceTakeDamageEvent"), prefix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Counted)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosWard), nameof(ChaosWard.CreateChaosCluster)), postfix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Throws)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(FireExplosion), nameof(FireExplosion.SpawnExplosion)), prefix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Burns)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayWithDistAndSPR)), postfix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Heard)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(HitSparkEmitter), nameof(HitSparkEmitter.EmitSingle)), postfix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Sparks)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(Health), nameof(Health.AnnounceTakeDamageEvent)), prefix: new HarmonyMethod(typeof(WardBlowsProof), nameof(Counted)));
         }
 
         // fire-*: the fires at the one that is struck, on this screen. Those at the end of an arc have other numbers of sparks.
@@ -94,12 +91,10 @@ namespace WolMultiplayer.AutoTest
 
         private static void Throws(ChaosWard __instance)
         {
-            if (Body(__instance) == null) _thrown++;
+            if (__instance.parentObj == null) _thrown++;
         }
 
-        private static readonly AccessTools.FieldRef<ChaosWard, GameObject?> Body = AccessTools.FieldRefAccess<ChaosWard, GameObject?>("parentObj");
-
-        private static Ward? Standing => SceneThings.All<Ward>().FirstOrDefault(ward => !IsOver(ward));
+        private static Ward? Standing => SceneThings.All<Ward>().FirstOrDefault(ward => !ward.destroyQueued);
 
         protected override IEnumerator Play()
         {
@@ -220,7 +215,7 @@ namespace WolMultiplayer.AutoTest
             yield return Until("armed", LimitSec, () => HostSays("ready") && GuestSays() == "ready");
             Order("go", OneSpark, slot, what);
             yield return Within(StandsSec, () => GuestSays() == "slow");
-            var health = _target != null ? _target.health : Standing is Ward ward ? HealthOf(ward) : null;
+            var health = _target != null ? _target.health : Standing is Ward ward ? ward.health : null;
             if (health != null) Blows(health);
             Order("struck", OneSpark, slot, what);
             yield return Within(StandsSec, () => GuestSays() != "" && GuestSays() != "slow");
@@ -245,7 +240,7 @@ namespace WolMultiplayer.AutoTest
         // The guest. In the real time: the game's stands nearly still.
         private void Slow(string what, string[] order, float now)
         {
-            var health = int.TryParse(what, out int id) ? EnemyStateSync.EntityOf(id)?.health : Standing is Ward ward ? HealthOf(ward) : null;
+            var health = int.TryParse(what, out int id) ? EnemyStateSync.EntityOf(id)?.health : Standing is Ward ward ? ward.health : null;
             if (health == null || _seen != "") return;
             if (_slowAt < 0f)
             {
@@ -386,7 +381,7 @@ namespace WolMultiplayer.AutoTest
                 if (ward != null) Strike(ward, who);
             }
             if (_hit && _seen == "" && Time.time - _hitAt >= LookSec)
-                _seen = $"{(ward != null ? 1 : 0)} {(ward != null ? HealthOf(ward).CurrentHealthValue : 0)} {_whole} {(_met ? 1 : 0)} {(_ground ? 1 : 0)} "
+                _seen = $"{(ward != null ? 1 : 0)} {(ward != null ? ward.health.CurrentHealthValue : 0)} {_whole} {(_met ? 1 : 0)} {(_ground ? 1 : 0)} "
                     + $"{ThingHits.Shown - _numbers} {(ThingHits.Shown > _numbers ? ThingHits.LastNumber : "-")} {ThingHits.ShownForHost - _sparks}";
             if (_seen != "") Answer(order, _seen);
         }
@@ -399,14 +394,14 @@ namespace WolMultiplayer.AutoTest
                 _hit = true;
                 _hitAt = Time.time;
                 _thrown = 0;
-                Body(ward) = null;
+                ward.parentObj = null;
             }
             // The guest's has lost it too by then.
             if (Test.IsHostRole && !_met && ward != null && Time.time - _hitAt >= LookSec)
             {
                 _met = true;
                 Vector2 at = ward.transform.position;
-                AccessTools.Method(typeof(ChaosWard), "CreateChaosCluster").Invoke(ward, new object[] { at, at + Vector2.right });
+                ward.CreateChaosCluster(at, at + Vector2.right);
             }
             if (_seen == "" && Time.time - _hitAt >= 3f * LookSec) _seen = _thrown.ToString();
             if (_seen != "") Answer(order, _seen);
@@ -415,8 +410,8 @@ namespace WolMultiplayer.AutoTest
         // In each frame until it is struck: it has its health only once its Start has run.
         private void LookAt(Ward ward)
         {
-            var health = HealthOf(ward);
-            var ground = GroundOf(ward);
+            var health = ward.health;
+            var ground = ward.floorContactObj;
             _whole = Math.Max(_whole, health.CurrentHealthValue);
             // As Attack.ExecuteAttack finds it: by the name of what it touches, whose parent has the health.
             _ground |= ground != null && ground.activeInHierarchy && ground.name == Globals.allyFCStr && ground.GetComponent<Collider2D>().enabled
@@ -425,7 +420,7 @@ namespace WolMultiplayer.AutoTest
 
         private void Strike(Ward ward, string who)
         {
-            var health = HealthOf(ward);
+            var health = ward.health;
             if (Test.IsHostRole == (who == GuestHits)) return;
             health.TakeDamage(new AttackInfo { skillID = Blow, damage = who == HostHurts ? Part : All, isCritical = Test.IsHostRole, showDamageNumber = true, showDamageEffect = true, critDmgModifier = 1f, attackerPosition = (Vector2)ward.transform.position + Vector2.up });
             _met = health.lastAttack is AttackInfo last && last.skillID == Blow; // the game notes it only once it counts

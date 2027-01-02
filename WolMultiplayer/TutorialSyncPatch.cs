@@ -99,11 +99,11 @@ namespace WolMultiplayer
             foreach (MethodInfo step in new[] { wakeUp, knight })
                 h.Patch(step, prefix: Of(nameof(OwnScreenPrefix)), finalizer: Of(nameof(OwnScreenFinalizer)));
 
-            h.Patch(Method(typeof(MuseumNpc), "AssignSkillToPlayers"), prefix: Of(nameof(AssignSkillPrefix)));
-            h.Patch(Method(typeof(Npc), "OnTriggerEnter2D"), prefix: Of(nameof(TriggerPrefix)));
-            h.Patch(Method(typeof(Npc), "OnTriggerStay2D"), prefix: Of(nameof(TriggerPrefix)));
-            h.Patch(Method(typeof(MuseumPlacard), "OnTriggerStay2D"), prefix: Of(nameof(SignPrefix)));
-            h.Patch(Method(typeof(MuseumPlacard), "OnTriggerExit2D"), prefix: Of(nameof(SignPrefix)));
+            h.Patch(Method(typeof(MuseumNpc), nameof(MuseumNpc.AssignSkillToPlayers)), prefix: Of(nameof(AssignSkillPrefix)));
+            h.Patch(Method(typeof(Npc), nameof(Npc.OnTriggerEnter2D)), prefix: Of(nameof(TriggerPrefix)));
+            h.Patch(Method(typeof(Npc), nameof(Npc.OnTriggerStay2D)), prefix: Of(nameof(TriggerPrefix)));
+            h.Patch(Method(typeof(MuseumPlacard), nameof(MuseumPlacard.OnTriggerStay2D)), prefix: Of(nameof(SignPrefix)));
+            h.Patch(Method(typeof(MuseumPlacard), nameof(MuseumPlacard.OnTriggerExit2D)), prefix: Of(nameof(SignPrefix)));
         }
 
         private static HarmonyMethod Of(string name) => new HarmonyMethod(typeof(TutorialSync), name);

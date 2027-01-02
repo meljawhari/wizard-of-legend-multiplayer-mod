@@ -15,23 +15,27 @@ namespace WolMultiplayer.AutoTest
     //   <status>-no-health   the guest's enemy has no health left, and has not died yet (relics-4 2027-01-02_10-22-45, 103.9 s)
     //   <status>-dead        it has died (clear-view-4p 2027-01-02_03-03-03, 81.4 s)
     // Both are a matter of one frame, so the guest looks at the word no sooner than that, and for the first hears of the death after it. What counts there is what sounds while it does.
-    // dying-status-versus plays the second with a minion, which is gone at once: the arena has no enemies.
+    //   <status>-longer      it lives, and further blows make the status longer: each screen hears that as often. A burn sounds once, a slow and poison each time, chaos each time but the
+    //                        first (spells-air 2027-01-02_17-41-40: 160 slows on the host, 42 on the guest). Without the fix (EnemyStatus.SoundsNow as in 1.9.3) slow-longer fails.
+    // dying-status-versus plays the second and the third with a minion, which is gone at once: the arena has no enemies.
     // Without the fix (EnemyStatusSync.cs, Show without the line with Sound) all fail, the guest hears none. ArrivalOf without FellJustNow: *-dead fail.
     [Scenario("dying-status")]
     [Scenario("dying-status-versus")]
     internal sealed class DyingStatusProof : SweepSession, IAutoTestScenario
     {
-        private const string RoomScene = "IceBossLevel", NoHealth = "no-health", Dead = "dead", Watches = "watches", Looked = "looked";
-        private const int Tries = 5;
-        private const float LimitSec = 10f, SettleSec = 0.5f, Away = 4f, GuestMakesItSec = 2f, MinionLivesSec = 60f;
+        private const string RoomScene = "IceBossLevel", NoHealth = "no-health", Dead = "dead", Longer = "longer", Listens = "listens", Heard = "heard", Watches = "watches", Looked = "looked";
+        private const int Tries = 5, Blows = 4;
+        private const float LimitSec = 10f, SettleSec = 0.5f, BetweenSec = 0.15f, Away = 4f, GuestMakesItSec = 2f, MinionLivesSec = 60f;
         private const int MinionHealth = 1000;
         private static readonly StatusKind[] Kinds = { StatusKind.Burn, StatusKind.Slow, StatusKind.Poison, StatusKind.Chaos };
         private static readonly string[] Sounds = { "FlameLight", "SlowEffect", "ImpactPoison", "ChaosLightningCrackle" };
         private static readonly System.Reflection.FieldInfo News = AccessTools.Field(typeof(EnemyStatusSync), "_news");
 
         private BossRoomEventHandler? _room;
+        private Entity? _enemy;
         private static string _sound = "";
         private static bool _listens; // the status begins in this very call
+        private static bool _hearsAll; // guest: also what sounds later than in that call
         private static int _heard;
         // Guest.
         private static int _watched = -1;
@@ -43,21 +47,21 @@ namespace WolMultiplayer.AutoTest
         public DyingStatusProof(IScenarioHost test) : base(test, test.ScenarioName.EndsWith("-versus", StringComparison.Ordinal))
         {
             _watched = -1;
-            _listens = false;
+            _listens = _hearsAll = false;
             _death = null;
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyStateSync), "ClientKill"), prefix: new HarmonyMethod(typeof(DyingStatusProof), nameof(MayDie)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), "PlayAudioWithDistance"), postfix: new HarmonyMethod(typeof(DyingStatusProof), nameof(Sounded)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(SoundManager), nameof(SoundManager.PlayAudioWithDistance)), postfix: new HarmonyMethod(typeof(DyingStatusProof), nameof(Sounded)));
             F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EnemyStatusSync), "Tick"), prefix: new HarmonyMethod(typeof(DyingStatusProof), nameof(MayLook)),
                 postfix: new HarmonyMethod(typeof(DyingStatusProof), nameof(HasLooked)));
         }
 
-        public override Func<IEnumerable<string>> StepNames => () => Kinds.SelectMany(kind => Versus ? new[] { Name(kind, Dead) } : new[] { Name(kind, NoHealth), Name(kind, Dead) });
+        public override Func<IEnumerable<string>> StepNames => () => Kinds.SelectMany(kind => Versus ? new[] { Name(kind, Longer), Name(kind, Dead) } : new[] { Name(kind, NoHealth), Name(kind, Longer), Name(kind, Dead) });
 
         private static string Name(StatusKind kind, string moment) => kind.ToString().ToLowerInvariant() + "-" + moment;
 
         private static void Sounded(string __0, bool __runOriginal)
         {
-            if (_listens && __runOriginal && __0 == _sound) _heard++;
+            if ((_listens || _hearsAll) && __runOriginal && __0 == _sound) _heard++;
         }
 
         // Guest: as if the word had come in the frame in which the enemy has no health any more, or in that of its death.
@@ -100,8 +104,66 @@ namespace WolMultiplayer.AutoTest
             {
                 int kind = i;
                 if (!Versus) yield return Only(Name(Kinds[kind], NoHealth), () => Dies(kind, NoHealth));
+                yield return Only(Name(Kinds[kind], Longer), () => GoesOn(kind));
                 yield return Only(Name(Kinds[kind], Dead), () => Dies(kind, Dead));
             }
+        }
+
+        // Host: an enemy or a minion that stands still, and that the guest has too.
+        private IEnumerator Comes()
+        {
+            Vector2 middle = Versus ? SpellSweepProof.OpenPlace((Wizard(0).transform.position + Wizard(Guest).transform.position) / 2f) : (Vector2)_room!.transform.Find("BossSpawnPosition").position;
+            if (!Versus)
+            {
+                HostPlaces.Put(Wizard(0), middle + Away * Vector2.down);
+                HostPlaces.Put(Wizard(Guest), middle + Away * Vector2.down + 2f * Vector2.right);
+            }
+            Entity? enemy = _enemy = Versus ? Summon(middle) : Enemy.Spawn("Knight", middle, Level.levelContainer, false, true, false, true, false);
+            if (enemy == null) yield break;
+            if (enemy is Enemy knight) HarmlessEnemy.Make(knight);
+            yield return Within(LimitSec, () => EnemyStateSync.HasId(enemy) && enemy.fsm != null && enemy.fsm.currentState != null);
+            if (Versus)
+            {
+                enemy.enabled = false; // it would go for somebody
+                enemy.transform.position = middle;
+                enemy.rigidbody2D.velocity = Vector2.zero;
+                yield return Wait(GuestMakesItSec); // the guest makes one that it lacks after a second (MinionPairs.CreateSec)
+            }
+        }
+
+        private IEnumerator GoesOn(int kind)
+        {
+            string step = Name(Kinds[kind], Longer);
+            yield return Comes();
+            if (_enemy == null)
+            {
+                Test.Fail(step, "nothing was tested: no minion came");
+                yield break;
+            }
+            var enemy = _enemy;
+            Order("listen", enemy.GetComponent<EnemyNetId>().Id.ToString(), Longer, kind.ToString());
+            yield return Until("guest-listens", LimitSec, () => GuestSays() == Listens);
+            enemy.enabled = true; // one that stands still has no clocks: its poison would hurt on the guest only (rehearsal 2027-01-02_17-59-44, versus)
+            _sound = Sounds[kind];
+            _heard = 0;
+            for (int i = 0; i < Blows; i++)
+            {
+                _listens = true;
+                enemy.dotManager.AddDot(Status(Kinds[kind], enemy, Wizard(0)));
+                _listens = false;
+                yield return Wait(BetweenSec);
+            }
+            int here = _heard, due = Kinds[kind] == StatusKind.Burn ? 1 : Kinds[kind] == StatusKind.Chaos ? Blows - 1 : Blows;
+            yield return Wait(SettleSec);
+            Order("count", enemy.GetComponent<EnemyNetId>().Id.ToString(), Longer, kind.ToString());
+            yield return Until("guest-counted", LimitSec, () => GuestSays().StartsWith(Heard, StringComparison.Ordinal));
+            string there = GuestSays().Substring(Heard.Length).Trim();
+            enemy.health.TakeDamage(new AttackInfo { skillID = "DyingStatusTest", damage = 99999 });
+            yield return Wait(SettleSec);
+            string detail = $"{Sounds[kind]} {here} on the host, {there} on the guest, of {Blows} blows";
+            if (here != due) Test.Fail(step, $"nothing was tested: {due} were due on the host. {detail}");
+            else if (there == here.ToString()) Test.Pass(step, detail);
+            else Test.Fail(step, detail);
         }
 
         private IEnumerator Dies(int kind, string moment)
@@ -109,27 +171,13 @@ namespace WolMultiplayer.AutoTest
             string step = Name(Kinds[kind], moment), all = "";
             for (int i = 0; i < Tries; i++)
             {
-                Vector2 middle = Versus ? SpellSweepProof.OpenPlace((Wizard(0).transform.position + Wizard(Guest).transform.position) / 2f) : (Vector2)_room!.transform.Find("BossSpawnPosition").position;
-                if (!Versus)
-                {
-                    HostPlaces.Put(Wizard(0), middle + Away * Vector2.down);
-                    HostPlaces.Put(Wizard(Guest), middle + Away * Vector2.down + 2f * Vector2.right);
-                }
-                Entity? enemy = Versus ? Summon(middle) : Enemy.Spawn("Knight", middle, Level.levelContainer, false, true, false, true, false);
-                if (enemy == null)
+                yield return Comes();
+                if (_enemy == null)
                 {
                     Test.Fail(step, "nothing was tested: no minion came");
                     yield break;
                 }
-                if (enemy is Enemy knight) HarmlessEnemy.Make(knight);
-                yield return Within(LimitSec, () => EnemyStateSync.HasId(enemy) && enemy.fsm != null && enemy.fsm.currentState != null);
-                if (Versus)
-                {
-                    enemy.enabled = false; // it would go for somebody
-                    enemy.transform.position = middle;
-                    enemy.rigidbody2D.velocity = Vector2.zero;
-                    yield return Wait(GuestMakesItSec); // the guest makes one that it lacks after a second (MinionPairs.CreateSec)
-                }
+                var enemy = _enemy;
                 Order("watch", enemy.GetComponent<EnemyNetId>().Id.ToString(), moment, kind.ToString());
                 yield return Until("guest-watches", LimitSec, () => GuestSays() == Watches);
                 yield return Wait(SettleSec);
@@ -184,8 +232,26 @@ namespace WolMultiplayer.AutoTest
         protected override void Obey(string[] order, bool isNew, float now)
         {
             if (Test.IsHostRole) return;
+            if (order[1] == "listen" || order[1] == "count")
+            {
+                if (isNew && order[1] == "listen")
+                {
+                    _heard = 0;
+                    _sound = Sounds[int.Parse(order[4])];
+                    _watched = -1;
+                    _hearsAll = true;
+                }
+                if (order[1] == "count")
+                {
+                    _hearsAll = false;
+                    Answer(order, $"{Heard} {_heard}");
+                }
+                else if (EnemyStateSync.EntityOf(int.Parse(order[2])) != null) Answer(order, Listens);
+                return;
+            }
             if (isNew)
             {
+                _hearsAll = false;
                 _cameWith = "";
                 _death = null;
                 _heard = 0;

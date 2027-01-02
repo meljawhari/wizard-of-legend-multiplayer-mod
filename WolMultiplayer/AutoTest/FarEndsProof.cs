@@ -68,7 +68,6 @@ namespace WolMultiplayer.AutoTest
         private readonly List<KeyValuePair<int, Vector2>> _shown = new List<KeyValuePair<int, Vector2>>();
         private readonly Dictionary<Projectile, Vector2> _from = new Dictionary<Projectile, Vector2>();
         private readonly HashSet<Projectile> _hasMet = new HashSet<Projectile>();
-        private static readonly System.Reflection.MethodInfo FireTouches = AccessTools.DeclaredMethod(typeof(FireBounce), "OnTargetHit");
         private Type _type = typeof(Projectile);
         private BossRoomEventHandler? _room;
         private string _skill = "Skill2";
@@ -99,8 +98,8 @@ namespace WolMultiplayer.AutoTest
             _running = this;
             _hand = "";
             foreach (var way in new[] { new[] { typeof(Vector3), typeof(AttackInfo), typeof(float) }, new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float) } })
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthBurst), "CreateBurst", way), postfix: new HarmonyMethod(typeof(FarEndsProof), nameof(Bursts)));
-            if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseHammerThrow), "ExecuteSkill"), prefix: new HarmonyMethod(typeof(FarEndsProof), nameof(MaySwing)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(EarthBurst), nameof(EarthBurst.CreateBurst), way), postfix: new HarmonyMethod(typeof(FarEndsProof), nameof(Bursts)));
+            if (!test.IsHostRole) F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseHammerThrow), nameof(Player.UseHammerThrow.ExecuteSkill)), prefix: new HarmonyMethod(typeof(FarEndsProof), nameof(MaySwing)));
             FarBursts.Shown = (id, at) => _shown.Add(new KeyValuePair<int, Vector2>(id, at));
         }
 
@@ -302,9 +301,6 @@ namespace WolMultiplayer.AutoTest
             return false;
         }
 
-        private static readonly AccessTools.FieldRef<Player.UseHammerThrow, Vector3> SwingFrom = AccessTools.FieldRefAccess<Player.UseHammerThrow, Vector3>("startRoteVec"),
-            SwingTo = AccessTools.FieldRefAccess<Player.UseHammerThrow, Vector3>("endRoteVec");
-
         private void SwingAndStrike(string[] order, bool isNew, int caster, float now)
         {
             if (isNew)
@@ -335,8 +331,8 @@ namespace WolMultiplayer.AutoTest
             if (hammer != null && !ReferenceEquals(hammer, _turned))
             {
                 _turned = hammer;
-                SwingFrom(swing!) += FurtherDegrees * Vector3.forward;
-                SwingTo(swing!) += FurtherDegrees * Vector3.forward;
+                swing!.startRoteVec += FurtherDegrees * Vector3.forward;
+                swing!.endRoteVec += FurtherDegrees * Vector3.forward;
                 SyncRecorder.StepApart("a hammer is further in its swing on one screen");
             }
             if (now < _answerAt) return;
@@ -412,7 +408,7 @@ namespace WolMultiplayer.AutoTest
                 _hasMet.Add(flying);
                 SyncRecorder.StepApart("a shot meets somebody on one screen");
                 // As at a touch: a Fire Bounce ends within it, the others in their next frame.
-                if (flying is FireBounce) FireTouches.Invoke(flying, new object?[] { null });
+                if (flying is FireBounce) ((FireBounce)flying).OnTargetHit(null);
                 else flying.flagForReset = true;
             }
             if (!_held) _skill = "Skill" + arcana.Slot;

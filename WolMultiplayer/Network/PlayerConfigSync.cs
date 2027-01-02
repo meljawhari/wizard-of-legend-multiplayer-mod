@@ -62,7 +62,7 @@ namespace WolMultiplayer.Network
         // Whoever puts on another arcana may use it at once, also in a fight: the panel with the spare one closes with the swap. Until the others know,
         // that press casts the old one there, on the host too. The look at the own wizard comes only four times a second.
         private static void Patch(HarmonyLib.Harmony h) =>
-            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player), "AssignSkillSlot"),
+            h.Patch(HarmonyLib.AccessTools.DeclaredMethod(typeof(Player), nameof(Player.AssignSkillSlot)),
                 postfix: new HarmonyLib.HarmonyMethod(typeof(PlayerConfigSync), nameof(PutOn)));
 
         private static void PutOn(Player __instance)

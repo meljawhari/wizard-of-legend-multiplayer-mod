@@ -24,15 +24,13 @@ namespace WolMultiplayer
         internal static List<IceDecoy> Here => _here; // some may be gone
         private static readonly EarlyNews<DecoyFell> _news = new EarlyNews<DecoyFell>(); // it can break before the guest's stands there
         private static BoolVarStatMod _survive = null!;
-        private static readonly AccessTools.FieldRef<IceDecoy, int> ClockOf = AccessTools.FieldRefAccess<IceDecoy, int>("durationStopwatchID");
-        private static readonly AccessTools.FieldRef<IceDecoy, bool> HasBurst = AccessTools.FieldRefAccess<IceDecoy, bool>("fadeQueued");
 
 #if DEBUG
         /// <summary>For the test: how many broke on this screen, and where the last one struck back from.</summary>
         internal static int Broken;
         internal static Vector2 StruckFrom;
-        internal static float Left(IceDecoy decoy) => ChaosStopwatch.GetRemainingTime(ClockOf(decoy));
-        internal static void RunsLonger(IceDecoy decoy, float sec) => ChaosStopwatch.ReduceTimeRemaining(ClockOf(decoy), -sec);
+        internal static float Left(IceDecoy decoy) => ChaosStopwatch.GetRemainingTime(decoy.durationStopwatchID);
+        internal static void RunsLonger(IceDecoy decoy, float sec) => ChaosStopwatch.ReduceTimeRemaining(decoy.durationStopwatchID, -sec);
         internal static IEnumerable<IceDecoy> Standing => _here.FindAll(d => d != null && d.fsm.currentStateName != DeadState);
 #endif
 
@@ -53,8 +51,8 @@ namespace WolMultiplayer
         {
             GoneThings.Sweep(_here, decoy => decoy == null);
             _survive = new BoolVarStatMod("WolMpHostBreaksDecoys", true, 0);
-            h.Patch(AccessTools.DeclaredMethod(typeof(IceDecoy), "Start"), postfix: new HarmonyMethod(typeof(IceDecoys), nameof(Appeared)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(IceDecoy.DeadState), "OnEnter"), postfix: new HarmonyMethod(typeof(IceDecoys), nameof(Broke)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(IceDecoy), nameof(IceDecoy.Start)), postfix: new HarmonyMethod(typeof(IceDecoys), nameof(Appeared)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(IceDecoy.DeadState), nameof(IceDecoy.DeadState.OnEnter)), postfix: new HarmonyMethod(typeof(IceDecoys), nameof(Broke)));
         }
 
         private static void OnSceneLoaded(string scene) => Clear();
@@ -92,7 +90,7 @@ namespace WolMultiplayer
             if (!NetManager.IsHost || !NetManager.SessionActive) return;
             Vector2 at = ___parent.transform.position;
             var news = new DecoyFell { Owner = OwnerOf(___parent), X = at.x, Y = at.y, Number = AttackDice.SeedOf(___parent) };
-            float? bursts = LastBurst.In(HasBurst(___parent), ChaosStopwatch.GetRemainingTime(ClockOf(___parent)), PictureOf(___parent));
+            float? bursts = LastBurst.In(___parent.fadeQueued, ChaosStopwatch.GetRemainingTime(___parent.durationStopwatchID), PictureOf(___parent));
             news.Bursts = bursts != null;
             news.BurstsIn = bursts ?? 0f;
             KeepTo(___parent, bursts);
@@ -124,9 +122,9 @@ namespace WolMultiplayer
         // A broken one bursts after so long, or not at all.
         private static void KeepTo(IceDecoy decoy, float? bursts)
         {
-            if (HasBurst(decoy)) return;
-            if (bursts is float sec) ChaosStopwatch.ReduceTimeRemaining(ClockOf(decoy), ChaosStopwatch.GetRemainingTime(ClockOf(decoy)) - sec);
-            else HasBurst(decoy) = true; // the game asks this before it lets one burst
+            if (decoy.fadeQueued) return;
+            if (bursts is float sec) ChaosStopwatch.ReduceTimeRemaining(decoy.durationStopwatchID, ChaosStopwatch.GetRemainingTime(decoy.durationStopwatchID) - sec);
+            else decoy.fadeQueued = true; // the game asks this before it lets one burst
         }
 
         private static readonly Func<DecoyFell, bool> Follows = Follow;

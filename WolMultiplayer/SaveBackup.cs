@@ -30,9 +30,8 @@ namespace WolMultiplayer
         private static void Run()
         {
             // Read first: in a test, too, which stops below, a name that the game does not have is an error.
-            var paths = Traverse.Create(typeof(GameDataManager));
-            string source = Path.GetFullPath(paths.Property("SavePathStr").GetValue<string>());
-            string beside = paths.Property("BasePathStr").GetValue<string>() + "wol-mp-backup-";
+            string source = Path.GetFullPath(GameDataManager.SavePathStr);
+            string beside = GameDataManager.BasePathStr + "wol-mp-backup-";
             Path.GetFullPath(beside);
             if (source.Contains("wol-autotest-sandbox")) return;
             string time = DateTime.Now.ToString("yyyyMMdd-HHmmss"), marker = Path.Combine(Paths.ConfigPath, "wol-mp-backup-done.txt");

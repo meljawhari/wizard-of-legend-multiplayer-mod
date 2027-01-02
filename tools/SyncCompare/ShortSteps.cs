@@ -112,11 +112,15 @@ namespace SyncCompare
         // picture that was left, the third took both blows in time and not that). Only standing and walking: a cast in it is told. Not if the next blow left the guest more time.
         private bool FreeForOnePictureAfterTheSending(FreeTime free, List<Rec> host, Rec first, Rec blow)
         {
-            long late = first.T - free.Before.T, word = free.First.T + SendingMs;
+            long late = first.T - free.Before.T, word = SentInThePictureAfter(free.First.T, free.Again.T);
             double picture = _guest.UsualPicture(free.First.T, blow.T), twoOfTheHosts = _host.UsualPicture(free.First.T, free.Again.T) * 2;
             return Math.Abs(late) <= TwoOfThemMs && free.Again.T - free.First.T <= twoOfTheHosts && free.Again.T - word <= picture && blow.T - late - word <= picture
                 && host.Skip(IndexIn(host, free.First)).TakeWhile(r => r != free.Again).All(r => r.F[0] is "Idle" or "Run");
         }
+
+        // A word leaves as a picture is made, not in between: if the host's next one came 18 ms after that and not 17, so did the word (versus-match-air 2027-01-02_13-26-46, 314.7 s: two guests never
+        // had that wizard free, and only one was let off, by that 1 ms). Only a picture of its own that the host recorded: one that lay too close to the blow for that counts as the blow's.
+        private long SentInThePictureAfter(long from, long blow) => _host.FirstWritten(from + SendingMs, blow) is long next && _host.DrewBetween(next, blow) ? next : from + SendingMs;
 
         // A guest's own wizard was free, and its player cast at once. The host heard of the button a trip later: there it had begun to run by then
         // (versus-match-air 2026-12-29_20-36-03, 234.9 s: 58 ms). Only a run between the same stand, begun together, and the same cast.

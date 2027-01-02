@@ -23,8 +23,6 @@ namespace WolMultiplayer
 
         private static readonly Dictionary<MeteorStrike, float> _busyUntil = new Dictionary<MeteorStrike, float>();
         private static readonly Type Pool = typeof(GenericPool<MeteorStrike>);
-        private static FieldInfo Of(string name) => AccessTools.Field(Pool, name) ?? throw new MissingFieldException(Pool.Name, name);
-        private static readonly FieldInfo Items = Of("items"), Last = Of("itemIndex"), Count = Of("itemCount"), Parent = Of("poolObj");
 
 #if DEBUG
         internal static int Burst, Lost; // came down, and handed out again before that: for wall-places
@@ -33,12 +31,12 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             var transpiler = new HarmonyMethod(typeof(MeteorPool), nameof(TakesHere));
-            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonMeteorStrikeState), "CreateMeteorStrike"), transpiler: transpiler);
+            h.Patch(AccessTools.DeclaredMethod(typeof(Player.SummonMeteorStrikeState), nameof(Player.SummonMeteorStrikeState.CreateMeteorStrike)), transpiler: transpiler);
             h.Patch(Steps(typeof(FireBoss.FireBossHeelDropState), "<MeteorRain>"), transpiler: transpiler);
             h.Patch(Steps(typeof(RandomDisasters), "<SpawnMeteor>"), transpiler: transpiler);
-            h.Patch(AccessTools.DeclaredMethod(typeof(MeteorStrike), "Initialize"), postfix: new HarmonyMethod(typeof(MeteorPool), nameof(Falls)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MeteorStrike), "Explode"), postfix: new HarmonyMethod(typeof(MeteorPool), nameof(Bursts)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(MeteorStrike), "Reset"), postfix: new HarmonyMethod(typeof(MeteorPool), nameof(IsFree)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MeteorStrike), nameof(MeteorStrike.Initialize)), postfix: new HarmonyMethod(typeof(MeteorPool), nameof(Falls)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MeteorStrike), nameof(MeteorStrike.Explode)), postfix: new HarmonyMethod(typeof(MeteorPool), nameof(Bursts)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(MeteorStrike), nameof(MeteorStrike.Reset)), postfix: new HarmonyMethod(typeof(MeteorPool), nameof(IsFree)));
             GoneThings.Sweep(_busyUntil, (meteor, _) => meteor == null);
         }
 
@@ -75,11 +73,11 @@ namespace WolMultiplayer
         private static void MakeRoom()
         {
             var pool = PoolManager.pools.GetValue<GenericPool<MeteorStrike>>(Name);
-            var items = (MeteorStrike[])Items.GetValue(pool);
-            int last = (int)Last.GetValue(pool);
+            var items = pool.items;
+            int last = pool.itemIndex;
             if (items.Length >= Most || !IsBusy(items[PoolRoom.NextOf(last, items.Length)])) return;
             // As the pool makes its own: it wakes and puts itself away.
-            var one = UnityEngine.Object.Instantiate(MeteorStrike.Prefab, new Vector3(-200f, 0f, 0f), Quaternion.identity, ((GameObject)Parent.GetValue(pool)).transform)
+            var one = UnityEngine.Object.Instantiate(MeteorStrike.Prefab, new Vector3(-200f, 0f, 0f), Quaternion.identity, (pool.poolObj).transform)
                 .GetComponentInChildren<MeteorStrike>(true);
             Put(pool, PoolRoom.With(items, last, one));
             ThrottledLog.Info("meteor-pool", $"[MeteorPool] every meteor is still falling: {items.Length + 1} now");
@@ -87,8 +85,8 @@ namespace WolMultiplayer
 
         private static void Put(GenericPool<MeteorStrike> pool, MeteorStrike[] items)
         {
-            Items.SetValue(pool, items);
-            Count.SetValue(pool, items.Length);
+            pool.items = items;
+            pool.itemCount = items.Length;
         }
 
         private static void Falls(MeteorStrike __instance)
@@ -116,8 +114,8 @@ namespace WolMultiplayer
         internal static void LeaveOnly(int few)
         {
             var pool = PoolManager.pools.GetValue<GenericPool<MeteorStrike>>(Name);
-            Last.SetValue(pool, 0);
-            Put(pool, ((MeteorStrike[])Items.GetValue(pool)).Take(few).ToArray());
+            pool.itemIndex = 0;
+            Put(pool, (pool.items).Take(few).ToArray());
         }
 #endif
     }

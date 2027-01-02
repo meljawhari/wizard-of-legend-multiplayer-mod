@@ -86,7 +86,7 @@ namespace WolMultiplayer
         private static readonly Dictionary<Type, FieldInfo> Fsms = new Dictionary<Type, FieldInfo>();
         private static readonly Dictionary<long, float> _stateTouched = new Dictionary<long, float>(); // enemy, state and slot
 
-        private static readonly MethodInfo Announce = AccessTools.Method(typeof(Attack), "AnnounceCollisionEvent");
+        private static readonly MethodInfo Announce = AccessTools.Method(typeof(Attack), nameof(Attack.AnnounceCollisionEvent));
         private static readonly EarlyNews<Waiting> _waiting = new EarlyNews<Waiting>(WaitSec, MostWaiting);
         private static readonly Dictionary<long, float> _touched = new Dictionary<long, float>(); // attack and slot -> game time
         private static readonly Dictionary<Attack, int> _arrows = new Dictionary<Attack, int>(); // of fans -> number, from 1 on
@@ -100,26 +100,6 @@ namespace WolMultiplayer
         // for 1.3 s and could still hurt (boss-sync-last3 2026-12-28_20-00-32, 9.7 s). So the host says how many he had let go of, and the word waits for that.
         private static int _ballsLetGo;
         private static FinalBoss.FinalBossChaosBallState? _thrower; // whose they are
-        private static readonly AccessTools.FieldRef<FinalBoss.FinalBossChaosBallState, List<ChaosBall>> InHand =
-            AccessTools.FieldRefAccess<FinalBoss.FinalBossChaosBallState, List<ChaosBall>>("cbList");
-        private static readonly AccessTools.FieldRef<FinalBoss.FinalBossChaosBallState, ChaosBall> Newest =
-            AccessTools.FieldRefAccess<FinalBoss.FinalBossChaosBallState, ChaosBall>("currentCB");
-        private static readonly AccessTools.FieldRef<ChaosBall, List<ChaosBall>?> Small = AccessTools.FieldRefAccess<ChaosBall, List<ChaosBall>?>("subProjList");
-        private static readonly AccessTools.FieldRef<ChaosBall, bool> Homes = AccessTools.FieldRefAccess<ChaosBall, bool>("isHoming");
-        private static readonly AccessTools.FieldRef<ChaosPillar, int> PillarClock = AccessTools.FieldRefAccess<ChaosPillar, int>("hitStopwatchID");
-        private static readonly AccessTools.FieldRef<ChaosPillar, bool> PillarStands = AccessTools.FieldRefAccess<ChaosPillar, bool>("readyComplete"),
-            PillarMet = AccessTools.FieldRefAccess<ChaosPillar, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<ChaosPillar, float> PillarSec = AccessTools.FieldRefAccess<ChaosPillar, float>("attackDuration"),
-            PillarEvery = AccessTools.FieldRefAccess<ChaosPillar, float>("hitInterval");
-        private static readonly AccessTools.FieldRef<ChaosCircle, int> CircleClock = AccessTools.FieldRefAccess<ChaosCircle, int>("hitStopwatchID");
-        private static readonly AccessTools.FieldRef<ChaosCircle, bool> CircleMet = AccessTools.FieldRefAccess<ChaosCircle, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<ChaosCircle, float> CircleSec = AccessTools.FieldRefAccess<ChaosCircle, float>("attackDuration"),
-            CircleEvery = AccessTools.FieldRefAccess<ChaosCircle, float>("hitInterval");
-        private static readonly AccessTools.FieldRef<ChaosEraser, float> EraserSpeed = AccessTools.FieldRefAccess<ChaosEraser, float>("originalMoveSpeed"); // noted in its Start
-        private static readonly AccessTools.FieldRef<Beam, int> BeamClock = AccessTools.FieldRefAccess<Beam, int>("hitStopwatchID");
-        private static readonly AccessTools.FieldRef<Beam, float> BeamEvery = AccessTools.FieldRefAccess<Beam, float>("hitInterval");
-        private static readonly AccessTools.FieldRef<ChaosBeam, bool> BeamMet = AccessTools.FieldRefAccess<ChaosBeam, bool>("targetHit");
-        private static readonly AccessTools.FieldRef<ChaosBeam, float> BeamSec = AccessTools.FieldRefAccess<ChaosBeam, float>("attackDuration");
         // His other arrows, at his balls of wind and of his rail, spin at the first wizard and burst. Which of them that is was chance on every screen: with three wizards at his side
         // the second and the third arrow burst at him on the host, the first and the second on both guests, and the third, which was gone on the host, flew on to
         // its ball and burst there, up to 7 units from any that the host had (playthrough-rush 2026-12-29_03-16-23, 314.3 s). So they have numbers too.
@@ -163,16 +143,16 @@ namespace WolMultiplayer
             GoneThings.Sweep(_balls, (ball, _) => ball == null);
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(AttackTouchSync), name);
             h.Patch(Announce, prefix: Own(nameof(AnnouncePrefix)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(VortexTrap), "CreateVacuumShot"), prefix: Own(nameof(TrapShoots)));
-            h.Patch(AccessTools.Method(typeof(GaleBlast), "CreateAllMultiShots"), prefix: Own(nameof(FanBegins)), finalizer: Own(nameof(FanOver)));
-            h.Patch(AccessTools.Method(typeof(WindArcherChargedArrow), "Release"), postfix: Own(nameof(Released)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossWindArrowBallState), "OnEnter"), prefix: Own(nameof(ShootsAnew)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossAirRailState), "OnEnter"), prefix: Own(nameof(ShootsAnew)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossChaosBallState), "OnEnter"), prefix: Own(nameof(ThrowsAnew)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossChaosBallState), "CreateChaosBall"), postfix: Own(nameof(BallMade)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossChaosBallState), "ReleaseAllChaos"), postfix: Own(nameof(BallsLetGo)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), "ResetSubProjList"), prefix: Own(nameof(LetsGoOnce)), finalizer: Own(nameof(BackOnRing)));
-            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), "OnTargetHit"), prefix: Own(nameof(HuntFromTheMiddle)), finalizer: Own(nameof(BackOnRing)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(VortexTrap), nameof(VortexTrap.CreateVacuumShot)), prefix: Own(nameof(TrapShoots)));
+            h.Patch(AccessTools.Method(typeof(GaleBlast), nameof(GaleBlast.CreateAllMultiShots)), prefix: Own(nameof(FanBegins)), finalizer: Own(nameof(FanOver)));
+            h.Patch(AccessTools.Method(typeof(WindArcherChargedArrow), nameof(WindArcherChargedArrow.Release)), postfix: Own(nameof(Released)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossWindArrowBallState), nameof(AirBoss.AirBossWindArrowBallState.OnEnter)), prefix: Own(nameof(ShootsAnew)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossAirRailState), nameof(AirBoss.AirBossAirRailState.OnEnter)), prefix: Own(nameof(ShootsAnew)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossChaosBallState), nameof(FinalBoss.FinalBossChaosBallState.OnEnter)), prefix: Own(nameof(ThrowsAnew)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossChaosBallState), nameof(FinalBoss.FinalBossChaosBallState.CreateChaosBall)), postfix: Own(nameof(BallMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(FinalBoss.FinalBossChaosBallState), nameof(FinalBoss.FinalBossChaosBallState.ReleaseAllChaos)), postfix: Own(nameof(BallsLetGo)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), nameof(ChaosBall.ResetSubProjList)), prefix: Own(nameof(LetsGoOnce)), finalizer: Own(nameof(BackOnRing)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), nameof(ChaosBall.OnTargetHit)), prefix: Own(nameof(HuntFromTheMiddle)), finalizer: Own(nameof(BackOnRing)));
         }
 
         private static void ShootsAnew(Enemy.SkillState __instance) => _singles.Begins(__instance.skillID ?? "");
@@ -188,7 +168,7 @@ namespace WolMultiplayer
 
         private static void BallMade(FinalBoss.FinalBossChaosBallState __instance)
         {
-            var ball = Newest(__instance);
+            var ball = __instance.currentCB;
             if (NetManager.IsConnected && ball != null && ball.attackBox != null) _balls[ball.attackBox] = ++_ballsMade;
         }
 
@@ -204,9 +184,9 @@ namespace WolMultiplayer
 
         private static bool LetsGoOnce(ChaosBall __instance)
         {
-            if (!NetManager.IsConnected || !(Small(__instance) is List<ChaosBall> small)) return true;
+            if (!NetManager.IsConnected || !(__instance.subProjList is List<ChaosBall> small)) return true;
             for (int i = 0; i < small.Count; i++)
-                if (small[i] != null && Homes(small[i])) return false;
+                if (small[i] != null && small[i].isHoming) return false;
             FromTheMiddle(__instance, small);
             return true;
         }
@@ -215,8 +195,8 @@ namespace WolMultiplayer
         // another way on the guests (last-boss-3 2027-01-01_04-19-01, 44.4 s). Of a pair that had just been made, and still had no ring, they went alike in every run.
         private static void HuntFromTheMiddle(ChaosBall __instance, Entity __0, bool ___targetHit)
         {
-            if (!NetManager.IsConnected || ___targetHit || __0 == null || __0 is Destructible || !(Small(__instance) is List<ChaosBall> small)) return;
-            if (!small.Exists(one => one != null && Homes(one))) FromTheMiddle(__instance, small);
+            if (!NetManager.IsConnected || ___targetHit || __0 == null || __0 is Destructible || !(__instance.subProjList is List<ChaosBall> small)) return;
+            if (!small.Exists(one => one != null && one.isHoming)) FromTheMiddle(__instance, small);
         }
 
         private static void FromTheMiddle(ChaosBall big, List<ChaosBall> small)
@@ -443,35 +423,22 @@ namespace WolMultiplayer
             touch.Owner > 0 && EnemyStateSync.TryGetEnemy(touch.Owner - 1, out var enemy) && enemy.fsm != null
             && EnemyStateSync.StateNumber(enemy.fsm, out _, out byte state) && state == touch.State ? enemy.fsm.currentState : null;
 
-        private static readonly FieldInfo Struck = AccessTools.Field(typeof(ThunderRogue.ThunderRogueLightningMoveState), "delayCompleted");
-        private static readonly MethodInfo StrikeHit = AccessTools.Method(typeof(ThunderRogue.ThunderRogueTeleStrikeState), "OnTargetHit");
-        private static readonly FieldInfo MoveOver = AccessTools.Field(typeof(ThunderRogue.ThunderRogueLightningMoveState), "moveCompleted");
-        private static readonly FieldInfo HasHit = AccessTools.Field(typeof(ThunderRogue.ThunderRogueTeleStrikeState), "targetHit");
-        private static readonly FieldInfo EndPicture = AccessTools.Field(typeof(ThunderRogue.ThunderRogueLightningMoveState), "endAnimName");
-
         // The rogue's strike is over after 0.05 s, so its attack was gone before it was found. The state itself goes on for longer,
         // and takes a touch at any time after he has struck out. The picture of the first stab comes as the move ends, though. After that he had
         // crouched here instead, and as both screens count the pictures (EnemyPictures), each later stab looked to where the host's one before
         // it had (attack-meets 2026-12-28_07-43-09, 28.6 s).
         private static bool StrikeOn(ThunderRogue.ThunderRogueTeleStrikeState strike, AttackTouch touch)
         {
-            if (!(bool)Struck.GetValue(strike) || !(Met(touch) is Entity met)) return false;
-            bool isFirst = !(bool)HasHit.GetValue(strike);
-            StrikeHit.Invoke(strike, new object[] { met });
-            if (isFirst && (bool)HasHit.GetValue(strike) && (bool)MoveOver.GetValue(strike))
-                Chaos.AnimatorExtensions.AnimationExtension.PlayDirectional(strike.parent.anim, (string)EndPicture.GetValue(strike), -1, 1f);
+            if (!strike.delayCompleted || !(Met(touch) is Entity met)) return false;
+            bool isFirst = !strike.targetHit;
+            strike.OnTargetHit(met);
+            if (isFirst && strike.targetHit && strike.moveCompleted)
+                Chaos.AnimatorExtensions.AnimationExtension.PlayDirectional(strike.parent.anim, strike.endAnimName, -1, 1f);
 #if DEBUG
             AutoTest.CoverageProbe.Hit("feature.AttackTouchSync");
 #endif
             return true;
         }
-
-        // A blob rolls in its own body. The shot that stuns it and the wizard that it touches can come in one step of the physics: it is in Hurt already and
-        // bounces off all the same, with another picture. Its handler stays with its attack for good, so the game notes such a touch, and the
-        // host names the state in which it was by then (playthrough-air 2026-12-28_07-58-39, 140.7 s, and -loop 07-03-33, 76.0 s).
-        private static readonly FieldInfo Rolls = AccessTools.Field(typeof(BlobRoller.BlobRollState), "rollStarted");
-        private static readonly FieldInfo RollHasHit = AccessTools.Field(typeof(BlobRoller.BlobRollState), "targetHit");
-        private static readonly MethodInfo RollHit = AccessTools.Method(typeof(BlobRoller.BlobRollState), "OnTargetHit");
 
         private static bool TryEndedRoll(Attack attack, out int id, out byte state)
         {
@@ -480,7 +447,7 @@ namespace WolMultiplayer
             var handlers = attack.entityCollisionEventHandlers;
             if (handlers == null || !MayBeOfState(handlers)) return false;
             foreach (var one in handlers.GetInvocationList())
-                if (one.Target is BlobRoller.BlobRollState roll && roll.parent != null && roll.parent.fsm != null && roll.parent.fsm.currentStateName == "Hurt" && !(bool)RollHasHit.GetValue(roll))
+                if (one.Target is BlobRoller.BlobRollState roll && roll.parent != null && roll.parent.fsm != null && roll.parent.fsm.currentStateName == "Hurt" && !roll.targetHit)
                     return EnemyStateSync.StateNumber(roll.parent.fsm, out id, out state);
             return false;
         }
@@ -490,19 +457,12 @@ namespace WolMultiplayer
         {
             if (!(StateHere(touch) is IState now) || now is BlobRoller.BlobRollState || !EnemyStateSync.TryGetEnemy(touch.Owner - 1, out var enemy)
                 || !(enemy is BlobRoller) || !enemy.fsm.HasState("Attack") || !(enemy.fsm.GetState("Attack") is BlobRoller.BlobRollState roll) || !(Met(touch) is Entity met)) return false;
-            RollHit.Invoke(roll, new object[] { met });
+            roll.OnTargetHit(met);
 #if DEBUG
             AutoTest.CoverageProbe.Hit("feature.AttackTouchSync");
 #endif
             return true;
         }
-
-        // The air boss dashes more than once in one state, each time with a tornado of its own. His second one touched a wizard on the host just as it came out, and on the guest that word met the
-        // first one, which was going out at the same place: the copy took itself for done and never made the second. A tornado that nobody saw there struck both wizards for 0.4 s
-        // (own-kicks 2026-12-29_18-36-37, 72.2 s; the copy was 0.09 s behind, as it often is).
-        internal static readonly AccessTools.FieldRef<Boss.BossDashSkillState, int> DashesCounted = AccessTools.FieldRefAccess<Boss.BossDashSkillState, int>("dashCounter");
-        internal static readonly AccessTools.FieldRef<Boss.BossDashSkillState, bool> DashGoes = AccessTools.FieldRefAccess<Boss.BossDashSkillState, bool>("dashStarted");
-        internal static readonly AccessTools.FieldRef<AirBoss.AirBossTornadoDashState, Tornado> TornadoNow = AccessTools.FieldRefAccess<AirBoss.AirBossTornadoDashState, Tornado>("currentTD");
 
         private static Attack? _caughtBy; // host: the tornado that touched somebody last, and what was said of it
         private static ushort _caughtWith;
@@ -512,7 +472,7 @@ namespace WolMultiplayer
         private static ushort DashOf(int id, Attack attack)
         {
             if (!EnemyStateSync.TryGetEnemy(id, out var enemy) || !(enemy.fsm.currentState is AirBoss.AirBossTornadoDashState dash)) return 0;
-            _caughtWith = AttackTouchWire.DashToTell(dash.exitQueued, ReferenceEquals(attack, _caughtBy) ? _caughtWith : (ushort)0, DashesCounted(dash), DashGoes(dash), TornadoNow(dash) != null);
+            _caughtWith = AttackTouchWire.DashToTell(dash.exitQueued, ReferenceEquals(attack, _caughtBy) ? _caughtWith : (ushort)0, dash.dashCounter, dash.dashStarted, dash.currentTD != null);
             _caughtBy = attack;
             return _caughtWith;
         }
@@ -522,16 +482,16 @@ namespace WolMultiplayer
         {
             if (next.Touch.Number == 0 || !(StateHere(next.Touch) is AirBoss.AirBossTornadoDashState dash)) return true;
             if (dash.exitQueued) return true;
-            var tornado = TornadoNow(dash);
-            bool isStillToCome = AttackTouchWire.IsStillToCome(next.Touch.Number, DashesCounted(dash), DashGoes(dash), tornado != null);
+            var tornado = dash.currentTD;
+            bool isStillToCome = AttackTouchWire.IsStillToCome(next.Touch.Number, dash.dashCounter, dash.dashStarted, tornado != null);
 #if DEBUG
             // Only until that dash is over: a word that comes so late finds the next one still to come.
-            if (TornadoComesTooLate && tornado != null && AttackTouchWire.NumberIn(next.Touch.Number) == AttackTouchWire.DashOf(DashesCounted(dash), DashGoes(dash))) isStillToCome = true;
+            if (TornadoComesTooLate && tornado != null && AttackTouchWire.NumberIn(next.Touch.Number) == AttackTouchWire.DashOf(dash.dashCounter, dash.dashStarted)) isStillToCome = true;
             TornadoWaited |= isStillToCome;
 #endif
             if (isStillToCome) return false;
             // Also if it is the next one already: the host's boss made none after his touch, so this one takes its place.
-            if (tornado != null && AttackTouchWire.NumberIn(next.Touch.Number) <= AttackTouchWire.DashOf(DashesCounted(dash), DashGoes(dash)) && !ReferenceEquals(next.Found, tornado.attackBox))
+            if (tornado != null && AttackTouchWire.NumberIn(next.Touch.Number) <= AttackTouchWire.DashOf(dash.dashCounter, dash.dashStarted) && !ReferenceEquals(next.Found, tornado.attackBox))
             {
                 next.Found = tornado.attackBox;
                 next.FoundAt = Time.time;
@@ -551,7 +511,7 @@ namespace WolMultiplayer
             // The copy still winds up: as that ends it would put the picture of the roll over the one of the bounce (playthrough-air 2026-12-28_07-58-39, 621.4 s).
             if (StateHere(touch) is BlobRoller.BlobRollState roll)
             {
-                if (!(bool)Rolls.GetValue(roll)) return false;
+                if (!roll.rollStarted) return false;
                 EnemyStateSync.SoundOfTheRoll(roll); // the bounce can come before the copy's first step of the roll
             }
             if (next.Found == null || !(touch.Owner == _ending ? IsOf(next.Found, touch) : Is(next.Found, touch)))
@@ -575,7 +535,7 @@ namespace WolMultiplayer
             // the wizard (attack-meets-1 2026-12-28_22-39-49, 32.8 s).
             var shot = found.GetComponentInParent<Projectile>();
             bool isOver = touch.Number > 0 && StateHere(touch) is AirBoss.AirBossTornadoDashState over && !over.exitQueued
-                && AttackTouchWire.IsDashOver(touch.Number, DashesCounted(over), DashGoes(over), TornadoNow(over) != null);
+                && AttackTouchWire.IsDashOver(touch.Number, over.dashCounter, over.dashStarted, over.currentTD != null);
             if (touch.Owner != _ending && (shot != null ? HasToCome(shot, aside, Time.time - next.FoundAt)
                 : !isOver && !AttackTouchWire.IsDue(aside.x, aside.y, Reach, Time.time - next.FoundAt, States[kind!]))) return false;
             if (shot != null) PutThere(shot, aside);
@@ -590,13 +550,13 @@ namespace WolMultiplayer
                 // 0.4 s as on the host (own-kicks 2026-12-29_18-43-33, 73.3 s). With it back in hand OnTargetHit keeps it.
                 if (touch.Number > 0 && StateHere(touch) is AirBoss.AirBossTornadoDashState dash && !dash.exitQueued)
                 {
-                    if (TornadoNow(dash) == null)
+                    if (dash.currentTD == null)
                     {
-                        TornadoNow(dash) = tornado;
+                        dash.currentTD = tornado;
                         if (tornado.AttackComplete) tornado.anim.Play("Spin", -1, 0f);
                     }
                     // He slides from here on, as on the host, and does not stand in the pose for the next dash.
-                    if (isOver && AttackTouchWire.HadSetOff(touch.Number)) DashGoes(dash) = true;
+                    if (isOver && AttackTouchWire.HadSetOff(touch.Number)) dash.dashStarted = true;
                 }
             }
             if (wizard != null) Apply(found, wizard);
@@ -733,8 +693,6 @@ namespace WolMultiplayer
             return trap != null ? trap : null;
         }
 
-        private static readonly AccessTools.FieldRef<VortexTrap, bool> TrapIsReady = AccessTools.FieldRefAccess<VortexTrap, bool>("warmupCompleted");
-
         private static bool ShowOne(Waiting next)
         {
             var touch = next.Touch;
@@ -813,7 +771,7 @@ namespace WolMultiplayer
         private static void Apply(Attack attack, Player wizard)
         {
             _applying = true;
-            try { Announce.Invoke(attack, new object?[] { wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard }); }
+            try { attack.AnnounceCollisionEvent(wizard.hurtBoxTransform.GetComponent<Collider2D>(), wizard); }
             finally { _applying = false; }
         }
 
@@ -892,7 +850,7 @@ namespace WolMultiplayer
             Vector2 left = at - (Vector2)attack.transform.position;
             if (HasToCome(ball, left, waited)) return false;
             ball.transform.position += (Vector3)left;
-            if (Small(ball) is List<ChaosBall> small)
+            if (ball.subProjList is List<ChaosBall> small)
                 foreach (var one in small)
                     if (one != null) one.transform.position += (Vector3)left;
             return true;
@@ -903,7 +861,7 @@ namespace WolMultiplayer
         private static bool HuntsByItself(Attack attack)
         {
             var ball = attack.GetComponentInParent<ChaosBall>();
-            return ball != null && Homes(ball);
+            return ball != null && ball.isHoming;
         }
 
         // The last boss's beams stay where they begin, and he sends them out quickly one after another. The word about the second was here before that was, and
@@ -953,21 +911,21 @@ namespace WolMultiplayer
         // And a ball of chaos that touches ends those that its boss has in his hands. One has its small balls only from its Start on.
         private static bool IsTooEarly(Attack attack)
         {
-            if (TrapOf(attack) is VortexTrap trap) return !TrapIsReady(trap);
+            if (TrapOf(attack) is VortexTrap trap) return !trap.warmupCompleted;
             if (attack.GetComponentInParent<ChaosPillar>() is ChaosPillar pillar && pillar != null)
-                return !PillarMet(pillar) && !HasStruck(PillarStands(pillar) ? PillarClock(pillar) : -1, PillarSec(pillar), PillarEvery(pillar));
+                return !pillar.targetHit && !HasStruck(pillar.readyComplete ? pillar.hitStopwatchID : -1, pillar.attackDuration, pillar.hitInterval);
             if (attack.GetComponentInParent<ChaosCircle>() is ChaosCircle circle && circle != null)
-                return !CircleMet(circle) && !HasStruck(CircleClock(circle), CircleSec(circle), CircleEvery(circle));
+                return !circle.targetHit && !HasStruck(circle.hitStopwatchID, circle.attackDuration, circle.hitInterval);
             // A beam listens only from its Start on.
             if (attack.GetComponentInParent<ChaosBeam>() is ChaosBeam beam && beam != null)
-                return !BeamMet(beam) && !HasStruck(BeamClock(beam), BeamSec(beam), BeamEvery(beam));
+                return !beam.targetHit && !HasStruck(beam.hitStopwatchID, beam.attackDuration, beam.hitInterval);
             // And so does an eraser.
-            if (attack.GetComponentInParent<ChaosEraser>() is ChaosEraser eraser && eraser != null) return eraser.useAltStart && EraserSpeed(eraser) == 0f;
+            if (attack.GetComponentInParent<ChaosEraser>() is ChaosEraser eraser && eraser != null) return eraser.useAltStart && eraser.originalMoveSpeed == 0f;
             if (Held(attack)) return true;
             if (_thrower == null || !_balls.ContainsKey(attack)) return false;
-            var inHand = InHand(_thrower);
+            var inHand = _thrower.cbList;
             for (int i = 0; i < inHand.Count; i++)
-                if (inHand[i] != null && Small(inHand[i]) == null) return true;
+                if (inHand[i] != null && inHand[i].subProjList == null) return true;
             return false;
         }
 

@@ -31,10 +31,11 @@ namespace WolMultiplayer.Network
         internal static bool IsHeard(StatusKind kind) => kind == StatusKind.Burn || kind == StatusKind.Slow || kind == StatusKind.Poison || kind == StatusKind.Chaos;
 
         /// <summary>
-        /// Whether the host heard it now. A burn and a slow are heard as they begin, poison each time it is made longer as well, and chaos only then: as it begins, its
-        /// InitDotVars runs before its Init has noted where it is, and plays nothing (rehearsal of dying-status 2027-01-02_10-49-44).
+        /// Whether the host heard it now. A burn is heard as it begins, a slow and poison each time they are made longer as well (SlowDotEffect.Refresh, until 1.9.3 taken for a burn:
+        /// spells-air 2027-01-02_17-41-40, 160 on the host and 42 on the guest), and chaos only then: as it begins, its InitDotVars runs before its Init has noted where it is, and plays
+        /// nothing (rehearsal of dying-status 2027-01-02_10-49-44). Every status and the game's code for it: coverage/status-sounds.tsv.
         /// </summary>
-        internal bool SoundsNow => !Runs && (Kind == StatusKind.Poison || (Again ? Kind == StatusKind.Chaos : Kind == StatusKind.Burn || Kind == StatusKind.Slow));
+        internal bool SoundsNow => !Runs && (Kind == StatusKind.Slow || Kind == StatusKind.Poison || Kind == (Again ? StatusKind.Chaos : StatusKind.Burn));
 
         /// <summary>Whether the host tells of what a blow just brought. Not if something stronger of the same kind runs on: the game changes nothing then.</summary>
         internal static bool Counts(int running, int brought) => running <= brought;

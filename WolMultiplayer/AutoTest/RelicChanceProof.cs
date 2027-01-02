@@ -75,10 +75,10 @@ namespace WolMultiplayer.AutoTest
 
         protected override void Begin(float now)
         {
-            AccessTools.Field(typeof(LoseArcanaRelicOnHurtChance), "stealChance").SetValue(null, IsHost ? 1f : 0f);
+            LoseArcanaRelicOnHurtChance.stealChance = IsHost ? 1f : 0f;
             _running = this;
             foreach (var kind in Kinds)
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(kind, kind == typeof(MeteorStrike) ? "Initialize" : "Start"),
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(kind, kind == typeof(MeteorStrike) ? nameof(MeteorStrike.Initialize) : nameof(ThunderBlast.Start)),
                     postfix: new HarmonyMethod(typeof(RelicChanceProof), nameof(NoteStrike)));
 
             // Only here: which arcana are unlocked is each player's own.
@@ -154,7 +154,7 @@ namespace WolMultiplayer.AutoTest
                 Check($"lost-once-P{slot}", Losses(slot) == 1, $"{Losses(slot)} arcana lost");
             }
             Check("same-on-both-screens", other == Everything(), $"here {Everything()}, there {(other == "" ? "nothing" : other)}");
-            AccessTools.Field(typeof(LoseArcanaRelicOnHurtChance), "stealChance").SetValue(null, 0f);
+            LoseArcanaRelicOnHurtChance.stealChance = 0f;
             // From here on only the relic's own; an arcana may have thrown meteors before.
             foreach (var places in _strikes) places.Clear();
             _strikesSince = now;
@@ -178,7 +178,7 @@ namespace WolMultiplayer.AutoTest
                     _nextStrike = now + StrikeSec;
                     _lastStrike = now;
                     var relic = Wizard(1).inventory.itemDict[RandomDisasters.staticID];
-                    AccessTools.Method(typeof(RandomDisasters), "SpawnDisaster").Invoke(relic, null);
+                    ((RandomDisasters)relic).SpawnDisaster();
                     return false;
                 }
                 if (now - _lastStrike < SettleSec) return false; // the second boulder, the slow message
@@ -197,7 +197,7 @@ namespace WolMultiplayer.AutoTest
         private void BeginFinds(float now)
         {
             _findsSince = now;
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(EmoteEmitter), "Emit"),
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(EmoteEmitter), nameof(EmoteEmitter.Emit)),
                 postfix: new HarmonyMethod(typeof(RelicChanceProof), nameof(NoteEmote)));
             Wizard(1).inventory.AddItem(PlatFinderItem.staticID, false, true);
         }
@@ -213,13 +213,12 @@ namespace WolMultiplayer.AutoTest
             {
                 if (now - _findsSince < SettleSec) return false; // the other screen has the relic too
                 var relic = Wizard(1).inventory.itemDict[PlatFinderItem.staticID];
-                var reveal = AccessTools.Method(typeof(PlatFinderItem), "OnMinimapReveal");
                 if (IsHost)
-                    for (int i = 0; i < 5000 && _alerts < Finds; i++) reveal.Invoke(relic, new object[] { true });
+                    for (int i = 0; i < 5000 && _alerts < Finds; i++) ((PlatFinderItem)relic).OnMinimapReveal(true);
                 else
                 {
                     Diagnostics.SyncRecorder.StepApart("rooms are revealed another number of times");
-                    for (int i = 0; i < GuestReveals; i++) reveal.Invoke(relic, new object[] { true });
+                    for (int i = 0; i < GuestReveals; i++) ((PlatFinderItem)relic).OnMinimapReveal(true);
                 }
                 _countSince = now;
                 return false;
@@ -245,7 +244,7 @@ namespace WolMultiplayer.AutoTest
         private void BeginGusts(float now)
         {
             _gustsSince = now;
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AirChannel), "Start"), postfix: new HarmonyMethod(typeof(RelicChanceProof), nameof(NoteGust)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(AirChannel), nameof(AirChannel.Start)), postfix: new HarmonyMethod(typeof(RelicChanceProof), nameof(NoteGust)));
             if (IsHost) GameController.TogglePvpMode(true); // the guest follows
             else F4Patches.Harmony.Patch(AccessTools.Method(typeof(RelicStrikes), "ShowField"),
                 prefix: new HarmonyMethod(typeof(RelicChanceProof), nameof(StandAHairOff)), finalizer: new HarmonyMethod(typeof(RelicChanceProof), nameof(StandAgain)));
@@ -276,7 +275,7 @@ namespace WolMultiplayer.AutoTest
                 {
                     var field = Wizard(0).GetComponentInChildren<WindField>();
                     bool over = enough || field == null || now - _gustsSince > GustsSec;
-                    if (field != null) AccessTools.Field(typeof(WindField), "atkChance").SetValue(field, over ? 0f : 1f);
+                    if (field != null) field.atkChance = over ? 0f : 1f;
                     if (!over) return false;
                     _gustsOver = now;
                 }
@@ -302,7 +301,7 @@ namespace WolMultiplayer.AutoTest
         private void CheckBonus(System.Type type)
         {
             var wizard = Wizard(1);
-            string id = (string)AccessTools.Field(type, "staticID").GetValue(null);
+            string id = (string)AccessTools.Field(type, nameof(CritAfterEvade.staticID)).GetValue(null);
             // The true: one of them is cursed (DamageOnStageLoad), and the game keeps those otherwise (2026-12-28_15-59-31: "still there").
             if (wizard.inventory.ContainsItem(id)) wizard.inventory.RemoveItem(id, true, true);
             string before = Numbers();
@@ -320,7 +319,7 @@ namespace WolMultiplayer.AutoTest
             if (!ShortBonuses.EndsLater.Contains(type)) return;
             // What the coroutine that still runs calls as the seconds are over.
             string said = "";
-            var ends = AccessTools.DeclaredMethod(type, "SetModStatus");
+            var ends = AccessTools.DeclaredMethod(type, nameof(DamageOnStageLoad.SetModStatus));
             try { ends.Invoke(relic, ends.GetParameters().Select(_ => (object)false).ToArray()); }
             catch (System.Reflection.TargetInvocationException e) { said = e.InnerException!.GetType().Name; }
             Check("ends-without-" + id, said == "" && Numbers() == before, said == "" ? "nothing happened" : said);

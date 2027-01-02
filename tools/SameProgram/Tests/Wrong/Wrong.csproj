@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <AssemblyName>SampleWrong</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <DefineConstants>$(DefineConstants);WRONG</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Mod.cs" />
+    <ProjectReference Include="..\Game\Game.csproj" />
+  </ItemGroup>
+</Project>

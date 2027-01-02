@@ -61,7 +61,6 @@ namespace WolMultiplayer.AutoTest
         private readonly List<string> _idle = new List<string>(); // "kind=pose@time by the host's clock", as this screen showed them
         private readonly Dictionary<Type, float> _idleTime = new Dictionary<Type, float>();
         private readonly Dictionary<Type, int> _idlePose = new Dictionary<Type, int>();
-        private static readonly AccessTools.FieldRef<MimicNpc, bool> ChestShut = AccessTools.FieldRefAccess<MimicNpc, bool>("closed");
         private static int _bursts;
         private int _left;       // guest: blows on its own dummy
         private float _nextBlow;
@@ -69,11 +68,11 @@ namespace WolMultiplayer.AutoTest
         public HitCountProof(IScenarioHost test) : base(test, false)
         {
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(HitCountProof), name) { priority = Priority.Last };
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(GameUI), "BroadcastNoticeMessage"), postfix: Own(nameof(LineShown)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(StageTitleUI), "AnnounceCombo"), postfix: Own(nameof(TextShown)));
-            F4Patches.Harmony.Patch(AccessTools.Method(typeof(OverdriveEffects), "Burst"), postfix: Own(nameof(BurstShown)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(GameUI), nameof(GameUI.BroadcastNoticeMessage)), postfix: Own(nameof(LineShown)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(StageTitleUI), nameof(StageTitleUI.AnnounceCombo)), postfix: Own(nameof(TextShown)));
+            F4Patches.Harmony.Patch(AccessTools.Method(typeof(OverdriveEffects), nameof(OverdriveEffects.Burst)), postfix: Own(nameof(BurstShown)));
             foreach (var state in new[] { typeof(FireBoss.FireBossIdleState), typeof(EarthBoss.EarthBossIdleState) })
-                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(state, "PlayAnimation"), postfix: Own(nameof(PoseShown)));
+                F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(state, nameof(EarthBoss.EarthBossIdleState.PlayAnimation)), postfix: Own(nameof(PoseShown)));
         }
 
         protected override string? CannotRun => Guests == 2 ? null : "this test needs exactly two guests";
@@ -96,7 +95,7 @@ namespace WolMultiplayer.AutoTest
         // The first of each Idle: how many follow depends on the frame in which it ends.
         private static void PoseShown(object __instance, string ___currentAnimName)
         {
-            if (AccessTools.Field(__instance.GetType(), "fsm").GetValue(__instance) is FSM fsm && EnemyStateSync.StateNumber(fsm, out _, out byte seq)
+            if ((__instance as State<Enemy>)?.fsm is FSM fsm && EnemyStateSync.StateNumber(fsm, out _, out byte seq)
                 && !_poses.ContainsKey(seq)) _poses[seq] = ___currentAnimName;
         }
 
@@ -394,7 +393,7 @@ namespace WolMultiplayer.AutoTest
                     {
                         _idle.Clear();
                         Diagnostics.SyncRecorder.StepApart("the chest and the book are at another point of their picture");
-                        if (SceneThings.One<MimicNpc>() is MimicNpc chest) ChestShut(chest) = !ChestShut(chest);
+                        if (SceneThings.One<MimicNpc>() is MimicNpc chest) chest.closed = !chest.closed;
                         IdlePoses.Forget();
                         _bookAt = now + (NetManager.OwnSlot - 1) * BookLaterSec;
                     }
@@ -418,7 +417,7 @@ namespace WolMultiplayer.AutoTest
                     if (IdlePoses.ChestIsDue) _momentSeen = true;
                     else if (_momentSeen)
                     {
-                        ChestShut(still) = !ChestShut(still);
+                        still.closed = !still.closed;
                         still.enabled = true;
                         Answer(order, Ready);
                     }

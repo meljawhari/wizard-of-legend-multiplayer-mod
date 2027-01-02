@@ -11,7 +11,7 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class EntrancePace
     {
-        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossIntroState), "OnExit"), postfix: new HarmonyMethod(typeof(EntrancePace), nameof(Ends)));
+        private static void Patch(Harmony h) => h.Patch(AccessTools.DeclaredMethod(typeof(AirBoss.AirBossIntroState), nameof(AirBoss.AirBossIntroState.OnExit)), postfix: new HarmonyMethod(typeof(EntrancePace), nameof(Ends)));
 
         private static void Ends(AirBoss.AirBossIntroState __instance)
         {

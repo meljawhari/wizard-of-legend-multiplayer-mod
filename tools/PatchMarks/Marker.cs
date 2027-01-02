@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Mono.Cecil.Rocks;
@@ -16,6 +17,7 @@ namespace WolMultiplayer.PatchMarks
     //   true   it returned true
     //   sets   it wrote to something it was given by reference, such as the game's result. Not its own __state, which only its other half reads
     //   acts   it called or wrote something behind a condition
+    //   also   a method that AlsoFile names was called, patch or not
     internal static class Marker
     {
         private sealed class Place
@@ -23,6 +25,45 @@ namespace WolMultiplayer.PatchMarks
             public Instruction At = null!;
             public string Kind = "";
             public int Line;
+        }
+
+        private const string AlsoFile = "tools/PatchMarks/also.txt"; // whole names as tools/SameProgram writes them (list=), one in a line; # begins a remark
+        private static string[] Also
+        {
+            get // found from where this program lies, as the harness starts it from any folder
+            {
+                for (string folder = Path.GetDirectoryName(typeof(Marker).Assembly.Location)!; folder != null; folder = Path.GetDirectoryName(folder)!)
+                    if (File.Exists(Path.Combine(folder, "also.txt"))) return File.ReadAllLines(Path.Combine(folder, "also.txt"));
+                return new string[0];
+            }
+        }
+
+        /// <summary>The compiler numbers lambdas, local functions and iterators by the place of their method in its class. The same rule as Reader.Name of tools/SameProgram.</summary>
+        private static string Unnumbered(string name)
+        {
+            name = Regex.Replace(name, @"__\d+_(\d+)", "__#_$1");
+            name = Regex.Replace(name, @"__\d+(?![_\d#])", "__#");
+            name = Regex.Replace(name, @"(DisplayClass)\d+_", "$1#_");
+            return Regex.Replace(name, @"\|\d+_", "|#_");
+        }
+
+        /// <summary>One mark at the beginning of each method that is named. Several of one name have one mark each. Gives back the names that nothing has.</summary>
+        internal static List<string> MarkAlso(IEnumerable<TypeDefinition> types, IEnumerable<string> wanted, FieldReference did, List<string> names)
+        {
+            var open = new HashSet<string>(wanted.Select(one => Regex.Replace(one.Trim(), @" #\d+$", "")).Where(one => one != "" && one[0] != '#'));
+            var found = new HashSet<string>();
+            foreach (var method in types.SelectMany(one => one.Methods).Where(one => one.HasBody).ToList())
+            {
+                string name = Unnumbered(method.FullName);
+                if (!open.Contains(name)) continue;
+                found.Add(name);
+                method.Body.SimplifyMacros();
+                Put(method.Body.GetILProcessor(), method.Body.Instructions[0], did, names.Count);
+                names.Add(method.FullName.Replace('|', '!') + "|0|also");
+                method.Body.OptimizeMacros();
+            }
+            open.ExceptWith(found);
+            return open.ToList();
         }
 
         internal static int Run(string dll, string core, string managed, string lists)
@@ -42,6 +83,7 @@ namespace WolMultiplayer.PatchMarks
                 int most = (int)marks.Fields.First(field => field.Name == "Most").Constant;
 
                 foreach (var method in Patches(mod)) Mark(method, did, names);
+                foreach (string gone in MarkAlso(mod.GetTypes(), Also, did, names)) Console.WriteLine("PatchMarks: " + AlsoFile + " names what is not there: " + gone);
                 if (names.Count > most) { Console.WriteLine($"PatchMarks: {names.Count} places, more than PatchMarks.Most"); return 1; }
                 string text = string.Join("\n", names.ToArray());
                 string id = BitConverter.ToString(MD5.Create().ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "").Substring(0, 12);

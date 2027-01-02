@@ -35,10 +35,6 @@ namespace WolMultiplayer.Diagnostics
             public string? Told;       // its size, once it was written down as unsent
         }
 
-        internal static readonly HarmonyLib.AccessTools.FieldRef<TargetLine, bool> IsShown = HarmonyLib.AccessTools.FieldRefAccess<TargetLine, bool>("lineVisible");
-
-        private static readonly HarmonyLib.AccessTools.FieldRef<Enemy.LungeState, bool> Lunges = HarmonyLib.AccessTools.FieldRefAccess<Enemy.LungeState, bool>("lungeStarted");
-
         private static readonly List<Seen> _seen = new List<Seen>();
 
         internal static void LetGoOfGone()
@@ -196,14 +192,14 @@ namespace WolMultiplayer.Diagnostics
                     foreach (var method in turning) harmony.Patch(method, prefix: new HarmonyMethod(typeof(TurnRecorder), nameof(Meets)), postfix: new HarmonyMethod(typeof(TurnRecorder), nameof(HasMet)));
                 });
             }
-            queue.Add("recorder: shots that a magnetic sphere bends", () => harmony.Patch(AccessTools.DeclaredMethod(typeof(MagSphere), "HandleBiasMoveVector"),
+            queue.Add("recorder: shots that a magnetic sphere bends", () => harmony.Patch(AccessTools.DeclaredMethod(typeof(MagSphere), nameof(MagSphere.HandleBiasMoveVector)),
                 prefix: new HarmonyMethod(typeof(TurnRecorder), nameof(Bends)), postfix: new HarmonyMethod(typeof(TurnRecorder), nameof(HasBent))));
             queue.Add("recorder: Sonic Booms, before they are steered", () =>
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), "CreateSonicBoom"), postfix: new HarmonyMethod(typeof(TurnRecorder), nameof(BoomThrown))));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseSonicBoom), nameof(Player.UseSonicBoom.CreateSonicBoom)), postfix: new HarmonyMethod(typeof(TurnRecorder), nameof(BoomThrown))));
             queue.Add("recorder: small Chaos Balls, before they set off after somebody", () =>
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), "InitHoming"), postfix: new HarmonyMethod(typeof(TurnRecorder), nameof(SentOff))));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(ChaosBall), nameof(ChaosBall.InitHoming)), postfix: new HarmonyMethod(typeof(TurnRecorder), nameof(SentOff))));
             queue.Add("recorder: a Fire Blast that is steered", () =>
-                harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFireBlastState), "ConcludeSkill"), prefix: new HarmonyMethod(typeof(TurnRecorder), nameof(BlastSteered))));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.UseFireBlastState), nameof(Player.UseFireBlastState.ConcludeSkill)), prefix: new HarmonyMethod(typeof(TurnRecorder), nameof(BlastSteered))));
         }
 
         private static void Meets(Projectile __instance, out Vector2 __state) => __state = WayOf(__instance);
@@ -232,14 +228,11 @@ namespace WolMultiplayer.Diagnostics
                     _seen[i] = one;
                 }
         }
-
-        private static readonly AccessTools.FieldRef<Player.UseSonicBoom, Projectile> Newest = AccessTools.FieldRefAccess<Player.UseSonicBoom, Projectile>("currentSB");
         private static readonly Dictionary<Projectile, Vector2> _thrown = new Dictionary<Projectile, Vector2>(); // new ones, which the game announces only in the next frame
-        private static readonly AccessTools.FieldRef<Player.UseFireBlastState, FireBlast> Blast = AccessTools.FieldRefAccess<Player.UseFireBlastState, FireBlast>("currentFB");
 
         private static void BoomThrown(Player.UseSonicBoom __instance)
         {
-            var boom = Newest(__instance);
+            var boom = __instance.currentSB;
             if (boom == null || !SyncRecorder.On) return;
             for (int i = _seen.Count - 1; i >= 0; i--)
             {
@@ -266,7 +259,7 @@ namespace WolMultiplayer.Diagnostics
 
         private static void BlastSteered(Player.UseFireBlastState __instance)
         {
-            var blast = Blast(__instance);
+            var blast = __instance.currentFB;
             if (blast == null) return;
             for (int i = 0; i < _seen.Count; i++)
                 if (_seen[i].Shot is null && _seen[i].At != null && _seen[i].At.IsChildOf(blast.transform)) Steer(i);
@@ -279,16 +272,10 @@ namespace WolMultiplayer.Diagnostics
             _seen[which] = one;
         }
 
-        // The lances of the ice boss hang around him for a second and turn after the wizard in every frame. What counts is the way they fly in the end. The wizards
-        // were moved between the look on the host and the one on the guest: 130 degrees apart, and all three flew the same way (ground-aims 2026-12-29_01-55-39,
-        // 135.6 s). The other shots of enemies that hang first are given their way once, not turned in every frame.
-        private static readonly AccessTools.FieldRef<ShockDragon, Vector2> AimOf = AccessTools.FieldRefAccess<ShockDragon, Vector2>("initMoveVector");
-        private static readonly AccessTools.FieldRef<ShockDragon, bool> HasArrived = AccessTools.FieldRefAccess<ShockDragon, bool>("arcCompleted");
-
         // A Shock Dragon flies in arcs: only its first step bends the aim to the way that it flies, by some 40 degrees. One that the host's word sets at a wall before that step never takes one, so it has
         // no way at all, and what was written down was its aim: 40 degrees beside the host's, while both rose and struck at the same place (moments-random 2026-12-31_20-12-31, 80.1 s).
         private static Vector2 WayOf(Projectile shot) =>
-            shot is ShockDragon dragon && HasArrived(dragon) && dragon.moveVector == AimOf(dragon) ? Vector2.zero : (Vector2)shot.moveVector;
+            shot is ShockDragon dragon && dragon.arcCompleted && dragon.moveVector == dragon.initMoveVector ? Vector2.zero : (Vector2)shot.moveVector;
 
         private static bool StillAims(Projectile shot) => shot is IceLance && shot.moveSpeed == 0f && shot.parentEntity is IceBoss;
 
@@ -306,7 +293,7 @@ namespace WolMultiplayer.Diagnostics
             var state = one.Of!.fsm?.currentState;
             if (one.During == null) one.During = state;
             if (state != null && state != one.During && EnemyTrack.Interrupts(state.name)) return false;
-            if (state == one.During && state is Enemy.LungeState lunge && !Lunges(lunge))
+            if (state == one.During && state is Enemy.LungeState lunge && !lunge.lungeStarted)
             {
                 one.Frame = Time.frameCount;
                 one.SinceSec = null;
@@ -324,7 +311,7 @@ namespace WolMultiplayer.Diagnostics
                 if (one.At == null || !one.At.gameObject.activeInHierarchy) continue; // over already
                 // A line is only switched off. One that a blow ended in the frame in which it began has never been aimed, and still had the way of the attack before
                 // (playthrough-earth 2026-12-28_08-22-17, 223.0 s, and -loop 07-58-39, 1260.9 s).
-                if (one.Line != null && !IsShown(one.Line)) continue;
+                if (one.Line != null && !one.Line.lineVisible) continue;
                 if (one.Of != null && !StillStrikes(ref one)) continue;
                 if (one.Shot != null && StillAims(one.Shot))
                 {

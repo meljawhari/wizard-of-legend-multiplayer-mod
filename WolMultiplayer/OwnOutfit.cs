@@ -15,9 +15,6 @@ namespace WolMultiplayer
     [ModFeature]
     internal static class OwnOutfit
     {
-        private static readonly AccessTools.FieldRef<Outfit, List<NumVarStatMod>> LevelMods =
-            AccessTools.FieldRefAccess<Outfit, List<NumVarStatMod>>("lvlModList");
-
         private sealed class Worn
         {
             public Player? Wizard;
@@ -48,17 +45,17 @@ namespace WolMultiplayer
         private static void Patch(Harmony h)
         {
             var own = new HarmonyMethod(typeof(OwnOutfit), nameof(UseCopy));
-            h.Patch(AccessTools.Method(typeof(Player), "EquipOutfit"), transpiler: own);
-            h.Patch(AccessTools.Method(typeof(Player), "EquipOutfit"), prefix: new HarmonyMethod(typeof(OwnOutfit), nameof(EquipPrefix)));
-            h.Patch(AccessTools.Method(typeof(Player), "EquipOutfit"), transpiler: new HarmonyMethod(typeof(OwnOutfit), nameof(KnowAll)));
-            h.Patch(AccessTools.Method(typeof(Outfit), "HandleNOutfit"), prefix: new HarmonyMethod(typeof(OwnOutfit), nameof(BorrowPrefix)));
-            h.Patch(AccessTools.Method(typeof(TailorNpc), "UpgradePlayerOutfit"), transpiler: own);
-            h.Patch(AccessTools.Method(typeof(OutfitMerchantNpc), "HandleConditionalInteraction"), transpiler: own);
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.EquipOutfit)), transpiler: own);
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.EquipOutfit)), prefix: new HarmonyMethod(typeof(OwnOutfit), nameof(EquipPrefix)));
+            h.Patch(AccessTools.Method(typeof(Player), nameof(Player.EquipOutfit)), transpiler: new HarmonyMethod(typeof(OwnOutfit), nameof(KnowAll)));
+            h.Patch(AccessTools.Method(typeof(Outfit), nameof(Outfit.HandleNOutfit)), prefix: new HarmonyMethod(typeof(OwnOutfit), nameof(BorrowPrefix)));
+            h.Patch(AccessTools.Method(typeof(TailorNpc), nameof(TailorNpc.UpgradePlayerOutfit)), transpiler: own);
+            h.Patch(AccessTools.Method(typeof(OutfitMerchantNpc), nameof(OutfitMerchantNpc.HandleConditionalInteraction)), transpiler: own);
         }
 
         private static IEnumerable<CodeInstruction> UseCopy(IEnumerable<CodeInstruction> code)
         {
-            var shared = AccessTools.Method(typeof(Outfit), "GetAvailableOutfit");
+            var shared = AccessTools.Method(typeof(Outfit), nameof(Outfit.GetAvailableOutfit));
             foreach (var instruction in code)
             {
                 if (instruction.Calls(shared))
@@ -72,7 +69,7 @@ namespace WolMultiplayer
 
         private static IEnumerable<CodeInstruction> KnowAll(IEnumerable<CodeInstruction> code)
         {
-            var exists = AccessTools.Method(typeof(Outfit), "OutfitExists");
+            var exists = AccessTools.Method(typeof(Outfit), nameof(Outfit.OutfitExists));
             foreach (var instruction in code)
             {
                 if (instruction.Calls(exists)) instruction.operand = AccessTools.Method(typeof(OwnOutfit), nameof(Exists));
@@ -166,15 +163,15 @@ namespace WolMultiplayer
         internal static float? LevelOf(Player wizard)
         {
             Outfit worn = wizard.equippedOutfit;
-            if (worn == null || !worn.useLeveling || LevelMods(worn).Count == 0) return null;
-            return LevelMods(worn)[0].modValue; // the same in all of them
+            if (worn == null || !worn.useLeveling || worn.lvlModList.Count == 0) return null;
+            return worn.lvlModList[0].modValue; // the same in all of them
         }
 
         // As Outfit.OnEnemyDefeat does it.
         internal static void SetLevel(Player wizard, float level)
         {
             if (LevelOf(wizard) == null) return;
-            foreach (NumVarStatMod mod in LevelMods(wizard.equippedOutfit)) mod.modValue = level;
+            foreach (NumVarStatMod mod in wizard.equippedOutfit.lvlModList) mod.modValue = level;
             wizard.equippedOutfit.SetMods(true, false);
         }
     }

@@ -392,6 +392,7 @@ namespace WolMultiplayer.AutoTest
             { "LobbyScreen._inviteEntries", "emptied as the window changes its view" },
             { "LobbyScreen._viewSince", "written as the window changes its view" },
             { "SteamStart._line", "the arguments that the game was started with: no session changes them, only a test writes it" },
+            { "SteamStart._checksum", "of that line" },
             { "SteamInvites._received", "invites of friends wait for an answer, also over a session" },
             { "ReceivedInvites._all", "invites of friends wait for an answer, also over a session" },
             { "ReceivedInvites._followed", "counts for ten seconds from _followedAt" },

@@ -24,9 +24,6 @@ namespace WolMultiplayer.AutoTest
         private const float ReadySec = 12f, RunSec = 12f, HoldSec = 0.1f, RetrySec = 1.5f, SeeSec = 0.5f, Before = 3f;
 
         private static CutStrikesProof? _test;
-        private static readonly AccessTools.FieldRef<Player.TeleStrikeState, bool> HasMet = AccessTools.FieldRefAccess<Player.TeleStrikeState, bool>("targetHit");
-        private static readonly System.Reflection.FieldInfo Rows = AccessTools.Field(typeof(Player.TeleStrikeState), "tshList");
-        private static readonly System.Reflection.FieldInfo RowTo = AccessTools.Field(AccessTools.Inner(typeof(Player.TeleStrikeState), "TSHVars"), "nextPos");
 
         private readonly BoolVarStatMod _survive = new BoolVarStatMod(Other, true, 0);
         private float _cutAt, _pressAt, _releaseAt;
@@ -40,9 +37,9 @@ namespace WolMultiplayer.AutoTest
             InputCapture.SetScriptedProvider(Poll);
             GuestClaims.BelieveAll = true;
             HarmonyMethod Own(string name) => new HarmonyMethod(typeof(CutStrikesProof), name) { priority = Priority.First };
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), "Update"), prefix: Own(nameof(Cut)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SectionedTrailEmitter), "Emit"), postfix: Own(nameof(Drawn)));
-            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FlameBurst), "CreateBurst", new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float), typeof(bool) }), postfix: Own(nameof(WolfBursts)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(Player.TeleStrikeState), nameof(Player.TeleStrikeState.Update)), prefix: Own(nameof(Cut)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(SectionedTrailEmitter), nameof(SectionedTrailEmitter.Emit)), postfix: Own(nameof(Drawn)));
+            F4Patches.Harmony.Patch(AccessTools.DeclaredMethod(typeof(FlameBurst), nameof(FlameBurst.CreateBurst), new[] { typeof(Vector3), typeof(string), typeof(string), typeof(int), typeof(float), typeof(bool) }), postfix: Own(nameof(WolfBursts)));
         }
 
         private static string NameOfStep(int caster, bool versus) => "cut-" + NameOf(caster) + (versus ? "-versus" : "-co-op");
@@ -77,8 +74,6 @@ namespace WolMultiplayer.AutoTest
         private const string Wolf = "UseFlameWolf", WolfArm = "wolf-arm", WolfGo = "wolf-go";
         private const float WolfAhead = 1.4f, WaitsSec = 0.05f, IceSec = 0.6f; // WaitsSec: as long as the word waits for the copy's own touch (LateMeets.JustBegan)
         private const int WolfTries = 4;
-
-        private static readonly AccessTools.FieldRef<Player.UseFlameWolf, bool> WolfMet = AccessTools.FieldRefAccess<Player.UseFlameWolf, bool>("targetHit");
         private bool _wolf, _wolfRuns, _iced;
         private float _wolfAt = -1f, _icedAt = -1f;
         private int _bursts;
@@ -133,7 +128,7 @@ namespace WolMultiplayer.AutoTest
             var wizard = Wizard(0);
             bool runs = wizard.fsm.currentState is Player.UseFlameWolf;
             if (runs && _wolfAt < 0f) _wolfAt = Time.time;
-            if (Test.IsHostRole && runs && !_iced && WolfMet((Player.UseFlameWolf)wizard.fsm.currentState))
+            if (Test.IsHostRole && runs && !_iced && ((Player.UseFlameWolf)wizard.fsm.currentState).targetHit)
             {
                 _iced = true;
                 _cast = false;
@@ -262,9 +257,9 @@ namespace WolMultiplayer.AutoTest
 
         private static bool Cut(Player.TeleStrikeState __instance)
         {
-            if (!(_test is CutStrikesProof me) || !me._armed || me._cutAt > 0f || !HasMet(__instance) || __instance.parent != Wizard(me._caster)) return true;
-            foreach (object row in (IList)Rows.GetValue(__instance))
-                if ((Vector2)RowTo.GetValue(row) == Vector2.zero) me._owed++;
+            if (!(_test is CutStrikesProof me) || !me._armed || me._cutAt > 0f || !__instance.targetHit || __instance.parent != Wizard(me._caster)) return true;
+            foreach (object row in (IList)__instance.tshList)
+                if (((Player.TeleStrikeState.TSHVars)row).nextPos == Vector2.zero) me._owed++;
             me._cutAt = Time.time;
             Diagnostics.SyncRecorder.StepApart("the cast is ended on the caster's screen only");
             __instance.parent.fsm.ChangeState(__instance.parent.fsm.defaultStateName);

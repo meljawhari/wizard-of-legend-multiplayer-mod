@@ -400,17 +400,17 @@ namespace WolMultiplayer.AutoTest
         }
 
         // The own menu is the left one of the two.
-        private static bool MenuOpen => Traverse.Create(GameUI.P1Hud).Field("equipMenuActive").GetValue<bool>();
+        private static bool MenuOpen => GameUI.P1Hud.equipMenuActive;
 
         private static void SelectRelic()
         {
-            Traverse menu = Traverse.Create(GameUI.P1Hud).Field("inventoryMenu");
-            if (!menu.Field("hasFocus").GetValue<bool>()) menu.Method("SwapFocus", true, false).GetValue();
-            if (menu.Field("selectedItem").GetValue<Item>()?.ID == DroppedRelic) return;
-            int at = menu.Field("givenItemList").GetValue<System.Collections.Generic.List<string>>().IndexOf(DroppedRelic);
+            var menu = GameUI.P1Hud.inventoryMenu;
+            if (!menu.hasFocus) menu.SwapFocus(true, false);
+            if (menu.selectedItem?.ID == DroppedRelic) return;
+            int at = menu.givenItemList.IndexOf(DroppedRelic);
             if (at < 0) return;
-            menu.Field("navigationIndex").SetValue(at);
-            menu.Method("SelectItem", at).GetValue();
+            menu.navigationIndex = at;
+            menu.SelectItem(at);
         }
 
         private void PollMenuDrop(InputState state)

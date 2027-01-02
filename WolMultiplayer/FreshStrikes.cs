@@ -13,7 +13,7 @@ namespace WolMultiplayer
     internal static class FreshStrikes
     {
         private static readonly FirstPicture<Attack, Collider2D> _fresh = new FirstPicture<Attack, Collider2D>();
-        private static readonly System.Reflection.MethodInfo Touch = AccessTools.DeclaredMethod(typeof(Attack), "OnTriggerEnter2D");
+        private static readonly System.Reflection.MethodInfo Touch = AccessTools.DeclaredMethod(typeof(Attack), nameof(Attack.OnTriggerEnter2D));
         private static bool _telling;
 
         // Before every stage that can make one.
@@ -22,7 +22,7 @@ namespace WolMultiplayer
 
         private static void Patch(Harmony h)
         {
-            h.Patch(AccessTools.DeclaredMethod(typeof(Attack), "Awake"), postfix: new HarmonyMethod(typeof(FreshStrikes), nameof(IsMade)));
+            h.Patch(AccessTools.DeclaredMethod(typeof(Attack), nameof(Attack.Awake)), postfix: new HarmonyMethod(typeof(FreshStrikes), nameof(IsMade)));
             h.Patch(Touch, prefix: new HarmonyMethod(typeof(FreshStrikes), nameof(MayTouch)));
         }
 
@@ -38,7 +38,7 @@ namespace WolMultiplayer
         {
             if (attack == null || touched == null || !attack.isActiveAndEnabled || attack.collider == null || !attack.collider.enabled) return;
             _telling = true;
-            try { Touch.Invoke(attack, new object[] { touched }); }
+            try { attack.OnTriggerEnter2D(touched); }
             finally { _telling = false; }
         }
     }

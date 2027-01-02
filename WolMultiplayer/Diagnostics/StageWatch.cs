@@ -17,6 +17,7 @@ namespace WolMultiplayer.Diagnostics
         private const double LongMs = 30;
 
         private readonly StageStands _seen = new StageStands();
+        private readonly WhoRan _ran = new WhoRan();
         private readonly int _gameThread = GetCurrentThreadId(); // made on it
         private volatile bool _over;
 
@@ -26,6 +27,7 @@ namespace WolMultiplayer.Diagnostics
 
         /// <summary>Since the last time, by stage.</summary>
         internal StageStands.Sums Take() { lock (_seen) return _seen.Take(); }
+        internal WhoRan.Sums TakeRan() { lock (_seen) return _ran.Take(); }
 
         private void Watch()
         {
@@ -39,7 +41,11 @@ namespace WolMultiplayer.Diagnostics
                 if (lasts < LongMs) continue;
                 string stage = Pump.Current;
                 if (!look.At(_gameThread, out int state, out int reason) || Pump.StageSince != since) continue;
-                lock (_seen) _seen.See(stage, since, ComputerLoad.NowMs, state, reason);
+                lock (_seen)
+                {
+                    _seen.See(stage, since, ComputerLoad.NowMs, state, reason);
+                    if (_ran.Due(since, ComputerLoad.NowMs)) _ran.See(since, ComputerLoad.NowMs, look.Programs(), look.Own(_gameThread));
+                }
             }
             look.Free();
         }
